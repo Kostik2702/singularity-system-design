@@ -1,5 +1,5 @@
-// SSD-901 (тестер): страница экрана проекта стоит на месте. S-1 о левой колонке и правой панели, S-6 о списке проектов;
-// вид контрактов: contracts/ssd901-page-still.spec.ts. Ожидания из FR-1 и AC-3, не из кода.
+// The page of the project screen stands still: the left column, the right panel, the list of projects. The contracts
+// view is in contracts/ssd901-page-still.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
 import {
   areaToEnd,
@@ -16,7 +16,7 @@ test.use({ locale: 'en-US' });
 
 const VIEW = { width: 1280, height: 800 };
 
-/** Проект с одной схемой получает ещё `more` её копий под именами S 0, S 1, … */
+/** Adds `more` copies of the only diagram of the project, named S 0, S 1 and so on. */
 async function addSchemas(page: Page, more: number): Promise<void> {
   await page.evaluate(
     ([key, count]) => {

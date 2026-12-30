@@ -1,6 +1,5 @@
-// SSD-734 (452-T7b): разворот связи «⇄ Развернуть» в реальном браузере (FR-138, FR-84, FR-85, US-15 кр. 5–7,
-// S-15.11…S-15.18). Миры кладутся в хранилище приложения (тестовая ручка), всё остальное — через интерфейс.
-// Ожидания — из требований docs/contracts/requirements.md и макета, не из кода; тексты — локаль en.
+// The «⇄ Reverse» action of a link in a real browser. The worlds are put into the storage, everything else goes through
+// the interface. Expected values come from docs/contracts/requirements.md and the mockup, not from the code.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
@@ -21,7 +20,7 @@ import {
   selectEdge,
   type World,
 } from '@tests/e2e/contracts/support/world';
-import { byTestId } from './support';
+import { byTestId, reverseButton, visibleUndoButton } from './support';
 
 test.use({ locale: 'en-US' });
 
@@ -29,8 +28,8 @@ const UNDO_ELSEWHERE = 'The next undo step is on the schema. Go back to the sche
 const UNDONE = 'Undone: edge reversal, back to Web App → Auth Service';
 const REDONE = 'Redone: edge reversal, now Auth Service → Web App';
 
-// У контрактов есть ответственность «от/к»: разворот меняет и файл контрактов, шаг истории — «разворот» (FR-85).
-// Без неё C не меняется, шаг только схемы и сообщения нет (см. R6).
+// With a «from/to» responsibility a reversal changes the contracts file too and the history step is a reversal; without
+// one only the diagram changes and nothing is announced.
 const RESPONSE = { responsibility: { from: 'web sends', to: 'auth checks' } };
 const AUTH_WORLD: World = {
   ...BASE_WORLD,
@@ -42,10 +41,6 @@ const AUTH_WORLD: World = {
   },
 };
 
-function reverseButton(page: Page): Locator {
-  return byTestId(page, 'inspector-reverse');
-}
-
 function edgeElement(page: Page, id: string): Locator {
   return page.locator(`[data-testid=canvas-edge][data-edge-id="${id}"]`);
 }
@@ -54,12 +49,6 @@ function status(page: Page, text: string): Locator {
   return page.getByRole('status').filter({ hasText: text });
 }
 
-// видимая кнопка: лист со своей верхней панелью может оставаться в DOM скрытым
-function undoButton(page: Page): Locator {
-  return page.locator('[data-testid=btn-undo]:visible');
-}
-
-/** Связь Web App → Auth Service с двумя контрактами (AUTH_WORLD): выделена, панель связи открыта. */
 async function openAuthEdge(page: Page): Promise<string> {
   const { contractsPath } = await openWorld(page, AUTH_WORLD);
 
@@ -69,13 +58,12 @@ async function openAuthEdge(page: Page): Promise<string> {
   return contractsPath;
 }
 
-/** Направление связи в панели: «Откуда» и «Куда» (имена узлов в двух кнопках панели). */
 async function expectEnds(page: Page, from: string, to: string): Promise<void> {
   await expect(byTestId(page, 'inspector-from')).toContainText(from);
   await expect(byTestId(page, 'inspector-to')).toContainText(to);
 }
 
-// две связи между одной парой узлов в разные стороны: разворот первой повторяет вторую
+// Two links between one pair of nodes in opposite directions: reversing the first one makes it repeat the second.
 const TWIN_WORLD: World = {
   nodes: [
     { id: 'n_web', type: 'client', name: 'Web App', x: 120, y: 120 },
@@ -122,7 +110,7 @@ test.describe('SSD-734: разворот связи', () => {
     await expectState(page, 'dirty');
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
     await expect(edgeElement(page, 'e_web_auth')).toHaveAttribute('data-selected', 'true');
-    // негатив: чужая связь не тронута
+    // The other link is left alone.
     await expect(edgeElement(page, 'e_auth_bill')).toHaveAttribute(
       'aria-label',
       'Edge from Auth Service to Billing',
@@ -138,7 +126,7 @@ test.describe('SSD-734: разворот связи', () => {
       'aria-label',
       'Edge from Auth Service to Web App',
     );
-    // сообщения разворота ещё нет: оно только у отмены и повтора
+    // Only undo and redo announce a reversal.
     await expect(status(page, 'Undone')).toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(edgeElement(page, 'e_web_auth')).toHaveAttribute(
@@ -164,20 +152,19 @@ test.describe('SSD-734: разворот связи', () => {
     await reverseButton(page).click();
     await expectEnds(page, 'Auth Service', 'Web App');
     await enterContracts(page);
-    await expect(undoButton(page)).toHaveAttribute('aria-disabled', 'true');
-    await expect(undoButton(page)).toHaveAccessibleDescription(UNDO_ELSEWHERE);
+    await expect(visibleUndoButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(visibleUndoButton(page)).toHaveAccessibleDescription(UNDO_ELSEWHERE);
     await page.keyboard.press('ControlOrMeta+z');
-    await undoButton(page).click({ force: true });
+    await visibleUndoButton(page).click({ force: true });
     await page.getByRole('button', { name: 'Back to schema' }).click();
     await expect(byTestId(page, 'canvas')).toBeVisible();
-    // отмена из вида контрактов направление не вернула
     await expect(edgeElement(page, 'e_web_auth')).toHaveAttribute(
       'aria-label',
       'Edge from Auth Service to Web App',
     );
-    // контроль: на схеме тот же шаг отменяется
-    await expect(undoButton(page)).not.toHaveAttribute('aria-disabled', 'true');
-    await undoButton(page).click();
+    // Control: on the diagram the same step can be undone.
+    await expect(visibleUndoButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+    await visibleUndoButton(page).click();
     await expect(edgeElement(page, 'e_web_auth')).toHaveAttribute(
       'aria-label',
       'Edge from Web App to Auth Service',
@@ -208,7 +195,8 @@ test.describe('SSD-734: разворот связи', () => {
 
     await page.keyboard.press('Enter');
     await page.keyboard.press('Space');
-    await page.keyboard.press('ControlOrMeta+z'); // шага разворота нет: отменять нечего, кроме загрузки мира
+    // With no reversal step there is nothing to undo but the loading of the world.
+    await page.keyboard.press('ControlOrMeta+z');
     await expectEnds(page, 'Auth Service', 'Auth Service');
     await expect(page.getByRole('alert')).toHaveCount(0);
     expect(
@@ -216,7 +204,7 @@ test.describe('SSD-734: разворот связи', () => {
         elements.map((element) => element.getAttribute('aria-label')),
       ),
     ).toEqual(before);
-    // контроль: у обычной связи кнопка не aria-disabled
+    // Control: on an ordinary link the button is not aria-disabled.
     await clickEdge(page, 'e_web_auth');
     await expect(byTestId(page, 'inspector-reverse-loop')).toHaveCount(0);
     await expect(reverseButton(page)).not.toHaveAttribute('aria-disabled', 'true');
@@ -254,7 +242,7 @@ test.describe('SSD-734: разворот связи', () => {
     );
     await expect(status(page, 'Undone')).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
-    // контроль: тот же запрос видит сообщение у связи с контрактами, у которых есть ответственность
+    // Control: the same query sees the message on a link whose contracts have a responsibility.
     await selectEdge(page, 'Web App', 'Auth Service');
     await reverseButton(page).click();
     await expect(edgeElement(page, 'e_web_auth')).toHaveAttribute(
@@ -323,11 +311,8 @@ test.describe('SSD-734: разворот связи', () => {
         await expectTheme(page, theme);
         await closeSettings(page);
         await expect(reverseButton(page)).toBeVisible();
-        // SSD-746. Кнопка contracts-entry проверяется ВСЕМИ правилами, кроме label-content-name-mismatch:
-        // axe считает видимым текстом и aria-hidden-бейдж «2», а из имени «Contracts (2)» отбрасывает «(2)».
-        // Видимая подпись «Contracts» стоит в начале имени, счётчик — бейдж (WCAG 2.5.3 по смыслу выполнен).
-        // Правило отключено ТОЛЬКО для этой кнопки: проход 1 — все правила, кроме него, на всей панели
-        // (с кнопкой); проход 2 — только оно, на всей панели без кнопки.
+        // contracts-entry passes every rule but label-content-name-mismatch: axe counts the aria-hidden badge as
+        // visible text. So pass 1 runs all rules but this one with the button, pass 2 only this one without the button.
         const contractsEntry = '[data-testid=contracts-entry]';
         const result = await new AxeBuilder({ page })
           .include('[data-testid=inspector]')
@@ -352,7 +337,7 @@ test.describe('SSD-734: разворот связи', () => {
             violation.nodes.map((node) => node.target),
           ]),
         ).toEqual([]);
-        // контроль: правила (проход 1) видели саму кнопку разворота и кнопку contracts-entry
+        // Control: pass 1 saw the reverse button and contracts-entry.
         const seen = [...result.passes, ...result.incomplete].flatMap((outcome) =>
           outcome.nodes.map((node) => node.html),
         );
@@ -386,7 +371,7 @@ test.describe('SSD-734: разворот связи', () => {
         return doc.edges.find((edge) => edge.id === 'e_web_auth')?.from.node;
       })
       .toBe('n_auth');
-    // файл контрактов повернулся вместе со связью: ответственность «от» и «к» поменялась местами
+    // The contracts file turns with the link: the «from» and «to» responsibilities swap places.
     await expect
       .poll(async () => {
         const doc = JSON.parse((await fileText(page, contractsPath)) ?? '{"edges":{}}') as {

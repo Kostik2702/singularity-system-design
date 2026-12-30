@@ -1,6 +1,7 @@
-// SSD-344 (UX-04): рамка и плашка, Shift+клик, Cmd/Ctrl+A, масштаб с клавиатуры, границы масштаба.
+// Box selection and the hint, Shift+click, Cmd/Ctrl+A, zoom from the keyboard and its limits.
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { settle } from '@tests/fixtures/performance/measure';
 import {
   blank,
   canvasOf,
@@ -13,17 +14,10 @@ import {
   replaceEmptySheet,
   selectNode,
   byTestId,
+  viewportStyle,
 } from './support';
 
 test.use({ locale: 'en-US' });
-
-/** Два кадра подряд: события и React-обновления после жеста успели отработать. */
-function settle(page: Page): Promise<void> {
-  return page.evaluate(
-    () =>
-      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
-  );
-}
 
 function hint(page: Page) {
   return byTestId(page, 'canvas-pan-hint');
@@ -31,10 +25,6 @@ function hint(page: Page) {
 
 function zoom(page: Page) {
   return numberIn(byTestId(page, 'zoom-level'));
-}
-
-async function viewportStyle(page: Page) {
-  return (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
 }
 
 function selectedNodes(page: Page) {
@@ -52,7 +42,31 @@ function pageZoom(page: Page) {
   }));
 }
 
-/** Три узла и связь A→B; узлы далеко от правого верхнего угла, где пусто. */
+async function clickWhileEnabled(button: Locator, limit: number): Promise<void> {
+  for (let i = 0; i < limit; i++) {
+    const isEnabled = await button.isEnabled();
+
+    if (!isEnabled) {
+      return;
+    }
+
+    await button.click();
+  }
+}
+
+async function zoomOutTo(page: Page, percent: number): Promise<void> {
+  for (let i = 0; i < 30; i++) {
+    const current = await zoom(page);
+
+    if (current <= percent) {
+      return;
+    }
+
+    await byTestId(page, 'zoom-out').click();
+  }
+}
+
+/** The nodes stay far from the top right corner, which is left empty. */
 async function threeNodes(page: Page) {
   await openEmptySheet(page, { project: 'Keys' });
   await dropNode(page, 'service', { x: 200, y: 300 });
@@ -69,7 +83,7 @@ async function threeNodes(page: Page) {
   return { first, second, third };
 }
 
-/** Перетаскивание по пустому месту (правая верхняя часть листа). */
+/** In the empty top right part of the sheet. */
 async function dragBlank(page: Page, shift = false) {
   const canvasBox = (await canvasOf(page).boundingBox())!;
   const x = canvasBox.x + canvasBox.width - 300;
@@ -115,7 +129,7 @@ test.describe('UX-04: рамка и плашка', () => {
   test('К1-: колесо (панорама и Ctrl+колесо) плашку не вызывает и не тратит её', async ({
     page,
   }) => {
-    // пустой лист: ничего до колеса не двигает вид программно (при мутанте это тратило бы плашку раньше жеста)
+    // Nothing moves the view before the wheel: a move made by code would use up the hint before the gesture.
     await openEmptySheet(page, { project: 'Wheel' });
     const canvasBox = (await canvasOf(page).boundingBox())!;
 
@@ -129,7 +143,7 @@ test.describe('UX-04: рамка и плашка', () => {
     await settle(page);
     expect(await viewportStyle(page), 'контроль: колесо сдвинуло/масштабировало').not.toBe(before);
     await expect(hint(page)).toHaveCount(0);
-    // контроль того же запроса: настоящая панорама мышью плашку показывает — колесо её не потратило
+    // Control of the same query: a real pan by mouse shows the hint, so the wheel has not used it up.
     await dragBlank(page);
     await expect(hint(page)).toBeVisible();
   });
@@ -157,7 +171,6 @@ test.describe('UX-04: рамка и плашка', () => {
     await expect(third).not.toHaveAttribute('data-selected', 'true');
     await expect(hint(page)).toHaveCount(0);
     expect(box.width).toBeGreaterThan(0);
-    // после рамки обычная панорама плашки не показывает
     await dragBlank(page);
     await settle(page);
     await expect(hint(page)).toHaveCount(0);
@@ -165,7 +178,7 @@ test.describe('UX-04: рамка и плашка', () => {
 });
 
 test.describe('UX-04: Shift+клик и мультивыбор', () => {
-  // Ctrl+клик на macOS — правый клик системы (contextmenu), поэтому по платформе раннера
+  // On macOS Ctrl+click is the system right click (contextmenu), so the key depends on the platform of the runner.
   const MULTI_KEYS =
     process.platform === 'darwin' ? ['Shift', 'Meta'] : ['Shift', 'Control', 'Meta'];
 
@@ -222,7 +235,7 @@ test.describe('UX-04: Shift+клик и мультивыбор', () => {
     await page.keyboard.up('Shift');
     const moved = (await second.boundingBox())!;
 
-    // наблюдение, равное BASE: узел не сдвинут, рамка, старое выделение сброшено
+    // Observed to be the same as before the feature: the node stays, a box appears, the old selection is dropped.
     expect(Math.abs(moved.x - bounds.x) + Math.abs(moved.y - bounds.y)).toBeLessThan(2);
     await expect(selectedNodes(page)).toHaveCount(0);
   });
@@ -353,7 +366,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     const name = byTestId(page, 'inspector-name');
 
     await name.click();
-    // контроль, что preventDefault именно из-за нашего обработчика: событие отменяемо
+    // Control that preventDefault comes from our handler: the event is cancelable.
     const prevented = await page.evaluate(() => {
       const event = new KeyboardEvent('keydown', {
         key: '=',
@@ -378,7 +391,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     expect(await pageZoom(page)).toEqual(p0);
     await page.keyboard.press('Shift+1');
     expect(await zoom(page)).toBe(z0);
-    expect(await name.inputValue()).toMatch(/1$/); // Shift+1 в поле — обычный ввод цифры
+    expect(await name.inputValue()).toMatch(/1$/); // In a field Shift+1 types a digit.
     await byTestId(page, 'btn-settings').click();
     await expect(byTestId(page, 'settings-dialog')).toBeVisible();
 
@@ -392,25 +405,21 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
 
   test('К11: границы 25 % и 200 %: «−»/«+» отключаются', async ({ page }) => {
     await threeNodes(page);
-    const out = byTestId(page, 'zoom-out');
-    const inn = byTestId(page, 'zoom-in');
+    const zoomOut = byTestId(page, 'zoom-out');
+    const zoomIn = byTestId(page, 'zoom-in');
 
-    for (let i = 0; i < 30 && (await out.isEnabled()); i++) {
-      await out.click();
-    }
+    await clickWhileEnabled(zoomOut, 30);
 
-    await expect(out).toBeDisabled();
-    await expect(inn).toBeEnabled();
+    await expect(zoomOut).toBeDisabled();
+    await expect(zoomIn).toBeEnabled();
     expect(await zoom(page)).toBe(25);
-    await page.keyboard.press('ControlOrMeta+-'); // за границу ничего не ломает
+    await page.keyboard.press('ControlOrMeta+-'); // Past the limit nothing breaks.
     expect(await zoom(page)).toBe(25);
 
-    for (let i = 0; i < 40 && (await inn.isEnabled()); i++) {
-      await inn.click();
-    }
+    await clickWhileEnabled(zoomIn, 40);
 
-    await expect(inn).toBeDisabled();
-    await expect(out).toBeEnabled();
+    await expect(zoomIn).toBeDisabled();
+    await expect(zoomOut).toBeEnabled();
     expect(await zoom(page)).toBe(200);
   });
 
@@ -443,7 +452,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
       layout[id] = { x: (i % 6) * 576, y: Math.floor(i / 6) * 456 };
     }
 
-    // крайние точки 3000×2000
+    // The far corners of 3000 by 2000.
     layout['n_05'] = { x: 2976, y: 0 };
     layout['n_29'] = { x: 2976, y: 1992 };
     const sheet = {
@@ -484,16 +493,12 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
 
     await expect(dots).toHaveCount(1);
 
-    for (let i = 0; i < 30 && (await zoom(page)) > 50; i++) {
-      await byTestId(page, 'zoom-out').click();
-    }
+    await zoomOutTo(page, 50);
 
     console.log('zoom now', await zoom(page), 'bg count', await dots.count());
     await page.screenshot({ path: 'test-results-dots-at-' + (await zoom(page)) + '.png' });
 
-    for (let i = 0; i < 30 && (await zoom(page)) > 25; i++) {
-      await byTestId(page, 'zoom-out').click();
-    }
+    await zoomOutTo(page, 25);
 
     console.log('zoom now', await zoom(page), 'bg count', await dots.count());
     await page.screenshot({ path: 'test-results-dots-at-25.png' });

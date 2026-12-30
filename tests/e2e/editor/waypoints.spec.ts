@@ -1,45 +1,25 @@
 /// <reference lib="dom" />
-// Ручки изломов выделенной связи в собранном приложении. Решения: стрелка = 12, Shift = 48, серия
-// стрелок на одной ручке — один шаг истории, двойной щелчок по линии не меняет её форму, Delete на ручке
-// удаляет только излом.
-import { expect, test, type Locator, type Page } from '@playwright/test';
+// The bend handles of a selected link in the built app. Decided behaviour: an arrow moves by 12 and by 48 with Shift,
+// a series of arrows on one handle is one history step, Delete on a handle removes only the bend.
+import { expect, test, type Page } from '@playwright/test';
 import {
   expectState,
   reloadAndReopen,
   recordDialogs,
   startPersistent,
 } from '@tests/e2e/save/support';
-import { blank, connect, edges, nodes, openEmptySheet, place, byTestId } from './support';
+import { bendHandles, blank, edges, nodes, openEmptySheet, pressUndo, type Point } from './support';
+import {
+  bendOf,
+  centreOf,
+  edgePath,
+  linkPair,
+  onLine,
+  openLinkedSheet,
+  pressRedo,
+} from './waypoints-support';
 
-type Point = { x: number; y: number };
-
-function handles(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint');
-}
-
-function edgePath(page: Page): Locator {
-  return edges(page).first().locator('.react-flow__edge-path').first();
-}
-
-function undoKey(page: Page) {
-  return page.keyboard.press('ControlOrMeta+z');
-}
-
-/** Точка линии связи на экране, `share` — доля длины пути. */
-async function onLine(page: Page, share: number): Promise<Point> {
-  return edgePath(page).evaluate((element, fraction) => {
-    const path = element as unknown as SVGPathElement;
-    const matrix = path.getScreenCTM()!;
-    const point = path.getPointAtLength(path.getTotalLength() * fraction);
-
-    return {
-      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
-      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
-    };
-  }, share);
-}
-
-/** Та же точка линии в координатах листа. */
+/** The same point of the line in sheet coordinates. */
 function flowAt(page: Page, share: number): Promise<Point> {
   return edgePath(page).evaluate((element, fraction) => {
     const path = element as unknown as SVGPathElement;
@@ -53,28 +33,11 @@ async function lineD(page: Page) {
   return (await edgePath(page).getAttribute('d')) ?? '';
 }
 
-/** Координаты излома в листе: из transform ручки. */
-async function bend(handle: Locator): Promise<Point> {
-  const transform = (await handle.getAttribute('transform')) ?? '';
-  const match = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(transform);
-
-  if (!match) {
-    throw new Error(`no translate in "${transform}"`);
-  }
-
-  return { x: Number(match[1]), y: Number(match[2]) };
+function focusedTestId(page: Page): Promise<string> {
+  return page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid ?? '');
 }
 
-async function centre(locator: Locator): Promise<Point> {
-  const bounds = (await locator.boundingBox())!;
-
-  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-}
-
-/**
- * Каждый прямой отрезок и обе половины скругления горизонтальны или вертикальны: разбор `pathData`
- * (M/L/Q, абсолютные координаты), допуск 0.01.
- */
+/** Every straight run and both halves of a rounded corner are horizontal or vertical (tolerance 0.01). */
 function expectRightAngled(pathData: string): void {
   const tokens = pathData.match(/[MLQ]|-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) ?? [];
 
@@ -83,10 +46,10 @@ function expectRightAngled(pathData: string): void {
   let current: Point | null = null;
   const numbers: number[] = [];
   const segment = (left: Point, right: Point) => {
-    const ok = Math.abs(left.x - right.x) < 0.01 || Math.abs(left.y - right.y) < 0.01;
+    const isStraight = Math.abs(left.x - right.x) < 0.01 || Math.abs(left.y - right.y) < 0.01;
 
     expect(
-      ok,
+      isStraight,
       `отрезок ${left.x},${left.y} → ${right.x},${right.y} ортогонален (d=${pathData})`,
     ).toBe(true);
   };
@@ -132,18 +95,84 @@ function expectRightAngled(pathData: string): void {
   flush();
 }
 
-/** Два узла и связь между ними, у связи один излом, поставленный двойным щелчком по линии. */
+/** Two linked nodes with one bend, put by a double click on the line. */
 async function sheetWithBend(page: Page): Promise<void> {
-  const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
-  const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
-
-  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
-  await expect(edges(page)).toHaveCount(1);
+  await linkPair(page);
   await blank(page);
   const at = await onLine(page, 0.35);
 
   await page.mouse.dblclick(at.x, at.y);
-  await expect(handles(page)).toHaveCount(1);
+  await expect(bendHandles(page)).toHaveCount(1);
+}
+
+async function doubleClickLine(page: Page, share: number): Promise<void> {
+  const at = await onLine(page, share);
+
+  await page.mouse.dblclick(at.x, at.y);
+}
+
+/** A second bend on another segment of the line. */
+async function addSecondBend(page: Page): Promise<void> {
+  await doubleClickLine(page, 0.3);
+  await expect(bendHandles(page)).toHaveCount(2);
+}
+
+async function bendPair(page: Page): Promise<Point[]> {
+  return [await bendOf(bendHandles(page).nth(0)), await bendOf(bendHandles(page).nth(1))];
+}
+
+/** Drags the first handle by (60, 36) screen pixels and tells what stood where before. */
+async function dragFirstBend(page: Page) {
+  const first = bendHandles(page).nth(0);
+  const from = await bendOf(first);
+  const other = await bendOf(bendHandles(page).nth(1));
+  const zoom = await edgePath(page).evaluate(
+    (element) => (element as unknown as SVGPathElement).getScreenCTM()!.a,
+  );
+  const point = await centreOf(first);
+
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.mouse.move(point.x + 60, point.y + 36, { steps: 8 });
+  await page.mouse.up();
+
+  return { from, other, zoom };
+}
+
+/** Removes the second bend by Delete and the first one by a double click on its handle. */
+async function deleteBothBends(page: Page): Promise<void> {
+  await bendHandles(page).nth(1).focus();
+  await page.keyboard.press('Delete');
+  await expect(bendHandles(page)).toHaveCount(1);
+  const goneCentre = await centreOf(bendHandles(page).first());
+
+  await page.mouse.dblclick(goneCentre.x, goneCentre.y);
+  await expect(bendHandles(page)).toHaveCount(0);
+}
+
+/** Both deletions are undone, redone and undone again: the history goes both ways without loss. */
+async function walkHistory(page: Page): Promise<void> {
+  const steps = [
+    { press: pressUndo, left: 1 },
+    { press: pressUndo, left: 2 },
+    { press: pressRedo, left: 1 },
+    { press: pressRedo, left: 0 },
+    { press: pressUndo, left: 1 },
+    { press: pressUndo, left: 2 },
+  ];
+
+  for (const { press, left } of steps) {
+    await press(page);
+    await expect(bendHandles(page)).toHaveCount(left);
+  }
+}
+
+/** The first arrow down only brings y to the grid, the later steps are exact. */
+function expectSnappedDown(from: Point, to: Point): void {
+  expect(to.x).toBe(from.x);
+  expect(to.y % 12).toBe(0);
+  expect(to.y - from.y).toBeGreaterThan(0);
+  expect(to.y - from.y).toBeLessThanOrEqual(12);
 }
 
 test.use({ locale: 'en-US' });
@@ -152,58 +181,49 @@ test.describe('Ручки изломов', () => {
   test('W1 (+/−): ручки только у выделенной связи; снятие выделения убирает их; без изломов ручек нет', async ({
     page,
   }) => {
-    await openEmptySheet(page);
-    const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
-    const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
+    const { first } = await openLinkedSheet(page);
 
-    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await blank(page);
-    // выделенная связь без изломов: ручек 0, а связь выделена (контроль, что выделение работает)
+    // control that selecting works: a selected link without bends has no handles
     const mid = await onLine(page, 0.35);
 
     await page.mouse.click(mid.x, mid.y);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
-    await expect(handles(page)).toHaveCount(0);
-    // двойной щелчок по линии: появилась одна ручка (контроль-образец для запроса)
+    await expect(bendHandles(page)).toHaveCount(0);
+    // control specimen for the handle query
     await page.mouse.dblclick(mid.x, mid.y);
-    await expect(handles(page)).toHaveCount(1);
-    await expect(handles(page).first()).toBeVisible();
+    await expect(bendHandles(page)).toHaveCount(1);
+    await expect(bendHandles(page).first()).toBeVisible();
     expectRightAngled(await lineD(page));
-    // ручка сверху: точка её центра попадает в неё, а не в линию или лист
-    const handleCentre = await centre(handles(page).first());
-    const hit = await page.evaluate(
+    // the handle lies on top: its centre hits it, not the line or the sheet
+    const handleCentre = await centreOf(bendHandles(page).first());
+    const isHandleHit = await page.evaluate(
       ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid=canvas-waypoint]'),
       handleCentre,
     );
 
-    expect(hit, 'ручка принимает указатель в своём центре').toBe(true);
-    // снять выделение: ручек 0 при том же запросе
+    expect(isHandleHit, 'ручка принимает указатель в своём центре').toBe(true);
     await blank(page);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'false');
-    await expect(handles(page)).toHaveCount(0);
-    // выделен узел, а не связь: ручек нет
+    await expect(bendHandles(page)).toHaveCount(0);
     await first.click();
     await expect(first).toHaveAttribute('data-selected', 'true');
-    await expect(handles(page)).toHaveCount(0);
+    await expect(bendHandles(page)).toHaveCount(0);
   });
 
   test('W7: двойной щелчок по линии без изломов ставит излом на эту же линию — форма не меняется', async ({
     page,
   }) => {
-    await openEmptySheet(page);
-    const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
-    const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
-
-    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
+    await openLinkedSheet(page);
     await blank(page);
     const mid = await onLine(page, 0.35);
     const clicked = await flowAt(page, 0.35);
 
     await page.mouse.dblclick(mid.x, mid.y);
-    await expect(handles(page)).toHaveCount(1);
-    // решение лида: излом ставится проекцией на линию — линия не меняет форму. Щелчок пришёлся на
-    // вертикальный отрезок (x = clicked.x), значит излом лежит на нём же: x тот же, y — вдоль отрезка ±6
-    const placed = await bend(handles(page).first());
+    await expect(bendHandles(page)).toHaveCount(1);
+    // the bend is the projection of the click, so the line keeps its shape: the click hit the vertical segment,
+    // so x stays and y goes along the segment within 6
+    const placed = await bendOf(bendHandles(page).first());
 
     expect(
       Math.abs(placed.x - clicked.x),
@@ -219,38 +239,37 @@ test.describe('Ручки изломов', () => {
     await startPersistent(page, { isAutosaveOn: true });
     await sheetWithBend(page);
     await expectState(page, 'saved');
-    const handle = handles(page).first();
-    const start = await bend(handle);
+    const handle = bendHandles(page).first();
+    const start = await bendOf(handle);
     const directionsBefore = await lineD(page);
-    const point = await centre(handle);
+    const point = await centreOf(handle);
 
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();
     await page.mouse.move(point.x + 30, point.y + 10, { steps: 4 });
     await page.mouse.move(point.x + 60, point.y + 25, { steps: 4 });
-    // пауза посреди жеста: автосохранение успевает записать файл
+    // a pause in the middle of the gesture lets the autosave write the file
     await expectState(page, 'saved', 10000);
     await page.mouse.move(point.x + 90, point.y + 40, { steps: 5 });
     await page.mouse.up();
-    const end = await bend(handles(page).first());
+    const end = await bendOf(bendHandles(page).first());
 
     expect(end, 'излом сдвинулся').not.toEqual(start);
     expect(end.x % 12, 'x на сетке').toBe(0);
     expect(end.y % 12, 'y на сетке').toBe(0);
     expectRightAngled(await lineD(page));
-    // один шаг истории
-    await undoKey(page);
+    await pressUndo(page);
     await expect.poll(() => lineD(page)).toBe(directionsBefore);
-    await expect.poll(async () => bend(handles(page).first())).toEqual(start);
-    await page.keyboard.press('ControlOrMeta+Shift+z');
-    await expect.poll(async () => bend(handles(page).first())).toEqual(end);
+    await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(start);
+    await pressRedo(page);
+    await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(end);
     await expectState(page, 'saved', 10000);
     await reloadAndReopen(page);
     const at = await onLine(page, 0.1);
 
     await page.mouse.click(at.x, at.y);
-    await expect(handles(page)).toHaveCount(1);
-    expect(await bend(handles(page).first())).toEqual(end);
+    await expect(bendHandles(page)).toHaveCount(1);
+    expect(await bendOf(bendHandles(page).first())).toEqual(end);
   });
 
   test('W3 (−): двойной щелчок по ручке удаляет излом и не добавляет новый; связь и узлы на месте', async ({
@@ -258,19 +277,15 @@ test.describe('Ручки изломов', () => {
   }) => {
     await openEmptySheet(page);
     await sheetWithBend(page);
-    // второй излом на другом отрезке
-    const at = await onLine(page, 0.3);
-
-    await page.mouse.dblclick(at.x, at.y);
-    await expect(handles(page)).toHaveCount(2);
-    const keep = await bend(handles(page).nth(0));
-    const gone = handles(page).nth(1);
-    const goneAt = await bend(gone);
-    const goneCentre = await centre(gone);
+    await addSecondBend(page);
+    const keep = await bendOf(bendHandles(page).nth(0));
+    const gone = bendHandles(page).nth(1);
+    const goneAt = await bendOf(gone);
+    const goneCentre = await centreOf(gone);
 
     await page.mouse.dblclick(goneCentre.x, goneCentre.y);
-    await expect(handles(page)).toHaveCount(1);
-    const left = await bend(handles(page).first());
+    await expect(bendHandles(page)).toHaveCount(1);
+    const left = await bendOf(bendHandles(page).first());
 
     expect([keep, goneAt]).toContainEqual(left);
     expect(await nodes(page).count()).toBe(2);
@@ -278,65 +293,63 @@ test.describe('Ручки изломов', () => {
     expectRightAngled(await lineD(page));
   });
 
-  test('W4: Tab до ручки, стрелки 12 / Shift 48, серия нажатий — один шаг Undo, Delete удаляет только излом; второй Delete', async ({
+  test('W4: Tab до ручки, стрелки 12 / Shift 48, серия нажатий — один шаг Undo', async ({
     page,
   }) => {
     await page.clock.setFixedTime(new Date('2026-12-25T12:00:00Z'));
     await openEmptySheet(page);
     await sheetWithBend(page);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
-    // фокус на связи, Tab — на ручку
     await edges(page).first().focus();
     await page.keyboard.press('Tab');
-    const focused = () =>
-      page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.testid ?? '');
+    await expect.poll(() => focusedTestId(page)).toBe('canvas-waypoint');
+    const handle = bendHandles(page).first();
+    const p0 = await bendOf(handle);
 
-    await expect.poll(focused).toBe('canvas-waypoint');
-    const handle = handles(page).first();
-    const p0 = await bend(handle);
-
-    // первая стрелка вниз приводит y на сетку; дальше шаги точные
     await page.keyboard.press('ArrowDown');
-    const p1 = await bend(handle);
+    const p1 = await bendOf(handle);
 
-    expect(p1.x).toBe(p0.x);
-    expect(p1.y % 12).toBe(0);
-    expect(p1.y - p0.y).toBeGreaterThan(0);
-    expect(p1.y - p0.y).toBeLessThanOrEqual(12);
+    expectSnappedDown(p0, p1);
     await page.keyboard.press('ArrowRight');
-    const p2 = await bend(handle);
+    const p2 = await bendOf(handle);
 
     expect(p2.y).toBe(p1.y);
     await page.keyboard.press('ArrowRight');
-    const p3 = await bend(handle);
+    const p3 = await bendOf(handle);
 
     expect(p3).toEqual({ x: p2.x + 12, y: p1.y });
     await page.keyboard.press('Shift+ArrowDown');
-    const p4 = await bend(handle);
+    const p4 = await bendOf(handle);
 
     expect(p4).toEqual({ x: p3.x, y: p3.y + 48 });
     await page.keyboard.press('Shift+ArrowLeft');
-    const p5 = await bend(handle);
+    const p5 = await bendOf(handle);
 
     expect(p5).toEqual({ x: p4.x - 48, y: p4.y });
     expectRightAngled(await lineD(page));
-    // серия нажатий на одной ручке это один шаг (SSD-195): одна Undo возвращает излом до серии, повтор в конец
-    await undoKey(page);
-    await expect.poll(async () => bend(handles(page).first())).toEqual(p0);
-    await page.keyboard.press('ControlOrMeta+Shift+z');
-    await expect.poll(async () => bend(handles(page).first())).toEqual(p5);
-    // Delete на ручке: удалён только излом
-    await handles(page).first().focus();
+    // the whole series on one handle is one history step
+    await pressUndo(page);
+    await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(p0);
+    await pressRedo(page);
+    await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(p5);
+  });
+
+  test('W4: Delete на ручке удаляет только излом; второй Delete удаляет связь', async ({
+    page,
+  }) => {
+    await openEmptySheet(page);
+    await sheetWithBend(page);
+    await bendHandles(page).first().focus();
     await page.keyboard.press('Delete');
-    await expect(handles(page)).toHaveCount(0);
+    await expect(bendHandles(page)).toHaveCount(0);
     await expect(edges(page)).toHaveCount(1);
     expect(await nodes(page).count()).toBe(2);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
-    // второй Delete: фокус на связи, связь выделена — штатное удаление связи (delete-keys)
+    // the focus is on the link now, so the second Delete removes the link itself
     await page.keyboard.press('Delete');
     await expect(edges(page)).toHaveCount(0);
     expect(await nodes(page).count()).toBe(2);
-    await undoKey(page);
+    await pressUndo(page);
     await expect(edges(page)).toHaveCount(1);
   });
 
@@ -347,104 +360,81 @@ test.describe('Ручки изломов', () => {
     await sheetWithBend(page);
 
     for (const fraction of [0.3, 0.85]) {
-      const at = await onLine(page, fraction);
-
-      await page.mouse.dblclick(at.x, at.y);
+      await doubleClickLine(page, fraction);
     }
 
-    await expect(handles(page)).toHaveCount(3);
-    const all = await Promise.all([0, 1, 2].map((i) => bend(handles(page).nth(i))));
+    await expect(bendHandles(page)).toHaveCount(3);
+    const all = await Promise.all([0, 1, 2].map((i) => bendOf(bendHandles(page).nth(i))));
 
-    await handles(page).nth(1).focus();
+    await bendHandles(page).nth(1).focus();
     await page.keyboard.press('Backspace');
-    await expect(handles(page)).toHaveCount(2);
-    expect([await bend(handles(page).nth(0)), await bend(handles(page).nth(1))]).toEqual([
-      all[0],
-      all[2],
-    ]);
+    await expect(bendHandles(page)).toHaveCount(2);
+    expect([
+      await bendOf(bendHandles(page).nth(0)),
+      await bendOf(bendHandles(page).nth(1)),
+    ]).toEqual([all[0], all[2]]);
     await expect(edges(page)).toHaveCount(1);
-    const focused = await page.evaluate(
-      () => (document.activeElement as HTMLElement | null)?.dataset.testid ?? '',
-    );
+    const focused = await focusedTestId(page);
 
     expect(focused).toBe('canvas-waypoint');
-    // ещё Delete — снова только излом
     await page.keyboard.press('Delete');
-    await expect(handles(page)).toHaveCount(1);
+    await expect(bendHandles(page)).toHaveCount(1);
     await expect(edges(page)).toHaveCount(1);
   });
 
-  test('W8: сквозной сценарий — добавить, перетащить, удалить (Delete и двойной щелчок), отменить, повторить, сохранить, перезагрузить: изломы на месте', async ({
+  test('W8: сквозной сценарий — добавить, перетащить, удалить (Delete и двойной щелчок), отменить, повторить: изломы на месте', async ({
+    page,
+  }) => {
+    await openEmptySheet(page);
+    await sheetWithBend(page);
+    await addSecondBend(page);
+
+    const { from, other, zoom } = await dragFirstBend(page);
+
+    // the grid is 12: the bend lands in the cell nearest to the pointer, whose shift is divided by the sheet scale
+    const cell = (value: number) => Math.round(value / 12) * 12;
+    const dragged = { x: cell(from.x + 60 / zoom), y: cell(from.y + 36 / zoom) };
+
+    expect(
+      await bendOf(bendHandles(page).nth(0)),
+      'перетащенный излом встал в клетку у указателя',
+    ).toEqual(dragged);
+    expect(await bendOf(bendHandles(page).nth(1)), 'второй излом не двигался').toEqual(other);
+    await bendHandles(page).nth(1).focus();
+    await page.keyboard.press('Delete');
+    await expect(bendHandles(page)).toHaveCount(1);
+    expect(await bendOf(bendHandles(page).first())).toEqual(dragged);
+    const goneCentre = await centreOf(bendHandles(page).first());
+
+    await page.mouse.dblclick(goneCentre.x, goneCentre.y);
+    await expect(bendHandles(page)).toHaveCount(0);
+    await expect(edges(page)).toHaveCount(1);
+    expect(await nodes(page).count()).toBe(2);
+    await walkHistory(page);
+
+    expect(await bendPair(page), 'после отмены изломы там же, где были').toEqual([dragged, other]);
+  });
+
+  test('W8: после удаления, отмены и повтора сохранить и перезагрузить: изломы на месте', async ({
     page,
   }) => {
     recordDialogs(page);
     await startPersistent(page, { isAutosaveOn: true });
     await sheetWithBend(page);
-    // второй излом на другом отрезке
-    const at = await onLine(page, 0.3);
+    await addSecondBend(page);
+    await dragFirstBend(page);
+    const pair = await bendPair(page);
 
-    await page.mouse.dblclick(at.x, at.y);
-    await expect(handles(page)).toHaveCount(2);
-    // перетащить первую ручку
-    const first = handles(page).nth(0);
-    const from = await bend(first);
-    const other = await bend(handles(page).nth(1));
-    const zoom = await edgePath(page).evaluate(
-      (element) => (element as unknown as SVGPathElement).getScreenCTM()!.a,
-    );
-    const point = await centre(first);
-
-    await page.mouse.move(point.x, point.y);
-    await page.mouse.down();
-    await page.mouse.move(point.x + 60, point.y + 36, { steps: 8 });
-    await page.mouse.up();
-    // ожидание: сетка 12, излом в ближайшей клетке к указателю (сдвиг мыши делится на масштаб листа)
-    const cell = (value: number) => Math.round(value / 12) * 12;
-    const dragged = { x: cell(from.x + 60 / zoom), y: cell(from.y + 36 / zoom) };
-
-    expect(
-      await bend(handles(page).nth(0)),
-      'перетащенный излом встал в клетку у указателя',
-    ).toEqual(dragged);
-    expect(await bend(handles(page).nth(1)), 'второй излом не двигался').toEqual(other);
-    const pair = [dragged, other];
-
-    // удалить вторую ручку клавишей Delete
-    await handles(page).nth(1).focus();
-    await page.keyboard.press('Delete');
-    await expect(handles(page)).toHaveCount(1);
-    expect(await bend(handles(page).first())).toEqual(dragged);
-    // удалить первую двойным щелчком по ручке
-    const goneCentre = await centre(handles(page).first());
-
-    await page.mouse.dblclick(goneCentre.x, goneCentre.y);
-    await expect(handles(page)).toHaveCount(0);
-    await expect(edges(page)).toHaveCount(1);
-    expect(await nodes(page).count()).toBe(2);
-    // отменить оба удаления
-    await undoKey(page);
-    await expect(handles(page)).toHaveCount(1);
-    await undoKey(page);
-    await expect(handles(page)).toHaveCount(2);
-    // повторить оба и снова отменить: история ходит туда и обратно без потерь
-    await page.keyboard.press('ControlOrMeta+Shift+z');
-    await expect(handles(page)).toHaveCount(1);
-    await page.keyboard.press('ControlOrMeta+Shift+z');
-    await expect(handles(page)).toHaveCount(0);
-    await undoKey(page);
-    await undoKey(page);
-    await expect(handles(page)).toHaveCount(2);
-    const now = [await bend(handles(page).nth(0)), await bend(handles(page).nth(1))];
-
-    expect(now, 'после отмены изломы там же, где были').toEqual(pair);
-    // сохранить и перезагрузить
+    await deleteBothBends(page);
+    await walkHistory(page);
     await expectState(page, 'saved', 10000);
     await reloadAndReopen(page);
     const on = await onLine(page, 0.1);
 
     await page.mouse.click(on.x, on.y);
-    await expect(handles(page)).toHaveCount(2);
-    expect([await bend(handles(page).nth(0)), await bend(handles(page).nth(1))]).toEqual(pair);
+
+    await expect(bendHandles(page)).toHaveCount(2);
+    expect(await bendPair(page)).toEqual(pair);
     expectRightAngled(await lineD(page));
   });
 });
@@ -463,8 +453,8 @@ for (const [locale, word] of [
       const at = await onLine(page, 0.3);
 
       await page.mouse.dblclick(at.x, at.y);
-      await expect(handles(page)).toHaveCount(2);
-      const names = await handles(page).evaluateAll((elements) =>
+      await expect(bendHandles(page)).toHaveCount(2);
+      const names = await bendHandles(page).evaluateAll((elements) =>
         elements.map((element) => element.getAttribute('aria-label') ?? ''),
       );
 

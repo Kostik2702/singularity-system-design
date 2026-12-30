@@ -1,9 +1,16 @@
-// Лист рисует связь через изломы из layout.edges[id].waypoints, только H/V отрезки.
+// The sheet draws a link through its waypoints with horizontal and vertical segments only.
 import { expect, test, type Page } from '@playwright/test';
-import { edges, openEmptySheet, replaceEmptySheet, takeSnapshot, byTestId } from './support';
+import { settle } from '@tests/fixtures/performance/measure';
+import {
+  byTestId,
+  edges,
+  openEmptySheet,
+  replaceEmptySheet,
+  takeSnapshot,
+  type Point,
+} from './support';
 
 test.use({ locale: 'en-US' });
-type Point = { x: number; y: number };
 
 function pointsOf(pathData: string): Point[] {
   const numbers = (pathData.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
@@ -22,13 +29,21 @@ function isAxisAligned(points: Point[]) {
   );
 }
 
-/** Подменяет пустую схему файлом со своими узлами/связью, открывает её. */
+/** Puts a file with its own two nodes and links in place of the empty diagram and opens it. */
 async function openWith(
   page: Page,
-  waypoints: Point[] | undefined,
-  withLoop = false,
+  waypoints: Point[],
+  { hasLoop = false }: { hasLoop?: boolean } = {},
 ): Promise<void> {
   await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
+  const links = [{ id: 'e_1', type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' } }];
+  const bends: Record<string, { waypoints: Point[] }> = { e_1: { waypoints } };
+
+  if (hasLoop) {
+    links.push({ id: 'e_2', type: 'http', from: { node: 'n_a' }, to: { node: 'n_a' } });
+    bends.e_2 = { waypoints };
+  }
+
   const schema = {
     formatVersion: 1,
     id: 'X',
@@ -38,35 +53,38 @@ async function openWith(
       { id: 'n_a', type: 'service', name: 'Alpha' },
       { id: 'n_b', type: 'database', name: 'Beta' },
     ],
-    edges: [
-      { id: 'e_1', type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' } },
-      ...(withLoop
-        ? [{ id: 'e_2', type: 'http', from: { node: 'n_a' }, to: { node: 'n_a' } }]
-        : []),
-    ],
-    layout: {
-      nodes: { n_a: { x: 100, y: 200 }, n_b: { x: 600, y: 200 } },
-      edges: {
-        e_1: { waypoints: waypoints ?? [] },
-        ...(withLoop ? { e_2: { waypoints: waypoints ?? [] } } : {}),
-      },
-    },
+    edges: links,
+    layout: { nodes: { n_a: { x: 100, y: 200 }, n_b: { x: 600, y: 200 } }, edges: bends },
   };
 
   await replaceEmptySheet(page, JSON.stringify(schema));
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(edges(page)).toHaveCount(withLoop ? 2 : 1);
+  await expect(edges(page)).toHaveCount(links.length);
 }
 
-/** The line once the editor is idle: a bent line catches up with its node a render later (SSD-342). */
+/** The line once the editor is idle: a bent line catches up with its node a render later. */
 async function pathOf(page: Page, id = 'e_1') {
-  await page.evaluate(
-    () =>
-      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
-  );
+  await settle(page);
 
   return (await takeSnapshot(page)).edges.find((edge) => edge.id === id)!.path;
+}
+
+function isOnLeg(start: Point, end: Point, point: Point): boolean {
+  const isWithinX = point.x >= Math.min(start.x, end.x) && point.x <= Math.max(start.x, end.x);
+  const isWithinY = point.y >= Math.min(start.y, end.y) && point.y <= Math.max(start.y, end.y);
+  const isOnVertical = start.x === end.x && point.x === start.x && isWithinY;
+  const isOnHorizontal = start.y === end.y && point.y === start.y && isWithinX;
+
+  return isOnVertical || isOnHorizontal;
+}
+
+function isOnLine(points: Point[], point: Point): boolean {
+  return points.some((end, i) => {
+    const start = points[i - 1];
+
+    return start !== undefined && isOnLeg(start, end, point);
+  });
 }
 
 test('W1: излом рисуется ортогонально через точки', async ({ page }) => {
@@ -78,7 +96,7 @@ test('W1: излом рисуется ортогонально через точ
   const points = pointsOf(pathData);
 
   expect(pathData.startsWith('M')).toBe(true);
-  // углы скруглены квадратичной кривой Q (радиус EDGE_CORNER_RADIUS), других кривых нет
+  // Corners are rounded by a quadratic Q (EDGE_CORNER_RADIUS), there are no other curves.
   expect(pathData).not.toMatch(/[CSAZ]/);
   expect(pathData).toMatch(/Q/);
   expect(pathData).not.toContain('NaN');
@@ -118,11 +136,11 @@ test('W3: waypoints [] — автомаршрут (smoothstep)', async ({ page }
 });
 
 test('W4: самосвязь игнорирует изломы', async ({ page }) => {
-  await openWith(page, [{ x: 350, y: 60 }], true);
+  await openWith(page, [{ x: 350, y: 60 }], { hasLoop: true });
   const withWaypoints = await pathOf(page, 'e_2');
   const other = await page.context().newPage();
 
-  await openWith(other, [], true);
+  await openWith(other, [], { hasLoop: true });
   expect(await pathOf(other, 'e_2')).toBe(withWaypoints);
 });
 
@@ -132,27 +150,11 @@ test('W5: излом назад — ортогонально, без NaN', async
 
   expect(pathData).not.toContain('NaN');
   expect(isAxisAligned(pointsOf(pathData))).toBe(true);
-  // UX-02 P4: the bend is on the line, on a straight run or in a corner
+  // the bend is on the line, on a straight run or in a corner
   const points = pointsOf(pathData);
-  const on = (point: Point) =>
-    points.some((end, i) => {
-      const start = points[i - 1];
 
-      if (start === undefined) {
-        return false;
-      }
-
-      const inX = point.x >= Math.min(start.x, end.x) && point.x <= Math.max(start.x, end.x);
-      const inY = point.y >= Math.min(start.y, end.y) && point.y <= Math.max(start.y, end.y);
-
-      return (
-        (start.x === end.x && point.x === start.x && inY) ||
-        (start.y === end.y && point.y === start.y && inX)
-      );
-    });
-
-  expect(on({ x: 40, y: 200 }), `d=${pathData}`).toBe(true);
-  // UX-02 P3: no leg turns straight back on the one before it
+  expect(isOnLine(points, { x: 40, y: 200 }), `d=${pathData}`).toBe(true);
+  // no leg turns straight back on the one before it
   const dirs = points
     .slice(1)
     .map((end, i): [number, number] => [

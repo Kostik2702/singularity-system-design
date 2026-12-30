@@ -1,46 +1,17 @@
 /// <reference lib="dom" />
-// SSD-428: призрачная точка, у которой координаты не менялись, остаётся тем же DOM-узлом, пока тянут ручку
-// (ключ призрака стабилен между перерисовками; иначе React пересоздаёт узел и ломает hover и перетаскивание).
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blank, connect, edges, openEmptySheet, place, byTestId } from './support';
+// The key of a ghost is stable between renders: a recreated node would break its hover and its drag.
+import { expect, test } from '@playwright/test';
+import { bendHandles, blank } from './support';
+import { centreOf, ghosts, onLine, openLinkedSheet } from './waypoints-support';
 
 type Marked = Element & { __mark?: string };
-
-function handles(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint');
-}
-
-function ghosts(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint-ghost');
-}
-
-function edgePath(page: Page): Locator {
-  return edges(page).first().locator('.react-flow__edge-path').first();
-}
-
-function onLine(page: Page, share: number) {
-  return edgePath(page).evaluate((element, fraction) => {
-    const path = element as unknown as SVGPathElement;
-    const matrix = path.getScreenCTM()!;
-    const point = path.getPointAtLength(path.getTotalLength() * fraction);
-
-    return {
-      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
-      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
-    };
-  }, share);
-}
 
 test.use({ locale: 'en-US' });
 
 test('K1: a ghost whose place did not change is the same DOM node while a neighbouring handle is dragged', async ({
   page,
 }) => {
-  await openEmptySheet(page);
-  const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
-  const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
-
-  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
+  await openLinkedSheet(page);
   await blank(page);
   const line = await onLine(page, 0.2);
 
@@ -51,7 +22,7 @@ test('K1: a ghost whose place did not change is the same DOM node while a neighb
   const q2 = await onLine(page, 0.85);
 
   await page.mouse.dblclick(q2.x, q2.y);
-  await expect(handles(page)).toHaveCount(2);
+  await expect(bendHandles(page)).toHaveCount(2);
   const before = await ghosts(page).evaluateAll((elements) =>
     elements.map((element) => {
       (element as Marked).__mark = element.getAttribute('transform') ?? '';
@@ -59,8 +30,7 @@ test('K1: a ghost whose place did not change is the same DOM node while a neighb
       return element.getAttribute('transform');
     }),
   );
-  const box = (await handles(page).first().boundingBox())!;
-  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const centre = await centreOf(bendHandles(page).first());
 
   await page.mouse.move(centre.x, centre.y);
   await page.mouse.down();

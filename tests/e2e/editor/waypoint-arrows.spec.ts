@@ -1,8 +1,7 @@
 /// <reference lib="dom" />
-// SSD-195: серия стрелок на ручке излома это один шаг истории. Настоящие повторы клавиши в Chromium:
-// повторный `keyboard.down` даёт событие с `repeat: true`. `Date.now` страницы закреплён, чтобы медленная
-// машина не разорвала серию (окно 1 с). Связь `e` с изломами A (192, 72) на ручке 1 и B (216, 72) на ручке 2.
-import { expect, test, type Locator, type Page } from '@playwright/test';
+// A series of arrows on a bend handle is one history step. A repeated `keyboard.down` in Chromium gives `repeat: true`.
+// The page clock is frozen so that a slow machine does not break the series (a 1 s window).
+import { expect, test, type Page } from '@playwright/test';
 import { expectState, failNextWrite, setAutosave, setDelay } from '@tests/e2e/save/support';
 import {
   canvasOf,
@@ -13,8 +12,13 @@ import {
   selectEdgeVia,
   selectNode,
   setName,
+  bendHandles,
   byTestId,
+  pressUndo,
+  redoButton,
+  undoButton,
 } from './support';
+import { pressRedo } from './waypoints-support';
 
 test.use({ locale: 'en-US' });
 
@@ -41,27 +45,14 @@ const SCHEMA = JSON.stringify({
   },
 });
 
-function handles(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint');
+function at(x: number) {
+  return `translate(${x} 72)`;
 }
 
-function at(x: number, y = 72) {
-  return `translate(${x} ${y})`;
+function expectBend(page: Page, index: number, x: number) {
+  return expect(bendHandles(page).nth(index)).toHaveAttribute('transform', at(x));
 }
 
-function expectBend(page: Page, index: number, x: number, y = 72) {
-  return expect(handles(page).nth(index)).toHaveAttribute('transform', at(x, y));
-}
-
-function undo(page: Page) {
-  return page.keyboard.press('ControlOrMeta+z');
-}
-
-function redo(page: Page) {
-  return page.keyboard.press('ControlOrMeta+Shift+z');
-}
-
-/** Одно нажатие и `repeats` повторов той же клавиши, потом отпускание. */
 async function hold(page: Page, key: string, repeats: number): Promise<void> {
   for (let i = 0; i <= repeats; i++) {
     await page.keyboard.down(key);
@@ -80,21 +71,15 @@ async function open(page: Page): Promise<void> {
   await setAutosave(page, { isOn: false });
 }
 
-/** Связь выделена через панель, клавишей Tab фокус поставлен на ручку 1. */
 async function tabToHandle(page: Page, from = 'Alpha', to = 'Bravo'): Promise<void> {
   await selectEdgeVia(page, nodeByName(page, from), to);
-  await expect(handles(page)).toHaveCount(2);
+  await expect(bendHandles(page)).toHaveCount(2);
   await edges(page).first().focus();
   await page.keyboard.press('Tab');
-  await expect(handles(page).nth(0)).toBeFocused();
+  await expect(bendHandles(page).nth(0)).toBeFocused();
 }
 
-test('SSD-195 S-1: удержанная стрелка отменяется одним нажатием', async ({ page }) => {
-  await open(page);
-  await selectNode(page, nodeByName(page, 'Alpha'));
-  await setName(page, 'Renamed');
-  await expect(nodeByName(page, 'Renamed')).toHaveCount(1);
-  await tabToHandle(page, 'Renamed');
+async function watchArrowRepeats(page: Page): Promise<void> {
   await page.evaluate(() => {
     const seen: boolean[] = [];
 
@@ -105,14 +90,10 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
       true,
     );
   });
+}
 
-  await hold(page, 'ArrowRight', 9);
-  await expectBend(page, 0, 312);
-  expect(
-    await page.evaluate(() => (window as unknown as { seenRepeats: boolean[] }).seenRepeats),
-  ).toEqual([false, ...Array<boolean>(9).fill(true)]);
-
-  // всё, что появляется в живых областях от отмены серии (SSD-808: сообщение не больше одного раза)
+/** Collects everything the live regions show from now on. */
+async function watchAnnouncements(page: Page): Promise<void> {
   await page.evaluate(() => {
     const said: string[] = [];
 
@@ -131,18 +112,20 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
       }
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
-  await undo(page);
-  await expectBend(page, 0, 192);
-  await expect(nodeByName(page, 'Renamed')).toHaveCount(1);
-  await expect(byTestId(page, 'btn-redo')).toBeEnabled();
+}
+
+function announced(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { said: string[] }).said);
+}
+
+/** The sheet announces nothing about an undone bend; a control region proves the watcher hears. */
+async function expectSilentUndo(page: Page): Promise<void> {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))),
   );
-  const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
+  const said = await announced(page);
 
-  // вид схемы об отмене изломов не объявляет: ни одного сообщения, значит и не дважды
   expect(said, `объявлено: ${JSON.stringify(said)}`).toEqual([]);
-  // контроль: тот же наблюдатель видит сообщение живой области, если оно есть
   await page.evaluate(() => {
     const region = document.createElement('div');
 
@@ -150,20 +133,40 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
     document.body.append(region);
     region.append('control');
   });
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said))
-    .toEqual(['control']);
+  await expect.poll(() => announced(page)).toEqual(['control']);
   await page.evaluate(() => document.querySelector('body > [role=status]:last-child')!.remove());
+}
 
-  await redo(page);
+test('SSD-195 S-1: удержанная стрелка отменяется одним нажатием', async ({ page }) => {
+  await open(page);
+  await selectNode(page, nodeByName(page, 'Alpha'));
+  await setName(page, 'Renamed');
+  await expect(nodeByName(page, 'Renamed')).toHaveCount(1);
+  await tabToHandle(page, 'Renamed');
+  await watchArrowRepeats(page);
+
+  await hold(page, 'ArrowRight', 9);
   await expectBend(page, 0, 312);
-  await expect(byTestId(page, 'btn-redo')).toBeDisabled();
-  await undo(page);
-  await undo(page);
+  expect(
+    await page.evaluate(() => (window as unknown as { seenRepeats: boolean[] }).seenRepeats),
+  ).toEqual([false, ...Array<boolean>(9).fill(true)]);
+
+  await watchAnnouncements(page);
+  await pressUndo(page);
+  await expectBend(page, 0, 192);
+  await expect(nodeByName(page, 'Renamed')).toHaveCount(1);
+  await expect(redoButton(page)).toBeEnabled();
+  await expectSilentUndo(page);
+
+  await pressRedo(page);
+  await expectBend(page, 0, 312);
+  await expect(redoButton(page)).toBeDisabled();
+  await pressUndo(page);
+  await pressUndo(page);
   await expectBend(page, 0, 192);
   await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
   await expect(nodeByName(page, 'Renamed')).toHaveCount(0);
-  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
+  await expect(undoButton(page)).toBeDisabled();
 });
 
 test('SSD-195 S-4: сохранение между двумя удержаниями и Tab на другую ручку начинают новый шаг', async ({
@@ -175,35 +178,34 @@ test('SSD-195 S-4: сохранение между двумя удержания
   await expectBend(page, 0, 228);
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'saved');
-  await expect(handles(page).nth(0)).toBeFocused();
+  await expect(bendHandles(page).nth(0)).toBeFocused();
   await hold(page, 'ArrowRight', 2);
   await expectBend(page, 0, 264);
-  await undo(page);
+  await pressUndo(page);
   await expectBend(page, 0, 228);
   await expectState(page, 'saved');
-  await undo(page);
+  await pressUndo(page);
   await expectBend(page, 0, 192);
-  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
+  await expect(undoButton(page)).toBeDisabled();
 
-  // Tab туда и обратно: три серии на двух ручках это три шага
   await hold(page, 'ArrowRight', 1);
   await page.keyboard.press('Tab');
-  await expect(handles(page).nth(1)).toBeFocused();
+  await expect(bendHandles(page).nth(1)).toBeFocused();
   await hold(page, 'ArrowRight', 1);
   await page.keyboard.press('Shift+Tab');
-  await expect(handles(page).nth(0)).toBeFocused();
+  await expect(bendHandles(page).nth(0)).toBeFocused();
   await hold(page, 'ArrowRight', 1);
   await expectBend(page, 0, 240);
   await expectBend(page, 1, 240);
-  await undo(page);
+  await pressUndo(page);
   await expectBend(page, 0, 216);
   await expectBend(page, 1, 240);
-  await undo(page);
+  await pressUndo(page);
   await expectBend(page, 0, 216);
   await expectBend(page, 1, 216);
-  await undo(page);
+  await pressUndo(page);
   await expectBend(page, 0, 192);
-  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
+  await expect(undoButton(page)).toBeDisabled();
 });
 
 test('SSD-195 с SSD-837: лист стал занят посреди удержания, нажатия занятости шагов не добавляют', async ({
@@ -235,14 +237,16 @@ test('SSD-195 с SSD-837: лист стал занят посреди удерж
   await expect(canvasOf(page)).toBeVisible();
   const field = page.getByRole('textbox', { name: 'Diagram name' });
 
-  if ((await field.count()) > 0) {
+  const isFieldOpen = (await field.count()) > 0;
+
+  if (isFieldOpen) {
     await field.press('Escape');
   }
 
   await expectBend(page, 0, 252);
-  await undo(page);
+  await pressUndo(page);
   await expectBend(page, 0, 228);
-  await undo(page);
+  await pressUndo(page);
   await expectBend(page, 0, 192);
-  await expect(byTestId(page, 'btn-undo')).toBeDisabled();
+  await expect(undoButton(page)).toBeDisabled();
 });

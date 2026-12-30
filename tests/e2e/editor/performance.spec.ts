@@ -12,6 +12,7 @@ import {
   sum,
   type Machine,
 } from '@tests/fixtures/performance/measure';
+import { visibleNodes, zoomOf } from '@tests/fixtures/performance/sheet';
 import {
   dropNode,
   edges,
@@ -21,12 +22,18 @@ import {
   replaceEmptySheet,
   byTestId,
 } from './support';
+import { centreOf } from './waypoints-support';
 
 test.use({ locale: 'en-US' });
 
-type Stats = { frames: number; mean: number; p95: number; max: number; wall: number };
+interface Stats {
+  frames: number;
+  mean: number;
+  p95: number;
+  max: number;
+  wall: number;
+}
 
-/** Запускает в странице запись интервалов между кадрами (requestAnimationFrame). */
 async function startFrames(page: Page) {
   await page.evaluate(() => {
     const testWindow = window as unknown as { __frames: number[]; __run: boolean };
@@ -56,15 +63,109 @@ async function stopFrames(page: Page, wall: number): Promise<Stats> {
     return testWindow.__frames.slice(1);
   });
   const sorted = [...frames].sort((left, right) => left - right);
-  const sum = frames.reduce((total, value) => total + value, 0);
+  const total = sum(frames);
 
   return {
     frames: frames.length,
-    mean: sum / Math.max(frames.length, 1),
+    mean: total / Math.max(frames.length, 1),
     p95: sorted[Math.floor(sorted.length * 0.95)] ?? 0,
     max: sorted[sorted.length - 1] ?? 0,
     wall,
   };
+}
+
+/** A 10 by 10 grid of five node types at the scale of 50 %: 99 drops from the palette after the first one. */
+async function dropGrid(page: Page): Promise<void> {
+  const types = ['service', 'client', 'database', 'cache', 'queue'] as const;
+
+  for (let i = 1; i < 100; i++) {
+    const column = i % 10;
+    const row = Math.floor(i / 10);
+
+    await dropNode(page, types[i % types.length]!, { x: 60 + column * 82, y: 50 + row * 72 });
+  }
+}
+
+/** The scale is lowered after the first node: on an empty sheet a node lands on the drop point. */
+async function openGridSheet(page: Page): Promise<void> {
+  await openEmptySheet(page, { project: 'Big' });
+  await dropNode(page, 'service', { x: 60, y: 50 });
+  const level = byTestId(page, 'zoom-level');
+  const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
+
+  for (let i = 0; i < 12; i++) {
+    const percent = await numberIn(level);
+
+    if (percent <= 50) {
+      break;
+    }
+
+    await zoomOut.click();
+  }
+
+  await expect.poll(() => numberIn(level)).toBeLessThanOrEqual(50);
+  await page.waitForTimeout(300);
+  await dropGrid(page);
+}
+
+/** Drags a node in the middle of the grid by 120 mouse moves. */
+async function measureNodeDrag(page: Page) {
+  const target = nodes(page).nth(55);
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  await startFrames(page);
+  const t0 = Date.now();
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 150, y - 100, { steps: 120 });
+  await page.mouse.up();
+  const drag = await stopFrames(page, Date.now() - t0);
+  const moved = (await target.boundingBox())!;
+
+  return { drag, box, moved };
+}
+
+async function turnWheel(page: Page, deltaY: number): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    await page.mouse.wheel(0, deltaY);
+    await page.waitForTimeout(16);
+  }
+}
+
+/** 40 steps of the wheel with Ctrl forward (the scale grows) and as many back. */
+async function measureWheelZoom(page: Page) {
+  const level = byTestId(page, 'zoom-level');
+  const z0 = await numberIn(level);
+  const bounds = (await byTestId(page, 'canvas').boundingBox())!;
+
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.keyboard.down('Control');
+  await startFrames(page);
+  const t1 = Date.now();
+
+  await turnWheel(page, -60);
+  const topZoom = await numberIn(level);
+
+  await turnWheel(page, 60);
+  const zoom = await stopFrames(page, Date.now() - t1);
+
+  await page.keyboard.up('Control');
+
+  return { zoom, z0, topZoom };
+}
+
+/**
+ * On the author's machine a frame took 16.7 ms and the largest one 100 ms (zoom). The limits keep at least x3 of
+ * that, so a slow CI machine does not blink and a frame over 0.3 s or a steady rate below 20 fps is caught.
+ */
+function expectSmooth(name: string, stats: Stats): void {
+  expect(stats.frames, `${name}: кадры шли`).toBeGreaterThan(20);
+  expect(stats.mean, `${name}: средний кадр, мс`).toBeLessThan(50);
+  expect(stats.p95, `${name}: 95-й процентиль, мс`).toBeLessThan(50);
+  expect(stats.max, `${name}: наибольший кадр, мс`).toBeLessThan(300);
 }
 
 test.describe('Редактор: 100 узлов', () => {
@@ -72,122 +173,48 @@ test.describe('Редактор: 100 узлов', () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await openEmptySheet(page, { project: 'Big' });
-    // масштаб уменьшаем после первого узла: на пустом листе узел падает в точку броска (E4d)
-    await dropNode(page, 'service', { x: 60, y: 50 });
-    const level = byTestId(page, 'zoom-level');
-    const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
-
-    for (let i = 0; i < 12 && (await numberIn(level)) > 50; i++) {
-      await zoomOut.click();
-    }
-
-    await expect.poll(() => numberIn(level)).toBeLessThanOrEqual(50);
-    await page.waitForTimeout(300);
-    // сетка 10x10 из пяти типов узлов: 99 бросков из палитры на листе при масштабе 50%
-    const types = ['service', 'client', 'database', 'cache', 'queue'] as const;
-
-    for (let i = 1; i < 100; i++) {
-      const column = i % 10;
-      const row = Math.floor(i / 10);
-
-      await dropNode(page, types[i % types.length]!, { x: 60 + column * 82, y: 50 + row * 72 });
-    }
-
+    await openGridSheet(page);
     await expect(nodes(page)).toHaveCount(100);
     expect(await numberIn(byTestId(page, 'node-count'))).toBe(100);
     await page.waitForTimeout(300);
-    // перетаскивание: самый верхний по порядку узел, 120 движений мыши
-    const target = nodes(page).nth(55);
-    const box = (await target.boundingBox())!;
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
 
-    await startFrames(page);
-    const t0 = Date.now();
-
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x - 150, y - 100, { steps: 120 });
-    await page.mouse.up();
-    const drag = await stopFrames(page, Date.now() - t0);
-    const moved = (await target.boundingBox())!;
+    const { drag, box, moved } = await measureNodeDrag(page);
 
     expect(Math.abs(moved.x - box.x) + Math.abs(moved.y - box.y)).toBeGreaterThan(20);
+    const { zoom, z0, topZoom } = await measureWheelZoom(page);
 
-    // масштаб: 40 шагов колеса с Ctrl вперёд (масштаб растёт) и столько же назад
-    const z0 = await numberIn(level);
-    const bounds = (await byTestId(page, 'canvas').boundingBox())!;
-
-    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-    await page.keyboard.down('Control');
-    await startFrames(page);
-    const t1 = Date.now();
-
-    for (let i = 0; i < 40; i++) {
-      await page.mouse.wheel(0, -60);
-      await page.waitForTimeout(16);
-    }
-
-    const topZoom = await numberIn(level);
-
-    for (let i = 0; i < 40; i++) {
-      await page.mouse.wheel(0, 60);
-      await page.waitForTimeout(16);
-    }
-
-    const zoom = await stopFrames(page, Date.now() - t1);
-
-    await page.keyboard.up('Control');
-    // контроль, что замеряли именно масштаб: он менялся, и на листе всё ещё 100 узлов
+    // control that it was the zoom that was measured: the scale changed and all nodes are still there
     expect(topZoom).toBeGreaterThan(z0);
     await expect(nodes(page)).toHaveCount(100);
-
     console.log('PERF drag', JSON.stringify(drag), 'zoom', JSON.stringify(zoom), z0, topZoom);
-
-    // Пороги. Замер на машине автора: кадр 16.7 мс (60 кадров/с, предел headless), наибольший кадр
-    // за три прогона 100 мс (масштаб). Пороги с запасом не меньше x3 (средний и 95-й процентиль: 50 мс,
-    // наибольший: 300 мс), чтобы медленная машина CI не мигала, а настоящая просадка
-    // (кадр дольше 0,3 с или стабильно ниже 20 кадров/с) ловилась.
-    for (const [name, stats] of [
-      ['перетаскивание', drag],
-      ['масштаб', zoom],
-    ] as const) {
-      expect(stats.frames, `${name}: кадры шли`).toBeGreaterThan(20);
-      expect(stats.mean, `${name}: средний кадр, мс`).toBeLessThan(50);
-      expect(stats.p95, `${name}: 95-й процентиль, мс`).toBeLessThan(50);
-      expect(stats.max, `${name}: наибольший кадр, мс`).toBeLessThan(300);
-    }
+    expectSmooth('перетаскивание', drag);
+    expectSmooth('масштаб', zoom);
   });
 });
 
-// ---------------------------------------------------------------------------------------------
-// 500 узлов и 700 связей: лист открывается из готового файла-эталона
-// ---------------------------------------------------------------------------------------------
-
 const BIG_FILE = new URL('../../fixtures/performance/big-500-700.schema.json', import.meta.url);
-/** Тот же лист, но у каждой второй связи (350 из 700) по 2-4 ручных излома; см. generate-big-sheet-bends.ts. */
+/** The same sheet with 2 to 4 manual bends on every second link, see generate-big-sheet-bends.ts. */
 const BIG_BENDS_FILE = new URL(
   '../../fixtures/performance/big-500-700-bends.schema.json',
   import.meta.url,
 );
-/** Шаг сетки листа в его единицах (SNAP_STEP продукта). */
+/** In sheet units, as the grid of the product. */
 const SNAP_STEP = 12;
 const BIG_NODES = 500;
 const BIG_EDGES = 700;
 const SAMPLES = 5;
 /**
- * Первый замер каждого прогона прогревочный (JIT, первые раскладки): на 500 узлах он на 40-60 %
- * выше остальных (SSD-409: 380-490 мс против 250-330) и тянет медиану. Снимается WARMUP + SAMPLES
- * замеров, первый только печатается (warm=...), медиана и проверки идут по последним SAMPLES.
+ * The first sample of a run warms up (JIT, first layouts) and runs 40-60 % slower on 500 nodes, so it is only printed
+ * (warm=) and the median and the checks take the last SAMPLES.
  */
 const WARMUP = 1;
 const RUNS = WARMUP + SAMPLES;
+/** Moves of one dragging gesture. */
+const STEPS = 30;
 
 /**
- * Эталон подкладывается как файл схемы в снимок хранилища (так же устроено сохранение проекта):
- * проект и первая схема создаются интерфейсом, затем файл схемы заменяется эталоном, страница
- * перезагружается, и схема открывается как обычная, с диска. Код продукта эталон не строит.
+ * The reference replaces the diagram file in the storage snapshot and the page reloads, so it opens from disk as any
+ * diagram does and no product code builds it.
  */
 async function openBigSheet(page: Page, file: URL = BIG_FILE): Promise<void> {
   const reference = readFileSync(file, 'utf8');
@@ -210,59 +237,20 @@ async function timed(page: Page, act: () => Promise<void>): Promise<number> {
   return Date.now() - t0;
 }
 
-/**
- * Индексы узлов, которые целиком видны на листе (масштаб 50% показывает только часть схемы),
- * по одному на каждый шаг из видимых: середина листа и вокруг неё.
- */
-async function visibleNodes(page: Page, count: number): Promise<number[]> {
-  const found = await page.evaluate(() => {
-    const sheet = document.querySelector('[data-testid=canvas]')!.getBoundingClientRect();
-    const list = [...document.querySelectorAll('[data-testid=canvas-node]')];
-    const centerX = sheet.x + sheet.width / 2;
-    const centerY = sheet.y + sheet.height / 2;
-
-    return list
-      .map((element, i) => ({ i, rect: element.getBoundingClientRect() }))
-      .filter(
-        ({ rect }) =>
-          rect.x > sheet.x + 40 &&
-          rect.right < sheet.right - 40 &&
-          rect.y > sheet.y + 40 &&
-          rect.bottom < sheet.bottom - 40,
-      )
-      .sort(
-        (left, right) =>
-          Math.hypot(left.rect.x - centerX, left.rect.y - centerY) -
-          Math.hypot(right.rect.x - centerX, right.rect.y - centerY),
-      )
-      .map(({ i }) => i);
-  });
-  // не соседние: берём каждый третий ближайший к середине
-  const picked = found.filter((_, index) => index % 3 === 0).slice(0, count);
-
-  expect(picked.length, 'на листе видно достаточно узлов для замера').toBe(count);
-
-  return picked;
-}
-
-async function centre(page: Page, index: number) {
-  const box = (await nodes(page).nth(index).boundingBox())!;
-
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
-/**
- * Пауза, после которой на листе не осталось отложенной работы: таймер автосохранения (1000 мс,
- * AUTOSAVE_DELAY_MS продукта) и ещё 500 мс. Перед каждой калибровкой, первой и повторной.
- */
+/** Longer than the autosave timer of the product, so no postponed work is left on the sheet before a calibration. */
 const AUTOSAVE_MS = 1000;
 const PAUSE_MS = AUTOSAVE_MS + 500;
 
 /**
- * Замедление CPU вкладки: rate — последнее отправленное и подтверждённое CDP значение (у новой сессии 1),
- * calibrated — значение, при котором шёл эталон последней калибровки. Ставит его только setCpuRate.
+ * `rate` is the last CPU slowdown CDP confirmed (1 in a new session), `calibrated` the one the reference of the last
+ * calibration ran at. Only setCpuRate writes it.
  */
-type Cpu = { cdp: CDPSession; rate: number; previous: number; calibrated: number };
+interface Cpu {
+  cdp: CDPSession;
+  rate: number;
+  previous: number;
+  calibrated: number;
+}
 
 async function openCpu(page: Page): Promise<Cpu> {
   const cdp = await page.context().newCDPSession(page);
@@ -279,8 +267,8 @@ async function setCpuRate(cpu: Cpu, rate: number): Promise<void> {
 }
 
 /**
- * calibrate (общий модуль) с тем же setCpuRate. Последней она отправляет выбранное замедление, а до
- * того снимает эталон, поэтому значение перед последней отправкой и есть замедление калибровки.
+ * calibrate measures the reference and only then sends the chosen slowdown, so the value before the last send is the
+ * one of the calibration.
  */
 async function calibrateCpu(page: Page, cpu: Cpu): Promise<Machine> {
   const session = {
@@ -294,8 +282,8 @@ async function calibrateCpu(page: Page, cpu: Cpu): Promise<Machine> {
 }
 
 /**
- * Точка узла, под которой лежит он сам: середина, а если на неё легла подпись связи или другой узел
- * (так бывает после первой серии, сдвинувшей узлы), то соседняя. Нажатие мимо узла тащило бы лист.
+ * The middle of a node may be covered by a link label or another node, and a press that misses the node would drag the
+ * sheet.
  */
 async function grabPoint(page: Page, index: number) {
   const point = await nodes(page)
@@ -327,52 +315,26 @@ let CPU: Cpu;
 let MACHINE: Machine;
 let ZOOM = 1;
 
-/** Текущий масштаб листа из transform .react-flow__viewport (scale последнего значения matrix/scale). */
-async function viewportZoom(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const element = document.querySelector('.react-flow__viewport') as HTMLElement;
-
-    return new DOMMatrixReadOnly(getComputedStyle(element).transform).a;
-  });
-}
-
-// ---------------------------------------------------------------------------------------------
-// Калибровка скорости машины
-// ---------------------------------------------------------------------------------------------
-
-// Главная мера всех трёх проверок: суммарное время задач главного потока страницы за серию
-// (CDP Performance, TaskDuration). Она растёт линейно со скоростью CPU, поэтому после калибровки
-// не зависит от машины, и у неё нет обрыва: длинная задача считается только от 50 мс, а сумма
-// таких задач на медленной машине росла скачком (CI: 681-889 мс при вводе против 0-84 локально).
-// Шаг до отрисовки и длинные задачи только печатаются: шаг кратен кадру 16,7 мс (у ввода 4 кадра
-// против 11, у перетаскивания 3 против 3-12), и порог с запасом в 1,5 раза по обе стороны не
-// проходит; наибольший шаг при поломке (433-631 мс) вообще ниже прежнего порога 1000.
-//
-// Замер (CPU x4 после калибровки, медиана пяти выборок по трём прогонам, по три прогона с имитацией
-// медленной машины x2 и x3 дали те же числа в пределах 6%), мс:
-//   серия               здоровый код    поломка (кэш узлов / кэш связей)   порог   запас вниз / вверх
-//   перетаскивание      563-664         3753-4140 / 3288-3676              1500    2,3 / 2,2
-//   выделение           169-205         602-640 / 595-616                  350     1,7 / 1,7
-//   ввод девяти знаков  326-365         1914-2141 / 1755-1867              800     2,2 / 2,2
+// The measure is the main thread time of a series, which calibration makes independent of the machine. See
+// docs/code/testing.md, "tests/e2e/editor: the measurements on 500 nodes".
 const BUSY_LIMIT = { drag: 1500, select: 350, type: 800 } as const;
 
-/** Имитация более медленной машины: замедление CPU, включённое ещё до калибровки. */
+/** Stands for a slower machine: the CPU is slowed down before the calibration. */
 const SIM = simSlowdown();
 const CALIBRATION = { sim: SIM, label: 'PERF500' } as const;
 
 /**
- * Печатает все числа замера; возвращает сводку для проверок. Все массивы по одному элементу на
- * замер (WARMUP + SAMPLES); первый замер печатается отдельно (warm=), в сводку и в проверки не идёт.
- * series= в конце строки: номер серии (1 или 2, см. busyVerdict).
+ * One element per sample; the first one warms up, is printed as warm= and stays out of the result. series= is 1 or 2.
  */
-function report(
-  name: string,
-  series: number,
-  allMedians: number[],
-  allMaxima: number[],
-  allLongs: number[][],
-  allBusy: number[],
-) {
+interface Measured {
+  medians: number[];
+  maxima: number[];
+  longs: number[][];
+  busy: number[];
+}
+
+function report(name: string, series: number, all: Measured) {
+  const { medians: allMedians, maxima: allMaxima, longs: allLongs, busy: allBusy } = all;
   const warm = {
     ms: Math.round(allMedians[0] ?? 0),
     max: Math.round(allMaxima[0] ?? 0),
@@ -396,22 +358,18 @@ function report(
 }
 
 /**
- * Последовательная выборка (SSD-437). Серия из пяти замеров на CI шумит сильнее, чем позволяет
- * запас: SSD-440, 21 попытка CI, здоровая медиана выделения 264 мс на медленных раннерах (эталон от
- * 190 мс, замедление около 1,35) и 301 на быстрых (около 2,2), внутри одной машины 186-399 при
- * пороге 350 и stretch почти всегда 1,00; ложный красный у выделения в 3 записях из 42, у
- * перетаскивания в 1 из 42 (1502 при пороге 1500). Поэтому серия с медианой не ниже порога ещё не
- * вердикт: калибровка повторяется (замедление CPU выставляется заново) и снимается вторая серия с
- * тем же прогревом; вердикт — медиана всех десяти замеров против порога, растянутого на больший
- * stretch двух калибровок. Обе серии печатаются (series=1, series=2) со строкой verdict, так что по
- * логу CI видно, была ли вторая. «Повтор, и достаточно пройти его» отвергнут: регрессия x1,5
- * проходила бы так примерно в трети случаев; здоровый прогон второй серии не делает.
+ * A median at or above the limit is not yet a verdict on CI: see docs/code/testing.md, "tests/e2e/editor: the
+ * measurements on 500 nodes".
  */
+interface Verdict {
+  name: string;
+  limit: number;
+  what: string;
+}
+
 async function busyVerdict(
   page: Page,
-  name: string,
-  limit: number,
-  what: string,
+  { name, limit, what }: Verdict,
   series: (seriesNumber: number) => Promise<number[]>,
 ): Promise<void> {
   const t0 = Date.now();
@@ -422,8 +380,8 @@ async function busyVerdict(
     return;
   }
 
-  // вторая серия идёт столько же, сколько первая (при поломке кэша — минуты): время теста растёт на
-  // её двойную длительность, чтобы вердикт выносила проверка, а не тайм-аут
+  // The second series takes as long as the first (minutes when a cache is broken), so that a check, not a timeout,
+  // decides.
   test.info().setTimeout(test.info().timeout + 2 * (Date.now() - t0) + 30_000);
   await page.waitForTimeout(PAUSE_MS);
   MACHINE = await calibrateCpu(page, CPU);
@@ -437,12 +395,354 @@ async function busyVerdict(
   expect(pooledMedian(all), `${what}, две серии`).toBeLessThan(limit * stretch);
 }
 
+/** One measured gesture: the time of each of its moves, the main thread time and the long tasks of the whole. */
+interface Sample {
+  lat: number[];
+  busy: number;
+  longs: number[];
+}
+
+/** The moves of a held button: the caller has pressed it and releases it after. */
+async function measureMoves(page: Page, move: (step: number) => Promise<void>): Promise<Sample> {
+  await settle(page);
+  await startLongTasks(page);
+  const b0 = await busyMs(CPU.cdp);
+  const lat: number[] = [];
+
+  for (let step = 1; step <= STEPS; step++) {
+    lat.push(await timed(page, () => move(step)));
+  }
+
+  const busy = (await busyMs(CPU.cdp)) - b0;
+
+  return { lat, busy, longs: await stopLongTasks(page) };
+}
+
+function reportMoves(name: string, series: number, samples: Sample[]): number[] {
+  return report(name, series, {
+    medians: samples.map((sample) => median(sample.lat)),
+    maxima: samples.map((sample) => Math.max(...sample.lat)),
+    longs: samples.map((sample) => sample.longs),
+    busy: samples.map((sample) => sample.busy),
+  }).busy;
+}
+
+type Places = Map<number, { x: number; y: number }>;
+
+/** The reference sheet is off the grid and a released node snaps to it: the same place within one step. */
+async function expectNodesReturned(page: Page, start: Places): Promise<void> {
+  const grid = SNAP_STEP * ZOOM + 0.5;
+
+  for (const [index, was] of start) {
+    const now = (await nodes(page).nth(index).boundingBox())!;
+    const off = Math.max(Math.abs(now.x - was.x), Math.abs(now.y - was.y));
+
+    expect(off, `узел ${index} вернулся на место`).toBeLessThanOrEqual(grid);
+  }
+}
+
+/** The first series drags the nodes one way and remembers their places, the second drags them back. */
+async function dragNode(page: Page, run: number, { way, start }: { way: number; start: Places }) {
+  const index = MIDDLE[run]!;
+  const target = nodes(page).nth(index);
+  const { x, y } = await grabPoint(page, index);
+  const before = (await target.boundingBox())!;
+
+  if (way === -1) {
+    start.set(index, before);
+  }
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // the path in sheet units does not depend on the zoom: 4 by 2 units a step
+  const sample = await measureMoves(page, (step) =>
+    page.mouse.move(x + way * step * 4 * ZOOM, y + way * step * 2 * ZOOM),
+  );
+
+  await page.mouse.up();
+  const after = (await target.boundingBox())!;
+
+  expect(
+    Math.abs(after.x - before.x) + Math.abs(after.y - before.y),
+    'узел сдвинулся',
+  ).toBeGreaterThan(20);
+
+  return sample;
+}
+
+async function dragSeries(page: Page, seriesNumber: number, start: Places): Promise<number[]> {
+  const samples: Sample[] = [];
+  const way = seriesNumber === 1 ? -1 : 1;
+
+  for (let run = 0; run < RUNS; run++) {
+    samples.push(await dragNode(page, run, { way, start }));
+  }
+
+  if (seriesNumber === 2) {
+    await expectNodesReturned(page, start);
+  }
+
+  return reportMoves('drag', seriesNumber, samples);
+}
+
+/** Selects a node by a click and then its link by the row of the panel, and times both. */
+async function selectOnce(page: Page, run: number) {
+  const index = MIDDLE[run]!;
+  const target = nodes(page).nth(index);
+  const { x, y } = await centreOf(nodes(page).nth(index));
+
+  await startLongTasks(page);
+  const b0 = await busyMs(CPU.cdp);
+  const nodeMs = await timed(page, async () => {
+    await page.mouse.click(x, y);
+    await expect(target).toHaveAttribute('data-selected', 'true');
+  });
+
+  await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'node');
+  const row = byTestId(page, 'inspector-edge-row').first();
+  const edgeMs = await timed(page, async () => {
+    await row.click();
+    await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
+  });
+  const busy = (await busyMs(CPU.cdp)) - b0;
+
+  return { nodeMs, edgeMs, busy, longs: await stopLongTasks(page) };
+}
+
+async function selectSeries(page: Page, seriesNumber: number): Promise<number[]> {
+  const samples: Awaited<ReturnType<typeof selectOnce>>[] = [];
+
+  for (let run = 0; run < RUNS; run++) {
+    samples.push(await selectOnce(page, run));
+  }
+
+  return report('select', seriesNumber, {
+    medians: samples.map(({ nodeMs, edgeMs }) => nodeMs + edgeMs),
+    maxima: samples.map(({ nodeMs, edgeMs }) => Math.max(nodeMs, edgeMs)),
+    longs: samples.map((sample) => sample.longs),
+    busy: samples.map((sample) => sample.busy),
+  }).busy;
+}
+
+interface EdgeGrab {
+  id: string;
+  x: number;
+  y: number;
+  distance: number;
+}
+
+/**
+ * A point of each of `RUNS` bent links where the pointer hits that very link. With `only` empty these are even links
+ * of the reference (see generate-big-sheet-bends.ts) near the middle; otherwise the same links are searched again,
+ * because the first series moved their handles and lines.
+ */
+async function findBentEdges(page: Page, only: string[]): Promise<EdgeGrab[]> {
+  return page.evaluate(
+    ({ want, only }) => {
+      const sheet = document.querySelector('[data-testid=canvas]')!.getBoundingClientRect();
+      const centerX = sheet.x + sheet.width / 2;
+      const centerY = sheet.y + sheet.height / 2;
+      const isRepeat = only.length > 0;
+      const margin = isRepeat ? 10 : 60;
+      const shares = [0.5, 0.4, 0.6, 0.3, 0.7];
+
+      if (isRepeat) {
+        shares.push(0.2, 0.8, 0.45, 0.55, 0.35, 0.65, 0.1, 0.9);
+      }
+
+      function isWanted(id: string): boolean {
+        return isRepeat ? only.includes(id) : Number(id.slice(2)) % 2 === 0;
+      }
+
+      function isWithinSheet(x: number, y: number): boolean {
+        const isWithinAcross = x >= sheet.x + margin && x <= sheet.right - margin;
+        const isWithinDown = y >= sheet.y + margin && y <= sheet.bottom - margin;
+
+        return isWithinAcross && isWithinDown;
+      }
+
+      function isHit(id: string, x: number, y: number): boolean {
+        const top = document
+          .elementFromPoint(x, y)
+          ?.closest<HTMLElement>('[data-testid=canvas-edge]');
+
+        return top?.dataset.edgeId === id;
+      }
+
+      function grab(path: SVGPathElement, id: string) {
+        const matrix = path.getScreenCTM()!;
+        const length = path.getTotalLength();
+
+        for (const share of shares) {
+          const point = path.getPointAtLength(length * share);
+          const x = point.x * matrix.a + point.y * matrix.c + matrix.e;
+          const y = point.x * matrix.b + point.y * matrix.d + matrix.f;
+
+          if (isWithinSheet(x, y) && isHit(id, x, y)) {
+            return { id, x, y, distance: Math.hypot(x - centerX, y - centerY) };
+          }
+        }
+
+        return null;
+      }
+
+      const out: { id: string; x: number; y: number; distance: number }[] = [];
+
+      for (const element of document.querySelectorAll<HTMLElement>('[data-testid=canvas-edge]')) {
+        const id = element.dataset.edgeId ?? '';
+
+        if (!isWanted(id)) {
+          continue;
+        }
+
+        const path = element.querySelector<SVGPathElement>('.react-flow__edge-path');
+        const found = path ? grab(path, id) : null;
+
+        if (found) {
+          out.push(found);
+        }
+      }
+
+      if (isRepeat) {
+        return only.flatMap((id) => out.filter((entry) => entry.id === id));
+      }
+
+      out.sort((left, right) => left.distance - right.distance);
+
+      return out.filter((_, index) => index % 3 === 0).slice(0, want);
+    },
+    { want: RUNS, only },
+  );
+}
+
+type Handles = Map<string, (string | null)[]>;
+
+function handlePlaces(page: Page): Promise<(string | null)[]> {
+  return byTestId(page, 'canvas-waypoint').evaluateAll((all) =>
+    all.map((element) => element.getAttribute('transform')),
+  );
+}
+
+function numbersOf(places: (string | null)[]): number[] {
+  return places.flatMap((text) => (text ?? '').match(/-?[\d.]+/g)?.map(Number) ?? []);
+}
+
+async function expectHandlesReturned(page: Page, id: string, start: Handles): Promise<void> {
+  const was = numbersOf(start.get(id)!);
+  const now = numbersOf(await handlePlaces(page));
+
+  expect(now.length, `у связи ${id} те же ручки`).toBe(was.length);
+  const off = Math.max(...now.map((value, i) => Math.abs(value - was[i]!)));
+
+  expect(off, `ручки связи ${id} вернулись на место`).toBeLessThanOrEqual(SNAP_STEP);
+}
+
+async function selectBentEdge(page: Page, edge: EdgeGrab): Promise<void> {
+  await page.mouse.click(edge.x, edge.y);
+  await expect(
+    page.locator(`[data-testid=canvas-edge][data-edge-id="${edge.id}"]`),
+  ).toHaveAttribute('data-selected', 'true');
+  const count = await byTestId(page, 'canvas-waypoint').count();
+
+  expect(count, `у связи ${edge.id} от двух до четырёх ручек`).toBeGreaterThanOrEqual(2);
+  expect(count).toBeLessThanOrEqual(4);
+}
+
+/** The first series drags the first handle one way and remembers the places, the second drags it back. */
+async function dragHandle(
+  page: Page,
+  edge: EdgeGrab,
+  { way, start }: { way: number; start: Handles },
+): Promise<Sample> {
+  await selectBentEdge(page, edge);
+  const handle = byTestId(page, 'canvas-waypoint').first();
+
+  if (way === -1) {
+    start.set(edge.id, await handlePlaces(page));
+  }
+
+  const before = await handle.getAttribute('transform');
+  const { x, y } = await centreOf(handle);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  const sample = await measureMoves(page, (step) =>
+    page.mouse.move(x + way * step * 2, y + way * step),
+  );
+
+  await page.mouse.up();
+  expect(await handle.getAttribute('transform'), 'ручка сдвинулась').not.toBe(before);
+
+  if (way === 1) {
+    await expectHandlesReturned(page, edge.id, start);
+  }
+
+  return sample;
+}
+
+async function handleSeries(page: Page, seriesNumber: number, start: Handles): Promise<number[]> {
+  const found = await findBentEdges(page, [...start.keys()]);
+
+  expect(found.length, 'на листе видно достаточно связей с изломами').toBe(RUNS);
+
+  const way = seriesNumber === 1 ? -1 : 1;
+  const samples: Sample[] = [];
+
+  for (const edge of found) {
+    samples.push(await dragHandle(page, edge, { way, start }));
+  }
+
+  return reportMoves('handle-drag', seriesNumber, samples);
+}
+
+/** Types a new name into the panel key by key; `suffix` keeps the second series from writing the same name. */
+async function typeName(page: Page, run: number, suffix: string): Promise<Sample> {
+  const index = MIDDLE[run]!;
+  const target = nodes(page).nth(index);
+  const { x, y } = await centreOf(nodes(page).nth(index));
+  const text = `Renamed${run}${suffix}`;
+
+  await page.mouse.click(x, y);
+  await expect(target).toHaveAttribute('data-selected', 'true');
+  const field = byTestId(page, 'inspector-name');
+
+  await field.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await settle(page);
+  await startLongTasks(page);
+  const b0 = await busyMs(CPU.cdp);
+  const lat: number[] = [];
+
+  for (const char of text) {
+    lat.push(await timed(page, () => page.keyboard.type(char)));
+  }
+
+  const busy = (await busyMs(CPU.cdp)) - b0;
+  const longs = await stopLongTasks(page);
+
+  await expect(field).toHaveValue(text);
+  await expect(target).toContainText(text);
+
+  return { lat, busy, longs };
+}
+
+async function typeSeries(page: Page, seriesNumber: number): Promise<number[]> {
+  const samples: Sample[] = [];
+
+  for (let run = 0; run < RUNS; run++) {
+    samples.push(await typeName(page, run, seriesNumber === 1 ? 'x' : 'y'));
+  }
+
+  return reportMoves('type', seriesNumber, samples);
+}
+
 const VARIANTS = [
-  { title: 'Редактор: 500 узлов и 700 связей', file: BIG_FILE, bends: false },
+  { title: 'Редактор: 500 узлов и 700 связей', file: BIG_FILE, hasBends: false },
   {
     title: 'Редактор: 500 узлов и 700 связей, половина с изломами',
     file: BIG_BENDS_FILE,
-    bends: true,
+    hasBends: true,
   },
 ] as const;
 
@@ -455,383 +755,77 @@ for (const variant of VARIANTS) {
       MIDDLE = await visibleNodes(page, RUNS);
       CPU = await openCpu(page);
       MACHINE = await calibrateCpu(page, CPU);
-      ZOOM = await viewportZoom(page);
+      ZOOM = await zoomOf(page);
     });
 
     test('перетаскивание одного узла', async ({ page }) => {
-      // где узлы стояли до первой серии: вторая идёт обратно и обязана вернуть их туда
-      const start = new Map<number, { x: number; y: number }>();
-      const series = async (seriesNumber: number): Promise<number[]> => {
-        const perMove: number[][] = [];
-        const longs: number[][] = [];
-        const busy: number[] = [];
-        const way = seriesNumber === 1 ? -1 : 1;
-
-        for (let run = 0; run < RUNS; run++) {
-          const index = MIDDLE[run]!;
-          const target = nodes(page).nth(index);
-          const { x, y } = await grabPoint(page, index);
-          const before = (await target.boundingBox())!;
-
-          if (seriesNumber === 1) {
-            start.set(index, before);
-          }
-
-          await page.mouse.move(x, y);
-          await page.mouse.down();
-          await settle(page);
-          await startLongTasks(page);
-          const b0 = await busyMs(CPU.cdp);
-          const lat: number[] = [];
-
-          // путь в единицах листа не зависит от зума: 4×2 ед. за шаг (при 50 % это прежние 2×1 px)
-          for (let step = 1; step <= 30; step++) {
-            lat.push(
-              await timed(page, () =>
-                page.mouse.move(x + way * step * 4 * ZOOM, y + way * step * 2 * ZOOM),
-              ),
-            );
-          }
-
-          busy.push((await busyMs(CPU.cdp)) - b0);
-          longs.push(await stopLongTasks(page));
-          await page.mouse.up();
-          const after = (await target.boundingBox())!;
-
-          expect(
-            Math.abs(after.x - before.x) + Math.abs(after.y - before.y),
-            'узел сдвинулся',
-          ).toBeGreaterThan(20);
-          perMove.push(lat);
-        }
-
-        if (seriesNumber === 2) {
-          // эталон стоит не по сетке, а отпущенный узел прилипает к ней: место тем же с точностью до шага
-          const grid = SNAP_STEP * ZOOM + 0.5;
-
-          for (const [index, was] of start) {
-            const now = (await nodes(page).nth(index).boundingBox())!;
-            const off = Math.max(Math.abs(now.x - was.x), Math.abs(now.y - was.y));
-
-            expect(off, `узел ${index} вернулся на место`).toBeLessThanOrEqual(grid);
-          }
-        }
-
-        return report(
-          'drag',
-          seriesNumber,
-          perMove.map(median),
-          perMove.map((list) => Math.max(...list)),
-          longs,
-          busy,
-        ).busy;
+      const start: Places = new Map();
+      const verdict = {
+        name: 'drag',
+        limit: BUSY_LIMIT.drag,
+        what: 'главный поток за перетаскивание, медиана, мс',
       };
 
-      await busyVerdict(
-        page,
-        'drag',
-        BUSY_LIMIT.drag,
-        'главный поток за перетаскивание, медиана, мс',
-        series,
-      );
+      await busyVerdict(page, verdict, (seriesNumber) => dragSeries(page, seriesNumber, start));
+
       await expect(nodes(page)).toHaveCount(BIG_NODES);
       await expect(edges(page)).toHaveCount(BIG_EDGES);
     });
 
     test('выделение узла и связи', async ({ page }) => {
-      const series = async (seriesNumber: number): Promise<number[]> => {
-        const nodeMs: number[] = [];
-        const edgeMs: number[] = [];
-        const longs: number[][] = [];
-        const busy: number[] = [];
-
-        for (let run = 0; run < RUNS; run++) {
-          const index = MIDDLE[run]!;
-          const target = nodes(page).nth(index);
-          const { x, y } = await centre(page, index);
-
-          await startLongTasks(page);
-          const b0 = await busyMs(CPU.cdp);
-
-          nodeMs.push(
-            await timed(page, async () => {
-              await page.mouse.click(x, y);
-              await expect(target).toHaveAttribute('data-selected', 'true');
-            }),
-          );
-          await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'node');
-          const row = byTestId(page, 'inspector-edge-row').first();
-
-          edgeMs.push(
-            await timed(page, async () => {
-              await row.click();
-              await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-            }),
-          );
-          busy.push((await busyMs(CPU.cdp)) - b0);
-          longs.push(await stopLongTasks(page));
-        }
-
-        return report(
-          'select',
-          seriesNumber,
-          nodeMs.map((ms, i) => ms + edgeMs[i]!),
-          nodeMs.map((ms, i) => Math.max(ms, edgeMs[i]!)),
-          longs,
-          busy,
-        ).busy;
+      const verdict = {
+        name: 'select',
+        limit: BUSY_LIMIT.select,
+        what: 'главный поток при выделении узла и связи, медиана, мс',
       };
 
-      await busyVerdict(
-        page,
-        'select',
-        BUSY_LIMIT.select,
-        'главный поток при выделении узла и связи, медиана, мс',
-        series,
-      );
+      await busyVerdict(page, verdict, (seriesNumber) => selectSeries(page, seriesNumber));
     });
 
-    if (variant.bends) {
+    if (variant.hasBends) {
       test('перетаскивание ручки излома выделенной связи', async ({ page }) => {
-        // связи первой серии и где стояли их ручки: вторая тащит те же ручки обратно
-        const start = new Map<string, (string | null)[]>();
-        const series = async (seriesNumber: number): Promise<number[]> => {
-          // чётные связи эталона с изломами (generate-big-sheet-bends.ts): берём целиком видимые
-          // рядом с серединой листа, по точке на линии, куда попадает именно эта связь; вторая
-          // серия берёт те же связи, но точку ищет заново: первая сдвинула ручки и линии
-          const found = await page.evaluate(
-            ({ want, only }) => {
-              const sheet = document.querySelector('[data-testid=canvas]')!.getBoundingClientRect();
-              const centerX = sheet.x + sheet.width / 2;
-              const centerY = sheet.y + sheet.height / 2;
-              const out: { id: string; x: number; y: number; distance: number }[] = [];
-
-              for (const element of document.querySelectorAll<HTMLElement>(
-                '[data-testid=canvas-edge]',
-              )) {
-                const id = element.dataset.edgeId ?? '';
-
-                if (only.length > 0 ? !only.includes(id) : Number(id.slice(2)) % 2 !== 0) {
-                  continue;
-                }
-
-                const path = element.querySelector<SVGPathElement>('.react-flow__edge-path');
-
-                if (!path) {
-                  continue;
-                }
-
-                const matrix = path.getScreenCTM()!;
-                const length = path.getTotalLength();
-                const margin = only.length > 0 ? 10 : 60;
-                const shares = [0.5, 0.4, 0.6, 0.3, 0.7];
-
-                if (only.length > 0) {
-                  shares.push(0.2, 0.8, 0.45, 0.55, 0.35, 0.65, 0.1, 0.9);
-                }
-
-                for (const share of shares) {
-                  const point = path.getPointAtLength(length * share);
-                  const x = point.x * matrix.a + point.y * matrix.c + matrix.e;
-                  const y = point.x * matrix.b + point.y * matrix.d + matrix.f;
-
-                  if (
-                    x < sheet.x + margin ||
-                    x > sheet.right - margin ||
-                    y < sheet.y + margin ||
-                    y > sheet.bottom - margin
-                  ) {
-                    continue;
-                  }
-
-                  const top = document
-                    .elementFromPoint(x, y)
-                    ?.closest<HTMLElement>('[data-testid=canvas-edge]');
-
-                  if (top?.dataset.edgeId === id) {
-                    out.push({ id, x, y, distance: Math.hypot(x - centerX, y - centerY) });
-                    break;
-                  }
-                }
-              }
-
-              if (only.length > 0) {
-                return only.flatMap((id) => out.filter((entry) => entry.id === id));
-              }
-
-              out.sort((left, right) => left.distance - right.distance);
-
-              return out.filter((_, index) => index % 3 === 0).slice(0, want);
-            },
-            { want: RUNS, only: [...start.keys()] },
-          );
-
-          expect(found.length, 'на листе видно достаточно связей с изломами').toBe(RUNS);
-
-          const handles = byTestId(page, 'canvas-waypoint');
-          const way = seriesNumber === 1 ? -1 : 1;
-          const busy: number[] = [];
-          const longs: number[][] = [];
-          const perMove: number[][] = [];
-
-          for (const edge of found) {
-            await page.mouse.click(edge.x, edge.y);
-            await expect(
-              page.locator(`[data-testid=canvas-edge][data-edge-id="${edge.id}"]`),
-            ).toHaveAttribute('data-selected', 'true');
-            const count = await handles.count();
-
-            expect(count, `у связи ${edge.id} от двух до четырёх ручек`).toBeGreaterThanOrEqual(2);
-            expect(count).toBeLessThanOrEqual(4);
-            const handle = handles.first();
-            const places = () =>
-              handles.evaluateAll((all) => all.map((element) => element.getAttribute('transform')));
-
-            if (seriesNumber === 1) {
-              start.set(edge.id, await places());
-            }
-
-            const before = await handle.getAttribute('transform');
-            const handleBox = (await handle.boundingBox())!;
-            const x = handleBox.x + handleBox.width / 2;
-            const y = handleBox.y + handleBox.height / 2;
-
-            await page.mouse.move(x, y);
-            await page.mouse.down();
-            await settle(page);
-            await startLongTasks(page);
-            const b0 = await busyMs(CPU.cdp);
-            const lat: number[] = [];
-
-            for (let step = 1; step <= 30; step++) {
-              lat.push(
-                await timed(page, () => page.mouse.move(x + way * step * 2, y + way * step)),
-              );
-            }
-
-            busy.push((await busyMs(CPU.cdp)) - b0);
-            longs.push(await stopLongTasks(page));
-            await page.mouse.up();
-            expect(await handle.getAttribute('transform'), 'ручка сдвинулась').not.toBe(before);
-
-            if (seriesNumber === 2) {
-              const flat = (all: (string | null)[]) =>
-                all.flatMap((text) => (text ?? '').match(/-?[\d.]+/g)?.map(Number) ?? []);
-              const was = flat(start.get(edge.id)!);
-              const now = flat(await places());
-
-              expect(now.length, `у связи ${edge.id} те же ручки`).toBe(was.length);
-              const off = Math.max(...now.map((value, i) => Math.abs(value - was[i]!)));
-
-              expect(off, `ручки связи ${edge.id} вернулись на место`).toBeLessThanOrEqual(
-                SNAP_STEP,
-              );
-            }
-
-            perMove.push(lat);
-          }
-
-          return report(
-            'handle-drag',
-            seriesNumber,
-            perMove.map(median),
-            perMove.map((list) => Math.max(...list)),
-            longs,
-            busy,
-          ).busy;
+        const start: Handles = new Map();
+        const verdict = {
+          name: 'handle-drag',
+          limit: BUSY_LIMIT.drag,
+          what: 'главный поток за перетаскивание ручки, медиана, мс',
         };
 
-        await busyVerdict(
-          page,
-          'handle-drag',
-          BUSY_LIMIT.drag,
-          'главный поток за перетаскивание ручки, медиана, мс',
-          series,
-        );
+        await busyVerdict(page, verdict, (seriesNumber) => handleSeries(page, seriesNumber, start));
+
         await expect(nodes(page)).toHaveCount(BIG_NODES);
         await expect(edges(page)).toHaveCount(BIG_EDGES);
       });
     }
 
     test('переименование выделенного узла в инспекторе посимвольно', async ({ page }) => {
-      const series = async (seriesNumber: number): Promise<number[]> => {
-        // вторая серия вводит другое имя (…y вместо …x): иначе ввод совпал бы с уже записанным
-        const text = (index: number) => `Renamed${index}${seriesNumber === 1 ? 'x' : 'y'}`;
-        const runs: number[][] = [];
-        const longs: number[][] = [];
-        const busy: number[] = [];
-
-        for (let run = 0; run < RUNS; run++) {
-          const index = MIDDLE[run]!;
-          const target = nodes(page).nth(index);
-          const { x, y } = await centre(page, index);
-
-          await page.mouse.click(x, y);
-          await expect(target).toHaveAttribute('data-selected', 'true');
-          const field = byTestId(page, 'inspector-name');
-
-          await field.click();
-          await page.keyboard.press('ControlOrMeta+a');
-          await page.keyboard.press('Delete');
-          await settle(page);
-          await startLongTasks(page);
-          const b0 = await busyMs(CPU.cdp);
-          const lat: number[] = [];
-
-          for (const char of text(run)) {
-            lat.push(await timed(page, () => page.keyboard.type(char)));
-          }
-
-          busy.push((await busyMs(CPU.cdp)) - b0);
-          longs.push(await stopLongTasks(page));
-          await expect(field).toHaveValue(text(run));
-          await expect(target).toContainText(text(run));
-          runs.push(lat);
-        }
-
-        return report(
-          'type',
-          seriesNumber,
-          runs.map(median),
-          runs.map((list) => Math.max(...list)),
-          longs,
-          busy,
-        ).busy;
+      const verdict = {
+        name: 'type',
+        limit: BUSY_LIMIT.type,
+        what: 'главный поток за ввод девяти знаков, медиана, мс',
       };
 
-      await busyVerdict(
-        page,
-        'type',
-        BUSY_LIMIT.type,
-        'главный поток за ввод девяти знаков, медиана, мс',
-        series,
-      );
+      await busyVerdict(page, verdict, (seriesNumber) => typeSeries(page, seriesNumber));
     });
   });
 }
 
-// ---------------------------------------------------------------------------------------------
-// Изломы против прямых связей: относительный порог в одном прогоне (SSD-204, решение 08.12)
-// ---------------------------------------------------------------------------------------------
-
-/**
- * Во сколько раз шаг перетаскивания узла на листе с изломами может быть дороже того же шага на листе
- * без изломов. Мера — занятость главного потока за шаг (TaskDuration), медиана всех шагов стороны.
- */
+/** How many times a drag step on the bent sheet may cost more than on the straight one, by the median of all steps. */
 const BENDS_RATIO_LIMIT = 1.5;
-/** Пар замеров после прогревочной: чётное число, порядок в паре меняется, обе стороны по три раза первые. */
+/** An even number: the order in a pair alternates and each side goes first as often as the other. */
 const PAIRS = 6;
-const STEPS = 30;
 /**
- * Шаг пути в единицах листа (по x, по y). По x он не меньше шага сетки, к которой прилипает узел
- * (SNAP_STEP), поэтому узел двигается на каждом шаге. При шаге 4×2 он стоит на месте в двух шагах из
- * трёх, и медиана по шагам меряет неподвижный лист.
+ * In sheet units. x is not below the grid step, so the node moves on every step; a still sheet would set the median.
  */
 const STEP = { x: 16, y: 8 } as const;
 
-type Sheet = { page: Page; cpu: Cpu; node: number; zoom: number };
+interface Sheet {
+  page: Page;
+  cpu: Cpu;
+  node: number;
+  zoom: number;
+}
 
-/** Видимый узел, у которого в эталоне с изломами больше всего связей с изломами, и сколько их. */
 async function bentNode(page: Page): Promise<{ id: string; bent: number }> {
   const schema = JSON.parse(readFileSync(BIG_BENDS_FILE, 'utf8')) as {
     edges: { id: string; from: { node: string }; to: { node: string } }[];
@@ -854,7 +848,7 @@ async function bentNode(page: Page): Promise<{ id: string; bent: number }> {
   return best;
 }
 
-/** Открывает эталон и готовит вкладку к замеру; узел ищется по id, одинаковому в обоих эталонах. */
+/** The node is searched by its id, the same in both references. */
 async function openSide(page: Page, file: URL, id?: string): Promise<Sheet & { bent: number }> {
   await openBigSheet(page, file);
   await page.waitForTimeout(PAUSE_MS);
@@ -867,16 +861,16 @@ async function openSide(page: Page, file: URL, id?: string): Promise<Sheet & { b
   expect(node, `узел ${picked.id} на листе`).toBeGreaterThanOrEqual(0);
   const cpu = await openCpu(page);
 
-  return { page, cpu, node, zoom: await viewportZoom(page), bent: picked.bent };
+  return { page, cpu, node, zoom: await zoomOf(page), bent: picked.bent };
 }
 
 /**
- * Тот же путь, что в замере «перетаскивание одного узла»; после отпускания перемещение отменяется, поэтому
- * каждый замер стороны делает одну и ту же работу. Возвращает занятость главного потока по шагам, мс.
+ * The drag is undone after release, so every sample of a side does the same work. Returns the main thread time per
+ * step.
  */
 async function dragSteps({ page, cpu, node, zoom }: Sheet): Promise<number[]> {
   const target = nodes(page).nth(node);
-  const { x, y } = await centre(page, node);
+  const { x, y } = await centreOf(nodes(page).nth(node));
   const before = (await target.boundingBox())!;
 
   await page.mouse.move(x, y);
@@ -892,7 +886,7 @@ async function dragSteps({ page, cpu, node, zoom }: Sheet): Promise<number[]> {
     await page.mouse.move(x - step * STEP.x * zoom, y - step * STEP.y * zoom);
     await settle(page);
     steps.push((await busyMs(cpu.cdp)) - start);
-    // вне замера: узел сдвинулся на этом шаге, иначе шаг меряет неподвижный лист
+    // Outside the measured time: a step on which the node stood still measures a still sheet.
     const next = (await target.boundingBox())!;
 
     if (next.x === shown.x && next.y === shown.y) {
@@ -902,18 +896,42 @@ async function dragSteps({ page, cpu, node, zoom }: Sheet): Promise<number[]> {
     shown = next;
   }
 
-  // первые движения могут уйти на начало перетаскивания
+  // The first moves may be spent on starting the drag.
   expect(still, 'шаги, на которых узел стоял').toBeLessThanOrEqual(1);
   const away = (await target.boundingBox())!;
 
   expect(Math.hypot(away.x - before.x, away.y - before.y), 'узел сдвинулся').toBeGreaterThan(20);
   await page.mouse.up();
-  // отмена возвращает файл схемы, каким он был: следующий замер стороны идёт по тому же листу
+  // The undo brings the diagram back, so the next sample of the side runs on the same sheet.
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => target.boundingBox(), 'узел вернулся на место').toEqual(before);
   await settle(page);
 
   return steps;
+}
+
+/** Both sides in turns, the order swapped from pair to pair; the warm-up pair is only listed. */
+async function measurePairs(sides: readonly [Sheet, Sheet]) {
+  const taken: [number[], number[]] = [[], []];
+  const pairs: [number, number][] = [];
+
+  for (let index = 0; index < WARMUP + PAIRS; index++) {
+    const pair: [number, number] = [0, 0];
+
+    for (const side of index % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const)) {
+      const steps = await dragSteps(sides[side]);
+
+      pair[side] = Math.round(median(steps) * 10) / 10;
+
+      if (index >= WARMUP) {
+        taken[side].push(...steps);
+      }
+    }
+
+    pairs.push(pair);
+  }
+
+  return { taken, pairs };
 }
 
 test.describe('Редактор: связи с изломами против прямых', () => {
@@ -931,30 +949,12 @@ test.describe('Редактор: связи с изломами против п�
 
     expect(straight.zoom, 'масштаб обоих листов один').toBe(bends.zoom);
 
-    // одна калибровка на оба листа: второй получает то же замедление
+    // One calibration for both sheets, so both get the same slowdown.
     const machine = await calibrateCpu(straight.page, straight.cpu);
 
     await setCpuRate(bends.cpu, straight.cpu.rate);
 
-    const sides = [straight, bends] as const;
-    const taken: [number[], number[]] = [[], []];
-    const pairs: [number, number][] = [];
-
-    for (let index = 0; index < WARMUP + PAIRS; index++) {
-      const pair: [number, number] = [0, 0];
-
-      for (const side of index % 2 === 0 ? ([0, 1] as const) : ([1, 0] as const)) {
-        const steps = await dragSteps(sides[side]);
-
-        pair[side] = Math.round(median(steps) * 10) / 10;
-
-        if (index >= WARMUP) {
-          taken[side].push(...steps);
-        }
-      }
-
-      pairs.push(pair);
-    }
+    const { taken, pairs } = await measurePairs([straight, bends]);
 
     const [plain, bent] = [median(taken[0]), median(taken[1])];
     const ratio = bent / plain;

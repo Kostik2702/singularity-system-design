@@ -1,14 +1,22 @@
-// SSD-89, E7f: связь узла с самим собой попадает в экспорт (Markdown и SVG) через окно экспорта.
-// Веб-сборка с адресом `?storage=session` держит хранилище снимком в sessionStorage, оттуда тест
-// читает записанные файлы (формат: {"version":1,"nodes":[{"path","kind":"dir"|"file","data":base64}]}).
+// A link of a node to itself gets into the Markdown and the SVG export. The web build at `?storage=session` keeps the
+// files in a sessionStorage snapshot, the test reads them there.
 import { expect, test, type Page } from '@playwright/test';
-import { connect, edges, openEmptySheet, place, takeSnapshot, byTestId } from './support';
+import {
+  SNAPSHOT_KEY,
+  byTestId,
+  connect,
+  edges,
+  openEmptySheet,
+  place,
+  takeSnapshot,
+} from './support';
 
 test.use({ locale: 'en-US' });
 
-const SNAPSHOT_KEY = 'ssd.web-storage.v1';
-
-type Written = { path: string; text: string };
+interface Written {
+  path: string;
+  text: string;
+}
 
 async function writtenFiles(page: Page, suffix: string): Promise<Written[]> {
   return page.evaluate(
@@ -51,7 +59,7 @@ async function exportAs(page: Page, format: 'markdown' | 'svg'): Promise<string[
   return names;
 }
 
-/** Числа пути `M x y L … Q … ` по порядку: пары (x, y). */
+/** The numbers of the path in order, taken as (x, y) pairs. */
 function pathPoints(pathData: string): { x: number; y: number }[] {
   const numbers = (pathData.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
   const points: { x: number; y: number }[] = [];
@@ -63,22 +71,46 @@ function pathPoints(pathData: string): { x: number; y: number }[] {
   return points;
 }
 
+/** "Retrier" linked to "Store" and to itself; the ids of the two links. */
+async function openSheetWithLoop(page: Page) {
+  await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
+  const first = await place(page, { type: 'service', name: 'Retrier', x: 200, y: 300 });
+  const second = await place(page, { type: 'database', name: 'Store', x: 700, y: 300 });
+
+  // the ordinary link is the control: it gets into the files too
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
+  await expect(edges(page)).toHaveCount(1);
+  const ordinaryId = (await takeSnapshot(page)).edges[0]!.id;
+
+  await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
+  await expect(edges(page)).toHaveCount(2);
+  const loopId = (await takeSnapshot(page)).edges.find((edge) => edge.id !== ordinaryId)!.id;
+
+  return { ordinaryId, loopId };
+}
+
+/** Leaves by the right side, goes up above the entry and comes back into the top side of the same node. */
+function expectRunsOutside(points: { x: number; y: number }[]): void {
+  expect(points.length).toBeGreaterThanOrEqual(4);
+  const start = points[0]!;
+  const end = points[points.length - 1]!;
+
+  expect(Math.max(...points.map((point) => point.x)), 'уходит правее точки выхода').toBeGreaterThan(
+    start.x + 10,
+  );
+  expect(Math.min(...points.map((point) => point.y)), 'поднимается выше точки входа').toBeLessThan(
+    end.y - 10,
+  );
+  expect(end.x, 'входит левее точки выхода (в верхнюю сторону того же узла)').toBeLessThan(start.x);
+}
+
+function linePattern(edgeId: string): RegExp {
+  return new RegExp(`data-edge-id="${edgeId}"[\\s\\S]*?<path[^>]* d="([^"]+)"`);
+}
+
 test.describe('Экспорт: связь узла с самим собой', () => {
-  test('E7f: Markdown описывает её одним узлом на обоих концах, SVG рисует её линию снаружи узла', async ({
-    page,
-  }) => {
-    await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
-    const first = await place(page, { type: 'service', name: 'Retrier', x: 200, y: 300 });
-    const second = await place(page, { type: 'database', name: 'Store', x: 700, y: 300 });
-
-    // контроль: обычная связь тоже попадает в файлы
-    await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
-    await expect(edges(page)).toHaveCount(1);
-    const ordinaryId = (await takeSnapshot(page)).edges[0]!.id;
-
-    await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
-    await expect(edges(page)).toHaveCount(2);
-    const loopId = (await takeSnapshot(page)).edges.find((edge) => edge.id !== ordinaryId)!.id;
+  test('E7f: Markdown описывает её одним узлом на обоих концах', async ({ page }) => {
+    await openSheetWithLoop(page);
 
     const markdownNames = await exportAs(page, 'markdown');
 
@@ -93,6 +125,10 @@ test.describe('Экспорт: связь узла с самим собой', ()
       '- Retrier → Retrier, Generic.',
     );
     expect(lines.filter((line) => line.startsWith('- Retrier →'))).toHaveLength(2);
+  });
+
+  test('E7f: SVG рисует её линию снаружи узла', async ({ page }) => {
+    const { ordinaryId, loopId } = await openSheetWithLoop(page);
 
     const svgNames = await exportAs(page, 'svg');
 
@@ -107,33 +143,12 @@ test.describe('Экспорт: связь узла с самим собой', ()
 
     expect(edgePaths, 'в картинке две линии связей').toHaveLength(2);
     expect(text).toContain(`data-edge-id="${loopId}"`);
-    const loop = new RegExp(`data-edge-id="${loopId}"[\\s\\S]*?<path[^>]* d="([^"]+)"`).exec(text);
+    const loop = linePattern(loopId).exec(text);
 
     expect(loop, 'линия петли найдена в SVG').not.toBeNull();
-    const points = pathPoints(loop![1]!);
-
-    expect(points.length).toBeGreaterThanOrEqual(4);
-    const start = points[0]!;
-    const end = points[points.length - 1]!;
-
-    // выходит из правой стороны, уходит вправо, поднимается выше входа и входит сверху вниз
-    expect(
-      Math.max(...points.map((point) => point.x)),
-      'уходит правее точки выхода',
-    ).toBeGreaterThan(start.x + 10);
-    expect(
-      Math.min(...points.map((point) => point.y)),
-      'поднимается выше точки входа',
-    ).toBeLessThan(end.y - 10);
-    expect(end.x, 'входит левее точки выхода (в верхнюю сторону того же узла)').toBeLessThan(
-      start.x,
-    );
-    // контроль: линия обычной связи — другая, она не поднимается выше обоих своих концов
-    const ordinary = new RegExp(
-      `data-edge-id="${ordinaryId}"[\\s\\S]*?<path[^>]* d="([^"]+)"`,
-    ).exec(text);
-
-    expect(ordinary![1]).not.toBe(loop![1]);
+    expectRunsOutside(pathPoints(loop![1]!));
+    // control: the line of the ordinary link is another one
+    expect(linePattern(ordinaryId).exec(text)![1]).not.toBe(loop![1]);
   });
 
   test('E27: SVG несёт подпись каждой связи текстом, а не только в aria-label', async ({
@@ -155,7 +170,7 @@ test.describe('Экспорт: связь узла с самим собой', ()
     const svg = await writtenFiles(page, '.svg');
 
     expect(svg).toHaveLength(1);
-    // подпись читается как текстовое содержимое элемента подписи: атрибуты (aria-label) не в счёт
+    // the label counts only as text content of its element: an aria-label would not be seen in the picture
     const labels = await page.evaluate((source) => {
       const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
 

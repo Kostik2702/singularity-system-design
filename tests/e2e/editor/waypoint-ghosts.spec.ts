@@ -1,44 +1,32 @@
 /// <reference lib="dom" />
-// UX-03 (SSD-343): заготовки изломов у выделенной связи и двойной щелчок, который не зумит.
-// Ожидания — из критериев спеки (docs/ux-review/2026-12-12-ux-epic.md, UX-03) и из геометрии линии, посчитанной здесь.
+// Ghost bends of a selected link and a double click that does not zoom. Expected values come from
+// docs/ux-review/2026-12-12-ux-epic.md and from the geometry computed here.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blank, connect, edges, openEmptySheet, place, byTestId } from './support';
+import {
+  bendHandles,
+  blank,
+  byTestId,
+  edges,
+  isOverlapping,
+  pressUndo,
+  viewportStyle,
+  type Point,
+} from './support';
+import { bendOf, centreOf, edgePath, ghosts, onLine, openLinkedSheet } from './waypoints-support';
 
-type Point = { x: number; y: number };
-const GRID = 12; // шаг сетки листа (SNAP_STEP)
-// окно ожидания после щелчка: вдвое больше задержки одиночного клика по заготовке (250 мс), см. G4b/G4c;
-// что окна хватает, показывает G4: в нём одиночный клик успевает добавить излом
+const GRID = 12; // SNAP_STEP of the product.
+// Twice the delay of a single click on a ghost (250 ms); a single click does add its bend within this window.
 const CLICK_WINDOW = 500;
-
-function ghosts(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint-ghost');
-}
-
-function handles(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint');
-}
 
 function labelOf(page: Page): Locator {
   return byTestId(page, 'canvas-edge-label').first();
-}
-
-function edgePath(page: Page): Locator {
-  return edges(page).first().locator('.react-flow__edge-path').first();
-}
-
-function undoKey(page: Page) {
-  return page.keyboard.press('ControlOrMeta+z');
 }
 
 async function zoom(page: Page) {
   return (await byTestId(page, 'zoom-level').textContent()) ?? '';
 }
 
-async function viewport(page: Page) {
-  return (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
-}
-
-// n кадров отрисовки: анимация зума двойным щелчком за это время уже меняет transform листа
+// The zoom animation of a double click changes the transform of the sheet within this many frames.
 function frames(page: Page, count: number) {
   return page.evaluate(
     (frameCount) =>
@@ -60,7 +48,9 @@ async function tokens(page: Page) {
   return ((await edgePath(page).getAttribute('d')) ?? '').match(/[A-Za-z]|-?\d+(?:\.\d+)?/g) ?? [];
 }
 
-/** Углы линии без изломов (smoothstep): начало, контрольные точки скруглений Q, конец — в координатах листа. */
+/**
+ * Corners of a smoothstep line without bends: the start, the control points of the Q corners, the end, in sheet units.
+ */
 async function readCorners(page: Page): Promise<Point[]> {
   const palette = await tokens(page);
   const out: Point[] = [];
@@ -102,43 +92,8 @@ async function toScreen(page: Page, point: Point): Promise<Point> {
   }, point);
 }
 
-async function onLine(page: Page, share: number): Promise<Point> {
-  return edgePath(page).evaluate((element, fraction) => {
-    const path = element as unknown as SVGPathElement;
-    const matrix = path.getScreenCTM()!;
-    const point = path.getPointAtLength(path.getTotalLength() * fraction);
-
-    return {
-      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
-      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
-    };
-  }, share);
-}
-
-async function centre(locator: Locator): Promise<Point> {
-  const bounds = (await locator.boundingBox())!;
-
-  return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-}
-
-async function at(locator: Locator): Promise<Point> {
-  const transform = (await locator.getAttribute('transform')) ?? '';
-  const match = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(transform);
-
-  if (!match) {
-    throw new Error(`no translate in "${transform}"`);
-  }
-
-  return { x: Number(match[1]), y: Number(match[2]) };
-}
-
 async function twoNodes(page: Page): Promise<void> {
-  await openEmptySheet(page);
-  const first = await place(page, { type: 'service', name: 'Alpha', x: 260, y: 200 });
-  const second = await place(page, { type: 'database', name: 'Beta', x: 700, y: 520 });
-
-  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
-  await expect(edges(page)).toHaveCount(1);
+  await openLinkedSheet(page);
   await blank(page);
 }
 
@@ -149,7 +104,7 @@ async function selectEdge(page: Page): Promise<void> {
   await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
 }
 
-/** Середина первого (горизонтального) отрезка Z-линии, привязанная к сетке вдоль отрезка: здесь стоит заготовка. */
+/** The middle of the first, horizontal, segment of the Z line snapped to the grid along it: the ghost stands there. */
 async function firstLegGhostSpot(page: Page): Promise<Point> {
   const corners = await readCorners(page);
 
@@ -159,7 +114,7 @@ async function firstLegGhostSpot(page: Page): Promise<Point> {
   return { x: Math.round((corners[0]!.x + corners[1]!.x) / 2 / GRID) * GRID, y: corners[0]!.y };
 }
 
-/** Ручки после излома в точке первого отрезка: сам излом и два угла Z (форма та же, UX-02 P4); так же даёт двойной щелчок по линии на базе 0abd6bd. */
+/** The bend and the two corners of the Z, as the shape stays; a double click on the line gives the same. */
 async function bendAtFirstLeg(page: Page, spot: Point): Promise<Point[]> {
   const corners = await readCorners(page);
 
@@ -167,26 +122,14 @@ async function bendAtFirstLeg(page: Page, spot: Point): Promise<Point[]> {
 }
 
 async function handlePoints(page: Page): Promise<Point[]> {
-  const count = await handles(page).count();
+  const count = await bendHandles(page).count();
   const out: Point[] = [];
 
   for (let i = 0; i < count; i++) {
-    out.push(await at(handles(page).nth(i)));
+    out.push(await bendOf(bendHandles(page).nth(i)));
   }
 
   return out;
-}
-
-function overlap(
-  left: { x: number; y: number; width: number; height: number },
-  right: typeof left,
-) {
-  return (
-    left.x < right.x + right.width &&
-    right.x < left.x + left.width &&
-    left.y < right.y + right.height &&
-    right.y < left.y + left.height
-  );
 }
 
 test.use({ locale: 'en-US' });
@@ -196,7 +139,7 @@ test.describe('UX-03 заготовки изломов', () => {
     test(`G1 (кр.1): двойной щелчок — ${target} — не зумит`, async ({ page }) => {
       await twoNodes(page);
       const z0 = await zoom(page);
-      const v0 = await viewport(page);
+      const v0 = await viewportStyle(page);
       let point: Point;
 
       if (target === 'лист') {
@@ -204,7 +147,7 @@ test.describe('UX-03 заготовки изломов', () => {
 
         point = { x: box.x + box.width - 60, y: box.y + 60 };
       } else if (target === 'подпись') {
-        point = await centre(labelOf(page));
+        point = await centreOf(labelOf(page));
       } else {
         const spot = await onLine(page, 0.35);
 
@@ -213,7 +156,9 @@ test.describe('UX-03 заготовки изломов', () => {
 
       await page.mouse.dblclick(point.x, point.y);
       await frames(page, 30);
-      expect(await viewport(page), `${target}: transform листа после двойного щелчка`).toBe(v0);
+      expect(await viewportStyle(page), `${target}: transform листа после двойного щелчка`).toBe(
+        v0,
+      );
       expect(await zoom(page), `${target}: zoom-level`).toBe(z0);
     });
   }
@@ -222,13 +167,13 @@ test.describe('UX-03 заготовки изломов', () => {
     await twoNodes(page);
     const d0 = await tokens(page);
 
-    await expect(handles(page)).toHaveCount(0);
-    const point = await centre(labelOf(page));
+    await expect(bendHandles(page)).toHaveCount(0);
+    const point = await centreOf(labelOf(page));
 
     await page.mouse.dblclick(point.x, point.y);
-    await expect(handles(page), 'двойной щелчок по подписи добавил излом').toHaveCount(1);
+    await expect(bendHandles(page), 'двойной щелчок по подписи добавил излом').toHaveCount(1);
     await pause(page, CLICK_WINDOW);
-    await expect(handles(page), 'ровно один излом').toHaveCount(1);
+    await expect(bendHandles(page), 'ровно один излом').toHaveCount(1);
     expect(await tokens(page), 'форма до и после').toEqual(d0);
     expect(await zoom(page)).toBe('100%');
   });
@@ -237,7 +182,7 @@ test.describe('UX-03 заготовки изломов', () => {
     page,
   }) => {
     await twoNodes(page);
-    // контроль запроса «нет»: тот же локатор находит заготовки после выделения
+    // Control of the «no ghosts» query: the same locator finds them after the selection.
     await expect(ghosts(page), 'невыделенная связь без заготовок').toHaveCount(0);
     await selectEdge(page);
     await expect(ghosts(page), 'по одной заготовке на отрезок Z-линии (3)').toHaveCount(3);
@@ -245,24 +190,27 @@ test.describe('UX-03 заготовки изломов', () => {
     await blank(page);
     await expect(ghosts(page), 'после снятия выделения заготовок нет').toHaveCount(0);
 
-    // два излома нормального шага: заготовки на отрезках между ручками есть, ни одна не под ручкой
+    // Two bends a usual step apart: ghosts stand between the handles and none under a handle.
     for (const fraction of [0.3, 0.7]) {
       const point = await onLine(page, fraction);
 
       await page.mouse.dblclick(point.x, point.y);
     }
 
-    await expect(handles(page)).toHaveCount(2);
+    await expect(bendHandles(page)).toHaveCount(2);
     const count = await ghosts(page).count();
 
     expect(
       count,
       'заготовок не меньше, чем отрезков у линии с 2 изломами (3)',
     ).toBeGreaterThanOrEqual(3);
-    const heights = [await at(handles(page).nth(0)), await at(handles(page).nth(1))];
+    const heights = [
+      await bendOf(bendHandles(page).nth(0)),
+      await bendOf(bendHandles(page).nth(1)),
+    ];
 
     for (let i = 0; i < count; i++) {
-      const point = await at(ghosts(page).nth(i));
+      const point = await bendOf(ghosts(page).nth(i));
 
       for (const spot of heights) {
         expect(
@@ -285,13 +233,13 @@ test.describe('UX-03 заготовки изломов', () => {
 
     await page.mouse.click(point.x, point.y);
     expect(
-      await handles(page).count(),
+      await bendHandles(page).count(),
       'сразу после клика излома ещё нет (ждёт второго щелчка)',
     ).toBe(0);
-    await expect(handles(page), 'одиночный клик по заготовке добавил излом').toHaveCount(3);
+    await expect(bendHandles(page), 'одиночный клик по заготовке добавил излом').toHaveCount(3);
     expect(await handlePoints(page), 'излом в точке заготовки, углы Z на месте').toEqual(want);
-    await undoKey(page);
-    await expect(handles(page)).toHaveCount(0);
+    await pressUndo(page);
+    await expect(bendHandles(page)).toHaveCount(0);
     expect(await tokens(page), 'Ctrl+Z вернул линию').toEqual(d0);
     await expect(edges(page)).toHaveCount(1);
   });
@@ -312,13 +260,13 @@ test.describe('UX-03 заготовки изломов', () => {
     const point = await toScreen(page, spot);
 
     await page.mouse.dblclick(point.x, point.y);
-    await expect(handles(page)).toHaveCount(3);
+    await expect(bendHandles(page)).toHaveCount(3);
     await pause(page, CLICK_WINDOW);
-    await expect(handles(page), 'отложенный клик не добавил второй излом').toHaveCount(3);
+    await expect(bendHandles(page), 'отложенный клик не добавил второй излом').toHaveCount(3);
     expect(await handlePoints(page), 'один излом в точке щелчка').toEqual(want);
     expect(await zoom(page)).toBe('100%');
-    await undoKey(page);
-    await expect(handles(page), 'один Ctrl+Z убрал излом').toHaveCount(0);
+    await pressUndo(page);
+    await expect(bendHandles(page), 'один Ctrl+Z убрал излом').toHaveCount(0);
     expect(await tokens(page)).toEqual(d0);
   });
 
@@ -330,13 +278,13 @@ test.describe('UX-03 заготовки изломов', () => {
     const want = await bendAtFirstLeg(page, spot);
 
     await page.mouse.click(point.x, point.y);
-    await expect(handles(page)).toHaveCount(3);
+    await expect(bendHandles(page)).toHaveCount(3);
     await pause(page, CLICK_WINDOW);
-    await page.mouse.click(point.x, point.y); // теперь здесь ручка: она поверх заготовок
+    await page.mouse.click(point.x, point.y); // A handle is there now, on top of the ghosts.
     await pause(page, CLICK_WINDOW);
     expect(await handlePoints(page), 'второй клик попал в ручку, а не в заготовку').toEqual(want);
-    await undoKey(page);
-    await expect(handles(page)).toHaveCount(0);
+    await pressUndo(page);
+    await expect(bendHandles(page)).toHaveCount(0);
   });
 
   test('G5 (кр.5): заготовка (элемент с testid) не пересекается с подписью «Generic»', async ({
@@ -352,7 +300,7 @@ test.describe('UX-03 заготовки изломов', () => {
       const ghostBox = (await ghosts(page).nth(i).boundingBox())!;
 
       expect(
-        overlap(ghostBox, labelBox),
+        isOverlapping(ghostBox, labelBox),
         `заготовка ${i} ${JSON.stringify(ghostBox)} vs подпись ${JSON.stringify(labelBox)}`,
       ).toBe(false);
     }
@@ -367,11 +315,11 @@ test.describe('UX-03 заготовки изломов', () => {
       await page.mouse.dblclick(point.x, point.y);
     }
 
-    await expect(handles(page)).toHaveCount(2);
+    await expect(bendHandles(page)).toHaveCount(2);
     await expect(ghosts(page).first()).toBeVisible();
     const seen: string[] = [];
 
-    await handles(page).first().focus();
+    await bendHandles(page).first().focus();
 
     for (let i = 0; i < 4; i++) {
       seen.push(
@@ -396,18 +344,18 @@ test.describe('UX-03 заготовки изломов', () => {
     const point = await onLine(page, 0.35);
 
     await page.mouse.dblclick(point.x, point.y);
-    await expect(handles(page)).toHaveCount(1);
+    await expect(bendHandles(page)).toHaveCount(1);
     await expect(ghosts(page).first()).toBeVisible();
-    const handle = handles(page).first();
-    const start = await at(handle);
-    const spot = await centre(handle);
+    const handle = bendHandles(page).first();
+    const start = await bendOf(handle);
+    const spot = await centreOf(handle);
 
     await page.mouse.move(spot.x, spot.y);
     await page.mouse.down();
     await page.mouse.move(spot.x + 40, spot.y + 24, { steps: 6 });
     await page.mouse.up();
-    await expect(handles(page)).toHaveCount(1);
-    expect(await at(handles(page).first()), 'ручка сдвинулась').not.toEqual(start);
+    await expect(bendHandles(page)).toHaveCount(1);
+    expect(await bendOf(bendHandles(page).first()), 'ручка сдвинулась').not.toEqual(start);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
     expect(await zoom(page)).toBe('100%');
   });

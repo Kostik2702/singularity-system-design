@@ -434,3 +434,16 @@ export async function openLanePair(page: Page) {
 
   return { first, second };
 }
+
+export async function viewportStyle(page: Page): Promise<string> {
+  return (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
+}
+
+/** The sheet with its own top bar may stay in the DOM hidden, so only the visible button counts. */
+export function visibleUndoButton(page: Page): Locator {
+  return page.locator('[data-testid=btn-undo]:visible');
+}
+
+export function reverseButton(page: Page): Locator {
+  return byTestId(page, 'inspector-reverse');
+}

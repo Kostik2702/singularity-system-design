@@ -1,4 +1,4 @@
-// SSD-129 (по SSD-94): вход в окно настроек из шапки редактора; язык и тема меняются на открытом листе.
+// The settings window opened from the editor header; language and theme change on the open sheet.
 import { expect, test, type Page } from '@playwright/test';
 import { dropNode, nodes, openEmptySheet, byTestId } from './support';
 
@@ -8,7 +8,7 @@ function settingsButton(page: Page) {
   return byTestId(page, 'btn-settings');
 }
 
-/** Лист с одним узлом: в истории есть что отменять, а метка на окне покажет перезагрузку страницы. */
+/** The history has a step to undo, and the mark on the window shows whether the page was reloaded. */
 async function openSheetWithNode(page: Page): Promise<void> {
   await openEmptySheet(page, { project: 'Settings' });
   await dropNode(page, 'service', { x: 300, y: 300 });
@@ -18,7 +18,7 @@ async function openSheetWithNode(page: Page): Promise<void> {
   });
 }
 
-function sameDocument(page: Page) {
+function isSameDocument(page: Page) {
   return page.evaluate(
     () => (window as unknown as { __sheetMarker?: number }).__sheetMarker === 129,
   );
@@ -30,9 +30,7 @@ async function chooseRussian(page: Page): Promise<void> {
 }
 
 test.describe('Редактор: вход в настройки', () => {
-  test('H1: кнопка настроек — последняя в шапке, названа, щелчок открывает окно настроек, а не экспорта', async ({
-    page,
-  }) => {
+  test('H1: кнопка настроек — последняя в шапке, названа', async ({ page }) => {
     await openSheetWithNode(page);
     const button = settingsButton(page);
 
@@ -54,15 +52,20 @@ test.describe('Редактор: вход в настройки', () => {
     const settingsBox = (await button.boundingBox())!;
 
     expect(settingsBox.x, 'правее «Экспорт»').toBeGreaterThanOrEqual(exportBox.x + exportBox.width);
+  });
 
-    await button.click();
+  test('H1: щелчок по кнопке настроек открывает окно настроек, а не экспорта', async ({ page }) => {
+    await openSheetWithNode(page);
+
+    await settingsButton(page).click();
+
     await expect(byTestId(page, 'settings-dialog')).toBeVisible();
     await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
     await expect(byTestId(page, 'canvas')).toBeVisible();
     await expect(nodes(page)).toHaveCount(1);
   });
 
-  test('H2: язык «Русский» в окне сразу переводит шапку и имя кнопки; страница не перезагружается, история цела', async ({
+  test('H2: язык «Русский» в окне сразу переводит шапку и имя кнопки; страница не перезагружается', async ({
     page,
   }) => {
     await openSheetWithNode(page);
@@ -74,12 +77,22 @@ test.describe('Редактор: вход в настройки', () => {
     await expect(byTestId(page, 'btn-export')).toHaveText('Экспорт');
     await expect(settingsButton(page)).toHaveAttribute('aria-label', 'Настройки');
     await expect(byTestId(page, 'settings-dialog')).toBeVisible();
-    expect(await sameDocument(page), 'страница не перезагружалась').toBe(true);
+    expect(await isSameDocument(page), 'страница не перезагружалась').toBe(true);
     await expect(nodes(page)).toHaveCount(1);
 
     await byTestId(page, 'settings-done').click();
     await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
-    expect(await sameDocument(page)).toBe(true);
+    expect(await isSameDocument(page)).toBe(true);
+  });
+
+  test('H2: после смены языка в окне история цела', async ({ page }) => {
+    await openSheetWithNode(page);
+    await settingsButton(page).click();
+    await expect(byTestId(page, 'settings-dialog')).toBeVisible();
+    await chooseRussian(page);
+    await byTestId(page, 'settings-done').click();
+    await expect(byTestId(page, 'settings-dialog')).toHaveCount(0);
+
     await expect(byTestId(page, 'btn-undo')).toBeEnabled();
     await byTestId(page, 'btn-undo').click();
     await expect(nodes(page)).toHaveCount(0);
@@ -100,7 +113,7 @@ test.describe('Редактор: вход в настройки', () => {
 
     await themes.getByRole('radio', { name: 'Light', exact: true }).click();
     await expect(html).toHaveAttribute('data-theme', 'light');
-    expect(await sameDocument(page), 'страница не перезагружалась').toBe(true);
+    expect(await isSameDocument(page), 'страница не перезагружалась').toBe(true);
     await expect(nodes(page)).toHaveCount(1);
     await expect(byTestId(page, 'settings-dialog')).toBeVisible();
 

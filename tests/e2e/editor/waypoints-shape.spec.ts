@@ -1,21 +1,22 @@
 /// <reference lib="dom" />
-// Двойной щелчок по разным формам связи без изломов — форма линии та же.
-// Оракул: каждая точка прежней линии лежит не дальше 2 px от новой и наоборот (выборка по длине пути).
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { blank, connect, edges, openEmptySheet, place, byTestId, type Side } from './support';
-
-type Point = { x: number; y: number };
-
-function handles(page: Page): Locator {
-  return byTestId(page, 'canvas-waypoint');
-}
-
-function line(page: Page) {
-  return edges(page).first().locator('.react-flow__edge-path').first();
-}
+// A double click on a link without bends keeps its shape: every point of the old line lies within 2 px of the new one
+// and back.
+import { expect, test, type Page } from '@playwright/test';
+import {
+  bendHandles,
+  blank,
+  byTestId,
+  connect,
+  edges,
+  openEmptySheet,
+  place,
+  type Point,
+  type Side,
+} from './support';
+import { edgePath, onLine } from './waypoints-support';
 
 function samples(page: Page, pointCount: number): Promise<Point[]> {
-  return line(page).evaluate((element, count) => {
+  return edgePath(page).evaluate((element, count) => {
     const path = element as unknown as SVGPathElement;
     const length = path.getTotalLength();
 
@@ -27,19 +28,6 @@ function samples(page: Page, pointCount: number): Promise<Point[]> {
   }, pointCount);
 }
 
-async function screenAt(page: Page, fraction: number): Promise<Point> {
-  return line(page).evaluate((element, ratio) => {
-    const path = element as unknown as SVGPathElement;
-    const matrix = path.getScreenCTM()!;
-    const point = path.getPointAtLength(path.getTotalLength() * ratio);
-
-    return {
-      x: point.x * matrix.a + point.y * matrix.c + matrix.e,
-      y: point.x * matrix.b + point.y * matrix.d + matrix.f,
-    };
-  }, fraction);
-}
-
 function far(left: Point[], right: Point[]) {
   return Math.max(
     ...left.map((point) =>
@@ -48,7 +36,15 @@ function far(left: Point[], right: Point[]) {
   );
 }
 
-type Case = { name: string; source: Point; target: Point; from: Side; to: Side; fracs: number[] };
+interface Case {
+  name: string;
+  source: Point;
+  target: Point;
+  from: Side;
+  to: Side;
+  fracs: number[];
+}
+
 const CASES: Case[] = [
   {
     name: 'Z горизонтальная',
@@ -109,10 +105,10 @@ for (const testCase of CASES) {
       await expect(edges(page)).toHaveCount(1);
       await blank(page);
       const before = await samples(page, 200);
-      const at = await screenAt(page, fraction);
+      const at = await onLine(page, fraction);
 
       await page.mouse.dblclick(at.x, at.y);
-      await expect(handles(page).first()).toBeVisible();
+      await expect(bendHandles(page).first()).toBeVisible();
       const after = await samples(page, 200);
 
       expect(far(before, after), 'прежняя линия лежит на новой').toBeLessThan(2);
@@ -131,7 +127,7 @@ test('X: связь-петля — двойной щелчок не роняет
   await connect(page, { node: first, side: 'right' }, { node: first, side: 'top' });
   await expect(edges(page)).toHaveCount(1);
   await blank(page);
-  const at = await screenAt(page, 0.3);
+  const at = await onLine(page, 0.3);
 
   await page.mouse.dblclick(at.x, at.y);
   await expect(edges(page)).toHaveCount(1);

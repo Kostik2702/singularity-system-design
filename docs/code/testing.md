@@ -115,3 +115,29 @@ Browser tests of the list of projects and of what happens to a project's files.
 - `list-focus.spec.ts`: the reading of the projects folder waits for `releaseList`, and every move of the focus is
   recorded, so a focus that went away and came back is seen. The cases with a real crash of the page are in
   `platform/page-restart.spec.ts`.
+
+## tests/e2e/editor: the measurements on 500 nodes
+
+`performance.spec.ts` measures the main thread time of a series of gestures (CDP `Performance`, `TaskDuration`). It grows
+linearly with CPU speed, so after calibration it does not depend on the machine, and it has no cliff: a long task counts
+only from 50 ms, and the sum of such tasks jumped on a slow machine (CI: 681-889 ms on typing against 0-84 locally).
+The step to paint and the long tasks are only printed: a step is a multiple of the 16.7 ms frame (typing 4 frames
+against 11, dragging 3 against 3-12), so no limit with a margin of 1.5 on both sides fits, and the largest step of a
+broken build (433-631 ms) was even below the former limit of 1000.
+
+The measurement behind the limits (CPU x4 after calibration, median of five samples over three runs; three runs each
+with a simulated machine 2 and 3 times slower gave the same numbers within 6 %), in ms:
+
+| series                 | healthy code | broken (node cache / link cache) | limit | margin down / up |
+| ---------------------- | ------------ | -------------------------------- | ----- | ---------------- |
+| dragging               | 563-664      | 3753-4140 / 3288-3676            | 1500  | 2.3 / 2.2        |
+| selecting              | 169-205      | 602-640 / 595-616                | 350   | 1.7 / 1.7        |
+| typing nine characters | 326-365      | 1914-2141 / 1755-1867            | 800   | 2.2 / 2.2        |
+
+A series of five samples is noisier on CI than the margin allows: in 21 CI attempts the healthy median of selecting was
+264 ms on slow runners and 301 ms on fast ones, within one machine 186-399 against the limit of 350, with `stretch`
+nearly always 1.00; selecting was falsely red in 3 records of 42 and dragging in 1 of 42 (1502 against 1500). So a
+median at or above the limit is not yet a verdict: the calibration runs again, a second series with the same warm-up is
+taken and the median of all ten samples is compared with the limit stretched by the larger `stretch`. Both series are
+printed (`series=1`, `series=2`) with a `verdict` line. "Repeat and pass once" was rejected: a regression of x1.5 would
+pass in about a third of the cases. A healthy run takes no second series.

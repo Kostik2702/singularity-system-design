@@ -11,8 +11,7 @@ import {
   byTestId,
 } from '@tests/e2e/projects/support';
 
-// UX-07 (SSD-347), проверка SSD-376: каркас экрана проекта. Ожидания — из критериев 1–7 спеки
-// docs/ux-review/2026-12-12-ux-epic.md, раздел UX-07; тексты — локаль en (язык по умолчанию стенда).
+// The frame of the project screen. The texts are those of the en locale, the default one.
 
 const BACK = 'Back to projects';
 const SCHEMA_BUTTONS = ['btn-undo', 'btn-redo', 'btn-save', 'btn-export'];
@@ -31,13 +30,13 @@ async function setDelay(page: Page, ms: number): Promise<void> {
   );
 }
 
-/** Шапка → список проектов (кнопкой проекта в шапке; в пустом проекте имя «К проектам» у двух кнопок). */
+/** By the project button of the header: in an empty project two buttons share the name of the back button. */
 async function toList(page: Page): Promise<void> {
   await byTestId(page, 'btn-back').click();
   await expect(byTestId(page, 'create-project')).toBeVisible();
 }
 
-/** Считает появления [role=tooltip] за `ms` миллисекунд (наблюдатель DOM, не одна выборка). */
+/** Watched by a DOM observer, one snapshot could miss a tooltip. */
 async function tooltipsDuring(page: Page, ms: number): Promise<number> {
   return page.evaluate(
     (wait) =>
@@ -57,7 +56,7 @@ async function tooltipsDuring(page: Page, ms: number): Promise<number> {
   );
 }
 
-/** Табом до кнопки с testid (не более 40 шагов); фокус приходит с клавиатуры. */
+/** The focus has to arrive by keyboard. */
 async function tabTo(page: Page, testid: string): Promise<void> {
   for (let i = 0; i < 40; i += 1) {
     await page.keyboard.press('Tab');
@@ -94,7 +93,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
       await expect(byTestId(page, id)).toHaveCount(0);
     }
 
-    await openSheet(page); // контроль поиска: тот же запрос находит кнопки, когда схема открыта
+    await openSheet(page); // Control of the query: it finds the buttons once a diagram is open.
 
     for (const id of SCHEMA_BUTTONS) {
       await expect(byTestId(page, id)).toHaveCount(1);
@@ -131,7 +130,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(header(page)).toBeVisible();
     await expect(header(page).getByRole('button', { name: BACK })).toBeVisible();
     await expect(header(page).getByTestId('btn-settings')).toBeVisible();
-    // негатив: текст загрузки уходит, когда проект прочитан
+    // The loading text goes away when the project has been read.
     await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty', {
       timeout: 15_000,
     });
@@ -145,7 +144,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await createProject(page, 'Frame-Arrow');
     await openSheet(page);
     await expect(header(page).locator('svg[data-icon=chevron-down]')).toHaveCount(0);
-    // контроль поиска по data-icon: в шапке находится значок настроек
+    // Control of the query by data-icon: the settings icon is found in the header.
     await expect(header(page).locator('svg[data-icon=settings]')).toHaveCount(1);
     await expect(byTestId(page, 'btn-back').locator('svg[data-icon=arrow-left]')).toHaveCount(1);
     await expect(byTestId(page, 'btn-back').locator('svg[data-icon=arrow-left]')).toBeVisible();
@@ -295,9 +294,9 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(page.getByRole('tooltip')).toHaveText('Settings');
   });
 
-  // Повторная проверка после правки C5: Enter и Space по btn-back гасятся только в первые 400 мс после автофокуса.
+  // Enter and Space on btn-back are swallowed only during the first 400 ms after the autofocus.
   async function pastGrace(page: Page): Promise<void> {
-    // явное ожидание больше окна 400 мс: проверяется именно граница окна, а не время отклика
+    // Longer than the 400 ms window: the edge of the window is checked, not the response time.
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 700)));
   }
 
