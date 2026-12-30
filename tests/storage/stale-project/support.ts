@@ -212,6 +212,19 @@ export interface RawEntry {
 
 const DIR_NAME = 'proj';
 
+/** The bytes, or null for a file that left the folder after it was listed: a snapshot is not instant. */
+async function bytesUnlessGone(storage: StorageAdapter, path: string): Promise<Uint8Array | null> {
+  try {
+    return await storage.readBytes(path);
+  } catch (error) {
+    if (error instanceof StorageError && error.code === 'not_found') {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
 /** The project folder, seen and changed past the application. */
 export class Folder {
   readonly dir: string;
@@ -256,9 +269,11 @@ export class Folder {
         if (entry.kind === 'dir') {
           await walk(full, `${prefix}${entry.name}/`);
         } else {
-          out[`${prefix}${entry.name}`] = Buffer.from(await this.inner.readBytes(full)).toString(
-            'latin1',
-          );
+          const bytes = await bytesUnlessGone(this.inner, full);
+
+          if (bytes !== null) {
+            out[`${prefix}${entry.name}`] = Buffer.from(bytes).toString('latin1');
+          }
         }
       }
     };

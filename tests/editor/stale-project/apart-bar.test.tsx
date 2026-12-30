@@ -42,6 +42,8 @@ import {
   shut,
   store,
   takeOut,
+  said,
+  TEXT,
   titleOf,
   toContracts,
   toSheet,
@@ -551,5 +553,33 @@ describe('S-39: while the bar stands the usual save is its button', () => {
     expect(seen.windows).toEqual([]);
     expect(apart()).toBeNull();
     expect(listed()).toContain(SCHEMA_Y.name);
+  });
+
+  // the contracts are an edit too: the usual save is not the button of the bar, the return is told
+  it.each(['Ctrl+S', 'the button of the header'])('only the contracts edited, %s', async (how) => {
+    const { world, user } = await enter({ autosave: false });
+
+    // before X is gone: entered anew afterwards, its contracts are missing
+    await toContracts();
+    await ready();
+    retitle('дальше');
+    await toSheet(user);
+    await takeOut(world, SCHEMA_X);
+    await learn(user);
+    await barComes();
+
+    if (how === 'Ctrl+S') {
+      await ctrlS(user);
+    } else {
+      await save(user);
+    }
+
+    await comes();
+    expect(said()).toBe(TEXT.ru(SCHEMA_X.name));
+    await barGoes();
+    await is('saved');
+    await recorded(world);
+    expect(await world.has(SCHEMA_X.file)).toBe(true);
+    expect(await titleOf(world)).toBe('дальше');
   });
 });
