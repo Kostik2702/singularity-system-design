@@ -18,7 +18,10 @@ import {
 
 const GRID = 12;
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 
 function lineOf(page: Page, id: string): Locator {
   return page

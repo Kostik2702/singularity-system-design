@@ -598,7 +598,10 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 });
 
 describe('the saved halves of a linked step on a real disk, in either direction (С-27)', () => {
-  type Pair = { from: string; dir: string | undefined };
+  interface Pair {
+    from: string;
+    dir: string | undefined;
+  }
 
   async function createHarness(prefix: string) {
     const dir = await fsp.mkdtemp(path.join(tmpdir(), prefix));

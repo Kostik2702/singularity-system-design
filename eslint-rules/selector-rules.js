@@ -1,4 +1,5 @@
-/** The checks that one selector describes: each is a rule of its own, so old code is counted apart. */
+/** Small checks, most described by one selector: each is a rule of its own, so old code is counted apart. */
+import { declaredNames } from './declared-names.js';
 
 /** An action that answers whether it worked keeps its verb: a question would hide what it does. */
 const ACTION_VERBS = ['add', 'dispatch', 'finish', 'release', 'remove', 'run', 'skip', 'tell'];
@@ -97,6 +98,29 @@ function selectorRule({ message, selector }) {
   };
 }
 
-export default Object.fromEntries(
+/** One `_` or `$` after a letter or a digit: what is left of a clash of names. `_`, `$name` and `__PROBE__` pass. */
+const TRAILING_MARK = /[\p{L}\p{N}][_$]$/u;
+
+/** A selector cannot tell a declared name from its use, so this check walks the declarations. */
+const noTrailingUnderscore = {
+  meta: {
+    type: 'suggestion',
+    schema: [],
+    messages: { found: '`{{name}}` ends with `_` or `$`: give the name a word.' },
+  },
+  create(context) {
+    return declaredNames(({ node, name }) => {
+      if (TRAILING_MARK.test(name)) {
+        context.report({ node, messageId: 'found', data: { name } });
+      }
+    });
+  },
+};
+
+const rules = Object.fromEntries(
   Object.entries(CHECKS).map(([name, check]) => [name, selectorRule(check)]),
 );
+
+rules['no-trailing-underscore'] = noTrailingUnderscore;
+
+export default rules;

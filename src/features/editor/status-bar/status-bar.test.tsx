@@ -117,13 +117,13 @@ describe('StatusBar: состояние сохранения', () => {
 
   it('галочка только у saved', () => {
     const { rerender, ...view } = setup({ saveState: 'saved' });
-    const hasCheck = () => screen.getByTestId('save-status').querySelector('[data-icon="check"]');
+    const checkIcon = () => screen.getByTestId('save-status').querySelector('[data-icon="check"]');
 
-    expect(hasCheck()).not.toBeNull();
+    expect(checkIcon()).not.toBeNull();
 
     for (const state of ['dirty', 'saving', 'error'] as const) {
       rerender(<StatusBar {...view} saveState={state} />);
-      expect(hasCheck(), state).toBeNull();
+      expect(checkIcon(), state).toBeNull();
     }
   });
 

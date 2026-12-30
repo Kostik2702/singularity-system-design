@@ -33,7 +33,10 @@ import type { Kind } from './support';
 afterEach(cleanup);
 const CONTRACTS_PATH_Z = 'schemas/z.contracts.json';
 
-type Answer = { ok: boolean; error?: { code: string } };
+interface Answer {
+  ok: boolean;
+  error?: { code: string };
+}
 type Act = (one: Window) => Promise<Answer>;
 
 /** The shared file and `project.json` as the application opens them now: no word of a file with several entries. */

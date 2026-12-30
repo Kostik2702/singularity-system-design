@@ -845,10 +845,10 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
         return `the end: the edited ${id} has no entry`;
       }
 
-      const x_ = (await sheet(fileOf.get(id)!))?.layout.nodes.n_1?.x;
+      const savedX = (await sheet(fileOf.get(id)!))?.layout.nodes.n_1?.x;
 
-      if (x_ !== x) {
-        return `the end: the edit of ${id} is not on the disk: ${x_}, wanted ${x}`;
+      if (savedX !== x) {
+        return `the end: the edit of ${id} is not on the disk: ${savedX}, wanted ${x}`;
       }
     }
 

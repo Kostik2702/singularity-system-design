@@ -45,11 +45,11 @@ async function expectUnchanged(page: Page): Promise<void> {
   await expect(nodeByName(page, NAME)).toHaveCount(1);
 }
 
-type TestWindow = {
+interface TestWindow {
   title: string;
   open: (page: Page) => Promise<void>;
   close: (page: Page) => Promise<void>;
-};
+}
 
 /** A block with a window field in the body beside #root, as a portal, with no signs of a window yet. */
 async function addHost(page: Page): Promise<void> {

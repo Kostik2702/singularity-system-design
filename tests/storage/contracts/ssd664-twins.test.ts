@@ -37,14 +37,14 @@ function ok<Value>(result: { ok: true; value: Value } | { ok: false; error: unkn
   return result.value;
 }
 
-type Errors = {
+interface Errors {
   code: string;
   path?: string;
   ownerId?: string;
   ownerName?: string;
   clash?: string;
   ownerFile?: string;
-};
+}
 
 function error(result: { ok: boolean }): Errors {
   if (result.ok) {

@@ -7,7 +7,11 @@ import { createEditorStore } from '@/editor';
 import { createPersistence } from '@/editor/persistence';
 import { SCHEMA_X, contractsOf, schemaOf } from '@tests/storage/stale-project/support';
 
-type Answer = { ok?: object; fail?: object; during?: () => void };
+interface Answer {
+  ok?: object;
+  fail?: object;
+  during?: () => void;
+}
 
 /** The refusal of a scripted write: it carries only the marks the row gives it. */
 class ScriptedFailure extends Error {

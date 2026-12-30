@@ -10,7 +10,10 @@ import { unwrap } from '@/storage/testing/results';
 import { mustParseSchema, readFixture } from '@tests/format/support';
 import { CLOCK_1, createBackend, SchemaWriteGate, type Backend } from './support';
 
-type Point = { x: number; y: number };
+interface Point extends Record<string, unknown> {
+  x: number;
+  y: number;
+}
 const FIXTURE = readFixture('good', 'edge-waypoints.schema.json');
 const EDGE = 'e_1';
 

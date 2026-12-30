@@ -2,11 +2,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { backToProjects, gotoProjects, row, rows, byTestId } from './support';
 
-type Probe = {
+interface Probe {
   screens: string[];
   keys: { repeat: boolean; target: string | null; time: number }[];
   backFocusedAt: number | null;
-};
+}
 
 async function installProbe(page: Page): Promise<void> {
   await page.addInitScript(() => {

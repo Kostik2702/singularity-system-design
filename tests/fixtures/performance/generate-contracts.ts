@@ -56,15 +56,20 @@ export const LIST50_CONTRACTS = 50;
 export const CHAIN_EDGES = ['e_501', 'e_045'] as const; // into the queue (publishes) and out of it (reads)
 export const CHAIN_MESSAGES = 5;
 
-type Spec = {
+interface Spec {
   seed: number;
   /** 0 means the link has neither contracts nor a count */
   count: (edgeId: string) => number;
   size: (edgeId: string, index: number) => Size;
-};
+}
 
 /** an ordinary contract leaves out responses and tokens */
-type Size = { fields: number; lines: number; responses?: number; tokens?: number };
+interface Size {
+  fields: number;
+  lines: number;
+  responses?: number;
+  tokens?: number;
+}
 
 function usual() {
   return { fields: FIELDS_PER_CONTRACT, lines: EXAMPLE_LINES };
@@ -137,22 +142,22 @@ const WORDS = [
   'warehouse',
 ] as const;
 
-type Sheet = {
+interface Sheet {
   id: string;
   edges: Array<{ id: string; type: string; from: { node: string }; to: { node: string } }>;
   nodes: Array<{ id: string; name: string }>;
   [key: string]: unknown;
-};
+}
 
 export function perf500Text(): string {
   return readFileSync(BIG_FILE, 'utf8');
 }
 
-type Random = {
+interface Random {
   pick: <Item>(xs: readonly Item[]) => Item;
   token: () => string;
   chance: (probability: number) => boolean;
-};
+}
 
 function randomOf(seed: number): Random {
   const next = seededRandom(seed);
@@ -391,7 +396,7 @@ function withIndex(text: string, counts: Readonly<Record<string, number>>): stri
   return out.join('\n');
 }
 
-export type Pair = {
+export interface Pair {
   name: FixtureName;
   schema: string;
   /** null when there is no file (PERF500) */
@@ -402,7 +407,7 @@ export type Pair = {
   hot: { edgeId: string; from: string; to: string };
   /** size of C as one line without indentation, in bytes */
   compactBytes: number;
-};
+}
 
 /** schemaId goes into both S and C */
 export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEMA_ID): Pair {

@@ -10,7 +10,7 @@ export interface TranslationModule {
 }
 
 /** A `type`, not an `interface`: i18next reads it as a record of namespaces. */
-export type TranslationResources = {
+export interface TranslationResources {
   translation: typeof en;
   contracts: typeof contractsEn;
-};
+}

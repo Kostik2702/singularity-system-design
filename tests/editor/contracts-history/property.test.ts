@@ -105,7 +105,10 @@ const HANG_MS = 10_000;
 /** The whole run: seconds on an idle machine, the room is for a loaded one. */
 const RUN_MS = 120_000;
 
-type Parts = { schema: SchemaFile; doc: ContractsFile | null };
+interface Parts {
+  schema: SchemaFile;
+  doc: ContractsFile | null;
+}
 type Phase = 'unloaded' | 'loading' | 'ready' | 'blocked';
 
 interface Stats {

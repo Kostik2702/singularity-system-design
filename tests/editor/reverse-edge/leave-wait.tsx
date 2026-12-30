@@ -227,7 +227,11 @@ export async function stand(options: Options = {}) {
   const initial = await files();
   const doc = async <Value,>(path: string) => JSON.parse((await text(path))!) as Value;
 
-  type SchemaDoc = { name: string; edges: SchemaEdge[]; nodes: { id: string; name: string }[] };
+  interface SchemaDoc {
+    name: string;
+    edges: SchemaEdge[];
+    nodes: { id: string; name: string }[];
+  }
 
   const guard = createCloseGuard({
     getWork: () => session.unsavedWork,

@@ -1726,12 +1726,12 @@ describe('SSD-800: фокус в списке под фильтром не ух�
     it.each([
       ['переименован', (user: User) => rename(user, 'Log')],
       ['открыт соседний скрытый', (user: User) => press(user, 'Next contract')],
-    ])('%s, строка скрыта: фокус в поле фильтра и остаётся в нём', async (_name, act_) => {
+    ])('%s, строка скрыта: фокус в поле фильтра и остаётся в нём', async (_name, leave) => {
       const store = titled('Login', 'Logout', 'Users');
       const user = await filtered(store, 'login');
 
       await user.click(rowButton(rowOf('Login')));
-      await act_(user);
+      await leave(user);
       await press(user, 'Back to list');
       const field = filterField();
 

@@ -15,12 +15,15 @@ export const SPEEDS = [
   ['быстро', 0],
   ['медленно', SLOW],
 ] as const;
-export type Point = { x: number; y: number };
-export type Sheet = {
+export interface Point {
+  x: number;
+  y: number;
+}
+export interface Sheet {
   nodes: { id: string; type: string; name: string }[];
   edges: { from: { node: string }; to: { node: string } }[];
   layout: { nodes: Record<string, Point> };
-};
+}
 
 export function getPaletteItem(page: Page, type: NodeType) {
   return page.locator(`[data-testid=palette-item][data-node-type=${type}]`);

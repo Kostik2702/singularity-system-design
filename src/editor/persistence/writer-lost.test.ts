@@ -6,7 +6,11 @@ import { type FailureMarks, WriteFailure } from './fixtures-failure';
 
 type Store = ReturnType<typeof readyStore>['store'];
 /** One answer of a save: resolves with `ok`, or rejects with an error that carries `fail`. */
-type Step = { ok?: object; fail?: FailureMarks; during?: () => void };
+interface Step {
+  ok?: object;
+  fail?: FailureMarks;
+  during?: () => void;
+}
 
 function reverse(store: Store) {
   return store.getState().dispatch({ type: 'reverseEdge', id: 'in' });

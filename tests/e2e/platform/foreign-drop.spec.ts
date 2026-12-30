@@ -24,7 +24,10 @@ import {
   centre,
 } from './support';
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 interface Cargo {
   items: { mimeType: string; data: string }[];
   files?: string[];

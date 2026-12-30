@@ -24,7 +24,10 @@ import { useUnsavedWorkRegistry } from '@/app/use-unsaved-work-registry';
 // Only the Tauri window is replaced: handler, then destroy() unless prevented. A group of several copies is closed
 // silently.
 
-type CloseEvent = { preventDefault(): void; isPreventDefault(): boolean };
+interface CloseEvent {
+  preventDefault(): void;
+  isPreventDefault(): boolean;
+}
 const tauri = vi.hoisted(() => ({
   listener: null as null | ((event: CloseEvent) => Promise<void>),
   destroy: vi.fn<() => Promise<void>>(),

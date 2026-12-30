@@ -344,8 +344,8 @@ export function said() {
   return apart()!.querySelector('p')!.textContent!;
 }
 
-function press(within_: HTMLElement, name: string) {
-  return within(within_).getByRole('button', { name });
+function press(holder: HTMLElement, name: string) {
+  return within(holder).getByRole('button', { name });
 }
 
 export async function keep(user: Room['user'], language: Language = 'ru') {

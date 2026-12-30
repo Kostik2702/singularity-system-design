@@ -14,7 +14,10 @@ import {
   pressUndo,
 } from './support';
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 
 async function centre(locator: Locator): Promise<Point> {
   const bounds = (await locator.boundingBox())!;

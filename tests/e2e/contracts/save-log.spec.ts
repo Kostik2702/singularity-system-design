@@ -21,7 +21,10 @@ import { enterContracts, fileText, openWorld, selectEdge } from './support/world
 test.use({ locale: 'en-US' });
 
 type Kind = 'S' | 'C' | 'other';
-type Entry = { op: string; path: string };
+interface Entry {
+  op: string;
+  path: string;
+}
 
 function startLog(page: Page) {
   return page.evaluate(() => window.__SSD_TEST__!.startLog());

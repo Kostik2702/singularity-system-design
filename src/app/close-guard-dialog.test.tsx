@@ -450,7 +450,10 @@ describe('a bend drag that is not finished', () => {
   const schemaWrites = (storage: ScriptedStorage) =>
     storage.log.filter((call) => call.op === 'writeText' && call.path.includes('/schemas/'));
 
-  type Point = { x: number; y: number };
+  interface Point {
+    x: number;
+    y: number;
+  }
 
   interface Rig {
     storage: ScriptedStorage<MemoryStorage>;

@@ -24,7 +24,10 @@ async function createStage() {
   const manifest = `${dir}/project.json`;
   const file = (stem: string) => `${dir}/schemas/${stem}.json`;
 
-  type Raw = { id: string; schemas: { id: string; file: string }[] };
+  interface Raw {
+    id: string;
+    schemas: { id: string; file: string }[];
+  }
   const read = async () => JSON.parse(await storage.inner.readText(manifest)) as Raw;
   const edit = async (change: (raw: Raw) => void) => {
     const raw = await read();

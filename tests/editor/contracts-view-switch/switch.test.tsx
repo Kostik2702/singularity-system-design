@@ -17,7 +17,11 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from '@/features/editor/screen/editor-screen';
 
-type Viewport = { x: number; y: number; zoom: number };
+interface Viewport {
+  x: number;
+  y: number;
+  zoom: number;
+}
 // What `Canvas` was given each time it was drawn, and the viewport the sheet reports at the moment of the entry.
 const probe: {
   store: EditorStore | null;

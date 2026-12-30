@@ -19,7 +19,13 @@ const STARTUP = 1.03;
  */
 const RUNS = 100;
 
-type Built = { dir: string; entry: string; rawKb: number; gzipKb: number; report: string };
+interface Built {
+  dir: string;
+  entry: string;
+  rawKb: number;
+  gzipKb: number;
+  report: string;
+}
 
 function workDir() {
   return join(test.info().project.outputDir, 'nfr-bundle');

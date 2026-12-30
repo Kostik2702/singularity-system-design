@@ -253,7 +253,10 @@ describe('S-3: a save runs or autosave is switched while the reversal waits', ()
 });
 
 /** How the read ends badly: what lies on the disk, and what the read itself does. */
-type Refusal = { contracts?: Parameters<typeof stand>[0]; end?: 'io' | 'null' | 'throw' };
+interface Refusal {
+  contracts?: Parameters<typeof stand>[0];
+  end?: 'io' | 'null' | 'throw';
+}
 
 function newerContractsText(ids: { alpha: string }) {
   return contractsText(ids.alpha, {}, { formatVersion: 999 });

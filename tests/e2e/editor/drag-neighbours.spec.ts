@@ -16,7 +16,10 @@ import {
   pressUndo,
 } from './support';
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 type Act = (page: Page) => Promise<void>;
 
 /** An empty place of the sheet, right of and above the link. */

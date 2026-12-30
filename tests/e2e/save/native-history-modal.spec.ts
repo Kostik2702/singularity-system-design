@@ -26,11 +26,11 @@ const REDO = 'ControlOrMeta+Shift+z';
 const CTRL_Y = 'Control+y';
 const NAME = 'Under';
 
-type TestWindow = {
+interface TestWindow {
   name: string;
   open: (page: Page) => Promise<void>;
   close: (page: Page) => Promise<void>;
-};
+}
 const WINDOWS: TestWindow[] = [
   { name: 'окно настроек', open: (page) => openSettings(page), close: closeSettings },
   {

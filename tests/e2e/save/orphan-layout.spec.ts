@@ -70,7 +70,9 @@ function sheet({ orphans, noteEdges = 0, beyond }: Extra): string {
   });
 }
 
-type Snap = { nodes: { path: string; kind: string; data?: string }[] };
+interface Snap {
+  nodes: { path: string; kind: string; data?: string }[];
+}
 
 /** The file of the schema in the stored snapshot is replaced; its id and name stay. */
 function rewrite(page: Page, text: string) {

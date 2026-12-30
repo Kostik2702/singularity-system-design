@@ -27,12 +27,12 @@ function prng(seed: number) {
   };
 }
 
-type Ref = {
+interface Ref {
   nodes: Map<string, { name: string; props?: unknown }>;
   edges: Map<string, { from: string; to: string; props?: unknown }>;
   lineSpans: Map<string, [number, number]>;
   lineEnds: Map<string, string>;
-};
+}
 
 function cloneRef(ref: Ref): Ref {
   return structuredClone(ref);

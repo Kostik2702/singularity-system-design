@@ -63,8 +63,12 @@ function sheetCount(page: Page) {
   return page.evaluate((selector) => document.querySelectorAll(selector).length, SHEET);
 }
 
-type Doc = { edges: Record<string, Record<string, unknown>[]> };
-type Sheet = { edges: { id: string; contractCount?: number }[] };
+interface Doc {
+  edges: Record<string, Record<string, unknown>[]>;
+}
+interface Sheet {
+  edges: { id: string; contractCount?: number }[];
+}
 
 /** EDGE200 cut to 50 contracts on the hot edge, its big contract given 20 responses */
 function list50(schema: string, contracts: string): { schema: Sheet; contracts: Doc } {

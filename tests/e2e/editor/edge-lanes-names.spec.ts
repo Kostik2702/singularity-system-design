@@ -19,7 +19,12 @@ import {
 
 const SHOTS = process.env.LANES_SHOTS;
 
-type Box = { x: number; y: number; width: number; height: number };
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS) {
@@ -35,13 +40,21 @@ const N2 = 'Синхронный запрос профиля пользоват�
 const N3 =
   'Асинхронная доставка событий об изменении профиля пользователя всем подписчикам с повторной отправкой при временной недоступности получателя и журналом аудита';
 
-type Spec = { dir: 'ab' | 'ba'; name: string; type?: string };
+interface Spec {
+  dir: 'ab' | 'ba';
+  name: string;
+  type?: string;
+}
 
-type Built = { ids: string[]; first: Locator; second: Locator };
+interface Built {
+  ids: string[];
+  first: Locator;
+  second: Locator;
+}
 
 async function build(page: Page, specs: Spec[]): Promise<Built> {
   const { first, second } = await openLanePair(page);
-  const ids_: string[] = [];
+  const createdIds: string[] = [];
 
   for (const spec of specs) {
     if (spec.dir === 'ab') {
@@ -50,10 +63,10 @@ async function build(page: Page, specs: Spec[]): Promise<Built> {
       await connect(page, { node: second, side: 'left' }, { node: first, side: 'right' });
     }
 
-    await expect(edges(page)).toHaveCount(ids_.length + 1);
-    const id = await newEdge(page, ids_);
+    await expect(edges(page)).toHaveCount(createdIds.length + 1);
+    const id = await newEdge(page, createdIds);
 
-    ids_.push(id);
+    createdIds.push(id);
     await selectEdgeById(page, first, id);
 
     if (spec.type) {
@@ -64,7 +77,7 @@ async function build(page: Page, specs: Spec[]): Promise<Built> {
     await blank(page);
   }
 
-  return { ids: ids_, first, second };
+  return { ids: createdIds, first, second };
 }
 
 /** The smallest gap between label boxes over all pairs, px: above 0 means they do not overlap. */

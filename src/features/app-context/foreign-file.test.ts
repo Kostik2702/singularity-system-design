@@ -40,7 +40,11 @@ async function createStage() {
   return { storage, project, firstId: first, secondId: second, path, text, put, manifest };
 }
 
-type Entry = { id: string; file: string; name: string };
+interface Entry {
+  id: string;
+  file: string;
+  name: string;
+}
 type Stage = Awaited<ReturnType<typeof createStage>>;
 
 /** A whole JSON with its own id whose edge points nowhere. */

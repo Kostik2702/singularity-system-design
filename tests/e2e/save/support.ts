@@ -183,9 +183,9 @@ export async function reopen(page: Page, schema = FIRST_SCHEMA): Promise<void> {
 
   await expect(item).toHaveCount(1);
 
-  const isActive = await item.getAttribute('data-active');
+  const dataActive = await item.getAttribute('data-active');
 
-  if (isActive !== 'true') {
+  if (dataActive !== 'true') {
     await item.click();
   }
 

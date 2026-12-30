@@ -6,7 +6,13 @@ import { backToProjects, blank, gotoProjects, PERSIST_URL, rows, byTestId } from
 
 test.use({ locale: 'en-US' });
 
-type Seen = { key: string; isComposing: boolean; keyCode: number; repeat: boolean; field: boolean };
+interface Seen {
+  key: string;
+  isComposing: boolean;
+  keyCode: number;
+  repeat: boolean;
+  field: boolean;
+}
 
 async function listen(page: Page): Promise<void> {
   await page.evaluate(() => {

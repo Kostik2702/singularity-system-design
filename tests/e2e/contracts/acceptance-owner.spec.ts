@@ -12,7 +12,9 @@ test.use({ locale: 'ru-RU' });
 test.describe.configure({ timeout: 180_000 });
 
 type UnknownRecord = Record<string, unknown> & { id: string };
-type ContractsFile = { edges: Record<string, UnknownRecord[]> };
+interface ContractsFile {
+  edges: Record<string, UnknownRecord[]>;
+}
 
 const SAVE = 'ControlOrMeta+s';
 

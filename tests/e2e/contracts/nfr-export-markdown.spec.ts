@@ -28,7 +28,10 @@ const LIMIT_MS = 2000;
 const LIMIT_AGAINST_010 = 1.05;
 const BIG = readFileSync(join(ROOT, 'tests/fixtures/performance/big-500-700.schema.json'), 'utf8');
 
-type ExportClock = { t0?: number; t1?: number };
+interface ExportClock {
+  t0?: number;
+  t1?: number;
+}
 
 /** The page takes the time itself: the clock of the test side is quantised at about 15 ms and cannot tell 5 %. */
 async function exportOnce(

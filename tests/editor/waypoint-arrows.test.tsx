@@ -18,7 +18,10 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 const POINT_A: Point = { x: 192, y: 72 };
 const POINT_B: Point = { x: 216, y: 72 };
 const OTHER: Point[] = [{ x: 96, y: 96 }];

@@ -9,7 +9,7 @@ export const REFERENCE_MS = 87;
 /** no higher slowdown: on a very fast machine the measurement just comes out easier */
 export const MAX_RATE = 12;
 
-export type Machine = {
+export interface Machine {
   /** time of the probe on this machine, with the simulation when it is on, ms */
   referenceMs: number;
   chosen: number;
@@ -17,7 +17,7 @@ export type Machine = {
   applied: number;
   /** how much the time thresholds are stretched when the machine is slower than can be made up for */
   stretch: number;
-};
+}
 
 /** with an even count it takes the upper of the two middle values */
 export function median(xs: number[]): number {

@@ -1051,7 +1051,10 @@ describe('what else changes the files of the schema after the last stamp failed'
 });
 
 describe('the first pass wrote the schema file and the repeat fails, whatever project.json names by then (AC-22)', () => {
-  type Entry = { id: string; file: string };
+  interface Entry {
+    id: string;
+    file: string;
+  }
   const entries = async (world: World, change: (all: Entry[]) => Entry[]) => {
     const raw = JSON.parse(await fs.readFile(world.manifestAbsolutePath, 'utf8')) as {
       schemas: Entry[];

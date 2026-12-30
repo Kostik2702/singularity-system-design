@@ -24,7 +24,9 @@ import {
 test.use({ locale: 'en-US' });
 
 type Scope = 'currentDiagram' | 'wholeProject';
-type Tree = { [key: string]: string | Tree };
+interface Tree {
+  [key: string]: string | Tree;
+}
 
 /** Key to string of both locale files: the main one and the contracts one. */
 function strings(language: Language): Map<string, string> {

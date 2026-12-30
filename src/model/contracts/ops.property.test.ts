@@ -322,7 +322,10 @@ function createAddContractStep(context: StepContext): Step {
   };
 }
 
-type Choice = { path: (string | number | { id: string })[]; value: unknown };
+interface Choice {
+  path: (string | number | { id: string })[];
+  value: unknown;
+}
 
 function valueChoices(
   { testCase, random }: StepContext,

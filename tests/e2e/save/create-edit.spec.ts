@@ -26,7 +26,10 @@ test.beforeEach(({ page }) => {
 });
 
 type Thing = 'node' | 'bend';
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 const P0: Record<Thing, Point> = { node: { x: 120, y: 120 }, bend: { x: 384, y: 240 } };
 
 function by(point: Point, offset: number): Point {

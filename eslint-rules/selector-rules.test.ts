@@ -149,3 +149,24 @@ run(
   ['const copy = Object.assign({}, source);', 'const failure = new SaveError(message, code);'],
   ['const failure = Object.assign(new Error(message), { code });'],
 );
+
+run(
+  'no-trailing-underscore',
+  [
+    'const world = 1; const _ = 2; const _unused = 3; window.__PROBE__ = 4; const __PROBE__ = 5;',
+    'const box = { act_: 1 }; box.act_;',
+    'const $ = 1; const $name = 2; const pay$load = 3;',
+  ],
+  [
+    'const world_ = 1;',
+    'function act_() {}',
+    'function f(ids_) {}',
+    'const [x_] = list;',
+    'class Box { way_ = 1; }',
+    'interface Row { within_: string }',
+    'type Files_ = string;',
+    'const all2_ = 1;',
+    'interface Page$ { id: string }',
+    'const rows$ = 1;',
+  ],
+);

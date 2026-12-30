@@ -11,7 +11,10 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 interface Case {
   id: string;
   name: string;

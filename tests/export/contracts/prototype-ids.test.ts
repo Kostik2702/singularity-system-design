@@ -7,9 +7,9 @@ import { emptyContractsFile } from '@/model/contracts';
 import { createContractsMarkdown } from '@/export/contracts';
 import { RU_LABELS } from '@/export/contracts/labels.fixture';
 
-type Spec = {
+interface Spec {
   queues: { id: string; edgeId: string; contractIds: string[]; noEntry?: boolean }[];
-};
+}
 
 function render(spec: Spec) {
   const nodes = [

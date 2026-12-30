@@ -73,8 +73,8 @@ export class ScriptedStorage<
     this.failures.length = 0;
   }
 
-  /** The next call of `op` on a path accepted by `isMatch` is parked until `release()` or `fail()`. */
-  hold(op: StorageOp, isMatch: PathMatch = () => true): HeldCall {
+  /** The next call of `op` on a path accepted by `match` is parked until `release()` or `fail()`. */
+  hold(op: StorageOp, match: PathMatch = () => true): HeldCall {
     let reach = () => {};
     let release = () => {};
     let reject: (error: Error) => void = () => {};
@@ -88,7 +88,7 @@ export class ScriptedStorage<
 
     // `fail()` may come before the call is parked; the rejection is then taken when the call awaits it.
     open.catch(() => undefined);
-    this.holds.push({ op, isMatch: matcherOf(isMatch), reach, open });
+    this.holds.push({ op, isMatch: matcherOf(match), reach, open });
 
     return {
       reached,

@@ -5,7 +5,10 @@ import { byTestId, edges, nodes } from '@tests/e2e/editor/support';
 import { busyMs, startLongTasks, stopLongTasks, type Placed } from './nfr';
 
 /** The goal of a transition: selectors with their numbers of elements (null: at least one) and selectors to be gone. */
-export type Target = { all: [string, number | null][]; none?: string[] };
+export interface Target {
+  all: [string, number | null][];
+  none?: string[];
+}
 
 /** The 95th percentile by the nearest rank: the ceil(0.95·n)-th value in ascending order. */
 export function p95(xs: number[]): number {

@@ -31,7 +31,12 @@ test.beforeEach(() => {
   test.setTimeout(900_000);
 });
 
-type Runs = { longest: number[]; busy: number[]; wall: number[]; stretch: number };
+interface Runs {
+  longest: number[];
+  busy: number[];
+  wall: number[];
+  stretch: number;
+}
 
 function printSummary(name: string, out: Runs): void {
   console.log(

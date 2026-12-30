@@ -1104,9 +1104,9 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
     BACK.flatMap(([what, content]) => OPS.map(([op, act]) => ({ op, pass, what, content, act }))),
   )) {
     it(`${op}, ${pass}, the file is ${what}: the entry comes back to it, no more passes`, async () => {
-      const { world, one, file, theirs } = await losing(pass, async (world_, at) => {
+      const { world, one, file, theirs } = await losing(pass, async (losingWorld, at) => {
         if (content !== undefined) {
-          await world_.put(at, content);
+          await losingWorld.put(at, content);
         }
 
         if (what === 'one that cannot be read') {
@@ -1143,8 +1143,8 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
   ] as const)(
     '%s, the file is of another: one repeat, that file is whole',
     async (op, act, code) => {
-      const { world, one, theirs } = await losing('the first pass', (world_, at) =>
-        world_.put(at, FOREIGN),
+      const { world, one, theirs } = await losing('the first pass', (losingWorld, at) =>
+        losingWorld.put(at, FOREIGN),
       );
       const result = await act(one);
 
@@ -1175,8 +1175,8 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
   )(
     '%s, lost on the repeat, the file is %s: io on project.json, no third pass',
     async (op, what, act) => {
-      const { world, one, theirs } = await losing('the repeat', (world_, at) =>
-        what === 'gone' ? world_.remove(at) : world_.put(at, FOREIGN),
+      const { world, one, theirs } = await losing('the repeat', (losingWorld, at) =>
+        what === 'gone' ? losingWorld.remove(at) : losingWorld.put(at, FOREIGN),
       );
       const result = await act(one);
 
@@ -1197,9 +1197,12 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
   it.each(PASS.flatMap((pass) => OPS.map(([op, act]) => [op, pass, act] as const)))(
     '%s, %s, the path is given to Q with the entry gone: no pass more, Q is whole (FR-16)',
     async (op, pass, act) => {
-      const { world, one, file } = await losing(pass, async (world_, at) => {
-        await world_.put(at, toJsonText(schemaOf(SCHEMA_Q.id, SCHEMA_Q.name, 'of Q')));
-        await world_.edit((all) => [...all, { id: SCHEMA_Q.id, file: at, name: SCHEMA_Q.name }]);
+      const { world, one, file } = await losing(pass, async (losingWorld, at) => {
+        await losingWorld.put(at, toJsonText(schemaOf(SCHEMA_Q.id, SCHEMA_Q.name, 'of Q')));
+        await losingWorld.edit((all) => [
+          ...all,
+          { id: SCHEMA_Q.id, file: at, name: SCHEMA_Q.name },
+        ]);
       });
       const result = await act(one);
 
@@ -1257,8 +1260,8 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
   ] as const)(
     'the contracts are %s and lie there, the schema file is gone: they stay, the entry does not come back',
     async (_label, { act, path, answer }) => {
-      const { world, one, theirs } = await losing('the first pass', (world_, at) =>
-        world_.remove(at),
+      const { world, one, theirs } = await losing('the first pass', (losingWorld, at) =>
+        losingWorld.remove(at),
       );
 
       expect(await act(one)).toMatchObject(answer);

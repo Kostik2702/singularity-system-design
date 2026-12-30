@@ -27,7 +27,10 @@ afterAll(() => {
 });
 afterEach(cleanup);
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 
 const BENDS = [
   { x: 192, y: 72 },

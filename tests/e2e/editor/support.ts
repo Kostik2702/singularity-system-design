@@ -274,10 +274,10 @@ export async function place(page: Page, { type, name, x, y }: PlaceOptions): Pro
   return named;
 }
 
-export type Snapshot = {
+export interface Snapshot {
   nodes: { id: string; type: string; text: string; x: number; y: number }[];
   edges: { id: string; type: string; text: string; path: string }[];
-};
+}
 
 /**
  * The sheet as the DOM shows it: nodes (id, type, label, screen position) and links (id, type, label, line geometry,

@@ -42,7 +42,10 @@ vi.mock('@/features/export', async (importOriginal) => {
 /** What a native drag carries: jsdom has none of its own. */
 const CARRIED = { dataTransfer: { setData: () => undefined, effectAllowed: '' } };
 
-type Hindrance = { start(room: Room): Promise<unknown>; end(room: Room): Promise<unknown> };
+interface Hindrance {
+  start(room: Room): Promise<unknown>;
+  end(room: Room): Promise<unknown>;
+}
 
 function escape({ user }: Room) {
   return user.keyboard('{Escape}');

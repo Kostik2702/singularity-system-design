@@ -80,7 +80,7 @@ async function choosing(saved: boolean) {
   return { stage, read, write };
 }
 
-function isOpen(stage: Stage) {
+function openId(stage: Stage) {
   return stage.open().schemaId;
 }
 
@@ -104,7 +104,7 @@ async function plainSave() {
 async function opened(stage: Stage, { isNothingWritten } = { isNothingWritten: false }) {
   const wrote = isNothingWritten ? [] : await plainSave();
 
-  await until(() => expect(isOpen(stage)).toBe(fixtureY.id));
+  await until(() => expect(openId(stage)).toBe(fixtureY.id));
   await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
   expect(writes(stage)).toEqual(wrote);
   expect(stage.question()).toBeNull();
@@ -118,7 +118,7 @@ describe('a button down in the header while X is written', () => {
     press();
     read.go();
     await nap(1300);
-    expect(isOpen(stage)).toBe(SCHEMA_X.id);
+    expect(openId(stage)).toBe(SCHEMA_X.id);
     write.go();
     await opened(stage);
   });
@@ -134,7 +134,7 @@ describe('a button down in the header while X is written', () => {
     press();
     write.go();
     await nap(300);
-    expect(isOpen(stage)).toBe(SCHEMA_X.id);
+    expect(openId(stage)).toBe(SCHEMA_X.id);
     release();
     await opened(stage);
   });
@@ -147,7 +147,7 @@ describe('a button down in the header while X is written', () => {
     press();
     write.go();
     await nap(300);
-    expect(isOpen(stage)).toBe(SCHEMA_X.id);
+    expect(openId(stage)).toBe(SCHEMA_X.id);
     // the release never comes: the limit of 1 s
     await opened(stage);
   });
@@ -162,7 +162,7 @@ describe('a button down in the header while X is written', () => {
     void stage.save();
     await write.reached;
     await nap();
-    expect(isOpen(stage)).toBe(SCHEMA_X.id);
+    expect(openId(stage)).toBe(SCHEMA_X.id);
     write.go();
     await opened(stage);
   });
@@ -182,7 +182,7 @@ describe('a button down in the header while X is written', () => {
     void stage.save();
     write.fail();
     await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
-    expect(isOpen(stage)).toBe(SCHEMA_X.id);
+    expect(openId(stage)).toBe(SCHEMA_X.id);
     expect(stage.status()).toBe('error');
     stage.storage.mend();
     await stage.save();
@@ -195,7 +195,7 @@ describe('a button down in the header while X is written', () => {
     press();
     read.go();
     await nap(300);
-    expect(isOpen(stage)).toBe(SCHEMA_X.id);
+    expect(openId(stage)).toBe(SCHEMA_X.id);
     await opened(stage, { isNothingWritten: true });
   });
 });
@@ -233,10 +233,10 @@ describe('a creation, a button down in the header while the contracts of X are w
     const name = () =>
       stage.session
         .getSnapshot()
-        .project.manifest.schemas.find((entry) => entry.id === isOpen(stage))?.name;
-    const isX = () => expect(stage.open()).toBe(openSession);
+        .project.manifest.schemas.find((entry) => entry.id === openId(stage))?.name;
+    const expectX = () => expect(stage.open()).toBe(openSession);
 
-    return { stage, openSession, write, done, name, isX, ended: () => ended };
+    return { stage, openSession, write, done, name, expectX, ended: () => ended };
   }
 
   type Creating = Awaited<ReturnType<typeof startCreating>>;
@@ -250,11 +250,11 @@ describe('a creation, a button down in the header while the contracts of X are w
   it('N is not opened under the button, the release opens it, the contracts are on the disk', async () => {
     const creating = await startCreating();
 
-    creating.isX();
+    creating.expectX();
     press();
     creating.write.go();
     await nap(300);
-    creating.isX();
+    creating.expectX();
     expect(await creating.stage.titleOnDisk()).toBe('loaded');
     release();
     await created(creating);
@@ -269,7 +269,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     const from = Date.now();
 
     await nap(500);
-    creating.isX();
+    creating.expectX();
     await created(creating);
     expect(Date.now() - from).toBeLessThan(2500);
   });
@@ -284,7 +284,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     press();
     creating.write.go();
     await nap(300);
-    creating.isX();
+    creating.expectX();
     release();
     await created(creating);
   });
@@ -296,7 +296,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     await nap();
     release();
     await nap(200);
-    creating.isX();
+    creating.expectX();
     creating.write.go();
     await created(creating);
   });
@@ -307,7 +307,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     press();
     creating.write.go();
     await nap(200);
-    creating.isX();
+    creating.expectX();
     creating.stage.retitle('again');
     const second = park(creating.stage, CONTRACTS_PATH_X);
 
@@ -315,7 +315,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     void creating.openSession.persistence.save();
     await second.reached;
     await nap(100);
-    creating.isX();
+    creating.expectX();
     second.go();
     await creating.done;
     expect(await creating.stage.titleOnDisk()).toBe('again');
@@ -333,7 +333,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     release();
     void creating.openSession.persistence.save();
     expect(await creating.done).toEqual({ ok: true });
-    creating.isX();
+    creating.expectX();
     expect(creating.stage.status()).toBe('error');
     creating.stage.storage.mend();
     await creating.openSession.persistence.save();

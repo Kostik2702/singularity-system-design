@@ -12,6 +12,7 @@ import oneComponent from './one-component.js';
 import selectorRules from './selector-rules.js';
 import testSizeRules from './test-size-rules.js';
 import wholeWords from './whole-words.js';
+import yesNoValue from './yes-no-value.js';
 
 export const STYLE_RULES = {
   ...selectorRules,
@@ -26,6 +27,7 @@ export const STYLE_RULES = {
   'one-component': oneComponent,
   'whole-words': wholeWords,
   'letter-meaning': letterMeaning,
+  'yes-no-value': yesNoValue,
 };
 
 const MAX_PARAMETERS = 3;
@@ -123,6 +125,8 @@ const EVERY_FILE = {
     'local/yes-no-ref': 'error',
     'id-length': ['error', { min: 2, exceptions: ['i', 'x', 'y', 't', '_'], properties: 'never' }],
     'local/type-parameter-name': 'error',
+    'local/no-trailing-underscore': 'error',
+    '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
     '@typescript-eslint/no-magic-numbers': [
       'error',
       {
@@ -189,7 +193,7 @@ function typesFrom(root, parserOptions) {
 /** What every declared name is held to, in the product code and in the tests. */
 function wholeNames(root) {
   const scripts = ['scripts/**/*.{ts,mts,js,mjs}', 'eslint-rules/**/*.{ts,js}'];
-  const letters = { 'local/letter-meaning': 'error' };
+  const typedNames = { 'local/letter-meaning': 'error', 'local/yes-no-value': 'error' };
 
   return [
     {
@@ -197,7 +201,7 @@ function wholeNames(root) {
       rules: { 'local/whole-words': 'error' },
     },
     // the types of the other files of `src/**` come from the block of typed files above
-    { files: ['src/**/*.{ts,tsx}'], rules: letters },
+    { files: ['src/**/*.{ts,tsx}'], rules: typedNames },
     {
       files: ['src/**/*.test.{ts,tsx}'],
       languageOptions: typesFrom(root, { projectService: true }),
@@ -205,12 +209,12 @@ function wholeNames(root) {
     {
       files: [...scripts, 'tests/**/*.ts'],
       languageOptions: typesFrom(root, { project: './tsconfig.node.json' }),
-      rules: letters,
+      rules: typedNames,
     },
     {
       files: ['tests/**/*.tsx'],
       languageOptions: typesFrom(root, { project: './tsconfig.tests-dom.json' }),
-      rules: letters,
+      rules: typedNames,
     },
   ];
 }

@@ -7,7 +7,9 @@ import { QUEUE_WORLD, clickEdge, enterContracts, fileText, openWorld } from './s
 
 test.use({ locale: 'en-US' });
 
-type ContractsFile = { edges: Record<string, { name: string }[]> };
+interface ContractsFile {
+  edges: Record<string, { name: string }[]>;
+}
 const RENAME_QUESTION = 'Rename the message on 2 connections?';
 
 function nameField(page: Page) {

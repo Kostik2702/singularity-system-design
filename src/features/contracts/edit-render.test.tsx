@@ -51,7 +51,7 @@ vi.mock('@/ui/components/input', async (original) => {
     ...real,
     Input: (props: Parameters<typeof Real>[0]) => {
       renders.input += 1;
-      const id = (props as Record<string, unknown>)['data-field-name'];
+      const id: unknown = Reflect.get(props, 'data-field-name');
 
       if (typeof id === 'string') {
         renders.nameInputs.set(id, (renders.nameInputs.get(id) ?? 0) + 1);

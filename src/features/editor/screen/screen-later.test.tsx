@@ -350,11 +350,11 @@ describe('the palette while a schema is created (SSD-878)', () => {
       },
       undefined,
     ],
-  ])('a palette item %s', async (_name, act_, focused) => {
+  ])('a palette item %s', async (_name, press, focused) => {
     const world = await open();
     const write = await creating(world);
 
-    await act_(world);
+    await press(world);
 
     await act(async () => write.release());
 

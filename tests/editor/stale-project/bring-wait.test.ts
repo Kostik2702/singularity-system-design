@@ -96,12 +96,12 @@ async function standing(
 ) {
   const write = stand(stage);
   const old = stage.open();
-  const way_ = go(stage, way, save);
+  const started = go(stage, way, save);
 
   await write.reached;
   await nap();
 
-  return { write, old, done: way_.done };
+  return { write, old, done: started.done };
 }
 
 function idle(stage: Stage) {

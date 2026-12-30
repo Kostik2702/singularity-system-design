@@ -24,7 +24,10 @@ import { useUnsavedWorkRegistry } from '@/app/use-unsaved-work-registry';
 
 // The whole close path is real; only the Tauri window is replaced by the same order of calls: handler, then destroy.
 
-type CloseEvent = { preventDefault(): void; isPreventDefault(): boolean };
+interface CloseEvent {
+  preventDefault(): void;
+  isPreventDefault(): boolean;
+}
 const tauri = vi.hoisted(() => ({
   listener: null as null | ((event: CloseEvent) => Promise<void>),
   destroy: vi.fn<() => Promise<void>>(),

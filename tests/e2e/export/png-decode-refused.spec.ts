@@ -114,7 +114,9 @@ interface Probe {
   log: string[];
   decodedAt: number;
 }
-type Probed = { probe899: Probe };
+interface Probed {
+  probe899: Probe;
+}
 
 const FRESH: Omit<Probe, 'release'> = {
   refuseDecode: [],

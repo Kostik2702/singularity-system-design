@@ -11,12 +11,12 @@ const SETTINGS = JSON.stringify({
   projectsRoot: null,
 });
 
-type Handle = {
+interface Handle {
   failNextWrite(suffix?: string): void;
   putFile(path: string, text: string): Promise<void>;
   startLog(): void;
   takeLog(): { op: string; path: string }[];
-};
+}
 
 async function open(page: Page) {
   await page.addInitScript(

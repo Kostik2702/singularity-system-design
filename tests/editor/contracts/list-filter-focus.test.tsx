@@ -208,11 +208,11 @@ describe('S-1 после удаления под фильтром фокус н�
 
 describe('S-2 видимых не осталось: фокус в поле фильтра и не уходит, пока фильтр стирают', () => {
   it.each([
-    ['Backspace', 'по знаку', { text: '', isVisible: ['Logout', 'Users'] }],
-    ['button', 'по знаку', { text: '', isVisible: ['Logout', 'Users'] }],
-    ['Delete', 'всё и Backspace', { text: '', isVisible: ['Logout', 'Users'] }],
-    ['Delete', 'всё и «u»', { text: 'u', isVisible: ['Logout', 'Users'] }],
-  ])('%s, %s', async (how, clear, { text, isVisible }) => {
+    ['Backspace', 'по знаку', { text: '', visible: ['Logout', 'Users'] }],
+    ['button', 'по знаку', { text: '', visible: ['Logout', 'Users'] }],
+    ['Delete', 'всё и Backspace', { text: '', visible: ['Logout', 'Users'] }],
+    ['Delete', 'всё и «u»', { text: 'u', visible: ['Logout', 'Users'] }],
+  ])('%s, %s', async (how, clear, { text, visible }) => {
     const store = titled('Login', 'Logout', 'Users');
     const user = await start(store, 'logi');
 
@@ -234,7 +234,7 @@ describe('S-2 видимых не осталось: фокус в поле фи�
     }
 
     expect(field().value).toBe(text);
-    expect(shown()).toEqual(isVisible);
+    expect(shown()).toEqual(visible);
     await press('{Backspace}');
     await press('{Backspace}');
     expect(field().value).toBe('');
@@ -300,18 +300,18 @@ describe('S-6 возврат к строке, которую скрыл филь
   const toList = (user: User) => user.click(button('Back to list'));
 
   interface ReturnCase {
-    act_: (user: User) => Promise<void>;
+    change: (user: User) => Promise<void>;
     back: (user: User) => Promise<void>;
     count: number;
   }
 
   it.each<[string, ReturnCase]>([
-    ['переименован, «К списку»', { act_: rename, back: toList, count: 3 }],
-    ['переименован, Esc', { act_: rename, back: (user) => user.keyboard('{Escape}'), count: 3 }],
+    ['переименован, «К списку»', { change: rename, back: toList, count: 3 }],
+    ['переименован, Esc', { change: rename, back: (user) => user.keyboard('{Escape}'), count: 3 }],
     [
       '«Следующий контракт», звено пути',
       {
-        act_: async (user) => {
+        change: async (user) => {
           await user.click(target('Login'));
           await user.click(button('Next contract'));
         },
@@ -322,7 +322,7 @@ describe('S-6 возврат к строке, которую скрыл филь
     [
       '«Добавить контракт», «К списку»',
       {
-        act_: async (user) => {
+        change: async (user) => {
           await user.click(button('Add contract'));
           await user.click(button('Done'));
         },
@@ -330,11 +330,11 @@ describe('S-6 возврат к строке, которую скрыл филь
         count: 4,
       },
     ],
-  ])('%s', async (_name, { act_, back, count }) => {
+  ])('%s', async (_name, { change, back, count }) => {
     const store = titled('Login', 'Logout', 'Users');
     const user = await start(store, 'login');
 
-    await act_(user);
+    await change(user);
     await back(user);
     expect(focused()).toBe('field Filter');
 

@@ -293,9 +293,9 @@ describe('ProjectsScreen: создание', () => {
 
     expect({
       message: alert.textContent,
-      isInvalid: field.getAttribute('aria-invalid'),
+      ariaInvalid: field.getAttribute('aria-invalid'),
       describedBy: field.getAttribute('aria-describedby'),
-    }).toEqual({ message: 'Enter a name', isInvalid: 'true', describedBy: alert.id });
+    }).toEqual({ message: 'Enter a name', ariaInvalid: 'true', describedBy: alert.id });
     await userEvent.type(field, 'x');
     expect(within(dialog).queryByRole('alert')).toBeNull();
     expect(field.getAttribute('aria-invalid')).toBeNull();

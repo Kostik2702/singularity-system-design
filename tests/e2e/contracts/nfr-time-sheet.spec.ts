@@ -30,7 +30,10 @@ const EDGES = 700;
 const RUNS = WARMUP + SAMPLES;
 
 /** How often each side is opened and how many samples one opening gives after the warm-up. */
-type Plan = { blocks: number; samples: number };
+interface Plan {
+  blocks: number;
+  samples: number;
+}
 const ONCE: Plan = { blocks: 1, samples: SAMPLES };
 const THRICE: Plan = { blocks: 3, samples: SAMPLES };
 const SPLIT: Plan = { blocks: 4, samples: SAMPLES };

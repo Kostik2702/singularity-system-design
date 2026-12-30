@@ -16,14 +16,18 @@ import {
 
 test.use({ locale: 'ru-RU' });
 
-type Node = { id: string; type: string; name: string };
-type Edge = {
+interface Node {
+  id: string;
+  type: string;
+  name: string;
+}
+interface Edge {
   id: string;
   type: string;
   from: string;
   to: string;
   waypoints?: { x: number; y: number }[];
-};
+}
 
 function schema(
   id: string,

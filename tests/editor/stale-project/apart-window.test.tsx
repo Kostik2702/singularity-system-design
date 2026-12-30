@@ -56,14 +56,14 @@ import type { Language, Room } from './apart-room';
 afterEach(shut);
 
 describe('S-1: X came back with edits: one window, the edits on the disk', () => {
-  type Row = {
+  interface Row {
     what: string;
     autosave: boolean;
     taken?: boolean;
     file: string;
     open: string;
     act(room: Room): Promise<number | null>;
-  };
+  }
   const ROWS: Row[] = [
     {
       what: 'moves a node and waits',

@@ -15,8 +15,16 @@ import {
 
 test.use({ locale: 'en-US' });
 
-type Point = { x: number; y: number };
-type Rect = { x: number; y: number; width: number; height: number };
+interface Point {
+  x: number;
+  y: number;
+}
+interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 async function readRect(locator: Locator): Promise<Rect> {
   const bounds = await locator.boundingBox();

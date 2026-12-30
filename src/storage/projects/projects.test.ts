@@ -521,11 +521,11 @@ describe('reserved Windows names', () => {
   it('a schema named NUL gets the file nul-2.json; console stays console.json', async () => {
     const { storage, project } = await setup(new MemoryStorage());
     const nul = unwrap(await createSchema({ adapter: storage, project }, 'NUL', at(T1)));
-    const console_ = unwrap(
+    const openedConsole = unwrap(
       await createSchema({ adapter: storage, project: nul.project }, 'console', at(T1)),
     );
 
-    expect(console_.project.manifest.schemas.map((entry) => entry.file)).toEqual([
+    expect(openedConsole.project.manifest.schemas.map((entry) => entry.file)).toEqual([
       'schemas/nul-2.json',
       'schemas/console.json',
     ]);
@@ -1651,7 +1651,11 @@ describe('a schema that another writer deleted, moved or gave the name of (SSD-7
   const MANIFEST = '/projects/chat-app/project.json';
   const DIR = '/projects/chat-app';
 
-  type Entry = { id: string; file: string; name: string };
+  interface Entry {
+    id: string;
+    file: string;
+    name: string;
+  }
 
   const onDisk = async (storage: StorageAdapter): Promise<Entry[]> =>
     (JSON.parse(await storage.readText(MANIFEST)) as { schemas: Entry[] }).schemas;
@@ -2034,7 +2038,11 @@ describe('project.json names another file by the second read of an operation (SS
   const DIR = '/projects/chat-app';
   const MANIFEST = `${DIR}/project.json`;
 
-  type Entry = { id: string; file: string; name: string };
+  interface Entry {
+    id: string;
+    file: string;
+    name: string;
+  }
   type Storage = ScriptedStorage<MemoryStorage>;
 
   const entries = async (storage: Storage): Promise<Entry[]> =>
@@ -2823,7 +2831,11 @@ describe('saveSchema tells whether the schema file was written before it failed 
   const MANIFEST = `${DIR}/project.json`;
 
   type Storage = ScriptedStorage<MemoryStorage>;
-  type Entry = { id: string; file: string; name: string };
+  interface Entry {
+    id: string;
+    file: string;
+    name: string;
+  }
 
   async function createWorld() {
     const { storage, project } = await setup(scripted());

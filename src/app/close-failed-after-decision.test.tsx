@@ -20,7 +20,10 @@ import { useUnsavedWorkRegistry } from './use-unsaved-work-registry';
 
 // See docs/code/testing.md, "src/app: a refused close after the decision".
 
-type CloseEvent = { preventDefault(): void; isPreventDefault(): boolean };
+interface CloseEvent {
+  preventDefault(): void;
+  isPreventDefault(): boolean;
+}
 
 const tauri = vi.hoisted(() => ({
   listener: null as null | ((event: CloseEvent) => Promise<void>),
@@ -72,7 +75,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 const BENDS = [
   { x: 192, y: 72 },
   { x: 216, y: 72 },

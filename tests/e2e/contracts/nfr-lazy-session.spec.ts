@@ -7,7 +7,10 @@ import { hot } from './support/measure';
 
 test.use({ locale: 'en-US' });
 
-type Entry = { op: string; path: string };
+interface Entry {
+  op: string;
+  path: string;
+}
 
 function onContractsPath(log: Entry[]) {
   return log.filter((entry) => entry.path.endsWith('.contracts.json'));

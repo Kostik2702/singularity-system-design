@@ -17,7 +17,12 @@ test.beforeEach(({ page }) => {
 const UNDO = 'ControlOrMeta+z';
 const NAME = 'Under';
 
-type TestWindow = { title: string; opener: string; closer: string; dialog: string };
+interface TestWindow {
+  title: string;
+  opener: string;
+  closer: string;
+  dialog: string;
+}
 const WINS: TestWindow[] = [
   { title: 'настройки', opener: 'btn-settings', closer: 'settings-done', dialog: 'settings-done' },
   { title: 'экспорт', opener: 'btn-export', closer: 'export-cancel', dialog: 'export-dialog' },

@@ -23,8 +23,16 @@ import {
 } from './support';
 
 test.use({ locale: 'en-US' });
-type Point = { x: number; y: number };
-type Box = { x: number; y: number; width: number; height: number };
+interface Point {
+  x: number;
+  y: number;
+}
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 function pathElement(page: Page, id?: string): Locator {
   return (id ? edges(page).and(page.locator(`[data-edge-id="${id}"]`)) : edges(page).first())

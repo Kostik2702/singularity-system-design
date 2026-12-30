@@ -5,11 +5,11 @@ import { byTestId } from '@tests/e2e/editor/support';
 import { fileText, http, type World } from '@tests/e2e/contracts/support/world';
 
 export type UnknownRecord = Record<string, unknown> & { id: string };
-export type ContractsFile = {
+export interface ContractsFile {
   formatVersion?: number;
   schemaId?: string;
   edges: Record<string, UnknownRecord[]>;
-};
+}
 
 export const UNDO = 'ControlOrMeta+z';
 export const REDO = 'ControlOrMeta+Shift+z';

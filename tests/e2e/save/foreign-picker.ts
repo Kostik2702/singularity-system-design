@@ -11,7 +11,9 @@ export interface Probe {
   holdNext: boolean;
   release: (() => void) | null;
 }
-type Internals = { invoke(command: string, args?: unknown, init?: unknown): Promise<unknown> };
+interface Internals {
+  invoke(command: string, args?: unknown, init?: unknown): Promise<unknown>;
+}
 type ProbeWindow = Window & { __PROBE__?: Probe; __TAURI_INTERNALS__: Internals };
 
 /** Wraps the fake once per page: call after the page is open. */

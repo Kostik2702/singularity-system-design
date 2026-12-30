@@ -28,8 +28,14 @@ import {
   centre,
 } from './support';
 
-type Point = { x: number; y: number };
-type Menu = { refused: boolean; selected: string };
+interface Point {
+  x: number;
+  y: number;
+}
+interface Menu {
+  refused: boolean;
+  selected: string;
+}
 
 const MAC = process.platform === 'darwin';
 const REFUSED = [true];

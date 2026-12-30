@@ -9,15 +9,17 @@ import { dialogs, field, openName, start } from './gesture-support';
 /** A marker delay: an operation with it does not wait by the clock, `__HELD__` drives it. */
 const PARK = 77_777_777;
 
-type Held = {
+interface Held {
   hold: string[];
   delay: number;
   parked: { call: string; go: () => void }[];
   log: string[];
   names: string[];
   read(): string;
-};
-type Page$ = { __HELD__: Held };
+}
+interface HeldPage {
+  __HELD__: Held;
+}
 
 /** Has to be installed before the first load of the page. */
 export async function heldDisk(page: Page): Promise<void> {
@@ -80,7 +82,7 @@ export async function heldDisk(page: Page): Promise<void> {
       }
     };
 
-    (window as unknown as Page$).__HELD__ = held;
+    (window as unknown as HeldPage).__HELD__ = held;
   }, PARK);
 }
 
@@ -92,7 +94,7 @@ function tell<Value>(
   return page.evaluate(
     ([body, value]) =>
       (new Function(`return (${body as string})`)() as (held: Held, args: unknown) => unknown)(
-        (window as unknown as Page$).__HELD__,
+        (window as unknown as HeldPage).__HELD__,
         value,
       ),
     [run.toString(), arg] as const,
@@ -354,7 +356,13 @@ export async function plusEnter(page: Page): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
-type Frame = { value: string | null; focused: boolean; open: string; window: string; top: number };
+interface Frame {
+  value: string | null;
+  focused: boolean;
+  open: string;
+  window: string;
+  top: number;
+}
 export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
   await page.evaluate(() => {
     const seen = new Set<string>();

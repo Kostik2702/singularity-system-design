@@ -65,7 +65,12 @@ async function textBytes(cdp: CDPSession): Promise<number> {
   return (await cdp.send('Runtime.getHeapUsage')).backingStorageSize;
 }
 
-type Opened = { page: Page; cdp: CDPSession; placed: Placed; close: () => Promise<void> };
+interface Opened {
+  page: Page;
+  cdp: CDPSession;
+  placed: Placed;
+  close: () => Promise<void>;
+}
 
 async function open(browser: Browser, fixture: FixtureName): Promise<Opened> {
   const context = await browser.newContext({ locale: 'en-US' });

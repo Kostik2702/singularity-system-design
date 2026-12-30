@@ -211,7 +211,11 @@ export async function createScene(
   return scene;
 }
 
-type Answer = { ok: boolean; error?: { code: string; path?: string }; isWritten?: boolean };
+interface Answer {
+  ok: boolean;
+  error?: { code: string; path?: string };
+  isWritten?: boolean;
+}
 export type Act = (one: Window) => Promise<Answer>;
 /** The ten actions on an open window. */
 export const ACTS: Record<string, Act> = {

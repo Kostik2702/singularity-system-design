@@ -19,7 +19,10 @@ afterAll(async () => {
   await setLanguage('en');
 });
 
-type Ids = { alpha: string; beta: string };
+interface Ids {
+  alpha: string;
+  beta: string;
+}
 const COPY = /\.contracts\.\d{8}T\d{6}Z(-\d+)?\.bak\.json$/;
 
 function manifestPath(world: World) {
@@ -30,7 +33,11 @@ function at(world: World, name: string) {
   return world.storage.join(world.project.dir, 'schemas', name);
 }
 
-type Entry = { id: string; name: string; file: string };
+interface Entry {
+  id: string;
+  name: string;
+  file: string;
+}
 
 /** project.json changed outside the app. */
 async function editManifest(world: World, change: (schemas: Entry[]) => Entry[]) {

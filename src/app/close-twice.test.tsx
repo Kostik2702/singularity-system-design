@@ -22,7 +22,10 @@ import { loadPlatform } from './platform';
 
 // See docs/code/testing.md, "src/app: a window asked to close twice".
 
-type CloseEvent = { preventDefault(): void; isPreventDefault(): boolean };
+interface CloseEvent {
+  preventDefault(): void;
+  isPreventDefault(): boolean;
+}
 interface Command {
   accept(): void;
   refuse(error?: unknown): void;
@@ -657,7 +660,10 @@ describe('the platform with the real guard', () => {
 });
 
 describe('the whole app, autosave off', () => {
-  type Point = { x: number; y: number };
+  interface Point {
+    x: number;
+    y: number;
+  }
   const BENDS: Point[] = [
     { x: 192, y: 72 },
     { x: 216, y: 72 },

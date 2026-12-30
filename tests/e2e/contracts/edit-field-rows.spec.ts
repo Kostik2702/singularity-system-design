@@ -16,7 +16,9 @@ import {
 test.use({ locale: 'en-US' });
 
 type UnknownRecord = Record<string, unknown>;
-type ContractsFile = { edges: Record<string, UnknownRecord[]> };
+interface ContractsFile {
+  edges: Record<string, UnknownRecord[]>;
+}
 
 function field(id: string, name: string) {
   return { id, name, type: 'string' };

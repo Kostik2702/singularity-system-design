@@ -9,7 +9,9 @@ export type Language = 'en' | 'ru' | 'uk';
 const LANGUAGES: Language[] = ['en', 'ru', 'uk'];
 const NAMES: Record<Language, string> = { en: 'English', ru: 'Русский', uk: 'Українська' };
 
-type Tree = { [key: string]: string | Tree };
+interface Tree {
+  [key: string]: string | Tree;
+}
 
 function read(path: string): Tree {
   return JSON.parse(

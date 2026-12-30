@@ -187,7 +187,10 @@ const CASES: Case[] = [
   },
 ];
 
-type Outcome = { schema: SchemaFile; error?: string };
+interface Outcome {
+  schema: SchemaFile;
+  error?: string;
+}
 
 function apply(testCase: Case, id: string, mode: 'immer' | 'plain'): Outcome {
   const source = testCase.build(id);

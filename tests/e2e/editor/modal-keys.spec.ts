@@ -40,7 +40,11 @@ async function sheetState(page: Page) {
   };
 }
 
-type Window = { name: string; open: (page: Page) => Promise<void>; dialog: string };
+interface Window {
+  name: string;
+  open: (page: Page) => Promise<void>;
+  dialog: string;
+}
 const WINDOWS: Window[] = [
   { name: 'окно экспорта', open: openExportDialog, dialog: 'export-dialog' },
   {

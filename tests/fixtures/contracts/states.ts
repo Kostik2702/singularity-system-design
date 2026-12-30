@@ -11,7 +11,10 @@ import {
 } from '@tests/e2e/contracts/support/world';
 import { diskText, dragNode, saved, schemaPathOf, tokenWorld } from './two-files';
 
-export type Entry = { op: string; path: string };
+export interface Entry {
+  op: string;
+  path: string;
+}
 export const SAVE = 'ControlOrMeta+s';
 export const CORRUPT = '{"formatVersion": 1, "edges": [oops';
 

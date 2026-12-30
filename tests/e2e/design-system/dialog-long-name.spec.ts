@@ -44,7 +44,10 @@ function answers(page: Page): Locator {
   return dialog(page).getByRole('button');
 }
 
-type Paths = { contractsPath: string; schemaPath: string };
+interface Paths {
+  contractsPath: string;
+  schemaPath: string;
+}
 
 async function openNamed(page: Page, name: string): Promise<Paths> {
   const { contractsPath } = await openWorld(page, AUTH_WORLD, {
@@ -80,7 +83,10 @@ async function takeOut(page: Page, paths: Paths): Promise<void> {
   );
 }
 
-type Case = { title: string; open(page: Page, name: string): Promise<void> };
+interface Case {
+  title: string;
+  open(page: Page, name: string): Promise<void>;
+}
 const DELETE: Case = {
   title: 'Delete diagram',
   open: async (page, name) => {

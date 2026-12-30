@@ -5,7 +5,10 @@ import { bendHandles, byTestId, canvasOf, pressUndo, rectOf } from '@tests/e2e/e
 import { openSeeded, seedProjects, writtenFiles, asText } from '@tests/e2e/export/support';
 import { viewOf } from '@tests/e2e/contracts/support/world';
 
-export type Point = { x: number; y: number };
+export interface Point {
+  x: number;
+  y: number;
+}
 export interface SheetNode extends Point {
   id: string;
   type?: string;
@@ -21,7 +24,10 @@ export interface Sheet {
   nodes: SheetNode[];
   edges?: SheetEdge[];
 }
-type Layout = { nodes: Record<string, Point>; edges: Record<string, { waypoints: Point[] }> };
+interface Layout {
+  nodes: Record<string, Point>;
+  edges: Record<string, { waypoints: Point[] }>;
+}
 
 const FILE = 'schemas/limit.json';
 

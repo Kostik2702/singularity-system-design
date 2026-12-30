@@ -14,7 +14,12 @@ test.beforeEach(({ page }) => {
   recordDialogs(page);
 });
 
-type Spec = { nodes: string[]; edges: string[]; layoutNodes?: string[]; layoutEdges?: string[] };
+interface Spec {
+  nodes: string[];
+  edges: string[];
+  layoutNodes?: string[];
+  layoutEdges?: string[];
+}
 
 /** Replaces the only schema file in the page's session snapshot; returns the data (base64) written. */
 async function seed(page: Page, spec: Spec): Promise<string> {

@@ -205,12 +205,15 @@ function entriesIn(content: string | null) {
   return json<{ schemas: RawEntry[] }>(content)?.schemas ?? [];
 }
 
-type Sheet = {
+interface Sheet {
   id: string;
   edges: { from: { node: string } }[];
   layout: { nodes: { n_1: { x: number } } };
-};
-type Doc = { schemaId: string; edges: { e_1?: { responsibility: { from?: string } }[] } };
+}
+interface Doc {
+  schemaId: string;
+  edges: { e_1?: { responsibility: { from?: string } }[] };
+}
 
 interface Setting {
   autosave: boolean;

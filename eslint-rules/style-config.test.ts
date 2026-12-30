@@ -15,14 +15,30 @@ const CODE = 'src/app/App/App.tsx';
 const TEST = 'src/app/close-twice.test.tsx';
 const SCRIPT = 'scripts/check-index-size.mjs';
 const RULE = 'eslint-rules/declared-names.js';
+const SUITE = 'tests/e2e/editor/edge-lanes-names.spec.ts';
+const DOM_SUITE = 'tests/editor/contracts/list-filter-focus.test.tsx';
+const EVERY_KIND = [CODE, TEST, SCRIPT, RULE, SUITE, DOM_SUITE];
 
 const TYPED = 'declare const value: unknown;\n';
 const UNION = "declare const side: 'left' | 'right';\n";
 
 type Probe = [string, string, [string, string]];
 
+/** Checks of every kind of file; a type is written only in a TypeScript one. */
+const NAME_PROBES: Probe[] = EVERY_KIND.flatMap((file): Probe[] => [
+  ['local/yes-no-value', file, ["const isName = 'a';", 'const isName = true;']],
+  ['local/no-trailing-underscore', file, ['const world_ = 1;', 'const world = 1;']],
+]);
+const SHAPE_PROBES: Probe[] = EVERY_KIND.filter((file) => /\.tsx?$/.test(file)).map((file) => [
+  '@typescript-eslint/consistent-type-definitions',
+  file,
+  ['type Row = { id: string };', 'interface Row { id: string }'],
+]);
+
 /** Rule, the file the probe pretends to be, then the code it reports and the code it passes. */
 const PROBES: Probe[] = [
+  ...NAME_PROBES,
+  ...SHAPE_PROBES,
   ['max-params', CODE, ['function f(a, b, c, d) {}', 'function f(a, b, c) {}']],
   ['local/named-argument', CODE, ['open(next, true);', "node.classList.toggle('a', true);"]],
   ['@typescript-eslint/naming-convention', CODE, ['const owed = false;', 'const isOwed = false;']],

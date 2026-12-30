@@ -86,7 +86,11 @@ test.beforeEach(async ({ page }) => {
   MACHINE = await calibrateClean(page, CDP, { label: 'NFR-04' });
 });
 
-type Series = { seriesNumber: number; warm: number[]; values: number[] };
+interface Series {
+  seriesNumber: number;
+  warm: number[];
+  values: number[];
+}
 
 function print(name: string, { seriesNumber, warm, values }: Series): number[] {
   console.log(

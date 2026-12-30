@@ -81,9 +81,9 @@ async function project(page: Page, names: string[]): Promise<void> {
   await expect(byTestId(page, 'schema-item')).toHaveCount(names.length);
   const row = schemaItem(page, OPENED);
 
-  const isActive = await row.getAttribute('data-active');
+  const dataActive = await row.getAttribute('data-active');
 
-  if (isActive !== 'true') {
+  if (dataActive !== 'true') {
     await row.getByRole('button').first().click();
   }
 
