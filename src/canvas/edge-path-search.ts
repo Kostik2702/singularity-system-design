@@ -20,7 +20,7 @@ export function searchWay(run: RouteRun, closed: ReadonlySet<number>): number[] 
   const search: GridSearch = { grid, closed, done, queue };
   const first = queue.add(grid.startState, -1);
 
-  // the other costs of a new entry are 0
+  // The other costs of a new entry are 0
   queue.ahead[first] = apart(grid, grid.start, grid.aims[0]!) + grid.rest[0]!;
   queue.push(first);
 
@@ -73,7 +73,7 @@ function wayTo(from: Int32Array, state: number): number[] {
   return way.reverse();
 }
 
-// straight on; a turn is made at once together with the first step after it, so it can never be a U-turn
+// Straight on; a turn is made at once together with the first step after it, so it can never be a U-turn
 function pushMoves(search: GridSearch, item: number, state: number): void {
   const { total, start } = search.grid;
   const heading = state % DIRECTION_COUNT;
@@ -93,7 +93,7 @@ function pushMoves(search: GridSearch, item: number, state: number): void {
 function stateAfter(search: GridSearch, state: number, turnedTo: number): number {
   const { grid, closed, done } = search;
   const { total, bendCount } = grid;
-  // the vertex and the bends passed, without the heading
+  // The vertex and the bends passed, without the heading
   const place = Math.floor(state / DIRECTION_COUNT);
   const vertex = place % total;
 
@@ -112,7 +112,7 @@ function stateAfter(search: GridSearch, state: number, turnedTo: number): number
 
   const passed = Math.floor(state / DIRECTION_COUNT / total);
 
-  // the target is entered once, from outside, when every bend has been passed
+  // The target is entered once, from outside, when every bend has been passed
   if (next === grid.goal && (turnedTo !== grid.arrival || passed !== bendCount)) {
     return -1;
   }
@@ -128,7 +128,7 @@ function pushMove(search: GridSearch, item: number, nextState: number): void {
   const { xs, ys, rowCount, total, beyond } = grid;
   const state = queue.state[item]!;
   const heading = state % DIRECTION_COUNT;
-  // every turn changes the heading
+  // Every turn changes the heading
   const isTurn = nextState % DIRECTION_COUNT !== heading;
   const vertex = Math.floor(state / DIRECTION_COUNT) % total;
   const next = Math.floor(nextState / DIRECTION_COUNT) % total;

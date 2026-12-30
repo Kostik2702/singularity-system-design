@@ -14,7 +14,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  // the watch of the pointer is one for all the sessions of the file
+  // The watch of the pointer is one for all the sessions of the file
   await mouse.down('header');
   await mouse.up();
 });
@@ -252,12 +252,12 @@ describe('S-8: autosave off, X is changed, a creation with a node in hand', () =
     await mouse.down('node');
     void world.session.create('Zulu');
     await calm();
-    // the question does not wait for the release
+    // The question does not wait for the release
     expect(world.now().leaveQuestion?.name).toBe('X');
     world.session.answerLeave(answer);
     await calm();
     expect(live(world)).toBe(true);
-    // the new schema is on the disk before the release
+    // The new schema is on the disk before the release
     expect((await world.onDisk()).includes('Zulu')).toBe(isMade);
     await mouse.up({ drop: () => world.addNode('moved') });
     await calm();
@@ -296,7 +296,7 @@ describe('S-9: the disk is called the same with and without a button', () => {
 
       expect(await done).toEqual({ ok: true });
       await calm();
-      // the ids and the names made from them differ from run to run
+      // The ids and the names made from them differ from run to run
       const same = world
         .calls()
         .map((call) => call.replace(/(sch_|tmp)[\w-]+/g, '$1*').replace(world.entryB.id, '*'));
@@ -405,7 +405,7 @@ describe('a node removed by a key while a creation is being written (FR-7 of SSD
       .now()
       .session!.store.getState()
       .dispatch({ type: 'removeNodes', ids: ['n_kept'] });
-    // a sheet closed for the keys takes nothing; a held one is live, and X with a change stays
+    // A sheet closed for the keys takes nothing; a held one is live, and X with a change stays
     expect(nodeNamesOnSheet(world).includes('kept')).toBe(!isHeld);
     gate.release();
     await calm();

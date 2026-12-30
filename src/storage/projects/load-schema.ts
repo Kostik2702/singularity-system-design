@@ -18,7 +18,7 @@ export async function loadSchema(
   project: Project,
   schemaId: string,
 ): Promise<FileReadResult<SchemaFile>> {
-  // taken before the first await: a write queued after this call is not this read's business
+  // Taken before the first await: a write queued after this call is not this read's business
   const pending = writesInProgress(adapter, project.dir);
   const located = locate(adapter, project, schemaId);
 
@@ -43,7 +43,7 @@ export async function loadSchema(
     return result;
   }
 
-  // a file of another project is not one to repair or delete: that the folder holds it is told
+  // A file of another project is not one to repair or delete: that the folder holds it is told
   // instead
   const disk = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
 
@@ -64,7 +64,7 @@ export async function loadSchema(
     return told;
   }
 
-  // one that was removed from the project is told as that, with every other that is lost
+  // One that was removed from the project is told as that, with every other that is lost
   const gone = await lostSchemas({ adapter, dir: project.dir }, project.manifest, manifest);
 
   return withLost(told, gone, schemaId);

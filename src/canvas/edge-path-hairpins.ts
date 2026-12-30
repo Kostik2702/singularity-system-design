@@ -158,7 +158,7 @@ export function hairpins(points: readonly Point[]): [number, number][] {
 
 /** `leg` is the first point of the leg; `null` when it cannot be moved. */
 function shifted(points: readonly Point[], leg: number, to: number): Point[] | null {
-  // the first and the last leg start and end on a handle, and the legs next to the moved one are
+  // The first and the last leg start and end on a handle, and the legs next to the moved one are
   // stretched or shortened: they stay, with their direction
   if (leg < 1 || leg + 2 >= points.length) {
     return null;

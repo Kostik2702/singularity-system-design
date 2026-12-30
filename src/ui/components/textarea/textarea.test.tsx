@@ -106,7 +106,7 @@ describe('Textarea', () => {
     expect(field.className).toContain('resize-none');
     expect(field.className).not.toContain('resize-y');
     expect(field.getAttribute('rows')).toBe('1');
-    // jsdom does no layout: the out-of-flow field and `contain` (typing latency) are held by classes
+    // `jsdom` does no layout: the out-of-flow field and `contain` (typing latency) are held by classes
     expect(field.classList.contains('absolute')).toBe(true);
     expect(field.parentElement!.classList.contains('[contain:layout]')).toBe(true);
   });

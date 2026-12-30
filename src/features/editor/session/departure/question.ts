@@ -39,7 +39,7 @@ function takeReply<Result>(context: SessionContext, reply: LeaveReply<Result>): 
   const { operations, awaited } = context;
 
   if (reply.answer === LEAVE_ANSWER.cancel) {
-    // the way out chosen after the one asked about goes with it
+    // The way out chosen after the one asked about goes with it
     operations.postponed = null;
     awaited.heading = null;
     stopAwaiting(context);
@@ -63,7 +63,7 @@ function carryOut<Result>(context: SessionContext, reply: LeaveReply<Result>): v
   const isStopped =
     !postpones && (operations.failureCount !== way.failureCount || way.isCalledOff?.() === true);
 
-  // the changes are given up only for the way out they were given up for
+  // The changes are given up only for the way out they were given up for
   if (isStopped && answer === LEAVE_ANSWER.discard) {
     departure.resolve(null);
 
@@ -91,7 +91,7 @@ function carryOut<Result>(context: SessionContext, reply: LeaveReply<Result>): v
     }
   }, departure.reject);
 
-  // what failed stays said: nothing new was chosen
+  // What failed stays said: nothing new was chosen
   if (isStopped) {
     setState(context, { notice: said });
   }
@@ -106,9 +106,9 @@ function takeWayOut<Result>(
   const { operations } = context;
   let way: ChosenWayOut = { go, to, isCalledOff, failureCount };
 
-  // a creation is confirmed itself: no way out takes its place, and no failure stops it
+  // A creation is confirmed itself: no way out takes its place, and no failure stops it
   if (!postpones) {
-    // one that was called off does not take the place of the one asked about
+    // One that was called off does not take the place of the one asked about
     if (!operations.postponed?.isCalledOff?.()) {
       way = operations.postponed ?? way;
     }

@@ -5,7 +5,7 @@ import { byTestId } from '@tests/e2e/editor/support';
 import { TOKEN, rows, tokenWorld } from '@tests/fixtures/contracts/two-files';
 import { enterContracts, openWorld, selectEdge, type World } from './support/world';
 
-// openWorld parses rawC as JSON, so the damaged text is put in separately after the open.
+// `openWorld` parses `rawC` as JSON, so the damaged text is put in separately after the open.
 function counted(raw: string): World & { raw: string } {
   return {
     ...tokenWorld(),

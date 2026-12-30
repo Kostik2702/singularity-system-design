@@ -83,7 +83,7 @@ function awaitWindow() {
 }
 
 function button(name: string) {
-  // a modal window hides the rest from the accessibility tree
+  // A modal window hides the rest from the accessibility tree
   return screen.getByRole('button', { name, hidden: true });
 }
 
@@ -100,7 +100,7 @@ async function askToDelete() {
 /** The answer of the question; `after` happens one tick later, before the focus is passed on. */
 async function answer(name: string, after: () => void) {
   fireEvent.click(button(name));
-  // the outcome of the deletion is read first: only then are the two ticks started
+  // The outcome of the deletion is read first: only then are the two ticks started
   await act(async () => {});
   setTimeout(after, 0);
   await settle();

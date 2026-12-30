@@ -14,7 +14,7 @@ export function createSessionContext(
   learn: (context: SessionContext, result: ProjectResult<unknown>, hasWritten: boolean) => void,
 ): SessionContext {
   const { storage, initial } = options;
-  // the arrows read `context` when they are called, and the queue calls neither of them while it is
+  // The arrows read `context` when they are called, and the queue calls neither of them while it is
   // made
   const context: SessionContext = {
     storage,

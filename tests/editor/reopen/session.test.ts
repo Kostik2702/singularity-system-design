@@ -103,7 +103,7 @@ describe('S-1 the open waits for both parts of the final save', () => {
       edges: { e_1: { responsibility: object }[] };
     };
 
-    // the sides of the edge changed places, so what the sender answers for is now what the receiver does
+    // The sides of the edge changed places, so what the sender answers for is now what the receiver does
     expect(doc.edges.e_1[0]!.responsibility).toEqual(
       edits === 'N and C apart' ? { from: 'A' } : { to: 'A' },
     );
@@ -183,7 +183,7 @@ describe('S-3 the parts of the final save fail apart', () => {
     });
     expect(project.manifest).toEqual(await screen.files.manifest());
     expect(await screen.files.temps()).toEqual([]);
-    // what the application asks of a screen that has gone, to show the window about the unsaved changes
+    // What the application asks of a screen that has gone, to show the window about the unsaved changes
     await watch(screen.session.unsavedWork.flush(), 'flush').end();
     expect(screen.session.unsavedWork.hasUnsavedChanges()).toBe(true);
 
@@ -256,7 +256,7 @@ it('S-7 the creation of Z began after the screen had gone', async () => {
 
   screen.addNode('N');
   const heldX = screen.disk.hold('writeText', '/x.json', 'temp');
-  // only the open lists the folder of P: its cleanup stands until Z has had its turn
+  // Only the open lists the folder of P: its cleanup stands until Z has had its turn
   const cleanup = screen.disk.hold('list', (path) => path === DIR);
   const held = screen.disk.hold('writeText', '/z.json', 'temp');
   const creating = watch(screen.session.create('Z'), 'the creation');
@@ -300,7 +300,7 @@ describe('S-8 the screen closes twice, or before the schema is loaded', () => {
     screen.disk.log.length = 0;
     const next = screen.reopen();
 
-    // in a bounded number of turns: a mark that never ends would hold it
+    // In a bounded number of turns: a mark that never ends would hold it
     await calm();
     expect(next.settled()).toBe(true);
     expect(screen.disk.log.map((call) => `${call.op} ${call.path}`)).toEqual(NEXT_OPEN);

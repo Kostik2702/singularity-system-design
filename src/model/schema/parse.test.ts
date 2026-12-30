@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseProjectFile, parseSchemaFile } from './parse';
 
-// the example of docs/concept-and-poc-plan.md
+// The example of docs/concept-and-poc-plan.md
 function specExample() {
   return {
     formatVersion: 1,
@@ -123,7 +123,7 @@ describe('parseSchemaFile', () => {
     const example = specExample();
 
     example.nodes[1]!.id = 'n_ui';
-    // n_srv no longer exists, so the edge end is reported too.
+    // `n_srv` no longer exists, so the edge end is reported too.
     const errors = errorsOf(example);
 
     expect(errors.map((issue) => issue.path)).toEqual(['nodes[1].id', 'edges[0].to.node']);
@@ -623,7 +623,7 @@ describe('contractCount, the index of the contracts of an edge', () => {
   });
 });
 
-// only a schema file says in which section a reserved word stands
+// Only a schema file says in which section a reserved word stands
 describe('the reserved word of a schema file', () => {
   const found = (input: unknown) => {
     const result = parseSchemaFile(input);

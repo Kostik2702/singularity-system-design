@@ -114,7 +114,7 @@ test('R1-2 A: «Start over» on a damaged C with a failed stamp — empty list b
 
   expect(backups).toHaveLength(1);
   expect(await diskText(page, backups[0]!, (content) => content !== null)).toBe(BROKEN);
-  // a reload reads the disk: the empty file, no block
+  // A reload reads the disk: the empty file, no block
   await reopenAuthContracts(page);
   await expect(rows(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Contracts file is damaged' })).toHaveCount(0);

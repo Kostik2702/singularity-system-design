@@ -125,7 +125,7 @@ async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
   await screen.findByTestId('title-block');
   await enterContracts();
   expect(pathsShown()).toEqual(['/of/s_x']);
-  // held from before the edits: the autosave may come to it first
+  // Held from before the edits: the autosave may come to it first
   const schema = disk.hold('writeText', '/x.json', 'temp');
 
   dispatch({
@@ -294,7 +294,7 @@ async function expectLeftWindow(language: keyof typeof LEFT, file: string) {
   const text = await screen.findByTestId('left-unsaved-dialog');
   const dialog = text.closest<HTMLElement>('[role=dialog]')!;
 
-  // the reason and the button first: on the version before the change they already hold
+  // The reason and the button first: on the version before the change they already hold
   expect(within(dialog).getByRole('alert').textContent).toBe(`${want.reason}${DIR}/${file}`);
   expect(within(dialog).getByRole('button', { name: want.done })).toBeTruthy();
   expect(within(dialog).getByRole('heading').textContent).toBe(want.title);
@@ -321,7 +321,7 @@ describe('SSD-843 the window about the changes that were not saved', () => {
 
   it.each([
     ['the schema file', ['/x.json'], CONTRACTS_PATH_X.file],
-    // the reason and the path are those of the refused sheet
+    // The reason and the path are those of the refused sheet
     ['both files', ['/x.json', '/x.contracts.json'], CONTRACTS_PATH_X.file],
   ] as const)('S-2 ru: %s refused, the same text', async (_what, refused, named) => {
     const { disk, schema, fall, files } = await editing('ru');
@@ -330,7 +330,7 @@ describe('SSD-843 the window about the changes that were not saved', () => {
     await retry();
     await arrive(schema, 'x.json');
 
-    // refused from the write that is held on: the later ones are refused before they start
+    // Refused from the write that is held on: the later ones are refused before they start
     for (const path of refused) {
       disk.failOn('writeText', path);
     }

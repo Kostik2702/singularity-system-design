@@ -46,7 +46,7 @@ function chosen() {
 type World = Awaited<ReturnType<typeof screenWorld>>;
 
 async function fourRows() {
-  // the list is written in a second, a schema in three
+  // The list is written in a second, a schema in three
   const world: World = await screenWorld(() => delayOf(world.log.at(-1)!), ['X', 'Y', 'W', 'V']);
 
   return world;

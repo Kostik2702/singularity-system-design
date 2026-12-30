@@ -82,7 +82,7 @@ export function pointerReleased({ isAny, isEndless }: ReleaseWait = {}): Promise
       resolve();
     };
 
-    // a release that never came (outside the window): do not take the next press for this one
+    // A release that never came (outside the window): do not take the next press for this one
     const limit = () => {
       pointer.isPressed = false;
       wake();
@@ -123,7 +123,7 @@ export function watchPointer() {
   document.addEventListener(DOM_EVENT.mousedown, handlePress, true);
   document.addEventListener(DOM_EVENT.pointerup, handleButtonUp, true);
   document.addEventListener(DOM_EVENT.mouseup, handleButtonUp, true);
-  // a native drag cancels its pointer at once and goes on: its end is `dragend`
+  // A native drag cancels its pointer at once and goes on: its end is `dragend`
   document.addEventListener(DOM_EVENT.pointercancel, handleCancel, true);
 
   for (const type of [DOM_EVENT.dragstart, DOM_EVENT.dragend, DOM_EVENT.drop]) {
@@ -180,7 +180,7 @@ function releaseAfterTask() {
 }
 
 function handleButtonUp(event: Event) {
-  // another button of the same mouse is still down: it is one press
+  // Another button of the same mouse is still down: it is one press
   if (!(event as MouseEvent).buttons) {
     releaseAfterTask();
   }
@@ -196,7 +196,7 @@ function handleDrag(event: Event) {
   pointer.isDragging = event.type === DOM_EVENT.dragstart;
 
   if (pointer.isDragging) {
-    // the button is down, whatever the limit said meanwhile, and the waits under way lose their
+    // The button is down, whatever the limit said meanwhile, and the waits under way lose their
     // limit
     pointer.isPressed = true;
     pointer.dragPress = pointer.presses;
@@ -210,7 +210,7 @@ function handleDrag(event: Event) {
 }
 
 function handleMove(event: PointerEvent) {
-  // a move without a button: the end of a drag got lost, and its press with it
+  // A move without a button: the end of a drag got lost, and its press with it
   if (!event.buttons && pointer.isDragging) {
     pointer.isDragging = false;
     releaseAfterTask();
@@ -222,13 +222,13 @@ function handleMove(event: PointerEvent) {
     return;
   }
 
-  // a drag reaches the model at its release only: the waits under way lose their limit
+  // A drag reaches the model at its release only: the waits under way lose their limit
   if (event.buttons) {
     for (const limit of pointer.waiters.values()) {
       clearTimeout(limit);
     }
   }
-  // no button and no release seen: it got lost
+  // No button and no release seen: it got lost
   else if (event.pointerId === pointer.id) {
     handleButtonUp(event);
   }

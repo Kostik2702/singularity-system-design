@@ -162,7 +162,7 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
         'Не удалось создать проект. Проверьте, что папка проектов доступна для записи, и попробуйте ещё раз.',
       ),
     ).toBe(true);
-    expect(message).toMatch(/: \/projects$/); // the path comes last
+    expect(message).toMatch(/: \/projects$/); // The path comes last
     expect(message).not.toMatch(/Не удалось.*Не удалось/);
     expect(message.toLowerCase()).not.toContain('файл');
   });
@@ -218,7 +218,7 @@ test.describe('UX-10 критерий 4: папка проектов недос�
 const BROKEN: Seed = {
   '/projects/a-corrupt/project.json': '{ "formatVersion": ',
   '/projects/b-newer/project.json': JSON.stringify({ formatVersion: 99 }),
-  '/projects/c-io/project.json': { isDirectory: true }, // reading a "file" that is a folder is an io error
+  '/projects/c-io/project.json': { isDirectory: true }, // Reading a "file" that is a folder is an io error
   '/projects/d-ok/project.json': manifest('Исправный'),
 };
 
@@ -286,7 +286,7 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
     expect(await reason('b-newer')).toBe(NEWER);
     expect(await reason('c-io')).toBe(UNREADABLE);
     expect(await reason('c-io')).not.toContain('повреждён');
-    // control: a healthy row has no reason
+    // Control: a healthy row has no reason
     await expect(
       rows(page).filter({ hasText: 'Исправный' }).getByTestId('project-error'),
     ).toHaveCount(0);
@@ -351,7 +351,7 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
           violation.nodes.map((node) => JSON.stringify(node.target)),
         ),
       ).toEqual([]);
-      // axe skips the contrast of text in a disabled button, so the reason is measured by hand above and axe only
+      // `axe` skips the contrast of text in a disabled button, so the reason is measured by hand above and `axe` only
       // checks for violations.
     });
   }

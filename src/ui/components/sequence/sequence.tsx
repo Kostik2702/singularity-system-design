@@ -11,13 +11,13 @@ function columns(count: number): string {
 
 const lineBase =
   "relative h-0 self-stretch border-t-[1.5px] border-edge after:absolute after:top-[-6px] after:content-[''] after:border-y-[5px] after:border-y-transparent";
-// forced-colors paints the transparent borders too, so the arrowhead is clipped back to a triangle
+// `forced-colors` paints the transparent borders too, so the arrowhead is clipped back to a triangle
 const lineRight =
   'after:right-[-1px] after:border-l-[8px] after:border-l-edge forced-colors:after:[clip-path:polygon(0_0,100%_50%,0_100%)]';
 const lineLeft =
   'after:left-[-1px] after:border-r-[8px] after:border-r-edge forced-colors:after:[clip-path:polygon(100%_0,0_50%,100%_100%)]';
 
-// not a component: the scheme is drawn on each key press of the editor, and its renders are counted
+// Not a component: the scheme is drawn on each key press of the editor, and its renders are counted
 function fullLanes(lanes: SequenceLane[]) {
   return (
     <>

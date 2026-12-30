@@ -81,7 +81,7 @@ const BREAKAGES: Breakage[] = [
     ),
   },
   {
-    // no `schemas/d.json`: the entry to keep cannot be told
+    // No `schemas/d.json`: the entry to keep cannot be told
     name: 'duplicate_file with no owner',
     reason: 'corrupt',
     apply: text((good) =>
@@ -215,7 +215,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
   ] as const)('saveContracts (base %s): nothing written, no copy', async (_, base) => {
     const { storage, project, schema, good } = await setup();
 
-    // a file of C is on disk: with a base other than `ours` it would be copied aside before the write
+    // A file of C is on disk: with a base other than `ours` it would be copied aside before the write
     await storage.writeText(CONTRACTS_PATH, serializeContracts(createStoredDoc(schema.id)));
     await apply(storage, good);
     const before = await snapshot(storage);
@@ -419,7 +419,7 @@ describe('renameSchema and the check before its first write', () => {
       reason: 'corrupt',
       path: MANIFEST,
     });
-    // the new text, then the old one back; project.json is never written
+    // The new text, then the old one back; project.json is never written
     expect(storage.log.slice(start).filter(({ op }) => MUTATIONS.includes(op))).toEqual([
       { op: 'writeText', path },
       { op: 'writeBytes', path },

@@ -40,7 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
-  // no scenario may raise a React warning, flushSync and repeated keys included
+  // No scenario may raise a React warning, flushSync and repeated keys included
   const said = errors.mock.calls.map((call) => String(call[0]));
 
   vi.restoreAllMocks();
@@ -114,7 +114,7 @@ function web(records: unknown[]) {
   );
 }
 
-/** the id is the title itself */
+/** The id is the title itself */
 function titled(...titles: string[]) {
   return web(
     titles.map((title, i) => http(title, { title, path: `/p${i}`, description: `d${title}` })),
@@ -514,7 +514,7 @@ describe('S-5 фокус после «Удалить контракт» в де�
       focus: 'row Logout',
       left: ['Users'],
     },
-    // a hidden row above the removed one does not move the place
+    // A hidden row above the removed one does not move the place
     {
       titles: ['Users', 'Login', 'Logout', 'Logs'],
       filter: 'log',
@@ -713,7 +713,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     expect(titles(store)).toEqual(['One', 'Two']);
     expect(undoSaid()).toBeNull();
     act(() => store.setState({ dispatch: real }));
-    // a refusal left no trace: the return to the list is announced
+    // A refusal left no trace: the return to the list is announced
     await user.click(buttonByName('Back to list'));
     expect(line().textContent).toBe('List opened: 2 contracts');
     await removeFromDetail(user, 'One');
@@ -954,7 +954,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     expect(records(store)[0]!['errors']).toHaveLength(1);
     await user.keyboard('{Escape}');
     expect(level()).toBe('detail');
-    // control: a single Enter does open the list
+    // Control: a single Enter does open the list
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('listbox')).not.toBeNull();
   });
@@ -1412,7 +1412,7 @@ describe('S-15 фокус не отнимается и не теряется', (
 });
 
 describe('S-16 вход объявлен позже действия и не затирает его', () => {
-  /** a click in the same commit, before the deferred effect of the entry */
+  /** A click in the same commit, before the deferred effect of the entry */
   const early = (isClick: boolean) => {
     let isDone = false;
 
@@ -1555,7 +1555,7 @@ describe('объявление о входе не пропадает', () => {
     await user.click(await screen.findByRole('button', { name: /try again|retry/i }));
     act(() => load(false));
     expect(line().textContent).toBe('The contracts file still could not be read');
-    // the read ends before the wait is shown
+    // The read ends before the wait is shown
     act(() => load(true));
     await waitFor(() => expect(line().textContent).toBe('List opened: 1 contract'));
   });

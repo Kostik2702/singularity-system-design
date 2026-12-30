@@ -158,11 +158,11 @@ describe('набор в большом контракте не перерисо�
       ]),
     });
     expect([...renders.nameInputs.entries()]).toEqual([['p_7', 1]]);
-    // no other cell of the 30 rows, no "Method" and no header field is rendered again
+    // No other cell of the 30 rows, no "Method" and no header field is rendered again
     expect(renders.input).toBe(1);
     expect(renders.select).toBe(0);
     expect(renders.switch).toBe(0);
-    // three buttons of the own row (the label of "Delete" carries the field name) and the two header buttons "Previous
+    // Three buttons of the own row (the label of "Delete" carries the field name) and the two header buttons "Previous
     // / Next"
     expect(renders.iconButton).toBe(3 + 2);
   });
@@ -224,7 +224,7 @@ describe('набор в большом контракте не перерисо�
     const ids = (list(store)[0]!['body'] as { id: string }[]).map((field) => field.id);
 
     expect(ids.slice(0, 2)).toEqual(['p_1', 'p_0']);
-    // after the move the first row is the former second: its typing goes to it, not to the neighbour by index
+    // After the move the first row is the former second: its typing goes to it, not to the neighbour by index
     fireEvent.change(nameInput(0), { target: { value: 'moved' } });
     const body = list(store)[0]!['body'] as { id: string; name: string }[];
 
@@ -275,7 +275,7 @@ describe('деталь не строит список (NFR-06)', () => {
     fireEvent.change(nameInput(1), { target: { value: 'x' } });
     fireEvent.change(nameInput(1), { target: { value: 'xy' } });
     expect((list(store)[0]!['body'] as { name: string }[])[1]!.name).toBe('xy');
-    // the header of the detail still knows the position and the neighbours
+    // The header of the detail still knows the position and the neighbours
     expect(screen.getByText('1 of 2')).toBeTruthy();
     expect(built.list).not.toHaveBeenCalled();
 

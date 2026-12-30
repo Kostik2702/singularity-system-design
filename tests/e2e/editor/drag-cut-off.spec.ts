@@ -65,7 +65,7 @@ test('the secondary button held in the middle of a bend drag does not cut it off
   const handle = bendHandles(page).first();
   const before = (await handle.getAttribute('transform'))!;
   const point = await centre(handle);
-  // the distance that is allowed: half of the 12 grid at the zoom of the sheet, and a pixel of rounding
+  // The distance that is allowed: half of the 12 grid at the zoom of the sheet, and a pixel of rounding
   const scale = await handle.evaluate(
     (element) => (element as unknown as SVGGElement).getScreenCTM()!.a,
   );
@@ -408,7 +408,7 @@ for (const [name, buttons, shouldPan] of STARTS) {
   test(`S-8 no drag begins with ${name}`, async ({ page }) => {
     await openEmptySheet(page);
     await sheetWithBend(page);
-    // the line, not the handle: a left click let go off the edge takes the selection off it
+    // The line, not the handle: a left click let go off the edge takes the selection off it
     const line = () =>
       edges(page).first().locator('.react-flow__edge-path').first().getAttribute('d');
     const before = (await line())!;
@@ -430,7 +430,7 @@ for (const [name, buttons, shouldPan] of STARTS) {
     expect(await line()).toBe(before);
     expect(sheetShift(sheet, await sheetAt(page))).toEqual(shouldPan ? [96, 48] : [0, 0]);
     await pressUndo(page);
-    // the only step left is the bend itself: one undo takes it out of the line
+    // The only step left is the bend itself: one undo takes it out of the line
     await expect.poll(line).not.toBe(before);
   });
 }
@@ -487,7 +487,7 @@ test('S-10 the link is deleted in the middle of a drag with the secondary down: 
   const { at, errors } = await dragging(page);
 
   await page.mouse.down({ button: 'right' });
-  // the focused handle takes the Delete key for itself: the link is removed by its command
+  // The focused handle takes the Delete key for itself: the link is removed by its command
   await byTestId(page, 'inspector-delete').evaluate((element) => (element as HTMLElement).click());
   await expect(edges(page)).toHaveCount(0);
   await page.mouse.up({ button: 'right' });

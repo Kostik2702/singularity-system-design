@@ -24,7 +24,7 @@ export * from '@tests/fixtures/performance/measure';
 export { buildFixture, FIXTURES, HOT_EDGE } from '@tests/fixtures/performance/generate-contracts';
 export type { FixtureName, Pair } from '@tests/fixtures/performance/generate-contracts';
 
-/** a warm-up and a median of five */
+/** A warm-up and a median of five */
 export const WARMUP = 1;
 export const SAMPLES = 5;
 
@@ -38,11 +38,11 @@ export async function openCdp(page: Page): Promise<CDPSession> {
 }
 
 export interface Sample {
-  /** from the start of the action to two frames after its end */
+  /** From the start of the action to two frames after its end */
   ms: number;
   /** TaskDuration over the same window */
   busy: number;
-  /** includes tasks not yet handed to the observer; a long task is 50 ms or more */
+  /** Includes tasks not yet handed to the observer; a long task is 50 ms or more */
   longs: number[];
   /** 0 means there was no long task */
   longest: number;
@@ -80,10 +80,10 @@ export async function runSeries<Item>(
   return { warm: all.slice(0, WARMUP), values: all.slice(WARMUP) };
 }
 
-/** the largest difference of slowdowns at which the medians of two series may be pooled */
+/** The largest difference of slowdowns at which the medians of two series may be pooled */
 export const POOL_TOLERANCE = 0.05;
 
-/** the size of the typing reference and the number of its presses */
+/** The size of the typing reference and the number of its presses */
 const REFERENCE_ROWS = 50;
 const REFERENCE_CELLS = 20;
 const REFERENCE_WARM = 5;
@@ -100,7 +100,7 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
     ([rows, cells]) => {
       const table = document.createElement('table');
 
-      // no wrapping: the work jumps severalfold once the table stops fitting the window
+      // No wrapping: the work jumps severalfold once the table stops fitting the window
       table.style.whiteSpace = 'nowrap';
       const labels: HTMLElement[] = [];
 
@@ -125,7 +125,7 @@ async function typingReference(page: Page, cdp: CDPSession): Promise<number[]> {
       let height = 0;
 
       table.addEventListener('input', (event) => {
-        // a text of constant length, or the labels grow and the work per press drifts within a series
+        // A text of constant length, or the labels grow and the work per press drifts within a series
         const { value } = event.target as HTMLInputElement;
         const text = `${value.slice(-5)} ${value.length}`;
 
@@ -200,13 +200,13 @@ export async function calibrateClean(
     const cleanCdp = await clean.context().newCDPSession(clean);
     const machine = await calibrate(clean, cleanCdp, options);
 
-    // before the main page is slowed down: pages of one browser may share a renderer process
+    // Before the main page is slowed down: pages of one browser may share a renderer process
     if (test.info().project.name === 'nfr-prod') {
       await printReference(clean, cleanCdp, options.label ?? 'NFR');
     }
 
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: machine.applied });
-    // a line of its own, so the log shows that the calibration ran on a clean page
+    // A line of its own, so the log shows that the calibration ran on a clean page
     console.log(
       `calibration clean label=${options.label ?? 'NFR'} ref=${Math.round(machine.referenceMs)} chosen=${machine.chosen.toFixed(2)} applied=${machine.applied}`,
     );
@@ -328,7 +328,7 @@ export async function minHeap(
   return { min: Math.min(...all), all };
 }
 
-/** read after two garbage collections */
+/** Read after two garbage collections */
 export async function domCounters(
   cdp: CDPSession,
 ): Promise<{ documents: number; nodes: number; eventListeners: number }> {
@@ -347,7 +347,7 @@ export async function startLog(page: Page): Promise<void> {
   await page.evaluate(() => window.__SSD_TEST__!.startLog());
 }
 
-/** the log is emptied and stays on */
+/** The log is emptied and stays on */
 export async function takeLog(page: Page): Promise<StorageLogEntry[]> {
   return page.evaluate(() => [...window.__SSD_TEST__!.takeLog()]);
 }
@@ -357,7 +357,7 @@ export interface Placed {
   schemaId: string;
   schemaPath: string;
   contractsPath: string;
-  /** the storage log of the reopening, after the files were put */
+  /** The storage log of the reopening, after the files were put */
   openLog: StorageLogEntry[];
 }
 
@@ -374,7 +374,7 @@ export async function putPair(
 
   await page.setViewportSize(options.viewport ?? { width: 1440, height: 900 });
   await page.goto('/');
-  // the handle appears once the web platform is created, which happens after the load
+  // The handle appears once the web platform is created, which happens after the load
   await page.waitForFunction(() => window.__SSD_TEST__ !== undefined);
   await startLog(page);
   await byTestId(page, 'create-project').click();

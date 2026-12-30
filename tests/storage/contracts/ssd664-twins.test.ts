@@ -152,7 +152,7 @@ async function allOps(world: World, project: Project, id: string) {
   ];
 }
 
-// pairs whose contracts files are one name by hand: stem + ".contracts.json", folded NFC + case (ß = ss on APFS)
+// Pairs whose contracts files are one name by hand: stem + ".contracts.json", folded NFC + case (ß = ss on APFS)
 const PAIRS: Array<[string, string, string, Array<'memory' | 'disk'>]> = [
   ['C1 a.json + a', 'schemas/a.json', 'schemas/a', ['memory', 'disk']],
   ['C2 straße.json + strasse', 'schemas/straße.json', 'schemas/strasse', ['memory', 'disk']],
@@ -259,7 +259,7 @@ for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] SSD-509 neighbours`, () => {
     it('C7 three entries a.json, a, A: each refused, owner is one of the other two', async () => {
       const world = await createWorld(kind);
-      // on APFS "a" and "A" are one schema file; the manifest still lists three entries
+      // On APFS "a" and "A" are one schema file; the manifest still lists three entries
       const project = await projectWith(world, ['schemas/a.json', 'schemas/a', 'schemas/A']);
       const ids = project.manifest.schemas.map((entry) => entry.id);
 
@@ -271,7 +271,7 @@ for (const kind of ['memory', 'disk'] as const) {
         expect(failure.code).toBe('contracts_path_conflict');
         expect(failure.clash).toBe('contracts');
         expect(ids.filter((schemaId) => schemaId !== id)).toContain(failure.ownerId);
-        // ownerFile is the schema file of exactly that owner entry
+        // `ownerFile` is the schema file of exactly that owner entry
         expect(failure.ownerFile).toBe(
           project.manifest.schemas.find((entry) => entry.id === failure.ownerId)!.file,
         );

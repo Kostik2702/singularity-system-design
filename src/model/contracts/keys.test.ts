@@ -51,7 +51,7 @@ describe('CONTRACT_FORM_WRITE_KEYS', () => {
       const keys = Object.keys(FORM_SCHEMAS[form].shape);
 
       expect([...CONTRACT_FORM_WRITE_KEYS[form]].sort()).toEqual([...keys].sort());
-      // the write order is the declared order: common keys first, then the keys of the form
+      // The write order is the declared order: common keys first, then the keys of the form
       expect([...CONTRACT_FORM_WRITE_KEYS[form]]).toEqual(keys);
       expect(keys.slice(0, CONTRACT_COMMON_KEYS.length)).toEqual([...CONTRACT_COMMON_KEYS]);
     },
@@ -110,7 +110,7 @@ describe('lists of values', () => {
     expect(GRPC_STATUSES).toHaveLength(16);
     expect(new Set(GRPC_STATUSES).size).toBe(16);
     expect(GRPC_STATUSES).not.toContain('OK');
-    // the list goes by the numeric status codes: CANCELLED = 1 … UNAUTHENTICATED = 16
+    // The list goes by the numeric status codes: CANCELLED = 1 … UNAUTHENTICATED = 16
     expect(GRPC_STATUSES[0]).toBe('CANCELLED');
     expect(GRPC_STATUSES[4]).toBe('NOT_FOUND');
     expect(GRPC_STATUSES[15]).toBe('UNAUTHENTICATED');

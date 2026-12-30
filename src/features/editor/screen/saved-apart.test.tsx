@@ -14,7 +14,7 @@ import { ignoreCall } from '@/features/editor/test-support';
 import { EditorScreen } from './editor-screen';
 import { SavedApartWindow } from './saved-apart';
 
-// jsdom has no layout engine for React Flow; the stub has one button that edits the sheet
+// `jsdom` has no layout engine for React Flow; the stub has one button that edits the sheet
 vi.mock('@/canvas', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/canvas')>();
 
@@ -173,7 +173,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
     await stage.user.click(await screen.findByRole('button', { name: 'Delete diagram' }));
     await stage.user.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(async () => expect(await stage.storage.exists(stage.schemaPathX)).toBe(false));
-    // the open one is gone and its neighbour opened: the focus is on that row, as after a delete from the list
+    // The open one is gone and its neighbour opened: the focus is on that row, as after a delete from the list
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Z' })),
     );
@@ -189,7 +189,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
       const button = await screen.findByRole('button', { name });
 
       fireEvent.click(button, { detail: 2 });
-      // the delete question comes some ticks after the click
+      // The delete question comes some ticks after the click
       await quiet();
       expect(screen.getByRole('button', { name })).toBe(button);
       expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();

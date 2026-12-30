@@ -71,7 +71,7 @@ describe('a reversal with records in the contracts (one step of both parts)', ()
 
     expect(edgeOf(store, 'in').from.node).toBe('billing');
     expect(edgeOf(store, 'in').to.node).toBe('orders');
-    // a copy on the edge: the role against the swapped ends turns with them
+    // A copy on the edge: the role against the swapped ends turns with them
     expect(contractsOfEdge(store, 'in')[0]).toMatchObject({
       direction: 'backward',
       responsibility: { from: 'billing' },

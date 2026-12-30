@@ -370,13 +370,13 @@ describe('S-7: a save that passes leaves another notice', () => {
 
     await world.open().contracts.enter();
     addContract(world, 'e1', http('new_1'));
-    // nothing lands at the way out, neither the copy nor a file: the copy is made by the next save
+    // Nothing lands at the way out, neither the copy nor a file: the copy is made by the next save
     world.storage.failOn('writeText', { match: () => true, times: Infinity });
     world.storage.failOn('writeBytes', { match: () => true, times: Infinity });
     await leaveAndSave(world);
     expect(notice(world)).toEqual(UNSAVED);
     expect((await world.names()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
-    // the schema that owns the file comes back to project.json
+    // The schema that owns the file comes back to project.json
     const manifest = JSON.parse(await world.onDisk(manifestOf(world))) as { schemas: unknown[] };
 
     manifest.schemas.push({ id: 'sch_a', file: 'schemas/a2.json', name: 'Former' });

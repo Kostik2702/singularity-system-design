@@ -114,7 +114,7 @@ for (const [name, row] of Object.entries(ROWS)) {
     await expect.poll(() => destroyed(page)).toBe(1);
     await expect(guard(page)).toHaveCount(0);
     expect(await names(page)).toEqual(row.disk);
-    // the window is still alive here: nothing more was written
+    // The window is still alive here: nothing more was written
     await pause(page, 500);
     expect(await names(page)).toEqual(row.disk);
     await expectFakeComplete(page);
@@ -187,7 +187,7 @@ test('G-36: имя A подтвердили, второй «+», окно зак
   await releaseWrites(page);
   await expect(guard(page)).toHaveCount(1);
   await pause(page, 600);
-  // the field keeps its letters because the write was refused
+  // The field keeps its letters because the write was refused
   expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY, DIAGRAM_THREE]);
   await expect(anyDialog(page)).toHaveCount(1);
   await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
@@ -240,7 +240,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       }
 
       await expect(diagramNameField(page)).toBeFocused();
-      // the click that opened the field is long over
+      // The click that opened the field is long over
       await pause(page, 300);
 
       if (text === 'с буквами') {
@@ -258,7 +258,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       }
 
       await page.keyboard.type('ю');
-      // an untouched name is wholly selected, so a letter replaces it as before the question
+      // An untouched name is wholly selected, so a letter replaces it as before the question
       const name = text === 'с буквами' ? 'Новюое' : 'ю';
 
       await expect(diagramNameField(page)).toHaveValue(name);
@@ -294,7 +294,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       if (isHeld) {
         await expect(diagramNameField(page)).toBeFocused();
         await page.keyboard.type('Новое');
-        // the click that opened the field is long over
+        // The click that opened the field is long over
         await pause(page, 300);
         const box = (await diagramNameField(page).boundingBox())!;
 

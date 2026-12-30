@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { TYPED_LINT_TIMEOUT } from './rule-tester.js';
 
 const root = path.resolve(import.meta.dirname, '..');
-// a probe is not the file on disk, and in CI the parser would take the first one from there
+// A probe is not the file on disk, and in CI the parser would take the first one from there
 const parserOptions = { disallowAutomaticSingleRunInference: true };
 const eslint = new ESLint({ cwd: root, overrideConfig: { languageOptions: { parserOptions } } });
 
-// the files of the probes exist: the rules that need types read them as files of the project
+// The files of the probes exist: the rules that need types read them as files of the project
 const CODE = 'src/app/App/App.tsx';
 const TEST = 'src/app/close-twice.test.tsx';
 const SCRIPT = 'scripts/check-index-size.mjs';
@@ -39,9 +39,9 @@ const SHAPE_PROBES: Probe[] = EVERY_KIND.filter((file) => /\.tsx?$/.test(file)).
 const BLOCK_CALL_PAIRS: [string, string][] = [
   ['one();\nrun(() => {\n  go();\n});', 'one();\n\nrun(() => {\n  go();\n});'],
   ['run(() => {\n  go();\n});\ntwo();', 'run(() => {\n  go();\n});\n\ntwo();'],
-  // the comment belongs to the call: the blank line goes above it
+  // The comment belongs to the call: the blank line goes above it
   ['one();\n// why\nrun(() => {\n  go();\n});', 'one();\n\n// why\nrun(() => {\n  go();\n});'],
-  // the first and the last statement of a block need nothing outside it
+  // The first and the last statement of a block need nothing outside it
   [
     'function f() {\n  one();\n  run(() => {\n    go();\n  });\n}',
     'function f() {\n  run(() => {\n    go();\n  });\n}',
@@ -54,6 +54,22 @@ const BLOCK_CALL_PAIRS: [string, string][] = [
 
 const BLOCK_CALL_PROBES: Probe[] = BLOCK_CALL_PAIRS.flatMap((pair): Probe[] =>
   EVERY_KIND.map((file): Probe => ['local/blank-around-block-call', file, pair]),
+);
+
+/** A comment that starts with a small letter, then one that the rule takes. */
+const CAPITAL_PAIRS: [string, string][] = [
+  ['// why', '// Why'],
+  ['/* why */', '/* Why */'],
+  ['/**\n * why\n */', '/**\n * Why\n */'],
+  // Neighbouring lines are one comment: only the first line starts it
+  ['// why\n// And more', '// Why\n// and more'],
+  ['// why', '// prettier-ignore'],
+  ['// why', '/* v8 ignore next */'],
+  ['// why', '// `save()` runs first'],
+];
+
+const CAPITAL_PROBES: Probe[] = CAPITAL_PAIRS.flatMap((pair): Probe[] =>
+  EVERY_KIND.map((file): Probe => ['capitalized-comments', file, pair]),
 );
 
 /** Rule, the file the probe pretends to be, then the code it reports and the code it passes. */
@@ -210,6 +226,7 @@ const PROBES: Probe[] = [
     ["save();\nimport a from '@/a';\nsave(a);", "import a from '@/a';\nsave(a);"],
   ],
   ...BLOCK_CALL_PROBES,
+  ...CAPITAL_PROBES,
 ];
 
 async function reportsOf(rule: string, file: string, code: string) {
@@ -243,7 +260,7 @@ describe('the style checks of the config', { timeout: TYPED_LINT_TIMEOUT }, () =
     },
   );
 
-  // read from the config: the probe holds for a file that is not there yet
+  // Read from the config: the probe holds for a file that is not there yet
   it.each([
     ['src/canvas/edge-path-search.ts', 0],
     ['src/canvas/edge-path.test.ts', 2],

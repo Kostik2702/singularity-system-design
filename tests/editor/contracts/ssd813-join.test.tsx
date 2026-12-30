@@ -622,7 +622,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
   });
 
   it('документ сменил не этот экран: «до» берётся из нового документа', () => {
-    // two groups are rendered but were joined before the action: the removal joins nothing
+    // Two groups are rendered but were joined before the action: the removal joins nothing
     const merged = hook(
       {
         e1: [message('a', 'M', { extra: fields('a', 'orderId', 'note') })],
@@ -646,7 +646,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
 
     expect(groups(merged.store)).toHaveLength(1);
     expect(merged.announce).not.toHaveBeenCalled();
-    // one group is rendered and an undo split it: a repeated removal joins and announces
+    // One group is rendered and an undo split it: a repeated removal joins and announces
     const store = storeOf(two());
 
     send(store, {
@@ -750,11 +750,11 @@ describe('команда joinQueueMessage вне экрана', () => {
   });
 });
 
-// a random comparison with the suite's own model
+// A random comparison with the suite's own model
 const OWN = ['id', 'form', 'direction', 'responsibility', 'channel', 'name'];
 const QUEUE_EDGES = ['e1', 'e2', 'e3', 'e4'];
 
-/** the ids of parts and the order of keys mean nothing */
+/** The ids of parts and the order of keys mean nothing */
 function contentKey(response: RawRecord): string {
   return JSON.stringify(
     Object.keys(response)
@@ -935,7 +935,7 @@ function startRun(seed: number): RandomRun {
   return { nextRandom, pick, store, clock, seed };
 }
 
-// filled: how many copies without content the rename has given the content of the joined group
+// `filled`: how many copies without content the rename has given the content of the joined group
 function renameAndCompare(run: RandomRun, { step, edges, edgeId, id }: Picked, totals: Totals) {
   const { nextRandom, pick, store, seed } = run;
   const key = nextRandom(5) === 0 ? 'channel' : 'name';
@@ -944,7 +944,7 @@ function renameAndCompare(run: RandomRun, { step, edges, edgeId, id }: Picked, t
 
   expect(send(store, rename({ edgeId, contractId: id }, value, key)).ok).toBe(true);
   expect(readyDoc(store).edges, `seed ${seed} step ${step}`).toEqual(want);
-  // unnamed messages are shared with nobody, so they are left out of the groups
+  // Unnamed messages are shared with nobody, so they are left out of the groups
   const got = queueMessages(store.getState().schema, readyDoc(store), 'q').filter(
     (group) => group.key.name !== '',
   );
@@ -1065,7 +1065,7 @@ describe('случайные правки, присоединения и уда�
       expect(ordered(store)).toBe(states[states.length - 1]);
     }
 
-    // control: the seeds did join, several copies at once among them
+    // Control: the seeds did join, several copies at once among them
     expect(totals.renames).toBeGreaterThan(2000);
     expect(totals.joins).toBeGreaterThan(200);
     expect(totals.shared).toBeGreaterThan(30);

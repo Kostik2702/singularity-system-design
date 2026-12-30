@@ -72,7 +72,7 @@ function textBox(element: Locator): Promise<ScreenRect> {
 
 interface Shot {
   main(rect: ScreenRect): Promise<RgbColor>;
-  /** in page px */
+  /** In page px */
   at(x: number, y: number): Promise<RgbColor>;
 }
 
@@ -384,7 +384,7 @@ async function startLinkDrag(page: Page, { source, goal }: LinkEnds): Promise<Sc
   );
   await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
   await page.mouse.down();
-  // the pointer is over the node, away from its name
+  // The pointer is over the node, away from its name
   await page.mouse.move(goalBox.x + goalBox.width - 24, goalBox.y + goalBox.height - 10, {
     steps: 10,
   });
@@ -415,7 +415,7 @@ async function expectInnerFrame(
   goalBox: ScreenRect,
   { windowColor, lit }: { windowColor: RgbColor; lit: RgbColor },
 ): Promise<void> {
-  // a quarter of a side, away from the connection point
+  // A quarter of a side, away from the connection point
   const x = goalBox.x + goalBox.width / 4;
   const y = goalBox.y + goalBox.height / 4;
 
@@ -892,7 +892,7 @@ test('S-7 лист со списком схем, узел выбран и вед
   await expectSamePlaces(
     page,
     '[data-testid=canvas-node], [data-testid=canvas-node] .react-flow__handle, [data-testid=schema-item] button',
-    4 + 12 + 3, // a note has no connection points
+    4 + 12 + 3, // A note has no connection points
   );
 });
 

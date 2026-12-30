@@ -169,7 +169,7 @@ describe('нажатие в поле большого контракта пер�
 
     expect(run.count('TextField')).toBe(0);
     expect(run.total).toBeLessThanOrEqual(25);
-    // props are compared by content without serialising: only the calls of the editing code itself remain per keystroke
+    // Props are compared by content without serialising: only the calls of the editing code itself remain per keystroke
     expect(run.stringified).toBeLessThanOrEqual(10);
   });
 

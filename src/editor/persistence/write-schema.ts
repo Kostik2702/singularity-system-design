@@ -22,7 +22,7 @@ export async function writeSchema(
   let answer: unknown;
 
   try {
-    // the wrapper turns a synchronous throw of `saveSchema` into a rejection
+    // The wrapper turns a synchronous throw of `saveSchema` into a rejection
     answer = await callSaveSchema(context, write);
   } catch (error) {
     return noteSchemaFailure(context, error, write);
@@ -36,11 +36,11 @@ export async function writeSchema(
 function prepareSchemaWrite(context: WriterContext, options?: SchemaWriteOptions): SchemaWrite {
   const before = context.store.getState();
   const snapshot = before.schema;
-  // a write started for the old schema must not make the loaded one look unsaved
+  // A write started for the old schema must not make the loaded one look unsaved
   const { schemaEpoch: epoch, schemaRevision: revision } = before;
   const mark = before.linkedMark?.();
 
-  // nothing is edited any more: what is owed only adds what the disk lacks, as after `demand`
+  // Nothing is edited any more: what is owed only adds what the disk lacks, as after `demand`
   if (context.isSheetOwed && hasNoEdits(before) && !isUnedited(context, before)) {
     context.demanded = { schema: revision, contracts: before.contractsRevision };
   }
@@ -55,7 +55,7 @@ function hasNoEdits(state: PersistableState): boolean {
   return !state.hasUnsavedSchema && !state.hasUnsavedContracts;
 }
 
-// a repeat of what is owed never changes a sheet nobody edited, whatever the contracts hold; the
+// A repeat of what is owed never changes a sheet nobody edited, whatever the contracts hold; the
 // pass of the cycle that found the loss writes it as usual
 function isRepeatOfOwed(
   context: WriterContext,
@@ -72,7 +72,7 @@ async function callSaveSchema(context: WriterContext, write: SchemaWrite): Promi
 }
 
 function noteSchemaFailure(context: WriterContext, error: unknown, write: SchemaWrite): Error {
-  // as in `write-contracts.ts`: the part stays unsaved, also after an undo, and the next cycle
+  // As in `write-contracts.ts`: the part stays unsaved, also after an undo, and the next cycle
   // writes it
   const now = context.store.getState();
 
@@ -131,7 +131,7 @@ function noteSchemaSuccess(context: WriterContext, answer: unknown, write: Schem
     markSchemaAfterSuccess(after, write);
   }
 
-  // with nothing edited the contracts file may be missing although the schema was found: it is
+  // With nothing edited the contracts file may be missing although the schema was found: it is
   // looked for
   if (
     isSameEpoch &&

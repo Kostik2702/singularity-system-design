@@ -248,7 +248,7 @@ it('S-7 what one operation noticed is nothing to another one', async () => {
 
   first.one.storage.break('writeText', MOVED_CONTRACTS);
   second.one.storage.break('writeText', CONTRACTS_PATH_A);
-  // both wait at the same point, so their second looks and their repeats run in turn
+  // Both wait at the same point, so their second looks and their repeats run in turn
   let there = 0;
   let go = () => {};
   const both = new Promise<void>((resolve) => {
@@ -269,7 +269,7 @@ it('S-7 what one operation noticed is nothing to another one', async () => {
     await meet();
   });
 
-  // under the name of `b` lie its former contracts, and its text under the name of `a`: a trail of both misleads one
+  // Under the name of `b` lie its former contracts, and its text under the name of `a`: a trail of both misleads one
   during(second.one, STAMP, async () => {
     await movePair(second.world, SCHEMA_X.file, AGAIN);
     await second.world.put(MOVED_CONTRACTS, await second.world.get(CONTRACTS_PATH_A));
@@ -335,7 +335,7 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
           `writeText ${MOVED_CONTRACTS}`,
           `readText ${MANIFEST}`,
           `writeText ${MANIFEST}`,
-          // the file left behind is looked for (`removeIfOwnedBy`)
+          // The file left behind is looked for (`removeIfOwnedBy`)
           `readBytes ${CONTRACTS_PATH_X}`,
         ],
         answer: { ok: true },
@@ -585,12 +585,12 @@ describe('S-18 every place of a change and every failure: the answer is what the
     const [index] = first;
     const length = await judge([first], []);
 
-    // one failure anywhere after the change
+    // One failure anywhere after the change
     for (let position = index; position <= length + 1; position += 1) {
       await judge([first], [position]);
     }
 
-    // a second change anywhere after the first, and the last write refused as well as not
+    // A second change anywhere after the first, and the last write refused as well as not
     for (const two of names) {
       await afterSecond(judge, first, { two, length });
     }
@@ -643,7 +643,7 @@ describe('S-18 every place of a change and every failure: the answer is what the
       expect(bad).toEqual([]);
       expect(seen.true).toBeGreaterThanOrEqual(100);
       expect(seen.false).toBeGreaterThanOrEqual(100);
-      // changed after the repeat wrote it and looked at project.json: nobody could see that
+      // Changed after the repeat wrote it and looked at project.json: nobody could see that
       expect(seen.unknown).toBeLessThan((seen.true + seen.false) / 5);
     },
     60_000,

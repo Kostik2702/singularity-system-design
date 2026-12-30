@@ -91,7 +91,7 @@ export function Sheet({
     >
       <ReactFlow
         data-testid="canvas"
-        // a picture of the sheet keeps the colours of the theme
+        // A picture of the sheet keeps the colours of the theme
         className={shouldShowHandles ? FORCED_COLORS : undefined}
         aria-label={t('editor.canvas.label')}
         nodes={nodes}

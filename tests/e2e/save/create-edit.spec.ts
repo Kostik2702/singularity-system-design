@@ -286,7 +286,7 @@ for (const [what, autosave, delay, how] of [
       await lead(page, { from: at, to: near, ms: 850 });
     }
 
-    // the creation is over on disk while the button is still down
+    // The creation is over on disk while the button is still down
     await expect(schemaItems(page)).toHaveCount(2, { timeout: 10_000 });
     await holds(500, () => shownX(page), 'Diagram 1');
     await expectMoved(page, what, { from: place, offset: 48 });
@@ -326,7 +326,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
       to: { x: beta.x + beta.width + 20, y: beta.y + beta.height + 20 },
       ms: 1500,
     });
-    await expect(page.locator('.react-flow__selection')).toHaveCount(1); // control: there is a selection box indeed
+    await expect(page.locator('.react-flow__selection')).toHaveCount(1); // Control: there is a selection box indeed
     await page.mouse.up();
     await page.keyboard.up('Shift');
   },
@@ -338,7 +338,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     await lead(page, { from: at, to: by(at, 48 * zoom), ms: 200 });
-    await expectMoved(page, 'node', { from: place, offset: 48 }); // control: the node did follow the mouse
+    await expectMoved(page, 'node', { from: place, offset: 48 }); // Control: the node did follow the mouse
     await lead(page, { from: by(at, 48 * zoom), to: at, ms: 200 });
     await page.mouse.up();
   },
@@ -347,7 +347,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
 
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
-    // a press without movement lasts at most 1 s: Z opens before the release
+    // A press without movement lasts at most 1 s: Z opens before the release
     await expect.poll(() => shownX(page), { timeout: 2500 }).toBe('Diagram 2');
     await page.mouse.up();
   },
@@ -421,7 +421,7 @@ test('S-16 (мышь): вторая кнопка посреди перетаск
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
   await lead(page, { from: at, to: by(at, 48 * zoom), ms: 200 });
-  // the release of any button ends the drag of the sheet even without «+», so the mouse is not moved further
+  // The release of any button ends the drag of the sheet even without «+», so the mouse is not moved further
   await page.mouse.down({ button: 'right' });
   await holds(1300, () => shownX(page), 'Diagram 1');
   await page.mouse.up({ button: 'right' });

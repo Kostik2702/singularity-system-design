@@ -11,7 +11,7 @@ import { shortcutFor } from '@/features/editor/screen/shortcuts';
 import { ignoreCall } from '@/features/editor/test-support';
 import { Inspector } from './inspector';
 
-// jsdom has none of these, and the Radix Select calls them
+// `jsdom` has none of these, and the Radix Select calls them
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);

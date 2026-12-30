@@ -123,7 +123,7 @@ describe('the focus after a schema is chosen (SSD-924, G-2)', () => {
     await waitFor(() => expect(active()).toBe('Beta'));
     await tick();
     expect(document.activeElement).toBe(rowButton('Beta'));
-    // the list keeps its scroll
+    // The list keeps its scroll
     expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
   });
 

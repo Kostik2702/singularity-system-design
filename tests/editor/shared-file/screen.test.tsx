@@ -263,7 +263,7 @@ describe('the list of projects', () => {
     const { world, tap, user } = await start({}, { prepare: sound });
 
     expect(rowOf('Shop').textContent).toContain('2 схемы');
-    // the same folder, read when it is refused
+    // The same folder, read when it is refused
     cleanup();
     tap.break('readBytes', SHARED);
     const before = await world.snap();
@@ -328,7 +328,7 @@ it('S-10 looking, and a save without edits, writes nothing; the bar comes at eve
   await leave(user);
   expect(await world.snap()).toEqual(before);
   expect(tap.log.filter((call) => /^write/.test(call.op))).toEqual([]);
-  // the control: the same journal sees a write
+  // The control: the same journal sees a write
   await enter(user);
   await screen.findByTestId('title-block');
   move();
@@ -564,7 +564,7 @@ describe('the bar', () => {
     await user.keyboard('{Enter}');
     expect(bars()).toEqual([]);
     expect(screen.queryByTestId('create-first-schema')).not.toBeNull();
-    // no row is left: the "+" of the list, as after a deletion
+    // No row is left: the "+" of the list, as after a deletion
     expect(document.activeElement).toBe(screen.getByTestId('create-schema'));
   });
 

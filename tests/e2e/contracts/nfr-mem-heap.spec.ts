@@ -21,7 +21,7 @@ test.use({ locale: 'en-US' });
 
 const MEGABYTE = 1024 * 1024;
 const TOTAL_SAMPLES = 16;
-/** where the operator is not the minimum of 16 */
+/** Where the operator is not the minimum of 16 */
 const PART_SAMPLES = 8;
 const NFR22_LIMIT = 0.5 * MEGABYTE;
 const CYCLES = 20;
@@ -115,7 +115,7 @@ async function openPinned(browser: Browser, fixture: FixtureName): Promise<Opene
   return opened;
 }
 
-/** with or without the bytes of the contracts file in storage; the minimum of the openings */
+/** With or without the bytes of the contracts file in storage; the minimum of the openings */
 const bases = new Map<boolean, Promise<{ min: number; all: number[] }>>();
 
 function perf500(browser: Browser, { isAligned }: { isAligned: boolean }) {
@@ -137,7 +137,7 @@ function perf500(browser: Browser, { isAligned }: { isAligned: boolean }) {
         const heap = await minHeap(opened.cdp, TOTAL_SAMPLES, () => reopen(opened.page));
         const log = await takeLog(opened.page);
 
-        // a base that loaded the contracts file would measure its loading; control: the openings read the schema file
+        // A base that loaded the contracts file would measure its loading; control: the openings read the schema file
         expect(log.filter((entry) => entry.path === opened.placed.contractsPath)).toEqual([]);
         expect(
           log.some((entry) => entry.op === 'readText' && entry.path === opened.placed.schemaPath),
@@ -224,12 +224,12 @@ test('NFR-22б после входа без правок и возврата: PE
     const heap = await minHeap(opened.cdp, TOTAL_SAMPLES, async () => {
       await reopen(opened.page);
       await enter(opened.page, opened.placed, rows);
-      // control: the view got to the list or to the empty state, not stayed on the placeholder
+      // Control: the view got to the list or to the empty state, not stayed on the placeholder
       await expect(byTestId(opened.page, 'contracts-empty')).toHaveCount(rows === 0 ? 1 : 0);
       await backToFullSheet(opened.page);
     });
     const log = await takeLog(opened.page);
-    // after the series, so it does not touch the heap samples
+    // After the series, so it does not touch the heap samples
     const text = rows === 0 ? null : await textAfterView(opened);
 
     await opened.close();
@@ -256,7 +256,7 @@ test('NFR-22б после входа без правок и возврата: PE
     difference,
     'NFR-22б: куча после просмотра без правок − PERF500, байт',
   ).toBeLessThanOrEqual(NFR22_LIMIT);
-  // each cycle read the file again: the document had been let go
+  // Each cycle read the file again: the document had been let go
   expect(view.reads).toBeGreaterThanOrEqual(TOTAL_SAMPLES);
   expect(text.control, 'контроль: удержанный текст виден счётчику').toBeGreaterThan(NFR22_LIMIT);
   expect(
@@ -282,7 +282,7 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
   await backToFullSheet(opened.page);
   const heap = await minHeap(opened.cdp, PART_SAMPLES);
 
-  // the document is held: undo on the schema view reads no contracts file
+  // The document is held: undo on the schema view reads no contracts file
   await takeLog(opened.page);
   await byTestId(opened.page, 'btn-undo').click();
   const log = await takeLog(opened.page);
@@ -296,7 +296,7 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
   expect(
     log.filter((entry) => entry.op === 'readText' && entry.path === opened.placed.contractsPath),
   ).toEqual([]);
-  // control: the document is held, the growth is well above noise
+  // Control: the document is held, the growth is well above noise
   expect(difference).toBeGreaterThan(NFR22_LIMIT);
   expect(difference, 'NFR-22в: куча после правок − PERF500, байт').toBeLessThanOrEqual(limit);
 });
@@ -464,7 +464,7 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
   await heapBytes(opened.cdp);
   const after = await detachedFlowNodes(opened.cdp);
 
-  // control of the search: a copy of a sheet node held outside the document is found the same way
+  // Control of the search: a copy of a sheet node held outside the document is found the same way
   await opened.page.evaluate(() => {
     (window as unknown as { __ctl: Node }).__ctl = document
       .querySelector('.react-flow__node')!
@@ -481,7 +481,7 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
   expect(after.count, 'NFR-03г: отсоединённые узлы листа после возврата').toBe(0);
 });
 
-/** the return to the schema has to come before the read ends, checked by the clock */
+/** The return to the schema has to come before the read ends, checked by the clock */
 const READ_DELAY = 6000;
 const PAGES = 3;
 const WARM_READS = 3;
@@ -511,7 +511,7 @@ async function cancelledRead(opened: Opened): Promise<number> {
     )
     .toBe(1);
 
-  // the page timer with the same delay starts after the read timer, so the read is over when it fires
+  // The page timer with the same delay starts after the read timer, so the read is over when it fires
   const readEnded = opened.page.evaluate(
     (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
     READ_DELAY,
@@ -545,7 +545,7 @@ async function measureCancelledReads(opened: Opened) {
   };
 
   await hot(opened.page, opened.placed);
-  // the file lies in storage as bytes, outside JSHeapUsedSize but inside textBytes
+  // The file lies in storage as bytes, outside JSHeapUsedSize but inside textBytes
   await putContracts(opened, small);
   const warm = await series(WARM_READS);
   const before = await series(READS);
@@ -585,7 +585,7 @@ test('S-01.13 куча после отменённого чтения не бо�
     console.log(
       `S-01.13 page=${pageIndex + 1} warm=${list(warm)} before=${list(before)} after=${list(after)} diff=${megabytes(diffs[pageIndex]!)} text-control=${preciseMegabytes(control)} text-diff=${preciseMegabytes(textDiffs[pageIndex]!)}`,
     );
-    // control: without it a zero difference means nothing
+    // Control: without it a zero difference means nothing
     expect(control, 'контроль: байты полного C видны счётчику').toBeGreaterThan(NFR22_LIMIT);
 
     if (pageIndex === PAGES - 1) {

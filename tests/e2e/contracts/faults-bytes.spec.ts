@@ -61,7 +61,7 @@ async function openWithBytes(page: Page, bytes: number[]): Promise<{ contractsPa
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
   await expect(byTestId(page, 'title-block')).toBeVisible();
-  // control: the bytes are on the «disk» exactly as placed, before the app reads them
+  // Control: the bytes are on the «disk» exactly as placed, before the app reads them
   expect(await bytesOf(page, contractsPath)).toEqual(bytes);
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -134,7 +134,8 @@ test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the 
     contractsPath,
     `\uFEFF${appeared}`,
   ] as const);
-  // putFile goes past the snapshot, so the placed bytes are not readable here; TextEncoder gives EF BB BF for U+FEFF
+  // `putFile` goes past the snapshot, so the placed bytes are not readable here; `TextEncoder` gives EF BB BF for
+  // U+FEFF
   await buttonNamed(page, 'Add contract').click();
   await page.getByRole('textbox', { name: 'Path', exact: true }).fill('/me');
   await contractsOnDisk(

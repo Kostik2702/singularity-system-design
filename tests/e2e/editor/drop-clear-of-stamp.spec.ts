@@ -63,7 +63,7 @@ async function zoomTo(page: Page, target: number) {
     await reached(),
     `zoom-level ${await numberAt(page, 'zoom-level')} reaches ${target}`,
   ).toBe(true);
-  // the case keeps its meaning: the level is near the target, not at the far end of the range
+  // The case keeps its meaning: the level is near the target, not at the far end of the range
   expect(Math.abs((await numberAt(page, 'zoom-level')) - target)).toBeLessThanOrEqual(target * 0.2);
 }
 

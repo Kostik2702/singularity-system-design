@@ -315,9 +315,9 @@ describe('handleNodeChanges: arrow keys', () => {
       stage.deps,
     );
     expect(stage.undoAll('n_ui')).toEqual([
-      { x: 24, y: 0 }, // the two nodes together
-      { x: 24, y: 0 }, // n_ext alone
-      { x: 0, y: 0 }, // n_ui alone
+      { x: 24, y: 0 }, // The two nodes together
+      { x: 24, y: 0 }, // `n_ext` alone
+      { x: 0, y: 0 }, // `n_ui` alone
     ]);
   });
 
@@ -375,7 +375,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
 describe('handleEdgeChanges', () => {
   it('a click on a node and its edge changes, reported one after the other, end in the same selection', () => {
-    // what React Flow reports for a plain click on a node while an edge is selected
+    // What React Flow reports for a plain click on a node while an edge is selected
     const context = nodeChangeDeps();
 
     context.deps.select({ nodes: ['n_ext'], edges: ['e_1'] });

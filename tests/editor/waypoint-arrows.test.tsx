@@ -78,7 +78,7 @@ function focus(index = 0) {
   act(() => handles()[index]!.focus());
 }
 
-/** on what holds the focus now: that is how an arrow reaches the handle for a person */
+/** On what holds the focus now: that is how an arrow reaches the handle for a person */
 function press(key: string, extra: { shiftKey?: boolean; repeat?: boolean } = {}) {
   const target = document.activeElement!;
 

@@ -32,7 +32,7 @@ export async function openProject(
   const opened = await readProject(adapter, dir);
 
   if (opened.ok) {
-    // in the write queue: no write of this project has a temporary file while the leftovers are removed
+    // In the write queue: no write of this project has a temporary file while the leftovers are removed
     await enqueueWrite(adapter, dir, async () => {
       await removeLeftoverTempFiles(adapter, dir);
       await removeLeftoverTempFiles(adapter, adapter.join(dir, SCHEMAS_DIR));

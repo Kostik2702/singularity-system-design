@@ -15,7 +15,7 @@ export function WarningBar({ children, actions, onDismiss }: WarningBarProps) {
   function holdBar(node: HTMLDivElement | null) {
     ref.current = node;
 
-    // the cleanup runs before the node is taken out: the focus is still in it
+    // The cleanup runs before the node is taken out: the focus is still in it
     return () => handOnFocus(node);
   }
 

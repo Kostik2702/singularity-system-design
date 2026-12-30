@@ -53,7 +53,7 @@ describe('serializeContractsSliced: the same bytes', () => {
     const doc = perf500Contracts();
     const expected = serializeContracts(doc);
 
-    // control: the sample is the size S0 measured (about 14 MB), not a small stand-in
+    // Control: the sample is the size S0 measured (about 14 MB), not a small stand-in
     expect(expected.length).toBeGreaterThan(12_000_000);
     expect(expected.length).toBeLessThan(16_000_000);
 
@@ -90,7 +90,7 @@ describe('serializeContractsSliced: the same bytes', () => {
       expect(await serializeContractsSliced(doc), `seed ${seed}`).toBe(expected);
     }
 
-    // control: the sample met what the equality is about
+    // Control: the sample met what the equality is about
     expect(withEdges).toBeGreaterThanOrEqual(40);
     expect(withUnknownForm).toBeGreaterThanOrEqual(5);
   });
@@ -142,7 +142,7 @@ describe('serializeContractsSliced: the slices', () => {
     const { calls, yieldToMain } = counter();
 
     await serializeContractsSliced(docWith(entries(20)), { yieldToMain });
-    expect(calls.count).toBe(2); // after the 8th and the 16th entry
+    expect(calls.count).toBe(2); // After the 8th and the 16th entry
   });
 
   it('sliceMs sets the slice', async () => {

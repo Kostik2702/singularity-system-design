@@ -149,7 +149,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
 
   it('setEdgeWaypoints на связи без записи (id hasOwnProperty): создаёт собственную запись, прототип чист', () => {
     const base = parse();
-    // drops the layout entry of the link 'hasOwnProperty'
+    // Drops the layout entry of the link 'hasOwnProperty'
     const noEntry = produce(base, (draft) => {
       delete draft.layout.edges['hasOwnProperty'];
     });
@@ -168,7 +168,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
 
     expect(out.layout.edges.hasOwnProperty).toEqual({ waypoints: [{ x: 3, y: 4 }] });
     expect(({} as Record<string, unknown>)['waypoints']).toBeUndefined();
-    // second round
+    // Second round
     expect(serializeSchema(parseOk(serializeSchema(made)))).toBe(serializeSchema(made));
   });
 
@@ -274,7 +274,7 @@ describe('SSD-175: числа и юникод в изломах и незнак�
   });
 
   it('юникод в ключах и значениях незнакомых полей: одиночный суррогат, управляющие, U+2028, эмодзи', () => {
-    // the insertion order is the expected order by code units
+    // The insertion order is the expected order by code units
     const extra: Record<string, unknown> = {};
 
     for (const key of [

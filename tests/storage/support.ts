@@ -187,7 +187,7 @@ export class SchemaWriteGate extends ScriptedStorage {
       if (path === this.watched) {
         this.attempts.push(text);
 
-        // a failure set by failNext comes before the hold, so no hold is prepared for it
+        // A failure set by failNext comes before the hold, so no hold is prepared for it
         if (this.failing > 0) {
           this.failing -= 1;
         } else if (this.isHolding) {

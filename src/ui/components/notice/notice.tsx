@@ -53,7 +53,7 @@ export function Notice(props: NoticeProps) {
   const { tone = 'neutral', view = 'inline', hasIcon = true } = props;
   const iconName = hasIcon ? toneIcon[tone] : null;
 
-  // views are drawn by functions, not components: React keeps the node when the view changes
+  // Views are drawn by functions, not components: React keeps the node when the view changes
   if (view === 'bar') {
     return barNotice(props, tone, iconName);
   }

@@ -97,7 +97,7 @@ test('S-15.1 удаление связи с 5 контрактами без ди
     (text) => text !== null && !text.includes('e_web_auth'),
   );
   await saved(page);
-  // deleting a link does not write the contracts file
+  // Deleting a link does not write the contracts file
   expect(await fileText(page, contractsPath)).toBe(before.contractsText);
   await visibleUndoButton(page).click();
   await expect(page.locator('[data-testid=canvas-edge][data-edge-id="e_web_auth"]')).toHaveCount(1);
@@ -105,7 +105,7 @@ test('S-15.1 удаление связи с 5 контрактами без ди
   await saved(page);
   expect(await fileText(page, schemaPathOf(contractsPath))).toBe(before.schemaText);
   expect(await fileText(page, contractsPath)).toBe(before.contractsText);
-  // the contracts with all their content are in the interface too
+  // The contracts with all their content are in the interface too
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(5);
@@ -163,7 +163,7 @@ test('S-15.3 смена типа связи HTTP → gRPC → HTTP: контра
   );
 
   expect(contractsFile.edges.e_web_auth![2]!.form).toBe('grpc');
-  // the old contracts are untouched
+  // The old contracts are untouched
   expect(contractsFile.edges.e_web_auth!.slice(0, 2)).toEqual([TOKEN, PROFILE]);
   await page.getByRole('button', { name: 'Back to list' }).click();
   await backToSchema(page);
@@ -217,7 +217,7 @@ test('S-15.5 очередь перестаёт быть очередью: соо
 
   await selectEdge(page, 'Order Service', 'Orders Queue');
   await enterContracts(page);
-  await expect(page.getByText(/used on 2 connections of this queue/)).toHaveCount(0); // the list
+  await expect(page.getByText(/used on 2 connections of this queue/)).toHaveCount(0); // The list
   await backToSchema(page);
   await selectNode(page, nodeByName(page, 'Orders Queue'));
   await setType(page, 'Service');
@@ -237,7 +237,7 @@ test('S-15.5 очередь перестаёт быть очередью: соо
     expect(JSON.stringify(message)).toContain('orderId');
   }
 
-  // in the interface the message of this link is no longer a shared queue message
+  // In the interface the message of this link is no longer a shared queue message
   await selectEdge(page, 'Order Service', 'Orders Queue');
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
@@ -251,7 +251,7 @@ test('S-15.5 очередь перестаёт быть очередью: соо
   await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
-  // control of the same query: the shared queue message is visible again
+  // Control of the same query: the shared queue message is visible again
   await expect(page.getByText(/used on 2 connections of this queue/)).toHaveCount(1);
 });
 
@@ -294,7 +294,7 @@ test('S-15.6 узел становится очередью, описания р
 }) => {
   const { contractsPath } = await openWorld(page, DIVERGED_WORLD);
 
-  // the entry reads the contracts file, or the session holds no contracts
+  // The entry reads the contracts file, or the session holds no contracts
   await selectEdge(page, 'A', 'Hub');
   await enterContracts(page);
   await backToSchema(page);
@@ -347,7 +347,7 @@ test('S-15.7 узел становится заметкой: подтвержд�
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(2);
   await saved(page);
-  // neither removing links by a type change nor the undo rewrites the contracts file (storage log since the step began)
+  // Neither removing links by a type change nor the undo rewrites the contracts file (storage log since the step began)
   const writes = (await page.evaluate(() => window.__SSD_TEST__!.takeLog())).filter(
     (entry) => entry.path === contractsPath && !/read|exists|stat|list/i.test(entry.op),
   );
@@ -359,7 +359,7 @@ test('S-15.7 узел становится заметкой: подтвержд�
 test('S-15.7 (Should, FR-92) текст диалога смены на Note называет число удаляемых контрактов', async ({
   page,
 }) => {
-  // the warning counts both the edges and their contracts
+  // The warning counts both the edges and their contracts
   const world = tokenWorld([TOKEN, PROFILE]);
 
   world.edges = world.edges.filter((edge) => edge.id === 'e_web_auth');
@@ -383,7 +383,7 @@ test('S-15.8 переименование узла: путь и деталь н�
   await enterContracts(page);
   const trail = page.getByRole('navigation', { name: 'Contracts' });
 
-  // the project is the button back to the projects, in front of the path
+  // The project is the button back to the projects, in front of the path
   await expect(byTestId(page, 'btn-back')).toContainText('Chat');
   await expect(trail).toHaveText('/Overview/Web App → Identity · HTTP');
   await expect(byTestId(page, 'contracts-sides')).toContainText('Identity');
@@ -397,7 +397,7 @@ test('S-15.9 незнакомая форма из новой версии: за�
   page,
 }) => {
   const GRAPHQL: UnknownRecord = {
-    // keys in canonical order, as a newer version writes them too; values nested and with Unicode
+    // Keys in canonical order, as a newer version writes them too; values nested and with Unicode
     form: 'graphql',
     future: { nested: [1, 'two', { three: true }], ключ: 'значение' },
     id: 'c_gql',
@@ -411,7 +411,7 @@ test('S-15.9 незнакомая форма из новой версии: за�
   const gqlRow = rows(page).filter({ hasText: 'Viewer query' });
 
   await expect(gqlRow).toContainText('unknown form');
-  // an edit of another contract and an explicit save
+  // An edit of another contract and an explicit save
   await rows(page).filter({ hasText: 'Issue token' }).locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await box(byTestId(page, 'contract-editor'), 'Title').fill('Issue token v2');
@@ -432,7 +432,7 @@ test('S-15.9 незнакомая форма из новой версии: за�
   await expect(page.getByRole('article')).toContainText('unknown form');
   await expect(page.getByRole('article').getByRole('textbox')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
-  // control of the same query: a known form has the edit button
+  // Control of the same query: a known form has the edit button
   await page.getByRole('button', { name: 'Back to list' }).click();
   await rows(page).filter({ hasText: 'Issue token v2' }).locator('[data-row-key]').click();
   await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);

@@ -36,7 +36,7 @@ async function makeHalf(world: World) {
   world.adapter.writes.length = 0;
 }
 
-/** reversal and save: the contracts are written, their stamp fails once */
+/** Reversal and save: the contracts are written, their stamp fails once */
 async function reverseAndFailStamp(world: World) {
   reverse(world);
   failStampOnce(world);
@@ -164,10 +164,10 @@ describe('E: SSD-748 C4 — the close guard over the real unsaved work', () => {
     const done = guard.onCloseRequest(event);
 
     await until(() => expect(guard.getState().open).toBe(true));
-    // nothing written yet: the halves agree, the usual three answers are right here
+    // Nothing written yet: the halves agree, the usual three answers are right here
     expect(guard.getState()).toEqual({ open: true, isBusy: false, error: null });
     guard.answer('save');
-    // the re-ask is the one with the error of the failed save (the first question had none)
+    // The re-ask is the one with the error of the failed save (the first question had none)
     await until(() => expect(guard.getState().error).not.toBeNull());
     expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
     expect(guard.getState().hasHalfSavedLink).toBe(true);
@@ -247,7 +247,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
 
     await reverseAndFailStamp(world);
     world.open().store.getState().undo();
-    // the undo makes C dirty (the disk holds the reversed C): the flag that the user sees before Save
+    // The undo makes C dirty (the disk holds the reversed C): the flag that the user sees before Save
     expect({
       isDirty: world.open().store.getState().isDirty,
       c: flags(world).hasUnsavedContracts,
@@ -380,7 +380,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
 
     reverse(world);
     failStampOnce(world);
-    // the undo comes the moment the half flag appears (F1 recorded), before any retry can run
+    // The undo comes the moment the half flag appears (F1 recorded), before any retry can run
     let isUndone = false;
     const unsub = world.open().store.subscribe((state) => {
       if (state.hasHalfSavedLink && !isUndone) {

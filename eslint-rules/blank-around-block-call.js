@@ -31,7 +31,7 @@ function carrierOf(body) {
       return isCarried ? child.parent : undefined;
     }
 
-    // another statement or a declaration between them: the function belongs to that one
+    // Another statement or a declaration between them: the function belongs to that one
     if (type.endsWith('Statement') || type.endsWith('Declaration')) {
       return undefined;
     }
@@ -97,7 +97,7 @@ function checkList(context, statements, carriers) {
   for (let i = 1; i < statements.length; i += 1) {
     const previous = statements[i - 1];
     const next = statements[i];
-    // one report for a pair, also when both of its statements are blocks
+    // One report for a pair, also when both of its statements are blocks
     const carrier = [next, previous].find((statement) => carriers.has(statement));
 
     if (carrier !== undefined) {

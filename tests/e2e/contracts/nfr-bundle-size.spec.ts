@@ -8,14 +8,14 @@ import { expect, test, type Browser } from '@playwright/test';
 import { viteBuild } from './support/vite-build';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
-/** the tree with the history for `git archive`; a private copy without .git names the repository */
+/** The tree with the history for `git archive`; a private copy without .git names the repository */
 const GIT_DIR = process.env.NFR_GIT_DIR ?? ROOT;
 const BEFORE_EPIC = 'cab63e5';
-/** the owner approved the limit when the translations were inside index, so the bigger pack counts with it */
+/** The owner approved the limit when the translations were inside index, so the bigger pack counts with it */
 const INDEX_LIMIT_KB = 328.57;
 const STARTUP = 1.03;
 /**
- * with 9 samples two equal builds were red about once in five runs, with 100 and `typical` less than once in a hundred
+ * With 9 samples two equal builds were red about once in five runs, with 100 and `typical` less than once in a hundred
  */
 const RUNS = 100;
 
@@ -84,7 +84,7 @@ async function build(source: string, out: string): Promise<Built> {
 
 const builds = new Map<string, Built>();
 
-/** one build of a revision per run; 'tree' is this tree */
+/** One build of a revision per run; 'tree' is this tree */
 async function buildRevision(revision: string): Promise<Built> {
   const known = builds.get(revision);
 

@@ -243,7 +243,7 @@ describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', 
     world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'new');
     await world.save();
     expect(await world.disk()).toBe(editNeighbour(world.text!));
-    // the second round: the file the app wrote is read and written again
+    // The second round: the file the app wrote is read and written again
     await world.reopen();
     await world.enter();
     world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'old');
@@ -452,7 +452,7 @@ describe('S-2: a number in the place of a known part', () => {
           expect(read.isKnown, where).toBe(false);
           expect(describeContract(read, 'http').flags.isUnknownForm, where).toBe(true);
 
-          // a contract whose `form` is the number has no form: all its keys are written by code units
+          // A contract whose `form` is the number has no form: all its keys are written by code units
           if (place[0] === 'form') {
             expect(written, where).toContain(`"form": ${literal},`);
           } else {
@@ -507,14 +507,14 @@ describe('S-3: which numbers keep their characters', () => {
     ['1.0', '1'],
     ['0e999999999', '0'],
   ])('%s -> %s', (before, after) => {
-    expect(kept(before)).toBe(after); // the reference of the random check agrees with the table of the ticket
+    expect(kept(before)).toBe(after); // The reference of the random check agrees with the table of the ticket
     const rowOf = (value: string) => ({ form: 'soap', id: 's', x: normalize(value) });
 
     expect(round(rowOf(before)).written).toBe(fileOf('s', { e: [rowOf(after)] }));
   });
 });
 
-// mulberry32: the same seed gives the same sample on every run
+// `mulberry32`: the same seed gives the same sample on every run
 function createRandom(seed: number) {
   let state = seed >>> 0;
   const next = () => {
@@ -541,17 +541,17 @@ function randomNumber(random: Random): string {
     random.pick(['e', 'E']) + random.pick(['', '+', '-']) + '0'.repeat(random.nextInteger(4));
 
   switch (random.nextInteger(9)) {
-    case 0: // around 2^53 and its multiples
+    case 0: // Around 2^53 and its multiples
       return `${sign}${(1n << BigInt(53 + random.nextInteger(12))) + BigInt(random.nextInteger(9) - 4)}`;
-    case 1: // subnormal
+    case 1: // Subnormal
       return `${sign}${1 + random.nextInteger(9)}.${digits(1 + random.nextInteger(20))}e-${300 + random.nextInteger(30)}`;
-    case 2: // near the overflow
+    case 2: // Near the overflow
       return `${sign}1.79769313486231${digits(1 + random.nextInteger(8))}${random.pick(['e', 'E+'])}${306 + random.nextInteger(4)}`;
-    case 3: // zeros at the ends
+    case 3: // Zeros at the ends
       return `${sign}${1 + random.nextInteger(999)}${zeros}.${zeros}${random.pick(['', digits(3)])}0`;
-    case 4: // zero in any spelling
+    case 4: // Zero in any spelling
       return `${sign}0${random.pick(['', `.${zeros}0`])}${random.pick(['', `${exponent}${random.nextInteger(500)}`])}`;
-    case 5: // what the app writes itself, spelled in its way and in others
+    case 5: // What the app writes itself, spelled in its way and in others
       return random.pick([
         (value: number) => String(value),
         (value: number) => value.toExponential(),
@@ -562,7 +562,7 @@ function randomNumber(random: Random): string {
           `${sign}${1 + random.nextInteger(9)}.${digits(random.nextInteger(17))}e${random.nextInteger(60) - 30}`,
         ),
       );
-    case 6: // a small fraction with zeros in front
+    case 6: // A small fraction with zeros in front
       return `${sign}0.${zeros}${digits(1 + random.nextInteger(25))}`;
     case 7:
       return `${sign}${1 + random.nextInteger(9)}${digits(random.nextInteger(30))}${random.pick(['', `.${digits(1 + random.nextInteger(20))}`])}`;
@@ -662,7 +662,7 @@ describe('random files against the reference of the test', () => {
     expect(written).toBe(
       fileOf('s', { e: [{ form: 'soap', id: 's', x: list.map((text) => normalize(kept(text))) }] }),
     );
-    // controls: the sample has many of both kinds
+    // Controls: the sample has many of both kinds
     const same = list.filter((text) => kept(text) === text && String(Number(text)) !== text).length;
 
     expect(same).toBeGreaterThan(RUNS);
@@ -981,7 +981,7 @@ describe('S-9…S-12: a file that is not read, or read as before', () => {
     await world.enter();
     world.set({ edgeId: 'e1', contractId: 'cn' }, 'description', 'new');
     await world.save();
-    // not `toBe`: a difference of texts of 4 MB is not to be printed
+    // Not `toBe`: a difference of texts of 4 MB is not to be printed
     expect((await world.disk()) === editNeighbour(world.text!)).toBe(true);
   });
 

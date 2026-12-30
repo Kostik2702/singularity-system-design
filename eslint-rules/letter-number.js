@@ -18,7 +18,7 @@ export default {
   },
   create(context) {
     const names = [];
-    // a text of the data and the nodes that hold it
+    // A text of the data and the nodes that hold it
     const data = new Map();
     const hold = (text, node) => {
       const key = asData(text);
@@ -51,7 +51,7 @@ export default {
     };
     const report = () => {
       for (const { node, name } of names) {
-        // the key of a declared field is not its own witness
+        // The key of a declared field is not its own witness
         const holders = [...(data.get(asData(name)) ?? [])];
 
         if (!holders.some((holder) => holder !== node)) {

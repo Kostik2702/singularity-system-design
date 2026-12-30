@@ -44,7 +44,7 @@ function expectRejected(code: ModelOpErrorCode, op: Op, source: SchemaFile = bas
   expect(caught).toBeInstanceOf(ModelError);
   expect((caught as ModelError).code).toBe(code);
   expect(source).toEqual(before);
-  // the same through Immer: the base is not touched either
+  // The same through Immer: the base is not touched either
   const snapshot = structuredClone(source);
 
   expect(() => produce(source, op)).toThrow(ModelError);
@@ -181,7 +181,7 @@ describe('updateNode', () => {
 
   it('rejects an empty name', () => {
     expectRejected('empty_name', (draft) => updateNode(draft, 'a', { name: ' ' }));
-    // an invalid name blocks the valid fields of the same patch
+    // An invalid name blocks the valid fields of the same patch
     expectRejected('empty_name', (draft) =>
       updateNode(draft, 'a', { type: 'z', name: '', description: 'q' }),
     );
@@ -357,7 +357,7 @@ describe('removeNodes', () => {
       { id: 'a', type: 'client', name: 'A', futureNode: 1 },
       { id: 'c', type: 'db', name: 'C' },
     ]);
-    // e1 (a-b) and e2 (b-c) are gone, e3 (a-c) stays
+    // `e1` (a-b) and `e2` (b-c) are gone, `e3` (a-c) stays
     expect(next.edges).toEqual([
       { id: 'e3', type: 'http', from: { node: 'a' }, to: { node: 'c' } },
     ]);
@@ -1022,7 +1022,7 @@ describe('layout.edges stays consistent (SSD-173)', () => {
     const source = withBends();
     const next = produce(source, (draft) => removeNodes(draft, ['a']));
 
-    // e1 (a-b) and e3 (a-c) go, e2 (b-c) stays
+    // `e1` (a-b) and `e3` (a-c) go, `e2` (b-c) stays
     expect(next.layout.edges).toEqual({ e2: { waypoints: [{ x: 9, y: 9 }], futureKey: { a: 1 } } });
     expect(next.layout.edges['e2']).toBe(source.layout.edges['e2']);
     expect(
@@ -1049,7 +1049,7 @@ describe('layout.edges stays consistent (SSD-173)', () => {
     const before = structuredClone(source.layout.edges);
     const edgesRef = source.layout.edges;
     const waypointsRef = source.layout.edges['e1']?.waypoints;
-    // e1 is a-b (both moved), e2 is b-c (only b moved)
+    // `e1` is a-b (both moved), `e2` is b-c (only `b` moved)
     const next = produce(source, (draft) =>
       moveNodes(draft, [
         { id: 'a', x: 100, y: 100 },
@@ -1114,7 +1114,7 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
     }
   };
 
-  // a red run must not infect the other tests
+  // A red run must not infect the other tests
   afterEach(clean);
 
   function expectNoPollution() {
@@ -1145,7 +1145,7 @@ describe('ids that are Object.prototype keys (SSD-187)', () => {
 
   const points = [{ x: 7, y: 8 }];
 
-  // the other reserved ids are refused, see ops.prototype-keys.test.ts
+  // The other reserved ids are refused, see ops.prototype-keys.test.ts
   for (const id of ['toString']) {
     describe(`id "${id}"`, () => {
       it('addNode writes an own layout entry', () => {

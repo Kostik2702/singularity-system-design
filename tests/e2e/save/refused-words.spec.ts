@@ -123,7 +123,7 @@ async function start(page: Page, options: Start): Promise<Paths> {
         edges: { e_1: { waypoints: [] } },
       },
     }),
-    // a side in the contract: reversing the link changes both files
+    // A side in the contract: reversing the link changes both files
     [paths.contractsPath]: JSON.stringify({
       formatVersion: 1,
       schemaId: 'sch_x',
@@ -220,7 +220,7 @@ async function bothTell(page: Page, language: Language, { part, path }: Told) {
   const alert = page.getByRole('dialog').getByRole('alert');
 
   await expect(alert).toHaveText(`${strings[part]} ${strings.reason}${path}`);
-  // under the window the bar is hidden from screen readers but visible
+  // Under the window the bar is hidden from screen readers but visible
   const bar = page.getByRole('alert', { includeHidden: true }).filter({
     hasText: `${part === 'contracts' ? strings.barContracts : strings.barSchema} ${strings.reason}`,
   });
@@ -261,7 +261,7 @@ for (const language of LANGUAGES) {
       await byTestId(page, `${ID[way]}-cancel`).click();
       expect(await destroyed(page)).toBe(0);
 
-      // the folder is repaired
+      // The folder is repaired
       await refuse(page);
       await saveButton(page).click();
       await expectState(page, 'saved');
@@ -301,7 +301,7 @@ for (const language of LANGUAGES) {
   }
 }
 
-// names of 200 characters without a space cannot be wrapped by words
+// Names of 200 characters without a space cannot be wrapped by words
 const LONG = { folder: 'p'.repeat(200), file: 's'.repeat(200) };
 
 for (const way of WAYS) {

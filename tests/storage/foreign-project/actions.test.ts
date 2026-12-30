@@ -208,7 +208,7 @@ describe.each(KINDS)('S-6 the same id is the same project: %s', (kind) => {
       const createdAt = '2020-01-01T00:00:00.000Z';
 
       await scene.world.put(MANIFEST, toJsonText({ ...raw, name: 'Copy', createdAt, schemas }));
-      // another folder with another number, the same bytes
+      // Another folder with another number, the same bytes
       const tree = await treeOf(scene.inner, scene.dir);
 
       await moveDir(scene.inner, scene.dir, scene.aside);

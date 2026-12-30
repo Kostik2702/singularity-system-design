@@ -156,7 +156,7 @@ async function pressEnter(state: Run, field: Field) {
   } else {
     expect(at.field()!.value, tell(state)).toBe(text);
   }
-  // a refused Enter leaves the focus in the field again
+  // A refused Enter leaves the focus in the field again
 }
 
 /** While a question or a field is open, only they are answered. */
@@ -206,7 +206,7 @@ async function beginOver(state: Run, choice: Choice) {
   }
 
   if (over === 'export') {
-    // in one go: a click of user-event waits between its parts, and the header may be another one by then
+    // In one go: a click of user-event waits between its parts, and the header may be another one by then
     press(at.header('btn-export')!);
     state.isExportWished = true;
 
@@ -235,7 +235,7 @@ async function pressTypeOver(state: Run, { over, isSwitching, id }: Choice) {
 
 async function expectChosenOpens(state: Run, id: string) {
   const { world } = state;
-  // a row under a pencil has no active mark: the sheet tells it
+  // A row under a pencil has no active mark: the sheet tells it
   const names = await world.names();
   const list = Object.keys(await world.types());
 
@@ -250,7 +250,7 @@ async function expectChosenOpens(state: Run, id: string) {
   }
 }
 
-/** whatever is begun over it, the chosen one opens */
+/** Whatever is begun over it, the chosen one opens */
 async function goOverTheChoice(state: Run, id: string, ids: string[]) {
   const over = state.dice.pick(['pencil', 'plus', 'trash', 'export', 'nothing', 'type']);
   const choice = { id, ids, over, isSwitching: at.open() !== id };
@@ -313,7 +313,7 @@ async function beginName(state: Run, act: string, ids: string[]) {
   await world.user.keyboard(`n${state.typed}`);
 
   if (at.field() !== element || element.value !== `n${state.typed}`) {
-    // the field of a creation that is being written, not one begun here
+    // The field of a creation that is being written, not one begun here
     await drain(state);
 
     if (at.field()) {
@@ -344,7 +344,7 @@ async function deleteRow(state: Run, ids: string[]) {
     return;
   }
 
-  // begun at once, over the deletion
+  // Begun at once, over the deletion
   await world.pass(1);
 
   if (at.dialog() === null) {
@@ -528,7 +528,7 @@ describe('random actions (SSD-924, S-1, S-3, S-5, S-11, S-14)', () => {
     }
 
     expect(bad).toEqual([]);
-    // the runs did meet what they are about
+    // The runs did meet what they are about
     expect(sum.begunOver).toBeGreaterThan(RUNS / 8);
     expect(sum.exportOver).toBeGreaterThan(0);
     expect(sum.types).toBeGreaterThan(0);

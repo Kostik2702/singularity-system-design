@@ -121,7 +121,7 @@ async function expectUntouched(page: Page, { sheet, before, schemaPath }: Untouc
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(alertOf(page)).toHaveCount(0);
   expect(await docOf(page, schemaPath)).toEqual(before);
-  // all of the above was checked while the read was still going
+  // All of the above was checked while the read was still going
   await expect(reverseButton(page)).toHaveAttribute('aria-busy', 'true');
   await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
 }
@@ -176,7 +176,7 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   await schemaItem(page, 'Gamma').click();
 
   await expectUntouched(page, { sheet, before, schemaPath });
-  await setDelay(page, 20); // the read keeps its own delay, the writes after it take this one
+  await setDelay(page, 20); // The read keeps its own delay, the writes after it take this one
 
   await expectLeftWithReversal(page, { before, schemaPath });
   expect(errors).toEqual([]);
@@ -189,7 +189,7 @@ test('R1к: контроль, те же щелчки по доступной п�
 });
 
 async function watchReverse(page: Page): Promise<void> {
-  // every click that reaches the button and every start of the reversal wait
+  // Every click that reaches the button and every start of the reversal wait
   await reverseButton(page).evaluate((element) => {
     const seen = ((window as unknown as { __seen: string[] }).__seen = []) as string[];
 
@@ -214,14 +214,14 @@ for (const { id, how, delay } of [
     await diagramNameField(page).fill('Delta');
     const spot = await middle(page, 'inspector-reverse');
 
-    // the write is held while the checks after the release run, then the delay is lifted
+    // The write is held while the checks after the release run, then the delay is lifted
     await setDelay(page, delay);
     await page.mouse.move(spot.x, spot.y);
     await page.mouse.down();
-    // a press without movement longer than 1 s opens the new diagram by itself: a twitch of the hand makes the sheet
+    // A press without movement longer than 1 s opens the new diagram by itself: a twitch of the hand makes the sheet
     // wait for the release, however long the checks take on a slow machine
     await page.mouse.move(spot.x + 1, spot.y);
-    // the same press started the creation, but the panel is open: what was begun acts in the former diagram
+    // The same press started the creation, but the panel is open: what was begun acts in the former diagram
     expect(
       await reverseButton(page).evaluate((element) => element.closest('[inert]') !== null),
     ).toBe(false);

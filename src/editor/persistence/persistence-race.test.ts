@@ -68,15 +68,15 @@ describe('a replaced schema against a running write', () => {
     const { store, stub, persistence } = setup();
 
     edit(store, 'v1');
-    await advanceTime(1000); // write v1 started
+    await advanceTime(1000); // Write v1 started
     expect(stub.names()).toEqual(['v1']);
     const closing = persistence.close();
 
-    // the subscription is gone now: only the epoch in the store tells the writer about the replacement
+    // The subscription is gone now: only the epoch in the store tells the writer about the replacement
     store.getState().replaceSchema({ ...base(), name: 'loaded' });
     stub.calls[0]!.resolve();
     await advanceTime(0);
-    // the old write ended; a second write would be the loaded schema going through the closed session
+    // The old write ended; a second write would be the loaded schema going through the closed session
     expect(stub.names()).toEqual(['v1']);
     const result = await closing;
 
@@ -128,10 +128,10 @@ describe('a replaced schema against a running write', () => {
 
     edit(store, 'v1');
     await advanceTime(1000);
-    store.getState().undo(); // the store is clean again (v0), v1 goes to the disk
+    store.getState().undo(); // The store is clean again (v0), v1 goes to the disk
     stub.calls[0]!.resolve();
     await advanceTime(0);
-    expect(persistence.status).toBe('dirty'); // the disk holds v1, the document is v0
+    expect(persistence.status).toBe('dirty'); // The disk holds v1, the document is v0
     store.getState().replaceSchema({ ...base(), name: 'loaded' });
     expect(persistence.hasUnsavedChanges()).toBe(false);
     expect(persistence.status).toBe('saved');

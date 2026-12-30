@@ -139,7 +139,7 @@ describe('S-4 a name of the id that another entry holds is not given', () => {
     await giveToY(world);
 
     if (where === 'window') {
-      // its file is not there: only the entry of the window holds the name
+      // Its file is not there: only the entry of the window holds the name
       await world.remove(file);
       await world.remove(OWN_CONTRACTS_PATH);
       await world.edit((all) => all.filter((listedEntry) => listedEntry.id !== SCHEMA_Q.id));
@@ -203,7 +203,7 @@ describe('S-5 any stem and any id', () => {
         expect(stem(name).length).toBeLessThanOrEqual(60);
       }
 
-      // the folder is still not read: each goes to its own name, and neither writes over the other
+      // The folder is still not read: each goes to its own name, and neither writes over the other
       ok(await one.save(seeds[0]!.id, 'first'));
       ok(await one.save(seeds[1]!.id, 'second'));
       ok(await one.save(seeds[0]!.id, 'first again'));
@@ -413,7 +413,7 @@ describe('every run of a save answers for itself (G-18)', () => {
     expect(result.ok, JSON.stringify(result)).toBe(true);
     expect(result).not.toHaveProperty('isLost');
 
-    // the file of the second run was there: the first run's word is not repeated
+    // The file of the second run was there: the first run's word is not repeated
     if (isThere) {
       expect(result).not.toHaveProperty('restored');
     } else {
@@ -460,7 +460,7 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
 
   type Row = [keyof typeof SHEETS, keyof typeof DOCS, boolean, (typeof ACTS)[number]];
   const mine = (kind: string) => kind === 'own' || kind === 'none';
-  // a save without project.json goes to the file the window names, whoever lies there: a named limit
+  // A save without project.json goes to the file the window names, whoever lies there: a named limit
   const isBeyondLimit = ([sheet, , isErased, act]: Row) =>
     isErased && act.endsWith('save') && !mine(sheet);
   const everyRow = (Object.keys(SHEETS) as Row[0][]).flatMap((sheet) =>
@@ -544,7 +544,7 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
       return;
     }
 
-    // its own files go with it, while it has that name
+    // Its own files go with it, while it has that name
     expect(await world.fileOf(SCHEMA_X.id)).toBeUndefined();
 
     if (mine(sheet)) {
@@ -556,7 +556,7 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
     }
   });
 
-  // the first 50 signs of the id are in the name; a hyphen at the cut is dropped. Names counted by hand.
+  // The first 50 signs of the id are in the name; a hyphen at the cut is dropped. Names counted by hand.
   const keyOfLength = (count: number) => 'k'.repeat(count);
 
   interface Waiting {
@@ -616,13 +616,13 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
 
         expect(one.fileOf(id)).toBe(file);
 
-        // the file is not read: the entry waits
+        // The file is not read: the entry waits
         once(one, 'readBytes', file);
         ok(await one.rename(SCHEMA_Z.id, 'Newer'));
         expect(one.fileOf(id)).toBe(file);
         expect(await world.fileOf(id)).toBeUndefined();
 
-        // project.json is erased, the schema is deleted
+        // `project.json` is erased, the schema is deleted
         const lone = new Window(one.storage, one.project);
         const projectJson = await world.get('project.json');
 
@@ -633,7 +633,7 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
         await world.put(file, there);
         await world.put(doc, thereDoc);
 
-        // the file is read: only an own one brings the entry back
+        // The file is read: only an own one brings the entry back
         ok(await one.rename(SCHEMA_Z.id, 'Newest'));
         expect(await world.fileOf(id)).toBe(isKept ? undefined : file);
 
@@ -699,7 +699,7 @@ describe('AC-10 a former name with nothing before the id, or with hyphens in fro
 
 describe('every name made from the id is known for one', () => {
   const keyOfLength = (count: number) => 'k'.repeat(count);
-  // what the id leaves in the name, typed in by hand
+  // What the id leaves in the name, typed in by hand
   const IDS: [string, string][] = [
     ['sch_x', 'sch-x'],
     ['sch_4y7vj81i', 'sch-4y7vj81i'],

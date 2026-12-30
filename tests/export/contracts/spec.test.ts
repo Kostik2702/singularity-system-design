@@ -207,7 +207,7 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
     const second = withContracts(schema, docOf(schema, { e2: [other], e1: [tokenContract] }));
 
     expect(second).toBe(first);
-    // the subsections follow the order of the edges of the schema
+    // The subsections follow the order of the edges of the schema
     expect(first.indexOf('### Web App → Auth Service')).toBeLessThan(
       first.indexOf('### Auth Service → Web App'),
     );
@@ -245,7 +245,7 @@ function message(id: string) {
     direction: 'forward',
     payload: [
       {
-        id: 'f_order' /* copies of one message share part ids (attach/join copy them) */,
+        id: 'f_order' /* Copies of one message share part ids (attach/join copy them) */,
         name: 'orderId',
         type: 'string',
         required: true,
@@ -318,7 +318,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
     expect(queue).toContain('#### <a id="msg-q-m1"></a>OrderCreated @ orders\n');
     expect(queue).toContain('**Публикуют:** Order Service, Inventory\n');
     expect(queue).toContain('**Читают:** Billing, Analytics\n');
-    // the content once: the payload table appears in the whole text exactly once
+    // The content once: the payload table appears in the whole text exactly once
     expect(markdown.match(/\| orderId \| string \| да \|/g)).toHaveLength(1);
   });
 
@@ -342,7 +342,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
   });
 });
 
-// the anchor of a queue message is msg-<queue id>-<contract id of the first copy of the group in the order of the
+// The anchor of a queue message is msg-<queue id>-<contract id of the first copy of the group in the order of the
 // edges of the schema>: stable, unique in the document, and the link and the title agree
 
 function anchorsOf(markdown: string) {
@@ -378,7 +378,7 @@ function schemaWithQueues(edges: ReturnType<typeof edge>[], queues = ['q']) {
   });
 }
 
-/** the line of the queue section under which the anchor of the group `name` stands */
+/** The line of the queue section under which the anchor of the group `name` stands */
 function anchorOfGroup(markdown: string, title: string): string | undefined {
   return new RegExp(`<a id="([^"]+)"></a>${title}\n`).exec(markdown)?.[1];
 }
@@ -435,7 +435,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
 
     expect(anchorOfGroup(alone, 'Alpha @ orders')).toBe('msg-q-mA');
     expect(anchorOfGroup(alone, 'Beta @ orders')).toBe('msg-q-mB');
-    // another group appears BEFORE Alpha in the order of the edges: Alpha keeps its anchor
+    // Another group appears BEFORE Alpha in the order of the edges: Alpha keeps its anchor
     const added = run([edge('p0', 'async', { from: 'b', to: 'q' }), ...base], {
       p0: [asyncMessage('mNew', 'Gamma')],
       p1: [asyncMessage('mA', 'Alpha')],
@@ -453,7 +453,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
 
     expect(anchorOfGroup(merged, 'Alpha @ orders')).toBe('msg-q-mA');
     expect(anchorsOf(merged).sort()).toEqual(['msg-q-mA', 'msg-q-mNew']);
-    // the merged group splits again (control for the merge above: the anchors are back)
+    // The merged group splits again (control for the merge above: the anchors are back)
     expect(anchorOfGroup(added, 'Beta @ orders')).toBe('msg-q-mB');
   });
 
@@ -463,7 +463,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
       edge('p2', 'async', { from: 'b', to: 'q' }),
     ];
     const schema = schemaWithQueues(edges);
-    // the same name on both edges; the records of C are written p2-first, the schema order wins
+    // The same name on both edges; the records of C are written p2-first, the schema order wins
     const markdown = withContracts(
       schema,
       docOf(schema, { p2: [asyncMessage('second', 'Same')], p1: [asyncMessage('first', 'Same')] }),
@@ -478,7 +478,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
     expect(anchorOfGroup(markdown, 'One @ orders')).toBe('msg-a-b-c');
     expect(anchorOfGroup(markdown, 'Three @ orders')).toBe('msg-a-b-c-2');
     expect(anchorOfGroup(markdown, 'Two @ orders')).toBe('msg-a-dup');
-    // the queue «a-b»: «dup» clashes with nothing of the queue «a» (another prefix); Four and Five clash with each
+    // The queue «a-b»: «dup» clashes with nothing of the queue «a» (another prefix); Four and Five clash with each
     // other: the group that stands FIRST in the document has the plain anchor, the next one -2
     const four = anchorOfGroup(markdown, 'Four @ orders')!;
     const five = anchorOfGroup(markdown, 'Five @ orders')!;
@@ -493,9 +493,9 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
 
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toHaveLength(5);
-    // each link points at an anchor of the document and the five links are the five different anchors
+    // Each link points at an anchor of the document and the five links are the five different anchors
     expect(new Set(linksOf(markdown))).toEqual(new Set(ids));
-    // the link of an edge leads to the group of ITS record
+    // The link of an edge leads to the group of ITS record
     const sect = (edgeTitle: string) =>
       markdown.slice(
         markdown.indexOf(`### ${edgeTitle}`),
@@ -528,7 +528,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
       expect(links.length).toBe(2);
 
       for (const title of titles) {
-        // the title is the label plus the mark: an empty name is marked as not filled
+        // The title is the label plus the mark: an empty name is marked as not filled
         expect(title[2]).toBe('Сообщение без имени (не заполнен)');
       }
 
@@ -565,7 +565,7 @@ describe('XC3 S-17.2: no contracts -> the 0.1.0 text byte for byte', () => {
     });
 
     expect(withContracts(schema, orphan)).toBe(expected());
-    // control: the same record on an edge of the schema does make a section
+    // Control: the same record on an edge of the schema does make a section
     const real = docOf(schema, {
       [schema.edges[1]!.id]: [
         { id: 'c', form: 'http', method: 'GET', path: '/x', title: 'Сирота' },

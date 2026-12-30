@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
 
-  // the wait ends once and never comes back, whatever the scenario was written for
+  // The wait ends once and never comes back, whatever the scenario was written for
   if (world !== null) {
     expectOneWait(world.states);
   }
@@ -238,7 +238,7 @@ describe('S-6 the action of the user failed, X opens after it', () => {
 
     expect(app.openings).toEqual([CONTRACTS_PATH_X.id]);
     expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, isLoading: false, notice });
-    // the reason of the refusal goes with it
+    // The reason of the refusal goes with it
     expect(app.session.getSnapshot().notice).toMatchObject({ error: { code: 'io' } });
     expect(app.disk.readsOf('/x.json')).toBe(1);
   });
@@ -553,7 +553,7 @@ describe('S-16 the user does nothing', () => {
     expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, isLoading: false, notice });
     expect(app.openings).toEqual([CONTRACTS_PATH_X.id]);
     expect(app.unsaved()).toBe(false);
-    // the late read costs one read of the file of X and nothing else
+    // The late read costs one read of the file of X and nothing else
     expect(app.disk.log).toEqual([{ op: 'readText', path: `${DIR}/${CONTRACTS_PATH_X.file}` }]);
     expect(app.states.filter((seen) => seen.open === null && !seen.isLoading)).toEqual([]);
   });
@@ -566,7 +566,7 @@ it('S-17 Y failed, and X that opened then has lost edges at a note (G-15)', asyn
   await app.choose(CONTRACTS_PATH_Y.id);
   expect(app.now()).toEqual({ open: null, isLoading: true, notice: 'load Y' });
   await app.xEnds();
-  // both are told: the bar of the opening does not replace the refusal
+  // Both are told: the bar of the opening does not replace the refusal
   expect(app.now()).toEqual({
     open: CONTRACTS_PATH_X.id,
     isLoading: false,

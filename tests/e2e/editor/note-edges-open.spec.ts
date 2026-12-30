@@ -122,7 +122,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
   }) => {
     const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
 
-    // the sheet never draws a link at a note, so the model is asked too: the properties panel of Alpha lists
+    // The sheet never draws a link at a note, so the model is asked too: the properties panel of Alpha lists
     // its links from the model, and only Alpha → Beta is left
     await expect(edges(page)).toHaveCount(1);
     await expect(edges(page)).toHaveAttribute('data-edge-id', 'e_keep');
@@ -137,7 +137,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expectUntouched(page, written);
     await expect(byTestId(page, 'btn-undo')).toBeDisabled();
 
-    // a second opening of the untouched file: the same message, and still no write
+    // A second opening of the untouched file: the same message, and still no write
     await reopen(page);
     await expect(edges(page)).toHaveCount(1);
     await expect(noteBar(page)).toContainText('removed 4 edges');
@@ -149,7 +149,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
   }) => {
     const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
 
-    // the first edit: the ordinary save writes the file without the edges and their layout entries
+    // The first edit: the ordinary save writes the file without the edges and their layout entries
     await selectNode(page, nodeByName(page, 'Alpha'));
     await setName(page, 'Alpha Two');
     await expect(nodeByName(page, 'Alpha Two')).toHaveCount(1);
@@ -160,7 +160,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     expect(onDisk.edges.map((edge) => edge.id)).toEqual(['e_keep']);
     expect(Object.keys(onDisk.layout.edges)).toEqual(['e_keep']);
 
-    // and the next opening has nothing to tell
+    // And the next opening has nothing to tell
     await reopen(page);
     await expect(edges(page)).toHaveCount(1);
     await expect(noteBar(page)).toHaveCount(0);
@@ -189,7 +189,7 @@ test.describe('SSD-266: the message in Russian', () => {
   test.use({ locale: 'ru-RU' });
 
   test('O3: four edges at a note — «убраны 4 связи»', async ({ page }) => {
-    // the language follows the browser locale; the sheet is prepared by the same steps as in English
+    // The language follows the browser locale; the sheet is prepared by the same steps as in English
     const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
 
     await expect(edges(page)).toHaveCount(1);

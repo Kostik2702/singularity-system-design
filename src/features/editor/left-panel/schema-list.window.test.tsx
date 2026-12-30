@@ -17,7 +17,7 @@ const SCHEMAS = [
 
 beforeAll(async () => {
   await initI18n('en');
-  // the pointer is watched from the first session on
+  // The pointer is watched from the first session on
   const storage = new MemoryStorage();
   const created = await createProject(storage, { root: '/p', name: 'Chat' });
 
@@ -26,7 +26,7 @@ beforeAll(async () => {
   }
 
   createProjectSession({ storage, initial: created.value, isAutosaveOn: () => true, onLeave() {} });
-  // what Radix Select asks of an element and jsdom has not
+  // What Radix Select asks of an element and jsdom has not
   Element.prototype.scrollIntoView ??= () => {};
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.releasePointerCapture ??= () => {};
@@ -109,7 +109,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
     // Radix may select the whole text of the element it gives the focus back to
     await act(() => selectInNextTick(field()));
 
-    // the caret comes back a few ticks later: wait for it, not for a span of time
+    // The caret comes back a few ticks later: wait for it, not for a span of time
     await waitFor(() => {
       expect(document.activeElement).toBe(field());
       expect([field().value, field().selectionStart, field().selectionEnd]).toEqual(['New', 1, 1]);
@@ -119,7 +119,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
     expect(world.onCreate.mock.calls.length + world.onRename.mock.calls.length).toBe(1);
   });
 
-  // the button is still down when the window comes, unlike in the tests above
+  // The button is still down when the window comes, unlike in the tests above
   it.each([
     ['of a new schema', newField],
     ['of a renaming', renameField],
@@ -144,7 +144,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
     const world = show();
     const button = screen.getByRole('button', { name });
 
-    // no tick between the release and the window: the press still counts as under way
+    // No tick between the release and the window: the press still counts as under way
     fireEvent.pointerDown(button);
     fireEvent.mouseDown(button);
     fireEvent.mouseUp(button);

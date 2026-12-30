@@ -96,7 +96,7 @@ test.describe('Редактор: операции на листе', () => {
     await openEmptySheet(page);
     const canvas = (await canvasOf(page).boundingBox())!;
 
-    // the place of the first node of an empty sheet is not what is checked here, it only takes the sheet
+    // The place of the first node of an empty sheet is not what is checked here, it only takes the sheet
     await dropNode(page, 'cache', { x: 40, y: 40 });
     const centres: { x: number; y: number }[] = [];
 
@@ -113,7 +113,7 @@ test.describe('Редактор: операции на листе', () => {
       centres.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
     }
 
-    // control: the places really differ
+    // Control: the places really differ
     expect(
       new Set(centres.map((centre) => `${Math.round(centre.x)}:${Math.round(centre.y)}`)).size,
     ).toBe(3);
@@ -162,7 +162,7 @@ test.describe('Редактор: операции на листе', () => {
     await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
     await expect(edges(page)).toHaveCount(1);
     await expect(byTestId(page, 'edge-count')).toContainText('1');
-    // and it is exactly one link, not two
+    // And it is exactly one link, not two
     await page.waitForTimeout(150);
     expect((await counts(page)).edges).toBe(1);
   });
@@ -175,7 +175,7 @@ test.describe('Редактор: операции на листе', () => {
 
     await selectNode(page, node);
     await setName(page, 'Billing API');
-    // without losing focus and without Enter
+    // Without losing focus and without Enter
     await expect(byTestId(page, 'inspector-name')).toBeFocused();
     await expect(nodeByName(page, 'Billing API')).toHaveCount(1);
     await expect(nodeByName(page, 'Billing API')).toContainText('Billing API');
@@ -190,7 +190,7 @@ test.describe('Редактор: операции на листе', () => {
     await nodes(page).first().click();
     await expect(byTestId(page, 'inspector-description')).toHaveValue('Хранит счета и платежи');
     await expect(byTestId(page, 'inspector-name')).toHaveValue('Billing API');
-    // control: another node has another description
+    // Control: another node has another description
     const other = await dropNode(page, 'cache', { x: 300, y: 450 });
 
     await selectNode(page, other);
@@ -238,7 +238,7 @@ test.describe('Редактор: операции на листе', () => {
       looks.set(type, look);
     }
 
-    // a dashed line is an asynchronous message, a solid one is a request and its answer
+    // A dashed line is an asynchronous message, a solid one is a request and its answer
     expect(looks.get('async')!.dash).not.toBe('none');
     expect(looks.get('http')!.dash).toBe('none');
 
@@ -246,7 +246,7 @@ test.describe('Редактор: операции на листе', () => {
       expect(looks.get(solid)!.dash, `${solid} сплошная`).toBe('none');
     }
 
-    // every type has an arrow at the end; at the start (two-way) at least one type has one, but not all
+    // Every type has an arrow at the end; at the start (two-way) at least one type has one, but not all
     for (const type of types) {
       expect(looks.get(type)!.hasEnd, `${type} marker-end`).toBe(true);
     }
@@ -267,7 +267,7 @@ test.describe('Редактор: операции на листе', () => {
 
     await selectNode(page, second);
     await byTestId(page, 'inspector-delete').click();
-    await expectSheetCounts(page, { nodes: 3, edges: 1 }); // only D-A is left
+    await expectSheetCounts(page, { nodes: 3, edges: 1 }); // Only D-A is left
     await expectCounters(page, { nodes: '3', edges: '1' });
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
     await selectNode(page, first);
@@ -276,7 +276,7 @@ test.describe('Редактор: операции на листе', () => {
 
     await undoButton(page).click();
     await expectSheetCounts(page, { nodes: 4, edges: 3 });
-    expect(await takeSnapshot(page)).toEqual(before); // the same ids, types, places and lines
+    expect(await takeSnapshot(page)).toEqual(before); // The same ids, types, places and lines
     await nodeByName(page, 'Beta').click();
     await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(2);
   });

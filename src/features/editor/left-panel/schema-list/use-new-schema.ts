@@ -60,7 +60,7 @@ function pressPlus(context: NewSchemaContext, clickCount: number) {
   context.stopRenaming();
 
   if (context.sentOver !== null) {
-    // the second click of a double one is not a second "+"
+    // The second click of a double one is not a second "+"
     if (clickCount <= 1) {
       context.nextAsk.askNext(true);
     }
@@ -89,13 +89,13 @@ async function submitNewSchema(context: NewSchemaContext, name: string) {
 }
 
 function settleField(context: NewSchemaContext, ok: boolean) {
-  // not under a window: the field would lose the focus to it and write its suggested name
+  // Not under a window: the field would lose the focus to it and write its suggested name
   const shouldOpenNext = context.nextAsk.isNextWanted.current && !isOverlayOpen();
 
   context.nextAsk.askNext(false);
 
   if (shouldOpenNext) {
-    // after a failure the field that is still there stays; a closed one gives way to a new one
+    // After a failure the field that is still there stays; a closed one gives way to a new one
     context.setCreating(true);
 
     if (ok) {

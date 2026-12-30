@@ -23,7 +23,7 @@ import { docOf, http } from '@tests/editor/session-contracts/support';
 import type { StampBackend } from './support';
 
 const BACKUP = /\.bak\.json$/i;
-// a stamp no clock of this file makes (the writes run at 2020-01-02 12:0x local time)
+// A stamp no clock of this file makes (the writes run at 2020-01-02 12:0x local time)
 const OLD = '20190101T000000Z';
 
 function at(min: number) {
@@ -67,7 +67,7 @@ async function createWorld(kind: StampBackend) {
     contractsFileOf(file).split('/').pop()!.slice(0, -'.json'.length);
   const alphaStem = stemOf(alphaFile);
   const betaStem = stemOf(betaFile);
-  // an unseen C (no base): any write of it sets it aside first
+  // An unseen C (no base): any write of it sets it aside first
   const unseenContracts = serializeContracts(docOf(alpha.schema.id, { e1: [http('z')] }));
 
   await storage.inner.writeText(contractsPath, unseenContracts);

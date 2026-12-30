@@ -6,7 +6,7 @@ import { abcSchema } from '@/model/fixtures';
 import { parseSchemaFile } from '@/model/schema/parse';
 import { ModelError, addEdge, updateNode } from './index';
 
-/** a, b, c of `abcSchema` and a note `nt`; `l1` is a loop on b, e2 has a bend point. */
+/** A, b, c of `abcSchema` and a note `nt`; `l1` is a loop on b, e2 has a bend point. */
 function withNote(): SchemaFile {
   const schema = abcSchema();
 
@@ -32,7 +32,7 @@ function expectRejected(code: ModelOpErrorCode, op: (draft: SchemaFile) => void)
   expect(caught).toBeInstanceOf(ModelError);
   expect((caught as ModelError).code).toBe(code);
   expect(source).toEqual(before);
-  // on a plain object nothing is written before the throw
+  // On a plain object nothing is written before the throw
   const plain = structuredClone(before);
 
   expect(() => op(plain)).toThrow(ModelError);
@@ -92,7 +92,7 @@ describe('updateNode: the type becomes a note', () => {
     expect(next.nodes.find((schemaNode) => schemaNode.id === 'b')?.type).toBe('note');
     expect(next.edges.map((edge) => edge.id)).toEqual(['e3']);
     expect(Object.keys(next.layout.edges)).toEqual(['e3']);
-    // the node itself and the others stay
+    // The node itself and the others stay
     expect(next.nodes.map((schemaNode) => schemaNode.id)).toEqual(['a', 'b', 'c', 'nt']);
     expect(next.layout.nodes['b']).toEqual({ x: 3, y: 4 });
   });

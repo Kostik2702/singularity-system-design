@@ -28,7 +28,7 @@ const PAIRS: readonly (readonly [theme: ThemeChoice, palette: ThemeChoice])[] = 
 ];
 
 type EdgeId = 'solid' | 'dashed' | 'both' | 'loop' | 'bent';
-/** arrowheads of a link: a two-way one has two */
+/** Arrowheads of a link: a two-way one has two */
 const TIPS: Record<EdgeId, number> = { solid: 1, dashed: 1, both: 2, loop: 1, bent: 1 };
 const EDGE_IDS = Object.keys(TIPS) as EdgeId[];
 
@@ -48,7 +48,7 @@ const EDGES: [id: EdgeId, type: string, from: string, to: string][] = [
 ];
 
 function sheetText({ isFar }: { isFar: boolean }): string {
-  // the bend is kept away from the label, which would cover it
+  // The bend is kept away from the label, which would cover it
   // a node beyond the sheet limit brings the yellow bar over the sheet and a picture longer than 8192 px
   const nodes = isFar ? [...NODES, ['far', 'service', 8400, 0] as const] : NODES;
 
@@ -90,7 +90,7 @@ async function openSheet(
   ]);
   await openSeeded(page, 'Forced', 'Sheet');
   await expect(byTestId(page, 'canvas-edge')).toHaveCount(EDGES.length);
-  // the application theme is chosen explicitly, otherwise it would follow the palette of the mode
+  // The application theme is chosen explicitly, otherwise it would follow the palette of the mode
   await openSettings(page);
   await chooseTheme(page, 'en', theme);
   await closeSettings(page);
@@ -149,7 +149,7 @@ async function sample(page: Page, box: Locator, points: readonly Point[]): Promi
   const at = await box.evaluate(
     (node, { names, SIDE }) => {
       const bounds = node.getBoundingClientRect();
-      // a whole position keeps the edge of a sample sharp
+      // A whole position keeps the edge of a sample sharp
       const x = Math.round(bounds.left + bounds.width * 0.7);
       const y = Math.round(bounds.bottom - 14);
       const row = document.createElement('div');
@@ -201,7 +201,7 @@ async function sample(page: Page, box: Locator, points: readonly Point[]): Promi
   );
   const swatches = rgb.slice(0, SYSTEM.length);
 
-  // control: the sample colours differ from each other, otherwise a match means nothing
+  // Control: the sample colours differ from each other, otherwise a match means nothing
   expect(new Set(swatches.map(String)).size).toBe(SYSTEM.length);
   const [ground, , , light] = swatches as [number[], number[], number[], number[]];
   const toLight = light.map((channel, index) => channel - ground[index]!);
@@ -300,7 +300,7 @@ function paintOf(line: Locator) {
     const colors = [getComputedStyle(path).stroke];
 
     for (const name of ['marker-end', 'marker-start']) {
-      // the id itself has brackets: `url('#1__color=var(--color-edge)&type=arrowclosed')`
+      // The id itself has brackets: `url('#1__color=var(--color-edge)&type=arrowclosed')`
       const id = /#(.*?)['"]?\)$/.exec(path.getAttribute(name) ?? '')?.[1];
 
       if (id === undefined) {
@@ -321,7 +321,7 @@ async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
   const sheet = canvasOf(page);
   const want = (id: EdgeId): System => (id === selected ? 'Highlight' : 'CanvasText');
 
-  // the selected one goes first, so that a failure speaks about it and not about a neighbour
+  // The selected one goes first, so that a failure speaks about it and not about a neighbour
   for (const id of [...EDGE_IDS].sort(
     (left, right) => Number(right === selected) - Number(left === selected),
   )) {
@@ -347,7 +347,7 @@ async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
     got[id] = { line: most(drawn, 'Canvas') };
     wanted[id] = { line: want(id) };
 
-    // the selected bent link has a bend ghost lying over its arrowhead: that colour is checked as computed only
+    // The selected bent link has a bend ghost lying over its arrowhead: that colour is checked as computed only
     if (id === 'bent' && id === selected) {
       return;
     }
@@ -368,7 +368,7 @@ async function selectEdge(page: Page, id: EdgeId): Promise<void> {
     'data-edge-id',
     id,
   );
-  // the mouse leaves the line: the bend ghost under it is filled
+  // The mouse leaves the line: the bend ghost under it is filled
   const canvasBox = (await canvasOf(page).boundingBox())!;
 
   await page.mouse.move(canvasBox.x + 8, canvasBox.y + 8);
@@ -391,9 +391,9 @@ for (const [theme, palette] of PAIRS) {
       )
       .toEqual({ sheet: await sys(sheet, 'Canvas'), dot: await sys(sheet, 'GrayText') });
 
-    // an empty place between four nodes: a 48 px square holds four grid dots
+    // An empty place between four nodes: a 48 px square holds four grid dots
     const empty = patch(await toScreen(page, { x: 288, y: 150 }), 48);
-    // the panel left of the sheet
+    // The panel left of the sheet
     const box = (await sheet.boundingBox())!;
     const panel = patch({ x: box.x - 12, y: box.y + box.height / 2 }, 8);
     const seen = await sample(page, sheet, [...empty, ...panel]);
@@ -411,7 +411,7 @@ test('S-2 фон листа один при любом масштабе', async 
   await force(page, 'dark', 'light');
   const sheet = canvasOf(page);
   const box = (await sheet.boundingBox())!;
-  // zoom turns around the mouse, so no node comes to this place
+  // Zoom turns around the mouse, so no node comes to this place
   const point = { x: box.x + 40, y: box.y + box.height - 60 };
   const dots = page.locator('.react-flow__background');
   const zoom = async () => parseInt((await byTestId(page, 'zoom-level').textContent())!, 10);
@@ -482,7 +482,7 @@ async function expectKnob(
       opacity: isFaded ? '0.7' : '1',
     });
 
-  // a translucent ghost is blended with the background, there is no sample for it
+  // A translucent ghost is blended with the background, there is no sample for it
   if (isFaded) {
     return;
   }
@@ -700,7 +700,7 @@ function same(left: number[], right: number[]) {
 }
 
 test.describe('S-5 картинка листа не зависит от режима', () => {
-  // the export window is driven by a helper that knows the Russian labels
+  // The export window is driven by a helper that knows the Russian labels
   test.use({ locale: 'ru-RU', deviceScaleFactor: 1 });
 
   const open = async (page: Page, theme: ThemeChoice, { isFar = false } = {}) => {
@@ -858,7 +858,7 @@ async function expectFrameVisible(
   const seen = await sample(page, sheet, points);
 
   Object.keys(sides).forEach((side, index) => {
-    // every place of a side has the line across it; under links and grid dots the colour is mixed
+    // Every place of a side has the line across it; under links and grid dots the colour is mixed
     const hits = ALONG.filter((_, i) => {
       const at = (index * ALONG.length + i) * ACROSS.length;
 

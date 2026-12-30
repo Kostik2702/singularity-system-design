@@ -183,7 +183,7 @@ async function expectPaint(
   ]);
   const frames = ['сверху', 'справа', 'снизу', 'слева'].map((side, i) => {
     const line = dots.slice(i * across.length, (i + 1) * across.length);
-    // two equal pixels in a row are a solid colour; a single smoothed pixel does not count
+    // Two equal pixels in a row are a solid colour; a single smoothed pixel does not count
     const solid = line.find((dot, index) => dot !== page0 && dot === line[index + 1]);
 
     expect(solid, `рамка видна на фоне окна: ${side}`).toBeDefined();
@@ -268,7 +268,7 @@ for (const theme of THEMES) {
 
           await tabTo(page, autosaveSwitch, { from: captionOf(page, label), limit: 3 });
           expect(await outlineOf(autosaveSwitch)).toBe('solid 2px');
-          // a 1 px gap stays between the frame and the focus outline: point -0.75 in expectPaint is the window behind
+          // A 1 px gap stays between the frame and the focus outline: point -0.75 in expectPaint is the window behind
           await expectPaint(page, autosaveSwitch, { size, isChecked, want });
           const [gap, ring, out] = await pixels(page, autosaveSwitch, [
             [size.width / 2, -0.75],

@@ -194,7 +194,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
     { firstIdOfE1: 'x', secondIdOfE1: 'x', firstIdOfE2: 'x', secondIdOfE2: 'x', to: 'e2' },
   ] as const) {
     it(`S-2 e1 [${firstIdOfE1}, ${secondIdOfE1}], e2 [${firstIdOfE2}, ${secondIdOfE2}]: переход на ${to}`, async () => {
-      // the copies differ in content, to tell a record of one connection from a record of the other
+      // The copies differ in content, to tell a record of one connection from a record of the other
       const reader = (id: string, name: string) => message(id, name, { mark: `${name}-e2` });
       const { user } = show({
         e1: [createFirstMessage(firstIdOfE1), createSecondMessage(secondIdOfE1)],
@@ -228,7 +228,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
     await press(user, GO.e1);
     expect(trail()).toContain('Orders → Q');
     expect(marksIn(detail())).toEqual(['<id1>']);
-    // a form the view does not know has no role and stands among the others, after the messages
+    // A form the view does not know has no role and stands among the others, after the messages
     expect(screen.getByText(position)).toBeTruthy();
   });
 });
@@ -314,7 +314,7 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
 
     await openRow(user, place - 1);
     await press(user, 'Edit');
-    await screen.findByRole('button', { name: 'Done' }); // control: the form is open
+    await screen.findByRole('button', { name: 'Done' }); // Control: the form is open
     expect(screen.queryAllByText('Message repeats')).toHaveLength(count);
   });
 
@@ -468,7 +468,7 @@ describe('S-10: без повторов модель прежняя', () => {
         .update(text(models(lists)))
         .digest('hex'),
     ).toBe(GOLD[key].sum);
-    // the same data behind a Proxy, past the store, which would make its own copy
+    // The same data behind a Proxy, past the store, which would make its own copy
     const counter = { reads: 0 };
     const watch = (raw: unknown) => watched(raw, counter);
     const doc = {
@@ -554,7 +554,7 @@ describe('рядом: правка соседних строк, пока пов�
       store.getState().undo();
     });
 
-    // a repeated record is keyed by its place: once it moves, the open row is gone and no other record is shown
+    // A repeated record is keyed by its place: once it moves, the open row is gone and no other record is shown
     expect(screen.queryByTestId('contract-detail')).toBeNull();
     const rows = await rowsNow();
 
@@ -596,7 +596,7 @@ const QUEUE_NODES = [
   createNode('s3', 'service', 'Stock'),
   createNode('q2', 'queue', 'Q2'),
 ];
-/** e1, e3 and e5 end at the queue q, e2 and e4 start there; e6 has queues at both ends */
+/** `e1`, `e3` and `e5` end at the queue `q`, `e2` and `e4` start there; `e6` has queues at both ends */
 const QUEUE_EDGES = [
   ...EDGES,
   createEdge({ id: 'e3', type: 'async', from: 's3', to: 'q' }),
@@ -669,7 +669,7 @@ function randomLists(pick: Pick): RawEdgeLists {
       const list: unknown[] = [];
 
       for (let i = pick(SIZES); i > 0; i--) {
-        // the very same record twice: one object in two places
+        // The very same record twice: one object in two places
         list.push(list.length > 0 && pick([0, 0, 0, 0, 0, 1]) === 1 ? pick(list) : record());
       }
 
@@ -824,7 +824,7 @@ function wantChain(lists: RawEdgeLists, [first, second]: readonly [string, strin
     }
   }
 
-  // names and channels are ASCII here, so string order is code point order; on a tie the first connection leads
+  // Names and channels are ASCII here, so string order is code point order; on a tie the first connection leads
   const cmp = (left: string, right: string) => {
     if (left < right) {
       return -1;
@@ -866,7 +866,7 @@ function randomProject(pick: ReturnType<typeof randomOf>) {
     edges: randomLists(pick),
   } as unknown as ContractsFile;
   const store = fakeStore(() => doc, QUEUE_EDGES, QUEUE_NODES);
-  // one snapshot per selection, as the screen has, so the caches between edits are checked too
+  // One snapshot per selection, as the screen has, so the caches between edits are checked too
   const snaps = new Map<string, () => ContractsSlice>();
   const snapshot = (selection: ContractSelection) => {
     const key = JSON.stringify(selection);
@@ -921,7 +921,7 @@ function randomProject(pick: ReturnType<typeof randomOf>) {
   return { listsNow, snapshot, edit, revert };
 }
 
-/** button 0 leads to e1, button 1 to e2 */
+/** Button 0 leads to e1, button 1 to e2 */
 function buttonsOf(want: Pair[]) {
   return want.flatMap((pair, i) =>
     ([0, 1] as const).map((button) => {
@@ -955,7 +955,7 @@ describe('случайная сверка с требованиями', () => {
       const raw = objectOf(lists[row.edgeId]![row.index]);
       const title = String(raw['title'] ?? '').trim();
 
-      // a damaged record that is not a duplicate is shown by its form instead
+      // A damaged record that is not a duplicate is shown by its form instead
       if (row.hasDuplicateId || row.read.isKnown) {
         expect(row.steps[0]!.label).toBe(labelOf(want[i]!));
         expect(row.description.title).toBe(title === '' ? labelOf(want[i]!) : title);
@@ -1048,7 +1048,7 @@ describe('случайная сверка с требованиями', () => {
       compare(listsNow(), snapshot);
     }
 
-    // control: the comparison met what it was written for
+    // Control: the comparison met what it was written for
     for (const count of Object.values(met)) {
       expect(count).toBeGreaterThan(20);
     }

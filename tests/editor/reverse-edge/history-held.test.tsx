@@ -33,7 +33,7 @@ import {
   expectWaitOver,
 } from '@/features/editor/screen/test-support';
 
-// far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
+// Far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
 const WAIT_LIMIT_MS = 15_000;
 
 configure({ asyncUtilTimeout: WAIT_LIMIT_MS });
@@ -114,7 +114,7 @@ vi.mock('@/features/editor/screen/lazy-session-contracts', async (importOriginal
   };
 });
 
-// the real gate of the session; the test only gets its switch, so a wait starts with no press and no store change
+// The real gate of the session; the test only gets its switch, so a wait starts with no press and no store change
 vi.mock('@/features/editor/screen/use-session-commands', async (importOriginal) => {
   const original =
     await importOriginal<typeof import('@/features/editor/screen/use-session-commands')>();
@@ -388,7 +388,7 @@ function startRecording(element: HTMLButtonElement) {
     stop() {
       take(observer.takeRecords());
       observer.disconnect();
-      expect(element.isConnected).toBe(true); // the same button all along, or the record means nothing
+      expect(element.isConnected).toBe(true); // The same button all along, or the record means nothing
     },
   };
 }
@@ -420,7 +420,7 @@ describe('S-2: a press of a held button does nothing', () => {
     ];
     const held = await reverseParked(world);
 
-    // the autosave of the steps (1 s after the last one) lands before the bytes are taken, not during the press
+    // The autosave of the steps (1 s after the last one) lands before the bytes are taken, not during the press
     await waitFor(async () =>
       expect(await world.storage.inner.readText(world.schemaPath)).toContain('"name": "Y"'),
     );
@@ -434,7 +434,7 @@ describe('S-2: a press of a held button does nothing', () => {
     expect(await bytes()).toEqual(before);
     expect(screen.getByTestId('frame-status').textContent).toBe('');
     expect(screen.queryAllByRole('alert')).toEqual([]);
-    // control: the same press after the wait (the read fails, so both steps are still there) makes the step
+    // Control: the same press after the wait (the read fails, so both steps are still there) makes the step
     await act(async () => held.fail());
     await waitFor(() => expect(states()).toEqual(['on', 'on']));
     await press();
@@ -461,7 +461,7 @@ describe('S-3, S-4, S-9: the contracts view', () => {
     expect(states()).toEqual(['on', 'off']);
     fireEvent.click(undo());
     expect(state().contracts).not.toBe(doc);
-    // the same for a redo step
+    // The same for a redo step
     expect(states()).toEqual(['off', 'on']);
     act(() => probe.hold!(true));
     expect(states()).toEqual(['off', 'held']);
@@ -517,7 +517,7 @@ describe('S-5, S-7: the start of the wait', () => {
     expect(states()).toEqual(['held', 'off']);
     setName('ZZ');
     log.stop();
-    expect(log.changed).toEqual([]); // not one change of the attributes, so it was not on in between either
+    expect(log.changed).toEqual([]); // Not one change of the attributes, so it was not on in between either
     await act(async () => held.release());
     await waitFor(() => expect(states()).toEqual(['on', 'off']));
   });
@@ -592,12 +592,12 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
         expect(text).toMatch(message);
       }
 
-      // the button is not only drawn as available
+      // The button is not only drawn as available
       fireEvent.click(undo());
       expect([nameOfSchemaA(), fromOfE1()]).toEqual(outcome === 'done' ? ['Y', 'a'] : ['A', 'a']);
       const due = outcome === 'exception' ? ['boom'] : [];
 
-      // the exception that is due is an event; that there is nothing else is looked at after the pause
+      // The exception that is due is an event; that there is nothing else is looked at after the pause
       await waitFor(() => expect(thrown).toHaveLength(due.length));
       await settle();
       expect(thrown.map((error) => (error as Error).message)).toEqual(due);
@@ -608,7 +608,7 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
 });
 
 describe('S-10: another schema does not inherit the wait', () => {
-  // the next schema must not open while the reversal of the open one still waits
+  // The next schema must not open while the reversal of the open one still waits
   it('Beta opens after the read of Alpha, and its buttons are free from the start', async () => {
     const world = await open();
 
@@ -650,7 +650,7 @@ describe('S-11: nothing to wait for', () => {
     await waitFor(() => expect(state().contracts.kind).toBe(phase));
 
     if (phase === 'ready') {
-      // a step of the contracts keeps the document in memory after the return
+      // A step of the contracts keeps the document in memory after the return
       removeC1();
       await back();
     } else {

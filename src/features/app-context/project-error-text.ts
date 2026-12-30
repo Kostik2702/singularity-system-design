@@ -94,20 +94,20 @@ export function projectErrorText(
     return listText(t, error);
   }
 
-  // whatever the storage said of the file: there is nothing to check, the schema was removed
+  // Whatever the storage said of the file: there is nothing to check, the schema was removed
   if (error.isRemoved) {
     return t('errors.schemaRemoved');
   }
 
   const textOfCode = CODE_TEXT[error.code];
 
-  // not only `null`: a code the type does not know gets the generic words too
+  // Not only `null`: a code the type does not know gets the generic words too
   return textOfCode ? textOfCode(t, error) : failedPathText(t, phase, path);
 }
 
 /** The short word of the project list. */
 function listText(t: TFunction, { code }: ProjectError): string {
-  // io / not_found: the file may be intact, so it is never called damaged.
+  // `io` / `not_found`: the file may be intact, so it is never called damaged.
   if (code === PROJECT_ERROR.corrupt) {
     return t('projects.corrupted');
   }
@@ -118,7 +118,7 @@ function listText(t: TFunction, { code }: ProjectError): string {
 }
 
 function corruptText(t: TFunction, error: ProjectError): string {
-  // a file that holds something else is not one to delete, whatever else is wrong with it
+  // A file that holds something else is not one to delete, whatever else is wrong with it
   const { holds, path } = error;
 
   if (holds === undefined) {
@@ -135,7 +135,7 @@ function corruptText(t: TFunction, error: ProjectError): string {
 }
 
 function manifestText(t: TFunction, { isSchemaWritten, reason, path }: ProjectError): string {
-  // the file is named by the key, so a text that says "the file was not overwritten" never says "damaged"
+  // The file is named by the key, so a text that says "the file was not overwritten" never says "damaged"
   if (isSchemaWritten) {
     return t('errors.manifestSchemaSaved', { path });
   }
@@ -150,7 +150,7 @@ function contractsConflictText(t: TFunction, error: ProjectError): string {
     return t('errors.contractsPathConflictContracts', {
       path,
       owner: ownerName,
-      // the file name without the folder, as the blocked panel shows it
+      // The file name without the folder, as the blocked panel shows it
       file: ownerFile.split('/').pop(),
     });
   }

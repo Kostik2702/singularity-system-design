@@ -33,7 +33,7 @@ const CP1251 = [
   0xf2,
   ...ascii('"}'),
 ];
-// a PNG header, then NUL, 0xFF, an invalid UTF-8 pair (C3 28), a lone continuation byte and 0xFE
+// A PNG header, then NUL, 0xFF, an invalid UTF-8 pair (C3 28), a lone continuation byte and 0xFE
 const BINARY = [
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0xc3, 0x28, 0x00, 0x80, 0xfe,
 ];
@@ -59,7 +59,7 @@ function parsed(content: string | null): ContractsFile | null {
   try {
     return content === null ? null : (JSON.parse(content) as ContractsFile);
   } catch {
-    return null; // the placed C is not JSON (binary) until the app writes its own
+    return null; // The placed C is not JSON (binary) until the app writes its own
   }
 }
 
@@ -88,7 +88,7 @@ async function appearAfterRead(page: Page, bytes: number[]): Promise<{ contracts
   await expect(buttonNamed(page, 'Add contract')).toBeVisible();
   expect(await bytesOf(page, contractsPath)).toBeNull();
   await putBytes(page, contractsPath, bytes);
-  // control: the bytes are in the snapshot exactly as placed, before the app reads them
+  // Control: the bytes are in the snapshot exactly as placed, before the app reads them
   expect(await bytesOf(page, contractsPath)).toEqual(bytes);
 
   return { contractsPath };

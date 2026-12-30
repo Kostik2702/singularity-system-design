@@ -87,7 +87,7 @@ async function openEditor(user: TestUser, contractId: string, language: Language
   await user.click(await screen.findByRole('button', { name: WORDS[language].edit }));
 }
 
-/** the field lives in a draft until it loses focus */
+/** The field lives in a draft until it loses focus */
 function field(key: 'name' | 'channel') {
   return document.querySelector<HTMLInputElement>(`[data-commit='["${key}"]'] input`)!;
 }
@@ -133,7 +133,7 @@ const queueEdges = [
   createEdge({ id: 'e1', type: 'async', from: 's1', to: 'q' }),
   createEdge({ id: 'e2', type: 'async', from: 'q', to: 's2' }),
   createEdge({ id: 'e3', type: 'async', from: 'q', to: 's3' }),
-  createEdge({ id: 'e4', type: 'async', from: 's1', to: 'q' }), // parallel to e1
+  createEdge({ id: 'e4', type: 'async', from: 's1', to: 'q' }), // Parallel to e1
 ];
 
 function queueStore(contracts: Record<string, RawRecord[]>, edges: SchemaEdge[] = queueEdges) {
@@ -154,7 +154,7 @@ interface MessageBody {
   extra?: RawRecord;
 }
 
-/** on a connection that ends at the queue forward publishes; on one that starts there forward reads */
+/** On a connection that ends at the queue forward publishes; on one that starts there forward reads */
 function message(
   id: string,
   name: string,
@@ -174,7 +174,7 @@ function message(
 const PUBLISH_EDGE = 'forward';
 const READ = 'backward';
 
-/** the same name with another description: they match once 2 is typed after the d */
+/** The same name with another description: they match once 2 is typed after the d */
 function other(id: string, direction = READ) {
   return message(id, 'Paid', { direction, extra: { description: 'd2' } });
 }
@@ -237,7 +237,7 @@ describe('S-1, S-2: операция Data как в файле', () => {
   it('ключей dataOp нет ни в одном языке (AC-6)', () => {
     for (const words of [ru, uk, en]) {
       expect(Object.keys(words)).not.toContain('dataOp');
-      expect(Object.keys(words)).toContain('openOnEdge'); // control: the same query does find the key
+      expect(Object.keys(words)).toContain('openOnEdge'); // Control: the same query does find the key
     }
   });
 });
@@ -373,7 +373,7 @@ describe('S-7, S-8: роли сторон в экспорте', () => {
 
     expect(text).toContain(`**${word}: Orders (${from})**`);
     expect(text).toContain(`**${word}: Users DB (${to})**`);
-    expect(to).toBe(WORDS[language].role.storage); // the same word as the interface uses
+    expect(to).toBe(WORDS[language].role.storage); // The same word as the interface uses
   });
 
   it.each([
@@ -505,7 +505,7 @@ describe('S-11…S-14: слияние, удаление, переименова�
     await removeOn2();
     expect(on(store, 'e2')).toEqual([]);
     expect(await shown()).toBeNull();
-    // editing stays open: undo updates the number in place
+    // Editing stays open: undo updates the number in place
     undo(store);
     expect(used()!.textContent).toContain('на 2 связях');
   });
@@ -765,8 +765,8 @@ describe('рядом: черновик, Ctrl+S, Enter, присоединени�
 
 const EDGES = [
   ...queueEdges,
-  { ...createEdge({ id: 'e5', type: 'http', from: 's2', to: 'q' }) }, // the connection type does not matter
-  { ...createEdge({ id: 'e6', type: 'async', from: 's1', to: 's2' }) }, // not a queue connection
+  { ...createEdge({ id: 'e5', type: 'http', from: 's2', to: 'q' }) }, // The connection type does not matter
+  { ...createEdge({ id: 'e6', type: 'async', from: 's1', to: 's2' }) }, // Not a queue connection
 ].map((edge) => ({ ...edge, name: `NAME-${edge.id}` }));
 
 interface Place {
@@ -785,7 +785,7 @@ function isQueueMessage(raw: RawRecord): boolean {
   return hasId && ['forward', 'backward'].includes(raw['direction'] as string);
 }
 
-/** a queue message counts even when the record cannot be read in full */
+/** A queue message counts even when the record cannot be read in full */
 function messages(edges: Record<string, unknown[]>): Place[] {
   return EDGES.filter((edge) => edge.id !== 'e6').flatMap(({ id: edgeId }) =>
     (edges[edgeId] ?? [])
@@ -832,7 +832,7 @@ function randomFile(nextRandom: () => number): Record<string, unknown[]> {
       delete raw['channel'];
     }
 
-    // an unreadable record with its own key, which is not compared as content: a copy of the same message
+    // An unreadable record with its own key, which is not compared as content: a copy of the same message
     if (nextRandom() < 0.12) {
       raw['responsibility'] = 5;
     }
@@ -895,7 +895,7 @@ async function editFirstMessage(store: EditorStore) {
   fireEvent.click(screen.getByRole('button', { name: 'Изменить' }));
 }
 
-/** a text without a number speaks of one connection */
+/** A text without a number speaks of one connection */
 function numberIn(element: Element | null) {
   return Number(/на(?: всех)? (\d+) /.exec(element?.textContent ?? '')?.[1] ?? 1);
 }
@@ -975,7 +975,7 @@ describe('случайная сверка числа связей', () => {
       }
     }
 
-    // control: the sample met every case
+    // Control: the sample met every case
     for (const count of [1, 2, 3, 4, 5]) {
       expect(seen.get(count) ?? 0, `связей ${count}`).toBeGreaterThan(5);
     }

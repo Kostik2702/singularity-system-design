@@ -10,7 +10,7 @@ import { useEditorSession } from './use-editor-session';
 
 afterEach(cleanup);
 
-/** a, b take edges; n is a note. Three edges are at the note (in, out, loop), two are not. */
+/** `a`, `b` take edges; `n` is a note. Three edges are at the note (`in`, `out`, `loop`), two are not. */
 function withNoteEdges(base: SchemaFile): SchemaFile {
   return {
     ...base,

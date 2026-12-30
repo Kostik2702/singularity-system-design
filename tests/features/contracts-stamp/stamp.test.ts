@@ -149,7 +149,7 @@ async function createWorld(
     session.start();
     await nextTask();
 
-    // the real file system opens the first schema later than the memory one
+    // The real file system opens the first schema later than the memory one
     for (let i = 0; i < 400 && session.getSnapshot().session === null; i++) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
@@ -398,7 +398,7 @@ for (const kind of ['memory', 'disk'] as const) {
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
       expect(await world.backups()).toEqual(backups);
-      // no false second «file appeared» about our own C
+      // No false second «file appeared» about our own C
       expect(session.session.getSnapshot().notice).toBeNull();
     });
 

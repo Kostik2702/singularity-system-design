@@ -119,7 +119,7 @@ const FOREIGN_FILE_ROWS: Row[] = [
     async (world) => world.put(SCHEMA_A.file, await world.get('project.json')),
     'schemaFileNotThis',
   ],
-  // beyond the table: other JSON with an id and a name and no `nodes`, and a name that is not a string
+  // Beyond the table: other JSON with an id and a name and no `nodes`, and a name that is not a string
   [
     'other JSON with id and name',
     inSchemaA(toJsonText({ id: 'x1', name: 'Не схема' })),
@@ -229,7 +229,7 @@ describe('G-18: the title of the owner at a refusal is the one the window shows'
   });
 });
 
-// the lines of the base, by hand
+// The lines of the base, by hand
 const KEPT: Record<string, string> = {
   fileCorrupted: `Файл повреждён. Восстановите его из копии или удалите. Путь: ${PATH}`,
   fileTooNew: `Файл создан более новой версией приложения. Обновите приложение. Путь: ${PATH}`,
@@ -484,7 +484,7 @@ describe('S-7: a refusal costs only reads, a success one read', () => {
     }
   });
 
-  // the same two reads that a refusal made before the message named the owner
+  // The same two reads that a refusal made before the message named the owner
   it('B in a.json: b.json is not read', async () => {
     expect(await run(whole(SCHEMA_B.id, SCHEMA_B.name))).toEqual([
       'readText schemas/a.json',

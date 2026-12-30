@@ -35,8 +35,8 @@ export interface ScheduledWriteEnd {
 export interface SaveSchedulerContext extends Readonly<SaveSchedulerOptions> {
   isDisposed: boolean;
   timer: ReturnType<typeof setTimeout> | null;
-  // the autosave timer fired while a write was running: write again right after it
+  // The autosave timer fired while a write was running: write again right after it
   shouldRerun: boolean;
-  // the last cycle of the contracts alone: its failure says nothing of the sheet, so `settle` goes on after it
+  // The last cycle of the contracts alone: its failure says nothing of the sheet, so `settle` goes on after it
   contractsRun: Promise<boolean> | null;
 }

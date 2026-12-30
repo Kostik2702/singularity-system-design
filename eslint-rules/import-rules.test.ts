@@ -10,17 +10,17 @@ ruleTester.run('import-groups', rules['import-groups'] as Rule.RuleModule, {
   valid: [
     "import a from 'a';\nimport b from '@/b';\nimport c from '@tests/c';\nimport d from './d';",
     "import a from '@radix-ui/a';\nimport b from '@/b';",
-    // an import for its side effect is a wall
+    // An import for its side effect is a wall
     "import a from './a';\nimport './a.css';\nimport b from 'b';",
     "import './register';\nimport b from 'b';",
-    // imports that are not neighbours are not compared
+    // Imports that are not neighbours are not compared
     "import a from './a';\nconst x = 1;\nimport b from 'b';",
   ],
   invalid: [
     { code: "import a from '@/a';\nimport b from 'b';", errors: order },
     { code: "import a from './a';\nimport b from '@/b';", errors: order },
     { code: "import type { A } from './a';\nimport type { B } from '@tests/b';", errors: order },
-    // one report for a run, however many imports are out of place
+    // One report for a run, however many imports are out of place
     { code: "import a from './a';\nimport b from 'b';\nimport c from 'c';", errors: order },
   ],
 });

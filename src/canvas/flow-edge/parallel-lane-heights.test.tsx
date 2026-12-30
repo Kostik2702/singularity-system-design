@@ -18,7 +18,7 @@ beforeAll(() => {
   initI18n('en');
   stubSheetDom();
 
-  // jsdom has no layout: the box of a name is measured by its text, anything else keeps the stub's size
+  // `jsdom` has no layout: the box of a name is measured by its text, anything else keeps the stub's size
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     configurable: true,
     get(this: HTMLElement) {

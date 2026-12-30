@@ -168,7 +168,7 @@ run(
     "const limit = 1;\nimport a from 'a';",
     "const limit = make();\nimport a from 'a';",
     "save();\nimport a from 'a';",
-    // one report for a file
+    // One report for a file
     "const limit = 1;\nimport a from 'a';\nsave();\nimport b from 'b';\nimport c from 'c';",
     "import a from 'a';\nconst limit = 1;\nimport b from 'b';\nimport c from 'c';",
   ],

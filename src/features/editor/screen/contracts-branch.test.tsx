@@ -106,7 +106,7 @@ async function open() {
 }
 
 async function titleOf() {
-  // the code of the window comes with its first opening
+  // The code of the window comes with its first opening
   await waitFor(() => expect(seen.dialog?.open).toBe(true));
   const read = seen.dialog?.readContracts;
 

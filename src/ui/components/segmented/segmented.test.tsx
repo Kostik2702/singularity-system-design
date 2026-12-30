@@ -173,7 +173,7 @@ describe('SegmentedControl: высокая контрастность', () => {
         'forced-colors:data-[state=checked]:disabled:outline-[GrayText]',
       ]),
     );
-    // every rule of this mode is bound to the chosen segment: the others keep their look
+    // Every rule of this mode is bound to the chosen segment: the others keep their look
     expect(
       classes.filter((className) => !className.startsWith('forced-colors:data-[state=checked]:')),
     ).toEqual([]);

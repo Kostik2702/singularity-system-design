@@ -70,7 +70,7 @@ describe('the draft hook of the contracts view when the chunk loads (SSD-570)', 
       </AppContextProvider>,
     );
 
-    // wait for the event: the flusher is registered once the chunk has loaded
+    // Wait for the event: the flusher is registered once the chunk has loaded
     await vi.waitFor(() => expect(setDraftFlusher).toHaveBeenCalledWith(expect.any(Function)));
     await new Promise<void>((resolve) => setImmediate(resolve));
     view.unmount();

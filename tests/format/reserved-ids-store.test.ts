@@ -114,7 +114,7 @@ describe('SSD-190: хранилище, каждый допустимый клю�
         states.push(toJson(stateOf(store)));
       }
 
-      // after removeSelection neither the node, its link nor their layout entries remain
+      // After removeSelection neither the node, its link nor their layout entries remain
       expect(Object.hasOwn(stateOf(store).layout.nodes, id)).toBe(false);
       expect(stateOf(store).edges.map((edge) => edge.id)).toEqual(['e1']);
 
@@ -147,7 +147,7 @@ describe('SSD-190: хранилище, каждый допустимый клю�
       step({ type: 'addEdge', args: { id, type: 'http', from: 'b', to: 'a' } });
       step({ type: 'setEdgeWaypoints', id, waypoints: [{ x: 1, y: 1 }] }, { gesture: 'g1' });
       step({ type: 'setEdgeWaypoints', id, waypoints: [{ x: 2, y: 2 }] }, { gesture: 'g1' });
-      states.splice(-2, 1); // one gesture is one history step, so there is no state in between
+      states.splice(-2, 1); // One gesture is one history step, so there is no state in between
       step({ type: 'setEdgeWaypoints', id, waypoints: [] });
       step({ type: 'removeEdges', ids: [id] });
       expect(Object.hasOwn(stateOf(store).layout.edges, id)).toBe(false);
@@ -264,7 +264,7 @@ describe('SSD-190: хранилище, схема из файла, где у id 
 
       file.nodes.push({ id, type: 'service', name: 'N' });
       file.edges.push({ id, type: 'http', from: { node: 'a' }, to: { node: id } } as never);
-      // a node and a link cannot share an id: the link gets another one with the same key inside
+      // A node and a link cannot share an id: the link gets another one with the same key inside
       file.edges[file.edges.length - 1]!.id = `E:${id}`;
       file.edges.push({ id: `${id}#`, type: 'http', from: { node: 'a' }, to: { node: 'b' } });
       const store = createEditorStore(file, { now: () => time });

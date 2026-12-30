@@ -17,7 +17,7 @@ import { appParse, at, mustParseProject, mustParseSchema, readFixture, subtreeOf
 
 const UNKNOWN_FIELDS = readFixture('good', 'unknown-fields.schema.json');
 
-// path and value, copied by hand from unknown-fields.schema.json
+// Path and value, copied by hand from unknown-fields.schema.json
 const UNKNOWN_AT: [string, unknown][] = [
   ['Alpha', 'upper-case key sorts before lower-case'],
   ['x-owner', 'qa'],
@@ -70,7 +70,7 @@ describe('П2: незнакомые поля схемы сохраняются �
 });
 
 describe('П2: незнакомое поле со скалярным массивом на каждом уровне', () => {
-  // prettier would put a scalar array of a reference file on one line, so it is added in memory
+  // `prettier` would put a scalar array of a reference file on one line, so it is added in memory
   const SCALARS = [3, 1, 2, 'b', 'a', null, true, 0.5];
   const LEVELS = [
     '',
@@ -89,7 +89,7 @@ describe('П2: незнакомое поле со скалярным масси�
       string,
       unknown
     >;
-    // adds an unknown field to chat-overview at the wanted level
+    // Adds an unknown field to chat-overview at the wanted level
     const holder = (level === '' ? doc : at(doc, level)) as Record<string, unknown>;
 
     holder['x-scalars'] = SCALARS;
@@ -172,7 +172,7 @@ describe('П2: незнакомые поля переживают операци
 });
 
 describe('П2: поле с именем из Object.prototype не теряется и не ломает запись', () => {
-  // the specification does not limit the names of unknown fields; __proto__ is the exception and is refused
+  // The specification does not limit the names of unknown fields; __proto__ is the exception and is refused
   const KEYS = ['constructor', 'toString', 'hasOwnProperty', 'valueOf'];
   const LEVELS: [string, string][] = [
     ['схема', ''],
@@ -200,7 +200,7 @@ describe('П2: поле с именем из Object.prototype не теряет�
     expect(text).toContain(JSON.stringify(key));
 
     const written = serializeSchema(mustParseSchema(text));
-    const out = JSON.parse(written) as unknown; // the written text must stay valid JSON
+    const out = JSON.parse(written) as unknown; // The written text must stay valid JSON
     const target = level === '' ? out : at(out, level);
 
     expect(Object.hasOwn(target as object, key)).toBe(true);
@@ -223,17 +223,17 @@ describe('П2: поле с именем из Object.prototype не теряет�
 });
 
 describe('П2: ключ __proto__ отклоняется разбором (решение лида 2026-12-06)', () => {
-  // a __proto__ in a JS object literal sets the prototype, so the key is inserted into the file text instead
+  // A __proto__ in a JS object literal sets the prototype, so the key is inserted into the file text instead
   const SCHEMA_TEXT = readFixture('good', 'chat-overview.schema.json');
   const PROJECT_TEXT = readFixture('good', 'chat-app.project.json');
 
   const withKey = (text: string, anchor: string): string => {
-    expect(text.split(anchor).length).toBe(2); // the anchor occurs exactly once
+    expect(text.split(anchor).length).toBe(2); // The anchor occurs exactly once
 
     return text.replace(anchor, `${anchor}\n"__proto__": {"v": 1},`);
   };
 
-  // level, file text, expected path written by hand
+  // Level, file text, expected path written by hand
   const CASES: [string, { kind: 'schema' | 'project'; text: string; path: string }][] = [
     [
       'корень схемы',
@@ -275,7 +275,7 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
     expect(errors).toContainEqual(expect.objectContaining({ code: 'reserved_key', path }));
   });
 
-  // levels inside a nested object: the key is put in after parsing to plain JSON
+  // Levels inside a nested object: the key is put in after parsing to plain JSON
   const NESTED: [string, string, string][] = [
     ['props узла', 'nodes.1.props', 'nodes[1].props.__proto__'],
     ['конец связи', 'edges.0.from', 'edges[0].from.__proto__'],

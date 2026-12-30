@@ -35,14 +35,14 @@ export function countBeyondLimit(schema: SchemaFile): number {
 
 /** How much of the way is given back on the axis, so that the group stops at the limit as one. */
 function givenBack(moves: readonly MovedObject[], axis: 'x' | 'y'): number {
-  // how far past the last place the group is asked to go, and the least it is asked to go at all
+  // How far past the last place the group is asked to go, and the least it is asked to go at all
   let over = 0;
   let under = 0;
   let least = Infinity;
   let most = -Infinity;
 
   for (const { from, to } of moves) {
-    // what stood beyond the limit does not hold the group
+    // What stood beyond the limit does not hold the group
     if (isBeyondLimit(from[axis])) {
       continue;
     }
@@ -53,7 +53,7 @@ function givenBack(moves: readonly MovedObject[], axis: 'x' | 'y'): number {
     most = Math.max(most, to[axis] - from[axis]);
   }
 
-  // never against the way the group goes: an axis it does not move along is not pulled back
+  // Never against the way the group goes: an axis it does not move along is not pulled back
   return Math.min(over, Math.max(0, least)) + Math.max(under, Math.min(0, most));
 }
 
@@ -64,7 +64,7 @@ function limitedPlace({ from, to }: MovedObject, axis: 'x' | 'y', back: number):
     return clamp(to[axis] - back);
   }
 
-  // a start between the last place and the limit is left alone until it is pushed outward
+  // A start between the last place and the limit is left alone until it is pushed outward
   const value = to[axis] - back;
 
   if (to[axis] > start) {

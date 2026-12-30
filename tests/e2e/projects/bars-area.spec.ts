@@ -421,7 +421,7 @@ for (const where of ['the sheet', 'the contracts']) {
       expect(await whole(red(page).nth(i)), `red ${i}`).toBe(true);
     }
 
-    // the area ends where the first red bar begins
+    // The area ends where the first red bar begins
     const areaBox = (await area(page).boundingBox())!;
 
     expect(areaBox.y + areaBox.height).toBeCloseTo(at[0]!.y, 0);
@@ -433,7 +433,7 @@ for (const where of ['the sheet', 'the contracts']) {
     page,
   }) => {
     const names: [string, string] = [`A${WIDE}`.slice(0, 120), `B${WIDE}`.slice(0, 120)];
-    // the contracts are as wide as the window and their red bars are lower: a long path of the file that is not
+    // The contracts are as wide as the window and their red bars are lower: a long path of the file that is not
     // written and a full third of yellow bars leave them less than 112 px, unless the view keeps it for itself
     const isLong = where === 'the contracts';
 
@@ -525,7 +525,7 @@ test('S-4: Tab passes every close button in turn, each is seen with its ring; En
 
   await expect(row).toHaveAttribute('data-active', 'true');
   await expect(row.getByRole('button').first()).toBeFocused();
-  // no gap under the last bar
+  // No gap under the last bar
   const areaBox = (await area(page).boundingBox())!;
 
   await wheelToEnd(page);
@@ -707,7 +707,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
       const still = await frame(page);
 
       await loseOpen(page, schemas, async () => {
-        // the sheet takes no focus while the write is on its way
+        // The sheet takes no focus while the write is on its way
         await page.getByRole('button', { name: 'Settings', exact: true }).focus();
         await markFocus(page);
       });
@@ -766,14 +766,14 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     await wheelToEnd(page);
     await page.keyboard.press('ArrowLeft');
     await expect(limit).toHaveCount(0);
-    // it went by itself: the area has no empty place and the rest stay
+    // It went by itself: the area has no empty place and the rest stay
     await expect(bars(page)).toHaveCount(5);
     const areaBox = (await area(page).boundingBox())!;
     const lastBox = (await bars(page).last().boundingBox())!;
     const past = lastBox.y + lastBox.height - (areaBox.y + areaBox.height);
 
     expect(-past, 'an empty place under the last bar').toBeLessThan(0.5);
-    // the scroll stops at a whole pixel, the bars are not whole pixels high: up to one pixel of the last may be left
+    // The scroll stops at a whole pixel, the bars are not whole pixels high: up to one pixel of the last may be left
     expect(past, 'the last bar past the edge').toBeLessThanOrEqual(1);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(limit).toHaveCount(1);
@@ -792,7 +792,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     const schemas = await open(page, { bars: 5 });
 
     await loseOpen(page, schemas, async () => {
-      // lower than any window of the app: the only way to get a page that something could scroll
+      // Lower than any window of the app: the only way to get a page that something could scroll
       await page.setViewportSize({ width: 960, height: 120 });
       await page.evaluate(() => window.scrollTo(0, 5));
       const now = await frame(page);
@@ -881,7 +881,7 @@ test('S-8: without bars the area takes no place, no stop of Tab and says nothing
 
   expect(now.yellow).toBe(0);
   expect(now.center.top).toBe((await page.locator('main').boundingBox())!.y);
-  // a full round of Tab: from the first schema of the list to it again
+  // A full round of Tab: from the first schema of the list to it again
   const start = byTestId(page, 'schema-item').first().getByRole('button').first();
 
   await start.focus();
@@ -1018,7 +1018,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
         expect(path).toContain(`/${fileName}.`);
         expect(await pathIn(all)).toBe(path);
         await wrapped(page, all, 'the contracts');
-        // between the two panels the bar is narrower: there even the short name is wider than the bar
+        // Between the two panels the bar is narrower: there even the short name is wider than the bar
         await page.locator('[data-focus="back"]').first().click();
         await expect(node(page, 0)).toBeVisible();
         expect(await pathIn(all)).toBe(path);
@@ -1055,7 +1055,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
     await page.setViewportSize(SMALL);
     expect(await pathIn(bars(page))).toBe(await copyOnDisk(page));
     await wrapped(page, bars(page), 'the contracts');
-    // from the contract to the list, then to the sheet
+    // From the contract to the list, then to the sheet
     await page.locator('[data-focus="back"]').first().click();
     await page.getByRole('button', { name: 'Back to schema', exact: true }).first().click();
     await expect(node(page, 0)).toBeVisible();

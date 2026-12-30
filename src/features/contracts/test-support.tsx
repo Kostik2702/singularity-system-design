@@ -187,7 +187,7 @@ export function createOrderMessage(id: string, extra: Record<string, unknown> = 
   } as Contract;
 }
 
-/** a screen that keeps its own selection, so navigation inside the view really opens the other connection */
+/** A screen that keeps its own selection, so navigation inside the view really opens the other connection */
 export function LiveContractsScreen({
   store,
   first,

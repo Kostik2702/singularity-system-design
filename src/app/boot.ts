@@ -28,7 +28,7 @@ async function ensureDefaultProjectsRoot(platform: Platform): Promise<void> {
  */
 export async function boot(load: PlatformLoader): Promise<BootResult> {
   const platform = await load();
-  // saveSettings does not create folders: the config folder may not exist on a first run.
+  // `saveSettings` does not create folders: the config folder may not exist on a first run.
   const dir = parentDir(platform.settingsPath);
 
   if (dir !== '') {

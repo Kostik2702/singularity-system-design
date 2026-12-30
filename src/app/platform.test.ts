@@ -26,7 +26,7 @@ vi.mock('@tauri-apps/api/window', () => ({
 async function freshModules() {
   vi.resetModules();
 
-  // registered again for every fresh page: a factory that already ran is not run a second time
+  // Registered again for every fresh page: a factory that already ran is not run a second time
   // otherwise, and the load counters would depend on which test came before
   vi.doMock('@/storage/adapters/tauri', async () => {
     probe.tauriModuleLoaded += 1;
@@ -104,7 +104,7 @@ describe('loadPlatform', () => {
     expect(probe.tauriModuleLoaded).toBe(1);
     expect(platform.settingsPath).toBe('C:/Users/me/AppData/app/settings.json');
     expect(platform.defaultProjectsRoot).toBe('/home/me/Documents/singularity-system-design');
-    // the dialog plugin is loaded when the picker is opened, not when the platform starts
+    // The dialog plugin is loaded when the picker is opened, not when the platform starts
     expect(probe.dialogModuleLoaded).toBe(0);
     probe.open.mockResolvedValue('/picked');
     expect(await platform.pickDirectory()).toBe('/picked');
@@ -152,7 +152,7 @@ describe('loadPlatform', () => {
     await answer;
     expect(isSettled).toBe(true);
     expect(unlisten).toBe(probe.unlisten);
-    // the handler kept the window: nothing closes it
+    // The handler kept the window: nothing closes it
     expect(probe.destroy).not.toHaveBeenCalled();
   });
 
@@ -171,7 +171,7 @@ describe('loadPlatform', () => {
       await probe.windowHandler!(request);
 
       expect(probe.destroy).toHaveBeenCalledTimes(1);
-      // the API's own `destroy` after the handler must not run a second time
+      // The API's own `destroy` after the handler must not run a second time
       expect(request.prevented).toBe(1);
       expect(failed).not.toHaveBeenCalled();
     });
@@ -433,7 +433,7 @@ describe('loadPlatform', () => {
         { name: 'a.contracts.json', kind: 'file' },
       ]);
       expect(window.sessionStorage.getItem('ssd.web-storage.v1')).toBeNull();
-      // the listing above is the only logged operation: putFile left no trace
+      // The listing above is the only logged operation: putFile left no trace
       expect(window.__SSD_TEST__!.takeLog()).toEqual([{ op: 'list', path: '/projects/p/schemas' }]);
     });
 

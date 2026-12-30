@@ -80,7 +80,7 @@ interface OpenOptions {
   copies?: number;
 }
 
-/** a queue with OrderCreated on two connections, the detail of the first copy open in edit mode */
+/** A queue with OrderCreated on two connections, the detail of the first copy open in edit mode */
 async function open({ own = { title: 'Created' }, third = [], copies = 2 }: OpenOptions = {}) {
   const user = userEvent.setup();
   const store = newStore(
@@ -209,7 +209,7 @@ describe('S-4 переименование, которое изменило бо
       expectCaretAtEnd(NAME, 'Taken');
       expect(question()).toBeNull();
       expect(status()).toContain(said);
-      // one announcement: nothing else was spoken in the region during the action
+      // One announcement: nothing else was spoken in the region during the action
       expect(new Set(heard).size).toBe(1);
       expect(values(store, 'name')).toEqual(['Taken', 'Taken']);
       expect(steps(store)).toBe(1);
@@ -372,7 +372,7 @@ it('S-10 автоповтор, пришедший в само поле при о
   const { user, store } = await open();
 
   await user.click(field(NAME));
-  // the press began in the field: the guard against a held key lets it through and the field decides
+  // The press began in the field: the guard against a held key lets it through and the field decides
   fireEvent.keyDown(field(NAME), { key: 'Enter' });
   await user.type(field(NAME), 'X');
   ctrlS();
@@ -415,7 +415,7 @@ describe('S-12 значение сменилось не из поля, вопр�
   }
 });
 
-/** the name was already changed once (and undone, if `isUndone`), and the question about the next one is open */
+/** The name was already changed once (and undone, if `isUndone`), and the question about the next one is open */
 async function askAgain(on: 'Rename' | 'Revert', isUndone = false) {
   const { user, store } = await open();
 
@@ -492,7 +492,7 @@ describe('AC-7 вопрос закрыла смена значения, фоку
   it('щелчок мимо снял вопрос: фокус в поле не возвращается ни сразу, ни при смене значения', async () => {
     const { store } = await askAgain('Rename');
 
-    // press only: the focus a click moves by itself would hide a return to the field
+    // Press only: the focus a click moves by itself would hide a return to the field
     act(() => {
       fireEvent.pointerDown(document.body);
     });

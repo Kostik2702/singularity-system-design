@@ -307,7 +307,7 @@ describe('S-3: an undone edit is not left on disk under "saved"', () => {
     expect((await bytes(world)).schemaText).not.toBe(before.schemaText);
     disk.failing.clear();
 
-    // what lies in the file at every moment the status turns
+    // What lies in the file at every moment the status turns
     const seen: [string, boolean][] = [];
 
     world
@@ -627,7 +627,7 @@ interface DiscardCase {
 async function expectAskedOnLeave(world: World) {
   world.session.leave();
   await untilReal(() => expect(leaveQuestionOf(world)).not.toBeNull());
-  // the quiet save wrote the straight pair and failed at the last stamp again
+  // The quiet save wrote the straight pair and failed at the last stamp again
   expect(leaveQuestionOf(world)!.hasHalfSavedLink).toBeUndefined();
   expect(fileOf(world, leaveQuestionOf(world)!.error)).toBe('project.json');
 }
@@ -686,7 +686,7 @@ describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4
       expect(await nameOnDisk(world)).toBe('Renamed');
     }
 
-    // the files of the schema that was left; a creation writes the file of the new one and project.json
+    // The files of the schema that was left; a creation writes the file of the new one and project.json
     expect(disk.written.filter((point) => point === 'S' || point === 'C')).toEqual([]);
 
     if (way !== 'create') {
@@ -814,7 +814,7 @@ describe('S-15: "Don\'t save" while the save made under the question is held, an
       `FAIL ${world.manifestAbsolutePath}`,
     ]);
     expect(await direction(world)).toEqual(REVERSED);
-    // written once each: nothing of the schema that was left goes to the disk after the failure
+    // Written once each: nothing of the schema that was left goes to the disk after the failure
     expect(disk.written.filter((point) => point === 'S' || point === 'C')).toEqual(['C', 'S']);
   });
 });
@@ -913,7 +913,7 @@ describe('the window closes after the last stamp failed and the reversal was und
       expect(drafts).not.toContain('release');
       expect(await direction(world)).toEqual(STRAIGHT);
       expect(status(world)).toBe('saved');
-      // the window goes: no edit comes after its last write
+      // The window goes: no edit comes after its last write
       reverse(world);
       expect(openState(world).schema.edges.find((edge) => edge.id === 'in')!.from.node).toBe(
         'orders',
@@ -972,7 +972,7 @@ describe('autosave with a stamp that never goes through', () => {
     openState(world).undo();
     expect(await minute()).toEqual(['S']);
     expect(await minute()).toEqual([]);
-    // the undo does not take the error away: it turns only with the write itself
+    // The undo does not take the error away: it turns only with the write itself
     expect(statuses).toEqual(['saving', 'error']);
   });
 });
@@ -1395,7 +1395,7 @@ describe('the text of the error stays as it was (G-19)', () => {
 
       return locales[language][group][name].replace('{{path}}', file);
     }) as unknown as TFunction;
-  // literal beginnings, by hand from the locales of the commit before the ticket
+  // Literal beginnings, by hand from the locales of the commit before the ticket
   const COULD_NOT_WRITE = {
     en: 'Check that the folder is writable and try again. File: ',
     ru: 'Проверьте, что папка доступна для записи, и попробуйте ещё раз. Файл: ',

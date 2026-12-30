@@ -88,7 +88,7 @@ async function discardChanges(
     return;
   }
 
-  // half of a linked step is on disk now: asked again, without "Don't save"
+  // Half of a linked step is on disk now: asked again, without "Don't save"
   hold?.release();
 
   return askAboutUnsaved(context, departure, failureOf(work));

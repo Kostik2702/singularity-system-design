@@ -16,7 +16,7 @@ function focusInsteadOf(isScreenAlive: () => boolean, id: string, ids: readonly 
     return;
   }
 
-  // not a selector: an id in `project.json` is any string
+  // Not a selector: an id in `project.json` is any string
   const rows = [...document.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
 
   if (!rows.some((row) => row.dataset.schemaId === id)) {
@@ -26,7 +26,7 @@ function focusInsteadOf(isScreenAlive: () => boolean, id: string, ids: readonly 
 
 export function useChosenRow(activeId: string | null, onSelect: (id: string) => void) {
   const section = useRef<HTMLElement>(null);
-  // the chosen row takes the focus when nothing holds it: a click in WebKit leaves it nowhere, and
+  // The chosen row takes the focus when nothing holds it: a click in WebKit leaves it nowhere, and
   // the project button of the new header, whose effect runs after this one, would take it
   const chosen = useRef<string | null>(null);
 
@@ -51,7 +51,7 @@ export function useChosenRow(activeId: string | null, onSelect: (id: string) => 
 }
 
 function focusInPlace(section: HTMLElement | null, id: string) {
-  // not `focusRow`: the list keeps its scroll here. By dataset, not a selector: an id is any string
+  // Not `focusRow`: the list keeps its scroll here. By dataset, not a selector: an id is any string
   const found = section?.querySelectorAll<HTMLElement>(ROW_SELECTOR) ?? [];
   const row = [...found].find((element) => element.dataset.schemaId === id);
 

@@ -23,7 +23,7 @@ import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
 import { unwrap } from '@/storage/testing/results';
 import type { RawRecord } from '@/common/types/shared/raw-record';
 
-// the export and settings dialogs load their code on first open, which a slow machine takes over a second to do
+// The export and settings dialogs load their code on first open, which a slow machine takes over a second to do
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -147,7 +147,7 @@ async function openDetail(storage: MemoryStorage) {
   const row = await screen.findByTestId('contract-row');
 
   await user().click(row.querySelector<HTMLElement>('[data-row-key]')!);
-  // the detail, or what is on the screen when it cannot be drawn
+  // The detail, or what is on the screen when it cannot be drawn
   await waitFor(() => expect(screen.queryByTestId('contract-detail') ?? failure()).not.toBeNull());
   expect(
     failure()?.textContent ?? null,
@@ -229,7 +229,7 @@ describe('SSD-803 S-11: an edit of another place keeps the foreign key on the di
     };
 
     expect(saved.edges['e1']).toEqual([{ ...contract, description: 'новое' }]);
-    // a new run of the app reads what was written
+    // A new run of the app reads what was written
     cleanup();
     const detail = await openDetail(storage);
 

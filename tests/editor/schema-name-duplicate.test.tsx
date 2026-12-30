@@ -312,7 +312,7 @@ describe('S-6 a renaming warns as before', () => {
 
     await userEvent.keyboard('{Enter}');
     world.list(listOf(to, 'Beta'));
-    writing(1); // the row under renaming is the field itself
+    writing(1); // The row under renaming is the field itself
     expect(screen.queryByText(WARNING) !== null).toBe(hasWords);
     expect(described() !== null).toBe(hasWords);
     expect(seen()).toEqual({ inserted: [], removed: [], describedChanges: [] });
@@ -342,7 +342,7 @@ describe('S-6 a renaming warns as before', () => {
   });
 });
 
-// the real session holds a creation while a mouse button is down
+// The real session holds a creation while a mouse button is down
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
 

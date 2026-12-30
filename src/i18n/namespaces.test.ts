@@ -7,8 +7,8 @@ vi.mock('./locales/contracts/uk.json', () => ({ default: { view: { title: 'Ко�
 
 import * as i18nModule from './index';
 
-// i18next is shared by all copies of the module, so the module is not recreated: its bundles are removed
-// and the language is set to en before each test. The language listener is installed once per module.
+// `i18next` is shared by all copies of the module, so the module is not recreated: its bundles are removed
+// and the language is set to `en` before each test. The language listener is installed once per module.
 beforeEach(async () => {
   window.history.replaceState({}, '', '/');
   await i18nModule.setLanguage('en');

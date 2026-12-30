@@ -35,7 +35,7 @@ function deepFreeze<Value>(value: Value): Value {
   return value;
 }
 
-// the contract index on an edge
+// The contract index on an edge
 describe('I: contractCount index', () => {
   it('I1 contractCount is the last of EDGE_KEYS', () => {
     expect(EDGE_KEYS[EDGE_KEYS.length - 1]).toBe('contractCount');
@@ -54,7 +54,7 @@ describe('I: contractCount index', () => {
     const raw = JSON.parse(fixtureText) as { edges: Record<string, unknown>[] };
 
     expect(raw.edges.length).toBeGreaterThan(0);
-    // the value goes in as JSON text, so 1e400 is what JSON.parse really gives (Infinity)
+    // The value goes in as JSON text, so 1e400 is what JSON.parse really gives (Infinity)
     const text = JSON.stringify(raw).replace(
       `"id":"${raw.edges[0]!.id as string}"`,
       `"id":"${raw.edges[0]!.id as string}","contractCount":${literal}`,
@@ -132,7 +132,7 @@ describe('I: contractCount index', () => {
   });
 });
 
-// the contracts file
+// The contracts file
 const ARCH_EXAMPLE = `{
   "formatVersion": 1,
   "schemaId": "sch_V1StGXR8",
@@ -253,7 +253,7 @@ describe('F: contracts file', () => {
   });
 });
 
-// reading a single contract
+// Reading a single contract
 const FULL: Record<string, Record<string, unknown>> = {
   http: {
     id: 'c1',
@@ -472,7 +472,7 @@ describe('R: readContract', () => {
   });
 });
 
-// describeContract and the flow it draws
+// `describeContract` and the flow it draws
 function read(raw: Record<string, unknown>) {
   return readContract(raw);
 }
@@ -759,7 +759,7 @@ describe('D / FL: describeContract', () => {
   });
 });
 
-// the light entry must not pull the form modules
+// The light entry must not pull the form modules
 describe('E1: import graph', () => {
   const SOURCE = resolve(__dirname, '..', '..', '..', 'src');
   const reach = (entry: string): Set<string> => {
@@ -825,7 +825,7 @@ describe('E1: import graph', () => {
     const sources = files.map((file) => [file, readFileSync(join(dir, file), 'utf8')] as const);
     const imported = (code: string) =>
       ts.preProcessFile(code, true, true).importedFiles.map((reference) => reference.fileName);
-    // what stays after the types are erased, as the build of the app erases them
+    // What stays after the types are erased, as the build of the app erases them
     const compiled = (code: string) =>
       ts.transpileModule(code, {
         compilerOptions: {
@@ -836,7 +836,7 @@ describe('E1: import graph', () => {
       }).outputText;
 
     expect(files.length).toBeGreaterThan(0);
-    // control: the reader of imports sees them before the files are compiled
+    // Control: the reader of imports sees them before the files are compiled
     expect(sources.flatMap(([, code]) => imported(code))).not.toEqual([]);
     expect(
       sources.flatMap(([file, code]) => imported(compiled(code)).map((name) => `${file}: ${name}`)),
@@ -844,7 +844,7 @@ describe('E1: import graph', () => {
   });
 });
 
-// a generator with every optional part, for the property that the document schema is a subset of the file schema
+// A generator with every optional part, for the property that the document schema is a subset of the file schema
 interface RandomDoc {
   formatVersion: number;
   schemaId: string;

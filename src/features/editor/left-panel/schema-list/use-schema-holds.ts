@@ -23,7 +23,7 @@ export function useSchemaHolds({
 
   useEffect(() => {
     function dropNext(isClosing?: true) {
-      // the close may come before the creation has decided: the second "+" keeps its hold till then
+      // The close may come before the creation has decided: the second "+" keeps its hold till then
       if (isClosing) {
         isNextWanted.current = false;
       } else {

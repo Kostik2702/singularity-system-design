@@ -5,7 +5,7 @@ import { isInScope, useEditor } from '@/editor';
 
 export function useContractsHistory(input: ContractsHistoryInput) {
   const { store, edges, isBusy, isReversalHeld, onStep } = input;
-  // a step counts here only when it changes the contracts of the selection
+  // A step counts here only when it changes the contracts of the selection
   const canUndoHere = useEditor((state) => state.canUndo && isInScope(state.undoScope, edges));
   const canRedoHere = useEditor((state) => state.canRedo && isInScope(state.redoScope, edges));
   const canUndoElsewhere = useEditor(

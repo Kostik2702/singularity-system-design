@@ -4,7 +4,7 @@ import { labelHeightsOf, useLabelHeights } from '@/canvas/edge-label-sizes';
 import { laneAssignments, laneMembers, laneWatch } from '@/canvas/edge-lanes';
 
 export function useParallelLane(id: string, hasName: boolean) {
-  // the lane is worked out once for the set of edges (`laneAssignments` keeps its answer), not by each edge,
+  // The lane is worked out once for the set of edges (`laneAssignments` keeps its answer), not by each edge,
   // and heard of through one watch of the store (`laneWatch`), not by a subscription to it of each edge
   const { edgesStore } = useReactFlowStoreApi();
   const watchLanes = laneWatch(edgesStore);
@@ -16,7 +16,7 @@ export function useParallelLane(id: string, hasName: boolean) {
 
     return laneMembers(id);
   });
-  // the names of a group are put apart by how high each is; an edge alone reads and subscribes to nothing
+  // The names of a group are put apart by how high each is; an edge alone reads and subscribes to nothing
   const heights = labelHeightsOf(edgesStore);
   const nameHeights = useLabelHeights(heights, members);
 

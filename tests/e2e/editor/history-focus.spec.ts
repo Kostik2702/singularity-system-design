@@ -18,7 +18,7 @@ test.use({ locale: 'en-US' });
 
 type Name = 'Undo' | 'Redo';
 
-// both layouts may be in the DOM: take the visible button
+// Both layouts may be in the DOM: take the visible button
 function button(page: Page, name: Name): Locator {
   return page.locator(`[data-testid=btn-${name.toLowerCase()}]:visible`);
 }
@@ -36,7 +36,7 @@ function watchBlur(element: Locator) {
 }
 
 async function expectSpent(element: Locator): Promise<void> {
-  // the browser takes focus from a `disabled` element on rendering, not at once: look after it
+  // The browser takes focus from a `disabled` element on rendering, not at once: look after it
   await element.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
@@ -144,7 +144,7 @@ test.describe('S-1: последний шаг не уводит фокус с к
     });
   }
 
-  // a step made by a history key while focus is on the button
+  // A step made by a history key while focus is on the button
   test('схема, шаги клавишей истории при фокусе на кнопке', async ({ page }) => {
     await SCHEMA.make(page, 2);
 
@@ -190,7 +190,7 @@ test('S-3: удержанный Enter проходит все шаги и ост
   }
 
   await page.keyboard.up('Enter');
-  await expect(undo).toHaveAttribute('data-downs', 'drrrrrrr'); // all eight reached this button
+  await expect(undo).toHaveAttribute('data-downs', 'drrrrrrr'); // All eight reached this button
   await expect.poll(() => SCHEMA.made(page)).toBe(0);
   await expectSpent(undo);
   await expect(undo).toHaveAttribute('data-blurs', '0');
@@ -293,14 +293,14 @@ test.describe('S-6: недоступная кнопка выглядит как 
 
       await twin.evaluate((target) => target.remove());
 
-      await tipOf(page, undo); // the tooltip shows, so the hover arrived
+      await tipOf(page, undo); // The tooltip shows, so the hover arrived
       const hover = await look(undo);
 
       expect({ asAtRest: hover, asTwin: hover }).toEqual({ asAtRest: rest, asTwin: twinHover });
       await expect(undo).toHaveAccessibleName('Undo');
       await away(page);
 
-      // focus from the keyboard: the button stands right before Redo and that one before Save
+      // Focus from the keyboard: the button stands right before Redo and that one before Save
       await page.locator('[data-testid=btn-save]:visible').focus();
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Shift+Tab');
@@ -326,7 +326,7 @@ test.describe('S-6: недоступная кнопка выглядит как 
       const undo = button(page, 'Undo');
       const tip = await tipOf(page, undo);
 
-      // control: on an available button the mouse changes the background, the tooltip and the name stay
+      // Control: on an available button the mouse changes the background, the tooltip and the name stay
       await selectNode(page, nodeByName(page, 'Billing'));
       await setName(page, 'Pay');
       await expect(undo).toBeEnabled();

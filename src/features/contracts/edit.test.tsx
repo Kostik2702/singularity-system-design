@@ -338,7 +338,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     await user.type(nameField(), 'Y');
     await user.tab();
     expect(list(store)[0]!['name']).toBe('OrderCreatedXY');
-    // two commits in a row inside the merge window are two steps of history: confirmations do not merge
+    // Two commits in a row inside the merge window are two steps of history: confirmations do not merge
     act(() => store.getState().undo());
     expect(list(store)[0]!['name']).toBe('OrderCreatedX');
     act(() => store.getState().undo());
@@ -645,7 +645,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail');
     expect(detail().dataset['editing']).toBe('true');
     expect(detail().textContent).toContain('One (copy)');
-    // a copy is opened for editing, so the first field takes the focus
+    // A copy is opened for editing, so the first field takes the focus
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Path')));
   });
 
@@ -1110,7 +1110,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
       seen = list(store, 'e1')[0]!['name'];
     };
 
-    window.addEventListener('keydown', onSave); // like useEditorShortcuts: the window, on bubbling
+    window.addEventListener('keydown', onSave); // Like useEditorShortcuts: the window, on bubbling
     ctrlS();
     window.removeEventListener('keydown', onSave);
     expect(seen).toBe('OrderCreatedX');
@@ -1771,7 +1771,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
 
 describe('SSD-813: присоединение и слияние сообщений очереди', () => {
   const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
-  // the notice above the fields; in the app the status line is replaced by the announcement of the sheet undo
+  // The notice above the fields; in the app the status line is replaced by the announcement of the sheet undo
   const notice = () =>
     within(screen.getByTestId('contract-detail')).queryByText(
       'Queue message found, description filled in',
@@ -2221,7 +2221,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
 
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(button('Rename'));
-    // pointerdown only: the focus move made by the click itself must not hide the return to the field
+    // `pointerdown` only: the focus move made by the click itself must not hide the return to the field
     fireEvent.pointerDown(document.body);
     expect(question()).toBeNull();
     expect(document.activeElement).not.toBe(nameField());

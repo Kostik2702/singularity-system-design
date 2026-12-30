@@ -84,7 +84,7 @@ export async function waitUntilSettled(
         return false;
       }
 
-      // the reversal that was waited for is not an edit made during the creation
+      // The reversal that was waited for is not an edit made during the creation
       context.operations.hasEditedSince = watchEdits(context);
     } else if (underWay === null) {
       return true;

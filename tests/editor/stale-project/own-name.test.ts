@@ -163,7 +163,7 @@ it('S-9 X is brought back from outside under another name: the save goes there',
 it('S-10 project.json is erased while X is lost: the next rename makes a project that opens', async () => {
   const { stage, yours } = await mishap();
 
-  // the window learnt of Y by the rename
+  // The window learnt of Y by the rename
   await stage.world.remove(MANIFEST);
   expect(await stage.session.rename(SCHEMA_Z.id, 'Newer')).toEqual({ ok: true });
   await expectSavedWhole(stage, OWN);
@@ -233,7 +233,7 @@ it.each(HANDS)(
 
     failOnce(stage, 'readBytes', OWN);
     await stage.session.rename(SCHEMA_Z.id, 'Newer');
-    // nobody knows what lies there: the entry waits in the window, under the same name
+    // Nobody knows what lies there: the entry waits in the window, under the same name
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
     expect(fileInWindow(stage)).toBe(OWN);
     edit(stage);

@@ -35,7 +35,7 @@ const BENDS = [
   { x: 192, y: 72 },
   { x: 216, y: 72 },
 ];
-// pointer positions and where the bend lands, snapped to the 12 grid
+// Pointer positions and where the bend lands, snapped to the 12 grid
 const FIRST = { x: 130, y: 70 };
 const FIRST_SNAPPED = { x: 132, y: 72 };
 const NEXT = { x: 200, y: 40 };

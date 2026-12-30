@@ -276,10 +276,10 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
 
     await Promise.resolve();
     stage.ok(setDescription('y', 'c2', 'e2'));
-    stage.gate.contracts = secondGate.promise; // the second write waits here
+    stage.gate.contracts = secondGate.promise; // The second write waits here
     firstGate.resolve();
     await vi.waitFor(() => expect(stage.log).toEqual(['contracts']));
-    // the disk holds 'x' only; the store holds 'y' as well
+    // The disk holds 'x' only; the store holds 'y' as well
     expect(stage.disk.contracts).not.toContain('"y"');
     expect(stage.store.getState().hasUnsavedContracts).toBe(true);
     expect(stage.persistence.hasSettledContracts()).toBe(false);
@@ -320,7 +320,7 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     const saving = stage.persistence.save();
 
     await Promise.resolve();
-    stage.store.getState().undo(); // back to the loaded state: clean in the store, but the disk is about to get 'x'
+    stage.store.getState().undo(); // Back to the loaded state: clean in the store, but the disk is about to get 'x'
     stage.gate.contracts = null;
     gate.resolve();
     await saving;

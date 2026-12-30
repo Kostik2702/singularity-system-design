@@ -16,7 +16,7 @@ describe('schema parsing under a strict CSP', () => {
     });
 
     try {
-      // control: the spy does see `new Function('')`
+      // Control: the spy does see `new Function('')`
       new globalThis.Function('');
       expect(calls).toBe(1);
       calls = 0;

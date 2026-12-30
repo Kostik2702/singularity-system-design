@@ -99,7 +99,7 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
       expect(await world.snap()).toEqual(before);
       expect(active()).toBe(nameX);
       expect(listed()).toEqual([nameX, nameZ]);
-      // the message is of this action: it goes with the next one, the schema does not come back
+      // The message is of this action: it goes with the next one, the schema does not come back
       await user.click(opener(nameZ));
       await waitFor(() => expect(active()).toBe(nameZ));
       expect(alerts()).toEqual([]);
@@ -286,7 +286,7 @@ describe('S-21 every other refusal keeps its words', () => {
     await startOver(user);
     await answered();
     expect(refusal()).toBe(folderRefusal(world));
-    // the reason does not stay from the last time
+    // The reason does not stay from the last time
     tap.mend();
     await startOver(user);
     await waitFor(() => expect(blocked()).toBe(false));

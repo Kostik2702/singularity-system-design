@@ -25,14 +25,14 @@ export function deleteSchema(
 
     const schemas = project.manifest.schemas.filter((_, i) => i !== index);
     let { file } = entry;
-    // another writer deleted it first: what lies under its names by now may be all there is of another schema
+    // Another writer deleted it first: what lies under its names by now may be all there is of another schema
     let isGone = false;
     const saved = await writeChangedManifest(
       { adapter, dir: project.dir },
       touched(project, { schemas }, timestamp(options)),
       {
         removedId: schemaId,
-        // the files to remove are those `project.json` names now
+        // The files to remove are those `project.json` names now
         onRemoved: (now) => {
           if (now === null) {
             isGone = true;
@@ -52,7 +52,7 @@ export function deleteSchema(
       { adapter, project: saved.value },
       { file, schemaId, isOwnOnly },
     );
-    // one that stays in memory only has no record to give a name back to
+    // One that stays in memory only has no record to give a name back to
     const owner = saved.gone?.includes(inside ?? '')
       ? undefined
       : saved.value.manifest.schemas.find((candidate) => candidate.id === inside);
@@ -60,7 +60,7 @@ export function deleteSchema(
     if (owner !== undefined) {
       options?.onKept?.({
         ownerId: owner.id,
-        // the name the list shows from now on: the deletion has read `project.json` anew
+        // The name the list shows from now on: the deletion has read `project.json` anew
         owner: ownerTitle(owner),
         path: adapter.join(project.dir, file),
         file: nameToRestore(owner.file, file),

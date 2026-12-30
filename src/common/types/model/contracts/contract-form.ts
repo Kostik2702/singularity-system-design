@@ -12,7 +12,7 @@ export interface ContractCreateContext {
   newId: () => string;
 }
 
-export type MissingContractPart = string; // a key of a required part: 'method', 'path', 'service', …
+export type MissingContractPart = string; // A key of a required part: 'method', 'path', 'service', …
 
 export interface ContractWarning {
   code: string; // 'path_no_slash' | 'duplicate_field' | 'status_range' | 'duplicate_message' | 'queue_conflict' | …
@@ -59,14 +59,14 @@ export interface ContractFormDefinition<FormContract extends Contract> {
   create(context: ContractCreateContext): FormContract;
   signature(contract: FormContract): string;
   outcomes(contract: FormContract): ContractOutcomes;
-  flow(contract: FormContract): ContractFlow; // the table of steps of a schema: docs/contracts/ux.md
+  flow(contract: FormContract): ContractFlow; // The table of steps of a schema: docs/contracts/ux.md
   missing(contract: FormContract): readonly MissingContractPart[];
   /**
    * `duplicate_message` and `queue_conflict` are warnings of the edge, not of one contract: this method
    * never raises them.
    */
   warnings(contract: FormContract): readonly ContractWarning[];
-  examples(contract: FormContract): readonly string[]; // the texts checked for `hasBrokenExample`
+  examples(contract: FormContract): readonly string[]; // The texts checked for `hasBrokenExample`
 }
 
 export interface ContractOutcomes {

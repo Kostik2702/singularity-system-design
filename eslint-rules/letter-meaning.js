@@ -16,7 +16,7 @@ function isNumber(type) {
 function typesOf(context) {
   const services = context.sourceCode.parserServices;
 
-  // without types the rule would pass everything, so it fails instead
+  // Without types the rule would pass everything, so it fails instead
   if (!services?.program) {
     throw new Error('local/letter-meaning needs types: set `parserOptions.projectService`.');
   }

@@ -80,7 +80,7 @@ describe('Notice bar', () => {
           m
         </Notice>,
       );
-      // the red bar keeps a mark that shows only in forced colours
+      // The red bar keeps a mark that shows only in forced colours
       const left = view === 'bar' && tone === 'danger' ? 'svg:not(.hidden)' : 'svg';
 
       expect(off.container.querySelector(left), `${view}/${tone} off`).toBeNull();

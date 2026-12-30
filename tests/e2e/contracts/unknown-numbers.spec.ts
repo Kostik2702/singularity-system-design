@@ -154,7 +154,7 @@ test('S-7, S-1, S-4, S-5: the file has the numbers after every step', async ({ p
   ).not.toBeNull();
 
   await row(page, 'Soap call').getByRole('button', { name: 'Duplicate' }).click();
-  await backToList(page); // the copy is opened
+  await backToList(page); // The copy is opened
   await expect(rows(page)).toHaveCount(3);
   const doubled = await diskText(
     page,
@@ -165,7 +165,7 @@ test('S-7, S-1, S-4, S-5: the file has the numbers after every step', async ({ p
   expectNumbersTwice(doubled!);
   expect(doubled).not.toContain('u0000');
 
-  // both soap contracts go, both come back
+  // Both soap contracts go, both come back
   await row(page, 'Soap call').first().getByRole('button', { name: 'Delete contract' }).click();
   await expect(rows(page)).toHaveCount(2);
   await row(page, 'Soap call').first().getByRole('button', { name: 'Delete contract' }).click();
@@ -216,14 +216,14 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
     await expect(row(page, name)).toContainText('unknown form');
     await openRow(page, name);
     await expect(article(page).locator('pre')).toBeVisible();
-    // the keys of a known form are read in the order of the file
+    // The keys of a known form are read in the order of the file
     expect(await article(page).locator('pre').textContent()).toBe(pretty(contract));
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
     await expectNoMark(page);
     await backToList(page);
   }
 
-  // control of «no Edit»: the neighbour has it
+  // Control of «no Edit»: the neighbour has it
   await setAutosave(page, { isOn: true });
   await setTitle(page, 'Neighbour', 'Neighbour 2');
   await diskText(
@@ -347,7 +347,7 @@ test('S-10: a version of 20 digits is a newer version: no «Start over», the by
     page.getByRole('heading', { name: 'Contracts were saved by a newer version of the app' }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start over' })).toHaveCount(0);
-  // control: the same query finds the other button of the panel and the one of the bar
+  // Control: the same query finds the other button of the panel and the one of the bar
   await expect(page.getByRole('button', { name: 'Back to schema' })).toHaveCount(2);
   await backToSchema(page);
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));

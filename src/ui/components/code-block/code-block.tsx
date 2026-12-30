@@ -51,7 +51,7 @@ export function CodeBlock({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const isMounted = useRef(true);
 
-  // an unmount stops the timer and ignores a write that settles late
+  // An unmount stops the timer and ignores a write that settles late
   useEffect(() => {
     isMounted.current = true;
 

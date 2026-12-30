@@ -40,7 +40,7 @@ async function openBent(page: Page): Promise<void> {
   await expect(byTestId(page, 'canvas-node')).toHaveCount(2);
 }
 
-// the title block with the modification date is masked: the date changes daily
+// The title block with the modification date is masked: the date changes daily
 function options(page: Page) {
   return {
     animations: 'disabled' as const,
@@ -66,7 +66,7 @@ test.describe('Снимок листа: связь с изломами', () => {
   test('связь выделена: ручки трёх изломов на месте и совпадают с эталоном', async ({ page }) => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
     await openBent(page);
-    // select the link by clicking its line: the middle of the first segment from the node to the first bend
+    // Select the link by clicking its line: the middle of the first segment from the node to the first bend
     const at = await edges(page)
       .first()
       .locator('.react-flow__edge-path')
@@ -96,7 +96,7 @@ test.describe('Снимок листа: связь с изломами', () => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
     await openBent(page);
     await page.mouse.move(2, 2);
-    // the baseline of the selected link with handles differs from the sheet without a selection
+    // The baseline of the selected link with handles differs from the sheet without a selection
     await expect(byTestId(page, 'canvas')).not.toHaveScreenshot(
       'edge-waypoints-selected.png',
       options(page),

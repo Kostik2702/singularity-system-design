@@ -418,7 +418,7 @@ describe('queues (FR-106)', () => {
     expect(anchors(split)).toEqual(
       expect.arrayContaining(['msg-n_q-a', 'msg-n_q-x1', 'msg-n_q-b', 'msg-n_q-y1']),
     );
-    // the split group merges back with the first one: the others stay
+    // The split group merges back with the first one: the others stay
     const merged = run(allEdges, {
       e_o: [publisher('a')],
       e_i: [publisher('b')],

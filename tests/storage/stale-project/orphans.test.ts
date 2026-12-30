@@ -129,7 +129,7 @@ it.each<[string, object, number]>([
   );
 
   expect(result).toMatchObject({ ok: true, isLost: true });
-  // the look that tells the contracts lie there without their sheet, and the one before the write
+  // The look that tells the contracts lie there without their sheet, and the one before the write
   expect(
     one.storage.log.filter(
       (call) => call.path.endsWith(CONTRACTS_PATH_X) && call.op.startsWith('read'),
@@ -162,7 +162,7 @@ it.each([
 
 it('a large file of the same length that differs at its very end is judged anew', async () => {
   const world = await memoryWorld();
-  // more than one piece of the comparison, and the edges differ in the last one
+  // More than one piece of the comparison, and the edges differ in the last one
   const big = {
     e_1: Array.from({ length: 12_000 }, (_, i) => list(`c_${i}`, 't'.repeat(60))[0]!),
   };

@@ -174,7 +174,7 @@ function flat(value: unknown): string {
   });
 }
 
-/** contracts of an edge that no sheet of X has; the window never shows them, so `flat` passes them over */
+/** Contracts of an edge that no sheet of X has; the window never shows them, so `flat` passes them over */
 const LYING = 'e_9';
 
 function hasLying(content: string | null | undefined): boolean {
@@ -401,7 +401,7 @@ async function run(
   const eraseContracts = ({ windowContractsPath }: Scene) => erase(windowContractsPath);
   const outsideActions: Record<Outside, (scene: Scene) => Promise<unknown>> = {
     'X goes with its files': goWithFiles,
-    // the drop of the entry above is all of it
+    // The drop of the entry above is all of it
     'the entry goes': () => Promise.resolve(),
     'the entry and S go': eraseSheet,
     'S goes': eraseSheet,
@@ -433,7 +433,7 @@ async function run(
       (listedEntry) => listedEntry.id !== SCHEMA_X.id && listedEntry.file === sheetFile,
     );
 
-    // the files of Y are its own: this program does not spoil them
+    // The files of Y are its own: this program does not spoil them
     if (isTaken) {
       await dropX();
 
@@ -526,7 +526,7 @@ async function run(
       return false;
     }
 
-    // unless another program has replaced it since
+    // Unless another program has replaced it since
     if (!isReplaced(sheetFile, mine, event)) {
       return true;
     }
@@ -795,13 +795,13 @@ async function run(
       return null;
     }
 
-    // rule (e): X does not come to project.json without its file; what went after the last look is not seen
+    // Rule (e): X does not come to project.json without its file; what went after the last look is not seen
     const sheetFile = room.path(now.file);
     const upto = meddler.events.slice(0, index);
     const there = upto.findLast((other) => other.path === sheetFile);
     const sheet = there === undefined ? first.schemaText : there.after;
 
-    // a file that cannot be read is taken for one that is there
+    // A file that cannot be read is taken for one that is there
     if (sheet === null && there?.who === 'window' && !there.hasFailed) {
       return 'X is in project.json without x.json';
     }
@@ -815,7 +815,7 @@ async function run(
     const put = meddler.events.findLast(
       (other) => other.path === event.path && other.who === 'outside' && other.at < event.at,
     )!;
-    // a write decides by what its own pass has read, and a pass begins with project.json
+    // A write decides by what its own pass has read, and a pass begins with project.json
     const pass =
       meddler.events.findLast(
         (other) => other.path === manifest && other.op === 'readText' && other.at < event.at,
@@ -839,11 +839,11 @@ async function run(
     }
 
     if (owner === SCHEMA_X.id && !isSettled) {
-      // the edited contracts of X replace the ones of X
+      // The edited contracts of X replace the ones of X
       return null;
     }
 
-    // the same document in other bytes: nothing of it is lost
+    // The same document in other bytes: nothing of it is lost
     const after = json<object>(event.after);
 
     if (isContractsPath && after !== null && flat(after) === flat(json(event.before))) {
@@ -873,7 +873,7 @@ async function run(
     const owner = ownerOf(event.before, isContractsPath);
     const isNewer = json<{ formatVersion: number }>(event.before)?.formatVersion === 99;
 
-    // the user deleted X here: its files go, and so does one of no schema that the deletion knows
+    // The user deleted X here: its files go, and so does one of no schema that the deletion knows
     if (kind === 'delete X' && event.op === 'remove') {
       return null;
     }
@@ -881,7 +881,7 @@ async function run(
     const { put, looks } = sightsBefore(event);
     const isLooked = looks.some((other) => other.at > put.at);
 
-    // nobody edited the contracts here, so the file is read before it is written
+    // Nobody edited the contracts here, so the file is read before it is written
     if (!isLooked) {
       const isUnseen = isContractsPath && looks.length === 0;
 
@@ -889,7 +889,7 @@ async function run(
         return 'contracts nobody changed were written unseen';
       }
 
-      // put there after the look, or edited contracts over a file that came before the first save: neither can be seen
+      // Put there after the look, or edited contracts over a file that came before the first save: neither can be seen
       note('limit: not seen');
 
       return null;
@@ -956,7 +956,7 @@ async function run(
       return null;
     }
 
-    // a second copy is let through only when the last thing the window did before writing it, folder listing aside,
+    // A second copy is let through only when the last thing the window did before writing it, folder listing aside,
     // was a refused read of an earlier copy of the same bytes: it could not know them
     const made = meddler.events.filter((event) => {
       const isWritten = event.who === 'window' && event.op === 'writeBytes' && !event.hasFailed;
@@ -1092,7 +1092,7 @@ async function run(
   };
 
   const isLeftAsIs = ({ doc, lies, put }: Beside) => {
-    // as that save left it, until the contracts are edited or written
+    // As that save left it, until the contracts are edited or written
     const isOutside = doc !== null && put?.who === 'outside';
 
     if (!isOutside || left === null) {
@@ -1106,7 +1106,7 @@ async function run(
     { doc, lies, put }: Beside,
     { sheetFile, began }: Begun,
   ): string | null => {
-    // the sheet is of this save, and these contracts lay there when it began
+    // The sheet is of this save, and these contracts lay there when it began
     const isLaidBefore = meddler.events.indexOf(put as Event) < began.from;
     const hasWritten = meddler.events.slice(began.from).some(wroteSheet(sheetFile));
 
@@ -1161,7 +1161,7 @@ async function run(
   };
 
   const wasRefused = (ours: Event[], { doc, wrote }: Refusal) => {
-    // the write was refused over contracts of another schema or of a newer format, and "Undo" brought the window back
+    // The write was refused over contracts of another schema or of a newer format, and "Undo" brought the window back
     // to what it had written: it says "saved" and has written no contracts since
     const look = json<Doc & { formatVersion: number }>(
       ours.findLast((event) => event.op === 'readBytes' && event.at > wrote)?.after,
@@ -1408,7 +1408,7 @@ async function run(
 
       const question = stage.question();
 
-      // refused with a notice: a save or a load failed
+      // Refused with a notice: a save or a load failed
       if (question === null) {
         return stage.session.getSnapshot().isBusy ? 'the way out hangs' : 'stays';
       }
@@ -1433,7 +1433,7 @@ async function run(
   };
 
   const isRacedAt = (entry: RawEntry, at: number) => {
-    // changed right at the write of project.json that brings X back: no call of the window lies between
+    // Changed right at the write of project.json that brings X back: no call of the window lies between
     const windowContractsPath = room.path(contractsFileOf(entry.file));
     const calls = meddler.events.filter((event) => event.who === 'window' && event.at < at);
     const seen = last(calls)?.at ?? 0;
@@ -1449,7 +1449,7 @@ async function run(
     const { label, doc, isPressed } = turn;
     const there = json(await room.get(contractsFileOf(entry.file)).catch(() => null));
     const sheetFile = room.path(entry.file);
-    // refused before, that save goes on here: over the sheet of X what lies there stays
+    // Refused before, that save goes on here: over the sheet of X what lies there stays
     const isLaidByOther = changes(room.path(contractsFileOf(entry.file)))?.who === 'outside';
     const isStaying = isPressed && isLaidByOther && foundSheet(sheetFile, { isStillNeeded: true });
 
@@ -1537,7 +1537,7 @@ async function run(
       return judgeEvents(from, isSettled, step.kind);
     }
 
-    // the window has now what the disk had
+    // The window has now what the disk had
     hasTheirSheet = true;
     isHalfLoaded = isHalf(
       stage.editor().schema as unknown as Sheet,
@@ -1696,7 +1696,7 @@ async function run(
 
     const from = meddler.events.length;
     const doc = docOf(stage);
-    // nothing of the contracts is unsaved, and this action does not edit them
+    // Nothing of the contracts is unsaved, and this action does not edit them
     const hands = step.hands ?? [];
     const isSettledBefore = stage.open().persistence.hasSettledContracts();
     const isEditingContracts = ['field', 'reverse', 'undo', 'redo'].includes(step.kind);
@@ -1858,7 +1858,7 @@ async function run(
   };
 
   const clearTheWay = async () => {
-    // the entry of X over the file of Y: Y came right before the write of project.json
+    // The entry of X over the file of Y: Y came right before the write of project.json
     const sheetFile = (await room.entries()).find(
       (listedEntry) => listedEntry.id === SCHEMA_X.id,
     )?.file;
@@ -1914,7 +1914,7 @@ async function run(
     return null;
   };
 
-  // nobody is in the way any more: one save, and everything is there
+  // Nobody is in the way any more: one save, and everything is there
   const finish = async (): Promise<string | null> => {
     meddler.arm([], []);
     await clearTheWay();
@@ -2028,7 +2028,7 @@ const REACHED_LYING: typeof REACHED = [['a lying edge, copied', 400]];
 /** "saved" over the file that a write was refused for, at the most in 400 runs */
 const REFUSED = 'let: "Undo" after a refused write says "saved"';
 const REFUSED_AT_MOST = 2;
-/** the file with that edge came after the last read of an entry or of a write, so the window never saw it */
+/** The file with that edge came after the last read of an entry or of a write, so the window never saw it */
 const UNSEEN = 'limit: a lying edge, not seen';
 const UNSEEN_AT_MOST = 16;
 
@@ -2050,7 +2050,7 @@ async function playAll({ isMeanwhile, isLying }: Plan, counts: Counts) {
       }
     }
 
-    // near the start: a run may end with any way out
+    // Near the start: a run may end with any way out
     if (i >= RUNS) {
       steps.splice(Math.floor(randomScenes() * 2), 0, ...drawScene(randomScenes));
     }

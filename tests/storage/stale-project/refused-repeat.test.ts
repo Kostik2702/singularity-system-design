@@ -123,7 +123,7 @@ for (const repeatCase of CASES) {
     ];
 
     expect(part(after, rest)).toEqual(part(left, rest));
-    // the window keeps its own path: nothing was accepted
+    // The window keeps its own path: nothing was accepted
     expect(one.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
 
     if (name === 'rename') {
@@ -147,7 +147,7 @@ for (const repeatCase of CASES) {
       ).toEqual([first[CONTRACTS_PATH_X]]);
     }
 
-    // project.json was read once in each pass before its write, and once more by the first
+    // `project.json` was read once in each pass before its write, and once more by the first
     expect(
       one.storage.log.filter((call) => call.path.endsWith('project.json')).map((call) => call.op),
     ).toEqual(Array(3).fill('readText'));
@@ -156,7 +156,7 @@ for (const repeatCase of CASES) {
   it(`${name}, the new path holds ${there}, changed ${when}: put right, it goes through`, async () => {
     const { world, one, act } = await refusedRepeat(repeatCase);
 
-    // the disk is put right: the operation goes through where the entry points
+    // The disk is put right: the operation goes through where the entry points
     one.storage.mend();
     await world.put(MOVED, toJsonText(schemaOf(SCHEMA_X.id, 'x')));
     await world.put(MOVED_CONTRACTS, toJsonText(contractsOf(SCHEMA_X.id)));

@@ -177,7 +177,7 @@ async function shot(page: Page, name: string) {
   }
 }
 
-/** the button of the panel and then the one of its question */
+/** The button of the panel and then the one of its question */
 async function startOver(page: Page, language: Language, name: string): Promise<void> {
   await contractsView(page).getByRole('button', { name: TEXTS[language].drop }).click();
   const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));

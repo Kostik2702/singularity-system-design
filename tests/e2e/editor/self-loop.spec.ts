@@ -137,7 +137,7 @@ test.describe('Редактор: связь узла с самим собой', 
     await expect(edges(page)).toHaveCount(1);
     await expect(byTestId(page, 'edge-count')).toContainText('1');
     await page.waitForTimeout(150);
-    // exactly one link, not two
+    // Exactly one link, not two
     expect(await counts(page)).toEqual({ nodes: 1, edges: 1 });
 
     const created = await takeSnapshot(page);
@@ -146,7 +146,7 @@ test.describe('Редактор: связь узла с самим собой', 
     expect(created.edges).toHaveLength(1);
     expect(loop!.type).toBeTruthy();
     expect(loop!.path).not.toBe('');
-    // a new link is generic and its label is the name of the type
+    // A new link is generic and its label is the name of the type
     expect(loop!.type).toBe('generic');
     await expect(edgeLabel(page, loop!.id)).toHaveText(EDGE_LABEL.generic);
     await expectLoopOutside(page, first);
@@ -175,7 +175,7 @@ test.describe('Редактор: связь узла с самим собой', 
     expect(await takeSnapshot(page)).toEqual(created);
     await expect(redoButton(page)).toBeDisabled();
     await expectLoopOutside(page, first);
-    // after the redo one undo again removes the link and not the node
+    // After the redo one undo again removes the link and not the node
     await undoButton(page).click();
     await expectOnlyNode(page);
   });

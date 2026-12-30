@@ -354,7 +354,7 @@ test.describe('S-3 an editable field keeps the menu', () => {
     await field.blur();
     await page.evaluate(() => document.getSelection()!.selectAllChildren(document.body));
     await menus(page);
-    // the event alone: a real press puts the caret into the field and drops the selection first
+    // The event alone: a real press puts the caret into the field and drops the selection first
     const isRefused = await field.evaluate((element) => {
       const rect = element.getBoundingClientRect();
 
@@ -536,7 +536,7 @@ test.describe('S-4 the menu opens on selected text', () => {
 
     await dragOver(page, words, words);
     await expectOpensOn(page, centreOfBox(words), 'scrolled');
-    // the same place after the text has been scrolled away
+    // The same place after the text has been scrolled away
     await block
       .locator('div')
       .first()
@@ -607,7 +607,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     expect(seen!.selected.trim(), 'something is selected').not.toBe('');
     expect(isRefused).toBe(true);
 
-    // on a Mac a press on a text selects its word first, and the click is then on selected text
+    // On a Mac a press on a text selects its word first, and the click is then on selected text
     if (!isPressed) {
       return;
     }
@@ -728,7 +728,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
     expect(centreOfBox(await textBox(block, 'covered')).x).toBeCloseTo(at.x, 0);
     await selectIn(block, 'covered');
     await expectRefusedBeside(page, at);
-    // specimen: the same word at the same point once nothing covers it
+    // Specimen: the same word at the same point once nothing covers it
     await byTestId(page, 'settings-done').click();
 
     await block.evaluate((element) => {
@@ -835,7 +835,7 @@ test.describe('S-7 the ban is in force at any moment', () => {
     await start(page);
     await expect(byTestId(page, 'create-project')).toBeVisible();
 
-    // the sheet needs a ResizeObserver: without it the editor screen fails and nothing else does
+    // The sheet needs a ResizeObserver: without it the editor screen fails and nothing else does
     await page.evaluate(() => {
       window.ResizeObserver = class {
         constructor() {

@@ -11,7 +11,7 @@ ruleTester.run('no-inner-assign', rule as Rule.RuleModule, {
     'cache ??= build();',
     'for (i = 0; i < 2; i += 1) {}',
     'first = 1, second = 2;',
-    // what `no-return-assign`, `no-multi-assign` and `no-cond-assign` report is theirs
+    // What `no-return-assign`, `no-multi-assign` and `no-cond-assign` report is theirs
     'function f() { return (cache ??= build()); }',
     'const run = () => (total = 0);',
     'first = second = 0;',

@@ -240,7 +240,7 @@ describe('ProjectsScreen: список', () => {
       `The projects folder is unavailable: ${ROOT}. Choose another folder or check access to it.`,
     );
     expect(alert.textContent).not.toMatch(/file/i);
-    // the text sits in the same block as the change-folder button
+    // The text sits in the same block as the change-folder button
     expect(alert.parentElement?.textContent).toContain('Change folder');
     expect(screen.getByTestId('create-project')).toBeTruthy();
     expect(screen.queryByTestId('projects-list')).toBeNull();

@@ -607,7 +607,7 @@ test.describe('S-15: двойной щелчок по строке', () => {
 });
 
 test.describe('S-18: окно «Экспорт» и вход в «Контракты»', () => {
-  // not the bare name: lazy-contracts-branch.ts comes with the first load of the page
+  // Not the bare name: lazy-contracts-branch.ts comes with the first load of the page
   const VIEW = /screen\/contracts-branch\/|features\/contracts\//;
   const WINDOW = /features\/export\//;
   const gate = async (page: Page, what: RegExp) => {

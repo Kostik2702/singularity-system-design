@@ -308,8 +308,9 @@ test.describe('SSD-734: разворот связи', () => {
         await expectTheme(page, theme);
         await closeSettings(page);
         await expect(reverseButton(page)).toBeVisible();
-        // contracts-entry passes every rule but label-content-name-mismatch: axe counts the aria-hidden badge as
-        // visible text. So pass 1 runs all rules but this one with the button, pass 2 only this one without the button.
+        // `contracts-entry` passes every rule but `label-content-name-mismatch`: `axe` counts the `aria-hidden` badge
+        // as visible text. So pass 1 runs all rules but this one with the button, pass 2 only this one without the
+        // button.
         const contractsEntry = '[data-testid=contracts-entry]';
         const result = await new AxeBuilder({ page })
           .include('[data-testid=inspector]')

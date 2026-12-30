@@ -169,7 +169,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
       hasHalfSavedLink: true,
     });
 
-    // the repeat has nothing of the contracts to write: only the schema
+    // The repeat has nothing of the contracts to write: only the schema
     writer.start(afterWrite);
     expect(mocks.log).toEqual(['contracts', 'schema', 'schema']);
     mocks.finish();
@@ -253,7 +253,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     expect(store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedLink: true });
     expect(writer.isDiskStale).toBe(true);
 
-    // the next cycle writes the contracts without the reversal and the pair agrees again
+    // The next cycle writes the contracts without the reversal and the pair agrees again
     writer.start(afterWrite);
     mocks.finish();
     await expect(writer.inFlight).resolves.toBe(true);
@@ -335,7 +335,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     const disk = { schema: 'S0', contracts: 'C0' };
     const writer = createWriter({
       store,
-      // the stand-in of the real order: the manifest is read before the bytes of C are written
+      // The stand-in of the real order: the manifest is read before the bytes of C are written
       saveContracts: async () => {
         throw new Error('manifest_unreadable');
       },
@@ -441,7 +441,7 @@ async function openLinkedDisk(dir: string, stampFailure: () => Error) {
       }
     },
   });
-  // the disk before the reversal: the pair as the store holds it
+  // The disk before the reversal: the pair as the store holds it
   const state0 = store.getState();
 
   await fsp.writeFile(schemaFile, JSON.stringify(state0.schema));
@@ -497,7 +497,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
       stamp.isFailing = false;
       store.getState().undo();
-      // the contracts on the disk are the reversed ones: the part is dirty although the state is the saved one
+      // The contracts on the disk are the reversed ones: the part is dirty although the state is the saved one
       expect(store.getState()).toMatchObject({
         isDirty: true,
         hasUnsavedContracts: true,

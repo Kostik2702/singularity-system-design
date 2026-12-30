@@ -62,7 +62,7 @@ const FOLDS = [
   ['final sigma', 'ς', 'σ'],
   ['micro sign', 'µ', 'μ'],
   ['kelvin sign', 'K', 'k'],
-  // the fold of U+0390 decomposes (ι U+0308 U+0301), the fold of U+03AA U+0301 keeps ϊ U+03CA: one name only after NFC
+  // The fold of U+0390 decomposes (ι U+0308 U+0301), the fold of U+03AA U+0301 keeps ϊ U+03CA: one name only after NFC
   ['iota dialytika tonos', 'ΐ', 'Ϊ́'],
   ['dotted capital I', 'İ', 'i̇'],
   ['capital sharp s / ss', 'ẞ', 'ss'],
@@ -256,7 +256,7 @@ describe('R2-O observation (safe side of (H)): dotless i folds in the key, not o
       await deleteSchema({ adapter: world.adapter, project }, idI, clockAt(LATER_DAY)),
     );
 
-    // control: a name that folds onto nothing goes with its schema
+    // Control: a name that folds onto nothing goes with its schema
     unwrap(await deleteSchema({ adapter: world.adapter, project: next }, idZ, clockAt(LATER_DAY)));
     expect((await names(world)).filter((name) => name.includes('.contracts.'))).toEqual([
       'di.contracts.json',

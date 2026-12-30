@@ -117,7 +117,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await drawPair(page, 'S-A', 'S-B');
     await backToProjects(page);
 
-    // the rows differ by the count of diagrams, their order does not matter
+    // The rows differ by the count of diagrams, their order does not matter
     await expect(row(page, 'Same').filter({ hasText: '1 diagram' })).toHaveCount(1);
     await expect(row(page, 'Same').filter({ hasText: '0 diagrams' })).toHaveCount(1);
 
@@ -144,7 +144,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible();
     await expect(rows(page)).toHaveCount(0);
-    // control: a non-empty name creates the project, which opens by itself
+    // Control: a non-empty name creates the project, which opens by itself
     await dialog.locator('input').fill('Real');
     await expect(create).toBeEnabled();
     await page.keyboard.press('Enter');

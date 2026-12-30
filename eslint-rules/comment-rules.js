@@ -4,10 +4,10 @@
  */
 const MAX_LINES = 3;
 const MAX_WIDTH = 120;
-// what stands before a word on a comment line of its own: `// ` or ` * `
+// What stands before a word on a comment line of its own: `// ` or ` * `
 const MARK_WIDTH = 3;
 
-// identifiers of the tickets and documents of this project; a date or a version is not a section number
+// Identifiers of the tickets and documents of this project; a date or a version is not a section number
 const REFERENCE = new RegExp(
   [
     String.raw`\b(?:SSD|FR|NFR|AC|UX|US|CT|G|S)-\d`,

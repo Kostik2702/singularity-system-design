@@ -15,7 +15,7 @@ function row(page: Page, id: string) {
   return page.locator(`[data-row-key="e_web_auth/${id}"]`);
 }
 
-/** the id of a contract is its title */
+/** The id of a contract is its title */
 async function openList(page: Page, titles: string[], text = ''): Promise<void> {
   const contracts = titles.map((title, i) => createHttpEntry(title, { title, path: `/p${i}` }));
 
@@ -40,7 +40,7 @@ async function expectRows(page: Page, ids: string[]) {
   expect(shownIds).toEqual(ids);
 }
 
-/** the focus must stay in the field */
+/** The focus must stay in the field */
 async function pressInFilter(page: Page, key: string) {
   await page.keyboard.press(key);
   await expect(filter(page)).toBeFocused();
@@ -117,7 +117,7 @@ for (const key of ['Backspace', 'Delete']) {
     await page.keyboard.press(key);
     await expectRows(page, ['A', 'D']);
     await expect(row(page, 'D')).toBeFocused();
-    // two presses are two history steps: holding added none
+    // Two presses are two history steps: holding added none
     await page.keyboard.press('ControlOrMeta+z');
     await expectRows(page, ['A', 'C', 'D']);
     await page.keyboard.press('ControlOrMeta+z');
@@ -132,7 +132,7 @@ test('S-10 клавишу держат, пока фокус уходит с по
   await row(page, 'Login').focus();
   await holdKey(page, 'Backspace', 10);
   await expect(filter(page)).toBeFocused();
-  // control: the repeats reached the field and erased its text
+  // Control: the repeats reached the field and erased its text
   await expect(filter(page)).toHaveValue('');
   await expectRows(page, ['Logout', 'Users']);
 });

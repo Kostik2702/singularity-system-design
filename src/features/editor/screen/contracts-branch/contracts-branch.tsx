@@ -11,7 +11,7 @@ function pendingParts(): ContractsFrameParts {
   return {
     trail: [],
     level: CONTRACTS_LEVEL.list,
-    // the same empty busy region as the screen gives before its namespace is loaded; the feature
+    // The same empty busy region as the screen gives before its namespace is loaded; the feature
     // cannot be imported here statically
     content: (
       <div data-testid="contracts-pending" aria-busy="true" className="min-h-0 flex-1 bg-canvas" />
@@ -36,7 +36,7 @@ export function ContractsBranch(props: ContractsBranchProps) {
     <ContractsFrame {...props} parts={parts} onStep={onStep} />
   );
 
-  // one condition for the buttons of the top bar and "Undo" of an announcement
+  // One condition for the buttons of the top bar and "Undo" of an announcement
   function isHistoryHeld() {
     return model.isBusy || (props.isReversalHeld?.() ?? false);
   }

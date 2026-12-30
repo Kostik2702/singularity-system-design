@@ -266,7 +266,7 @@ describe('SessionView: the entry button in the panel (criterion 2)', () => {
     expect(entry().getAttribute('aria-label')).toBe('Contracts (1)');
     expect(within(entry()).getByTestId('contracts-entry-count').textContent).toBe('1');
     expect(world.contractsCalls()).toEqual([]);
-    // control: the entry is what reads the file, so the filter is not looking at nothing
+    // Control: the entry is what reads the file, so the filter is not looking at nothing
     fireEvent.click(entry());
     await waitFor(() => expect(world.contractsCalls('readText').length).toBeGreaterThan(0));
   });
@@ -312,7 +312,7 @@ describe('SessionView: the two views (criterion 1)', () => {
     const column = () => screen.queryAllByTestId('create-schema');
 
     expect(column()).toHaveLength(1);
-    // the sheet is held hidden for one more task: its top bar must not be drawn beside the one of the view
+    // The sheet is held hidden for one more task: its top bar must not be drawn beside the one of the view
     let most = 0;
     const watch = new MutationObserver(() => {
       most = Math.max(most, screen.queryAllByTestId('btn-back').length);
@@ -350,7 +350,7 @@ describe('SessionView: the two views (criterion 1)', () => {
     observer.disconnect();
     expect(inContracts()).not.toBeNull();
     expect(document.querySelector('[data-testid="canvas"]')).toBeNull();
-    // the view was on the screen while the sheet was still there, hidden: two tasks, not one
+    // The view was on the screen while the sheet was still there, hidden: two tasks, not one
     expect(seen).toContain('view+held');
     expect(seen.indexOf('view+held')).toBeLessThan(seen.lastIndexOf('view'));
   });
@@ -610,7 +610,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
       ).toContain('Beta'),
     );
     expect(world.contractsCalls('writeText')).toEqual([]);
-    // the other schema starts from the schema view
+    // The other schema starts from the schema view
     expect(inContracts()).toBeNull();
     expect(sheet()).not.toBeNull();
   });
@@ -661,7 +661,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
     const world = await open({ contracts: null });
 
     await enterContracts('e4');
-    // the file appears after it was read as absent
+    // The file appears after it was read as absent
     await world.storage.writeText(
       world.contractsPath,
       serializeContracts({ formatVersion: 1, schemaId: 'x', edges: {} } as ContractsFile),
@@ -682,7 +682,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
     expect(note.textContent).toContain('/p/chat/schemas/');
     fireEvent.click(within(note.closest('[role="status"]') as HTMLElement).getByRole('button'));
     expect(screen.queryByText(/Another file was in place of the contracts file/)).toBeNull();
-    // a second write of the same session does not say it again
+    // A second write of the same session does not say it again
     act(() => editTitle(world.store(), { value: 'again', edgeId: 'e4', contractId: 'n1' }));
     fireEvent.click(screen.getByTestId('btn-save'));
     await waitFor(() => expect(world.store().getState().hasUnsavedContracts).toBe(false));

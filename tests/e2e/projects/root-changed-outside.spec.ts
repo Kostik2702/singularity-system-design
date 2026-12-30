@@ -154,7 +154,7 @@ test('the history, the contracts view, the picture and the list of projects afte
   await moveAndSave(page);
   await shows(page, 'Chat 2');
 
-  // one step was made and one step is taken back: the change of the name is not a step
+  // One step was made and one step is taken back: the change of the name is not a step
   await byTestId(page, 'btn-undo').click();
   await expect.poll(async () => Math.abs((await boxOf(page, 'Alpha')).y - start.y)).toBeLessThan(2);
   await expect(byTestId(page, 'btn-undo')).toHaveAttribute('aria-disabled', 'true');

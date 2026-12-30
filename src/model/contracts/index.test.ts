@@ -48,7 +48,7 @@ const HEAVY = [
   `${ROOT}/contracts/describe.ts`,
 ];
 
-// what the first load must not carry
+// What the first load must not carry
 const LAZY = ['ops', 'queue', 'chain', 'required'].map((name) => `${ROOT}/contracts/${name}.ts`);
 
 describe('the light entry point of contracts', () => {
@@ -59,7 +59,7 @@ describe('the light entry point of contracts', () => {
   });
 
   it('stays inside the model and reaches what it needs (control: the walk finds files)', () => {
-    // the types and the constants of the model are a part of it: they live in src/common/{types,constants}/model;
+    // The types and the constants of the model are a part of it: they live in src/common/{types,constants}/model;
     // shared is taken by every layer
     const inside = [
       `${ROOT}/`,
@@ -76,7 +76,7 @@ describe('the light entry point of contracts', () => {
         `${ROOT}/contracts/file.ts`,
         `${ROOT}/contracts/envelope.ts`,
         `${ROOT}/schema/parse.ts`,
-        // reached by `import type` alone: the walk follows the model into its types
+        // Reached by `import type` alone: the walk follows the model into its types
         'src/common/types/model/contracts/contract.ts',
         'src/common/constants/model/edge-type.ts',
       ]),

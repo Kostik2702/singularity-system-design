@@ -129,7 +129,7 @@ describe('SSD-361: repeated create trigger (race)', () => {
     expect(create.getAttribute('aria-busy')).toBeNull();
     fireEvent.click(create);
     await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1));
-    // the failed attempt leaves an empty folder, so the retry gets the next free name; still one project
+    // The failed attempt leaves an empty folder, so the retry gets the next free name; still one project
     expect(await projectFolders(storage)).toHaveLength(1);
   });
 });

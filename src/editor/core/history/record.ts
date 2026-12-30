@@ -30,7 +30,7 @@ export function addIfReversal(state: HistoryState, entry: HistoryEntry): void {
 }
 
 function startStep(state: HistoryState, change: StampedHistoryChange): void {
-  // a new change cuts off the redo branch
+  // A new change cuts off the redo branch
   state.redoStack = [];
   const entry = createEntry(state, change);
 

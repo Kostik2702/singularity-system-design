@@ -44,7 +44,7 @@ function reverseNow(context: ReverseEdgeContext, phase: ContractsPhase, id: stri
     report(notice);
   }
 
-  // an edge that is gone was removed by the user: nothing to keep them here for
+  // An edge that is gone was removed by the user: nothing to keep them here for
   const isGone =
     refusal?.kind === NOTICE_KIND.rejected && refusal.error.code === MODEL_OP_ERROR.notFound;
 
@@ -66,7 +66,7 @@ function reverseAfterRead(context: ReverseEdgeContext, id: string): Promise<void
         return done;
       }
 
-      // no result: the chunk of the contracts did not come, or the session is gone and the notice
+      // No result: the chunk of the contracts did not come, or the session is gone and the notice
       // would be a stranger's
       if (isMounted.current) {
         report(lost);
@@ -76,7 +76,7 @@ function reverseAfterRead(context: ReverseEdgeContext, id: string): Promise<void
     })
     .finally(() => hold(false));
 
-  // a thrown read is a refusal that nothing has told
+  // A thrown read is a refusal that nothing has told
   session.trackReversal?.(read.catch(() => ({ notice: lost, isRefused: true, isUntold: true })));
 
   return read.then(() => undefined);

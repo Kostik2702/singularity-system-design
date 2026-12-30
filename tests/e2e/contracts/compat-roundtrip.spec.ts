@@ -312,7 +312,7 @@ async function saveBesideOrphans(page: Page) {
   });
   const schemaPath = schemaPathOf(contractsPath);
   const id = await schemaIdOf(page, contractsPath);
-  // putFile reaches the snapshot only with the app's first write, so the expected bytes are those openWorld put.
+  // `putFile` reaches the snapshot only with the app's first write, so the expected bytes are those `openWorld` put.
   const contractsBefore = contractsText(id, { e_web_auth: [TOKEN], e_gone: [GHOST] });
 
   // A sheet edit neither reads nor writes the contracts file.

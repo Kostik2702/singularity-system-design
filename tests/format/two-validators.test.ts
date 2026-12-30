@@ -212,7 +212,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
         try {
           return selfLoopEdgeIds(readFixture('bad', name)).length > 0;
         } catch {
-          return false; // these files are not schemas or go to another parser: the loop does not cover them
+          return false; // These files are not schemas or go to another parser: the loop does not cover them
         }
       });
 

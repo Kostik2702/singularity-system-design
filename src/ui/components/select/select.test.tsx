@@ -6,7 +6,7 @@ import type { SelectOption } from '@/common/types/ui/select';
 import { focusRing } from '@/ui/components/styles';
 import { Select } from './select';
 
-// jsdom lacks these APIs and Radix Select calls them.
+// `jsdom` lacks these APIs and Radix Select calls them.
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);

@@ -84,7 +84,7 @@ for (const testWindow of WINDOWS) {
       await testWindow.close(page);
       await expect(nameField(page)).toHaveValue(NAME);
       await expect(nodeByName(page, NAME)).toHaveCount(1);
-      // control: after the window the key reaches the sheet
+      // Control: after the window the key reaches the sheet
       await blank(page);
       await page.keyboard.press(UNDO);
       await expect(nodeByName(page, NAME)).toHaveCount(0);

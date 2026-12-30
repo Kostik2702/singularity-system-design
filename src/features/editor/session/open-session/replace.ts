@@ -5,7 +5,7 @@ import { setState } from '@/features/editor/session/session-context';
 
 export function install(context: SessionContext, next: Session | null): void {
   context.state.session?.persistence.dispose();
-  // one patch: an opened schema (or none left after a delete) ends the wait for the first one for
+  // One patch: an opened schema (or none left after a delete) ends the wait for the first one for
   // good. What a reversal said is about the schema left behind: not shown over another one.
   const notice = context.state.notice === context.reversal.notice ? null : context.state.notice;
 

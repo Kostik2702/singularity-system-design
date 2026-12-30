@@ -26,9 +26,9 @@ export function select(context: SessionContext, id: string): void {
     return;
   }
 
-  // a schema chosen is something begun: "to the projects" pressed before it is off
+  // A schema chosen is something begun: "to the projects" pressed before it is off
   somethingBegun();
-  // the old schema is gone from the editor after the switch: whatever must be saved is decided
+  // The old schema is gone from the editor after the switch: whatever must be saved is decided
   // first
   void depart(context, (isDiscarding) => openChosen(context, id, isDiscarding), {
     again: () => select(context, id),
@@ -43,7 +43,7 @@ async function openChosen(
 ): Promise<void> {
   const { awaited } = context;
 
-  // asked again: it can be deleted while the question of the unsaved changes is open
+  // Asked again: it can be deleted while the question of the unsaved changes is open
   if (skipDeleted(context, id)) {
     return;
   }
@@ -53,10 +53,10 @@ async function openChosen(
     canReplace: () => waitForSave(context, isDiscarding),
   });
 
-  // not on its way any more, opened or not: it may be chosen again while the queue goes on
+  // Not on its way any more, opened or not: it may be chosen again while the queue goes on
   awaited.beingOpened = null;
 
-  // not over a third one chosen meanwhile
+  // Not over a third one chosen meanwhile
   if (isStillHeading(context, id)) {
     awaited.heading = null;
 

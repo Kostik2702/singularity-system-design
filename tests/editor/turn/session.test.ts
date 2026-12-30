@@ -115,7 +115,7 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
     ]);
     expect((await world.onDisk()).join()).toBe(named.replace(',V', ''));
     expect(world.disk.writesOf('project.json')).toBe(first.length + 2);
-    // one after the other: the file of W is written before the file of V is taken away
+    // One after the other: the file of W is written before the file of V is taken away
     const at = (op: string, id: string) =>
       world.disk.log.findIndex((call) => call.op === op && call.path.endsWith(world.fileOf[id]!));
 
@@ -360,7 +360,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
     const world = await four();
     const first = manifest(world);
 
-    // the press on the row of Y takes the focus out of the field of W
+    // The press on the row of Y takes the focus out of the field of W
     mouse('mousedown');
     void world.session.rename(world.w, 'W2');
     await arrive(first, 'the name of W');
@@ -489,7 +489,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
       expect(shownIn(world)).toEqual({ notices: [], questions: 1 });
       expect(world.open()).toBe(world.x);
       expect(world.shown()).toContain('N');
-      // nobody left X, so its changes are not given up
+      // Nobody left X, so its changes are not given up
       expect((await world.nodesOnDisk(world.x)).includes('N')).toBe(answer === 'save');
       expect(world.unsaved()).toBe(answer === 'discard');
       expect(await world.onDisk()).toEqual(['X', 'W', 'V']);

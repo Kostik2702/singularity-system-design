@@ -30,7 +30,7 @@ async function zoomTo(page: Page, atLeast: number): Promise<void> {
 async function pan(page: Page, dx: number, dy: number): Promise<void> {
   const canvasBox = (await canvasOf(page).boundingBox())!;
   const x = canvasBox.x + canvasBox.width - 120;
-  const y = canvasBox.y + canvasBox.height - 80; // an empty place of the sheet
+  const y = canvasBox.y + canvasBox.height - 80; // An empty place of the sheet
 
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -39,7 +39,7 @@ async function pan(page: Page, dx: number, dy: number): Promise<void> {
 }
 
 async function watchViewports(page: Page): Promise<void> {
-  // the observer of the viewport transform lives on the document and survives the sheet being created anew
+  // The observer of the viewport transform lives on the document and survives the sheet being created anew
   await page.evaluate(() => {
     const testWindow = window as unknown as { __viewports: string[] };
 
@@ -72,7 +72,7 @@ function expectSameView(after: View, before: View): void {
 }
 
 function expectFramesAt(seen: string[], before: View): void {
-  // every frame of the sheet already has the former view: there is no fitView in between
+  // Every frame of the sheet already has the former view: there is no fitView in between
   for (const transform of seen) {
     const match = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(
       transform,
@@ -118,7 +118,7 @@ test.describe('вид листа после возврата', () => {
 
     expectFramesAt(seen, before);
 
-    // the selection and the panel
+    // The selection and the panel
     await expect(page.locator('[data-testid=canvas-edge][data-selected=true]')).toHaveCount(1);
     await expect(page.locator('[data-testid=canvas-edge][data-selected=true]')).toHaveAttribute(
       'data-edge-id',

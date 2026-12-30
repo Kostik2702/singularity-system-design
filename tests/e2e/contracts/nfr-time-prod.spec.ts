@@ -18,12 +18,12 @@ import { p95 } from './support/measure';
 
 test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
 
-/** the owner's operator asks for 20 runs or more */
+/** The owner's operator asks for 20 runs or more */
 const RUNS_IN_SERIES = 20;
 const LIMIT = { longest: 50, busy: 300 } as const;
 
 test.beforeEach(() => {
-  // the main config sees this file too, but on the dev server a time is no verdict
+  // The main config sees this file too, but on the dev server a time is no verdict
   test.skip(
     test.info().project.name !== 'nfr-prod',
     'NFR-21б — только на production-сборке: npx playwright test -c playwright.nfr-prod.config.ts',
@@ -182,7 +182,7 @@ async function measureWrite(page: Page, { cdp, text }: { cdp: CDPSession; text: 
   return { sample, log };
 }
 
-// every run is a new session of the schema: its first write makes the copy, the second sees it and makes none
+// Every run is a new session of the schema: its first write makes the copy, the second sees it and makes none
 test('SSD-893 S-12: первая и вторая запись EDGE200 с контрактами связи, которой нет в схеме (prod): p95 самой длинной задачи ≤ 50 мс, медиана busy ≤ 300 мс', async ({
   page,
 }) => {
@@ -278,7 +278,7 @@ for (const op of COUNT_OPS) {
       await takeLog(page);
       await op.act(page);
       await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
-      // the write is still ahead, so all of it falls inside the window
+      // The write is still ahead, so all of it falls inside the window
       expect(await writesOf(page), `NFR-21б ${op.id}: запись до начала окна`).toEqual([]);
       const sample = await measure(page, cdp, () => saved(page));
       const writes = await writesOf(page);
@@ -286,7 +286,7 @@ for (const op of COUNT_OPS) {
       expect(writes, `NFR-21б ${op.id}: записан файл контрактов`).toContain(placed.contractsPath);
       expect(writes, `NFR-21б ${op.id}: записан файл схемы`).toContain(placed.schemaPath);
 
-      // a new contract opens in detail: the rows are seen after the return
+      // A new contract opens in detail: the rows are seen after the return
       if (op.id !== 'delete') {
         await page.getByRole('button', { name: 'Back to list' }).click();
       }
@@ -295,7 +295,7 @@ for (const op of COUNT_OPS) {
       console.log(
         `NFR-21b ${op.id} k=${index}${index < WARMUP ? ' warm' : ''} longest=${Math.round(sample.longest)} busy=${Math.round(sample.busy)} wall=${sample.ms} longs=${JSON.stringify(sample.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
       );
-      // the undo stays outside the window: the next run starts with five rows and nothing unwritten
+      // The undo stays outside the window: the next run starts with five rows and nothing unwritten
       await byTestId(page, 'btn-undo').click();
       await expect(rows(page)).toHaveCount(5);
       await expect(view).toHaveAttribute('data-level', 'list');

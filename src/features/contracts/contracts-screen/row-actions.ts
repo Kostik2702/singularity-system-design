@@ -130,7 +130,7 @@ export function removeOpen(screen: ContractsScreenContext): void {
   }
 
   // Go to the list now, not when the row vanishes: a repeated id passes its key to the next record.
-  focus.shouldSkipListRef.current = true; // or the list entry talks over "Contract removed"
+  focus.shouldSkipListRef.current = true; // Or the list entry talks over "Contract removed"
   focus.requestFocus({ ...target, isReturn: true });
   view.setNav(listNav(view.selectedKey));
 }

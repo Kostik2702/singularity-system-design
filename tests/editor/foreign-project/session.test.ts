@@ -54,14 +54,14 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
     expect(await copies()).toHaveLength(1);
     expect(await screen.open().contracts.startOver()).not.toBeNull();
     expect(screen.editor().contracts.kind).toBe('ready');
-    // the empty file of the refused start may get a copy of its own, the broken one has exactly one
+    // The empty file of the refused start may get a copy of its own, the broken one has exactly one
     const kept = await Promise.all(
       (await copies()).map((copy) => room.world.get(`schemas/${copy}`)),
     );
 
     expect(kept.filter((content) => content === BROKEN)).toHaveLength(1);
 
-    // the swap before the write left the broken file in place: its copy is taken again, not made anew
+    // The swap before the write left the broken file in place: its copy is taken again, not made anew
     if (op === 'writeText') {
       expect(kept).toHaveLength(1);
     }
@@ -305,7 +305,7 @@ describe('a reversal and the folder of another project', () => {
   it('S-25 swapped between its halves: the folder comes back and the other half follows', async () => {
     const { room, reversedScreen } = await half();
 
-    // autosave off: the question is asked before a write is tried, the reason comes with "Save"
+    // Autosave off: the question is asked before a write is tried, the reason comes with "Save"
     reversedScreen.session.leave();
     expect((await reversedScreen.asked()).error).toBeNull();
     reversedScreen.session.answerLeave('save');
@@ -320,7 +320,7 @@ describe('a reversal and the folder of another project', () => {
     await until(() => expect(reversedScreen.question()).toBeNull());
     expect(reversedScreen.editor().schema.edges[0]!.from).toEqual({ node: 'n_2' });
     await room.back();
-    // what lies there now is the half: the contracts turned, the schema not
+    // What lies there now is the half: the contracts turned, the schema not
     expect(await room.pair()).toEqual({ from: 'n_1', side: { to: 'A' } });
     await reversedScreen.save();
     const saved = { status: reversedScreen.status(), pair: await room.pair() };
@@ -355,7 +355,7 @@ describe('a reversal and the folder of another project', () => {
         const state = await reversedScreen.closing();
 
         expect(state.hasHalfSavedLink ?? false).toBe(false);
-        // the reason is told once "Save" was tried under the question
+        // The reason is told once "Save" was tried under the question
         reversedScreen.guard.answer('save');
         await until(() => expect(reversedScreen.guard.getState().error).not.toBeNull());
         expect(reversedScreen.codeOf((await reversedScreen.closing()).error)).toBe(MISMATCH);

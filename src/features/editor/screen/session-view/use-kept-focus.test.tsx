@@ -57,7 +57,7 @@ describe('the focus kept by the column over a change of the schema', () => {
 
     headForNext();
     target.focus();
-    // taken out and put back, as a moved node is: the focus goes without an event
+    // Taken out and put back, as a moved node is: the focus goes without an event
     target.remove();
     column?.append(target);
     view.rerender(<Column sessionKey={2} />);

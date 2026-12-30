@@ -123,7 +123,7 @@ async function saveIntoFree(
   save.isLost = !free.value.isOwn;
   const isRecordOnly = save.options?.shouldWriteOnlyMissing === true && !save.isLost;
 
-  // the entry may be back by the second read: the contracts follow then too
+  // The entry may be back by the second read: the contracts follow then too
   return writeTarget(save, {
     ...run,
     file: free.value.file,
@@ -147,7 +147,7 @@ async function saveIntoKnown(
     return owner;
   }
 
-  // with `project.json` unreadable that is the error told, and nothing is written for it either
+  // With `project.json` unreadable that is the error told, and nothing is written for it either
   if (owner.value.kind === SCHEMA_OWNER.foreign) {
     if (!before.ok) {
       return before;
@@ -174,14 +174,14 @@ async function saveIntoKnown(
       return ok(project);
     }
 
-    // without `project.json` the entry is missing too
+    // Without `project.json` the entry is missing too
     isRecordOnly = true;
   }
 
   return writeTarget(save, { ...run, file: known, isAbsent, isRecordOnly, hasSeenEntry: hasEntry });
 }
 
-// not when a run of this save wrote the file that is left
+// Not when a run of this save wrote the file that is left
 function sheetSign(save: SchemaSave): Pick<WriteSigns, 'isSheetKept'> {
   return save.isKept && !save.hasWritten ? { isSheetKept: true } : {};
 }
@@ -202,7 +202,7 @@ function passedAnswer(save: SchemaSave, saved: ProjectSuccess<Project>): Project
 
 function failedAnswer(save: SchemaSave, error: ProjectError): ProjectResult<Project> {
   const { schema, hasWritten, isMovedAway, isLost, isFilled } = save;
-  // in a folder of another project no schema counts as lost
+  // In a folder of another project no schema counts as lost
   const isElsewhere = error.code === PROJECT_ERROR.projectMismatch;
 
   const failure: ProjectError = { ...error, ...sheetSign(save) };
@@ -219,7 +219,7 @@ function failedAnswer(save: SchemaSave, error: ProjectError): ProjectResult<Proj
     failure.isSchemaLost = true;
   }
 
-  // removed from the project, not only its file erased: named beside the others that are lost
+  // Removed from the project, not only its file erased: named beside the others that are lost
   if (isLost && !isElsewhere) {
     failure.gone = [...new Set([...(error.gone ?? []), schema.id])];
   }

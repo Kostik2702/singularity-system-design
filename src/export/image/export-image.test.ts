@@ -19,7 +19,7 @@ const PNG_BYTES = [
 const SVG_TEXT =
   '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><text>Привет, Chat Server — 日本語</text></svg>';
 
-// html-to-image copies the resolved display (`flow-root` for a clamped box) and loses `-webkit-box`, so the
+// `html-to-image` copies the resolved display (`flow-root` for a clamped box) and loses `-webkit-box`, so the
 // clone shows no ellipsis; this rule, shipped in the picture's own <style>, puts `-webkit-box` back.
 const CLAMP_RULE =
   '[style*="-webkit-line-clamp: "]:not([style*="-webkit-line-clamp: none"]){display:-webkit-box!important}';
@@ -49,7 +49,7 @@ function decodeEcho(bytes: Uint8Array): unknown {
   return decodeSvgEcho(new TextDecoder().decode(bytes.subarray(PNG_SIGNATURE.length)));
 }
 
-// jsdom neither loads pictures nor draws on a canvas: both are replaced, and the canvas records its calls.
+// `jsdom` neither loads pictures nor draws on a canvas: both are replaced, and the canvas records its calls.
 let pictureSize: { width: number; height: number };
 let canvasCalls: unknown[][];
 let drawnUrl: string;
@@ -255,7 +255,7 @@ describe('exportElementToPng', () => {
     expect((error as Error).cause).toBe(original);
   });
 
-  // a browser that could not draw the canvas answers `data:,` instead of throwing
+  // A browser that could not draw the canvas answers `data:,` instead of throwing
   it.each([
     ['an empty answer', 'data:,'],
     ['a PNG header without data', 'data:image/png;base64,'],
@@ -281,7 +281,7 @@ describe('exportElementToPng', () => {
   });
 });
 
-// without a rejection branch on `decode` the export would never end
+// Without a rejection branch on `decode` the export would never end
 describe('the answers of the browser about the picture', () => {
   const settledFlag = (promise: Promise<unknown>): (() => boolean) => {
     let isSettled = false;
@@ -359,7 +359,7 @@ describe('the answers of the browser about the picture', () => {
   });
 });
 
-// the values are those of tokens.css written by hand
+// The values are those of tokens.css written by hand
 describe('the picture follows the theme', () => {
   const LIGHT = '#eef0f3';
   const DARK = '#1a1d22';
@@ -414,7 +414,7 @@ describe('the picture follows the theme', () => {
   });
 });
 
-// a node name is clamped to two lines with an ellipsis on the sheet, and the picture has to show it too
+// A node name is clamped to two lines with an ellipsis on the sheet, and the picture has to show it too
 describe('the ellipsis of a clamped text in the picture', () => {
   it('PNG: the fonts the library finds stay, and the rule that restores -webkit-box follows them', async () => {
     await exportElementToPng(element);
@@ -516,7 +516,7 @@ describe('exportElementToSvg', () => {
   });
 });
 
-// the grid dots sit in an SVG <pattern> painted by a stylesheet rule only; html-to-image does not carry the rule,
+// The grid dots sit in an SVG <pattern> painted by a stylesheet rule only; html-to-image does not carry the rule,
 // so the paint has to be inline while it captures
 describe('the paint of shapes inside an SVG pattern', () => {
   const DOT_COLOR = 'rgb(195, 201, 210)';

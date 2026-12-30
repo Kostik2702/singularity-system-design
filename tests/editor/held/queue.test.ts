@@ -54,7 +54,7 @@ describe('the order of what is confirmed', () => {
     expect(await created).toEqual(done);
     expect(await Promise.all(all)).toEqual([done, done, done, done]);
     await calm();
-    // the last one is on the disk by then, and its promise tells it a few turns later
+    // The last one is on the disk by then, and its promise tells it a few turns later
     expect(order.filter((what) => what !== 'left')).toEqual(['B1', 'A1', 'B gone', 'A2']);
     expect(atLeave).toEqual(['X', 'A2', 'Zulu']);
     expect(await world.onDisk()).toEqual(['X', 'A2', 'Zulu']);
@@ -83,7 +83,7 @@ describe('the order of what is confirmed', () => {
       'rename',
       false,
     ]);
-    // the next way out is not held up by that failure
+    // The next way out is not held up by that failure
     world.session.select(A.id);
     await calm();
     expect(world.open()).toBe('A2');

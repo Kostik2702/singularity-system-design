@@ -39,7 +39,7 @@ export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): voi
     if (!getNodeType(patch.type).canTakeEdges) {
       const attached = draft.edges.filter((edge) => edge.from.node === id || edge.to.node === id);
 
-      // no edges: nothing is assigned, so Immer records no patch for the edge lists
+      // No edges: nothing is assigned, so Immer records no patch for the edge lists
       if (attached.length > 0) {
         removeEdges(
           draft,
@@ -60,7 +60,7 @@ export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): voi
 
 /** All-or-nothing: the first failing move in list order decides the error. For a repeated id the last wins. */
 export function moveNodes(draft: SchemaFile, moves: readonly NodeMove[]): void {
-  // one pass over the nodes instead of a search per move
+  // One pass over the nodes instead of a search per move
   const known = new Set(draft.nodes.map((node) => node.id));
 
   for (const move of moves) {

@@ -14,7 +14,7 @@ import { mountMouse, type Mouse } from './sheet-press';
 
 let mouse: Mouse;
 
-// the code of the contracts is loaded before a reversal asks for it
+// The code of the contracts is loaded before a reversal asks for it
 beforeAll(() => import('@/features/editor/screen/session-contracts'));
 
 beforeEach(() => {
@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
-  // the watch of the pointer is one for all the sessions of the file
+  // The watch of the pointer is one for all the sessions of the file
   await mouse.down('header');
   await mouse.up();
 });
@@ -172,7 +172,7 @@ describe('a reversal started during the wait', () => {
       expect(gesture.rig.questions).toEqual([]);
       expect(await gesture.rig.files()).toEqual(gesture.rig.initial);
       rest(gesture.rig);
-      // the refusal has been told: the next choice goes
+      // The refusal has been told: the next choice goes
       await gesture.rig.go('open Beta');
       expect(gesture.taken()).toBe(true);
     },
@@ -212,7 +212,7 @@ describe('a reversal started during the wait', () => {
     ]);
     expect(gesture.rig.notice()).not.toBeNull();
     rest(gesture.rig);
-    // nothing is given up: the next way out asks about the changes
+    // Nothing is given up: the next way out asks about the changes
     await gesture.rig.go('open Beta');
     expect(gesture.rig.questions).toHaveLength(2);
     await gesture.rig.answer('save');
@@ -230,7 +230,7 @@ describe('a reversal started during the wait', () => {
         await gesture.rig.release(gesture.read);
       }
 
-      // a refusal is told over X, and goes with it
+      // A refusal is told over X, and goes with it
       expect([gesture.taken(), gesture.rig.notice() !== null]).toEqual([
         false,
         isRefused && ends === 'before',

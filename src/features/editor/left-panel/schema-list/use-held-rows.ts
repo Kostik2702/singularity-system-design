@@ -8,7 +8,7 @@ import { passFocusOn } from './row-focus';
 export function useHeldRows({ schemas, onRename }: HeldRowsOptions): HeldRows {
   const [renaming, setRenaming] = useState<HeldSchemaRow | null>(null);
   const [deleting, setDeleting] = useState<HeldSchemaRow | null>(null);
-  // a row being renamed or deleted does not vanish from under the hands when its schema leaves the
+  // A row being renamed or deleted does not vanish from under the hands when its schema leaves the
   // project
   const rows = withHeld(schemas, [renaming, deleting]);
 
@@ -19,7 +19,7 @@ export function useHeldRows({ schemas, onRename }: HeldRowsOptions): HeldRows {
   async function renameSchema(id: string, name: string) {
     const ok = (await onRename(id, name)) !== false;
 
-    // the user may have moved on to another row while the write ran
+    // The user may have moved on to another row while the write ran
     if (ok) {
       closeName(id);
     }

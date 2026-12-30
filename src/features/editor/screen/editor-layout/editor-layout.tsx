@@ -20,12 +20,12 @@ export function EditorLayout({
         {alerts}
         {center}
       </main>
-      {/* absent, not empty: its effects are then cleaned up before those of the centre */}
+      {/* Absent, not empty: its effects are then cleaned up before those of the centre */}
       {right === undefined ? null : <RightColumn isRightInert={isRightInert}>{right}</RightColumn>}
     </>
   );
 
-  // inside `EditorFrame`: its left column is there already
+  // Inside `EditorFrame`: its left column is there already
   if (slots !== null) {
     return (
       <>

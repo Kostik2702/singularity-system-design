@@ -30,13 +30,13 @@ import {
 
 const NOW = { now: () => new Date('2026-12-19T12:00:00.000Z') };
 
-/** the expected volumes, see docs/contracts/architecture.md */
+/** The expected volumes, see docs/contracts/architecture.md */
 const EXPECTED: Record<
   Exclude<FixtureName, 'PERF500'>,
   {
     edges: number;
     perEdge: number;
-    /** contracts of HOT_EDGE when they differ from perEdge */
+    /** Contracts of HOT_EDGE when they differ from perEdge */
     hot?: number;
     total: number;
     big?: { fields: number; lines: number };
@@ -53,7 +53,7 @@ type IdentifiedContract = Record<string, unknown> & { id: string; form: string }
 type List = Array<{ id: string; name: string; type: string }>;
 
 /**
- * the test's own table of the main list and example of every form, written from the model types, not from the generator
+ * The test's own table of the main list and example of every form, written from the model types, not from the generator
  */
 function mainOf(contract: IdentifiedContract): { list: List; example: string } {
   const at = (value: unknown, key: string) => (value as Record<string, unknown>)[key];
@@ -82,7 +82,7 @@ function mainOf(contract: IdentifiedContract): { list: List; example: string } {
   }
 }
 
-/** puts the pair into a fresh project of the product storage and reads it with the product code */
+/** Puts the pair into a fresh project of the product storage and reads it with the product code */
 async function loadThroughProduct(name: FixtureName) {
   const storage = new MemoryStorage();
   const created = await createProject(storage, { root: '/projects', name: 'Big' }, NOW);
@@ -163,7 +163,7 @@ async function loadPair(name: PairName) {
   return { pair, id, sheet, doc: contracts.value.doc };
 }
 
-// loading a pair takes seconds and no test changes what it gets, so the tests share one load
+// Loading a pair takes seconds and no test changes what it gets, so the tests share one load
 function readPair(name: PairName) {
   const pair = loaded.get(name) ?? loadPair(name);
 
@@ -251,7 +251,7 @@ function expectDistinctResponses({ responses }: Raw200Contract): void {
 
 describe('SSD-608: генератор пар S+C', () => {
   it.each(FIXTURES)('%s: две генерации байт в байт равны (в памяти и на диске)', (name) => {
-    // compare hashes, not strings: a diff of two different 12 MB strings hangs the runner
+    // Compare hashes, not strings: a diff of two different 12 MB strings hangs the runner
     const first = buildFixture(name);
     const second = buildFixture(name);
 
@@ -270,7 +270,7 @@ describe('SSD-608: генератор пар S+C', () => {
     expect(fileSha(secondFixture.schemaPath)).toBe(fileSha(firstFixture.schemaPath));
     expect(secondFixture.schemaSha).toBe(firstFixture.schemaSha);
     expect(secondFixture.contractsSha).toBe(firstFixture.contractsSha);
-    // control: the hash is of the file on disk and of what is in memory, not of nothing
+    // Control: the hash is of the file on disk and of what is in memory, not of nothing
     expect(fileSha(firstFixture.schemaPath)).toBe(firstFixture.schemaSha);
     expect(firstFixture.schemaSha).toBe(sha256(first.schema));
 
@@ -308,7 +308,7 @@ describe('SSD-608: генератор пар S+C', () => {
       const { id, pair, sheet, doc } = await readPair(name);
 
       expect(doc.schemaId).toBe(id);
-      // canonical text: the product would write exactly these bytes
+      // Canonical text: the product would write exactly these bytes
       expect(sha256(serializeContracts(doc))).toBe(sha256(pair.contracts!));
 
       for (const edge of sheet.edges) {
@@ -325,10 +325,10 @@ describe('SSD-608: генератор пар S+C', () => {
       const { sheet, doc } = await readPair(name);
       const synced = structuredClone(sheet);
 
-      // the product's own reconciliation changes nothing on a consistent pair
+      // The product's own reconciliation changes nothing on a consistent pair
       syncContractCounts(synced, doc);
 
-      // by hand as well: a link without contracts has neither the count in S nor an entry in C
+      // By hand as well: a link without contracts has neither the count in S nor an entry in C
       expect(synced).toEqual(sheet);
       expect(indexed(sheet)).toHaveLength(want.edges);
       expect(Object.keys(doc.edges)).toHaveLength(want.edges);
@@ -381,7 +381,7 @@ describe('SSD-608: генератор пар S+C', () => {
       if (name === 'PERF500-C' || name === 'PERF500-C50') {
         expect(formsSeen.sort()).toEqual(['async', 'data', 'generic', 'grpc', 'http', 'websocket']);
       } else {
-        expect(formsSeen).toEqual(['http']); // the single link with contracts is an HTTP one
+        expect(formsSeen).toEqual(['http']); // The single link with contracts is an HTTP one
         expect(indexed(sheet)[0]!.id).toBe(pair.hot.edgeId);
       }
     },
@@ -395,19 +395,19 @@ describe('SSD-608: генератор пар S+C', () => {
       const source = JSON.parse(perf500Text()) as SchemaFile;
       const stripped = JSON.parse(pair.schema) as SchemaFile;
 
-      // apart from the counts and the schema id, the reference is unchanged
+      // Apart from the counts and the schema id, the reference is unchanged
       for (const edge of stripped.edges) {
         delete edge.contractCount;
       }
 
       expect({ ...stripped, id: source.id }).toEqual(source);
-      // and the bytes: without the inserted counts and with the old id it is exactly the reference text
+      // And the bytes: without the inserted counts and with the old id it is exactly the reference text
       expect(sha256(withoutCounts(pair.schema, id))).toBe(sha256(perf500Text()));
     },
     120_000,
   );
 
-  // the numbers come from the parsed text of the generated C, not from the constants of the generator
+  // The numbers come from the parsed text of the generated C, not from the constants of the generator
   it('EDGE200: большой контракт — 20 ответов, 50 полей тела, пример ≥ 1000 строк и ≥ 100 КБ; остальные обычные', () => {
     const big = edge200List()[0]!;
 
@@ -421,7 +421,7 @@ describe('SSD-608: генератор пар S+C', () => {
   it('EDGE200: остальные 199 контрактов обычного размера', () => {
     const list = edge200List();
     const rest = list.slice(1);
-    // the same measure on an ordinary pair gives small numbers, so the large ones above mean something
+    // The same measure on an ordinary pair gives small numbers, so the large ones above mean something
     const small = (JSON.parse(buildFixture('PERF500-C1').contracts!) as Raw200).edges['e_000']![0]!;
 
     expect(list).toHaveLength(200);
@@ -437,7 +437,7 @@ describe('SSD-608: генератор пар S+C', () => {
     expect(Buffer.byteLength(small.example)).toBeLessThan(100 * 1024);
   });
 
-  // these hashes pin the bytes of fixtures that measurements compare between runs
+  // These hashes pin the bytes of fixtures that measurements compare between runs
   it.each([
     ['PERF500', '370742ce5bf6', null],
     ['PERF500-C', 'a6c21d200651', 'c05b4821a4c1'],

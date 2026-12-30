@@ -44,7 +44,7 @@ function docOf(edges: Record<string, unknown[]>): ContractsFile {
   return { ...emptyContractsFile('sch_1'), edges } as ContractsFile;
 }
 
-/** also checks that undo and redo restore the content and the file text exactly */
+/** Also checks that undo and redo restore the content and the file text exactly */
 function run(doc: ContractsFile, op: (draft: ContractsFile) => void): ContractsFile {
   const [next, patches, inverse] = produceWithPatches(doc, (draft) => {
     op(draft as ContractsFile);
@@ -76,7 +76,7 @@ function show(list: unknown): string {
     .join(' ');
 }
 
-/** the address the screen builds for the part at `place` */
+/** The address the screen builds for the part at `place` */
 function getAddress(list: unknown, place: number) {
   return partAddresses((list as RawRecord[]).map((part) => part['id'] as string))[place]!;
 }
@@ -235,7 +235,7 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
 });
 
 describe('SSD-802 S-7: длинная работа совпадает с эталоном', () => {
-  /** mulberry32: the same sequence for the same seed */
+  /** `mulberry32`: the same sequence for the same seed */
   const random = (seed: number) => () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -266,7 +266,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
 
   interface Session {
     nextInteger: (count: number) => number;
-    model: RawRecord[]; // the reference model: a plain array
+    model: RawRecord[]; // The reference model: a plain array
     doc: ContractsFile;
     done: Done[];
     undone: Done[];
@@ -337,7 +337,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
     act(session, (draft) => moveContractPart(draft, graph, args), after);
   }
 
-  // the application only ever adds a new id: repeats come from the starting list
+  // The application only ever adds a new id: repeats come from the starting list
   function addPart(session: Session, { step }: Drawn): void {
     const part = { ...made(session.nextInteger, session.nextMark++), id: `new${step}` };
 
@@ -453,7 +453,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
       }
     }
 
-    // control: every kind of action happened, and repeated ids were among the addresses
+    // Control: every kind of action happened, and repeated ids were among the addresses
     for (const count of Object.values(total)) {
       expect(count).toBeGreaterThan(300);
     }
@@ -694,7 +694,7 @@ describe('SSD-802 S-14: запись с другим составом - друг
   });
 });
 
-/** places of the records that differ from the original, like `e1[1]` */
+/** Places of the records that differ from the original, like `e1[1]` */
 function changed(before: ContractsFile, after: ContractsFile): string[] {
   return Object.keys(before.edges).flatMap((edgeId) =>
     before.edges[edgeId]!.flatMap((contract, i) => {
@@ -834,7 +834,7 @@ describe('SSD-802 S-15: повтор id контракта не уводит п�
 });
 
 describe('SSD-802, возврат лида: очистка общего поля, когда копия - повтор id', () => {
-  // a cleared key is removed by replacing the whole record, and the replacement must land on the copy, not on the first
+  // A cleared key is removed by replacing the whole record, and the replacement must land on the copy, not on the first
   // one
   const full = (id: string, name: string, mark: string): RawRecord =>
     message(
@@ -891,7 +891,7 @@ describe('SSD-802, возврат лида: очистка общего поля
 });
 
 describe('SSD-802, возврат лида: присоединение к сообщению рядом с повтором id', () => {
-  // joinQueueMessage replaces the whole record too
+  // `joinQueueMessage` replaces the whole record too
   const empty = (id: string, name: string): RawRecord => {
     const raw = message({ id, name, content: '' });
 
@@ -1028,7 +1028,7 @@ describe('SSD-802: место на экране равно месту в фай�
     const known = (list: unknown[]) =>
       readContract(contractWith({ form, base }, path, list)).isKnown;
 
-    // control: a repeated id is readable, also with an unknown key
+    // Control: a repeated id is readable, also with an unknown key
     expect(known([good({ id: 'p', mark: 'A' }), good({ id: 'p', mark: 'B' })])).toBe(true);
 
     for (const bad of [

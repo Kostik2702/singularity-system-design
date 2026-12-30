@@ -39,7 +39,7 @@ describe('SSD-361: focus on entry (A-18)', () => {
     );
     await waitFor(() => expect(screen.queryAllByTestId('project-row')).toHaveLength(2));
 
-    // control: the rows are there and cannot be opened
+    // Control: the rows are there and cannot be opened
     for (const row of screen.getAllByTestId('project-row')) {
       expect((row as HTMLButtonElement).disabled).toBe(true);
     }

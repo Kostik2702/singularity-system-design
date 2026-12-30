@@ -33,7 +33,7 @@ function manifestPath(world: World) {
   return world.storage.join(world.project.dir, 'project.json');
 }
 
-/** project.json changed outside the app. */
+/** `project.json` changed outside the app. */
 async function editManifest(
   world: World,
   change: (schemas: SchemaListEntry[]) => SchemaListEntry[],
@@ -108,7 +108,7 @@ async function says(
   await setLanguage('en');
 }
 
-// the texts of the file of this schema are not changed by the ticket: typed from the product before it
+// The texts of the file of this schema are not changed by the ticket: typed from the product before it
 const OWN: Record<Language, (path: string) => string> = {
   ru: (filePath) =>
     `Файл контрактов появился на диске после того, как контракты были прочитаны. Он сохранён рядом как ${filePath}; записаны контракты из приложения.`,
@@ -147,7 +147,7 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
   ])('%s', async (state) => {
     const isLate = state.startsWith('A is back');
     const world = await setup();
-    // the returned schema is one the window has never listed; its file is schemas/a.json
+    // The returned schema is one the window has never listed; its file is schemas/a.json
     const owner = isLate ? 'sch_a' : world.betaId;
     const name = isLate ? 'a.contracts.json' : fileOfSchemaA(world);
     const text = state.startsWith('broken') ? broken(owner) : whole(owner);
@@ -187,7 +187,7 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
     expect(await world.onDisk(path)).toBe(text);
     expect(await written(world)).toEqual(['n1']);
     expect(await world.onDisk(pathA)).toBe('A keeps this');
-    // without project.json the list is the one in the memory of the window, where A still has its first name
+    // Without project.json the list is the one in the memory of the window, where A still has its first name
     await says(world, 'editor.screen.alerts.contractsAsideOwner', {
       owner: hasNoManifest ? 'Beta' : 'Заказы',
       path,
@@ -446,7 +446,7 @@ describe('S-3: a write that failed after the copy: the path and the owner are of
 
     held.release();
     await Promise.all([saving, switching]);
-    // the other schema opens after that write: the strip over it is still of the copy it names
+    // The other schema opens after that write: the strip over it is still of the copy it names
     await vi.waitFor(() => expect(world.open().schemaId).toBe(world.betaId), { timeout: 5000 });
     await says(world, 'editor.screen.alerts.contractsAsideOwner', owner(await only(world), world));
   });
@@ -510,7 +510,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
   ];
 
   it.each(rows)('%s', async (_, { first, panel, then, key }) => {
-    // the panel "not found" needs an edge that promises contracts
+    // The panel "not found" needs an edge that promises contracts
     const world = await createWorld({
       hasBeta: true,
       index: panel === 'missing' ? { e1: 1 } : {},
@@ -561,7 +561,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
     const first = (await copies(world)).map((copy) => schemaPathOf(world, copy));
 
     expect(first).toHaveLength(1);
-    // the person gives the copy its name back
+    // The person gives the copy its name back
     await world.storage.inner.remove(first[0]!);
     await world.putOutside(stray);
     world.session.report(null);
@@ -582,7 +582,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
     expect(noticeOf(world)).toMatchObject({ kind: 'contractsAside', hasDropped: true });
   });
 
-  // a panel after a failed write: built on the part itself, the session does not release unsaved contracts.
+  // A panel after a failed write: built on the part itself, the session does not release unsaved contracts.
   // `later`: what is put in the place of the file before the next entry; on each panel it is gone before "Start over"
   const later: [string, ((knownIds: Ids) => string) | null][] = [
     ['missing', null],
@@ -620,7 +620,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
     return { world, store, onAside, part };
   }
 
-  // the release took the counts from the document: the edge promises a contract again
+  // The release took the counts from the document: the edge promises a contract again
   function promiseOneContract(store: ReturnType<typeof createEditorStore>) {
     const { schema } = store.getState();
 

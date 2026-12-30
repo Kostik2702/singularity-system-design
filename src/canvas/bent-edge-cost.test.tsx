@@ -243,7 +243,7 @@ function cornersOf(pathData: string | null): Point[] {
   const out: Point[] = [];
 
   commands.forEach((command, i) => {
-    // an `L` that runs into a `Q` is the stretch before a rounded corner, not a corner
+    // An `L` that runs into a `Q` is the stretch before a rounded corner, not a corner
     if (command.kind === 'L' && commands[i + 1]?.kind === 'Q') {
       return;
     }
@@ -290,12 +290,12 @@ describe('A bend dragged on a big sheet', () => {
     const store: EditorStore = createEditorStore(schema);
 
     mountSheet(store);
-    // the lines are drawn once each when the sheet opens: the 350 with bends
+    // The lines are drawn once each when the sheet opens: the 350 with bends
     expect(calls()).toBe(350);
     const start = { ...schema.layout.edges['e_000']!.waypoints[0]! };
 
     act(() => store.getState().select({ nodes: [], edges: ['e_000'] }));
-    // choosing the edge does not move its line, so it is not looked for again
+    // Choosing the edge does not move its line, so it is not looked for again
     expect(calls()).toBe(350);
     const routed = lineOf('e_000');
     const element = handleAt(0);
@@ -306,7 +306,7 @@ describe('A bend dragged on a big sheet', () => {
       buttons: 1,
       ...toClientPoint(start),
     });
-    // a click that does not move is not a drag: the line stays as it is
+    // A click that does not move is not a drag: the line stays as it is
     expect(calls()).toBe(350);
     expect(lineOf('e_000')).toBe(routed);
     const before = calls();
@@ -420,7 +420,7 @@ describe('A bend dragged on a big sheet', () => {
         const now = lineOf('e_000');
 
         if (end === 'deselect') {
-          // chosen again: still the looked-for line, the flag did not wait for the handles to come back
+          // Chosen again: still the looked-for line, the flag did not wait for the handles to come back
           act(() => store.getState().select({ nodes: [], edges: ['e_000'] }));
           expect(lineOf('e_000')).toBe(now);
           expect(calls() - before).toBe(1);
@@ -432,7 +432,7 @@ describe('A bend dragged on a big sheet', () => {
   });
 
   it('the oracle of the plain line agrees with a line worked out by hand', () => {
-    // e_000: n_000 at (72, 96) to n_001 at (288, 96), handles of 12 px, two bends
+    // `e_000`: `n_000` at (72, 96) to `n_001` at (288, 96), handles of 12 px, two bends
     const source: PathAnchor = { x: 262, y: 128, side: 'right' };
     const target: PathAnchor = { x: 282, y: 128, side: 'left' };
 
@@ -497,7 +497,7 @@ describe('An edit that leaves a line where it is, on a big sheet', () => {
     expect(calls() - before).toBe(0);
   }, 60_000);
 
-  // the control: the same sheet, an edit that does change the line
+  // The control: the same sheet, an edit that does change the line
   it('a changed bend still looks for the line once and draws a new one', () => {
     const store: EditorStore = createEditorStore(bigBentSchema());
 
@@ -544,7 +544,7 @@ describe('An edit that leaves a line where it is, on a big sheet', () => {
 });
 
 describe('A node dragged on a big sheet', () => {
-  // d3-drag reads event.view and listens on it for the rest of the gesture (see canvas.test.tsx)
+  // `d3-drag` reads `event.view` and listens on it for the rest of the gesture (see `canvas.test.tsx`)
   function mouse(target: Element, type: 'mouseDown' | 'mouseMove' | 'mouseUp', { x, y }: Point) {
     const event = createEvent[type](target, { clientX: x, clientY: y, button: 0 });
 
@@ -565,7 +565,7 @@ describe('A node dragged on a big sheet', () => {
     const store: EditorStore = createEditorStore(schema);
 
     mountSheet(store);
-    // the view is fitted on the first update after the nodes are known; a drag before it would jump
+    // The view is fitted on the first update after the nodes are known; a drag before it would jump
     act(() => store.getState().select({ nodes: [id], edges: [] }));
 
     await waitFor(() => {
@@ -579,7 +579,7 @@ describe('A node dragged on a big sheet', () => {
     return { store, schema, wrapper };
   }
 
-  // the end that is dragged is the target of e_000 (n_001) or the source of e_000 and e_480 (n_000)
+  // The end that is dragged is the target of e_000 (n_001) or the source of e_000 and e_480 (n_000)
   for (const id of ['n_001', 'n_000']) {
     it(`draws the bent lines of ${id} plain while it moves and looks for each once when it is let go`, async () => {
       const { store, schema, wrapper } = await mountDragging(id);
@@ -598,7 +598,7 @@ describe('A node dragged on a big sheet', () => {
       ] as const) {
         mouse(wrapper, 'mouseMove', { x, y });
 
-        // the first move only starts the drag; the node has not left its place yet
+        // The first move only starts the drag; the node has not left its place yet
         if (cornerOf(wrapper).x === layoutPosition(schema, id).x) {
           continue;
         }
@@ -623,7 +623,7 @@ describe('A node dragged on a big sheet', () => {
 
   it('has a line without bends follow its node in the render that moves the node', async () => {
     const { wrapper } = await mountDragging('n_001');
-    // the lines of n_001 without bends are e_001 and e_481
+    // The lines of n_001 without bends are e_001 and e_481
     const seen: { node: string; was: string }[] = [];
 
     mouse(wrapper, 'mouseDown', { x: 400, y: 300 });
@@ -641,7 +641,7 @@ describe('A node dragged on a big sheet', () => {
 
     probe.onSmooth = null;
     mouse(wrapper, 'mouseUp', { x: 470, y: 360 });
-    // each line is drawn before the commit that moves the node, not in a render after it
+    // Each line is drawn before the commit that moves the node, not in a render after it
     expect(seen.length).toBeGreaterThanOrEqual(2);
 
     for (const { node, was } of seen) {

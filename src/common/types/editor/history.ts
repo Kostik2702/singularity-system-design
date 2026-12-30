@@ -147,7 +147,7 @@ export interface HistoryState extends HistoryOptions {
   // Stamps are never reused, so a saved state that was evicted by the limit or cut off by a new
   // change can never equal `current` again: the part stays dirty until the next markSaved.
   saved: PartStamps;
-  // the entry the next change may merge into; cleared by undo (and so redo needs no reset), reset
+  // The entry the next change may merge into; cleared by undo (and so redo needs no reset), reset
   // and markSaved of a part it touches (markSaved keeps a drag gesture's entry)
   mergeTarget: HistoryEntry | null;
   // The linked (reversal) entries that are applied now, and the ones that were applied when each part was
@@ -155,7 +155,7 @@ export interface HistoryState extends HistoryOptions {
   // limit evicted or a new change cut off, and the disk still holds what it did.
   applied: Set<number>;
   savedApplied: Record<DocPart, Set<number>>;
-  // the file of the part is on disk but its record is not (`markLinkedWritten` with `hasRecordFailed`): the part stays
+  // The file of the part is on disk but its record is not (`markLinkedWritten` with `hasRecordFailed`): the part stays
   // dirty until `markSaved`, whatever an undo or redo does to the position
   unrecorded: Record<DocPart, boolean>;
 }

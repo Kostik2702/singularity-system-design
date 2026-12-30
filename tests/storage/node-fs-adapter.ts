@@ -59,7 +59,7 @@ function parentOf(path: string): string {
 }
 
 /**
- * rmdir says ENOTDIR both when `path` is a file and when a folder of the path is one (then it is not there).
+ * `rmdir` says ENOTDIR both when `path` is a file and when a folder of the path is one (then it is not there).
  * The Tauri adapter looks like `stat`, following links: a link to a folder is `io`, a dangling one `not_found`,
  * a link to a file `not_a_directory`.
  */

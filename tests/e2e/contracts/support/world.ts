@@ -5,7 +5,7 @@ import type { SsdTestHandle } from '@/common/types/app/platform';
 import { openEmptySheet, replaceEmptySheet, byTestId } from '@tests/e2e/editor/support';
 import { createHttpEntry } from '@/model/fixtures-contracts';
 
-// the same type as the platform declares: a second description of the handle broke the typecheck
+// The same type as the platform declares: a second description of the handle broke the typecheck
 declare global {
   interface Window {
     __SSD_TEST__?: SsdTestHandle;
@@ -24,15 +24,15 @@ export interface WorldEdge {
   type: string;
   from: string;
   to: string;
-  /** the count in the schema index; by default the number of `contracts[id]` */
+  /** The count in the schema index; by default the number of `contracts[id]` */
   count?: number;
 }
 export interface World {
   nodes: WorldNode[];
   edges: WorldEdge[];
-  /** exactly what lies in the contracts file; null means there is no file */
+  /** Exactly what lies in the contracts file; null means there is no file */
   contracts?: Record<string, Record<string, unknown>[]> | null;
-  /** raw text of the file in place of a document, for a damaged one */
+  /** Raw text of the file in place of a document, for a damaged one */
   rawContracts?: string;
 }
 
@@ -97,7 +97,7 @@ export function schemaText(world: World): string {
   });
 }
 
-/** read from the snapshot in sessionStorage */
+/** Read from the snapshot in sessionStorage */
 async function schemaPath(page: Page): Promise<string> {
   return page.evaluate(() => {
     const snap = JSON.parse(window.sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -165,7 +165,7 @@ export async function openWorld(
     url: '/?storage=session',
     viewport: options.viewport,
   });
-  // without `schemaName` the file takes the name of the record, with it both get the given one
+  // Without `schemaName` the file takes the name of the record, with it both get the given one
   const doc = JSON.parse(schemaText(world)) as { name?: string };
 
   doc.name = options.schemaName;
@@ -241,7 +241,7 @@ export async function enterContracts(page: Page): Promise<void> {
   await expect(byTestId(page, 'contracts-view')).toBeVisible();
 }
 
-/** null means there is no file */
+/** `null` means there is no file */
 export async function fileText(page: Page, path: string): Promise<string | null> {
   return page.evaluate((filePath) => {
     const snap = JSON.parse(
@@ -259,7 +259,7 @@ export async function fileText(page: Page, path: string): Promise<string | null>
   }, path);
 }
 
-/** taken from the transform of the React Flow viewport */
+/** Taken from the transform of the React Flow viewport */
 export async function viewOf(page: Page): Promise<{ x: number; y: number; zoom: number }> {
   return page.evaluate(() => {
     const element = document.querySelector('.react-flow__viewport') as HTMLElement | null;
@@ -280,7 +280,7 @@ export async function viewOf(page: Page): Promise<{ x: number; y: number; zoom: 
   });
 }
 
-/** every link has its own pair of nodes, so the lines do not overlap */
+/** Every link has its own pair of nodes, so the lines do not overlap */
 const TYPE_KEYS = ['http', 'websocket', 'grpc', 'async', 'data', 'generic', 'soap'] as const;
 
 export const TYPES_WORLD: World = {
@@ -387,7 +387,7 @@ export const QUEUE_WORLD: World = {
   },
 };
 
-/** by default the theme follows the system setting */
+/** By default the theme follows the system setting */
 export async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('radio', { name: theme === 'dark' ? 'Dark' : 'Light', exact: true }).click();

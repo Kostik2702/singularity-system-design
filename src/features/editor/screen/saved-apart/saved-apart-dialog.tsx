@@ -13,7 +13,7 @@ export function SavedApartDialog({ shown, name, onKeep, onDelete }: SavedApartDi
     }
   }
 
-  // the second click of a double one does not answer the window
+  // The second click of a double one does not answer the window
   function handleKeep(event: MouseEvent) {
     if (event.detail < 2) {
       onKeep();

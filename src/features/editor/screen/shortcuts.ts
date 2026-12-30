@@ -174,7 +174,7 @@ export function useEditorShortcuts(handlers: Partial<Record<ShortcutAction, () =
       const action = shortcutFor(event);
 
       if (action === null) {
-        // the browser and the webview zoom the whole page with these keys, in a field and under a
+        // The browser and the webview zoom the whole page with these keys, in a field and under a
         // dialog too
         if (zoomActionOf(event) !== null || isNativeHistoryUnderOverlay(event)) {
           event.preventDefault();

@@ -93,7 +93,10 @@ afterEach(cleanup);
 
 type Edges = Record<string, ContractsFile['edges'][string]>;
 
-/** e1 a -> b with a contract, e2 a -> b with no contracts, e3 a loop on a, e4 b -> a of the same type as e1. */
+/**
+ * `e1` `a` -> `b` with a contract, `e2` `a` -> `b` with no contracts, `e3` a loop on `a`, `e4` `b` -> `a` of the same
+ * type as `e1`.
+ */
 const EDGES: SchemaEdge[] = [
   { id: 'e1', type: 'http', from: { node: 'a' }, to: { node: 'b' }, contractCount: 1 },
   { id: 'e2', type: 'async', from: { node: 'a' }, to: { node: 'b' } },
@@ -268,7 +271,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     expect(openedSession.reads()).toBe(1);
     expect(ends(store, 'e1')).toBe('b>a');
     expect(responseOf(store)).toEqual({ to: 'A' });
-    // a step of the contracts in the history keeps the document from being released
+    // A step of the contracts in the history keeps the document from being released
     expect(store.getState().contracts.kind).toBe('ready');
     expect(report).not.toHaveBeenCalled();
   });
@@ -304,7 +307,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     expect(ends(store, 'e1')).toBe('b>a');
     expect(ends(store, 'e2')).toBe('a>b');
     expect(openedSession.reads()).toBe(1);
-    // the guard is lifted when the read ends
+    // The guard is lifted when the read ends
     store.getState().undo();
     expect(hook.result.current.reverseEdge('e1')).toBeUndefined();
     expect(ends(store, 'e1')).toBe('b>a');
@@ -380,7 +383,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
   });
 
   it('no file, index 0: an empty document, a step of the schema alone', async () => {
-    // no edge of the schema promises contracts, so the missing file is an empty document
+    // No edge of the schema promises contracts, so the missing file is an empty document
     const world = await createWorld({
       contracts: null,
       edges: EDGES.map((edge) => ({ ...edge, contractCount: undefined })),
@@ -683,7 +686,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
     held.release();
     await waitFor(() => expect(text('inspector-from')).toBe('B'));
     await idle();
-    // one click took one step: the ready document is reversed once
+    // One click took one step: the ready document is reversed once
     expect({
       ...readInspector(),
       disabled: button().getAttribute('aria-disabled'),
@@ -1304,7 +1307,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       await rig.session.remove(rig.schemaId);
     });
 
-    // the screen takes the old sheet down with its session
+    // The screen takes the old sheet down with its session
     rig.hook.unmount();
     await act(nextTask);
     expect(rig.openId()).toBe(rig.beta);
@@ -1333,7 +1336,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
         await record.reached;
       });
 
-      // read before the files are removed it reverses, after that it finds no file and refuses
+      // Read before the files are removed it reverses, after that it finds no file and refuses
       if (when === 'while the delete is written') {
         await rig.release();
       }

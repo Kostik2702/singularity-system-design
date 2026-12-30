@@ -110,7 +110,7 @@ describe('saveAll', () => {
     edit('v1');
 
     expect(await persistence.saveAll()).toBe(false);
-    // flush writes once and stops at the failure; save() tries once more
+    // `flush` writes once and stops at the failure; `save()` tries once more
     expect(write).toHaveBeenCalledTimes(2);
     persistence.dispose();
   });

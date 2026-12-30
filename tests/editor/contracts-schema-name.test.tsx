@@ -257,7 +257,7 @@ describe('S-1 the path after a rename begins with the new name', () => {
       await openContract();
     }
 
-    // the contract title has a slash of its own
+    // The contract title has a slash of its own
     expect(nav().textContent!.replace(/^\s*\/\s*/, '')).toBe([NEW, ...rest].join('/'));
     expect(nav().textContent).not.toContain(OLD);
     await backToSheet(NEW);
@@ -314,7 +314,7 @@ describe('S-4 a rename does not become an edit of the sheet', () => {
     expect(state()).toEqual({ canUndo: false, isDirty: false });
     expect(disk.writes() - written).toBe(0);
 
-    // control: an edit of the sheet is seen by the same two signs
+    // Control: an edit of the sheet is seen by the same two signs
     act(() => {
       probe.store!.getState().dispatch({ type: 'updateNode', id: 'n_web', patch: { name: 'W' } });
     });
@@ -356,7 +356,7 @@ describe('S-6 the record gets a new name while the view is open', () => {
     const [nodes, edges] = webApi();
     const block: ContractsBlock = { code: 'corrupt', path: 'schemas/a.contracts.json' };
     const store = newStore([...nodes], [...edges], block);
-    const before = store.getState().schema.name; // the record and the document agree until the change
+    const before = store.getState().schema.name; // The record and the document agree until the change
     const selection = { kind: 'edge', edgeId: 'e1' } as const;
     const named = (name: string) => (id: string) => (id === 'sch_1' ? name : undefined);
     const view = mount(store, selection, { schemaNameOf: named(before) });

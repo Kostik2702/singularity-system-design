@@ -262,7 +262,7 @@ describe('createProject', () => {
         await storage.inner.mkdir('/projects/chat-app');
         await storage.inner.writeText(`/projects/chat-app/${stranger}`, 'theirs');
         parked.release();
-        // a project.json of the other process is not written over: the refusal replaces the scripted failure
+        // A project.json of the other process is not written over: the refusal replaces the scripted failure
         const created = await creating;
 
         expect(created).toEqual(stranger === 'project.json' ? UNREADABLE_MANIFEST : FAILED);
@@ -978,7 +978,7 @@ describe('renameSchema', () => {
 
     expect(result).toMatchObject({ ok: false, error: { code: 'io' } });
     expect([...(await storage.readBytes(file))]).toEqual(bytes);
-    // the new name, then the old bytes back: the file was really replaced in between
+    // The new name, then the old bytes back: the file was really replaced in between
     const writes = storage.log
       .slice(start)
       .filter(({ op, path }) => path === file && (op === 'writeText' || op === 'writeBytes'));
@@ -1656,7 +1656,7 @@ describe('a project.json changed by another writer since this copy was read', ()
     expect(reopened).toEqual(saved);
     expect(unwrap(await loadSchema(storage, reopened, two.id))).toEqual(two);
     expect(unwrap(await loadSchema(storage, reopened, one.id)).kind).toBe('changed');
-    // the returned project is no longer a stale copy: the next save of the foreign schema works
+    // The returned project is no longer a stale copy: the next save of the foreign schema works
     const next = unwrap(
       await saveSchema(
         { adapter: storage, project: saved },
@@ -1727,7 +1727,7 @@ describe('a project.json changed by another writer since this copy was read', ()
     const createdX = unwrap(
       await createSchema({ adapter: storage, project: stale }, 'Gone', clockAt(THIRD_DAY)),
     );
-    // writer B: knows One and Gone, not Two (A added Two before Gone was made)
+    // Writer B: knows One and Gone, not Two (A added Two before Gone was made)
     const project: Project = {
       dir: stale.dir,
       manifest: {
@@ -3169,7 +3169,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
     expect(await world.storage.readText(world.path)).toBe(world.before);
   });
 
-  /** project.json moves the schema to `schemas/y.json` between the two reads of the first run. */
+  /** `project.json` moves the schema to `schemas/y.json` between the two reads of the first run. */
   async function movedToY() {
     const world = await createWorld();
 
@@ -3274,7 +3274,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
         storageCode: 'io',
         isSchemaWritten: true,
         isSchemaLost: true,
-        // the loss is named apart from that of the file alone
+        // The loss is named apart from that of the file alone
         gone: [world.id],
       },
     });

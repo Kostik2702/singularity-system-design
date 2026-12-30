@@ -22,7 +22,7 @@ import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { errorReason, ProjectOpError, projectErrorText } from '@/features/app-context';
 
-// tests/storage imports the class from here
+// `tests/storage` imports the class from here
 export { ProjectOpError };
 
 const PLAIN_TEXT_KEYS = {
@@ -184,7 +184,7 @@ function corruptBlockOf(error: ProjectError): ContractsBlock {
 }
 
 function conflictOwnerOf(error: ProjectError, project: Project) {
-  // an error without the id: the name is the only key, and it is not unique
+  // An error without the id: the name is the only key, and it is not unique
   const entries = project.manifest.schemas;
 
   return error.ownerId === undefined
@@ -199,7 +199,7 @@ function conflictBlockOf(error: ProjectError, project: Project): ContractsBlock 
     path: error.path,
     ownerId: error.ownerId ?? owner?.id ?? error.ownerName ?? '',
   } as const;
-  // a shared contracts file gets its own text, which names the schema file of the owner; with none
+  // A shared contracts file gets its own text, which names the schema file of the owner; with none
   // found, the old text
   const ownerFile = error.ownerFile ?? owner?.file;
 

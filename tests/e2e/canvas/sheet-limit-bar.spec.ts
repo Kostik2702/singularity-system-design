@@ -90,7 +90,7 @@ async function reopen(page: Page, discard: string) {
   await byTestId(page, 'schema-item').click();
 }
 
-// two nodes beyond the limit (one of them on both axes) and one bend
+// Two nodes beyond the limit (one of them on both axes) and one bend
 const old: Sheet = {
   nodes: [
     { id: 'A', x: 8400, y: 0 },
@@ -118,14 +118,14 @@ for (const [language, locale, discard] of [
       expect(await fileOf(page)).toBe(sheetText(old));
       await autosaveOff(page);
 
-      // the refusal of another action is shown together with the bar
+      // The refusal of another action is shown together with the bar
       await keepStorage(page);
       await breakStorage(page);
       await byTestId(page, 'schema-list').locator('xpath=preceding-sibling::*[1]//button').click();
       await page.keyboard.press('Enter');
       await expect(page.getByRole('alert')).toHaveCount(1);
       await expectCount(page, 3, language);
-      // the field of the new schema name is closed while writing is still refused
+      // The field of the new schema name is closed while writing is still refused
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('schema-name-editor')).toHaveCount(0);
       await mendStorage(page);
@@ -291,7 +291,7 @@ test.describe('en', () => {
     });
   }
 
-  // a bend is stored on every move, but the bar waits for the end of the gesture, else the sheet slides from the
+  // A bend is stored on every move, but the bar waits for the end of the gesture, else the sheet slides from the
   // pointer
   const lastBend: Sheet = {
     ...twoBends,
@@ -315,7 +315,7 @@ test.describe('en', () => {
 
       for (const dy of [60, 120]) {
         await page.mouse.move(from.x, from.y + dy, { steps: 4 });
-        // the bend is already pressed to the limit while the number is still the old one
+        // The bend is already pressed to the limit while the number is still the old one
         await expectBends(page, [{ x: 7992, y: 300 + dy }]);
         await expectCount(page, 1);
         expect(await byTestId(page, 'canvas').boundingBox()).toEqual(before);
@@ -341,7 +341,7 @@ test.describe('en', () => {
       await expectCount(page, 1);
 
       if (end === 'отпускание потеряно') {
-        // the pointer came back to the sheet with no button held: the page did not see the release
+        // The pointer came back to the sheet with no button held: the page did not see the release
         const cdp = await page.context().newCDPSession(page);
         const at = { x: from.x + 90, y: from.y + 90 };
 
@@ -378,7 +378,7 @@ test.describe('en', () => {
     const from = await grab(page, nodeElement(page, 'A'));
 
     await page.mouse.move(from.x - 1200, from.y, { steps: 10 });
-    // the number stays while the nodes are dragged
+    // The number stays while the nodes are dragged
     await expectCount(page, 2);
     await page.mouse.up();
     await expectNode(page, 'A', { at: { x: 7800, y: 0 } });
@@ -518,7 +518,7 @@ test.describe('en', () => {
 
     expect(boxes[3]!.height).toBeGreaterThan(100);
     await page.screenshot({ path: 'test-results/ssd910-neighbours.png' });
-    // the cross of a neighbour leaves our bar, our cross leaves the neighbours
+    // The cross of a neighbour leaves our bar, our cross leaves the neighbours
     await shared.getByRole('button', { name: 'Dismiss' }).click();
     await expect(bar(page)).toHaveCount(1);
     await close(page);

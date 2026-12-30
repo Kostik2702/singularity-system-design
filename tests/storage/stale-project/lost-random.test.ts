@@ -136,7 +136,7 @@ function dropEntry({ world }: Place) {
 }
 
 async function returnEntry({ world, all, schema }: Place): Promise<void> {
-  // no entry names the file of another: a second window would not do that either
+  // No entry names the file of another: a second window would not do that either
   if (all.some((listedEntry) => listedEntry.id === SCHEMA_X.id || listedEntry.file === schema)) {
     return;
   }
@@ -284,7 +284,7 @@ function isTouchedAfter({ theirs }: View, path: string, at: number): boolean {
   return theirs.some((event) => event.path === path && event.at > at);
 }
 
-// the number of writes and of calls is bounded: one repeat
+// The number of writes and of calls is bounded: one repeat
 function wrongCount({ tries, stamps, mine, isOfContracts }: View): string | null {
   if (tries.length > (isOfContracts ? 2 : 0)) {
     return `${tries.length} writes of contracts`;
@@ -328,7 +328,7 @@ function wrongOverwrite(view: View, event: Event, owner: string | undefined): st
     return `${event.path} of the live Z was changed`;
   }
 
-  // the schema file that does not say whose it is is written over under its entry
+  // The schema file that does not say whose it is is written over under its entry
   if (!isContractsPath(event.path) && owner === undefined) {
     return null;
   }
@@ -378,7 +378,7 @@ function wrongChange(view: View, event: Event): string | null {
   if (isContractsPath(event.path) && event.op === 'writeText') {
     const { hasLooked, wrong } = lookBefore(view, event);
 
-    // the first write of a window that knows its file does not look: a named limit
+    // The first write of a window that knows its file does not look: a named limit
     if (wrong !== null || !hasLooked) {
       return wrong;
     }
@@ -399,7 +399,7 @@ function isChangeOfFile({ manifest }: View, event: Event): boolean {
   return event.path !== manifest && event.before !== null && event.before !== event.after;
 }
 
-// the file of the live Z is never written, moved or removed, wherever it lies; what this window did not write stays,
+// The file of the live Z is never written, moved or removed, wherever it lies; what this window did not write stays,
 // or is in a copy, once the window had to look at it
 function wrongChanges(view: View): string | null {
   for (const event of view.mine) {
@@ -431,7 +431,7 @@ function blindWrite(view: View): string | null {
   return null;
 }
 
-// the save put x.json where its own last look found nothing, or listed nothing: the contracts follow
+// The save put x.json where its own last look found nothing, or listed nothing: the contracts follow
 function isSheetPut(view: View): boolean {
   const { kind, wrote, mine, manifest } = view;
 
@@ -467,7 +467,7 @@ function looksOf(view: View): Looks {
   return { stamp: stamps[0], lastRead, isFilled: isSheetPut(view) };
 }
 
-// the one success without project.json: no x.json (with an entry or not), and the contracts of X were at the path
+// The one success without project.json: no x.json (with an entry or not), and the contracts of X were at the path
 function wrongLostWrite(view: View, lastRead: Event | undefined): string | null {
   const { otherSaid, contracts, start, files } = view;
 
@@ -491,7 +491,7 @@ function wrongLostWrite(view: View, lastRead: Event | undefined): string | null 
     return 'lost, but the schema file was seen';
   }
 
-  // another file may lie there by the next look: that one is copied, as everywhere
+  // Another file may lie there by the next look: that one is copied, as everywhere
   const looks = reads(view, lastWrite.path, { from: lastRead.at, to: lastWrite.at });
   const seen = looks.filter((event) => !event.hasFailed);
 
@@ -663,7 +663,7 @@ function wrongWritten(view: View): string | null {
   return lastWrite === undefined ? 'said to be written, never was' : null;
 }
 
-// after a repeat the answer is what lies on the disk
+// After a repeat the answer is what lies on the disk
 function wrongAfterRepeat(view: View): string | null {
   const { otherSaid, events, files, world, kind } = view;
   const { is } = writtenBy({
@@ -703,7 +703,7 @@ function wrongRefusedContracts(view: View): string | null {
   return isSaidRepeated === hasRepeated ? null : `repeated is ${otherSaid.isRepeated}`;
 }
 
-// a repeat answers for itself: one that stopped before it wrote says that the file has moved instead
+// A repeat answers for itself: one that stopped before it wrote says that the file has moved instead
 function wrongPutSheet(view: View): string | null {
   const { otherSaid, wrote } = view;
   const writes = wrote.filter((event) => keysIn(event.after).id === SCHEMA_X.id);
@@ -1047,7 +1047,7 @@ it(`${RUNS} random runs keep every rule`, async () => {
     expect.fail(JSON.stringify(counts, null, 1));
   }
 
-  // the runs reached what they are for
+  // The runs reached what they are for
   for (const [key, least] of [
     ['saved by the repeat', 100],
     ['X came back', 1000],

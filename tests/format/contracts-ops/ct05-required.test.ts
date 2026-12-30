@@ -190,7 +190,7 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
 
     expect(thrown).toBeInstanceOf(ModelError);
     expect((thrown as ModelError).code).toBe('invalid_path');
-    // a plain object (no draft) is left as it was: the check runs before the first write
+    // A plain object (no draft) is left as it was: the check runs before the first write
     const plain = structuredClone(doc);
 
     expect(() =>
@@ -207,7 +207,7 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
 
   function expectWritten(next: ContractsFile, slot: (typeof all)[number], required: boolean): void {
     const after = (next.edges['e'] as Record<string, unknown>[])[0]!;
-    // expected document built by hand from the sample
+    // Expected document built by hand from the sample
     const expected = structuredClone(contract);
 
     stats.accepted += 1;
@@ -260,7 +260,7 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
 });
 
 describe('hand table from forms/*.ts vs Zod vs the coder constants', () => {
-  // read by me from forms/{http,websocket,grpc,async,data,generic,parts}.ts; "!" = type takes no ''
+  // Read by me from forms/{http,websocket,grpc,async,data,generic,parts}.ts; "!" = type takes no ''
   const HAND_CONTRACT: Record<string, string[]> = {
     http: ['method', 'path'],
     websocket: ['message!'],

@@ -284,7 +284,7 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
         count[isReadable ? 'ok' : 'refused'] += 1;
       }
 
-      // the control: the set holds parts of both kinds
+      // The control: the set holds parts of both kinds
       expect(count.ok).toBeGreaterThan(3);
       expect(count.refused).toBeGreaterThan(3);
     });
@@ -316,7 +316,7 @@ describe('S-3 the history, the mark of unsaved changes and the file', () => {
     await world.open().persistence.save();
     expect(world.contractsWriteCalls()).toEqual([]);
     expect(await world.onDisk()).toEqual(disk);
-    // the control: the step is redone, and the same save writes the file then
+    // The control: the step is redone, and the same save writes the file then
     store.getState().redo();
     expect(contractOf(store, 'e1')['title']).toBe('B');
     await world.open().persistence.save();

@@ -16,11 +16,11 @@ export type SettingsTheme = (typeof THEME_VALUES)[number];
 /** Known keys plus whatever unknown keys the file carried (they survive load -> save). */
 export interface Settings {
   formatVersion: typeof SETTINGS_FORMAT_VERSION;
-  /** null = the system language. */
+  /** `null` = the system language. */
   language: SettingsLanguage | null;
   theme: SettingsTheme;
   autosave: boolean;
-  /** null = the platform default path (resolved by the caller). */
+  /** `null` = the platform default path (resolved by the caller). */
   projectsRoot: string | null;
   /** Project folder -> absolute path of the export folder chosen for it. Absent until a folder is chosen. */
   exportFolders?: Record<string, string>;
@@ -66,8 +66,8 @@ export interface SettingsReadState {
   settings: Settings;
   warnings: SettingsWarning[];
   /**
-   * ok: the file was understood (maybe per key); missing: not_found; unreadable: any other read error; broken: not
-   * usable content.
+   * `ok`: the file was understood (maybe per key); `missing`: `not_found`; `unreadable`: any other read error;
+   * `broken`: not usable content.
    */
   status: ValueOf<typeof SETTINGS_READ_STATUS>;
   note?: SettingsLoadNote;

@@ -105,7 +105,7 @@ test.describe('Редактор: подписи связей в слое над 
 
     const expectLabelOnTop = async (stage: string) => {
       const box = await rectOf(firstLabel);
-      // precondition: the line of the second link passes under the label of the first, else there is nothing to check
+      // Precondition: the line of the second link passes under the label of the first, else there is nothing to check
       const crossing = (await pathPoints(page, second, 400)).filter((spot) => isInside(box, spot));
 
       expect(
@@ -125,14 +125,14 @@ test.describe('Редактор: подписи связей в слое над 
 
     await expectLabelOnTop('без выделения');
 
-    // a selected link: the library raises its line above the others
+    // A selected link: the library raises its line above the others
     const point = (await pathPoints(page, second, 10))[1]!;
 
     await page.mouse.click(point.x, point.y);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'true');
     await expectLabelOnTop('вторая связь выделена');
 
-    // a selected node: the library raises the lines of its links
+    // A selected node: the library raises the lines of its links
     await blank(page);
     await selectNode(page, database);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'false');
@@ -146,14 +146,14 @@ test.describe('Редактор: подписи связей в слое над 
     const firstBox = await rectOf(edgeLabel(page, first));
     const secondBox = await rectOf(edgeLabel(page, second));
 
-    // the label of the second link: only that link gets selected, the properties panel shows a link
+    // The label of the second link: only that link gets selected, the properties panel shows a link
     await page.mouse.click(centre(secondBox).x, centre(secondBox).y);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'true');
     await expect(edgeElement(page, first)).toHaveAttribute('data-selected', 'false');
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
     await expect(byTestId(page, 'inspector-type')).toHaveText(EDGE_LABEL.generic);
 
-    // the label of the first link at a point under which the second line runs and no label of the second lies
+    // The label of the first link at a point under which the second line runs and no label of the second lies
     await blank(page);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'false');
     const under = (await pathPoints(page, second, 400)).filter(

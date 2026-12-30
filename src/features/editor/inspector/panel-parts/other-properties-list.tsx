@@ -18,7 +18,7 @@ export function OtherProperties({ items }: OtherPropertiesProps) {
         {t('editor.inspector.otherProps')}
       </h3>
       <span className="text-caption text-faint">{t('editor.inspector.otherPropsReadOnly')}</span>
-      {/* tabIndex: a scrolling region must be reachable by keyboard */}
+      {/* `tabIndex`: a scrolling region must be reachable by keyboard */}
       <dl
         tabIndex={0}
         className="m-0 flex max-h-56 flex-col gap-1.5 overflow-auto rounded-md focus-visible:outline-2 focus-visible:outline-accent"

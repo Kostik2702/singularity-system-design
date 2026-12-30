@@ -106,7 +106,7 @@ describe('S-8: the open X without edits is gone: one bar', () => {
     await trigger(room);
     await barComes();
     await expectBarOverLostX(world);
-    // one more write: Z, or Y when Z is not there any more
+    // One more write: Z, or Y when Z is not there any more
     const last = listed().findLast((name) => name !== SCHEMA_X.name)!;
 
     await rename(user, last, 'Ещё раз');
@@ -276,7 +276,7 @@ describe('S-11: the bar and the other messages stand side by side', () => {
     await rename(user, 'Заказы', 'Иначе');
     await waitFor(() => expect(alerts()).toEqual([`Не удалось переименовать схему. ${REMOVED}`]));
     expect(bars()).toHaveLength(1);
-    // the yellow one stands above the red one
+    // The yellow one stands above the red one
     const red = screen.getByRole('alert');
 
     expect(bar().compareDocumentPosition(red)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -360,7 +360,7 @@ describe('S-11: the bar and the other messages stand side by side', () => {
   });
 });
 
-// the rows with loaded contracts and no edit are in `apart-session.test.ts`: the contracts view has no list to act on
+// The rows with loaded contracts and no edit are in `apart-session.test.ts`: the contracts view has no list to act on
 describe('S-12: «Сохранить схему» brings X back with no window', () => {
   it.each([
     { contracts: 'not opened', edit: false, autosave: false },
@@ -404,7 +404,7 @@ describe('S-12: «Сохранить схему» brings X back with no window',
 
     expect(await titleOf(world)).toBe(expectedTitle());
     expect(seen.windows).toEqual([]);
-    // the next loss is told as usual
+    // The next loss is told as usual
     await takeOut(world, SCHEMA_X);
     move();
 
@@ -453,7 +453,7 @@ describe('S-13: «Сохранить схему»: a refusal, a repeat, a double
     await settle();
     expect(seen.windows).toEqual([]);
 
-    // the control: a loss after it with an edit is told
+    // The control: a loss after it with an edit is told
     if (then === 'nothing') {
       return;
     }
@@ -568,11 +568,11 @@ describe('S-39: while the bar stands the usual save is its button', () => {
     expect(listed()).toContain(SCHEMA_Y.name);
   });
 
-  // the contracts are an edit too: the usual save is not the button of the bar, the return is told
+  // The contracts are an edit too: the usual save is not the button of the bar, the return is told
   it.each(['Ctrl+S', 'the button of the header'])('only the contracts edited, %s', async (how) => {
     const { world, user } = await enter({ autosave: false });
 
-    // before X is gone: entered anew afterwards, its contracts are missing
+    // Before X is gone: entered anew afterwards, its contracts are missing
     await toContracts();
     await ready();
     retitle('дальше');

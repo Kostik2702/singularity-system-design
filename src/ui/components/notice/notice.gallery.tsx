@@ -20,7 +20,7 @@ const panelActions = (
 );
 
 function ignoreDismiss() {
-  // an example has nothing to dismiss
+  // An example has nothing to dismiss
 }
 
 const gallery: GalleryDefinition = {

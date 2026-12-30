@@ -81,7 +81,7 @@ const CASES: Case[] = [
         { id: 'b3', type: 'note', name: 'Заметка' },
       ],
       edges: [
-        // bends outside the nodes: the view fits to them too
+        // Bends outside the nodes: the view fits to them too
         {
           id: 'be1',
           type: 'http',
@@ -149,7 +149,7 @@ const CASES: Case[] = [
     file: 'schemas/text.json',
     name: 'Текст',
     names: ['ubd1h16', 'pseudo-0', 'Сервис «Чат»; ёж', 'a;b'],
-    // a text that looks like a generated class, the new class name and CSS declarations; Cyrillic, ";" and quotes
+    // A text that looks like a generated class, the new class name and CSS declarations; Cyrillic, ";" and quotes
     text: schema('sch_text0001', 'Текст', {
       nodes: [
         { id: 't1', type: 'service', name: 'ubd1h16' },
@@ -244,7 +244,7 @@ test.describe('Экспорт SVG: два экспорта подряд дают
       const first = await exportSvg(page, 'Текущая схема');
 
       expect(first).toHaveLength(1);
-      // control: the file is a parsable SVG of this schema, not a dummy
+      // Control: the file is a parsable SVG of this schema, not a dummy
       const xml = await parseXml(page, asText(first[0]!));
 
       expect(xml.root).toBe('svg');

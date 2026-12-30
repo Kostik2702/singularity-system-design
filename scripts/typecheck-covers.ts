@@ -5,7 +5,7 @@ import ts from 'typescript';
 const DEFAULT_CONFIG = 'tsconfig.json';
 const TSC_RUN = /^tsc --noEmit(?: -p (\S+))?$/;
 
-// a command this cannot read fails, so that a new form of the script is not taken as "covers nothing"
+// A command this cannot read fails, so that a new form of the script is not taken as "covers nothing"
 function configsOf(command: string): string[] {
   return command.split('&&').map((run) => {
     const match = TSC_RUN.exec(run.trim());

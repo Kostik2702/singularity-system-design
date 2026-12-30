@@ -22,9 +22,9 @@ const STAMP_DATE = '2026-12-07T08:30:00.000Z';
 
 export interface SeedSchema {
   id: string;
-  file: string; // relative to the project folder, for example "schemas/overview.json"
+  file: string; // Relative to the project folder, for example "schemas/overview.json"
   name: string;
-  text: string; // the content of the schema file
+  text: string; // The content of the schema file
 }
 
 export interface SeedProject {
@@ -151,7 +151,7 @@ export type Format = 'markdown' | 'png' | 'svg';
 export async function runExport(page: Page, scope: Scope, format: Format): Promise<string[]> {
   await byTestId(page, 'btn-export').click();
   await expect(byTestId(page, 'export-dialog')).toBeVisible();
-  // the window still reads settings and the folder; until then its buttons may be redrawn under the hand
+  // The window still reads settings and the folder; until then its buttons may be redrawn under the hand
   await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
   await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
   await byTestId(page, `export-format-${format}`).click();

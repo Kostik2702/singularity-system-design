@@ -145,7 +145,7 @@ export function laneMembers(id: string): readonly string[] | undefined {
   return seenMembers.get(id);
 }
 
-// one watch per sheet: the sheet of the picture is drawn beside the one being edited, with the same ids
+// One watch per sheet: the sheet of the picture is drawn beside the one being edited, with the same ids
 const watches = new WeakMap<object, SubscribeToChanges>();
 
 /**

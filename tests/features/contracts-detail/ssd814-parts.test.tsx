@@ -37,7 +37,7 @@ import type { Language } from '@/common/types/i18n/languages';
 import type { EdgeEnds } from '@/model/fixtures-graph';
 import { createNode } from '@/model/fixtures-graph';
 
-// the export and settings dialogs load their code on first open, which a slow machine takes over a second to do
+// The export and settings dialogs load their code on first open, which a slow machine takes over a second to do
 configure({ asyncUtilTimeout: 15_000 });
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -514,7 +514,7 @@ describe('SSD-814 S-13: узел без имени', () => {
     const { detail } = await openDetail('websocket', contract, { from: name, to: 'Chat Server' });
 
     expect(cardsOf(detail, 'messages').map(headOf)).toEqual([['subscribe', 'n1 → Chat Server']]);
-    // the id stands in the message row only: the lane of the diagram does not carry it
+    // The id stands in the message row only: the lane of the diagram does not carry it
     expect(count(detail.textContent!, 'n1')).toBe(1);
     expect(count(detail.textContent!, 'Chat Server')).toBeGreaterThan(1);
   });

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** counts renders by walking the fiber tree; on only while measuring */
+/** Counts renders by walking the fiber tree; on only while measuring */
 const census = vi.hoisted(() => {
   interface Fiber {
     flags: number;
@@ -70,7 +70,7 @@ import type { RawRecord } from '@/common/types/shared/raw-record';
 import { createNode } from '@/model/fixtures-graph';
 
 let errors: { mock: { calls: unknown[][] } };
-/** the store takes `Date.now` when it is created, so the replacement is set first; `null` means real time */
+/** The store takes `Date.now` when it is created, so the replacement is set first; `null` means real time */
 let frozen: number | null = null;
 const NOON = 1_800_000_000_000;
 const realNow = Date.now.bind(Date);
@@ -92,7 +92,7 @@ afterEach(() => {
   const keys = errors.mock.calls.filter((call) => /same key|unique "key"/.test(String(call[0])));
 
   vi.restoreAllMocks();
-  // no scenario may make React warn about keys
+  // No scenario may make React warn about keys
   expect(keys).toEqual([]);
 });
 
@@ -213,7 +213,7 @@ function button(root: HTMLElement, name: string | RegExp) {
 
 function press(root: HTMLElement, name: string | RegExp) {
   act(() => {
-    button(root, name).click(); // a press without pointer and focus, as assistive technology does it
+    button(root, name).click(); // A press without pointer and focus, as assistive technology does it
   });
 }
 
@@ -505,7 +505,7 @@ describe('SSD-802 S-4: «Добавить» внутри карточки-пов
 });
 
 describe('SSD-802 S-5, S-6: шаги истории', () => {
-  /** with the clock stopped every press falls into one merge window */
+  /** With the clock stopped every press falls into one merge window */
   const freeze = () => {
     frozen = NOON;
   };
@@ -632,7 +632,7 @@ function editRow(work: Work, i: number, { kind, place }: Draw) {
   if (kind <= 1 && row !== null) {
     const name = `t${i}`;
 
-    // names typed into one field in quick succession would merge into one undo step
+    // Names typed into one field in quick succession would merge into one undo step
     frozen = NOON + i * 10_000;
     fireEvent.change(box(row, 'Field'), { target: { value: name } });
     done(
@@ -739,7 +739,7 @@ describe('SSD-802 S-8: обозначение повтора не совпада
     [['1', '1', '0', '2', '#1']],
     [['__proto__', '__proto__', 'constructor', 'constructor']],
     [['p', 'P', 'p ', 'p']],
-    // ids that look like a row key, `number:id`
+    // Ids that look like a row key, `number:id`
     [['x', '1:x', '0:x', 'x', '1:x', ':', ':', '1:', '0:1:x']],
   ])('%j', async (ids) => {
     const list = ids.map((id, i) => ({ id, name: `f${i}`, type: 'string', mark: i }));
@@ -868,7 +868,7 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     check();
     act(() => (document.activeElement as HTMLElement).blur());
     check();
-    // one undo restores the list, the second one the typed text, in both copies together
+    // One undo restores the list, the second one the typed text, in both copies together
     undo(store);
     expect(marks(partsOf(on(store)[0], 'payload'))).toBe('ABC');
     expect(texts(store)).toEqual({ A: '', B: 'text', C: '' });
@@ -1227,7 +1227,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     const user = userEvent.setup();
 
     mount(store, { kind: 'edge', edgeId });
-    // only the first record of a connection is not a duplicate; where its row stands depends on the role
+    // Only the first record of a connection is not a duplicate; where its row stands depends on the role
     const firsts = (await screen.findAllByTestId('contract-row')).filter(
       (element) => !element.textContent.includes('duplicate id'),
     );
@@ -1345,7 +1345,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     await user.click(screen.getByRole('button', { name: 'Rename' }));
     expect(contents(store, 'name')).toEqual([['Zed', 'Zed'], ['Zed']]);
     expect(contents(store, 'id')).toEqual([['m1', 'm1'], ['m2']]);
-    // two connections, not three records: the repeated id sits on the same connection
+    // Two connections, not three records: the repeated id sits on the same connection
     expect(screen.getByText(/used on 2 connections/)).toBeTruthy();
     expect(conflict()).toBe(0);
     undo(store);
@@ -1357,7 +1357,7 @@ function expectMarkedRepeat(rows: HTMLElement[]) {
   expect(within(rows[1]!).getByText('duplicate id')).toBeTruthy();
   expect(within(rows[0]!).queryByText('duplicate id')).toBeNull();
   expect(within(rows[1]!).queryByRole('button', { name: /Delete|Duplicate|Move/ })).toBeNull();
-  // control: the first row does have the actions
+  // Control: the first row does have the actions
   expect(within(rows[0]!).getAllByRole('button', { name: /Delete/ }).length).toBe(1);
 }
 
@@ -1386,7 +1386,7 @@ describe('SSD-802 S-18: строка-повтор контракта закры�
     const rows = await screen.findAllByTestId('contract-row');
 
     expectMarkedRepeat(rows);
-    // the screen sets its first focus late: without waiting it would move the keys to the first row
+    // The screen sets its first focus late: without waiting it would move the keys to the first row
     await focusRow(rows[1]!);
     expect(document.activeElement).toBe(rowButton(rows[1]!));
     await user.keyboard('{Delete}{Backspace}');
@@ -1494,7 +1494,7 @@ describe('SSD-802 S-21: отказ виден на экране', () => {
     const stale = lines('Query parameters')[1]!;
     const trash = button(stale, /^Delete/);
 
-    // both commands in one tick, so the screen has not seen the removal yet
+    // Both commands in one tick, so the screen has not seen the removal yet
     act(() => {
       store.getState().dispatch({
         type: 'removeContractPart',
@@ -1535,7 +1535,7 @@ describe('SSD-802 S-24: набор в последней из 50 строк не
     fireEvent.change(box(last, 'Field'), { target: { value: 'n49x' } });
     census.on = false;
     expect(partsOf(on(store)[0], 'query')[49]!['name']).toBe('n49x');
-    // control: the own row is rendered, so the measurement works
+    // Control: the own row is rendered, so the measurement works
     expect(census.counts.get('NameCell')).toBe(1);
 
     for (const cell of ['TypeCell', 'RequiredCell', 'DescriptionCell']) {

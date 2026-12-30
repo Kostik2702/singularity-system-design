@@ -47,7 +47,7 @@ export interface LostSchemasContext {
 export type LostSchemaSets = Pick<ProjectSessionState, 'removed' | 'returned'>;
 
 export interface AwaitedSchemaContext {
-  /** null: no schema is on its way. */
+  /** `null`: no schema is on its way. */
   arrived: (() => boolean) | null;
   /** The chosen schema on its way: the same one is not chosen twice. */
   heading: string | null;

@@ -190,7 +190,7 @@ function reportFound(context, { found }) {
           return own;
         }
 
-        // every import of the file comes with one fix: the others follow in the next pass
+        // Every import of the file comes with one fix: the others follow in the next pass
         return [own, ...importFixes(fixer, { sourceCode, filename, cwd }, missing)];
       },
     });

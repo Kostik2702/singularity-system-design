@@ -165,7 +165,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
   });
 
   it('"Undo" of the announcement does nothing while the reversal waits, and works after', async () => {
-    // the real feature, past the mock of this file, the way the app takes it
+    // The real feature, past the mock of this file, the way the app takes it
     vi.doUnmock('@/features/contracts');
     const { ContractsScreen } = await import('@/features/contracts');
     const store = storeWithContract();
@@ -192,7 +192,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
     expect(contractsIn(store)).toBe(0);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(contractsIn(store)).toBe(0);
-    // the action is gone with its click: a new deletion, with nothing to wait for
+    // The action is gone with its click: a new deletion, with nothing to wait for
     isHeld = false;
     act(() => store.getState().undo());
     fireEvent.click(screen.getByRole('button', { name: 'Delete contract' }));

@@ -32,7 +32,7 @@ import {
 
 test.use({ locale: 'en-US' });
 
-// the folder of import('../saved-apart'): the host next to it comes with the first load of the page
+// The folder of import('../saved-apart'): the host next to it comes with the first load of the page
 const SAVED_APART_CODE = '**/src/features/editor/screen/saved-apart/**';
 const TITLE = 'Diagram saved separately';
 const OTHER = 'Delivery';
@@ -877,7 +877,7 @@ test('S-28: «Удалить схему» спрашивает и удаляет
   expect(await isFileLive(page, paths.schemaPath)).toBe(true);
   await buttonNamed(page, 'Delete').click();
   await expectOnlyTwinLeft(page, paths, twin);
-  // the focus is on the row that stayed, and that schema is open
+  // The focus is on the row that stayed, and that schema is open
   await expect.poll(() => focused(page)).toBe('row true');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

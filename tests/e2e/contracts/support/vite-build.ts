@@ -6,7 +6,7 @@ import { join } from 'node:path';
 const BUSY = 'Found another Vite build process';
 const WAIT_MS = 180_000;
 
-/** returns the stdout of the build, which holds the size report */
+/** Returns the stdout of the build, which holds the size report */
 export async function viteBuild(source: string, out: string): Promise<string> {
   const vite = join(source, 'node_modules', 'vite', 'bin', 'vite.js');
   const giveUpAt = Date.now() + WAIT_MS;

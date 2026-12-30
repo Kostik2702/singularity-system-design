@@ -44,7 +44,7 @@ export function emitAny(value: unknown, depth: number): string {
     return emitMembers({ keys, source: value, emitterOf: () => emitAny }, depth);
   }
 
-  // undefined / functions inside arrays become null, as in JSON.stringify.
+  // `undefined` / functions inside arrays become `null`, as in `JSON.stringify`.
   return JSON.stringify(value) ?? 'null';
 }
 

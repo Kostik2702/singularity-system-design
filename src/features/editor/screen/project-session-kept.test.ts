@@ -71,7 +71,7 @@ describe('the message about a kept file (SSD-790)', () => {
     expect(noticeText(i18n.t.bind(i18n), notice!)).toBe(
       `Схема «Orders» удалена, а файл ${stage.firstPath} оставлен: в нём лежит схема «Payments». Если схема «Payments» не открывается, верните этому файлу имя payments.json.`,
     );
-    // the neighbour of the open one is the owner, and it does not open: its own refusal does not replace this
+    // The neighbour of the open one is the owner, and it does not open: its own refusal does not replace this
     expect(stage.state().session?.schemaId).toBe(open === 'Orders' ? undefined : stage.ids.Stock);
   });
 

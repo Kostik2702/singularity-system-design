@@ -48,7 +48,7 @@ it.each([
     { sheet: untold(), contracts: told('/p/x.contracts.json'), text: OF_SCHEMA },
   ],
   ['the contracts alone, untold', { sheet: null, contracts: untold(), text: OF_CONTRACTS }],
-  // the control: the same window does show a reason and a path when there is a description
+  // The control: the same window does show a reason and a path when there is a description
   [
     'both, that of the contracts untold',
     { sheet: told('/p/x.json'), contracts: untold(), text: `${OF_SCHEMA} ${REASON}/p/x.json` },

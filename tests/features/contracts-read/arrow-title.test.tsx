@@ -177,7 +177,7 @@ describe('S-6 подсказка подписи стрелки равна пол
     expect(row.getAttribute('aria-label')).toBe(name);
     expect(arrows(row).map(titles)).toEqual(expected);
 
-    // the diagram is hidden from screen readers, so the tooltip is not read a second time
+    // The diagram is hidden from screen readers, so the tooltip is not read a second time
     for (const arrow of arrows(row)) {
       expect(arrow.closest('[aria-hidden="true"]')).not.toBeNull();
     }
@@ -210,7 +210,7 @@ describe('S-7 подсказки нет там, где нет текста, и �
       responses: [{ id: 'r1', status: 200 }],
     });
 
-    // control: the same label in a list row does have the tooltip
+    // Control: the same label in a list row does have the tooltip
     expect(arrows(row).map(titles)).toEqual([[`POST ${PATH}`], ['200']]);
     await userEvent.setup().click(row);
     const shown = arrows(await screen.findByTestId('contract-detail'));

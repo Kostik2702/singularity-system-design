@@ -43,7 +43,7 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
   const run = async ({ isGone, isStampRefused }: Arrival) => {
     const part = await createPart();
 
-    // a file appears after the read found none: the first write copies it aside
+    // A file appears after the read found none: the first write copies it aside
     await part.world.putOutside(serializeContracts(docOf(part.world.alphaId)));
 
     if (isStampRefused) {
@@ -64,7 +64,7 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
 
     held.release();
     expect(await writing).toBe(isStampRefused ? 'failed' : 'done');
-    // the copy is made in both cases
+    // The copy is made in both cases
     expect((await part.world.names()).filter((name) => name.includes('.bak'))).toHaveLength(1);
 
     return part.onAside.mock.calls;
@@ -95,10 +95,10 @@ describe('SSD-832: arm - the release is asked from a microtask, not inside the n
       handed.push(`${previous.contracts.kind}>${state.contracts.kind}`),
     );
     part.state.settled = true;
-    // any change of the store: in the app, the one the writer makes when it marks the part saved
+    // Any change of the store: in the app, the one the writer makes when it marks the part saved
     part.store.setState({ hasUnsavedContracts: false });
     await nextTask();
-    // a release nested in the notification hands the later listener "ready>unloaded" twice
+    // A release nested in the notification hands the later listener "ready>unloaded" twice
     expect(handed).toEqual(['ready>ready', 'ready>unloaded']);
   });
 });

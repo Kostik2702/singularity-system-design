@@ -6,7 +6,7 @@ import { initI18n } from '@/i18n';
 import { ignoreCall } from '@/features/editor/test-support';
 import { TopBar } from './top-bar';
 
-// jsdom has no ResizeObserver, and the Radix Popper needs one
+// `jsdom` has no `ResizeObserver`, and the Radix Popper needs one
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',

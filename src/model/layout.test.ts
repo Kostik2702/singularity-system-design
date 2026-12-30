@@ -70,7 +70,7 @@ describe('samePoints', () => {
     expect(hasSamePoints([{ x: 1, y: 2 }], [{ x: 1, y: 2 }])).toBe(true);
   });
 
-  // a shorter first list has no point that differs, so only the length check rejects it
+  // A shorter first list has no point that differs, so only the length check rejects it
   it('is false when the first list is shorter, empty or a prefix of the second', () => {
     const point = { x: 1, y: 2 };
     const second = { x: 3, y: 4 };

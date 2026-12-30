@@ -313,7 +313,7 @@ describe('S-17: the copy and the contracts are written, project.json is not', ()
     const world = await returned();
     let isContractsWritten = false;
 
-    // the stamp after the write of the contracts, not the one of the schema before it
+    // The stamp after the write of the contracts, not the one of the schema before it
     world.storage.failOn('writeText', {
       match: (path) => {
         if (path === world.contractsPath) {
@@ -406,7 +406,7 @@ describe('beside the first write: "Start over" and the export', () => {
     expect(done).toEqual({ copy: path });
     expect(noticeOf(world)).toEqual({ kind: 'contractsStartedOver', path, other: FORMER });
     expect(await idsOnDisk(world)).toEqual({});
-    // the file is ours now: the first contract makes no second copy
+    // The file is ours now: the first contract makes no second copy
     add(world);
     await world.open().persistence.save();
     expect(await onlyCopy(world)).toBe(path);

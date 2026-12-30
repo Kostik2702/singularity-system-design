@@ -11,9 +11,9 @@ export function useNameFocus(isPending: boolean): NameFieldFocus {
   const ref = useRef<HTMLInputElement>(null);
   const hasBeenPending = useRef(false);
   const isMounted = useRef(false);
-  // under a window only a press confirms: one made past the field while the field is there
+  // Under a window only a press confirms: one made past the field while the field is there
   const hasPressedPast = useRef(false);
-  // the selection of the field while a window that nobody pressed for has its focus
+  // The selection of the field while a window that nobody pressed for has its focus
   const [under, setUnder] = useState<NameFieldSelection | null>(null);
 
   useEffect(() => {
@@ -79,7 +79,7 @@ function watchOverlayClose(onClose: () => void) {
       return;
     }
 
-    // two ticks: the window gives the focus back after the first one, and may select the whole text
+    // Two ticks: the window gives the focus back after the first one, and may select the whole text
     timer = setTimeout(() => {
       timer = setTimeout(() => {
         timer = undefined;

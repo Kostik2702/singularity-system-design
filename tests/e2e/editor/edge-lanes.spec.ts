@@ -73,7 +73,7 @@ async function expectLabelsApart(page: Page, list: string[]): Promise<Box[]> {
     }
   }
 
-  // control of the predicate: a label overlaps itself
+  // Control of the predicate: a label overlaps itself
   expect(isOverlapping(boxes[0]!, boxes[0]!)).toBe(true);
 
   return boxes;
@@ -98,7 +98,7 @@ async function expectLanes(page: Page, list: string[]): Promise<Record<string, s
   gaps.sort((left, right) => left - right);
   expect(gaps[0]!, 'соседние полосы на шаг сетки').toBeCloseTo(GRID, 0);
 
-  // the lanes stand exactly on grid steps: 12, 24, ...
+  // The lanes stand exactly on grid steps: 12, 24, ...
   for (const gap of gaps) {
     expect(Math.abs(gap / GRID - Math.round(gap / GRID))).toBeLessThan(0.05);
   }
@@ -125,7 +125,7 @@ test('L1: одиночная связь — линия как до SSD-355 (пр
   await blank(page);
   const zuluPath = await pathDataOf(page, firstEdge!);
 
-  // recorded with this same scenario before the links of one pair got lanes
+  // Recorded with this same scenario before the links of one pair got lanes
   expect(straight).toBe('M394 296L654 296');
   expect(zuluPath).toBe('M394 296L 519,296Q 524,296 524,301L 524,399Q 524,404 529,404L654 404');
 });
@@ -160,18 +160,18 @@ test('L2: пара из двух связей разных типов: поло�
   expect(pair[firstEdge], 'первая связь пары сдвинута').not.toBe(alone);
   await expectLabelsApart(page, [firstEdge, secondEdge]);
 
-  // with the second one removed the first is single again, byte for byte
+  // With the second one removed the first is single again, byte for byte
   await selectEdgeById(page, first, secondEdge);
   await page.keyboard.press('Delete');
   await expect(edges(page)).toHaveCount(1);
   await expect.poll(() => pathDataOf(page, firstEdge)).toBe(alone);
-  // undo: the pair comes back to its lanes
+  // Undo: the pair comes back to its lanes
   await blank(page);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(edges(page)).toHaveCount(2);
   await expect.poll(() => pathDataOf(page, firstEdge)).toBe(pair[firstEdge]);
   await expect.poll(() => pathDataOf(page, secondEdge)).toBe(pair[secondEdge]);
-  // redo: one again
+  // Redo: one again
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(edges(page)).toHaveCount(1);
   await expect.poll(() => pathDataOf(page, firstEdge)).toBe(alone);

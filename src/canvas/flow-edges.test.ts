@@ -45,7 +45,7 @@ function only(edge: Record<string, unknown>, selected = false) {
 }
 
 describe('toFlowEdges: the line of every type', () => {
-  // written out by hand from the spec (docs/concept-and-poc-plan.md section 7), not read from the registry
+  // Written out by hand from the spec (docs/concept-and-poc-plan.md section 7), not read from the registry
   const TYPES = [
     { type: 'http', label: 'HTTP', line: 'solid', arrows: 'end' },
     { type: 'websocket', label: 'WebSocket', line: 'solid', arrows: 'both' },
@@ -190,7 +190,7 @@ describe('toFlowEdges: test contract and selection', () => {
   });
 
   describe('the layer of names', () => {
-    // n_ui -e_1-> n_ext, n_ext -e_2-> n_odd; n_note has no edge
+    // `n_ui` -`e_1`-> `n_ext`, `n_ext` -`e_2`-> `n_odd`; `n_note` has no edge
     const twoEdges = () => {
       const schema = sampleSchema();
 
@@ -273,7 +273,7 @@ describe('toFlowEdges: test contract and selection', () => {
       const drawn = () => toFlowEdges(schema, none).find((edge) => edge.id === id);
 
       expect(drawn()?.data?.waypoints).toBeUndefined();
-      // a raw `edges[id]` finds nothing on a built-in key (a function has no `waypoints`), so only an
+      // A raw `edges[id]` finds nothing on a built-in key (a function has no `waypoints`), so only an
       // inherited entry that carries bends tells a raw read from an own-key one
       Object.setPrototypeOf(schema.layout.edges, { [id]: { waypoints: [{ x: 9, y: 9 }] } });
       expect(drawn()?.data?.waypoints).toBeUndefined();
@@ -432,7 +432,7 @@ describe('an edge from a node to itself', () => {
 });
 
 describe('selfLoopGeometry', () => {
-  // the right side and the top side of a node at the origin: where the connection points are
+  // The right side and the top side of a node at the origin: where the connection points are
   const start = { x: NODE_WIDTH, y: NODE_HEIGHT / 2 };
   const end = { x: NODE_WIDTH / 2, y: 0 };
 
@@ -497,7 +497,7 @@ describe('the spoken name of an edge', () => {
   });
 
   it.each([undefined, '', '   '])('without a name (%j) names the kind and the ends', (name) => {
-    // the label of the type is no name: the edge is not called "HTTP"
+    // The label of the type is no name: the edge is not called "HTTP"
     expect(only({ name }).ariaLabel).toBe('Edge from Chat UI to Payments');
   });
 

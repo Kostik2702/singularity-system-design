@@ -157,7 +157,7 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
       return null;
     }
 
-    // the entry of X may come back with it, and nothing else of X is touched
+    // The entry of X may come back with it, and nothing else of X is touched
     const before = await contractsNow();
 
     await stage.session.rename(SCHEMA_Z.id, `z${i}`);
@@ -192,7 +192,7 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
     note(`refused: ${stage.error()?.code}`);
     const { lastError } = stage.open().persistence;
 
-    // the contracts landed and project.json did not: the file is its own again
+    // The contracts landed and project.json did not: the file is its own again
     if ((lastError as { hasWrittenContracts?: boolean }).hasWrittenContracts) {
       isDoubted = false;
     } else if (isHit) {
@@ -257,7 +257,7 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
     return now !== null && foreign.includes(now);
   };
 
-  // nobody is in the way any more: one save, and everything is there
+  // Nobody is in the way any more: one save, and everything is there
   const finish = async (): Promise<string | null> => {
     const isForeign = await isForeignThere();
 

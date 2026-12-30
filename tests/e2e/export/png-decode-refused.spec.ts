@@ -285,7 +285,7 @@ for (const [step, which, scope, file, refusal, decodes] of [
     expect(await entries(page, folder)).toEqual([]);
     expect(await writtenFiles(page, '.png')).toEqual([]);
 
-    // control: the same query finds the folder and the files when nothing is refused
+    // Control: the same query finds the folder and the files when nothing is refused
     await answer(page);
     await byTestId(page, 'export-run').click();
     await expectReady(page);
@@ -478,7 +478,7 @@ for (const [format, extension] of [
     await runExport(page, 'Текущая схема', format);
     expect(await writtenFiles(page, extension)).toEqual(usual);
 
-    // control: the refusal was on, the PNG of the same schema does not come out
+    // Control: the refusal was on, the PNG of the same schema does not come out
     await openExportDialog(page);
     await press(page, 'Текущая схема');
     await expectFailure(page, `${await folderOf(page)}/cyr.png`);
@@ -486,7 +486,7 @@ for (const [format, extension] of [
 }
 
 test('S-8: разбор отвечает через 40 секунд - экспорт ждёт и пишет файл', async ({ page }) => {
-  // the page clock is moved forward: a limit set on the decode would fire
+  // The page clock is moved forward: a limit set on the decode would fire
   await page.clock.install();
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);

@@ -61,7 +61,7 @@ describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is
     expect(listed(stage)).toEqual([SCHEMA_Z.id, SCHEMA_D.id]);
     expect(await onList(stage)).toBeUndefined();
 
-    // the list has no row of X: only a call opens it, as in run 388 of the random model
+    // The list has no row of X: only a call opens it, as in run 388 of the random model
     await openSchemaX(stage);
     expectStillGone(stage, from);
     expect(await onList(stage)).toBeUndefined();

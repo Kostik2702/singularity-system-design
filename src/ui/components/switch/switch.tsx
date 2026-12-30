@@ -33,7 +33,7 @@ export function Switch({ size = 'md', className, onKeyDown, ...rest }: SwitchPro
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     onKeyDown?.(event);
 
-    // one held Enter toggles once; the space toggles on release by itself
+    // One held Enter toggles once; the space toggles on release by itself
     if (event.repeat && event.key === KEYBOARD_KEY.enter) {
       event.preventDefault();
     }

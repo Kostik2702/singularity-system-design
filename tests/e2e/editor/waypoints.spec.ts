@@ -179,18 +179,18 @@ test.describe('Ручки изломов', () => {
     const { first } = await openLinkedSheet(page);
 
     await blank(page);
-    // control that selecting works: a selected link without bends has no handles
+    // Control that selecting works: a selected link without bends has no handles
     const mid = await onLine(page, 0.35);
 
     await page.mouse.click(mid.x, mid.y);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
     await expect(bendHandles(page)).toHaveCount(0);
-    // control specimen for the handle query
+    // Control specimen for the handle query
     await page.mouse.dblclick(mid.x, mid.y);
     await expect(bendHandles(page)).toHaveCount(1);
     await expect(bendHandles(page).first()).toBeVisible();
     expectRightAngled(await lineD(page));
-    // the handle lies on top: its centre hits it, not the line or the sheet
+    // The handle lies on top: its centre hits it, not the line or the sheet
     const handleCentre = await centreOfLocator(bendHandles(page).first());
     const isHandleHit = await page.evaluate(
       ({ x, y }) =>
@@ -217,7 +217,7 @@ test.describe('Ручки изломов', () => {
 
     await page.mouse.dblclick(mid.x, mid.y);
     await expect(bendHandles(page)).toHaveCount(1);
-    // the bend is the projection of the click, so the line keeps its shape: the click hit the vertical segment,
+    // The bend is the projection of the click, so the line keeps its shape: the click hit the vertical segment,
     // so x stays and y goes along the segment within 6
     const placed = await bendOf(bendHandles(page).first());
 
@@ -244,7 +244,7 @@ test.describe('Ручки изломов', () => {
     await page.mouse.down();
     await page.mouse.move(point.x + 30, point.y + 10, { steps: 4 });
     await page.mouse.move(point.x + 60, point.y + 25, { steps: 4 });
-    // a pause in the middle of the gesture lets the autosave write the file
+    // A pause in the middle of the gesture lets the autosave write the file
     await expectState(page, 'saved', 10000);
     await page.mouse.move(point.x + 90, point.y + 40, { steps: 5 });
     await page.mouse.up();
@@ -326,7 +326,7 @@ test.describe('Ручки изломов', () => {
 
     expect(bendAfterShiftLeft).toEqual({ x: bendAfterShiftDown.x - 48, y: bendAfterShiftDown.y });
     expectRightAngled(await lineD(page));
-    // the whole series on one handle is one history step
+    // The whole series on one handle is one history step
     await pressUndo(page);
     await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(bendAtStart);
     await pressRedoShortcut(page);
@@ -344,7 +344,7 @@ test.describe('Ручки изломов', () => {
     await expect(edges(page)).toHaveCount(1);
     expect(await nodes(page).count()).toBe(2);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
-    // the focus is on the link now, so the second Delete removes the link itself
+    // The focus is on the link now, so the second Delete removes the link itself
     await page.keyboard.press('Delete');
     await expect(edges(page)).toHaveCount(0);
     expect(await nodes(page).count()).toBe(2);
@@ -390,7 +390,7 @@ test.describe('Ручки изломов', () => {
 
     const { from, other, zoom } = await dragFirstBend(page);
 
-    // the grid is 12: the bend lands in the cell nearest to the pointer, whose shift is divided by the sheet scale
+    // The grid is 12: the bend lands in the cell nearest to the pointer, whose shift is divided by the sheet scale
     const cell = (value: number) => Math.round(value / 12) * 12;
     const dragged = { x: cell(from.x + 60 / zoom), y: cell(from.y + 36 / zoom) };
 

@@ -82,7 +82,7 @@ export function isConnectTarget(node: ConnectTargetNode, drag: ConnectDrag): boo
     return false;
   }
 
-  // a point of the node itself (a loop) is the one case the node that began the drag is a target
+  // A point of the node itself (a loop) is the one case the node that began the drag is a target
   if (drag.toId === node.id) {
     return true;
   }
@@ -141,7 +141,7 @@ export function handleConnectionEnd(end: ConnectionEnd, deps: ConnectDeps): void
     return;
   }
 
-  // the empty sheet, or the body of the node the drag began at
+  // The empty sheet, or the body of the node the drag began at
   if (end.over === null || end.over === end.from) {
     return;
   }

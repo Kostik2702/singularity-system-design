@@ -24,7 +24,7 @@ test.use({ locale: 'en-US' });
 
 const WIDE = { width: 1280, height: 800 };
 const SMALL = { width: 960, height: 600 };
-/** a window of 1280 x 800 at the zoom of 150 % */
+/** A window of 1280 x 800 at the zoom of 150 % */
 const ZOOMED = { width: 853, height: 533 };
 
 type Size = typeof WIDE;
@@ -294,7 +294,7 @@ test('S-4 клавиши прокрутки двигают вид, за его �
 test('S-5 строка действий прижата к верху прокрученного вида', async ({ page }) => {
   await openEdit(page, WIDE);
   const back = page.getByRole('button', { name: /^Back to / });
-  // the bar sticks to the very edge of the area: the padding of the area does not stay above it
+  // The bar sticks to the very edge of the area: the padding of the area does not stay above it
   const gap = () =>
     back.evaluate((element) => {
       let bar: Element = element;

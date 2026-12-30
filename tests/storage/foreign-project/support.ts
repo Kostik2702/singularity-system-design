@@ -103,7 +103,7 @@ export async function moveDir(inner: StorageAdapter, from: string, to: string): 
   await lay(inner, to, tree);
 }
 
-/** project.json of the other project, by hand. */
+/** `project.json` of the other project, by hand. */
 export function theirs(seeds: readonly Seed[], more: object = {}): string {
   return toJsonText({
     formatVersion: 1,

@@ -148,7 +148,7 @@ describe('the contracts of the current schema (3.6)', () => {
       readContracts: async () => ({ ok: true, value: doc(made.schemas[0]!.id, 'Edited, unsaved') }),
     });
 
-    // the open schema is read through the session, not from the file
+    // The open schema is read through the session, not from the file
     expect(storage.takeLog().filter((entry) => entry.op === 'readText')).toEqual([]);
     const text = await storage.readText(written[0]!);
 
@@ -307,7 +307,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
     );
 
     expect(error.contracts).toEqual({ reason: 'corrupt', schemaName: 'Gamma' });
-    // control: the schemas before the failing one were read, so the export had texts it could have written
+    // Control: the schemas before the failing one were read, so the export had texts it could have written
     const log = storage.takeLog();
 
     expect(
@@ -389,7 +389,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta']);
     const [alpha, beta] = made.project.manifest.schemas;
-    // the schema file of Beta is where the contracts of Alpha would be
+    // The schema file of Beta is where the contracts of Alpha would be
     const moved = contractsFileOf(alpha!.file);
 
     await storage.putFile(

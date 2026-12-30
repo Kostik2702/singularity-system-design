@@ -26,7 +26,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 
   const shownLanguage = shownLanguageOf(settings.language, i18n.resolvedLanguage);
 
-  // the context has applied the value already: a failed write is told, not rolled back
+  // The context has applied the value already: a failed write is told, not rolled back
   async function apply(patch: Partial<Settings>, failure: SettingsError) {
     setError(null);
     const result = await updateSettings(patch);

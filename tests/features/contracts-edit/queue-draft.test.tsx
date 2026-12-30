@@ -96,7 +96,7 @@ describe('SSD-583: черновик описания сообщения очер
     mount(store, { kind: 'edge', edgeId: 'e1' });
     await openContractEditor(user);
     await user.type(behavior(), 'B');
-    // removed past the interface: there every click first takes focus away from the field
+    // Removed past the interface: there every click first takes focus away from the field
     let isRemoved = false;
 
     act(() => {
@@ -107,7 +107,7 @@ describe('SSD-583: черновик описания сообщения очер
 
     expect(isRemoved, 'контроль: контракт удалён командой').toBe(true);
     expect(contractsOfEdge(store, 'e1')).toEqual([]);
-    // what the user sees: the announcement about the failed edit is not visible
+    // What the user sees: the announcement about the failed edit is not visible
     expect(screen.getByRole('status').textContent).toBe('Contract deleted');
     act(() => store.getState().undo());
     expect(contractsOfEdge(store, 'e1').map((contract) => contract['description'])).toEqual(['A']);

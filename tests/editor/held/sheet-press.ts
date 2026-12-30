@@ -33,7 +33,7 @@ export function mountMouse() {
       buttons |= BITS[button];
       send(isFirst ? 'pointerdown' : 'pointermove');
       send('mousedown');
-      // the task of the press is over: a key comes later
+      // The task of the press is over: a key comes later
       await later();
     },
     move(place: Place = at) {

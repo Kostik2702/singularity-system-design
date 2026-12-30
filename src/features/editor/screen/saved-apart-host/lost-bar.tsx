@@ -10,7 +10,7 @@ export function LostBar({ model, session }: SavedApartLostBarProps) {
   const { t } = useTranslation();
   const { settings } = useAppContext();
 
-  // the bar depends on whether something is edited
+  // The bar depends on whether something is edited
   useSyncExternalStore(session.store.subscribe, () => {
     const { hasUnsavedSchema, hasUnsavedContracts } = session.store.getState();
 

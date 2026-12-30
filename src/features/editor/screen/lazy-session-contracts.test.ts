@@ -67,7 +67,7 @@ let createLazySessionContracts: typeof import('./lazy-session-contracts').create
 const options = {} as SessionContractsOptions;
 const doc = { formatVersion: 1, schemaId: 's', edges: {} } as ContractsFile;
 
-// a fresh registry per test: `./session-contracts` is evaluated again on its first import
+// A fresh registry per test: `./session-contracts` is evaluated again on its first import
 beforeEach(async () => {
   vi.resetModules();
   vi.doMock('./session-contracts', factory);
@@ -148,7 +148,7 @@ describe('createLazySessionContracts', () => {
   });
 
   it('once the code is loaded, write, startOver and readForExport reach the session part in the same tick', async () => {
-    // an operation that starts in the same task as another one is queued in the order it started (the queue's contract)
+    // An operation that starts in the same task as another one is queued in the order it started (the queue's contract)
     const parts = createLazySessionContracts(options);
 
     await parts.contracts.enter();

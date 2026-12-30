@@ -69,7 +69,7 @@ describe('CONTRACT_FORMS', () => {
       expect(created.form).toBe(form);
       expect(created.id).toMatch(/^c_\d+$/);
       expect(definition.schema.safeParse(created).success).toBe(true);
-      // a new contract is empty, not broken: no warning, and only the required parts are listed
+      // A new contract is empty, not broken: no warning, and only the required parts are listed
       expect(definition.warnings(created)).toEqual([]);
       expect(definition.examples(created)).toEqual([]);
       expect(definition.flow(created).arrows).toEqual([]);
@@ -99,11 +99,11 @@ describe('CONTRACT_FORMS', () => {
       return definition.missing(definition.create(context(form)));
     };
 
-    expect(missing('http')).toEqual(['path']); // the default method GET is a value
+    expect(missing('http')).toEqual(['path']); // The default method GET is a value
     expect(missing('grpc')).toEqual(['service', 'method']);
     expect(missing('websocket')).toEqual(['message']);
     expect(missing('async')).toEqual(['name']);
-    expect(missing('data')).toEqual(['object']); // the default operation is `read`
+    expect(missing('data')).toEqual(['object']); // The default operation is `read`
     expect(missing('generic')).toEqual(['operation']);
   });
 

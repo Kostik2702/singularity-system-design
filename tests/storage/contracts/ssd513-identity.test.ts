@@ -183,7 +183,7 @@ describe.runIf(IS_GREEK_FOLDED)('Greek aliases on APFS', () => {
           [`a${entry}.json`, `a${other}.json`],
           [`a${entry}.json`],
         );
-        // the id of the deleted schema: only the identity of the file keeps it
+        // The id of the deleted schema: only the identity of the file keeps it
         const own = contractsText(project.manifest.schemas[1]!.id);
 
         await fs.writeFile(path.join(world.schemas, `a${entry}.contracts.json`), own);
@@ -248,7 +248,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     );
     unwrap(await openProject(world.adapter, world.dir));
     expect(await listing(world)).toEqual(['a.json', 'zz.contracts.json']);
-    // written in place, so it is still one file; its text no longer says that the owner is unknown
+    // Written in place, so it is still one file; its text no longer says that the owner is unknown
     await fs.writeFile(path.join(world.schemas, 'a.json'), GONE_CONTRACTS);
     unwrap(await openProject(world.adapter, world.dir));
     expect(await listing(world)).toEqual(['a.json', 'zz.contracts.json']);
@@ -288,7 +288,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     async (live) => {
       const world = await createWorld();
       const project = await projectWith(world, ['a.json', 'b.json']);
-      // the text names the deleted schema: without the link the file would go
+      // The text names the deleted schema: without the link the file would go
       const own = contractsText(project.manifest.schemas[1]!.id);
 
       await fs.writeFile(path.join(world.schemas, live), own);

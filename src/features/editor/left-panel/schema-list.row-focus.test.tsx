@@ -65,11 +65,11 @@ describe('the focus of a row that left the list', () => {
       focused.push((event.target as HTMLElement).textContent);
     });
 
-    // a window gives the focus back one tick after it closed
+    // A window gives the focus back one tick after it closed
     setTimeout(() => plus.focus(), 0);
     await runTimers();
 
-    // only "+", which has no text: no row had the focus on the way there
+    // Only "+", which has no text: no row had the focus on the way there
     expect(focused).toEqual(['']);
     expect(document.activeElement).toBe(plus);
   });

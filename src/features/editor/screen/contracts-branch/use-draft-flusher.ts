@@ -23,7 +23,7 @@ export function useDraftFlusher(unsavedWork: EditorSession['unsavedWork']) {
 
     return () => {
       isMounted = false;
-      // a hold that the unmounted view can no longer be released from would stay on for the next
+      // A hold that the unmounted view can no longer be released from would stay on for the next
       // one
       release?.();
       unsavedWork.setDraftFlusher(null);

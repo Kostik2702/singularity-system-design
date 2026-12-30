@@ -193,7 +193,7 @@ describe('an unsaved sheet is not written by it, autosave off', () => {
   it.each(
     acts.flatMap((act) =>
       (['written', 'refused', 'lost again'] as const).flatMap((outcome) =>
-        // an edit made while a schema is created goes with X when the new one opens
+        // An edit made while a schema is created goes with X when the new one opens
         (act === 'creates a schema' ? ['before'] : ['before', 'meanwhile']).map(
           (when) => [act, outcome, when] as const,
         ),
@@ -305,7 +305,7 @@ describe('the sheet was refused before it: the reason is shown while the sheet i
 
     stage.session.answerLeave('discard');
     await making;
-    // no save follows the answer: the edit of the contracts is unsaved, and nothing of it was refused
+    // No save follows the answer: the edit of the contracts is unsaved, and nothing of it was refused
     expect(stage.editor().hasUnsavedSchema).toBe(false);
     expect(await stage.titleOnDisk()).toBe('loaded');
     expect(stage.error()).toBeUndefined();
@@ -348,7 +348,7 @@ describe('what begins while it runs waits for it, and ends', () => {
     expect(writesOf(stage, SCHEMA_X.file)).toBe(0);
     go();
     await Promise.all([waiting, acting]);
-    // asked for: by the user, or by the autosave that is on; never lost for the refusal of the contracts
+    // Asked for: by the user, or by the autosave that is on; never lost for the refusal of the contracts
     const isAsked = autosave || way === 'save' || way === 'saveAll';
     const isThere = await stage.world.has(SCHEMA_X.file);
     const x = isThere ? (await stage.nodeOnDisk()).x : null;
@@ -460,7 +460,7 @@ describe('the action ends while the session does something else', () => {
     list.go();
     await parkedIn(contracts, renaming);
     expect((await stage.nodeOnDisk()).x).toBe(40);
-    // a way out asked now has a write to wait for, not a question to ask
+    // A way out asked now has a write to wait for, not a question to ask
     expect(stage.open().persistence.underWay()).not.toBeNull();
     expect(stage.status()).toBe('saving');
     contracts.go();
@@ -562,7 +562,7 @@ describe('contracts left unsaved by a refusal are given up by an answer only', (
     await stage.session.rename(SCHEMA_Z.id, 'New');
     const gone = () => stage.open() !== opened || stage.onLeave.mock.calls.length > 0;
 
-    // the entry goes once more, so that the creation brings it back over contracts that are unsaved already
+    // The entry goes once more, so that the creation brings it back over contracts that are unsaved already
     await stage.dropEntry();
     WAYS[way](stage);
     await waitUntil(() => expect(stage.question()).not.toBeNull());

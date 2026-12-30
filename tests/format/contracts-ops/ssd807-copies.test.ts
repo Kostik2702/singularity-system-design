@@ -428,7 +428,7 @@ describe('S-9 одно нажатие - один шаг (стор)', () => {
 });
 
 describe('S-10 очередь с 200 сообщениями', () => {
-  /** counts how often the list of e2 and the edges of the schema are read */
+  /** Counts how often the list of e2 and the edges of the schema are read */
   function counted(rest: string[]) {
     const e1 = [message('o', 'Order')];
     const e2: RawRecord[] = [];

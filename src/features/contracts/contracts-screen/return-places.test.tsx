@@ -93,7 +93,7 @@ describe('the return to the list', () => {
     scrolled.scrollTop = 0;
     rowsTop = 150;
 
-    // one render: the step back and the other selection
+    // One render: the step back and the other selection
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Back to list' }));
       view.rerender(screenOf(chain));

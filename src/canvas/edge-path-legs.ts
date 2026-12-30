@@ -85,7 +85,7 @@ export function simplify(raw: readonly Point[]): Point[] {
 
     const previous = out[out.length - 1];
     const next = distinct[i + 1];
-    // on a straight run in the same direction; a point where the line turns back on itself stays,
+    // On a straight run in the same direction; a point where the line turns back on itself stays,
     // so that the line still passes through a bend the user put there
     const isStraight =
       previous !== undefined && next !== undefined && isStraightThrough(previous, point, next);

@@ -8,9 +8,9 @@ import { focusRow, neighbours, screenOf } from '@/features/editor/left-panel/foc
 
 export async function deleteSchema({ entry, rows, section, onDelete }: SchemaDeletion) {
   const ids = neighbours(rows, entry.id);
-  // before the write: after it the screen may be gone
+  // Before the write: after it the screen may be gone
   const isScreenAlive = section.current && screenOf(section.current);
-  // a row or a type of the palette pressed while the deletion runs: the focus is theirs
+  // A row or a type of the palette pressed while the deletion runs: the focus is theirs
   let hasPressed = false;
 
   function notePress() {
@@ -33,12 +33,12 @@ export async function deleteSchema({ entry, rows, section, onDelete }: SchemaDel
 }
 
 function focusAfterDeletion({ section, hasPressed, isScreenAlive, ids }: FocusAfterDeletion) {
-  // not out of a name field or a window begun meanwhile
+  // Not out of a name field or a window begun meanwhile
   if (isOverlayOpen() || document.activeElement?.matches('input, textarea')) {
     return;
   }
 
-  // nor from where the keys went meanwhile in this column
+  // Nor from where the keys went meanwhile in this column
   if (hasPressed || section.current?.parentElement?.contains(document.activeElement)) {
     return;
   }

@@ -300,7 +300,7 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
         const store = loadedWith(sampleDoc(testCase.form));
         const id = SAMPLES[testCase.form]!['id'] as string;
 
-        // a real step before: the refusal must not add a phantom one on top of it
+        // A real step before: the refusal must not add a phantom one on top of it
         ok(store, set({ edgeId: 'plain', contractId: id }, ['description'], 'before'));
         const before = store.getState();
         const positionBefore = positionOf(store);
@@ -310,14 +310,14 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
 
         expect(result.ok).toBe(false);
         expect(result.ok ? null : result.error.code).toBe('invalid_path');
-        expect(store.getState()).toBe(before); // no publish at all
+        expect(store.getState()).toBe(before); // No publish at all
         expect(positionOf(store)).toEqual(positionBefore);
         store.getState().undo();
         expect((readyDoc(store).edges.plain![0] as Record<string, unknown>)['description']).toBe(
           (SAMPLES[testCase.form]! as Record<string, unknown>)['description'],
         );
         expect(store.getState().canUndo).toBe(false);
-        // the next right command works
+        // The next right command works
         ok(store, set({ edgeId: 'plain', contractId: id }, ['description'], 'after'));
         expect(store.getState().canUndo).toBe(true);
       });
@@ -514,7 +514,7 @@ describe('R3 return item 1 against the Zod forms (second implementation), every 
     expect(accepted).toBeGreaterThan(200);
     expect(refused).toBeGreaterThan(200);
     expect(falseRefusals).toEqual([]);
-    // scalar leaks would mean the type table is wrong; list/object contents are the declared fork 3
+    // Scalar leaks would mean the type table is wrong; list/object contents are the declared fork 3
     const scalarLeaks = leaks.filter((leak) => !/<- [[{]/.test(leak));
 
     expect(scalarLeaks).toEqual([]);
@@ -597,7 +597,7 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     expect(readyDoc(stale)).toBe(doc);
     expect(positionOf(stale)).toEqual(positionOf(right));
     expect(stale.getState().schema).toEqual(right.getState().schema);
-    // redo removes it again, undo brings it back reconciled again
+    // Redo removes it again, undo brings it back reconciled again
     stale.getState().redo();
     expect(stale.getState().schema.edges.some((edge) => edge.id === 'web')).toBe(false);
     stale.getState().undo();
@@ -647,11 +647,11 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
 
     store.getState().redo();
     expect(countOf(store.getState().schema, 'fresh')).toBe(3);
-    // outside the history: the same positions as a plain redo would give
+    // Outside the history: the same positions as a plain redo would give
     const positionAfter = positionOf(store);
 
     expect([positionAfter[2], positionAfter[3]]).toEqual([true, false]);
-    expect(positionAfter[1]).toBe(positionBefore[1]); // contractsRev unchanged by a schema-only step
+    expect(positionAfter[1]).toBe(positionBefore[1]); // `contractsRev` unchanged by a schema-only step
   });
 
   it('unloaded: undo returns the stale index (no document), the next load reconciles it', () => {
@@ -675,7 +675,7 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     store.getState().undo();
     expect(countOf(store.getState().schema, 'web')).toBe(2);
     expect(lengthOf(readyDoc(store), 'web')).toBe(2);
-    // the reconciled undo of the removal is not a record: the redo of it was cut by the new step
+    // The reconciled undo of the removal is not a record: the redo of it was cut by the new step
     expect([store.getState().canUndo, store.getState().canRedo]).toEqual([false, true]);
 
     expect(() => {
@@ -721,7 +721,7 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
       ),
     ) as ContractsFile;
 
-    expect(Object.hasOwn(disk.edges, '__proto__')).toBe(true); // control: the specimen is present
+    expect(Object.hasOwn(disk.edges, '__proto__')).toBe(true); // Control: the specimen is present
     const store = loadedWith(disk);
     const doc = readyDoc(store);
 

@@ -3,7 +3,7 @@ import { applyTheme } from './theme';
 
 type Listener = () => void;
 
-/** matchMedia with a controlled value: setLight() changes the OS setting and dispatches change. */
+/** `matchMedia` with a controlled value: `setLight()` changes the OS setting and dispatches `change`. */
 function mockSystem(isInitiallyLight: boolean) {
   let isLight = isInitiallyLight;
   const listeners = new Set<Listener>();

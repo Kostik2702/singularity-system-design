@@ -213,7 +213,7 @@ function expectCorners(png: Analysis, canvas: RgbColor): void {
 }
 
 function expectGridDots(png: Analysis, mode: ThemeChoice): void {
-  // the grid is there: a corner without nodes has dots, and their colour is --color-grid of the theme, as on screen
+  // The grid is there: a corner without nodes has dots, and their colour is --color-grid of the theme, as on screen
   expect(png.gridInk, 'точки сетки в левом верхнем углу').toBeGreaterThan(0);
   expectRgb(png.gridDot, GRID[mode], 'цвет точки сетки');
 }
@@ -241,7 +241,7 @@ test.describe('PNG-экспорт повторяет тему приложени
       const png = await analyse(page, await exportPng(page), CANVAS[mode]);
 
       expectCorners(png, CANVAS[mode]);
-      // control: the expectation differs from the sheet colour of the other theme, so the check tells the themes apart
+      // Control: the expectation differs from the sheet colour of the other theme, so the check tells the themes apart
       expect(Math.abs(CANVAS[mode][0] - CANVAS[other][0])).toBeGreaterThan(60);
       expect(await liveCanvas(page), 'живая переменная темы совпадает с ожиданием').toBe(
         mode === 'light' ? '#eef0f3' : '#1a1d22',
@@ -254,13 +254,13 @@ test.describe('PNG-экспорт повторяет тему приложени
       }
 
       expectGridDots(png, mode);
-      // control: the expectation differs from black and from the grid of the other theme, so the check tells them apart
+      // Control: the expectation differs from black and from the grid of the other theme, so the check tells them apart
       expect(Math.max(...GRID[mode]), 'сетка не чёрная').toBeGreaterThan(40);
       expect(Math.abs(GRID[mode][0] - GRID[other][0])).toBeGreaterThan(60);
       expect(await liveGrid(page), 'живая переменная сетки совпадает с ожиданием').toBe(
         mode === 'light' ? '#c3c9d2' : '#343a44',
       );
-      // the capture works on an off-screen sheet and leaves the live canvas with no inline fill; control: circles are
+      // The capture works on an off-screen sheet and leaves the live canvas with no inline fill; control: circles are
       // found
       await expectLiveGridUntouched(page);
       expect(png.stampInk, 'штамп в правом нижнем углу').toBeGreaterThan(0);
@@ -274,14 +274,14 @@ test.describe('PNG-экспорт повторяет тему приложени
     const first = await analyse(page, await exportPng(page), CANVAS.light);
 
     await setTheme(page, 'dark');
-    // the second export adds a second file to the same storage; the last one by writing order is taken
+    // The second export adds a second file to the same storage; the last one by writing order is taken
     await runExport(page, 'Текущая схема', 'png');
     const files = await writtenFiles(page, '.png');
     const second = await analyse(page, files[files.length - 1]!.bytes, CANVAS.dark);
 
     expectRgb(first.corner, CANVAS.light, 'первый экспорт, светлая тема');
     expectRgb(second.corner, CANVAS.dark, 'второй экспорт, тёмная тема');
-    // the dots of the second export are the dark grid, not the fill stuck from the first capture
+    // The dots of the second export are the dark grid, not the fill stuck from the first capture
     expectRgb(first.gridDot, GRID.light, 'первый экспорт, точка сетки');
     expectRgb(second.gridDot, GRID.dark, 'второй экспорт, точка сетки');
   });

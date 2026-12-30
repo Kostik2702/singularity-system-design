@@ -71,7 +71,7 @@ describe('the autosave writes by its timer, nobody presses Ctrl+S', () => {
       owes(stage);
       await asks(stage);
       stage.storage.mend();
-      // the next edit starts the timer
+      // The next edit starts the timer
       stage.move(50);
       await advanceTime(5000);
       await whole(stage, { x: 50 });
@@ -274,7 +274,7 @@ describe('X is lost twice', () => {
         undo(stage);
       });
 
-      // look 1 finds the loss; the return of the sheet looks twice; look 4 is of the contracts
+      // Look 1 finds the loss; the return of the sheet looks twice; look 4 is of the contracts
       const again = atLook(stage, () => lose(stage, loss), 4);
 
       await stage.save();
@@ -406,7 +406,7 @@ describe('the files of X came back without its entry, and a rename of Z brings t
     await stage.save();
     expect(stage.status()).toBe('saved');
     expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
-    // the contracts that came with it are on the disk still: in their place or in a copy
+    // The contracts that came with it are on the disk still: in their place or in a copy
     const all = await stage.world.snap();
 
     expect(Object.values(all).some((content) => content.includes('"theirs"'))).toBe(true);

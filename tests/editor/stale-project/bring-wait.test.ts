@@ -648,7 +648,7 @@ describe('S-11 the return hangs and the next thing is chosen during the choice o
     await onDisk(stage);
   });
 
-  // under the question the way chosen last is still the aim
+  // Under the question the way chosen last is still the aim
   const kept2 = (stage: Stage, old: ReturnType<Stage['open']>) => {
     expect(openIs(stage, old)).toBe('X');
     expect(old.persistence.status).toBe('error');
@@ -799,7 +799,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     await idle(stage);
 
     if (end === 'pass') {
-      // an edit made during the creation keeps X open
+      // An edit made during the creation keeps X open
       expect(openIs(stage, old)).toBe(way === 'create' ? 'X' : fixtureY.file);
       await onDisk(stage, 't1');
     } else {

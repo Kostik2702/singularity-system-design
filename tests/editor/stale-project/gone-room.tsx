@@ -121,7 +121,7 @@ export async function enter(options: Options = {}) {
 export type Room = Awaited<ReturnType<typeof enter>>;
 export async function shut(): Promise<void> {
   cleanup();
-  // a row that held the focus answers its removal two timer turns later (schema-list.tsx): not after the DOM is gone
+  // A row that held the focus answers its removal two timer turns later (schema-list.tsx): not after the DOM is gone
   await new Promise((resolve) => setTimeout(resolve, 20));
   probe.store = null;
   await cleanupFolders();

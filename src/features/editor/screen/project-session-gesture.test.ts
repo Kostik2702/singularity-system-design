@@ -183,7 +183,7 @@ describe('a way out waits for the gesture under way on the sheet (SSD-952)', () 
     const { session, idX, secondId, open } = await setup();
 
     press('node');
-    // a chorded button gives no `pointerdown`
+    // A chorded button gives no `pointerdown`
     fire('aside', 'mousedown', 3);
     session.select(secondId);
     await settle();
@@ -453,7 +453,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
     const done = stage.session.remove(stage.idX);
 
     await write.reached;
-    // an edit made under the deletion, so that a stale wait would find the schema worked on
+    // An edit made under the deletion, so that a stale wait would find the schema worked on
     stage.edit('by a key');
     await release();
     expect(stage.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });

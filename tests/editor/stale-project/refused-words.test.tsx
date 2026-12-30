@@ -450,7 +450,7 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
     refuse(room);
     const back = await swap(room);
 
-    // the contracts are on disk: the sheet alone is left, and it is the one refused
+    // The contracts are on disk: the sheet alone is left, and it is the one refused
     await refused(room, () => press(room));
     expectBarTells('schema', { file: MANIFEST, language: 'ru', why: FOREIGN });
     await back();
@@ -500,7 +500,7 @@ describe('S-6 a reversal: the contracts are written, their record is not', () =>
     expect(at.dialog().textContent).toContain(HALF);
     expect(at.dialog().textContent).not.toContain(BAR.ru.contracts);
     expect(buttons(at)).toEqual(['Отмена', 'Сохранить']);
-    // the bar stays the same whatever the window says
+    // The bar stays the same whatever the window says
     expectBarTells('contracts', { file: MANIFEST });
     await at.cancel();
   });

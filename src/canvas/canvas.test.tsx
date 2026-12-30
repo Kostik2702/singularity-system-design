@@ -62,7 +62,7 @@ function nodeElement(id: string) {
     .find((element) => element.getAttribute('data-node-id') === id) as HTMLElement;
 }
 
-/** jsdom has no DragEvent, so the pointer coordinates are put on the event by hand. */
+/** `jsdom` has no `DragEvent`, so the pointer coordinates are put on the event by hand. */
 function drop(target: HTMLElement, value: string, { x: clientX, y: clientY } = { x: 10, y: 10 }) {
   const event = createEvent.drop(target, { dataTransfer: dropData(value) });
 
@@ -441,7 +441,7 @@ describe('Canvas edges', () => {
 });
 
 describe('Canvas names of edges', () => {
-  // e_1 and e_2 run side by side, so the line of one can cross the name of the other; e_loop is a loop
+  // `e_1` and `e_2` run side by side, so the line of one can cross the name of the other; `e_loop` is a loop
   const schemaWithNames = () => {
     const schema = sampleSchema();
 
@@ -471,7 +471,7 @@ describe('Canvas names of edges', () => {
       ['e_2', 'Orders'],
       ['e_loop', 'gRPC'],
     ]);
-    // the text is in the document once: found by text once, and not repeated inside the edge
+    // The text is in the document once: found by text once, and not repeated inside the edge
     expect(screen.getAllByText('Orders')).toHaveLength(1);
     expect(document.body.textContent?.split('Orders')).toHaveLength(2);
 
@@ -614,7 +614,7 @@ describe('Canvas names of edges', () => {
       ((edgeElement(id).querySelector('.react-flow__edge-path') as Element).getAttribute('d') ?? '')
         .match(/-?\d+(\.\d+)?/g)!
         .map(Number);
-    // e_1 is a straight line from the right side of one node to the left side of the next
+    // `e_1` is a straight line from the right side of one node to the left side of the next
     const [startX = NaN, startY = NaN, endX = NaN, endY = NaN] = points('e_1');
 
     expect(at('e_1')).toEqual({ x: (startX + endX) / 2, y: (startY + endY) / 2 });
@@ -751,8 +751,8 @@ describe('Canvas selection', () => {
 });
 
 describe('Canvas drag', () => {
-  // d3-drag reads event.view and listens on it for the rest of the gesture; jsdom refuses to
-  // build a MouseEvent whose `view` comes from the test realm, so the property is set afterwards
+  // `d3-drag` reads `event.view` and listens on it for the rest of the gesture; `jsdom` refuses to
+  // build a `MouseEvent` whose `view` comes from the test realm, so the property is set afterwards
   function mouse(target: Element, type: 'mouseDown' | 'mouseMove' | 'mouseUp', { x, y }: Point) {
     const event = createEvent[type](target, { clientX: x, clientY: y, button: 0 });
 
@@ -760,7 +760,7 @@ describe('Canvas drag', () => {
     fireEvent(target, event);
   }
 
-  // the pointer stays over the dragged node, events bubble up to the window d3-drag listens on
+  // The pointer stays over the dragged node, events bubble up to the window d3-drag listens on
   const press = (element: Element, x: number, y: number) => mouse(element, 'mouseDown', { x, y });
   const move = (element: Element, x: number, y: number) => mouse(element, 'mouseMove', { x, y });
   const release = (element: Element, x: number, y: number) => mouse(element, 'mouseUp', { x, y });
@@ -816,7 +816,7 @@ describe('Canvas drag', () => {
     expect(moved?.y).toBeGreaterThan(0);
     expect((moved?.x ?? 1) % SNAP_STEP).toBe(0);
     expect((moved?.y ?? 1) % SNAP_STEP).toBe(0);
-    // one history entry: a single undo takes the whole drag back
+    // One history entry: a single undo takes the whole drag back
     act(() => store.getState().undo());
     expect(store.getState().schema.layout.nodes['n_ui']).toEqual({ x: 0, y: 0 });
     expect(store.getState().canUndo).toBe(false);
@@ -1040,7 +1040,7 @@ describe('Canvas delete', () => {
       await waitFor(() => expect(screen.getAllByTestId('canvas-node')).toHaveLength(2));
       expect(store.getState().schema.nodes.map((node) => node.id)).toEqual(['n_ext', 'n_odd']);
 
-      // one history entry: a single undo brings both back
+      // One history entry: a single undo brings both back
       act(() => store.getState().undo());
       expect(store.getState().schema.nodes).toHaveLength(4);
       expect(store.getState().canUndo).toBe(false);
@@ -1097,7 +1097,7 @@ describe('Canvas delete', () => {
     await waitFor(() => expect(screen.getAllByTestId('canvas-node')).toHaveLength(3));
     expect(commands).toEqual(['edges', 'nodes']);
     expect(store.getState().schema.edges.map((edge) => edge.id)).toEqual(['e_1']);
-    // the editor has no command for both: two undo steps
+    // The editor has no command for both: two undo steps
     act(() => store.getState().undo());
     expect(store.getState().schema.nodes).toHaveLength(4);
     act(() => store.getState().undo());
@@ -1115,7 +1115,7 @@ describe('Canvas delete', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 
-  // the screen shows the sheet as unavailable by an attribute on an element around it
+  // The screen shows the sheet as unavailable by an attribute on an element around it
   describe.each(['inert', 'hidden'])('on a sheet under %s', (attribute) => {
     function mountAround() {
       const store = createEditorStore(sampleSchema());
@@ -1171,7 +1171,7 @@ describe('Canvas delete', () => {
       expect(store.getState().schema.nodes).toHaveLength(4);
       expect(store.getState().canUndo).toBe(false);
 
-      // the release is heard: the next press is a press again
+      // The release is heard: the next press is a press again
       await user.keyboard('{/Delete}{Delete}');
       await waitFor(() => expect(store.getState().schema.nodes).toHaveLength(3));
     });
@@ -1342,7 +1342,7 @@ describe('Canvas palette drop', () => {
   it('moves a node dropped under the element given as keepClearOf to the nearest place beside it', () => {
     const stamp = document.createElement('div');
 
-    // the sheet is 1000 x 800 in the stub; the stamp lies 16 from its right and bottom edge
+    // The sheet is 1000 x 800 in the stub; the stamp lies 16 from its right and bottom edge
     stamp.getBoundingClientRect = () => new DOMRect(680, 700, 304, 84);
     const store = mount(
       createEditorStore({
@@ -1357,7 +1357,7 @@ describe('Canvas palette drop', () => {
     drop(screen.getByTestId('canvas'), 'gateway', { x: 950, y: 780 });
     const { nodes, layout } = store.getState().schema;
 
-    // the corner the pointer alone gives is (864, 744), clamped to (804, 720): under the stamp, so
+    // The corner the pointer alone gives is (864, 744), clamped to (804, 720): under the stamp, so
     // it goes up above the stamp's margin (700 - 12 - 64 = 624)
     expect(layout.nodes[nodes[0]?.id ?? '']).toEqual({ x: 804, y: 624 });
   });
@@ -1379,7 +1379,7 @@ describe('Canvas palette drop', () => {
 
     drop(screen.getByTestId('canvas'), 'gateway', { x: 500, y: 400 });
     measure.mockClear();
-    // the place is taken now: the search asks about many places
+    // The place is taken now: the search asks about many places
     drop(screen.getByTestId('canvas'), 'gateway', { x: 500, y: 400 });
     expect(store.getState().schema.nodes).toHaveLength(2);
     expect(measure).toHaveBeenCalledOnce();
@@ -1397,7 +1397,7 @@ describe('Canvas palette drop', () => {
     const onCommandRejected = vi.fn();
     const store = mountWith({ onCommandRejected });
 
-    // a drop whose pointer position is not a number cannot become a node
+    // A drop whose pointer position is not a number cannot become a node
     drop(screen.getByTestId('canvas'), 'queue', { x: Number.NaN, y: 10 });
     expect(onCommandRejected).toHaveBeenCalledOnce();
     expect(onCommandRejected.mock.calls[0]?.[0]).toMatchObject({ code: 'invalid_position' });
@@ -1413,7 +1413,7 @@ describe('Canvas palette drop', () => {
       dataTransfer: { getData: () => '', types: ['text/plain'] },
     });
 
-    // fireEvent returns false when the default was prevented
+    // `fireEvent` returns `false` when the default was prevented
     expect(isAccepted).toBe(false);
     expect(isOtherAccepted).toBe(true);
   });
@@ -1569,7 +1569,7 @@ describe('Canvas view on open', () => {
   it('fits a schema that has nodes into the sheet when it opens', async () => {
     const store = mount();
 
-    // jsdom has no resize observer, so the queued fit runs on the first update of the nodes
+    // `jsdom` has no resize observer, so the queued fit runs on the first update of the nodes
     act(() => store.getState().select({ nodes: ['n_ui'], edges: [] }));
     await waitFor(() => expect(viewportTransform()).not.toBe('translate(0px) scale(1)'));
   });
@@ -1585,7 +1585,7 @@ describe('Canvas view on open', () => {
     const id = nodes[0]?.id ?? '';
 
     await waitFor(() => expect(nodeElement(id)).toBeTruthy());
-    // a later update of the nodes is what lets a queued fit run
+    // A later update of the nodes is what lets a queued fit run
     act(() => store.getState().select({ nodes: [id], edges: [] }));
     act(() => store.getState().select({ nodes: [], edges: [] }));
     await new Promise((resolve) => setTimeout(resolve, 50));

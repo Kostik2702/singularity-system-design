@@ -88,7 +88,7 @@ describe('a number in the place of a known part (G-9)', () => {
   };
   const contractOf = (form: ContractFormKey) => ({ id: 'c', form, ...VALID[form] });
 
-  // every known key of every form: a schema added later that takes the mark for an object of its own goes red here
+  // Every known key of every form: a schema added later that takes the mark for an object of its own goes red here
   it.each(
     CONTRACT_FORM_KEYS.flatMap((formKey) =>
       CONTRACT_FORM_WRITE_KEYS[formKey].map((writeKey) => [formKey, writeKey]),

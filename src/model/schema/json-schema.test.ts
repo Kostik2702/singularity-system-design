@@ -47,7 +47,7 @@ describe('JSON Schema and an edge from a node to itself', () => {
     edges: [{ id: 'e_retry', type: 'async', from: { node: from }, to: { node: to } }],
     layout: { nodes: { n_srv: { x: 0, y: 0 } }, edges: { e_retry: { waypoints: [] } } },
   });
-  // strict, as in tests/format/support.ts: an unknown keyword in the schema fails here
+  // Strict, as in tests/format/support.ts: an unknown keyword in the schema fails here
   const validate = new Ajv2020({ allErrors: true, strict: true }).compile(
     JSON.parse(schemaOnDisk) as object,
   );
@@ -69,7 +69,7 @@ describe('contracts.schema.json', () => {
   const validate = new Ajv2020({ allErrors: true, strict: true }).compile(
     JSON.parse(contractsOnDisk) as object,
   );
-  // the example of architecture.md 3.2.3
+  // The example of architecture.md 3.2.3
   const file = () => ({
     formatVersion: 1,
     schemaId: 'sch_V1StGXR8',

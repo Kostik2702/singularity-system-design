@@ -381,7 +381,7 @@ describe('the converters do not hand out what is out of date', () => {
     store.getState().dispatch({ type: 'removeNodes', ids: ['n3'] });
     first.nodes();
     store.getState().undo();
-    // the entry of n3 went with the node; the copy the undo made is a node of its own
+    // The entry of n3 went with the node; the copy the undo made is a node of its own
     expect(first.nodes().find((node) => node.id === 'n3')).not.toBe(n3);
   });
 

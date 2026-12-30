@@ -29,7 +29,7 @@ export async function writeContractsPart(
     context.base = { kind: CONTRACTS_OWNERSHIP.unsure, isUntouched };
   }
 
-  // of this call only: left in `base`, `shouldKeep` would keep a later edit off the disk
+  // Of this call only: left in `base`, `shouldKeep` would keep a later edit off the disk
   const from: ContractsBase = isKept
     ? { kind: CONTRACTS_OWNERSHIP.unsure, shouldKeep: isKept }
     : context.base;
@@ -48,7 +48,7 @@ export async function writeContractsPart(
   if (!result.ok) {
     noteFailedWrite(context, result.error, seen.failure);
 
-    // the writer reads the mark: the contracts are on disk, the next cycle repeats the stamp
+    // The writer reads the mark: the contracts are on disk, the next cycle repeats the stamp
     throw new ContractsWriteError(result.error, seen.failure);
   }
 
@@ -106,7 +106,7 @@ function reviseBaseAfterRefusal(
     context.base = { kind: CONTRACTS_OWNERSHIP.unsure };
   }
 
-  // this very call saw the edges for the first time: the next write reads too
+  // This very call saw the edges for the first time: the next write reads too
   if (context.base.kind === CONTRACTS_OWNERSHIP.ours && context.watched !== null) {
     context.base = oursAt(context, context.queue.project());
   }

@@ -120,7 +120,7 @@ for (const zoom of [50, 100, 200] as const) {
       await zoomTo(page, zoom);
       const canvasBox = (await canvasOf(page).boundingBox())!;
       const box = (await byTestId(page, 'title-block').boundingBox())!;
-      // the last place is at a third of the view: empty space shows beyond the limit, inside there is room for a node
+      // The last place is at a third of the view: empty space shows beyond the limit, inside there is room for a node
       const third = {
         x: Math.round(canvasBox.width * 0.35),
         y: Math.round(canvasBox.height * 0.35),

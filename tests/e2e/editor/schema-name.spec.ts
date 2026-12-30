@@ -269,7 +269,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await byTestId(page, 'create-schema').click();
     await field(page).fill('');
     await page.keyboard.press('Enter');
-    // control: the same alert query finds the message about an empty name
+    // Control: the same alert query finds the message about an empty name
     await expect(page.getByRole('alert').filter({ hasText: 'Введите название' })).toHaveCount(1);
     await blurByCanvas(page);
     await expect(editor(page)).toHaveCount(0);

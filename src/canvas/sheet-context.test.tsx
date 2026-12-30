@@ -37,7 +37,7 @@ function recordLayer(value: number) {
   seen.layer.push(value);
 }
 
-// one element, kept across renders, so that only a context can draw a probe again
+// One element, kept across renders, so that only a context can draw a probe again
 const probes: ReactNode = (
   <>
     <Probe context={HandlesContext} record={recordHandles} />

@@ -26,7 +26,7 @@ describe('toFlowNodes', () => {
 
     for (const node of nodes) {
       expect(node.type).toBe(FLOW_NODE_TYPE);
-      // numbers of the mockup, written out: a note is 184x88, every other node 184x64
+      // Numbers of the mockup, written out: a note is 184x88, every other node 184x64
       const height = node.id === 'n_note' ? 88 : 64;
 
       expect(node.width).toBe(184);
@@ -153,7 +153,7 @@ describe('takesEdges', () => {
 });
 
 describe('nodeHeight', () => {
-  // numbers of the mockup, written out: a note is 88 px tall, every other node 64 px
+  // Numbers of the mockup, written out: a note is 88 px tall, every other node 64 px
   const expected: Record<string, number> = {
     client: 64,
     service: 64,
@@ -173,7 +173,7 @@ describe('nodeHeight', () => {
     expect(nodeHeight(typeKey)).toBe(height);
   });
 
-  // a type the registry does not know is drawn as an ordinary node, never as a note
+  // A type the registry does not know is drawn as an ordinary node, never as a note
   it.each(['teleporter', '', 'Note', 'constructor', '__proto__', 'toString'])(
     'is 64 px for the unknown type %j',
     (typeKey) => {

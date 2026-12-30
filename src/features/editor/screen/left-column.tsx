@@ -18,7 +18,7 @@ export function LeftColumn({
   const { t } = useTranslation();
 
   return (
-    // relative: hidden sr-only labels are placed against this column, otherwise they make the page
+    // Relative: hidden sr-only labels are placed against this column, otherwise they make the page
     // scroll.
     <aside
       aria-label={t('editor.left.diagramsLabel')}

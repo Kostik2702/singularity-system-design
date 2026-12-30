@@ -166,7 +166,7 @@ describe('Switch', () => {
     expect(classes.filter((className) => /(^|:)border(-|$)/.test(className))).toEqual([]);
   });
 
-  // jsdom does not compute CSS: the mode classes and the attributes their selectors pick are compared.
+  // `jsdom` does not compute CSS: the mode classes and the attributes their selectors pick are compared.
   it.each(['md', 'sm'] as const)(
     'высокая контрастность, %s: рамка, дорожка и кружок системными цветами',
     (size) => {
@@ -175,16 +175,16 @@ describe('Switch', () => {
 
       expect(forcedColorsOf(element)).toEqual(
         [
-          // off
+          // Off
           'forced-colors:bg-[Canvas]!',
           'forced-colors:before:outline-[ButtonText]',
-          // on
+          // On
           'forced-colors:data-[state=checked]:enabled:bg-[Highlight]!',
           'forced-colors:data-[state=checked]:enabled:before:outline-[Highlight]',
-          // disabled in both positions
+          // Disabled in both positions
           'forced-colors:disabled:before:outline-[GrayText]',
           'forced-colors:disabled:opacity-100',
-          // a frame over the track, outlined inwards: the thumb and the hit area do not change
+          // A frame over the track, outlined inwards: the thumb and the hit area do not change
           'forced-colors:relative',
           'forced-colors:before:absolute',
           'forced-colors:before:inset-0',

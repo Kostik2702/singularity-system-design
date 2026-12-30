@@ -73,7 +73,7 @@ test.describe('строки списка по формам и счётчик', (
         await expect(rows(page).first()).toContainText(text);
       }
 
-      // the text of another form is not in the row
+      // The text of another form is not in the row
       await expect(rows(page).first()).not.toContainText(key === 'grpc' ? 'orders' : 'LoginReply');
     });
   }
@@ -163,7 +163,7 @@ test.describe('деталь, дополнение', () => {
     await rowTarget(page, 0).click();
     const steps = page.getByRole('list', { name: 'Interaction' }).getByRole('listitem');
 
-    // the request and the reply; the outcomes are tags on the one arrow of the reply
+    // The request and the reply; the outcomes are tags on the one arrow of the reply
     await expect(steps).toHaveCount(2);
     const request = steps.filter({ hasText: 'Web App → Auth Service:' });
     const back = steps.filter({ hasText: 'Auth Service → Web App:' });
@@ -186,8 +186,8 @@ test.describe('деталь, дополнение', () => {
     await page.getByRole('button', { name: 'Add contract' }).click();
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Draft');
     await expect(byTestId(page, 'contract-editor')).toBeVisible();
-    await byTestId(page, 'btn-undo').click(); // the step of typing the name
-    await byTestId(page, 'btn-undo').click(); // the step of creating
+    await byTestId(page, 'btn-undo').click(); // The step of typing the name
+    await byTestId(page, 'btn-undo').click(); // The step of creating
     await expect(contractsView(page)).toHaveAttribute('data-level', 'list');
     await expect(rows(page)).toHaveCount(2);
     await expect(contractsView(page)).not.toContainText('Draft');

@@ -54,7 +54,7 @@ function setup() {
       layout: { nodes: {}, edges: { e: { waypoints: [] } } },
     }),
   );
-  // what the lazy facade does when its chunk fails: `enter` rejects with the same error. Not a `vi.fn`: a spy
+  // What the lazy facade does when its chunk fails: `enter` rejects with the same error. Not a `vi.fn`: a spy
   // attaches a handler to the promise it returns, and the rejection would never be seen as unhandled.
   const entered = { count: 0 };
   const contracts = {

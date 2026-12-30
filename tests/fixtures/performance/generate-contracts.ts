@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { seededRandom } from '@/model/fixtures-random';
 import { byCodeUnits } from '@tests/fixtures/compare';
 
-// the path goes from the module file: under vitest with jsdom, new URL(x, import.meta.url) resolves against the
+// The path goes from the module file: under vitest with jsdom, new URL(x, import.meta.url) resolves against the
 // document
 const BIG_FILE = join(dirname(fileURLToPath(import.meta.url)), 'big-500-700.schema.json');
 
@@ -22,9 +22,9 @@ export const FIXTURES = [
 ] as const;
 export type FixtureName = (typeof FIXTURES)[number];
 
-/** the link the single-link fixtures give contracts to: the first one of the reference, of type http */
+/** The link the single-link fixtures give contracts to: the first one of the reference, of type http */
 export const HOT_EDGE = 'e_000';
-/** the schema id of the reference; loading a pair into the app replaces it with the id of the created schema */
+/** The schema id of the reference; loading a pair into the app replaces it with the id of the created schema */
 export const DEFAULT_SCHEMA_ID = 'sch_big500';
 export const DEFAULT_OUT_DIR = 'test-results/contracts-nfr';
 
@@ -35,15 +35,15 @@ export const EDGE200_CONTRACTS = 200;
 export const EDGE200_BIG_FIELDS = 50;
 export const EDGE200_BIG_EXAMPLE_LINES = 1000;
 export const EDGE200_BIG_RESPONSES = 20;
-/** words per example line of the large contract, picked so that the example passes 100 KB */
+/** Words per example line of the large contract, picked so that the example passes 100 KB */
 export const EDGE200_BIG_EXAMPLE_TOKENS = 16;
 export const RESPONSES_PER_CONTRACT = 2;
 export const HEAVY1_CONTRACTS = 500;
-/** the list of one link with 50 contracts is one of the measured cases */
+/** The list of one link with 50 contracts is one of the measured cases */
 export const LIST50_CONTRACTS = 50;
 
-/** links through the queue n_046 that share messages, in PERF500-C50 only */
-export const CHAIN_EDGES = ['e_501', 'e_045'] as const; // into the queue (publishes) and out of it (reads)
+/** Links through the queue n_046 that share messages, in PERF500-C50 only */
+export const CHAIN_EDGES = ['e_501', 'e_045'] as const; // Into the queue (publishes) and out of it (reads)
 export const CHAIN_MESSAGES = 5;
 
 interface Spec {
@@ -53,7 +53,7 @@ interface Spec {
   size: (edgeId: string, index: number) => Size;
 }
 
-/** an ordinary contract leaves out responses and tokens */
+/** An ordinary contract leaves out responses and tokens */
 interface Size {
   fields: number;
   lines: number;
@@ -144,7 +144,7 @@ function randomOf(seed: number): Random {
   };
 }
 
-/** exactly `lines` lines of a JSON object, with no line break at the end */
+/** Exactly `lines` lines of a JSON object, with no line break at the end */
 function example(random: Random, lines: number, tokens = 3): string {
   if (lines < 3) {
     return Array.from({ length: lines }, () => random.token()).join('\n');
@@ -159,7 +159,7 @@ function example(random: Random, lines: number, tokens = 3): string {
   return ['{', ...inner, '}'].join('\n');
 }
 
-/** keys in the order the product writes them */
+/** Keys in the order the product writes them */
 function fields(random: Random, prefix: string, count: number) {
   return Array.from({ length: count }, (_, index) => ({
     id: `${prefix}_${index}`,
@@ -170,7 +170,7 @@ function fields(random: Random, prefix: string, count: number) {
   }));
 }
 
-/** all codes differ, because the product refuses a repeated one */
+/** All codes differ, because the product refuses a repeated one */
 const STATUSES = [
   200, 201, 202, 204, 301, 304, 400, 401, 403, 404, 409, 410, 422, 429, 500, 501, 502, 503, 504,
   505,
@@ -181,7 +181,7 @@ interface Subject {
   resource: string;
 }
 
-/** count must not exceed the number of codes; descriptions depend on the seed */
+/** `count` must not exceed the number of codes; descriptions depend on the seed */
 function manyResponses(random: Random, { id, resource }: Subject, count: number) {
   if (count > STATUSES.length) {
     throw new Error(`ответов не больше ${STATUSES.length}`);
@@ -295,7 +295,7 @@ function shareMessages(edges: Record<string, unknown[]>): void {
   }
 }
 
-/** the top-level "id" of the reference is its third line */
+/** The top-level "id" of the reference is its third line */
 function withId(text: string, schemaId: string): string {
   const line = `  "id": ${JSON.stringify(DEFAULT_SCHEMA_ID)},\n`;
 
@@ -374,17 +374,17 @@ function withIndex(text: string, counts: Readonly<Record<string, number>>): stri
 export interface Pair {
   name: FixtureName;
   schema: string;
-  /** null when there is no file (PERF500) */
+  /** `null` when there is no file (`PERF500`) */
   contracts: string | null;
-  /** only links that have contracts */
+  /** Only links that have contracts */
   counts: Readonly<Record<string, number>>;
   contractTotal: number;
   hot: { edgeId: string; from: string; to: string };
-  /** size of C as one line without indentation, in bytes */
+  /** Size of C as one line without indentation, in bytes */
   compactBytes: number;
 }
 
-/** schemaId goes into both S and C */
+/** `schemaId` goes into both S and C */
 export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEMA_ID): Pair {
   const sheet = JSON.parse(perf500Text()) as Sheet;
   const hotEdge = sheet.edges.find((edge) => edge.id === HOT_EDGE)!;
@@ -403,7 +403,7 @@ export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEM
   const counts: Record<string, number> = {};
   let total = 0;
 
-  // the reference is already sorted by id, so the keys of edges come in the order the product writes them
+  // The reference is already sorted by id, so the keys of edges come in the order the product writes them
   for (const edge of [...sheet.edges].sort((left, right) => byCodeUnits(left.id, right.id))) {
     const count = spec.count(edge.id);
 
@@ -441,7 +441,7 @@ export function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-/** the name in lower case, plus .schema.json and .contracts.json */
+/** The name in lower case, plus .schema.json and .contracts.json */
 export function fixturePaths(name: FixtureName, outDir: string = DEFAULT_OUT_DIR) {
   const stem = name.toLowerCase();
 

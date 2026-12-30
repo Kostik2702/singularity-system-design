@@ -50,7 +50,7 @@ function keepingAnswer(kind: CloseQuestion | undefined): CloseAnswer {
 // Both sets of buttons are plain functions, not components: React then keeps the same buttons, and the
 // focus on them, while one question replaces another.
 function usualActions(t: TFunction, guard: CloseGuard, state: CloseGuardState) {
-  // half of a linked step is on disk: only "Cancel" and "Save", no "Don't save"
+  // Half of a linked step is on disk: only "Cancel" and "Save", no "Don't save"
   const hasHalfSaved = state.hasHalfSavedLink === true;
 
   return (
@@ -117,7 +117,7 @@ export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
   const kind = state.kind;
   const description = closingDescription(t, kind);
   const hasHalfSaved = state.hasHalfSavedLink === true;
-  // with half of a reversal the next line speaks of the contracts file, so this one keeps the
+  // With half of a reversal the next line speaks of the contracts file, so this one keeps the
   // diagram
   const failed = t(
     state.hasRefusedContracts && !hasHalfSaved ? 'closing.failedContracts' : 'closing.failed',

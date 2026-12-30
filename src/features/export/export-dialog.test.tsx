@@ -101,7 +101,7 @@ async function makeProject(storage: MemoryStorage, name: string) {
     }
 
     project = added.value.project;
-    // what is on disk: one node named after the schema
+    // What is on disk: one node named after the schema
     const onDisk: SchemaFile = {
       ...added.value.schema,
       nodes: [{ id: 'n_disk', type: 'service', name: `${title} on disk` }],
@@ -117,7 +117,7 @@ async function makeProject(storage: MemoryStorage, name: string) {
     schemas.push(onDisk);
   }
 
-  // the editor's copy of the first schema has a node that is not saved yet
+  // The editor's copy of the first schema has a node that is not saved yet
   const current: SchemaFile = {
     ...sampleSchema(),
     id: schemas[0]?.id ?? '',
@@ -301,7 +301,7 @@ describe('ExportDialog', () => {
     const text = await read(`${first}.md`);
 
     expect(text).toContain('# Overview');
-    // the editor's copy, not the file on disk
+    // The editor's copy, not the file on disk
     expect(text).toContain('Unsaved node');
     expect(text).not.toContain('Overview on disk');
 
@@ -325,7 +325,7 @@ describe('ExportDialog', () => {
   ) {
     expect(recorder.calls.map((call) => call.format)).toEqual(wantedIds.map(() => format));
     expect(recorder.calls.map((call) => call.job.schema.id)).toEqual(wantedIds);
-    // the editor's copy with its unsaved node, not the file on disk
+    // The editor's copy with its unsaved node, not the file on disk
     expect(recorder.calls[0]?.job.schema).toEqual(schema);
     expect(recorder.calls[0]?.job.schema.nodes.map((node) => node.id)).toContain('n_new');
 
@@ -422,7 +422,7 @@ describe('ExportDialog', () => {
 
     expect(alert).toBe(screen.getByTestId('export-error'));
     expect(alert.textContent).toContain('Export failed.');
-    // one phrase, then the next step, the path last
+    // One phrase, then the next step, the path last
     expect(alert.textContent).toContain('Check that the folder is writable and try again.');
     expect(alert.textContent).toMatch(/ File: \/projects\/\S+$/);
     expect(alert.textContent).not.toMatch(/Could not.*Could not/);
@@ -431,7 +431,7 @@ describe('ExportDialog', () => {
     expect(screen.queryByTestId('export-result')).toBeNull();
     expectChoicesKept();
 
-    // the retry works and clears the error
+    // The retry works and clears the error
     await user.click(screen.getByTestId('export-run'));
     await screen.findByTestId('export-result');
     expect(screen.queryByTestId('export-error')).toBeNull();
@@ -450,7 +450,7 @@ describe('ExportDialog', () => {
 
     spy.mockRestore();
     expect(alert.textContent).toContain('Export failed.');
-    // the read wording names the next step and puts the path last
+    // The read wording names the next step and puts the path last
     expect(alert.textContent).toContain('Check that the file is in place and readable.');
     expect(alert.textContent).toMatch(/ File: \/projects\/\S+$/);
     expect(alert.textContent).not.toContain('writable');
@@ -527,7 +527,7 @@ describe('ExportDialog', () => {
       expect(text).toBe('# Overview\n');
       expect(recorder.calls).toEqual([]);
     } else {
-      // the renderer got a schema that really is empty, and the file is its answer
+      // The renderer got a schema that really is empty, and the file is its answer
       expect(recorder.calls.map((call) => call.format)).toEqual([format]);
       const sent = recorder.calls[0]?.job.schema;
 
@@ -820,7 +820,7 @@ describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
   });
 });
 
-// the read itself throws (its chunk did not come) and the strings chunk fails too: the refusal stays the same
+// The read itself throws (its chunk did not come) and the strings chunk fails too: the refusal stays the same
 describe('the read of the contracts throws: with and without the strings chunk', () => {
   const throwing = async (): Promise<never> => {
     throw new Error('storage chunk');
@@ -1021,7 +1021,7 @@ describe('ExportDialog and another project in the folder (SSD-904)', () => {
   it.each(['/elsewhere/out', '<dir>/docs'])(
     'the folder %s picked after the warning is used and kept by a reopened window',
     async (template) => {
-      // the project is made inside `mount`, its folder is the same in every new storage
+      // The project is made inside `mount`, its folder is the same in every new storage
       const probe = await makeProject(new MemoryStorage(), 'Chat');
       const pick = template.replace('<dir>', probe.project.dir);
       const { storage, user, reopen } = await mount({ pick });

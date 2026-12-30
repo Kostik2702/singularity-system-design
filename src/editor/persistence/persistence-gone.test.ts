@@ -67,7 +67,7 @@ describe('the save of a schema that is gone (SSD-835, FR-20)', () => {
       isGone: () => true,
     });
 
-    // saved while the contracts are not loaded
+    // Saved while the contracts are not loaded
     await persistence.save();
     store.getState().settleContractsLoad(store.getState().beginContractsLoad(), {
       kind: 'absent',

@@ -74,7 +74,7 @@ describe('focus after "Try again"', () => {
 
     await act(async () => {
       fail();
-      // let the failure ask for the focus first, so that one render carries both
+      // Let the failure ask for the focus first, so that one render carries both
       await new Promise((resolve) => setTimeout(resolve));
       const token = store.getState().beginContractsLoad();
 

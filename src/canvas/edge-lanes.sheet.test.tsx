@@ -26,7 +26,7 @@ beforeAll(() => {
   initI18n('en');
   stubSheetDom();
 
-  // jsdom has no layout: the box of a name is measured by its text, anything else keeps the stub's size
+  // `jsdom` has no layout: the box of a name is measured by its text, anything else keeps the stub's size
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     configurable: true,
     get(this: HTMLElement) {
@@ -153,7 +153,7 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
         { id: 'e2', type: 'http', from: 'b', to: 'a' },
       ]),
     );
-    // the line of b→a would be the line of a→b read backwards: the same corners, not a line of its own
+    // The line of b→a would be the line of a→b read backwards: the same corners, not a line of its own
     const corners = (id: string) => {
       const numbers = pathOf(id).match(/-?\d+(?:\.\d+)?/g) ?? [];
 

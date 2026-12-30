@@ -8,7 +8,7 @@ function platform(name: string, userAgentData?: { platform: string }) {
 }
 
 afterEach(() => {
-  // own properties shadow the engine's; removing them brings the real ones back
+  // Own properties shadow the engine's; removing them brings the real ones back
   Reflect.deleteProperty(navigator, 'platform');
   Reflect.deleteProperty(navigator, 'userAgentData');
 });

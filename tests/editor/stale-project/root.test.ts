@@ -363,7 +363,7 @@ it.each([true, false])(
     expect(
       list.map((project) => ('error' in project ? project.error : project.manifest.name)),
     ).toEqual(['Chat 2']);
-    // control: the log does see a write of this window
+    // Control: the log does see a write of this window
     screen.storage.log = [];
     await screen.storage.writeText(
       screen.world.path(SCHEMA_Z.file),

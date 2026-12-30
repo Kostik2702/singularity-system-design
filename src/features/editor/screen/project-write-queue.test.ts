@@ -75,7 +75,7 @@ describe('enqueue', () => {
   it('is tracked for the storage: a read of the project called at once waits for the task', async () => {
     const { storage, initial, queue } = await setup();
 
-    // control: with nothing queued the read does not wait
+    // Control: with nothing queued the read does not wait
     expect((await openProject(storage, initial.dir)).ok).toBe(true);
 
     const gate = deferred();

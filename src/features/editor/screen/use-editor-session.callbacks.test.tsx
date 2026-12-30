@@ -92,7 +92,7 @@ describe('the callbacks given on a later render', () => {
     );
     const key = hook.result.current.session!.key;
 
-    expect(await nodesOnDisk()).toBe(''); // autosave is off: nothing written yet
+    expect(await nodesOnDisk()).toBe(''); // Autosave is off: nothing written yet
 
     hook.rerender({ getAutosave: () => true });
     await act(() => hook.result.current.unsavedWork.flush());

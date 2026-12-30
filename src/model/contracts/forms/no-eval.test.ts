@@ -17,10 +17,10 @@ describe('contracts under a strict CSP', () => {
 
     try {
       new globalThis.Function('');
-      expect(calls).toBe(1); // control: the spy sees a construction
+      expect(calls).toBe(1); // Control: the spy sees a construction
       calls = 0;
 
-      // the heavy entry point first: it must set up zod before its own schemas, with no help from the schema layer
+      // The heavy entry point first: it must set up zod before its own schemas, with no help from the schema layer
       const forms = await import('./index');
       const light = await import('@/model/contracts/index');
       const raw = {

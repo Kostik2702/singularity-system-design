@@ -87,7 +87,7 @@ describe('FrameAlerts', () => {
     expect(report).not.toHaveBeenCalled();
   });
 
-  // the text follows the write that was refused, not the edits in the window
+  // The text follows the write that was refused, not the edits in the window
   it('refused contracts, nothing edited: the text of the contracts', () => {
     const error = new Error('x');
 
@@ -107,7 +107,7 @@ describe('FrameAlerts', () => {
     expect(screen.getByRole('alert').textContent).toContain('Could not save the diagram.');
   });
 
-  // the reason and the path are those of the refusal the bar speaks of, not the last one
+  // The reason and the path are those of the refusal the bar speaks of, not the last one
   it('both files refused: the path of the diagram file', () => {
     const at = (path: string) => new ProjectOpError({ code: 'io', path });
 
@@ -292,7 +292,7 @@ describe('the bar of the sheet limit (SSD-910)', () => {
 describe('the area of the yellow bars (SSD-914)', () => {
   const shared = [{ file: 'schemas/x.json', kept: 'X', removed: ['Y'] }];
   const area = () => screen.getByTestId('warning-bars');
-  // jsdom has no layout: the area starts at 100 px, every bar in it at 400 px
+  // `jsdom` has no layout: the area starts at 100 px, every bar in it at 400 px
   const layout = () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
@@ -415,7 +415,7 @@ describe('the area of the yellow bars (SSD-914)', () => {
 describe('the bars of what opening a schema took out of it (SSD-186)', () => {
   const newStore = () => createEditorStore(blankSchema({ id: 's', name: 'S' }));
   const both = { noteEdgesDropped: 2, orphanLayout: 3 };
-  // yellow as the other bars of the project; the notice of the screen is an `alert`
+  // Yellow as the other bars of the project; the notice of the screen is an `alert`
   const texts = () => screen.queryAllByRole('status').map((bar) => bar.textContent);
   const notes = expect.stringContaining('removed 2 edges') as unknown;
   const records = expect.stringContaining('removed 3 saved positions') as unknown;
@@ -430,7 +430,7 @@ describe('the bars of what opening a schema took out of it (SSD-186)', () => {
       expect(screen.getByTestId('warning-bars').contains(bar)).toBe(true);
       expect(bar.className).toContain('border-warning');
       expect(bar.className).toContain('[overflow-wrap:anywhere]');
-      expect(bar.querySelectorAll('svg')).toHaveLength(2); // the icon of the tone and the cross
+      expect(bar.querySelectorAll('svg')).toHaveLength(2); // The icon of the tone and the cross
     }
   });
 

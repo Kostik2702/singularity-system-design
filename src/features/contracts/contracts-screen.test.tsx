@@ -239,7 +239,8 @@ describe('вид контрактов: загрузка и блокировка'
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
 
     await act(async () => {
-      // docs/contracts/ux.md shows the placeholder only if reading takes longer than 150 ms: a literal of the document.
+      // `docs/contracts/ux.md` shows the placeholder only if reading takes longer than 150 ms: a literal of the
+      // document.
       await vi.advanceTimersByTimeAsync(149);
     });
 
@@ -257,14 +258,14 @@ describe('вид контрактов: загрузка и блокировка'
 
   it('пространство переводов ещё не загружено: в рамке пустой контейнер aria-busy, ни текста, ни плейсхолдера', async () => {
     const view = mount(newStore([...nodes], [...edges], 'loading'), selection);
-    // the first synchronous frame: the `contracts` namespace has not arrived yet
+    // The first synchronous frame: the `contracts` namespace has not arrived yet
     const pending = screen.getByTestId('contracts-pending');
 
     expect(pending.getAttribute('aria-busy')).toBe('true');
     expect(pending.textContent).toBe('');
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
     expect(screen.queryByTestId('contracts-view')).toBeNull();
-    // once the namespace is loaded the usual view returns: the phase container replaces the empty one
+    // Once the namespace is loaded the usual view returns: the phase container replaces the empty one
     await screen.findByTestId('contracts-view');
     expect(screen.queryByTestId('contracts-pending')).toBeNull();
     expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
@@ -358,7 +359,7 @@ describe('вид контрактов: загрузка и блокировка'
     const dialog = await screen.findByRole('dialog');
 
     expect(within(dialog).getByText(/\.bak\.json/)).toBeTruthy();
-    // the name is made by the write: the dialog cannot promise it
+    // The name is made by the write: the dialog cannot promise it
     expect(dialog.textContent).toContain('its name will appear after the write');
     expect(dialog.textContent).not.toMatch(/\d{8}T\d{6}Z/);
     await user.click(within(dialog).getByRole('button', { name: 'Start over' }));
@@ -369,7 +370,7 @@ describe('вид контрактов: загрузка и блокировка'
     );
   });
 
-  // the expected texts are literals from the design and the locales, not taken from the code
+  // The expected texts are literals from the design and the locales, not taken from the code
   const MANIFEST = 'project.json';
   const refusal = (reason: 'corrupt' | 'newer_version' | 'io') =>
     new ProjectOpError({ code: 'manifest_unreadable', reason, path: MANIFEST });

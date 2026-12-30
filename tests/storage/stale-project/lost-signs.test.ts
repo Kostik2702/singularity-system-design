@@ -169,7 +169,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
       if (act !== save) {
         expect(result.isWritten).toBe(false);
 
-        // the namesake that came in the middle made its files after `before`
+        // The namesake that came in the middle made its files after `before`
         if (!label.includes('between')) {
           expect(await world.snap()).toEqual(before);
         }
@@ -251,7 +251,7 @@ describe('S-2 the same answer without the sign when X is not lost', () => {
         code: 'manifest_unreadable',
       },
     ],
-    // a refusal the loss has nothing to do with (the decision on step 1 of the plan)
+    // A refusal the loss has nothing to do with (the decision on step 1 of the plan)
     [
       'the entry is gone, x.json is of a newer format: contracts',
       {
@@ -406,10 +406,10 @@ describe('`restored`: every operation that writes project.json names the entries
 
     expect(back).toEqual([SCHEMA_X.id, SCHEMA_D.id]);
     expect(result.restored).toEqual(back);
-    // beside the value, not inside: the project the window goes on with does not carry it
+    // Beside the value, not inside: the project the window goes on with does not carry it
     expect(JSON.stringify(result.value)).not.toContain('restored');
 
-    // the next answer speaks of itself
+    // The next answer speaks of itself
     const next: Said =
       label === 'deletes Z' ? await one.save(SCHEMA_X.id, 'n') : await one.save(SCHEMA_Z.id, 'n');
 
@@ -437,7 +437,7 @@ describe('`restored`: every operation that writes project.json names the entries
     expect(Object.keys(result).sort()).toEqual(['ok', 'value']);
   });
 
-  // the write that creates the file brings back every entry it holds
+  // The write that creates the file brings back every entry it holds
   it.each(OPS)('%s, project.json is gone whole: every entry is named', async (label, act) => {
     const world = await memoryWorld([SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
     const one = await world.open();
@@ -446,7 +446,7 @@ describe('`restored`: every operation that writes project.json names the entries
     const result = await act(one);
 
     if (label.startsWith('creates')) {
-      // a new schema is not made in a folder that is no project any more
+      // A new schema is not made in a folder that is no project any more
       expect(result).toMatchObject({ ok: false, error: { code: 'not_found' } });
       expect(result.error).not.toHaveProperty('isSchemaLost');
 

@@ -45,7 +45,7 @@ export function useChangeHandlers(
     [connectDeps],
   );
 
-  // a drop on a point arrives in `onConnect`; only a drop on the body of a node is handled here, by the node
+  // A drop on a point arrives in `onConnect`; only a drop on the body of a node is handled here, by the node
   // under the release point, not `event.target` (a touch keeps where it began; an edge name may lie on it)
   const onConnectEnd = useCallback<OnConnectEnd>(
     (event, state) =>

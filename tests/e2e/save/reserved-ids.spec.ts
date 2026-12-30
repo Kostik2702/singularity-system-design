@@ -100,7 +100,7 @@ for (const id of ['constructor', 'prototype']) {
       const { path } = await storedFile(page);
       const section = role === 'node' ? 'Nodes' : 'Edges';
 
-      // the text is the one the owner approved, typed by hand
+      // The text is the one the owner approved, typed by hand
       await expect(alertOf(page)).toHaveText([
         `Could not open the diagram “${FIRST_SCHEMA}”. The “${section}” section has the id “${id}”, which is a reserved word. Replace it throughout the file and open the diagram again. Path: ${path}`,
       ]);
@@ -117,7 +117,7 @@ test('control: the same seeding with ordinary ids opens (so the alert above is c
   await prepare(page, { nodes: ['n_a', 'n_b'], edges: ['e_1'] });
   await expect(nodes(page)).toHaveCount(2);
   await expect(edges(page)).toHaveCount(1);
-  // no refusal in any words, not only the former ones
+  // No refusal in any words, not only the former ones
   await expect(alertOf(page)).toHaveCount(0);
 });
 
@@ -232,6 +232,6 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   expect(errors).toEqual([]);
 
   await expectReopens(page, ids);
-  // no refusal in any words, not only the former ones
+  // No refusal in any words, not only the former ones
   await expect(alertOf(page)).toHaveCount(0);
 });

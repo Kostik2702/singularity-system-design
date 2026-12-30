@@ -185,7 +185,7 @@ test.describe('чтение, вид и пустые значения', () => {
       await read(page, key, contract);
       const detail = byTestId(page, 'contract-detail');
 
-      await expect(detail.locator('h2')).not.toBeEmpty(); // control: the detail is shown
+      await expect(detail.locator('h2')).not.toBeEmpty(); // Control: the detail is shown
       await expect(detail).not.toContainText(key === 'grpc' ? 'Service:' : 'Connection path');
 
       if (key === 'grpc') {
@@ -280,8 +280,8 @@ test.describe('чтение, вид и пустые значения', () => {
       const [tagBox, placeBox] = [(await tag.boundingBox())!, (await place.boundingBox())!];
 
       expect(tagBox.x + tagBox.width).toBeLessThanOrEqual(placeBox.x + placeBox.width + 0.5);
-      expect(tagBox.height).toBeGreaterThan(18 + 10); // wrapped: taller than a tag of one line by a line
-      // every character is inside the frame of the tag
+      expect(tagBox.height).toBeGreaterThan(18 + 10); // Wrapped: taller than a tag of one line by a line
+      // Every character is inside the frame of the tag
       const outside = await tag.evaluate((element) => {
         const range = document.createRange();
 
@@ -309,7 +309,7 @@ test.describe('чтение, вид и пустые значения', () => {
     const short = await titleAndSaid(page);
 
     expect(short.title.text).toBe(`${AUTH}.Login`);
-    expect(short.title.height).toBeCloseTo(21, 0); // the height of the title line before wrapping was allowed
+    expect(short.title.height).toBeCloseTo(21, 0); // The height of the title line before wrapping was allowed
     await page.evaluate(() => window.sessionStorage.clear());
     await read(page, 'grpc', grpc({ service: LONG_SERVICE }));
     await expect(byTestId(page, 'contracts-announcement')).toContainText(LONG_SERVICE);

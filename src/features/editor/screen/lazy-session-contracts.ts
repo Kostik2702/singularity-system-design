@@ -73,7 +73,7 @@ function enterWhenLoaded(context: LazySessionContractsContext): Promise<void> {
 
 function leaveIfLoaded(context: LazySessionContractsContext): void {
   context.isWanted = false;
-  // not loaded: no phase of the contracts was ever begun, there is nothing to cancel or release
+  // Not loaded: no phase of the contracts was ever begun, there is nothing to cancel or release
   context.loaded?.contracts.leave();
 }
 
@@ -110,7 +110,7 @@ async function runWhenLoaded<Value>(
 function readForExportWhenLoaded(
   context: LazySessionContractsContext,
 ): Promise<ProjectResult<ContractsFile | null>> {
-  // a chunk that does not come is an error of the read like any other, not an exception
+  // A chunk that does not come is an error of the read like any other, not an exception
   return withParts(context, (parts) => parts.contracts.readForExport()).catch(() => ({
     ok: false as const,
     error: { code: PROJECT_ERROR.io, path: contractsPathOf(context.options) },

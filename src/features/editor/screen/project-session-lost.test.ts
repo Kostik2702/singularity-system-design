@@ -24,7 +24,7 @@ async function createStage() {
         ...schema,
         id,
         name: 'X',
-        // the fixture of the store names a node and an edge alike, which a file must not
+        // The fixture of the store names a node and an edge alike, which a file must not
         edges: schema.edges.map((edge) => (edge.id === 'pay' ? { ...edge, id: 'paid' } : edge)),
       },
     ),

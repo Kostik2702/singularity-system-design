@@ -82,7 +82,7 @@ function noteContractsFailure(
     context.demanded = null;
   }
 
-  // the sheet is unsaved also when the edit that found the loss is undone
+  // The sheet is unsaved also when the edit that found the loss is undone
   if (hasSign(error, SAVE_SIGN.isSchemaLost) && context.store.getState().schemaEpoch === epoch) {
     context.isSheetOwed = true;
     context.hasStaleSchema = true;
@@ -118,7 +118,7 @@ function noteContractsSuccess(
     context.hasStaleSchema = true;
   }
 
-  // the document left `ready` during the write: nothing of it is unsaved any more
+  // The document left `ready` during the write: nothing of it is unsaved any more
   const isLoaded = after.contracts.kind === CONTRACTS_PHASE.ready;
 
   context.hasStaleContracts = isLoaded && after.contractsRevision !== write.revision;
@@ -163,7 +163,7 @@ export function markContractsUnsaved(
     context.untouchedRevision = state.contractsRevision;
   }
 
-  // held ones are unsaved already, and `hasRecordFailed` would make them read as edited after an undo
+  // Held ones are unsaved already, and `hasRecordFailed` would make them read as edited after an undo
   if (mark !== undefined) {
     state.markLinkedWritten?.(DOC_PART.contracts, mark, !context.isHeld);
   }

@@ -114,12 +114,12 @@ test('S-16.8 правка листа (C не загружен) пишет S и �
   await saved(page);
   const log = await takeLog(page);
 
-  // control of the log: it does hold a write of the schema file
+  // Control of the log: it does hold a write of the schema file
   expect(
     log.filter((entry) => isWrite(entry) && kindOf(contractsPath, entry.path) === 'S').length,
   ).toBeGreaterThan(0);
   expect(log.filter((entry) => kindOf(contractsPath, entry.path) === 'C')).toEqual([]);
-  // the contracts from the history are in place: the entry shows the same contract
+  // The contracts from the history are in place: the entry shows the same contract
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(1);
@@ -254,7 +254,7 @@ test('S-16.16 / С-04 сбой записи C при удачной записи
   await page.keyboard.press('ControlOrMeta+s');
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'error');
   await expect(saveStatus(page)).toContainText('Save failed');
-  // the schema file is written on its own, the contracts file is not
+  // The schema file is written on its own, the contracts file is not
   await diskText(
     page,
     schemaPathOf(contractsPath),
@@ -270,6 +270,6 @@ test('S-16.16 / С-04 сбой записи C при удачной записи
     contractsPath,
     (contractsFile) => contractsFile.edges.e_web_auth?.[0]?.description === 'Новое',
   );
-  // the retry writes only the part that was not written
+  // The retry writes only the part that was not written
   expect(writeOrder(contractsPath, await takeLog(page))).toEqual(['C']);
 });

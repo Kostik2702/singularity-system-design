@@ -4,7 +4,7 @@ import type { PendingLayerProps } from '@/common/types/features/app-context/lazy
 
 /** The clear layer that closes the page to the mouse while the code of a window comes. */
 export function PendingLayer({ ref, label }: PendingLayerProps) {
-  // the focus stays where it is
+  // The focus stays where it is
   function handleMouseDown(event: MouseEvent) {
     event.preventDefault();
   }

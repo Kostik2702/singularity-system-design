@@ -165,7 +165,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     const { world, report, click } = await setup({
       isEntered: false,
       before: async ({ schemaAbsolutePath }) => {
-        // the index of `in` in S is wrong (0) while C keeps its record: the file is edited from outside
+        // The index of `in` in S is wrong (0) while C keeps its record: the file is edited from outside
         const schema = JSON.parse(await fs.readFile(schemaAbsolutePath, 'utf8')) as SchemaFile;
 
         await fs.writeFile(schemaAbsolutePath, JSON.stringify(zero(schema), null, 2), 'utf8');

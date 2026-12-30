@@ -109,7 +109,7 @@ for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
         .first()
         .focus();
 
-      // a press and five auto-repeats: the browser marks a second `down` without `up` as `repeat`
+      // A press and five auto-repeats: the browser marks a second `down` without `up` as `repeat`
       for (let i = 0; i < 6; i++) {
         await page.keyboard.down('Enter');
       }
@@ -119,7 +119,7 @@ for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
       await blurField(page);
       await page.keyboard.press(UNDO);
       await expectOrder(items(page), label, 'ABC');
-      // a second step of undo would show: the parts change no more
+      // A second step of undo would show: the parts change no more
       await page.keyboard.press(UNDO);
       await expectOrder(items(page), label, 'ABC');
     });
@@ -128,7 +128,7 @@ for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
 
 for (const [was, becomes, focused] of [
   ['q:D q2:C p:A r:E p:B', 'DCABE', ['B']],
-  // two rows of one id cannot be told apart, so the focus may stay at the former place
+  // Two rows of one id cannot be told apart, so the focus may stay at the former place
   ['q:D p:A p:B', 'DBA', ['A', 'B']],
   ['q:D r:A s:B', 'DBA', ['B']],
 ] as const) {
@@ -225,7 +225,7 @@ test.describe('S-19 файл с повторами меняется только
     await enterContracts(page);
     await openFirst(page);
     await edit(page);
-    // control: the file holds the repeats, in the form the application writes
+    // Control: the file holds the repeats, in the form the application writes
     const edges = (JSON.parse(text!) as { edges: Record<string, RawRecord[]> }).edges;
 
     expect(edges['e_web_auth']).toEqual(contracts);
@@ -255,7 +255,7 @@ test.describe('S-19 файл с повторами меняется только
     const log = await takeLog(page);
 
     expect(writesTo(log, contractsPath)).toEqual([]);
-    // control: the log was kept, the export is in it
+    // Control: the log was kept, the export is in it
     expect(log.length).toBeGreaterThan(0);
     expect(await fileText(page, contractsPath)).toBe(text);
   });

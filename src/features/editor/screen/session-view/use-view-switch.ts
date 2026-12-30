@@ -18,7 +18,7 @@ export function useViewSwitch({ model, session, onContracts }: ViewSwitchInput) 
     returnViewport: null,
     returns: 0,
   });
-  // above both views: the sheet is taken down under the contracts view while a reversal may still
+  // Above both views: the sheet is taken down under the contracts view while a reversal may still
   // wait
   const reversal = useReversalGate();
   const current = useRef<EditorView>(switchState.view);

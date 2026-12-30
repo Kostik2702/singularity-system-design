@@ -84,7 +84,7 @@ async function setup(name: 'memory' | 'disk') {
 
       project = result.value;
     },
-    // the contracts document is not opened in these scenarios, so there is nothing to write
+    // The contracts document is not opened in these scenarios, so there is nothing to write
     saveContracts: () => Promise.resolve(),
     isAutosaveOn: () => true,
   });
@@ -127,7 +127,7 @@ describe.each(['memory', 'disk'] as const)(
       await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.gate.attempts.length === 1, 'w1');
       world.drag(pointsAt(2), 'g1');
-      world.drag(pointsAt(3), 'g2'); // a new gesture is a new history step
+      world.drag(pointsAt(3), 'g2'); // A new gesture is a new history step
       await advanceTime(AUTOSAVE_DELAY_MS);
       world.gate.releaseNext();
       await until(() => world.gate.attempts.length === 2, 'w2');
@@ -177,7 +177,7 @@ describe.each(['memory', 'disk'] as const)(
       await until(() => world.persistence.status === 'error', 'error');
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(1));
       expect(world.persistence.hasUnsavedChanges()).toBe(true);
-      expect(bends(await world.raw())).toEqual(pointsAt(1)); // the schema was written before the manifest write failed
+      expect(bends(await world.raw())).toEqual(pointsAt(1)); // The schema was written before the manifest write failed
       world.drag(pointsAt(2));
       await advanceTime(AUTOSAVE_DELAY_MS);
       await until(() => world.persistence.status === 'saved', 'recovered');
@@ -225,7 +225,7 @@ describe.each(['memory', 'disk'] as const)(
       world.gate.releaseNext();
       await until(() => world.gate.attempts.length === 2, 'w2');
       world.drag(pointsAt(3));
-      world.gate.releaseNext(true); // the second write fails
+      world.gate.releaseNext(true); // The second write fails
       await until(() => world.persistence.status === 'error', 'error');
       expect(bends(await world.raw())).toEqual(pointsAt(1));
       expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(3));

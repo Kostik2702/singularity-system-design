@@ -15,7 +15,10 @@ export function message(id: string, name: string, extra: Record<string, unknown>
   };
 }
 
-/** out: order→orders, in: orders→billing, pay: pay→orders (a queue `orders`), plain/web: order→billing. */
+/**
+ * `out`: `order`→`orders`, `in`: `orders`→`billing`, `pay`: `pay`→`orders` (a queue `orders`), `plain`/`web`:
+ * `order`→`billing`.
+ */
 export function buildSchema(counts: Record<string, number> = DEFAULT_COUNTS): SchemaFile {
   const edge = (id: string, type: string, { from, to }: EdgeEnds) => {
     const bare = { id, type, from: { node: from }, to: { node: to } };
@@ -69,7 +72,7 @@ export function createDoc(): ContractsFile {
     edges: {
       out: [message('a', 'OrderCreated', shared)],
       in: [message('b', 'OrderCreated', shared)],
-      // same queue and name, no content of its own: a target to join
+      // Same queue and name, no content of its own: a target to join
       pay: [message('c', 'OrderCreated', { channel: 'orders' })],
       plain: [message('p', 'Plain', { payload: [createField('f0'), createField('f9')] })],
       web: [createHttpEntry('h1'), createHttpEntry('h2', { path: '/y' })],
@@ -77,7 +80,7 @@ export function createDoc(): ContractsFile {
   } as unknown as ContractsFile;
 }
 
-/** the order of the keys of `edges` means nothing */
+/** The order of the keys of `edges` means nothing */
 export function canon(value: unknown) {
   const contractsFile = value as ContractsFile;
 

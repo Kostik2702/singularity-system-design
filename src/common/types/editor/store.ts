@@ -151,24 +151,25 @@ export interface EditorState {
   /** Ids absent from the schema are dropped. */
   select: (selection: EditorSelection) => void;
   /**
-   * unloaded | blocked → loading; returns the token of this load. In another phase nothing changes (the current token).
+   * `unloaded` | `blocked` → `loading`; returns the token of this load. In another phase nothing changes (the current
+   * token).
    */
   beginContractsLoad: () => number;
   /**
-   * loading → unloaded and the token grows, so the late result of this load is skipped; in another phase
+   * `loading` → `unloaded` and the token grows, so the late result of this load is skipped; in another phase
    * nothing.
    */
   cancelContractsLoad: () => void;
   /**
-   * loading → ready: drops the records of edges the session never had and reconciles the index, both
-   * outside the history. `absent` while the index promises contracts → blocked `missing`. A stale token
-   * or another phase changes nothing. See docs/code/core-types.md.
+   * `loading` → `ready`: drops the records of edges the session never had and reconciles the index, both
+   * outside the history. `absent` while the index promises contracts → `blocked` `missing`. A stale token
+   * or another phase changes nothing. See `docs/code/core-types.md`.
    */
   settleContractsLoad: (token: number, result: ContractsLoadResult) => void;
   /**
-   * ready → unloaded when no history step touches the contracts and the part is saved. Call it only
+   * `ready` → `unloaded` when no history step touches the contracts and the part is saved. Call it only
    * after `persistence.hasSettledContracts()`: the store does not see an unfinished write.
-   * See docs/code/core-types.md.
+   * See `docs/code/core-types.md`.
    */
   releaseContracts: () => boolean;
   /** The part of the document that was written; without `part` — the schema (the callers that know no contracts). */

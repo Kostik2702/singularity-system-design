@@ -9,7 +9,7 @@ const SPECIAL = /[\\`*_[\]<|]/g;
 const TERMINAL = /[.!?…]$/;
 
 function inline(text: string): string {
-  // whole whitespace runs: a pattern with the break between two `\s*` rescans a run from each of its characters
+  // Whole whitespace runs: a pattern with the break between two `\s*` rescans a run from each of its characters
   const flat = text.replace(/\s+/g, (run) => (/[\r\n\u2028\u2029]/.test(run) ? ' ' : run)).trim();
 
   return flat.replace(SPECIAL, '\\$&').replace(/^#/, '\\#');

@@ -145,7 +145,7 @@ describe('SessionView: entry into the contracts with the code already loaded', (
 
     enter();
     expect(view()).toBeNull();
-    // waits for the code: the sheet is still shown (an empty lazy branch alone shows no view either)
+    // Waits for the code: the sheet is still shown (an empty lazy branch alone shows no view either)
     expect(screen.getByTestId('canvas').closest('[hidden]')).toBeNull();
     await waitFor(() => expect(view()).not.toBeNull());
     expect(report).toHaveBeenCalledTimes(1);

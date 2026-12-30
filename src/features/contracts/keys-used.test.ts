@@ -22,7 +22,7 @@ function has(keys: Set<string>, key: string) {
 const sources = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
   .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file) && file !== 'test-support.tsx')
   .map((file) => readFileSync(join(__dirname, file), 'utf8'));
-// t('key'), t("key") and the keys passed through the props of parts (titleKey, deleteKey, addKey)
+// `t('key')`, `t("key")` and the keys passed through the props of parts (`titleKey`, `deleteKey`, `addKey`)
 const used = new Set(
   sources.flatMap((text) =>
     [

@@ -66,7 +66,7 @@ function ownEntryOf(
 ): ManifestOwnEntry {
   const { id } = save.schema;
 
-  // the entry alone takes no `moved`: its repeat would remove the file of the first run, not written by this save
+  // The entry alone takes no `moved`: its repeat would remove the file of the first run, not written by this save
   if (isRecordOnly) {
     return { id, sets: ['name', 'updatedAt'], isFileAlone: true };
   }

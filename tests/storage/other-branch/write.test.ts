@@ -171,7 +171,7 @@ describe.each(KINDS)('%s', (kind) => {
     expect(await backupCopies(stage.world)).toEqual([]);
   });
 
-  // the schema file is of M, so its entry stays and the write passes with a copy, as for any other M
+  // The schema file is of M, so its entry stays and the write passes with a copy, as for any other M
   it('S-7 two entries of project.json name one schema file, that of M: F goes to a copy', async () => {
     const { world, one, base } = await createStage(kind);
 

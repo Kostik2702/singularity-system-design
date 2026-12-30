@@ -519,7 +519,7 @@ export async function rename(user: Room['user'], from: string, to: string) {
 
 /** The rename of Z tells the window what is lost. */
 export async function learn(user: Room['user'], to = 'Склады') {
-  // a lost open schema stands last
+  // A lost open schema stands last
   const from = listed().findLast((name) => name !== SCHEMA_X.name)!;
 
   await rename(user, from, to);
@@ -528,7 +528,7 @@ export async function learn(user: Room['user'], to = 'Склады') {
 
 export async function toContracts() {
   act(() => store().select({ nodes: [], edges: ['e_1'] }));
-  // without a pointer: a pressed one stays pressed
+  // Without a pointer: a pressed one stays pressed
   fireEvent.click(await screen.findByTestId('contracts-entry'));
   await screen.findAllByRole('button', { name: 'К схеме', hidden: true });
 }

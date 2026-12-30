@@ -18,7 +18,7 @@ export function EditorScreen({ dir, onBack }: EditorScreenProps) {
   const { storage, openSettings } = useAppContext();
   const [read, setRead] = useState<ProjectRead>({ status: LOAD_STATUS.loading });
 
-  // the whole screen, its windows and lists: a held key acts only where it was pressed
+  // The whole screen, its windows and lists: a held key acts only where it was pressed
   useHeldKeyGuard();
 
   useEffect(() => {

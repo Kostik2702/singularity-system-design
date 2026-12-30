@@ -146,11 +146,11 @@ test('W5: излом назад — ортогонально, без NaN', async
 
   expect(pathData).not.toContain('NaN');
   expect(isAxisAligned(pointsOf(pathData))).toBe(true);
-  // the bend is on the line, on a straight run or in a corner
+  // The bend is on the line, on a straight run or in a corner
   const points = pointsOf(pathData);
 
   expect(isOnLine(points, { x: 40, y: 200 }), `d=${pathData}`).toBe(true);
-  // no leg turns straight back on the one before it
+  // No leg turns straight back on the one before it
   const dirs = points
     .slice(1)
     .map((end, i): [number, number] => [

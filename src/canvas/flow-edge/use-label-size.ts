@@ -10,7 +10,7 @@ export function useLabelSize(heights: EdgeLabelHeights, id: string) {
       setLabelSize((previous) =>
         previous?.width === width && previous.height === height ? previous : { width, height },
       );
-      // the height does not depend on where the name stands, so the row of names settles at once
+      // The height does not depend on where the name stands, so the row of names settles at once
       heights.set(id, height);
     },
     [heights, id],

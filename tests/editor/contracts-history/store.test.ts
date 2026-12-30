@@ -160,7 +160,7 @@ function expectStepRecorded(
   expect(afterEdit.canUndo).toBe(true);
   expect(afterEdit.contractsRevision).not.toBe(before.contractsRevision);
   expect(afterEdit.hasUnsavedContracts).toBe(true);
-  // scope = exactly the edges whose records changed
+  // Scope = exactly the edges whose records changed
   expect(afterEdit.undoScope?.kind).toBe('contracts');
   expect([...(afterEdit.undoScope as unknown as { edges: string[] }).edges].sort()).toEqual(
     changedEdges(docBefore, docAfter),
@@ -213,7 +213,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
       expectSchemaUntouched(before, afterEdit);
     }
 
-    // exactly one entry: one undo restores both parts and empties the stack
+    // Exactly one entry: one undo restores both parts and empties the stack
     store.getState().undo();
     expectUndone(store, before, docBefore);
     store.getState().redo();
@@ -352,7 +352,7 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
       afterSettle.hasUnsavedSchema,
       afterSettle.hasUnsavedContracts,
     ]).toEqual([before.schemaRevision, before.contractsRevision, true, false, true, false]);
-    // undo of the earlier schema step does not bring the wrong index back
+    // Undo of the earlier schema step does not bring the wrong index back
     store.getState().undo();
     expect(store.getState().schema.name).toBe('Overview');
     expect(countOf(store.getState().schema, 'web')).toBe(2);
@@ -387,7 +387,7 @@ describe('K3 criterion 3: scope of a step', () => {
       [command, ['e2'], true],
       [command, ['e3'], false],
       [command, [], false],
-      [command, ['e3', 'e2'], true], // chain: any of the two
+      [command, ['e3', 'e2'], true], // Chain: any of the two
       [{ kind: 'contracts', edges: [] }, ['e1'], false],
     ];
 
@@ -533,7 +533,7 @@ describe('K5 criterion 5: phases and token', () => {
     expect(store.getState().contracts).toEqual({ kind: 'unloaded' });
     store.getState().settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
     expect(store.getState().contracts).toEqual({ kind: 'unloaded' });
-    // the old token stays foreign for the next load too
+    // The old token stays foreign for the next load too
     const nextToken = store.getState().beginContractsLoad();
 
     expect(nextToken).toBeGreaterThan(ticket);
@@ -606,7 +606,7 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
       type: 'addEdge',
       args: { id: 'fresh', type: 'http', from: 'order', to: 'billing' },
     });
-    store.getState().undo(); // fresh gone, but seen in the session
+    store.getState().undo(); // `fresh` gone, but seen in the session
     const before = store.getState();
     const disk = createDoc();
 
@@ -634,11 +634,11 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
       before.hasUnsavedSchema,
       false,
     ]);
-    // undo the removal: the edge comes back with its index, the contracts doc is the same object
+    // Undo the removal: the edge comes back with its index, the contracts doc is the same object
     store.getState().undo();
     expect(countOf(store.getState().schema, 'plain')).toBe(1);
     expect(readyDoc(store)).toBe(doc);
-    store.getState().redo(); // re-add fresh
+    store.getState().redo(); // Re-add fresh
     expect(countOf(store.getState().schema, 'fresh')).toBe(0);
   });
 });
@@ -682,9 +682,9 @@ describe('K7 criterion 7: releaseContracts', () => {
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
     store.getState().markSaved('contracts');
-    store.getState().undo(); // dirty against the saved /z
+    store.getState().undo(); // Dirty against the saved /z
     clock.tick(5000);
-    ok(store, { type: 'renameSchema', name: 'N' }); // cuts the redo
+    ok(store, { type: 'renameSchema', name: 'N' }); // Cuts the redo
     expect(store.getState().hasUnsavedContracts).toBe(true);
     expect(store.getState().releaseContracts()).toBe(false);
     store.getState().markSaved('contracts');

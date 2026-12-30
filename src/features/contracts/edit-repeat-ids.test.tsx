@@ -145,7 +145,7 @@ describe('повтор id части: действие попадает в св�
     await open(store);
 
     for (const button of [trash(tableRows('body')[0]!), trash(cards()[0]!)]) {
-      // false means the default action is cancelled, so the browser does not press the button
+      // `false` means the default action is cancelled, so the browser does not press the button
       expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
       expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
     }
@@ -211,7 +211,7 @@ describe('набранное без ухода с поля при «Удалит
     async (_name, ids) => {
       const { store } = await typeInSecond(ids);
 
-      // a press without pointer and focus, as assistive technology does it
+      // A press without pointer and focus, as assistive technology does it
       act(() => trash(tableRows('payload')[0]!).click());
       expect(descriptions(store)).toEqual(['text', '']);
       expect(shown()).toEqual(['text', '']);

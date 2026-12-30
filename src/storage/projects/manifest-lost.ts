@@ -71,13 +71,13 @@ export async function missingEntry(
   dir: string,
   entry: ProjectSchemaEntry,
 ): Promise<MissingEntryState> {
-  // nothing outside schemas/ is ever read
+  // Nothing outside schemas/ is ever read
   if (!isSchemaPath(entry.file)) {
     return MANIFEST_ENTRY_STATE.back;
   }
 
   const owner = await schemaFileOwner(adapter, adapter.join(dir, entry.file), entry.id);
-  // a name given by the id proves nothing: the entry comes back only with its own file
+  // A name given by the id proves nothing: the entry comes back only with its own file
   const isNamedById = isNamedByOwnId(entry);
 
   if (!owner.ok) {

@@ -17,7 +17,7 @@ ruleTester.run('blank-around-block-call', rule as Rule.RuleModule, {
     `one();\n\n${BLOCK}\n\ntwo();`,
     `one();\n\n// why\n${BLOCK}`,
     `one(); // about one\n\n${BLOCK}`,
-    // a comment of its own, set apart from the call
+    // A comment of its own, set apart from the call
     `one();\n// section\n\n${BLOCK}`,
     `function f() {\n  ${BLOCK}\n}`,
     'one();\nrun(() => { go(); });\ntwo();',

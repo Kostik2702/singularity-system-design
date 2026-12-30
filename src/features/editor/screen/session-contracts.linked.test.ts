@@ -186,7 +186,7 @@ describe('withContracts: what happens to the document after run', () => {
 
     await world.open().contracts.withContracts(() => undefined);
     expect(world.phase().kind).toBe('unloaded');
-    // control: the document was loaded, so "unloaded" is a release and not "never loaded"
+    // Control: the document was loaded, so "unloaded" is a release and not "never loaded"
     expect(world.reads()).toBe(1);
   });
 
@@ -198,7 +198,7 @@ describe('withContracts: what happens to the document after run', () => {
     expect(world.phase().kind).toBe('ready');
     await persistence.save();
     expect(persistence.hasSettledContracts()).toBe(true);
-    // a later loader finds it loaded: no second read, and it is held still
+    // A later loader finds it loaded: no second read, and it is held still
     await contracts.withContracts(() => undefined);
     expect(world.reads()).toBe(1);
     expect(world.phase().kind).toBe('ready');
@@ -283,7 +283,7 @@ describe('withContracts and the entry share one load; the leave cancels only the
     await Promise.all([linked, entering]);
     expect(world.reads()).toBe(1);
     expect(kinds).toEqual(['ready']);
-    // the entry set inView: the loader released nothing
+    // The entry set inView: the loader released nothing
     expect(world.phase().kind).toBe('ready');
   });
 

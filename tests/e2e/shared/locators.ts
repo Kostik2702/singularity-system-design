@@ -33,7 +33,7 @@ export function schemaItems(page: Page): Locator {
   return byTestId(page, 'schema-item');
 }
 
-/** a second down without up reaches the browser as an auto-repeat */
+/** A second down without up reaches the browser as an auto-repeat */
 export async function holdKey(page: Page, key: string, repeats: number) {
   for (let i = 0; i <= repeats; i++) {
     await page.keyboard.down(key);

@@ -14,9 +14,9 @@ export default defineConfig({
   outputDir: 'test-results/nfr-prod',
   timeout: 900_000,
   workers: 1,
-  // in CI a forgotten `test.only` is an error, not a green run of one test
+  // In CI a forgotten `test.only` is an error, not a green run of one test
   forbidOnly: Boolean(process.env.CI),
-  // a page reload in the middle of a series fails fast instead of waiting for the test timeout
+  // A page reload in the middle of a series fails fast instead of waiting for the test timeout
   use: { baseURL: `http://localhost:${PORT}`, actionTimeout: 30_000, navigationTimeout: 30_000 },
   webServer: {
     command: `npx vite build --outDir "${DIST}" --emptyOutDir && npx vite preview --outDir "${DIST}" --port ${PORT} --strictPort`,

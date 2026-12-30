@@ -249,7 +249,7 @@ export function createInspectorSnapshot(store: EditorStore): () => InspectorView
       return last.view;
     }
 
-    // an edit that left the nodes and links alone (a move writes only the layout) changes nothing
+    // An edit that left the nodes and links alone (a move writes only the layout) changes nothing
     // here
     if (last !== null && last.selection === selection && isSameDrawnParts(last.schema, schema)) {
       last = { schema, selection, view: last.view };

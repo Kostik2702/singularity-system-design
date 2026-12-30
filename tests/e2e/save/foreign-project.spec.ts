@@ -122,7 +122,7 @@ for (const [language, action] of [
     await told(page, language);
     expect(await folder(page)).toEqual(NEW);
 
-    // a refused rename leaves the field open with what was typed; the name behind it is the former one
+    // A refused rename leaves the field open with what was typed; the name behind it is the former one
     if (action === 'переименовывает схему') {
       await page.keyboard.press('Escape');
     }
@@ -183,7 +183,7 @@ async function expectOpenExported(page: Page, before: FileTexts): Promise<void> 
   expect(rest).toEqual([]);
   expect((await diskFiles(page))[file!]).toContain('/mine');
   expect(file!.startsWith(`${OUT}/`)).toBe(true);
-  // the other project has exactly what it had: nothing changed and nothing added
+  // The other project has exactly what it had: nothing changed and nothing added
   expect(await folder(page)).toEqual(NEW);
 }
 
@@ -283,14 +283,14 @@ for (const language of LANGUAGES) {
     page,
   }) => {
     await openOld(page, { language });
-    // the contracts of X are in the window: its Markdown needs nothing from the folder
+    // The contracts of X are in the window: its Markdown needs nothing from the folder
     await clickEdge(page, 'e_1');
     await enterContracts(page);
     await expect(byTestId(page, 'contracts-view')).toContainText('/mine');
     await swap(page, NEW);
     const before = await diskFiles(page);
 
-    // the folder inside the other project is not offered; the person names one of their own
+    // The folder inside the other project is not offered; the person names one of their own
     await answerPicker(page, OUT);
     await byTestId(page, 'btn-export').first().click();
     await chooseOwnFolder(page);

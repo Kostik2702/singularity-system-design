@@ -31,7 +31,7 @@ export function useSavedApart(model: EditorSession): SavedApartViews {
   }, [isCodeNeeded, code]);
 
   return {
-    // one shape whatever the code: the bar that holds the focus is not made anew when it comes
+    // One shape whatever the code: the bar that holds the focus is not made anew when it comes
     bar: (
       <>
         {lostSession === null ? null : <LostBar model={model} session={lostSession} />}

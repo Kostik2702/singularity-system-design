@@ -304,10 +304,10 @@ function placeOf({ stage, row, before, after }: Pressed) {
   const { notice } = stage.session.getSnapshot();
   const isNewer = row.contracts === 'contracts of a newer version';
   const isBeside = isLying && isThere;
-  // contracts beside the sheet of X that this window cannot take for those of X: its own older ones may go there, or
+  // Contracts beside the sheet of X that this window cannot take for those of X: its own older ones may go there, or
   // the save may be refused; what lay there must not be lost
   const isDoubtful = isBeside && (isAlien || isNewer);
-  // the sheet was written by the first press, so the contracts are those of the window
+  // The sheet was written by the first press, so the contracts are those of the window
   const isFollowing = isBeside && row.refused === 'the contracts';
 
   return { isLying, isThere, isDoubtful, isFollowing, file, beside, copies, notice };
@@ -563,7 +563,7 @@ async function play(row: Row): Promise<string[]> {
   const wrongWindow = wrongOfWindow(pressed, place, judged.isRefusal);
   const wrong = [...wrongRun, ...judged.wrong, ...wrongWindow];
 
-  // the error stands, and neither the sheet nor the entry is what was refused before: the next save goes on from there
+  // The error stands, and neither the sheet nor the entry is what was refused before: the next save goes on from there
   if (judged.isRefusal && row.refused === 'the contracts') {
     return wrong;
   }
@@ -591,7 +591,7 @@ function rowsOf(refused: Row['refused'], edit: Row['edit']): Row[] {
     ),
   );
 
-  // one of the two ways in turn: both are the same save, and `apart-back.test.tsx` presses both
+  // One of the two ways in turn: both are the same save, and `apart-back.test.tsx` presses both
   return cases
     .filter(isPlayed)
     .map((played, index) => ({ ...played, how: index % 2 === 0 ? 'button' : 'Ctrl+S' }));

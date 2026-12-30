@@ -12,7 +12,7 @@ import { fakeAppContext } from '@/features/app-context/test-support';
 import { ignoreCall } from '@/features/editor/test-support';
 import { EditorScreen } from './editor-screen';
 
-// the code of the window does not come
+// The code of the window does not come
 vi.mock('./saved-apart', () => {
   throw new Error('chunk');
 });

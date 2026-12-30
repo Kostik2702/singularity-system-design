@@ -3,7 +3,7 @@ import { reservedKeyIssues } from './parse';
 
 describe('reservedKeyIssues', () => {
   it('lists the reserved keys of sibling objects in the order of the document', () => {
-    // parsed from text so that "__proto__" is an own key
+    // Parsed from text so that "__proto__" is an own key
     const input: unknown = JSON.parse(
       `{"nodes":[{"__proto__":1},{"__proto__":1},{"__proto__":1}],
         "edges":[{"__proto__":1}],"layout":{"__proto__":1}}`,

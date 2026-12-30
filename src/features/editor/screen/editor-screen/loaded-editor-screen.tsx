@@ -82,10 +82,10 @@ export function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScr
     </LostSchemaBar>
   );
 
-  // yellow without a schema too; the other notices stay red here
+  // Yellow without a schema too; the other notices stay red here
   const kept = model.notice?.kind === NOTICE_KIND.deletedFileKept ? model.notice : null;
 
-  // one `SessionView` with a schema open and without one: its left column stays the same
+  // One `SessionView` with a schema open and without one: its left column stays the same
   const schemas = model.project.manifest.schemas;
 
   return withLost(

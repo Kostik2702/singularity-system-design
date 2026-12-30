@@ -40,7 +40,7 @@ describe('loadSettings', () => {
   it('reports unreadable for a read error other than not_found', async () => {
     const storage = await storageWith();
 
-    await storage.mkdir(PATH); // reading a directory is an io error
+    await storage.mkdir(PATH); // Reading a directory is an io error
     const result = await loadSettings(storage, PATH);
 
     expect(result.settings).toEqual(DEFAULT_SETTINGS);
@@ -494,7 +494,7 @@ describe('saveSettings keeps what this build could not use', () => {
     storage.failOn('readText');
     const { settings } = await loadSettings(storage, PATH);
 
-    storage.failOn('readText'); // the look before the save fails too
+    storage.failOn('readText'); // The look before the save fails too
     await saveSettings(storage, PATH, { ...settings, theme: 'light' });
     expect(await fileOf(storage)).toMatchObject({ theme: 'light', projectsRoot: null });
   });

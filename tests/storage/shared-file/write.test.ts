@@ -379,7 +379,7 @@ it.each(KINDS)(
 );
 
 describe('S-12 unknown fields and long numbers', () => {
-  // twenty digits each: a number of JavaScript cannot hold one of them
+  // Twenty digits each: a number of JavaScript cannot hold one of them
   const bigNumberText = (index: number): string => `1234567890123456789${index}`;
   const entry = (one: Seed, index: number, at?: string): string => {
     const stamped = at === undefined ? [] : [`      "updatedAt": "${at}",`];
@@ -430,7 +430,7 @@ describe('S-12 unknown fields and long numbers', () => {
 
       expect(exact(written)).toEqual(exact(manifest(left, HOLIDAY)));
       expect(written).not.toContain(bigNumberText(1));
-      // the control: the comparison tells the last digit
+      // The control: the comparison tells the last digit
       expect(exact(written)).not.toEqual(
         exact(manifest(left, HOLIDAY).replaceAll(bigNumberText(3), bigNumberText(4))),
       );

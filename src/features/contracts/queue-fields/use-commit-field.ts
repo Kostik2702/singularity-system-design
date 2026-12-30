@@ -80,7 +80,7 @@ export function useCommitField(path: ContractPath) {
     }
 
     return watchOutside(boxRef, () => {
-      isInQuestionRef.current = false; // the click itself places the focus
+      isInQuestionRef.current = false; // The click itself places the focus
       setDraft(current);
       setAsking(false);
     });

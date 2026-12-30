@@ -160,7 +160,7 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
     expectRefused(store, set(['payload', 'name'], 'x', where), 'invalid_path');
     expectRefused(store, add(['payload', 'x'], createField('n1'), where), 'invalid_path');
     expect(group()?.toSorted()).toEqual(['a', 'b']);
-    // the control: a right path does reach both copies
+    // The control: a right path does reach both copies
     expect(dispatchCode(store, add(['payload'], createField('n1'), where))).toBe('ok');
     expect(contractOf(store, 'out')['payload']).toEqual([createField('n1')]);
     expect(contractOf(store, 'in')['payload']).toEqual([createField('n1')]);
@@ -196,7 +196,7 @@ describe('S-5 the history, the mark of unsaved changes and the file (FR-3)', () 
       await world.open().persistence.save();
       expect(world.contractsWriteCalls()).toEqual([]);
       expect(await world.onDisk()).toEqual(disk);
-      // the control: the step is redone, and the same save writes the file then
+      // The control: the step is redone, and the same save writes the file then
       store.getState().redo();
       expect(contractOf(store, 'e1')['title']).toBe('B');
       await world.open().persistence.save();
@@ -309,7 +309,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
     expect(reads(store)).toBe(true);
   });
 
-  // a key whose name has a dot is one key outside the table, not two keys of it
+  // A key whose name has a dot is one key outside the table, not two keys of it
   interface NamedKeyCase {
     key: string;
     expected: unknown;

@@ -21,7 +21,7 @@ const schema = blankSchema({
   },
 });
 
-// a list of one name reads as that name when used as a key
+// A list of one name reads as that name when used as a key
 describe('a command whose type is not a string', () => {
   it.each([
     ['a list with the name of a command', ['removeNodes']],

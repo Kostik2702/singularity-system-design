@@ -77,7 +77,7 @@ async function openSheetWithLoop(page: Page) {
   const first = await place(page, { type: 'service', name: 'Retrier', x: 200, y: 300 });
   const second = await place(page, { type: 'database', name: 'Store', x: 700, y: 300 });
 
-  // the ordinary link is the control: it gets into the files too
+  // The ordinary link is the control: it gets into the files too
   await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
   const ordinaryId = (await takeSnapshot(page)).edges[0]!.id;
@@ -147,7 +147,7 @@ test.describe('Экспорт: связь узла с самим собой', ()
 
     expect(loop, 'линия петли найдена в SVG').not.toBeNull();
     expectRunsOutside(pathPoints(loop![1]!));
-    // control: the line of the ordinary link is another one
+    // Control: the line of the ordinary link is another one
     expect(linePattern(ordinaryId).exec(text)![1]).not.toBe(loop![1]);
   });
 
@@ -170,7 +170,7 @@ test.describe('Экспорт: связь узла с самим собой', ()
     const svg = await writtenFiles(page, '.svg');
 
     expect(svg).toHaveLength(1);
-    // the label counts only as text content of its element: an aria-label would not be seen in the picture
+    // The label counts only as text content of its element: an aria-label would not be seen in the picture
     const labels = await page.evaluate((source) => {
       const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
 

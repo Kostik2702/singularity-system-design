@@ -28,9 +28,9 @@ export function useDeleteAnswer({ model, asking, setAsking }: DeleteAnswerInput)
   /** A node of this screen, for `screenOf`. */
   const anchor = useRef<HTMLSpanElement>(null);
   const confirm = (id: string) => {
-    // asked now: a delete of the open schema draws the screen anew
+    // Asked now: a delete of the open schema draws the screen anew
     const isAlive = screenOfAnchor(anchor);
-    // the row of the window that was there may be gone with the schema: as after a delete from the
+    // The row of the window that was there may be gone with the schema: as after a delete from the
     // list
     const rows = neighbours(model.project.manifest.schemas, id);
 
@@ -51,7 +51,7 @@ export function useDeleteAnswer({ model, asking, setAsking }: DeleteAnswerInput)
     removing.current = null;
     setAsking(null);
 
-    // not removed, cancelled or refused: back to where the focus was
+    // Not removed, cancelled or refused: back to where the focus was
     void removed.then((isRemoved) => {
       if (!isRemoved) {
         focusLater(isAlive, () => {

@@ -46,7 +46,7 @@ export function writeContracts<Value extends ContractsWriteValue>(
       return result;
     }
 
-    // the reason goes with the copy that is told
+    // The reason goes with the copy that is told
     const { aside, hasDropped, other } =
       copyOf(first).aside === null ? copyOf(result) : copyOf(first);
 
@@ -55,7 +55,7 @@ export function writeContracts<Value extends ContractsWriteValue>(
     }
 
     const { move } = trail;
-    // nothing is asked of a folder that holds another project by now
+    // Nothing is asked of a folder that holds another project by now
     let { isWritten } = result;
 
     if (move && result.error.code !== PROJECT_ERROR.projectMismatch) {
@@ -94,7 +94,7 @@ export async function stampSchema(
   const next = touched(project, { schemas }, now);
   let isWritten = true;
 
-  // this pass has written the file: what an earlier one saw says nothing about it
+  // This pass has written the file: what an earlier one saw says nothing about it
   trail.move = undefined;
   const stamped = await writeChangedManifest({ adapter, dir: project.dir }, next, {
     own: {
@@ -123,7 +123,7 @@ export async function stampSchema(
     },
   });
 
-  // another project came between the two reads: C is not taken for saved, whatever landed
+  // Another project came between the two reads: C is not taken for saved, whatever landed
   if (!stamped.ok && stamped.error.code === PROJECT_ERROR.projectMismatch) {
     isWritten = false;
   }

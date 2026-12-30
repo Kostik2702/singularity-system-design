@@ -113,7 +113,7 @@ export async function panTo(page: Page, point: Point, at: Point): Promise<void> 
     const dy = canvasBox.y + at.y - now.y;
 
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
-      // d3-zoom swallows a click until its timer after a scroll fires: give the page a frame
+      // `d3-zoom` swallows a click until its timer after a scroll fires: give the page a frame
       await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + 12, { steps: 3 });
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0))),

@@ -111,7 +111,7 @@ function dispatchContract(
   }
 
   const scope = scopeOf(command, redoDoc);
-  // the index of the edges of the step follows the list in the document, in the same step
+  // The index of the edges of the step follows the list in the document, in the same step
   const [nextSchema, redoSchema, undoSchema] = produceWithPatches(baseSchema, (draft) =>
     syncContractCounts(draft, nextDoc, editedEdges(redoDoc)),
   );

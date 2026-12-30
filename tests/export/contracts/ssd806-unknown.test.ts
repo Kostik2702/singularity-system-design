@@ -387,7 +387,7 @@ describe('SSD-806: a message of a queue', () => {
     ['the second is damaged', { first: {}, second: BAD, expected: WHOLE }],
     ['both are damaged', { first: BAD, second: BAD, expected: UNREAD }],
   ])('S-12: the queue is built from the whole copy: %s', async (_, { first, second, expected }) => {
-    // the anchor is of the first copy (m1) whichever copy the message is described from
+    // The anchor is of the first copy (m1) whichever copy the message is described from
     for (const id of ['m2', 'm1']) {
       const blocks = await exported({ pub: [message(first)], sub: [message({ id, ...second })] });
 

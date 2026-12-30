@@ -56,7 +56,7 @@ interface Case {
   name: string;
   build: (id: string) => SchemaFile;
   op: (draft: SchemaFile, id: string) => void;
-  /** hand-written expectation for the id's own layout entry (undefined = no own entry) */
+  /** Hand-written expectation for the id's own layout entry (undefined = no own entry) */
   expectEntry: { map: 'nodes' | 'edges'; value: unknown };
   error?: string;
 }
@@ -156,7 +156,7 @@ const CASES: Case[] = [
     op: (draft, id) => removeEdges(draft, [id]),
     expectEntry: { map: 'edges', value: undefined },
   },
-  // negatives: rejected, no side effect
+  // Negatives: rejected, no side effect
   {
     name: 'moveNodes NaN rejected',
     build: (id) => withNode(id, { x: 1, y: 1 }),
@@ -209,7 +209,7 @@ function apply(testCase: Case, id: string, mode: 'immer' | 'plain'): Outcome {
       throw error;
     }
 
-    // rejection leaves no side effect
+    // Rejection leaves no side effect
     expect(source).toEqual(before);
 
     return { schema: source, error: error.code };

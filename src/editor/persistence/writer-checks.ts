@@ -30,7 +30,7 @@ export function isSchemaUnsaved(context: WriterContext): boolean {
   return context.store.getState().hasUnsavedSchema || context.hasStaleSchema;
 }
 
-// contracts that are not loaded cannot be dirty or stale: there is nothing to write
+// Contracts that are not loaded cannot be dirty or stale: there is nothing to write
 export function isContractsUnsaved(context: WriterContext): boolean {
   const state = context.store.getState();
 

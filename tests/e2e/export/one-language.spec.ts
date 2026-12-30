@@ -378,7 +378,7 @@ for (const [id, format, plan, last] of [
   }) => {
     await open(page);
 
-    // the locale files are already in the page: the switch happens at the same moment the sheet appears
+    // The locale files are already in the page: the switch happens at the same moment the sheet appears
     for (const language of ['ru', 'uk', 'en'] as const) {
       await speak(page, language);
     }
@@ -407,11 +407,11 @@ for (const [id, format, plan, last] of [
 
     expect(changed.map(([name]) => name)).toEqual([]);
     expect(after.size).toBe(3);
-    // the sheet on screen and its title block are in the interface language
+    // The sheet on screen and its title block are in the interface language
     const stamp = await stampText(byTestId(page, 'title-block'));
 
     expect(stamp).toContain(mainText(last, 'editor.titleBlock.project'));
-    // control: an export started in the new language is different
+    // Control: an export started in the new language is different
     await prepare(page, { scope: 'wholeProject', format, language: last });
     await press(page);
     const own = await exported(page, format);
@@ -449,7 +449,7 @@ test('X24 (S-4): украинский файл контрактов не при�
 
   expect(foreignIn(text)).toEqual([]);
   expect(missing(text, 'en', { hasContracts: true })).toEqual([]);
-  // control: the file does refuse, a Ukrainian export does not come out without it
+  // Control: the file does refuse, a Ukrainian export does not come out without it
   await prepare(page, { scope: 'currentDiagram', format: 'markdown', language: 'uk' });
   await press(page);
   await outcome(page);

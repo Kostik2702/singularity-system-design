@@ -43,7 +43,7 @@ export function routed(
     ? bodiesOf(source, target)
     : ([boxBehind(source), boxBehind(target)] as const);
 
-  // a bend inside a node cannot be reached from outside it
+  // A bend inside a node cannot be reached from outside it
   if (isSolid && bends.some((bend) => boxes.some((box) => isInsideBox(box, bend)))) {
     return null;
   }
@@ -58,7 +58,7 @@ export function routed(
   const way = untangled(run, new Set());
 
   if (way === null) {
-    // after more than `MOST_STEPS` (a search that stopped at its limit, here or on the grid without
+    // After more than `MOST_STEPS` (a search that stopped at its limit, here or on the grid without
     // lanes) it is not shown that there is no line: the other grids have no more steps to give
     if (isSolid && run.steps > MOST_STEPS) {
       spent.isExhausted = true;
@@ -70,7 +70,7 @@ export function routed(
   return separated(
     lineOf(grid, way),
     bends,
-    // on the grid without the nodes the search ignores them, but a leg that `separated` moves must not
+    // On the grid without the nodes the search ignores them, but a leg that `separated` moves must not
     // be moved into one: the line would then be thrown away for another, with crossings
     isSolid ? boxes : bodiesOf(source, target),
   );

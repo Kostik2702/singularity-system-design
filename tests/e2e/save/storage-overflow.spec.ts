@@ -60,10 +60,10 @@ test.describe('a snapshot that does not fit', () => {
     await expect(alertOf(page).filter({ hasText: SAVE_FAILED })).toHaveCount(1);
     await expect(alertOf(page).filter({ hasText: SAVE_FAILED })).toBeVisible();
     await expect(status(page)).not.toHaveAttribute('data-state', 'saved');
-    // the old snapshot is whole and untouched
+    // The old snapshot is whole and untouched
     expect(await snapshotOf(page)).toBe(fitted);
 
-    // reload now: the last saved state, Beta never reached the storage
+    // Reload now: the last saved state, Beta never reached the storage
     await reloadAndReopen(page);
     await expect(nodeByName(page, 'Alpha')).toHaveCount(1);
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);

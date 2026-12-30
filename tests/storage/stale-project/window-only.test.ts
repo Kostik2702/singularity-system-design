@@ -135,7 +135,7 @@ it('two lost schemas of one name get different names', async () => {
 });
 
 it('a deletion by the path of the disk spares the file of a schema that only this window knows', async () => {
-  // project.json was corrected so that A names the file of B, and the entry of B was dropped
+  // `project.json` was corrected so that A names the file of B, and the entry of B was dropped
   const world = await memoryWorld([SCHEMA_A, SCHEMA_B, SCHEMA_D]);
   const one = await world.open();
 
@@ -220,7 +220,7 @@ it('two lost entries never come back with one file: the path of A was corrected 
   const world = await memoryWorld([SCHEMA_A, SCHEMA_B, SCHEMA_Z]);
   const one = await world.open();
 
-  // another window: B is out of project.json, A lies at the path of B, the file there is cut
+  // Another window: B is out of project.json, A lies at the path of B, the file there is cut
   await world.edit((all) =>
     all
       .filter((entry) => entry.id !== SCHEMA_B.id)

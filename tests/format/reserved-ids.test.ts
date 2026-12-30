@@ -7,7 +7,7 @@ import { parseSchemaFile as modelParseSchema } from '@/model';
 import type { RawRecord } from '@/common/types/shared/raw-record';
 import { at, subtreeOf } from './support';
 
-// paths of the objects that may hold unknown fields
+// Paths of the objects that may hold unknown fields
 const HOLDERS = [
   'nodes.0',
   'edges.0',
@@ -19,7 +19,7 @@ const HOLDERS = [
 ];
 
 const RESERVED = ['__proto__', 'constructor', 'prototype'] as const;
-// the names are taken from the running environment; the oracle built on top of them is written by hand
+// The names are taken from the running environment; the oracle built on top of them is written by hand
 const PROTO_KEYS = Object.getOwnPropertyNames(Object.prototype).filter(
   (name) => !(RESERVED as readonly string[]).includes(name),
 );
@@ -37,7 +37,7 @@ const LOOKALIKES = [
   'proto',
   'constructors',
   'constructor\u0000',
-  'сonstructor', // the first letter is Cyrillic
+  'сonstructor', // The first letter is Cyrillic
 ];
 
 function schemaText(options: {
@@ -73,7 +73,7 @@ function schemaText(options: {
   });
 }
 
-// sets an own key, __proto__ included, without calling the prototype setter
+// Sets an own key, __proto__ included, without calling the prototype setter
 function own(key: string, value: unknown): Record<string, unknown> {
   const record: Record<string, unknown> = {};
 
@@ -381,7 +381,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
 
     expectNamesKept(parsedOut, NAMES);
 
-    // stable: the second round gives the same bytes
+    // Stable: the second round gives the same bytes
     const reparsed = parseSchemaFile(out);
 
     expect(reparsed.ok).toBe(true);

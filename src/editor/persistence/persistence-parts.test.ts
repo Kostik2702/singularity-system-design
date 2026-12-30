@@ -276,7 +276,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
     expect(persistence.hasUnsavedChanges()).toBe(true);
     expect(persistence.hasSettledContracts()).toBe(false);
 
-    // the next cycle writes the contracts only
+    // The next cycle writes the contracts only
     const pending = persistence.save();
 
     await advanceTime(0);
@@ -438,7 +438,7 @@ describe('an edit during the write of a part (diskStale)', () => {
 
     editContracts();
     await advanceTime(AUTOSAVE_DELAY_MS);
-    // the history position is back at the saved one: clean, with an older revision
+    // The history position is back at the saved one: clean, with an older revision
     set({ hasUnsavedContracts: false, contractsRevision: 0 });
     mocks.finish();
     await advanceTime(0);
@@ -565,7 +565,7 @@ describe('contractsSettled', () => {
     expect(persistence.hasSettledContracts()).toBe(false);
     mocks.finish();
     await advanceTime(0);
-    // the written document is not the one the store holds now: written again, settled after that
+    // The written document is not the one the store holds now: written again, settled after that
     expect(persistence.hasSettledContracts()).toBe(false);
     await advanceTime(AUTOSAVE_DELAY_MS);
     mocks.finish();

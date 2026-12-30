@@ -54,7 +54,7 @@ export async function createProject(
   }
 
   const now = timestamp(options);
-  // project.json goes last: until it exists the folder is not a project and `listProjects` skips it.
+  // `project.json` goes last: until it exists the folder is not a project and `listProjects` skips it.
   const written = await writeManifest(
     { adapter, dir },
     {
@@ -66,7 +66,7 @@ export async function createProject(
       schemas: [],
     },
   );
-  // refused for a `project.json` that was found there: the folder is another writer's, nothing of it is removed
+  // Refused for a `project.json` that was found there: the folder is another writer's, nothing of it is removed
   const found: string[] = [PROJECT_ERROR.projectMismatch, PROJECT_ERROR.manifestUnreadable];
 
   if (!written.ok && absent.value && !found.includes(written.error.code)) {

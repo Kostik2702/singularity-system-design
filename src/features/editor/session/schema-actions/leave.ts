@@ -34,9 +34,9 @@ export function leaveAt(context: SessionContext, at: number): void {
 export function dispose(context: SessionContext): void {
   const { storage, queue, operations } = context;
 
-  // the write is detached below: nothing can take the reversal, and the window must not wait for it
+  // The write is detached below: nothing can take the reversal, and the window must not wait for it
   context.reversal.drop();
-  // nothing confirmed starts after the screen: the project may be open again by then
+  // Nothing confirmed starts after the screen: the project may be open again by then
   operations.postponed = null;
   operations.answeredLater = null;
 

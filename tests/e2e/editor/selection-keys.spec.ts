@@ -66,7 +66,7 @@ async function zoomOutTo(page: Page, percent: number): Promise<void> {
   }
 }
 
-// the sheet has 24 px between dots of radius 1 at 100 %; the label rounds the zoom to a whole percent
+// The sheet has 24 px between dots of radius 1 at 100 %; the label rounds the zoom to a whole percent
 async function expectDots(page: Page): Promise<void> {
   const pattern = page.locator('.react-flow__background pattern');
   const gap = Number(await pattern.getAttribute('width'));
@@ -507,7 +507,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await expectDots(page);
 
     await zoomOutTo(page, 50);
-    // under half size the sheet has no dots at all
+    // Under half size the sheet has no dots at all
     await expect(dots).toHaveCount(0);
 
     console.log('zoom now', await zoom(page), 'bg count', await dots.count());

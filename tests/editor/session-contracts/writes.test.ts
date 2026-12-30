@@ -26,7 +26,7 @@ describe('NFR-23: contracts are not touched without need', () => {
     await world.open().persistence.save();
     expect(world.schemaWriteCalls().length).toBeGreaterThanOrEqual(2);
     expect(contractsCalls(world)).toEqual([]);
-    // control: the same filter sees the file once the user enters
+    // Control: the same filter sees the file once the user enters
     await world.open().contracts.enter();
     expect(contractsCalls(world).length).toBeGreaterThan(0);
   });
@@ -40,7 +40,7 @@ describe('NFR-23: contracts are not touched without need', () => {
     await world.open().persistence.save();
     expect(world.schemaWriteCalls()).toHaveLength(1);
     expect(world.contractsWriteCalls()).toEqual([]);
-    // control: a contracts edit is a write of C
+    // Control: a contracts edit is a write of C
     editTitle(world, 'T');
     await world.open().persistence.save();
     expect(world.contractsWriteCalls()).toHaveLength(1);
@@ -62,7 +62,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     const entering = world.open().contracts.enter();
 
     await nextTask();
-    // the read of the contracts queues behind the write of the schema that started earlier
+    // The read of the contracts queues behind the write of the schema that started earlier
     expect(world.contractsReads()).toEqual([]);
     held.release();
     await saving;
@@ -169,7 +169,7 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
     held.release();
     await saving;
     await nextTask();
-    // the write put "Kept" on disk while memory went back: still unsaved, and a save brings the disk back
+    // The write put "Kept" on disk while memory went back: still unsaved, and a save brings the disk back
     await world.open().persistence.save();
     const edges = parse(await world.onDisk())['edges'] as Record<string, { title?: string }[]>;
 

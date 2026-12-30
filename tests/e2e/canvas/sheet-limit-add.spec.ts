@@ -57,7 +57,7 @@ test.describe('S-8 новый узел, когда лист прокручен �
         expect(Math.abs(spot.y), `y ${spot.y}`).toBeLessThanOrEqual(7992);
       }
 
-      // the first node stands on the limit of every axis the view is beyond
+      // The first node stands on the limit of every axis the view is beyond
       if (view.x !== 0) {
         expect(Math.abs(places[0]!.x)).toBe(7992);
       }
@@ -106,7 +106,7 @@ test.describe('S-8 новый узел у границы: не в чужой т�
       const box = (await byTestId(page, 'title-block').boundingBox())!;
       const isLeft = side === 'левая';
 
-      // the limit runs so that a node pressed to it after the place is chosen would lie under the title block
+      // The limit runs so that a node pressed to it after the place is chosen would lie under the title block
       await panTo(
         page,
         isLeft ? { x: -7992, y: 0 } : { x: 0, y: -7992 },

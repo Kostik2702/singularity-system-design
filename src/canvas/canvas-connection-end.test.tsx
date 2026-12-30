@@ -6,7 +6,7 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { initI18n } from '@/i18n';
 import { mountSheet, appendInsideNode } from './fixtures-dom';
 
-// jsdom cannot make React Flow raise a connection and has no `elementsFromPoint`: ReactFlow is a stub
+// `jsdom` cannot make React Flow raise a connection and has no `elementsFromPoint`: `ReactFlow` is a stub
 // that keeps its props, and `elementsFromPoint` answers what the browser would list at the point.
 const flow = vi.hoisted(() => ({ props: null as unknown }));
 

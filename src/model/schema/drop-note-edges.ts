@@ -6,7 +6,7 @@ import { getNodeType } from '@/model/registry';
  * type is kept. With nothing to remove it returns the same object.
  */
 export function dropNoteEdges(schema: SchemaFile): DroppedNoteEdges {
-  // a Set, not an object: an id like "__proto__" is an ordinary key there
+  // A Set, not an object: an id like "__proto__" is an ordinary key there
   const closed = new Set(
     schema.nodes.filter((node) => !getNodeType(node.type).canTakeEdges).map((node) => node.id),
   );
@@ -28,7 +28,7 @@ export function dropNoteEdges(schema: SchemaFile): DroppedNoteEdges {
       edges,
       layout: {
         ...schema.layout,
-        // fromEntries defines own keys, so an own "__proto__" entry of the layout survives the copy
+        // `fromEntries` defines own keys, so an own "__proto__" entry of the layout survives the copy
         edges: Object.fromEntries(
           Object.entries(schema.layout.edges).filter(([id]) => !doomed.has(id)),
         ),

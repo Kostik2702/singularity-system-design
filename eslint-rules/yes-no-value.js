@@ -55,7 +55,7 @@ function isYesNo(checker, type, depth = 0) {
     return type.types.every((part) => isYesNo(checker, part, depth + 1));
   }
 
-  // a branded yes/no is still one
+  // A branded yes/no is still one
   if (type.isIntersection()) {
     return type.types.some((part) => isYesNo(checker, part, depth + 1));
   }
@@ -89,7 +89,7 @@ function namesItself({ key, value }) {
 function typesOf(context) {
   const services = context.sourceCode.parserServices;
 
-  // without types the rule would pass everything, so it fails instead
+  // Without types the rule would pass everything, so it fails instead
   if (!services?.program) {
     throw new Error('local/yes-no-value needs types: set `parserOptions.projectService`.');
   }
@@ -115,7 +115,7 @@ export default {
       context.report({ node, messageId: 'found', data: { name } });
     }
 
-    // a key of data may repeat a name of `Object.prototype`: the language chose it
+    // A key of data may repeat a name of `Object.prototype`: the language chose it
     function checkKey(key, holder) {
       if (!(key.name in Object.prototype)) {
         check(key, key.name, holder);
@@ -128,7 +128,7 @@ export default {
       }
     }
 
-    // a shorthand key repeats a name that is checked where it is declared
+    // A shorthand key repeats a name that is checked where it is declared
     function checkProperty(property) {
       const { key, value, computed, shorthand } = property;
       const isOwnName = !computed && !shorthand && key.type === 'Identifier';
@@ -143,7 +143,7 @@ export default {
     }
 
     return {
-      // a destructured field keeps its name, which is checked where the field is declared
+      // A destructured field keeps its name, which is checked where the field is declared
       ...valueNames(({ node, name, isField }) => {
         if (!isField) {
           check(node, name);

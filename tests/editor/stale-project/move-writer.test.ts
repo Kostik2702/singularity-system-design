@@ -61,7 +61,7 @@ function setup(schema: Answer[], contracts: Answer[]) {
   const persistence = createPersistence({
     store,
     isAutosaveOn: () => false,
-    // a write that puts the sheet only where there is none is told from the ordinary one
+    // A write that puts the sheet only where there is none is told from the ordinary one
     saveSchema: async (_schema, isOnlyGone?: true) =>
       answer(isOnlyGone ? 'schema, only if gone' : 'schema', schema, 'schema'),
     saveContracts: async (_doc, isUntouched?: true) =>
@@ -224,7 +224,7 @@ describe('the dangerous places of the plan', () => {
 
     stage.store.subscribe(() => quiet.push(stage.persistence.hasUnsavedChanges()));
     expect(await stage.save()).toEqual(['contracts', 'schema']);
-    // the listeners of the store hear that the contracts are saved, and the schema is unsaved by then
+    // The listeners of the store hear that the contracts are saved, and the schema is unsaved by then
     expect(quiet.length).toBeGreaterThan(0);
     expect(quiet).not.toContain(false);
     expect(stage.seen()).toEqual({
@@ -271,7 +271,7 @@ describe('the dangerous places of the plan', () => {
     act.during = () => stage.store.getState().undo();
     stage.reverse();
     await stage.save();
-    // on the disk: the turned schema alone, so no half; in the window: neither, and both are to be written
+    // On the disk: the turned schema alone, so no half; in the window: neither, and both are to be written
     expect(stage.seen()).toEqual({
       status: 'error',
       reason: 'schema',
@@ -310,7 +310,7 @@ describe('the dangerous places of the plan', () => {
     stage.retitle();
     expect(await stage.save()).toEqual(['schema', 'contracts']);
     expect(stage.seen()).toMatchObject({ status: 'error', hasContracts: true, isHalf: false });
-    // the sheet nobody edited since is looked for first, and never written over another one
+    // The sheet nobody edited since is looked for first, and never written over another one
     expect(await stage.save()).toEqual(['schema, only if gone', 'contracts']);
     expect(stage.seen()).toMatchObject({ status: 'saved', hasContracts: false });
   });

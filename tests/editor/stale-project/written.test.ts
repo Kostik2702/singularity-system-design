@@ -165,7 +165,7 @@ const REFUSALS: Record<string, { file: string; arm: (stage: Stage) => void }> = 
     arm(stage) {
       stage.afterWrite(() => movePair(stage));
       stage.afterWrite(() => movePair(stage, MOVED, AGAIN), 2);
-      // the schema is written after the contracts in one save: it must not hide the half
+      // The schema is written after the contracts in one save: it must not hide the half
       stage.storage.break('writeText', AGAIN);
     },
   },
@@ -327,7 +327,7 @@ describe('"Start over" whose repeat was refused', () => {
     const answer = await stage.open().contracts.startOver();
 
     expect(docOf(stage)).toEqual({ formatVersion: 1, schemaId: SCHEMA_X.id, edges: {} });
-    // the repeat may copy what the first pass wrote: the copy named is that of the former file
+    // The repeat may copy what the first pass wrote: the copy named is that of the former file
     const copies = await stage.copies();
 
     expect(told).toHaveLength(1);
@@ -622,7 +622,7 @@ describe('X is saved while Z is read: Z opens after that write, and the copy is 
         const { stage, told } = await untold();
 
         stage.editor().undo();
-        // the contracts are what they were, so the sheet alone is written
+        // The contracts are what they were, so the sheet alone is written
         await stage.save();
         expect([stage.status(), told]).toEqual(['saved', []]);
 
@@ -649,7 +649,7 @@ describe('X is saved while Z is read: Z opens after that write, and the copy is 
     writing.go();
     await saving;
     await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
-    // the write did land, and its copy is there
+    // The write did land, and its copy is there
     expect((await jsonAt(stage, file)).edges.e_1.map((contract) => contract.id)).toEqual([
       'c_late',
     ]);

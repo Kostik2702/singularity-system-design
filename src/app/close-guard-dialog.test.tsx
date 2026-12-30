@@ -445,7 +445,7 @@ describe('a bend drag that is not finished', () => {
     vi.unstubAllGlobals();
   });
 
-  // the spies of one test; the ones of `beforeAll` stay for the whole describe
+  // The spies of one test; the ones of `beforeAll` stay for the whole describe
   const spies: { mockRestore(): void }[] = [];
 
   afterEach(() => {
@@ -627,7 +627,7 @@ describe('a bend drag that is not finished', () => {
       expect(event.preventDefault).not.toHaveBeenCalled();
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
       expect(schemaWrites(rig.storage)).toHaveLength(1);
-      // the pointer coming up after that changes nothing
+      // The pointer coming up after that changes nothing
       release();
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
       expect(schemaWrites(rig.storage)).toHaveLength(1);
@@ -725,7 +725,7 @@ describe('a bend drag that is not finished', () => {
     return { added, removed };
   }
 
-  // the modal question of the leave locks the page scroll (touchmove/wheel on the document) while it is open
+  // The modal question of the leave locks the page scroll (touchmove/wheel on the document) while it is open
   function expectScrollLockReleased(added: string[], removed: string[]) {
     const count = (list: string[], type: string) => list.filter((item) => item === type).length;
 
@@ -748,7 +748,7 @@ describe('a bend drag that is not finished', () => {
 
       press();
       move(...DRAG);
-      // a drag listens on the handle itself (the pointer is captured there): nothing is put on the window
+      // A drag listens on the handle itself (the pointer is captured there): nothing is put on the window
       // or the document, so there is nothing that could outlive the screen and has to be removed
       expect(added.slice(before)).toEqual([]);
 
@@ -761,7 +761,7 @@ describe('a bend drag that is not finished', () => {
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
       expect(schemaWrites(rig.storage)).toHaveLength(1);
 
-      // what the dead handle gets now goes nowhere
+      // What the dead handle gets now goes nowhere
       fireEvent.pointerMove(stale, { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
       fireEvent.pointerUp(stale, { pointerId: 1 });
       await quiet();
@@ -769,7 +769,7 @@ describe('a bend drag that is not finished', () => {
       expect(await rig.bendsOnDisk()).toEqual([DRAGGED, BENDS[1]]);
       expect(errors).not.toHaveBeenCalled();
 
-      // and the events a drag follows are not heard anywhere else
+      // And the events a drag follows are not heard anywhere else
       for (const type of ['pointermove', 'mousemove']) {
         expect(added).not.toContain(type);
       }
@@ -786,7 +786,7 @@ describe('a bend drag that is not finished', () => {
       const held = rig.storage.hold('writeText', (path) => path.includes('/schemas/'));
 
       await userEvent.click(screen.getByRole('button', { name: /Back to projects/ }));
-      // the question comes before any write: nothing is held yet
+      // The question comes before any write: nothing is held yet
       expect(schemaWrites(rig.storage)).toHaveLength(0);
       void userEvent.click(await screen.findByTestId('leave-save'));
       await held.reached;
@@ -836,7 +836,7 @@ describe('a bend drag that is not finished', () => {
       await userEvent.click(screen.getByTestId('leave-discard'));
       await waitFor(() => expect(rig.onBack).toHaveBeenCalledTimes(1));
       expect(screen.queryByTestId('canvas-edge')).toBeNull();
-      // what the dead handle gets now goes nowhere either
+      // What the dead handle gets now goes nowhere either
       fireEvent.pointerMove(stale, { pointerId: 1, buttons: 1, ...client({ x: 400, y: 400 }) });
       fireEvent.pointerUp(stale, { pointerId: 1 });
       await quiet();

@@ -99,7 +99,7 @@ describe('Экспорт: связь с изломами в картинке', (
     const bends = [{ x: 900, y: -300 }];
 
     await domSheetRenderer.svg({ schema: withBends('constructor', bends), stamp });
-    // the bend is read: the line passes through it. The line goes round the target there, so the point is a rounded
+    // The bend is read: the line passes through it. The line goes round the target there, so the point is a rounded
     // corner (`Q 900 -300`), not a sharp U-turn (`L 900 -300`)
     expect(drawn[0]![0]).toMatch(/[LQ] 900 -300(?= |$)/);
   });

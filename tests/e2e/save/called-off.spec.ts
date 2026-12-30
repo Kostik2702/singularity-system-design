@@ -180,7 +180,7 @@ test('S-1: запись X отказала, на вопрос ответили �
   await answer(page, 'cancel');
   await expect(anyDialog(page)).toHaveCount(0);
   await mend();
-  // calling off adds no message of its own: the one about X stays
+  // Calling off adds no message of its own: the one about X stays
   await expect(alert(page)).toHaveCount(1);
   await expect(alert(page)).toContainText('Could not save the diagram');
   await opensOverX(page);
@@ -226,7 +226,7 @@ for (const [name, isAgain, shouldRemoveX] of [
     expect(await windows()).toBe(1);
     const during = (await frames()).filter((frame) => frame.window !== '');
 
-    // the code of the window is still loading or the window is there already: Y is under it in both cases
+    // The code of the window is still loading or the window is there already: Y is under it in both cases
     expect(during.map((frame) => frame.window)).toContain('export');
     expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([DIAGRAM_TWO]));
     const text = await exported(page);

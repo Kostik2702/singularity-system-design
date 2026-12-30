@@ -36,7 +36,7 @@ export function watchSaveEnd(context: SaveStatusContext): void {
 }
 
 export function refreshStatus(context: SaveStatusContext): void {
-  // before the early return below: a repeated write does not change the status
+  // Before the early return below: a repeated write does not change the status
   watchSaveEnd(context);
 
   if (context.writer.inFlight === null && !context.writer.hasUnsavedChanges) {

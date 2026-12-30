@@ -340,7 +340,7 @@ describe('код вида: без выбора по форме, ключи пе�
         text.replace(/^import\s*\{[^}]*\bEDGE_TYPE\b(?!\s+as\b)[^}]*\}[^;]*;/gm, ''),
       );
 
-      // destructuring, another name and a key from a variable would hide the form from the checks below
+      // Destructuring, another name and a key from a variable would hide the form from the checks below
       expect(code, file).not.toMatch(/\bEDGE_TYPE\b/);
       expect(code, file).not.toMatch(
         new RegExp(
@@ -349,7 +349,7 @@ describe('код вида: без выбора по форме, ключи пе�
       );
     }
 
-    // control: the replacement finds the constant in the code of the view
+    // Control: the replacement finds the constant in the code of the view
     expect(sources.some(({ text }) => spelled(text) !== text)).toBe(true);
   });
 
@@ -381,7 +381,7 @@ describe('код вида: без выбора по форме, ключи пе�
     }
 
     expect(Object.entries(found).filter(([id, count]) => count > (KNOWN[id] ?? 0))).toEqual([]);
-    // control: the search finds an existing comparison
+    // Control: the search finds an existing comparison
     expect(found['rows.ts async']).toBe(1);
   });
 

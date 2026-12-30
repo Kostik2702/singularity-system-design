@@ -78,7 +78,7 @@ export interface StepCaptions {
   backward: StepCaption | null;
 }
 
-/** gRPC has `status` where the others have `code`. */
+/** `gRPC` has `status` where the others have `code`. */
 export interface ContractErrorEntryWithStatus extends ContractErrorEntry {
   status?: string;
 }

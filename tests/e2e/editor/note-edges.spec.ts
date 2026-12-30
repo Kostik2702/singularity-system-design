@@ -49,7 +49,7 @@ test.describe('SSD-212: заметка и связи', () => {
     const sigmaId = (await sigmaNode.getAttribute('data-node-id'))!;
     const sigma = page.locator(`[data-testid=canvas-node][data-node-id="${sigmaId}"]`);
 
-    // control: before the change of type the properties panel shows both links of the node
+    // Control: before the change of type the properties panel shows both links of the node
     await selectNode(page, sigma);
     await expect(rows(page)).toHaveCount(2);
     await blank(page);
@@ -59,12 +59,12 @@ test.describe('SSD-212: заметка и связи', () => {
 
     await selectNode(page, sigma);
     await setType(page, 'Note');
-    // a node with links asks before turning into Note; the answer is "Change"
+    // A node with links asks before turning into Note; the answer is "Change"
     await byTestId(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
-    // only the link Alpha → Delta is left on the sheet
+    // Only the link Alpha → Delta is left on the sheet
     await expect(edges(page)).toHaveCount(1);
-    // nor does the model have links of the node: the properties panel lists none
+    // Nor does the model have links of the node: the properties panel lists none
     await expect(rows(page)).toHaveCount(0);
 
     await blank(page);
@@ -73,7 +73,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await expect(edges(page)).toHaveCount(3);
     expect(await takeSnapshot(page)).toEqual(before);
 
-    // redo removes both links again
+    // Redo removes both links again
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     await expect(edges(page)).toHaveCount(1);
@@ -91,7 +91,7 @@ test.describe('SSD-212: заметка и связи', () => {
 
     await selectNode(page, sigma);
     await setType(page, 'Note');
-    // a node with links asks before turning into Note; the answer is "Change"
+    // A node with links asks before turning into Note; the answer is "Change"
     await byTestId(page, 'change-type-confirm-ok').click();
     await expect(sigma).toHaveAttribute('data-node-type', 'note');
     await setType(page, 'Service');
@@ -110,7 +110,7 @@ test.describe('SSD-212: заметка и связи', () => {
 
     await expect(nodes(page)).toHaveCount(3);
 
-    // to the body of the note: it has no connection points, the gesture ends over its body
+    // To the body of the note: it has no connection points, the gesture ends over its body
     const box = (await note.boundingBox())!;
 
     await first.hover();
@@ -122,7 +122,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await page.mouse.up();
     await expect(note.locator('.react-flow__handle')).toHaveCount(0);
 
-    // control: the same gesture to the body of a service makes a link
+    // Control: the same gesture to the body of a service makes a link
     const target = (await second.boundingBox())!;
 
     await first.hover();
@@ -134,7 +134,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await page.mouse.up();
     await expect(edges(page)).toHaveCount(1);
 
-    // the model has no links of the note either
+    // The model has no links of the note either
     await blank(page);
     await selectNode(page, note);
     await expect(rows(page)).toHaveCount(0);

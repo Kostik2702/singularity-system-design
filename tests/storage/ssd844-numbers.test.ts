@@ -390,7 +390,7 @@ describe('S-2: an action with the same element, a save and another opening', () 
 
     edit?.(doc);
     await act(world);
-    renameNodeC(world, 'C2'); // an undone action alone leaves nothing to save
+    renameNodeC(world, 'C2'); // An undone action alone leaves nothing to save
     await world.save();
     expect(await world.disk()).toBe(renamedNodeC(pretty(doc), 'C2'));
     await world.reopen();
@@ -433,7 +433,7 @@ it('S-4: edits of a schema removed in another window are saved with its numbers'
   other = unwrap(await createSchema({ adapter: world.storage, project: other }, 'Alpha')).project;
   const taken = other.manifest.schemas.at(-1)!;
 
-  expect(taken.file).toBe(world.firstEntry.file); // the new schema has the same file
+  expect(taken.file).toBe(world.firstEntry.file); // The new schema has the same file
   const theirs = await world.disk();
 
   renameNodeC(world, 'C2');
@@ -528,7 +528,7 @@ describe('S-5: project.json keeps the numbers at every write', () => {
     expect(result.ok).toBe(true);
     const text = await world.disk(world.manifestPath);
 
-    expect(text).not.toBe(world.manifest); // the control: the file was written
+    expect(text).not.toBe(world.manifest); // The control: the file was written
     const list = (JSON.parse(text) as { schemas: Entry[] }).schemas;
 
     await world.expectManifest(...entries(world, list));
@@ -860,7 +860,7 @@ describe('S-12: an unusual file with a dangerous number', () => {
     ['LF', broken.join('\n')],
     ['a BOM and CRLF', `\uFEFF${broken.join('\r\n')}`],
   ])('the line of the error, %s', async (_name, text) => {
-    // the place is counted in the file as it lies on the disk
+    // The place is counted in the file as it lies on the disk
     expect(outcome(parseSchemaFile(text))).toEqual(['invalid_json 7']);
     await expectRefused(text, ['invalid_json 7']);
   });
@@ -991,7 +991,7 @@ it('a schema of 500 nodes and 700 edges: a number of its own at every place, all
   expect(count).toBe(500 * 5 + 700 * 7 + 1);
   expect(new Set(text.match(/\b\d{20}\b/g)).size).toBe(count);
   const written = rewritten(text).split('\n');
-  // the first lines that differ, not a diff of the whole file
+  // The first lines that differ, not a diff of the whole file
   const lines = text.split('\n');
   const wrong = lines.flatMap((line, i) => (line === written[i] ? [] : [[i, line, written[i]]]));
 
@@ -1327,7 +1327,7 @@ function object(
     members.splice(random.nextInteger(members.length + 1), 0, member);
   }
 
-  // a repeat of a key before the one that counts
+  // A repeat of a key before the one that counts
   if (members.length > 0 && random.nextInteger(4) === 0) {
     const at = random.nextInteger(members.length);
     const other = random.pick(['1e400', '7', '"text"', '[-0]', '{"x":1e400}']);
@@ -1769,7 +1769,7 @@ describe('S-18: random files against the reference of the test', () => {
         }
       }
 
-      // controls: the sample has enough files of each kind
+      // Controls: the sample has enough files of each kind
       expect(seen.opened).toBeGreaterThan(FILES * 0.6);
       expect(seen.refused).toBeGreaterThan(FILES * 0.3);
 

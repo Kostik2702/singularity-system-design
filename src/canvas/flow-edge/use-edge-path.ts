@@ -40,7 +40,7 @@ export function useEdgePath(edge: ShapedEdge, { lane, nameHeights }: EdgeLineSha
       const drawing = { cornerRadius: EDGE_CORNER_RADIUS, heights };
       const { path, labelX, labelY, points } = lanePath(ends, lane, drawing);
 
-      // the middle lane of an odd group keeps the path the edge would have alone
+      // The middle lane of an odd group keeps the path the edge would have alone
       return [path ?? alone, labelX, labelY, points] as const;
     }
 

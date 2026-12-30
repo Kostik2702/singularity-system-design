@@ -28,7 +28,7 @@ describe('a deletion that brings the open schema back to the list', () => {
       await held.promise;
     });
 
-    // the second deletion waits its turn behind the first one, so it keeps the message of the first
+    // The second deletion waits its turn behind the first one, so it keeps the message of the first
     const first = room.session.remove(ORDERS.id);
     const second = room.session.remove(PAYMENTS.id);
 

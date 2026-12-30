@@ -119,7 +119,7 @@ async function exportMarkdown(request: ExportRequest): Promise<string[]> {
 
   const render = async (entry: ProjectSchemaEntry, from: SchemaFile, doc: ContractsFile | null) => {
     const name = nameOf(entry);
-    // outside the `try`: a chunk that does not load is not a failure of this schema's text
+    // Outside the `try`: a chunk that does not load is not a failure of this schema's text
     const contracts =
       doc !== null && hasContracts(doc) ? { doc, renderer: await rendererOnce() } : undefined;
 
@@ -249,7 +249,7 @@ function createLazyRenderer(
           ensureContractsNamespace(language),
         ]);
       } catch (cause) {
-        // nothing is cached on a failure, so the next export tries the chunks again
+        // Nothing is cached on a failure, so the next export tries the chunks again
         throw new ExportError(EXPORT_STAGE.load, folder, { cause });
       }
 

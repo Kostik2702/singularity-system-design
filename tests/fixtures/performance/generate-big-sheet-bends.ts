@@ -14,7 +14,7 @@ const NODE_WIDTH = 184;
 const NODE_HEIGHT = 64;
 const ORIGIN_X = 72;
 const ORIGIN_Y = 96;
-/** how far a bend leaves the straight line between the handles; the sign alternates, so the line zigzags */
+/** How far a bend leaves the straight line between the handles; the sign alternates, so the line zigzags */
 const SWING = 24;
 
 const nodeTypes = ['service', 'client', 'database', 'cache', 'queue', 'gateway', 'external'];
@@ -33,7 +33,7 @@ const nodes = Array.from({ length: NODES }, (_, i) => ({
   name: `Node ${padIndex(i)}`,
 }));
 
-// the same links in the same order as in big-500-700: along the rows first, then along the columns
+// The same links in the same order as in big-500-700: along the rows first, then along the columns
 const pairs: Array<[number, number]> = [];
 
 for (let i = 0; i < NODES; i++) {
@@ -82,7 +82,7 @@ function alongColumn(from: Point, to: Point, { ratio, swing }: Bend): Point {
   };
 }
 
-/** bends lie on the straight line from handle to handle: right to left side in a row, bottom to top side in a column */
+/** Bends lie on the straight line from handle to handle: right to left side in a row, bottom to top side in a column */
 function bends(position: number): Array<{ x: number; y: number }> {
   if (position % 2 !== 0) {
     return [];

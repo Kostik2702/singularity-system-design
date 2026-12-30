@@ -285,7 +285,7 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
     expect(part(await world.snap(), UNTOUCHED)).toEqual(part(first, UNTOUCHED));
   });
 
-  // the rules of the bases `absent` and `leftover` stay, a live schema is refused by both on the repeat
+  // The rules of the bases `absent` and `leftover` stay, a live schema is refused by both on the repeat
   it.each<[string, ContractsBase]>([
     ['absent', { kind: 'absent' }],
     ['leftover', { kind: 'leftover', ownerId: 'sch_gone' }],
@@ -492,13 +492,13 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
 
       expect(isThere).toBe(isWritten);
 
-      // no half of it is told lost: x.json is of X, or the path is another's
+      // No half of it is told lost: x.json is of X, or the path is another's
       if (code !== 'contracts_path_conflict') {
         expect((result as unknown as { error: object }).error).not.toHaveProperty('isSchemaLost');
         expect(Object.values(await world.snap())).toContain(first[SCHEMA_X.file]);
       }
 
-      // the disk is left alone and works again: the next write lands and the project shows it
+      // The disk is left alone and works again: the next write lands and the project shows it
       one.storage.mend();
 
       if (code === 'contracts_path_conflict') {

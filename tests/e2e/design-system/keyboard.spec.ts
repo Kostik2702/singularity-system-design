@@ -377,7 +377,7 @@ for (const theme of THEMES) {
       await expect(tip).toHaveText('Undo last change');
       await expect(anchor).toHaveAttribute('aria-describedby', /.+/);
       await pressEscapeUntil(page, async () => expect(tip).toHaveCount(0, { timeout: 700 }));
-      // leaving the element hides the tooltip, so focus can open it again
+      // Leaving the element hides the tooltip, so focus can open it again
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
       await expect(anchor).toBeFocused();

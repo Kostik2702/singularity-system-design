@@ -169,7 +169,7 @@ describe('begun over the open schema during a creation (SSD-905)', () => {
     await release(write);
     await screen.findByTestId('export-dialog');
 
-    // the page under the window is hidden from the accessibility tree
+    // The page under the window is hidden from the accessibility tree
     expect(rows()).toContain('Diagram 3');
     expect(activeRow()).toBe('Xray');
   });
@@ -292,7 +292,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
     const write = await creating(world);
 
     await plus(world);
-    // the order of the guard of the window (close-guard.ts)
+    // The order of the guard of the window (close-guard.ts)
     let flushed!: Promise<void>;
 
     act(() => {
@@ -302,7 +302,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
 
     await release(write);
     await act(() => flushed);
-    // a window takes the focus as it comes up: a field left under it writes its suggested name
+    // A window takes the focus as it comes up: a field left under it writes its suggested name
     const question = document.body.appendChild(document.createElement('div'));
 
     question.setAttribute('role', 'dialog');

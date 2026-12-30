@@ -13,7 +13,7 @@ import {
 } from '@/model/registry';
 import { at, mustParseSchema, readFixture } from './support';
 
-// the node types as the specification lists them
+// The node types as the specification lists them
 const SPEC_NODES: [string, string][] = [
   ['client', 'Client'],
   ['service', 'Service'],
@@ -24,7 +24,7 @@ const SPEC_NODES: [string, string][] = [
   ['external', 'External'],
   ['note', 'Note'],
 ];
-// the link types as the specification lists them
+// The link types as the specification lists them
 const SPEC_EDGES: [string, string][] = [
   ['http', 'HTTP'],
   ['websocket', 'WebSocket'],

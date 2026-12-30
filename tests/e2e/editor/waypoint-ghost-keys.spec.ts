@@ -45,12 +45,12 @@ test('K1: a ghost whose place did not change is the same DOM node while a neighb
   );
 
   await page.mouse.up();
-  // control: the ghosts at the dragged handle moved (new place = new node), so the check is not empty
+  // Control: the ghosts at the dragged handle moved (new place = new node), so the check is not empty
   expect(
     during.some((drawn) => drawn.mark === null),
     'some ghost moved with the handle',
   ).toBe(true);
-  // the ghosts far from the handle did not move: they are the very nodes marked before the drag
+  // The ghosts far from the handle did not move: they are the very nodes marked before the drag
   const unmoved = during.filter((drawn) => drawn.at !== null && before.includes(drawn.at));
 
   expect(unmoved.length, 'at least one ghost keeps its place').toBeGreaterThan(0);

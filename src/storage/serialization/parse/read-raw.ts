@@ -77,7 +77,7 @@ function markedTree(body: string, root: RawFile): RawFile {
 
   const tree = JSON.parse(marked) as RawFile;
 
-  // a number under a key of the envelope stays a number: `formatVersion` must be one, the others are refused as before
+  // A number under a key of the envelope stays a number: `formatVersion` must be one, the others are refused as before
   for (const key of CONTRACTS_FILE_KEYS) {
     if (typeof root[key] === 'number') {
       tree[key] = root[key];
@@ -129,7 +129,7 @@ export function readRaw(text: string, format: RawFormat): RawReadResult {
     return migrationFailure(migrated);
   }
 
-  // after the version: a file of a newer one is told as such, whatever keys it has
+  // After the version: a file of a newer one is told as such, whatever keys it has
   const reservedPath = body.includes('\\u0000') ? ownMarkPath(root) : null;
 
   if (reservedPath !== null) {

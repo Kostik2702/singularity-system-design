@@ -149,7 +149,7 @@ describe('a button down in the header while X is written', () => {
     write.go();
     await nap(300);
     expect(openId(stage)).toBe(SCHEMA_X.id);
-    // the release never comes: the limit of 1 s
+    // The release never comes: the limit of 1 s
     await opened(stage);
   });
 
@@ -177,7 +177,7 @@ describe('a button down in the header while X is written', () => {
     release();
     await nap();
     press();
-    // nothing is left of the first refusal but the second one
+    // Nothing is left of the first refusal but the second one
     stage.storage.break('writeText', CONTRACTS_PATH_X);
     release();
     void stage.save();
@@ -328,7 +328,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     press();
     creating.write.go();
     await nap(200);
-    // nothing of X is changed since: the refusal alone keeps it
+    // Nothing of X is changed since: the refusal alone keeps it
     creating.stage.storage.break('writeText', SCHEMA_X.file);
     creating.stage.move(555);
     release();

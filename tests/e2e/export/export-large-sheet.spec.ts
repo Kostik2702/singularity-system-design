@@ -53,7 +53,7 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
           Math.abs(px[i + 1]! - channels[1]!) +
           Math.abs(px[i + 2]! - channels[2]!) <=
         margin;
-      // the background is the most frequent colour
+      // The background is the most frequent colour
       const mostFrequent = () => {
         const counts = new Map<number, number>();
 
@@ -81,7 +81,7 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
       const nodes: { left: number; top: number; width: number; height: number }[] = [];
       let stamp = { length: 0, y: 0 };
 
-      // a run that continues a rectangle of the lines above widens it, another one starts a new node
+      // A run that continues a rectangle of the lines above widens it, another one starts a new node
       const addRun = (left: number, { x, y, run }: { x: number; y: number; run: number }) => {
         const known = nodes.find(
           (node) => Math.abs(node.left - left) <= 12 && y - (node.top + node.height) <= 60,
@@ -115,7 +115,7 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
         for (let x = 0; x <= width; x++) {
           const i = (y * width + x) * 4;
 
-          // grid dots are paler than lines and text
+          // Grid dots are paler than lines and text
           if (x < width && !near(i, back, 90)) {
             line++;
             addInk(x, y);
@@ -137,13 +137,13 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
           run = 0;
         }
 
-        // the lowest row with a long line is the bottom side of the title block frame
+        // The lowest row with a long line is the bottom side of the title block frame
         if (longest >= 200) {
           stamp = { length: longest, y };
         }
       }
 
-      // title block cells have the node fill: they sit at the bottom side of the frame, nodes are above the block
+      // Title block cells have the node fill: they sit at the bottom side of the frame, nodes are above the block
       const cell = (node: { top: number; height: number }) =>
         stamp.y - (node.top + node.height) < 20;
 
@@ -160,7 +160,7 @@ async function look(page: Page, bytes: number[], fill: string): Promise<Seen> {
 }
 
 async function nodeFill(page: Page, sheet: Sheet): Promise<string> {
-  // a sheet without nodes has no fill to look for: a colour nothing is painted with
+  // A sheet without nodes has no fill to look for: a colour nothing is painted with
   if (sheet.nodes.length === 0) {
     return 'rgb(1, 2, 3)';
   }
@@ -318,7 +318,7 @@ test.describe('S-11 PNG самой большой схемы не ужимает
         );
       }
 
-      // the picture edges are clean: nothing hit an edge. With `least` of 1 there is no margin: a label stands flush
+      // The picture edges are clean: nothing hit an edge. With `least` of 1 there is no margin: a label stands flush
       if (testCase.least === 1) {
         expect(seen.ink.left).toBeGreaterThan(0);
         expect(seen.ink.right).toBeLessThan(seen.width - 1);
@@ -349,7 +349,7 @@ test.describe('S-11 PNG самой большой схемы не ужимает
 });
 
 test.describe('S-12 лист не больше 8192 рисуется в прежней рамке, с запасом', () => {
-  // width: (span of the nodes) x 1.25 + 96, at least 352; density 2
+  // `width`: (span of the nodes) x 1.25 + 96, at least 352; density 2
   for (const [name, sheet, width] of [
     [
       'обычная',

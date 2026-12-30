@@ -185,7 +185,7 @@ describe('S-42 the path of X is taken in the middle of a write of its contracts'
         expect(await world.inner.readText(result.aside!)).toBe(previous);
       }
 
-      // nothing of the write lies on disk: `isWritten: true` would lock the screen after a reversal
+      // Nothing of the write lies on disk: `isWritten: true` would lock the screen after a reversal
       expect(result).toMatchObject({ isWritten: false });
       await world.healthy();
     },

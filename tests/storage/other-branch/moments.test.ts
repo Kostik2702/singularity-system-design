@@ -54,7 +54,7 @@ const CASES: Record<string, Case> = {
   'a write over the own contracts': {
     there: theirs(SCHEMA_M.id),
     act: (one) => write(one, one.ours(SCHEMA_M.id)),
-    // the place is not read
+    // The place is not read
     lost: ['readText project.json', `readBytes ${SHEET}`, `writeText ${PLACE}`],
   },
   'start over': { there: FILE_F, act: (one) => one.startOver(SCHEMA_M.id), lost: COPYING },
@@ -128,7 +128,7 @@ describe.each(KINDS)('%s', (kind) => {
       if (!isKept) {
         lost.push(calls[index - 1]!);
       }
-      // what lay there before the change is what another program wrote over; the application never lost F on its own
+      // What lay there before the change is what another program wrote over; the application never lost F on its own
     }
 
     expect([...new Set(lost)]).toEqual(one.lost);
@@ -136,7 +136,7 @@ describe.each(KINDS)('%s', (kind) => {
 });
 
 it('S-20 the schema moves to another name: the contracts of another branch there go to a copy', async () => {
-  // the entry and the files of F are gone, M has the name; billing-2.json is of F already, contracts of G beside it
+  // The entry and the files of F are gone, M has the name; billing-2.json is of F already, contracts of G beside it
   const world = await shop('memory', [SCHEMA_F, SCHEMA_O]);
 
   await putBytes(world, PLACE, FILE_F);

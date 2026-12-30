@@ -416,7 +416,7 @@ describe('S-10 a way out instead of the save', () => {
     stage.session.answerLeave('save');
     await waitUntil(() => expect(stage.open().schemaId).toBe(SCHEMA_Z.id));
     expect(await stage.titleOnDisk()).toBe('loaded');
-    // the mark was of X: Z has nothing to save
+    // The mark was of X: Z has nothing to save
     expect(stage.status()).toBe('saved');
     const from = stage.storage.log.length;
 

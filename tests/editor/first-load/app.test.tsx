@@ -164,7 +164,7 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
     }
 
     expect(nodes.filter((node) => node!.includes('Of s_x'))).toEqual([]);
-    // the way back writes the edit into the file of Y
+    // The way back writes the edit into the file of Y
     await click(screen.getByRole('button', { name: new RegExp(i18n.t('common.backToProjects')) }));
     await screen.findByTestId('project-row');
     await settleScreen();

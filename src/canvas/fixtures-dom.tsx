@@ -26,7 +26,7 @@ export function stubSheetDom(): void {
     },
   );
 
-  // a zero-sized container makes React Flow fit the view into nothing and auto-pan during a drag
+  // A zero-sized container makes React Flow fit the view into nothing and auto-pan during a drag
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
     new DOMRect(0, 0, SHEET_WIDTH, SHEET_HEIGHT),
   );
@@ -34,7 +34,7 @@ export function stubSheetDom(): void {
     offsetWidth: { configurable: true, get: () => SHEET_WIDTH },
     offsetHeight: { configurable: true, get: () => SHEET_HEIGHT },
   });
-  // the text of an edge measures itself to size the box behind it; jsdom has no SVG layout either
+  // The text of an edge measures itself to size the box behind it; jsdom has no SVG layout either
   Object.defineProperty(SVGElement.prototype, 'getBBox', {
     configurable: true,
     value: () => ({ x: 0, y: 0, width: 40, height: 12 }),

@@ -280,7 +280,7 @@ async function ratioVerdict(
     return;
   }
 
-  // the second series can be nine times longer than the first (`LONG` after `ONCE`)
+  // The second series can be nine times longer than the first (`LONG` after `ONCE`)
   test.info().setTimeout(test.info().timeout + 10 * (Date.now() - startedAt) + 30_000);
   const clean = await calibrateClean(page, CDP, { label: 'NFR-SHEET' });
 
@@ -383,7 +383,7 @@ test('NFR-18 открытие PERF500-C ≤ +15 % к открытию PERF500', 
       const cand: number[] = [];
 
       for (let run = 0; run < RUNS; run++) {
-        // in pairs, the order in a pair alternating, so the drift of the machine is split evenly
+        // In pairs, the order in a pair alternating, so the drift of the machine is split evenly
         const order =
           (run % 2 === 0) === (seriesNumber === 1)
             ? [BASE, WITH_CONTRACTS]

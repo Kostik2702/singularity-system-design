@@ -165,7 +165,7 @@ async function reverseWithReadParked() {
 async function reverseThroughView(id: string) {
   fireEvent.click(screen.getByTestId(`pick-${id}`));
   fireEvent.click(screen.getByTestId('contracts-entry'));
-  // as the neighbours do: the view is up (its heading) and the sheet is taken down before any key is sent to it
+  // As the neighbours do: the view is up (its heading) and the sheet is taken down before any key is sent to it
   await waitFor(() =>
     expect(screen.queryByRole('heading', { level: 1, name: /^Контракты:/ })).not.toBeNull(),
   );
@@ -257,7 +257,7 @@ describe('SessionView: the history stays still while a reversal waits for the co
     expect(
       storage.log.filter((call) => call.op === 'readText' && isContractsPath(call.path)),
     ).toHaveLength(1);
-    // one reversal on top of the step of the schema
+    // One reversal on top of the step of the schema
     fireEvent.click(screen.getByTestId('btn-undo'));
     expect(fromOfE1()).toBe('a');
     fireEvent.click(screen.getByTestId('btn-undo'));
@@ -265,7 +265,7 @@ describe('SessionView: the history stays still while a reversal waits for the co
     expect(probe.store!.getState().canUndo).toBe(false);
   });
 
-  // why no step of the contracts can be undone in the view during a wait: such a step keeps the document held
+  // Why no step of the contracts can be undone in the view during a wait: such a step keeps the document held
   it('a step of the contracts in the history keeps the document: the reversal does not wait', async () => {
     const { storage } = await open();
 

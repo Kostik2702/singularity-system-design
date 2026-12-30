@@ -221,7 +221,7 @@ export class TempDisk implements StorageAdapter {
   }
 }
 
-// kept from before any fake clock: neither depends on the clock of the test
+// Kept from before any fake clock: neither depends on the clock of the test
 const realTimeout = globalThis.setTimeout;
 
 function turn(): Promise<void> {
@@ -312,7 +312,7 @@ export async function putProject(inner: StorageAdapter, dir: string, id = 'p_p')
     const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
 
     schema.edges = schema.edges.map((edge) => ({ ...edge, contractCount: 1 }));
-    // the responsibility is turned round by a reversal, so a reversal changes both files
+    // The responsibility is turned round by a reversal, so a reversal changes both files
     const doc = contractsOf(seed.id) as unknown as { edges: Record<string, object[]> };
 
     doc.edges.e_1 = doc.edges.e_1!.map((contract) => ({

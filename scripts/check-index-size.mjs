@@ -7,9 +7,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// index after the contracts work (318.57) plus 10 kB of room to grow; 1 kB = 1000 bytes, as vite reports.
+// Index after the contracts work (318.57) plus 10 kB of room to grow; 1 kB = 1000 bytes, as vite reports.
 const LIMIT_GZIP_KB = 328.57;
-// en is inside index
+// `en` is inside `index`
 const PACKS = ['ru', 'uk'];
 const BYTES_PER_KIB = 1024;
 const MAX_REPORT_MIB = 64;
@@ -68,7 +68,7 @@ function sizeOf(file) {
 
 const index = sizeOf(scriptPath.replace(/^\.?\//, ''));
 const manifest = JSON.parse(readFileSync(join(root, 'dist', '.vite', 'manifest.json'), 'utf8'));
-// by the manifest: by name a pack looks the same as `ru` and `uk` of `locales/contracts`
+// By the manifest: by name a pack looks the same as `ru` and `uk` of `locales/contracts`
 const packs = PACKS.map((language) => {
   const source = `src/i18n/locales/${language}.json`;
   const file = manifest[source]?.file;

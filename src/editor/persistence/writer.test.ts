@@ -7,7 +7,7 @@ import { createWriter } from './writer';
 import { WriteFailure } from './fixtures-failure';
 import { createBaseSchema } from './test-support';
 
-// the editor store has no contracts document loaded here: this part is never written
+// The editor store has no contracts document loaded here: this part is never written
 function noContracts() {
   return Promise.resolve();
 }
@@ -213,7 +213,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     await expect(writer.inFlight).resolves.toBe(false);
     store.getState().undo();
 
-    // the disk holds 'v1' and the editor 'v0': this must not look saved
+    // The disk holds 'v1' and the editor 'v0': this must not look saved
     expect(store.getState().hasUnsavedSchema).toBe(true);
     expect(writer.hasUnsavedChanges).toBe(true);
 

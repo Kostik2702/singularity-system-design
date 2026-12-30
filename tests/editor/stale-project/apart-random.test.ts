@@ -127,7 +127,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
 
   await quiet();
 
-  // the disk, as it lies
+  // The disk, as it lies
   const sheet = async (file: string) => {
     const isThere = await world.has(file);
 
@@ -156,7 +156,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     return found?.id !== id;
   };
 
-  // the model
+  // The model
   const fileOf = new Map(SEEDS.map((seed) => [seed.id, seed.file]));
   const away = new Map<string, { entry: RawEntry; content: string }>();
   /** Lost schemas whose sheet a refused save has put on the disk: their entry is still to come. */
@@ -251,7 +251,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
 
     fileOf.set(id, entry.file);
 
-    // a button whose save was refused is still remembered, so the repeat of it is silent too
+    // A button whose save was refused is still remembered, so the repeat of it is silent too
     if (seen.hasLearned || (pressed === id && now().session?.persistence.status === 'saved')) {
       half.delete(id);
       asked.delete(id);
@@ -259,7 +259,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   };
 
   const followAway = async (id: string, seen: Seen) => {
-    // the window has learned that it is away again
+    // The window has learned that it is away again
     if (!seen.hasNamedAll && id !== seen.alone) {
       return;
     }
@@ -289,7 +289,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     const isAway = await isLost(id, fileOf.get(id)!);
 
     if (!isAway) {
-      // the refusal says that it is away: the window waits for the entry
+      // The refusal says that it is away: the window waits for the entry
       half.add(id);
       waiting = waiting.filter((other) => other !== id);
     }
@@ -327,11 +327,11 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     const writes = calls.filter(
       (call) => call.op === 'writeText' && call.path.endsWith('project.json'),
     );
-    // a refused write of `project.json` names those that are away as well; only one that passed brings back or forgets
+    // A refused write of `project.json` names those that are away as well; only one that passed brings back or forgets
     const hasLooked = writes.length > 0;
     const hasLearned = writes.length > refusals;
     const isRefused = await isRefusedTarget(action, calls);
-    // a refused save of a sheet names that schema alone
+    // A refused save of a sheet names that schema alone
     const isDirtyAway = await isStillAway(action.dirty);
     const alone = isDirtyAway ? action.dirty : null;
     const after = await world.entries();
@@ -471,7 +471,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   };
 
   const takeSchema = async ({ at, entries }: Turn) => {
-    // the open one more often than the others
+    // The open one more often than the others
     const entry =
       entries.find((listedEntry) => at % 5 < 3 && listedEntry.id === openId()) ??
       pickAt(entries, at);
@@ -496,7 +496,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   const putBack = async ({ kind, at }: Turn) => {
     const all = await awayNow();
 
-    // the open one more often than the others
+    // The open one more often than the others
     const one = (at % 5 < 3 ? all.find(([id]) => id === openId()) : undefined) ?? pickAt(all, at);
 
     if (!one) {
@@ -515,7 +515,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
 
     note(`${kind}: done`);
     fileOf.set(id, entry.file);
-    // the button pressed before stays in the memory of the window: it has not seen X there
+    // The button pressed before stays in the memory of the window: it has not seen X there
     half.delete(id);
     wanted.delete(id);
   };
@@ -666,7 +666,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   };
 
   const hinder = () => {
-    // more often than it ends: a schema has the time to come back twice
+    // More often than it ends: a schema has the time to come back twice
     isHindered = true;
   };
 
@@ -767,7 +767,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     return last !== undefined && isListed(last.id) ? last : undefined;
   };
 
-  // a schema whose file is there: its rename is a write that passes
+  // A schema whose file is there: its rename is a write that passes
   const renameAnother = async () => {
     const last = await otherOnDisk();
 
@@ -830,7 +830,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     return null;
   };
 
-  // nothing is in the way any more: what is unsaved is saved, one more write, every window answered
+  // Nothing is in the way any more: what is unsaved is saved, one more write, every window answered
   const finish = async (): Promise<string | null> => {
     storage.forget();
     isHindered = false;

@@ -14,7 +14,7 @@ const gallery: GalleryDefinition = {
   title: 'Tag',
   examples: tones.map(({ tone, text }) => ({
     name: tone,
-    // on `panel`, as in the contracts view: success and accent are below 4.5:1 on a light `canvas`
+    // On `panel`, as in the contracts view: success and accent are below 4.5:1 on a light `canvas`
     render: () => (
       <div className="rounded-md bg-panel p-2">
         <Tag tone={tone}>{text}</Tag>

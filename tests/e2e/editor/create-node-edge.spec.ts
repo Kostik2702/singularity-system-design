@@ -23,7 +23,7 @@ import {
 
 test.use({ locale: 'en-US' });
 
-/** dropNode returns nodes.last(), which is lazy and moves on with the next node: pin it by id. */
+/** `dropNode` returns `nodes.last()`, which is lazy and moves on with the next node: pin it by id. */
 async function dropNode(page: Page, type: NodeType, { x, y }: Point): Promise<Locator> {
   const id = await (await rawDrop(page, type, { x, y })).getAttribute('data-node-id');
 
@@ -127,7 +127,7 @@ test.describe('B-14: target highlight while a connection is dragged', () => {
   }) => {
     const { first, second, note, third } = await placeHighlightSheet(page);
 
-    // control: a selected node's border colour
+    // Control: a selected node's border colour
     await selectNode(page, third);
     const selection = await third.evaluate((element) => getComputedStyle(element).borderTopColor);
 
@@ -148,12 +148,12 @@ test.describe('B-14: target highlight while a connection is dragged', () => {
       selection,
     );
     await expect(first).not.toHaveAttribute('data-connect-target', 'true');
-    // over the note: nothing
+    // Over the note: nothing
     await page.mouse.move(noteBox.x + noteBox.width / 2, noteBox.y + noteBox.height / 2, {
       steps: 8,
     });
     await expect(targets(page)).toHaveCount(0);
-    // back over Beta, then leave it for empty space
+    // Back over Beta, then leave it for empty space
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 8 });
     await expect(targets(page)).toHaveCount(1);
     const sheet = (await canvasOf(page).boundingBox())!;
@@ -173,7 +173,7 @@ test.describe('B-14: target highlight while a connection is dragged', () => {
     const bounds = await rectOf(second);
     const sheet = await rectOf(canvasOf(page));
 
-    // a drag given up over the empty sheet comes first: the next one must still work
+    // A drag given up over the empty sheet comes first: the next one must still work
     await first.hover();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
@@ -212,9 +212,9 @@ test.describe('B-10: a dropped node does not cover another', () => {
     const bounds = (await second.boundingBox())!;
 
     expect(isOverlapping((await first.boundingBox())!, bounds)).toBe(false);
-    expect(bounds.x).toBeGreaterThan(firstBox.x); // moved right-down
+    expect(bounds.x).toBeGreaterThan(firstBox.x); // Moved right-down
     expect(bounds.y).toBeGreaterThan(firstBox.y);
-    // free place: node is centred on the drop point
+    // Free place: node is centred on the drop point
     const third = await dropNode(page, 'queue', { x: 800, y: 150 });
     const sheet = (await canvasOf(page).boundingBox())!;
     const contentBounds = (await third.boundingBox())!;
@@ -278,14 +278,14 @@ test.describe('B-09: exact duplicate edge', () => {
     );
     await expect(edges(page)).toHaveCount(1);
     await expect(byTestId(page, 'edge-count')).toHaveText('1 edge');
-    // retype the first to HTTP
+    // Retype the first to HTTP
     await edges(page).first().locator('.react-flow__edge-path').first().click({ force: true });
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
     await setType(page, 'HTTP');
     await link(page, first, second);
     await expect(edges(page)).toHaveCount(2);
     await expect(byTestId(page, 'edge-count')).toHaveText('2 edges');
-    // reverse direction is allowed
+    // Reverse direction is allowed
     await link(page, second, first);
     await expect(edges(page)).toHaveCount(3);
   });
@@ -298,9 +298,9 @@ test.describe('B-09: exact duplicate edge', () => {
     await link(page, first, second);
     await edges(page).first().locator('.react-flow__edge-path').first().click({ force: true });
     await setType(page, 'HTTP');
-    await link(page, first, second); // generic, allowed
+    await link(page, first, second); // Generic, allowed
     await expect(edges(page)).toHaveCount(2);
-    // select the generic one via the node's edge rows and make it HTTP
+    // Select the generic one via the node's edge rows and make it HTTP
     await blank(page);
     await selectNode(page, first);
     const rows = byTestId(page, 'inspector-edge-row');

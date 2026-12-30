@@ -98,7 +98,7 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
     await expect(nodeById(page, id)).toHaveAttribute('data-selected', 'true');
     const mouse = await ringOf(nodeById(page, id));
 
-    // control: the focus really is on the wrapper, only not "visible"
+    // Control: the focus really is on the wrapper, only not "visible"
     expect(mouse.wrapperFocusVisible).toBe(false);
     expect(mouse.style === 'none' || mouse.width === '0px').toBe(true);
   });
@@ -121,7 +121,7 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
     expect(both.wrapperFocusVisible).toBe(true);
     expect(both.style).not.toBe('none');
     expect(both.color).toBe(accent);
-    // selection is a box-shadow of the accent colour that was not there before
+    // Selection is a box-shadow of the accent colour that was not there before
     expect(both.shadow).toContain(accent);
     expect(before.shadow).not.toContain(accent);
   });
@@ -177,7 +177,7 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
     await expect(heading).toHaveAttribute('title', edgeId!);
     await expect(page.getByText(/^ID:/)).toHaveCount(0);
 
-    // control of the query: the same getByText finds a planted specimen
+    // Control of the query: the same getByText finds a planted specimen
     await inspector(page).evaluate((panel) => {
       const element = document.createElement('span');
 
@@ -207,7 +207,7 @@ async function connectThreeNodes(page: Page): Promise<void> {
   await blank(page);
 }
 
-// a link is a thin line: click the middle of its path by the SVG geometry, not the centre of the group box
+// A link is a thin line: click the middle of its path by the SVG geometry, not the centre of the group box
 async function clickEdge(page: Page, panel: Locator, { isAdding }: { isAdding: boolean }) {
   const measured = await panel.evaluate((element) => {
     const path = element.querySelector('path')!;
@@ -322,7 +322,7 @@ async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
   await expectTheme(page, theme);
   const dialog = byTestId(page, 'settings-dialog');
   const box = (await dialog.boundingBox())!;
-  // the scrim has no animation to wait for: take shots until two in a row show the same colour
+  // The scrim has no animation to wait for: take shots until two in a row show the same colour
   let shot = await page.screenshot({ animations: 'disabled' });
 
   await expect
@@ -390,7 +390,7 @@ test.describe('UX-13 п.9: контраст новых состояний в д�
       expect(
         result.violations.map((violation) => violation.nodes.map((node) => node.target)),
       ).toEqual([]);
-      // control: the rule saw the explanation text itself, it is among the checked nodes
+      // Control: the rule saw the explanation text itself, it is among the checked nodes
       const checked = [...result.passes, ...result.incomplete]
         .filter((outcome) => outcome.id === 'color-contrast')
         .flatMap((outcome) => outcome.nodes.map((node) => node.html));

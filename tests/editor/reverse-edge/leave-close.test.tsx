@@ -208,7 +208,7 @@ describe('S-11: the read ends under "wait or close"', () => {
 });
 
 function expectNotAFailedWrite(rig: Stand) {
-  // not told as a failed write
+  // Not told as a failed write
   expect(rig.guard.getState().error).toBeInstanceOf(Error);
   expect(rig.guard.getState().error).not.toBeInstanceOf(ProjectOpError);
 }
@@ -305,7 +305,7 @@ describe('S-14: "Reverse" pressed while the window waits for a long write', () =
     const close = rig.closeWindow();
 
     await calm();
-    // the read queues up behind the write
+    // The read queues up behind the write
     const held = rig.storage.hold('readText', (path) => path === rig.paths.contracts);
 
     await rig.press();
@@ -331,7 +331,7 @@ describe('S-15: the tab of a browser is closed', () => {
     const held = await rig.wait();
 
     expect(rig.unload()).toBe(true);
-    await rig.release(held); // the user stayed
+    await rig.release(held); // The user stayed
     await pass(1000);
     expect(rig.from()).toBe('b');
     expect(await rig.pair()).toEqual(autosave ? REVERSED : DIRECT);
@@ -440,7 +440,7 @@ describe('S-27, S-32: "close anyway", and the window did not close', () => {
     await calm();
     expect(again.state).toBe('closed');
     expect(rig.windowAsked).toEqual(['slow']);
-    rig.guard.onCloseFailed(); // a closed window takes no step
+    rig.guard.onCloseFailed(); // A closed window takes no step
     rig.box.commands.undo();
     expect(rig.from()).toBe('a');
     expect(step(rig)).toBe(false);

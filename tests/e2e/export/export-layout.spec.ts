@@ -56,7 +56,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     const panel = await boxOf(byTestId(page, 'export-panel'));
 
     expect(panel.width).toBeCloseTo(600, 0);
-    // control: the marker is on the panel and not on a part of it, so both the window content and the folder row are
+    // Control: the marker is on the panel and not on a part of it, so both the window content and the folder row are
     // inside
     await expect(
       byTestId(page, 'export-panel').getByTestId('export-destination-row'),
@@ -72,13 +72,13 @@ test.describe('Окно экспорта: вёрстка', () => {
     const button = await boxOf(byTestId(page, 'export-choose-folder'));
 
     expect(folder.height, 'контроль: путь короткий, в одну строку').toBeLessThan(row.height + 1);
-    // the frames of the path and the button overlap vertically: the button did not drop below the path
+    // The frames of the path and the button overlap vertically: the button did not drop below the path
     expect(button.y).toBeLessThan(folder.y + folder.height);
     expect(folder.y).toBeLessThan(button.y + button.height);
-    // horizontally the button is wholly right of the path
+    // Horizontally the button is wholly right of the path
     expect(button.x).toBeGreaterThanOrEqual(folder.x + folder.width - 0.5);
 
-    // both frames lie inside the row
+    // Both frames lie inside the row
     for (const box of [folder, button]) {
       expect(box.y).toBeGreaterThanOrEqual(row.y - 0.5);
       expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height + 0.5);
@@ -97,7 +97,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     const row = await boxOf(byTestId(page, 'export-destination-row'));
     const folder = await boxOf(folderElement);
     const button = await boxOf(byTestId(page, 'export-choose-folder'));
-    // control: the path is really long and wraps onto several lines
+    // Control: the path is really long and wraps onto several lines
     const lineHeight = await folderElement.evaluate((element) =>
       parseFloat(getComputedStyle(element).lineHeight),
     );
@@ -105,15 +105,15 @@ test.describe('Окно экспорта: вёрстка', () => {
     expect(folder.height, 'контроль: путь занял больше одной строки').toBeGreaterThan(
       lineHeight * 1.5,
     );
-    // the button is in the same row: the frames overlap vertically, horizontally the button is right of the path
+    // The button is in the same row: the frames overlap vertically, horizontally the button is right of the path
     expect(button.y).toBeLessThan(folder.y + folder.height);
     expect(folder.y).toBeLessThan(button.y + button.height);
     expect(button.x).toBeGreaterThanOrEqual(folder.x + folder.width - 0.5);
-    // and wholly inside the row and the panel
+    // And wholly inside the row and the panel
     expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
     expect(button.x + button.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
     expect(folder.x + folder.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
-    // no horizontal scroll of the panel
+    // No horizontal scroll of the panel
     const overflow = await byTestId(page, 'export-panel').evaluate((element) => ({
       scroll: element.scrollWidth,
       client: element.clientWidth,
@@ -131,7 +131,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     expect(panel.width).toBeLessThanOrEqual(500);
     expect(panel.x).toBeGreaterThanOrEqual(-0.5);
     expect(panel.x + panel.width).toBeLessThanOrEqual(500.5);
-    // control: the window is narrower than 600 px, so the limit did take effect
+    // Control: the window is narrower than 600 px, so the limit did take effect
     expect(panel.width).toBeLessThan(600);
   });
 });

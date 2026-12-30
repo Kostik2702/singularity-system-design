@@ -86,7 +86,7 @@ test.describe('S-1 мышью дальше границы не уведёшь', 
 
         await page.mouse.move(point.x + 60, point.y, { steps: 3 });
         await stands({ x: 7860, y: 0 }, 'контроль: объект идёт за указателем');
-        // the pointer jumps away so that the sheet does not scroll by itself; the way back is checked there too
+        // The pointer jumps away so that the sheet does not scroll by itself; the way back is checked there too
         await page.mouse.move(point.x + dx, point.y + dy);
         await stands(at, 'на границе, указатель дальше');
         await page.mouse.move(point.x + dx * 1.1, point.y + dy * 1.1);
@@ -96,7 +96,7 @@ test.describe('S-1 мышью дальше границы не уведёшь', 
           await page.mouse.move(point.x - 120, point.y);
           await stands({ x: 7680, y: 0 }, 'вернулся под указатель');
         } else {
-          // the sheet under a pointer at the edge scrolls: the place under the pointer is counted from the view
+          // The sheet under a pointer at the edge scrolls: the place under the pointer is counted from the view
           await page.mouse.move(point.x - 120, point.y);
           await expectUnder(element, { x: point.x - 120, y: point.y });
         }
@@ -126,7 +126,7 @@ test.describe('S-1 мышью дальше границы не уведёшь', 
 
     await page.mouse.move(box.x + box.width - 8, point.y, { steps: 6 });
     await expectNode(page, 'A', { at: { x: 7992, y: 0 } });
-    // the sheet keeps scrolling although the node already stands: on the screen the node moves left
+    // The sheet keeps scrolling although the node already stands: on the screen the node moves left
     const seen = (await centreOfLocator(nodeElement(page, 'A'))).x;
 
     await expect
@@ -182,7 +182,7 @@ test.describe('S-2 клавиши у границы', () => {
       }
 
       await expectUntouched(page);
-      // control: the key reaches the object, and the opposite press moves it at once
+      // Control: the key reaches the object, and the opposite press moves it at once
       const back = Math.sign(from) * -12;
 
       await page.keyboard.press(back < 0 ? 'ArrowLeft' : 'ArrowRight');
@@ -204,7 +204,7 @@ test.describe('S-3 группа останавливается целиком', 
   for (const how of ['мышь', 'клавиши'] as const) {
     test(how, async ({ page }) => {
       await openSheet(page, group);
-      // by mouse: node A is left of and above the middle, so the pointer target stays clear of the edge scroll bands
+      // By mouse: node A is left of and above the middle, so the pointer target stays clear of the edge scroll bands
       await panTo(page, { x: 7500, y: 120 }, how === 'мышь' ? { x: 200, y: 200 } : MIDDLE);
       await selectAll(page, 'A', 3);
       const y = how === 'мышь' ? 600 : 0;
@@ -216,10 +216,10 @@ test.describe('S-3 группа останавливается целиком', 
         const spot = await centreOfLocator(nodeElement(page, 'A'));
 
         expect(spot.x - point.x, 'контроль: группа пошла').toBeGreaterThan(10);
-        // far beyond the right limit and 600 down: the sheet scrolls rightwards by itself and stands in height
+        // Far beyond the right limit and 600 down: the sheet scrolls rightwards by itself and stands in height
         await page.mouse.move(point.x + 3000, point.y + 600);
         await expectNode(page, 'A', { at: { x: 7992, y }, label: 'на границе, указатель далеко' });
-        // back onto the sheet, still beyond the limit (240 with 192 to spare): the place is compared once the sheet
+        // Back onto the sheet, still beyond the limit (240 with 192 to spare): the place is compared once the sheet
         // stands
         await moveAndSettle(page, { x: point.x + 240, y: point.y + y });
         const held = await centreOfLocator(nodeElement(page, 'A'));
@@ -331,7 +331,7 @@ test.describe('S-5 другие правки место не меняют', () =
     await openSheet(page, old);
     await pickBent(page);
     await byTestId(page, 'inspector-reverse').click();
-    // turning waits for the contracts code to load: until then there is no edit and save() would read the former file
+    // Turning waits for the contracts code to load: until then there is no edit and save() would read the former file
     await expectBends(page, [pointQ, pointP], 'развёрнуто на листе');
     const saved = await save(page);
 
@@ -494,7 +494,7 @@ test('S-14 старую схему возвращают внутрь грани�
   await expectNode(page, 'A', { at: { x: 7992, y: 0 }, label: 'ещё за границей: на границе' });
   await expectNode(page, 'B', { at: { x: 7992, y: 0 }, label: 'ещё за границей: на границе' });
 
-  // dragged until C stands at -600: C is inside the limit and follows the pointer exactly
+  // Dragged until C stands at -600: C is inside the limit and follows the pointer exactly
   await expect(async () => {
     x += (-600 - (await nodeAt(page, 'C')).x) * 0.48;
     await page.mouse.move(x, point.y);

@@ -125,10 +125,10 @@ describe('history: saved state and stamps', () => {
     history.record(change(1), null, 0);
     history.markSaved();
     history.undo();
-    history.record(change(2), null, 0); // replaces the saved branch
+    history.record(change(2), null, 0); // Replaces the saved branch
     expect(history.isDirty).toBe(true);
     history.undo();
-    expect(history.isDirty).toBe(true); // the initial state is not the saved one either
+    expect(history.isDirty).toBe(true); // The initial state is not the saved one either
   });
 
   it('a saved state evicted by the limit stays dirty to the end of the history', () => {
@@ -137,7 +137,7 @@ describe('history: saved state and stamps', () => {
     history.record(change(1), null, 0);
     history.markSaved();
     history.record(change(2), null, 0);
-    history.record(change(3), null, 0); // evicts the entry that led back to the saved state
+    history.record(change(3), null, 0); // Evicts the entry that led back to the saved state
     history.undo();
     expect(history.isDirty).toBe(true);
     expect(history.undo()).toBeNull();
@@ -149,7 +149,7 @@ describe('history: saved state and stamps', () => {
 
     history.record(change(1), field('name'), 0);
     history.markSaved();
-    history.record(change(2), field('name'), 10); // markSaved closed the merge: a second entry
+    history.record(change(2), field('name'), 10); // `markSaved` closed the merge: a second entry
     history.undo();
     expect(history.isDirty).toBe(false);
   });
@@ -158,7 +158,7 @@ describe('history: saved state and stamps', () => {
     const history = setup();
 
     history.record(change(1), field('name'), 0);
-    history.record(change(2), field('name'), 10); // merged into the first entry
+    history.record(change(2), field('name'), 10); // Merged into the first entry
     history.markSaved();
     history.undo();
     expect(history.isDirty).toBe(true);
@@ -170,8 +170,8 @@ describe('history: saved state and stamps', () => {
     const history = setup();
 
     history.record(change(1), drag('g'), 0);
-    history.markSaved(); // a gesture entry stays open across markSaved
-    history.record(change(2), drag('g'), 10 * WINDOW); // merged: the entry now ends past the saved state
+    history.markSaved(); // A gesture entry stays open across markSaved
+    history.record(change(2), drag('g'), 10 * WINDOW); // Merged: the entry now ends past the saved state
     history.undo();
     expect(history.isDirty).toBe(true);
     history.redo();
@@ -199,7 +199,7 @@ describe('history: saved state and stamps', () => {
     history.reset();
     history.record(change(2), null, 0);
     history.undo();
-    expect(history.isDirty).toBe(false); // back at the reset state, which is the saved one
+    expect(history.isDirty).toBe(false); // Back at the reset state, which is the saved one
     history.redo();
     expect(history.isDirty).toBe(true);
   });
@@ -264,7 +264,7 @@ describe('history: merging', () => {
 
     history.record(change(1), field('name'), 0);
     history.undo();
-    history.undo(); // empty
+    history.undo(); // Empty
     history.redo();
     history.record(change(2), field('name'), 1);
     expect(history.undo()).toEqual([patch(-2)]);

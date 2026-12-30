@@ -23,7 +23,7 @@ export function learn(
 }
 
 export function learnRefusal(context: SessionContext, { error }: ProjectFailure): void {
-  // a refusal only adds: the next write that passes judges every schema anew
+  // A refusal only adds: the next write that passes judges every schema anew
   if (error.gone === undefined) {
     return;
   }
@@ -46,7 +46,7 @@ function tellLost(context: SessionContext, { removed, returned }: LostSchemaSets
   const known = new Set(context.queue.project().manifest.schemas.map((entry) => entry.id));
   const told = returned.filter((id) => known.has(id) && !removed.has(id));
 
-  // no change of the state while nothing was lost and nothing is to be told
+  // No change of the state while nothing was lost and nothing is to be told
   setState(context, {
     removed: removed.size + context.state.removed.size > 0 ? removed : context.state.removed,
     returned: told.length + context.state.returned.length > 0 ? told : context.state.returned,

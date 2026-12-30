@@ -1,4 +1,4 @@
-// a server-streaming gRPC contract with no response name and no statuses must still mark the stream, see
+// A server-streaming gRPC contract with no response name and no statuses must still mark the stream, see
 // docs/contracts/ux.md
 import { expect, it } from 'vitest';
 import { describeContract, readContract } from '@/model/contracts/forms';

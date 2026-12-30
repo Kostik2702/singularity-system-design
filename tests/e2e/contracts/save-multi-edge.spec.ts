@@ -19,7 +19,7 @@ test.use({ locale: 'en-US' });
 
 const SAVE = 'ControlOrMeta+s';
 
-// ids of the edges in ascending order, the order of the keys in the contracts file: e1 first, e3 last
+// Ids of the edges in ascending order, the order of the keys in the contracts file: e1 first, e3 last
 const LIST = createHttpEntry('c_list', {
   title: 'List invoices',
   method: 'GET',
@@ -101,7 +101,7 @@ async function allVisibleAfterReload(page: Page): Promise<void> {
     await expect(byTestId(page, 'canvas')).toBeVisible();
   }
 
-  // the edit survived the restart; the edge without contracts got none
+  // The edit survived the restart; the edge without contracts got none
   await selectEdge(page, 'Web App', 'Ledger');
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
 }
@@ -120,7 +120,7 @@ test('S-16.2 Ctrl+S правка контракта первой из трёх �
   await expect
     .poll(async () => (await readContracts(page, contractsPath))?.edges, { timeout: 5_000 })
     .toEqual(expected);
-  // the keys are exactly the three edges with contracts, in ascending order
+  // The keys are exactly the three edges with contracts, in ascending order
   expect(Object.keys((await readContracts(page, contractsPath))!.edges)).toEqual([
     'e1_web_auth',
     'e2_auth_bill',

@@ -77,7 +77,7 @@ const HINDRANCES: Record<string, Hindrance> = {
   'the settings': {
     start: async () => {
       click(screen.getByTestId('btn-settings'));
-      // the window itself: the layer shown while its code comes is a dialog too
+      // The window itself: the layer shown while its code comes is a dialog too
       await screen.findByTestId('settings-done');
     },
     end: async () => click(await screen.findByTestId('settings-done')),
@@ -85,7 +85,7 @@ const HINDRANCES: Record<string, Hindrance> = {
   'the export': {
     start: async () => {
       click(screen.getByTestId('btn-export'));
-      // the window itself: the layer shown while its code comes is a dialog too
+      // The window itself: the layer shown while its code comes is a dialog too
       await screen.findByTestId('export-run');
     },
     end: escape,
@@ -120,7 +120,7 @@ it('the layer shown while the code of a window comes is waited for as well', asy
   expect(screen.queryByTestId('export-run')).toBeNull();
   expect(room.seen.windows).toEqual([]);
   await act(async () => come());
-  // the opening was not cancelled: the window itself came
+  // The opening was not cancelled: the window itself came
   await screen.findByTestId('export-run');
   await settle();
   expect(room.seen.windows).toEqual([]);
@@ -230,7 +230,7 @@ it('typing: a composition and a held key; nothing of the text is lost', async ()
   expect(nameField().value).toBe('にほ');
   await escape(room);
 
-  // a key held on the page: the repeats go on for a second
+  // A key held on the page: the repeats go on for a second
   for (let i = 0; i < 20; i += 1) {
     fireEvent.keyDown(document.body, { key: 'Enter', repeat: true });
     await pause(50);

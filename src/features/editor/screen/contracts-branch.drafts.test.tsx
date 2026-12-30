@@ -79,7 +79,7 @@ describe('the draft hook of the contracts view (FR-98, SSD-587)', () => {
 
   it('unmounted before the feature was taken: nothing to let go, and no hook is set afterwards', async () => {
     const { view, setDraftFlusher } = mountBranch();
-    // a control view mounted right after: its `import()` callback runs after the first view's, so once it
+    // A control view mounted right after: its `import()` callback runs after the first view's, so once it
     // has taken the feature the first one has been through its callback too
     const control = mountBranch();
 

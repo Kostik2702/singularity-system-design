@@ -280,7 +280,7 @@ function isReadOfTheChosen(sim: Sim) {
 function noteNotOpened(sim: Sim, name: string) {
   sim.trace.push(`NOT OPENED ${name}`);
   sim.met.readRefused += 1;
-  // a schema deleted here is passed over without a word
+  // A schema deleted here is passed over without a word
   check(sim, [...sim.model.values()].includes(name), 'told of a schema that is gone');
 
   if (isReadOfTheChosen(sim)) {
@@ -337,7 +337,7 @@ function noteOpened(sim: Sim, now: Now, last: Now) {
 function noteArrival(sim: Sim, id: string, from: string | undefined) {
   check(sim, listedIds(sim).includes(id), `${nameOf(sim, id)} is opened and is not in the list`);
 
-  // the neighbour of a deleted one is nobody's choice, even when it is the chosen one
+  // The neighbour of a deleted one is nobody's choice, even when it is the chosen one
   if (from === undefined || sim.takes.get(sim.waiting[0] ?? '') !== from) {
     noteGone(sim, id);
   }
@@ -556,7 +556,7 @@ function notePressedRemove(sim: Sim, label: string, id: string) {
 }
 
 function confirm(sim: Sim, what: 'rename' | 'remove') {
-  // a row that is gone from the list cannot be pressed
+  // A row that is gone from the list cannot be pressed
   const rows = listedIds(sim);
 
   if (rows.length === 0) {
@@ -660,7 +660,7 @@ function choose(sim: Sim, again?: string) {
   }
 
   keepChoice(sim, id, isBusy);
-  // chosen anew: from now on it is its own way, also when it is the open one
+  // Chosen anew: from now on it is its own way, also when it is the open one
   sim.isCalledOff = false;
 
   if (!isBusy) {
@@ -772,7 +772,7 @@ function edit(sim: Sim): Promise<void> {
   const now = sim.world.now();
   const open = now.session;
 
-  // the sheet takes nothing while something runs or is asked
+  // The sheet takes nothing while something runs or is asked
   if (open === null || now.isBusy || now.leaveQuestion !== null) {
     return Promise.resolve();
   }
@@ -853,7 +853,7 @@ async function lookAround(sim: Sim) {
     await rest(sim);
   }
 
-  // not at every step: the wait lets the steps under way go on to their next call
+  // Not at every step: the wait lets the steps under way go on to their next call
   if (!sim.hasLeft && sim.seed % 2 === 0) {
     await calm(30);
     signRule(sim);
@@ -1017,7 +1017,7 @@ async function takeSteps(sim: Sim) {
 
     const act = nextAct(sim);
 
-    // sometimes asking again is the last word
+    // Sometimes asking again is the last word
     if (isAskedAgain(sim, act)) {
       choose(sim, sim.way!.to);
 
@@ -1041,7 +1041,7 @@ async function takeSteps(sim: Sim) {
     releaseSome(sim);
   }
 
-  // at once: a turn later the last release would still meet the refusals
+  // At once: a turn later the last release would still meet the refusals
   sim.isChaos = false;
 }
 

@@ -114,7 +114,7 @@ async function setup() {
     },
     isAutosaveOn: () => false,
   });
-  // every status the UI would see, with the revision and the disk text at that moment
+  // Every status the UI would see, with the revision and the disk text at that moment
   const seen: { status: string; revision: number; isDirty: boolean }[] = [];
 
   persistence.subscribe(() =>
@@ -234,7 +234,7 @@ describe('T517-P edit during a sliced write', () => {
       }
 
       if (count === 4) {
-        // undo: same text as the snapshot, but another revision
+        // Undo: same text as the snapshot, but another revision
         edit('v0');
       }
     });

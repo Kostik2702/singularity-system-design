@@ -103,7 +103,7 @@ describe('S-8 образец в пустом «Типе содержимого»
     const name = (await row()).getAttribute('aria-label');
 
     expect(file).not.toContain('contentType');
-    expect(markdown).toContain('GET /x'); // control: the contract is in the export
+    expect(markdown).toContain('GET /x'); // Control: the contract is in the export
     expect(markdown).not.toContain(SAMPLE);
 
     await openEditor(user);
@@ -130,7 +130,7 @@ describe('S-8 образец в пустом «Типе содержимого»
     await saveNow(persistence);
     const typed = await inFile(world);
 
-    expect(typed).toMatchObject({ contentType: 'text/plain' }); // control: a typed value does reach the file
+    expect(typed).toMatchObject({ contentType: 'text/plain' }); // Control: a typed value does reach the file
 
     await user.clear(field());
     expectEmptyWithSample();

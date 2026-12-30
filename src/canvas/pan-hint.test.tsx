@@ -7,7 +7,7 @@ import { mountSheet } from './fixtures-dom';
 import { DOTS_MIN_ZOOM, ZOOM_MAX, ZOOM_MIN } from './metrics';
 import { PAN_HINT_MS, PanHint, usePanHint } from './pan-hint';
 
-// jsdom cannot run the pan of d3, so the sheet is mounted over a ReactFlow that keeps its props and
+// `jsdom` cannot run the pan of `d3`, so the sheet is mounted over a `ReactFlow` that keeps its props and
 // draws its children; the test calls the handlers the sheet gave it, as React Flow would.
 const flow = vi.hoisted(() => ({ props: null as unknown, zoom: 1 }));
 
@@ -111,7 +111,7 @@ describe('usePanHint', () => {
     act(() => result.current.onMove(null));
     act(() => result.current.onMove(new Event('touchmove') as unknown as TouchEvent));
     expect(result.current.isVisible).toBe(false);
-    // none of those used it up
+    // None of those used it up
     act(() => result.current.onMove(drag()));
     expect(result.current.isVisible).toBe(true);
   });

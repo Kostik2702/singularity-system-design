@@ -103,7 +103,7 @@ describe('insertedWaypoints', () => {
       { x: 216, y: 72 },
     ];
 
-    // the vertical leg at x 192 from y 32 to y 72
+    // The vertical leg at x 192 from y 32 to y 72
     expect(insertedWaypoints({ source: SOURCE, target: TARGET }, bends, { x: 195, y: 49 })).toEqual(
       [{ x: 192, y: 48 }, bends[0], bends[1]],
     );
@@ -376,7 +376,7 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
   });
 
   it('adds just the one bend where the line keeps its shape through it', () => {
-    // the plain line of a Z keeps the rules: a bend on its middle leg is all it takes
+    // The plain line of a Z keeps the rules: a bend on its middle leg is all it takes
     const source = at(358, 200, 'right');
     const target = at(606, 524, 'left');
     const bends = [{ x: 482, y: 276 }];
@@ -399,7 +399,7 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
     expect(next).not.toBeNull();
     expect(next![0]).toEqual({ x: 500, y: 252 });
     expect(orthogonalPath({ source, target }, next!).points).toEqual(before);
-    // fewer than all the corners of the line (four) with the new bend and the old one
+    // Fewer than all the corners of the line (four) with the new bend and the old one
     expect(next!.length).toBeLessThan(before.length - 2 + 2);
   });
 

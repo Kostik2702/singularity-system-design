@@ -24,7 +24,7 @@ import { createHttpDoc } from './support';
 import { writeSchemaFile } from './folder-world';
 import { listNames } from './list-names';
 
-const STAMP = '20261218T102030Z'; // typed by hand from the time of the test clock
+const STAMP = '20261218T102030Z'; // Typed by hand from the time of the test clock
 
 const NFC = 'café';
 const NFD = 'café';
@@ -124,7 +124,7 @@ function raw(world: World, name: string) {
   return fs.writeFile(path.join(world.schemas, name), '');
 }
 
-// deleteSchema never removes a path that a live schema holds, its file or its contracts file
+// `deleteSchema` never removes a path that a live schema holds, its file or its contracts file
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] (A) deleteSchema`, () => {
     it('RA1 entries a.json + a: C belongs to "a" (no .json); both refused while paired (SSD-509), deleting a.json keeps it', async () => {
@@ -564,7 +564,7 @@ describe('(B) saveContracts schema_mismatch', () => {
   });
 });
 
-// a newer version that appeared is refused; a file of our version is copied and written over
+// A newer version that appeared is refused; a file of our version is copied and written over
 describe('(C/F) saveContracts with a file that appeared', () => {
   const newer = (id: string) => `{"formatVersion":2,"schemaId":${JSON.stringify(id)},"edges":{}}`;
 

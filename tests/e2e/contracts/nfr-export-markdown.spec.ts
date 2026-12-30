@@ -44,7 +44,7 @@ async function exportOnce(
   await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
   await byTestId(page, 'export-scope').getByText(scope, { exact: true }).click();
   await byTestId(page, 'export-format-markdown').click();
-  // the observer would otherwise see an old result
+  // The observer would otherwise see an old result
   await expect(byTestId(page, 'export-result').or(byTestId(page, 'export-error'))).toHaveCount(0);
 
   await page.evaluate(() => {
@@ -121,7 +121,7 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
     },
   });
 
-  // control: without a read of the contracts file the export without contracts would be measured
+  // Control: without a read of the contracts file the export without contracts would be measured
   const log = await takeLog(page);
 
   expect(log.some((entry) => entry.op === 'readText' && entry.path === placed.contractsPath)).toBe(
@@ -226,7 +226,7 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
     await exportOnce(old.page, old.cdp, 'Current diagram');
     await exportOnce(now.page, now.cdp, 'Current diagram');
 
-    // a median of 5 switched between levels of time, so no fewer than 9 samples a build
+    // A median of 5 switched between levels of time, so no fewer than 9 samples a build
     for (let index = 0; index < pairs; index++) {
       beforeSeries.push(await exportOnce(old.page, old.cdp, 'Current diagram'));
       afterSeries.push(await exportOnce(now.page, now.cdp, 'Current diagram'));

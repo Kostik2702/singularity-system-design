@@ -56,7 +56,7 @@ export function createPersistence(options: PersistenceOptions): Persistence {
 function createPersistenceContext(options: PersistenceOptions): PersistenceContext {
   const { isAutosaveOn, store, saveSchema, saveContracts } = options;
   const writer = createWriter({ store, saveSchema, saveContracts });
-  // the arrows read `context` when they are called, and the scheduler calls none of them while it
+  // The arrows read `context` when they are called, and the scheduler calls none of them while it
   // is made
   const context: PersistenceContext = {
     store,
@@ -111,17 +111,17 @@ function handleStoreChange(
     return;
   }
 
-  // the only change of the epoch is a replaced schema
+  // The only change of the epoch is a replaced schema
   if (state.schemaEpoch !== previous.schemaEpoch) {
     context.writer.forgetStale(DOC_PART.schema);
   }
 
-  // a contracts document that is not loaded has no disk state to compare with
+  // A contracts document that is not loaded has no disk state to compare with
   if (state.contracts.kind !== CONTRACTS_PHASE.ready) {
     context.writer.forgetStale(DOC_PART.contracts);
   }
 
-  // a new reference with the same revision (a reconciliation, a sweep) restarts the quiet period
+  // A new reference with the same revision (a reconciliation, a sweep) restarts the quiet period
   // too, but writes nothing: the timer writes only what `writer.hasUnsavedChanges` reports
   if (isDocumentChanged(state, previous)) {
     context.scheduler.schemaChanged();
@@ -213,7 +213,7 @@ async function bringContracts(context: PersistenceContext): Promise<boolean> {
   }
 
   context.scheduler.writeContracts();
-  // with the cycle the autosave may have asked for meanwhile
+  // With the cycle the autosave may have asked for meanwhile
   await waitUntilIdle(context);
 
   // What is left is no edit of the sheet: the save repeats it and puts the schema back. Asked
@@ -242,7 +242,7 @@ function addSaveEndListener(context: PersistenceContext, listener: () => void): 
   };
 }
 
-// no write starts from the timer or the store any more; the listeners stay
+// No write starts from the timer or the store any more; the listeners stay
 function detachSaving(context: PersistenceContext): void {
   const { unsubscribe } = context;
 
@@ -263,7 +263,7 @@ function closePersistence(context: PersistenceContext): Promise<CloseResult> {
 }
 
 async function closeSession(context: PersistenceContext): Promise<CloseResult> {
-  // a disposed scheduler: the session is closed, there is nothing to write any more
+  // A disposed scheduler: the session is closed, there is nothing to write any more
   const canWrite = !context.scheduler.isDisposed && context.holds === 0;
 
   detachSaving(context);

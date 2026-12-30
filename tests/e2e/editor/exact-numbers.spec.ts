@@ -124,7 +124,7 @@ async function expectPageClean(page: Page): Promise<void> {
     return [document.title, document.documentElement.outerHTML, ...values].join('\n');
   });
 
-  expect(html).toContain('Склад'); // the control: this text does see the page
+  expect(html).toContain('Склад'); // The control: this text does see the page
 
   for (const wrong of MARK_LOOKS) {
     expect(html).not.toContain(wrong);
@@ -174,7 +174,7 @@ test.afterEach(() => {
 async function openPropsSheet(page: Page): Promise<void> {
   const text = sheetText(PROPS);
 
-  // the file of the person has `1.0`: the number is the same, the application writes it as `1`
+  // The file of the person has `1.0`: the number is the same, the application writes it as `1`
   await seedProjects(page, project(text.replace('"count": 1,', '"count": 1.0,')));
   await openSeeded(page, 'Магазин', 'Склад');
   await selectNode(page, nodeByName(page, 'Заказы'));
@@ -210,7 +210,7 @@ test('S-7: «Другие свойства», the file and the spec have the cha
   await expect(byTestId(page, 'inspector-field-tech')).toHaveValue('');
   await expectPageClean(page);
 
-  // the panel of the edge
+  // The panel of the edge
   await byTestId(page, 'inspector-edge-row').click();
   await expect(byTestId(page, 'inspector-other')).toContainText('limit');
   expect(await otherProps(page)).toEqual([['limit', '-1e400']]);

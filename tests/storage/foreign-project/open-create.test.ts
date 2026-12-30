@@ -221,7 +221,7 @@ describe.each(KINDS)(
         expect(copies).toHaveLength(copy === null ? 0 : 1);
       }
 
-      // the reading is the last thing the window asks of the folder
+      // The reading is the last thing the window asks of the folder
       expect(last).toBe(`readText ${MANIFEST}`);
       await scene.intact();
     });
@@ -243,7 +243,7 @@ describe('S-12 what the folder of the window lacked before the swap is not said 
 
     await arrange(scene);
     scene.one.storage.before({ op: 'readText', ends: MANIFEST, nth: 2 }, scene.swap);
-    // what was written lies in the folder of the window: that is a fact, and all that is said beside the reason
+    // What was written lies in the folder of the window: that is a fact, and all that is said beside the reason
     expect(await ACTS['saves X']!(scene.one)).toStrictEqual({
       ok: false,
       error: { code: 'project_mismatch', path: scene.world.path(MANIFEST), isSchemaWritten: true },
@@ -286,7 +286,7 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
     await openProject(storage, scene.dir);
     expect(isReached).toBe(true);
 
-    // the contracts of a schema that is in no project stay in either folder, and nobody asks for them
+    // The contracts of a schema that is in no project stay in either folder, and nobody asks for them
     if (what === 'swapped') {
       await scene.intact();
     } else {

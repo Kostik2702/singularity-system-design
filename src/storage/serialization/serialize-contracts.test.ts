@@ -258,7 +258,7 @@ describe('serializeContracts', () => {
     const backward = docOf({ '9': [], '10': [], e_b: [{ id: 'c_2' }], e_a: [{ id: 'c_1' }] });
 
     expect(serializeContracts(forward)).toBe(serializeContracts(backward));
-    // code units, not numbers: "10" before "9"
+    // Code units, not numbers: "10" before "9"
     const keys = [...serializeContracts(forward).matchAll(/^ {4}"([^"]+)":/gm)].map(
       (match) => match[1],
     );
@@ -402,10 +402,10 @@ describe('serializeContracts', () => {
     const text = serializeContracts(doc);
     const back = JSON.parse(text) as ContractsFile;
 
-    // equal as data: nothing dropped, arrays stay arrays
+    // Equal as data: nothing dropped, arrays stay arrays
     expect(back).toEqual(JSON.parse(JSON.stringify(doc)));
     expect(back.edges.e_1![1]).toEqual([1, 2]);
-    // unknown form: keys by code units
+    // Unknown form: keys by code units
     expect(text.indexOf('"aa"')).toBeLessThan(text.indexOf('"form"'));
     expect(text.indexOf('"form"')).toBeLessThan(text.indexOf('"id"'));
     expect(text.indexOf('"id"')).toBeLessThan(text.indexOf('"zz"'));

@@ -38,7 +38,7 @@ async function snapshot(
 describe('SSD-361: listProjects order (UX-08)', () => {
   it('A-2: a project saved later rises above one created later, even when its folder name sorts last', async () => {
     const storage = new MemoryStorage();
-    // folder order alone would give [b-created, z-saved]; the date order must give the opposite
+    // Folder order alone would give [b-created, z-saved]; the date order must give the opposite
     const otherProject = unwrap(
       await createProject(
         storage,
@@ -161,7 +161,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     await storage.writeText('/projects/broken/project.json', '{ nope');
     const before = await snapshot(storage, ROOT);
 
-    // control: the snapshot sees a manifest's updatedAt, so a rewrite of it would show
+    // Control: the snapshot sees a manifest's updatedAt, so a rewrite of it would show
     expect(before.some((line) => /"updatedAt":\s*"2026-01-02T00:00:00\.000Z"/.test(line))).toBe(
       true,
     );

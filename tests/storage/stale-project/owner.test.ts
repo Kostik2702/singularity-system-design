@@ -23,7 +23,7 @@ import {
 } from './support';
 import type { Seed, Window, World } from './support';
 
-// the fake plugin puts the Tauri commands on window, which the node environment does not have
+// The fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
 
@@ -156,7 +156,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     );
 
     expect(refusal.error).toMatchObject({ path: world.path(SCHEMA_A.file), schemaId: there.id });
-    // the file is back: the same edit is saved
+    // The file is back: the same edit is saved
     await world.put(SCHEMA_A.file, own);
     ok(await one.save(SCHEMA_A.id, 'edit'));
     expect(await world.markIn(SCHEMA_A.id)).toBe('edit');
@@ -164,7 +164,7 @@ describe.each(KINDS)('[%s]', (kind) => {
 
   it.each<[string, (world: World, one: Window, seedY: Seed) => Promise<unknown>]>([
     [
-      // with a file of X or of Y the entries are put right, see below
+      // With a file of X or of Y the entries are put right, see below
       'has entries of X and Y with one file, and that file is of neither',
       async (world) => {
         await world.put(SCHEMA_X.file, third);
@@ -245,7 +245,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     expect(count(read, SCHEMA_X.file)).toBe(reads);
     expect(count(write, SCHEMA_X.file)).toBe(writes);
     expect(count(['list'], '')).toBe(0);
-    // and nothing else but the contracts themselves
+    // And nothing else but the contracts themselves
     expect(one.storage.log).toHaveLength(3 + reads + Math.max(writes, 1));
   });
 
@@ -305,7 +305,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     );
 
     expect(refusal.error).toMatchObject({ path: world.path(SCHEMA_X.file), schemaId: SCHEMA_Z.id });
-    // the same without project.json
+    // The same without project.json
     await world.remove('project.json');
     await refused(world, { code: 'schema_mismatch' }, () => one.rename(SCHEMA_X.id, 'New'));
   });
@@ -363,7 +363,7 @@ describe.each(KINDS)('[%s]', (kind) => {
 
       if (isRenamed) {
         ok(await one.rename(SCHEMA_D.id, 'New'));
-        // the copy of the window has the path of the disk by now: a check "only when the paths differ" would pass
+        // The copy of the window has the path of the disk by now: a check "only when the paths differ" would pass
         expect(one.fileOf(SCHEMA_A.id)).toBe(SCHEMA_B.file);
       }
 
@@ -373,7 +373,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         path: world.path(SCHEMA_B.file),
         schemaId: SCHEMA_B.id,
       });
-      // the base of the earlier read changes nothing
+      // The base of the earlier read changes nothing
       await refused(world, { code: 'schema_mismatch', more: NOTHING }, () =>
         one.contracts(SCHEMA_A.id, '/edit', base),
       );
@@ -424,7 +424,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         isContractsStaying: false,
       },
     ],
-    // the rest of the pairs and of the owners
+    // The rest of the pairs and of the owners
     [
       'schema X, the contracts of Y',
       {
@@ -599,13 +599,13 @@ describe.each(KINDS)('[%s]', (kind) => {
     );
   });
 
-  // as long as the user sees it as X: the entry is there, or there is no project.json to say otherwise
+  // As long as the user sees it as X: the entry is there, or there is no project.json to say otherwise
   it.each<[string, (world: World) => Promise<unknown>]>([
     ['the entry is there', async () => {}],
     ['no project.json', (world) => world.remove('project.json')],
   ])('SSD-777 is as it was but for the contracts of others (SSD-804), %s', async (_, arrange) => {
     const rows: [string, string, boolean, boolean][] = [
-      // the contracts of a schema that is not in the project stay
+      // The contracts of a schema that is not in the project stay
       [third, toJsonText(contractsOf('sch_third')), false, true],
       ['{oops', '{oops', false, false],
       [toJsonText(schemaOf(SCHEMA_X.id, 'x')), toJsonText(contractsOf(SCHEMA_X.id)), false, false],
@@ -709,7 +709,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       );
 
       expect(refusal.error.path).toBe(world.path(MOVED_CONTRACTS));
-      // the window learns the path, the user is told about the file of now: it goes through, with a copy
+      // The window learns the path, the user is told about the file of now: it goes through, with a copy
       ok(await one.rename(SCHEMA_Z.id, 'New'));
       const done = ok(await one.startOver(SCHEMA_X.id, MOVED_CONTRACTS));
 

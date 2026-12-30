@@ -70,7 +70,7 @@ export function sheetBounds(schema: SchemaFile): SheetBounds {
     };
     const line = orthogonalPath(ends, bends).points;
 
-    // the two ends are on the nodes
+    // The two ends are on the nodes
     for (const { x, y } of [...bends, ...line.slice(1, -1)]) {
       reachX = Math.max(reachX, Math.abs(x - centreX));
       reachY = Math.max(reachY, Math.abs(y - centreY));

@@ -23,7 +23,7 @@ function row(page: Page, id: string) {
   return page.locator(`[data-row-key="e_web_auth/${id}"]`);
 }
 
-// the visible frame row: the area of the text for a screen reader takes no place on the screen
+// The visible frame row: the area of the text for a screen reader takes no place on the screen
 function status(page: Page) {
   return page.locator('footer:visible').getByTestId('frame-status');
 }
@@ -107,7 +107,7 @@ test('S-7 «Добавить сообщение» и ответ в окне: ф�
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(getField(page, 'Message name')).toBeFocused();
-  // the window returns the focus itself and late: after two frames it is still in the field
+  // The window returns the focus itself and late: after two frames it is still in the field
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
@@ -121,7 +121,7 @@ test('S-9 удалено среднее поле тела: фокус в име�
   await openEdit(page, 'A');
   await buttonNamed(page, 'Delete field y').focus();
 
-  // a held Enter: the repeats do not delete the next field
+  // A held Enter: the repeats do not delete the next field
   for (let i = 0; i < 5; i++) {
     await page.keyboard.down('Enter');
   }
@@ -341,7 +341,7 @@ test('S-15 «Отменить» в объявлении с клавиатуры:
   await status(page).getByRole('button', { name: 'Undo' }).focus();
   await page.keyboard.press('Enter');
   await expect(row(page, 'B')).toBeFocused();
-  // a repeated request of focus does not hold it: the person leaves on their own
+  // A repeated request of focus does not hold it: the person leaves on their own
   await page.keyboard.press('Tab');
   await expect(row(page, 'B')).not.toBeFocused();
 });
@@ -355,7 +355,7 @@ for (const theme of ['light', 'dark'] as const) {
       responses: [{ id: 'r', status: 200, description: 'ok' }],
     });
     await setTheme(page, theme);
-    // a closed window returns the focus to its button late: without the wait Delete would hit it, not the row
+    // A closed window returns the focus to its button late: without the wait Delete would hit it, not the row
     await expect(buttonNamed(page, 'Settings')).toBeFocused();
     const scan = async () => {
       const result = await new AxeBuilder({ page }).analyze();

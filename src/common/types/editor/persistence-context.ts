@@ -9,7 +9,7 @@ export interface SaveStatusContext {
   status: PersistenceStatus;
   listeners: Set<() => void>;
   endListeners: Set<() => void>;
-  // the running calls of `save` / `flush` / `close`: each may start one more cycle after a write ends
+  // The running calls of `save` / `flush` / `close`: each may start one more cycle after a write ends
   settling: Set<Promise<void>>;
   isWatchingEnd: boolean;
 }

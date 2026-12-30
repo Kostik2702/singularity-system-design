@@ -21,7 +21,7 @@ export function useExportActions(source: ExportWindow): ExportActions {
   const chooseButton = useRef<HTMLButtonElement>(null);
   const shouldFocusChoose = useRef(false);
 
-  // the button can take the focus only once it is enabled again
+  // The button can take the focus only once it is enabled again
   useEffect(() => {
     if (isBusy || !shouldFocusChoose.current) {
       return;

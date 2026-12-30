@@ -189,14 +189,14 @@ for (const testWindow of WINDOWS) {
       await testWindow.close(page);
       await expect(nameField(page)).not.toHaveAttribute('readonly');
       await expect(descriptionField(page)).not.toHaveAttribute('readonly');
-      // an edit in the field reaches the model
+      // An edit in the field reaches the model
       await nameField(page).fill('After');
       await expect(nodeByName(page, 'After')).toHaveCount(1);
-      // native undo in the field itself brings the old name back
+      // Native undo in the field itself brings the old name back
       await page.keyboard.press(UNDO);
       await expect(nameField(page)).toHaveValue(NAME);
       await expect(nodeByName(page, NAME)).toHaveCount(1);
-      // an edit of the description, then undo on the sheet
+      // An edit of the description, then undo on the sheet
       await descriptionField(page).fill('Edited');
       await blank(page);
       await page.keyboard.press(UNDO);
@@ -215,7 +215,7 @@ test('Окно без увода фокуса: поле теряет фокус,
   await nameField(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type('  ');
-  // before the window the field shows the draft, the model trims the spaces
+  // Before the window the field shows the draft, the model trims the spaces
   await expect(nameField(page)).toHaveValue(`${NAME}  `);
   const testWindow = WINDOWS[1]!;
 
@@ -226,7 +226,7 @@ test('Окно без увода фокуса: поле теряет фокус,
   });
   await expect(nameField(page)).not.toBeFocused();
   await expect(nameField(page)).toHaveAttribute('readonly');
-  // as on an ordinary leave of the field: the model value without trailing spaces
+  // As on an ordinary leave of the field: the model value without trailing spaces
   await expect(nameField(page)).toHaveValue(NAME);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await testWindow.close(page);
@@ -252,7 +252,7 @@ test('Три отмены под окном настроек, сохранени
   await saveButton(page).click();
   await expectState(page, 'saved');
   await reloadAndReopen(page);
-  // the name on disk: one node on the sheet, called NAME
+  // The name on disk: one node on the sheet, called NAME
   await expect(byTestId(page, 'canvas-node')).toHaveCount(1);
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await nodeByName(page, NAME).click();

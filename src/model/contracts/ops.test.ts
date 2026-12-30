@@ -1220,7 +1220,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       }
 
       expect(partAt(next, 'elsewhere', { key: 'payload', i: 1 })['name']).toBe('total');
-      // every copy keeps its own ids
+      // Every copy keeps its own ids
       expect(partAt(next, 'in', { key: 'payload', i: 1 })['id']).toBe('b2');
       expect(partAt(next, 'out', { key: 'payload', i: 1 })['id']).toBe('a2');
       expect(getGroup(next).map((group) => [group.copies.length, group.hasConflict])).toEqual([
@@ -1586,7 +1586,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
       const removed = removeFirstPart(doc);
 
       expect(list(removed, 'in')[0]!['payload']).toHaveLength(1);
-      // and the message is still in the slice of its edge: a group of one copy
+      // And the message is still in the slice of its edge: a group of one copy
       expect(queueMessages(graph, removed, 'orders').flatMap((group) => group.copies)).toHaveLength(
         3,
       );
@@ -1733,7 +1733,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
       'c',
       'sales',
     ]);
-    // an edit of the content stays inside the group too
+    // An edit of the content stays inside the group too
     const edited = run(doc, (draft) =>
       setNameless({ path: ['description'], value: 'new', edgeId: 'out', contractId: 'a' }, draft),
     );
@@ -2345,7 +2345,7 @@ describe('reverseEdgeContracts', () => {
     const emptied = docOf({ web: [] });
 
     expect(produceWithPatches(emptied, (draft) => reverse(draft))[1]).toEqual([]);
-    // an id that is a key of Object.prototype is not an entry of the document
+    // An id that is a key of Object.prototype is not an entry of the document
     const schemaGraph: SchemaGraph = {
       ...graph,
       edges: [

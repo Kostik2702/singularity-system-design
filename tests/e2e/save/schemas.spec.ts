@@ -145,7 +145,7 @@ test('S20, П4: настоящая смена схемы — без правок
   await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   await addSelectedNode(page, 'Beta 2', { x: 520, y: 320 });
   await expectState(page, 'dirty');
-  await byTestId(page, 'btn-undo').click(); // undo touches the edits of B, not of A
+  await byTestId(page, 'btn-undo').click(); // Undo touches the edits of B, not of A
   await byTestId(page, 'btn-undo').click();
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
   await expect(nodeByName(page, 'Beta 2')).toHaveCount(0);
@@ -165,7 +165,7 @@ test('S26, П3/П4, UX-11 кр. 5: переход на другую схему, 
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
   await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
 
-  await leaveAndSave(page, FIRST_SCHEMA); // the retry goes through
+  await leaveAndSave(page, FIRST_SCHEMA); // The retry goes through
   await goTo(page, SECOND);
   await expect(nodeByName(page, 'Beta')).toHaveCount(1);
 });

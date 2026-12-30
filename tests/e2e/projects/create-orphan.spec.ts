@@ -61,14 +61,14 @@ test('O1: сбой записи → нет папки-сироты → повт�
   await page.keyboard.press('Enter');
   await expect(dialog.getByRole('alert')).toBeVisible();
 
-  // the projects folder itself may stay
+  // The projects folder itself may stay
   expect(underProjects(await storedPaths(page))).toEqual([]);
 
   await page.keyboard.press('Enter');
   await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
   const after = underProjects(await storedPaths(page));
 
-  // control: the same query finds the created project
+  // Control: the same query finds the created project
   expect(after).toContain('/projects/chat-app/project.json');
   expect(after.filter((path) => path.startsWith('/projects/chat-app-2'))).toEqual([]);
 

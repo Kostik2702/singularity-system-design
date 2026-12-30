@@ -61,7 +61,7 @@ describe('S-3 the release is lost after a move', () => {
     event();
     await ended(stage, done);
 
-    // the gesture leaves nothing behind: a renaming by Enter does not wait at all
+    // The gesture leaves nothing behind: a renaming by Enter does not wait at all
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     const renaming = stage.session.rename(SCHEMA_X.id, 'renamed');
 
@@ -118,7 +118,7 @@ describe('several pointers: the release is told by the pointer of the latest pre
     document.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, buttons }));
 
   it('a pen that hovers beside a drag of the mouse does not end the wait', async () => {
-    const { stage, done } = await pressed(create); // the mouse is the pointer 1
+    const { stage, done } = await pressed(create); // The mouse is the pointer 1
 
     pointer('pointermove', 2, 0);
     await waits(stage);
@@ -190,7 +190,7 @@ it('the window is closed while a long drag is waited for: the question of the wi
   shift(stage);
   mouse.release();
   await advanceTime(50);
-  // the shift is not saved: now it is the usual question of the window
+  // The shift is not saved: now it is the usual question of the window
   expect(guard.getState()).toMatchObject({ open: true, error: null });
   guard.answer('cancel');
   await closing.done;

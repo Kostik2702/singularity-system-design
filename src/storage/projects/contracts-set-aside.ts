@@ -34,7 +34,7 @@ export function setAsideContracts(
   schemaId: string,
   options?: SetAsideOptions,
 ): Promise<SetAsideResult> {
-  // the repeat follows a file moved under the call: only the first run answers for what the user
+  // The repeat follows a file moved under the call: only the first run answers for what the user
   // was told
   const start: ContractsStartOver = {
     adapter,
@@ -119,12 +119,12 @@ function refusalOfStartOver(
     return notWritten(newer);
   }
 
-  // the path of the disk is not the one the user sees as this schema's: another's contracts stay
+  // The path of the disk is not the one the user sees as this schema's: another's contracts stay
   if (isInDoubt && parsed.ok && isOtherSchema(place, parsed.data.schemaId, schemaId)) {
     return notWritten({ code: PROJECT_ERROR.schemaMismatch, path, schemaId: parsed.data.schemaId });
   }
 
-  // remembered for the writes that follow; this start says nothing of it, it erases every contract
+  // Remembered for the writes that follow; this start says nothing of it, it erases every contract
   if (parsed.ok && parsed.data.schemaId === schemaId && options?.known) {
     options.onFile?.(onDisk.text, hasOrphans(parsed.data, options.known));
   }

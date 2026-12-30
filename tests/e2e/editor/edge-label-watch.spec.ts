@@ -134,7 +134,7 @@ test.describe('SSD-427 размер подписи и заготовки изл�
         await selectEdge(page);
       }
 
-      // wait some frames for the size observer to fire, then measure the ghosts
+      // Wait some frames for the size observer to fire, then measure the ghosts
       await page.evaluate(
         () =>
           new Promise<void>((done) =>
@@ -152,7 +152,7 @@ test.describe('SSD-427 размер подписи и заготовки изл�
     await selectEdge(page);
     await byTestId(page, 'inspector-name').fill(LONG);
     await blank(page);
-    // the name is set again while the link is not selected: the label effect runs anew with no observer
+    // The name is set again while the link is not selected: the label effect runs anew with no observer
     await page.keyboard.press('ControlOrMeta+z');
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(labelOf(page)).toHaveText(LONG);

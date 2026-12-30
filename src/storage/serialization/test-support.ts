@@ -127,7 +127,7 @@ function randomContract(random: () => number, id: string): unknown {
   const roll = random();
 
   if (roll < 0.04) {
-    // not a contract at all: kept as it came
+    // Not a contract at all: kept as it came
     return jsonValue(random, 2);
   }
 

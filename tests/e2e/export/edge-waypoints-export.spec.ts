@@ -17,10 +17,10 @@ interface Case {
   name: string;
   nodes: Point[]; // A, B: top left corners of the nodes
   waypoints: Point[];
-  // the expectation, counted by hand (sheet px, zoom 1)
+  // The expectation, counted by hand (sheet px, zoom 1)
   width: number;
   height: number;
-  // the far segment between two bends: axis, coordinate on the picture sheet, start and end
+  // The far segment between two bends: axis, coordinate on the picture sheet, start and end
   segment: { axis: 'row' | 'col'; at: number; from: number; to: number } | null;
 }
 
@@ -38,7 +38,7 @@ const CASES: Case[] = [
       { x: 240, y: -600 },
       { x: 424, y: -600 },
     ],
-    // reach along y: |-600 - 32| = 632, H = 1264*1.25+96 = 1676; row 838 - 632 = 206; x: 463-92=371 .. 463+92=555
+    // Reach along y: |-600 - 32| = 632, H = 1264*1.25+96 = 1676; row 838 - 632 = 206; x: 463-92=371 .. 463+92=555
     width: 926,
     height: 1676,
     segment: { axis: 'row', at: 206, from: 371, to: 555 },
@@ -102,7 +102,7 @@ const CASES: Case[] = [
       { x: 240, y: 0 },
       { x: 424, y: 64 },
     ],
-    // the frame as without bends: W = 926, H = max(64*1.25+96 = 176, 192) = 192
+    // The frame as without bends: W = 926, H = max(64*1.25+96 = 176, 192) = 192
     width: 926,
     height: 192,
     segment: null,
@@ -160,8 +160,8 @@ interface Run {
 interface Scan {
   width: number;
   height: number;
-  best: Run; // the row or column of the window ±6 px with the largest share of not-background along the segment
-  control: Run; // the same 300 px farther from the nodes: there must be no ink there, no stray line
+  best: Run; // The row or column of the window ±6 px with the largest share of not-background along the segment
+  control: Run; // The same 300 px farther from the nodes: there must be no ink there, no stray line
 }
 
 /**
@@ -233,7 +233,7 @@ async function scanSegment(
         return distance > 40;
       };
 
-      const ratio = scale; // picture px per sheet px
+      const ratio = scale; // Picture px per sheet px
       // Per row or column of the window: first and last ink pixel and the share of ink between them over [from-20,
       // to+20]
       // (the link label sits in the middle of the line and breaks a solid run).
@@ -302,14 +302,14 @@ async function paneOf(
       throw new Error('в SVG нет export-sheet');
     }
 
-    // the first child div (html-to-image puts the <style> of pseudo elements before it)
+    // The first child div (html-to-image puts the <style> of pseudo elements before it)
     const pane = [...sheet.children].find((element) => element.localName === 'div');
 
     if (!pane) {
       throw new Error('в SVG нет области над штампом');
     }
 
-    // html-to-image writes computed styles into the style attribute; width and height are read from there
+    // `html-to-image` writes computed styles into the `style` attribute; `width` and `height` are read from there
     const style = pane.getAttribute('style') ?? '';
     const readProperty = (name: string) =>
       parseFloat(new RegExp(`(?:^|;)\\s*${name}:\\s*([\\d.]+)px`).exec(style)?.[1] ?? 'NaN');
@@ -351,7 +351,7 @@ function expectSegmentDrawn(
   segment: { at: number; from: number; to: number },
   label: string,
 ): void {
-  // the segment between the bends is whole: its ends (the corners) stand within ±8 px and ink covers at least 60% of
+  // The segment between the bends is whole: its ends (the corners) stand within ±8 px and ink covers at least 60% of
   // it (the "HTTP" label, ~48 px of 144-184, sits in the middle and is not counted as ink)
   expect(scan.best.start, `${label}: начало отрезка`).toBeGreaterThanOrEqual(segment.from - 8);
   expect(scan.best.start, `${label}: начало отрезка`).toBeLessThanOrEqual(segment.from + 8);
@@ -373,12 +373,12 @@ test.describe('Экспорт: связь с изломами за предел�
       await openSeeded(page, 'Bends', testCase.name);
       const { png, svgText } = await exportPictures(page, testCase.id);
 
-      // the frame: the oracle is the numbers above
+      // The frame: the oracle is the numbers above
       const pane = await paneOf(page, svgText);
 
       expectPane(pane, testCase);
 
-      // where to look for emptiness in the control: 300 px farther from the nodes than the segment (or where W1 would
+      // Where to look for emptiness in the control: 300 px farther from the nodes than the segment (or where W1 would
       // be)
       const segment = testCase.segment ?? { axis: 'row' as const, at: 40, from: 371, to: 555 };
       const span = segment.axis === 'row' ? testCase.height : testCase.width;
@@ -407,14 +407,14 @@ test.describe('Экспорт: связь с изломами за предел�
           expectSegmentDrawn(scan, segment, `${kind} ${testCase.id}`);
         }
       } else {
-        // detector control: in W5 and W6 there is no long run on row 40 (only grid dots)
+        // Detector control: in W5 and W6 there is no long run on row 40 (only grid dots)
         expect(
           pngScan.best.cover,
           `${testCase.id}: на строке 40 линии нет (точки сетки дают ~0.1)`,
         ).toBeLessThan(0.3);
       }
 
-      // there is no stray line beyond the segment, farther from the nodes
+      // There is no stray line beyond the segment, farther from the nodes
       expect(
         pngScan.control.cover,
         `${testCase.id}: контрольная полоса пуста (точки сетки дают ~0.1)`,

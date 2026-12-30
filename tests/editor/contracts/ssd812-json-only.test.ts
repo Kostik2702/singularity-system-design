@@ -824,7 +824,7 @@ describe('a proxy that throws, as a whole part, contract or value', () => {
       expect(() => refused(store, argument, code)).not.toThrow();
     });
 
-    // the type of the value may pass or not, by the trap: either way the answer is a code, not an exception
+    // The type of the value may pass or not, by the trap: either way the answer is a code, not an exception
     it.each<[string, () => object, string]>([
       ['an object key', createSecondField, 'responsibility'],
       ['a list key', () => [field('f2')], 'body'],

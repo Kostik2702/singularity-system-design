@@ -22,7 +22,7 @@ export function ReverseEdge({ edge, hintId, onReverseEdge, isReversePending }: R
   return (
     <>
       {/*
-        aria-disabled and not disabled: a button that cannot act still takes the focus and is read
+        `aria-disabled` and not `disabled`: a button that cannot act still takes the focus and is read
         out
       */}
       <Button

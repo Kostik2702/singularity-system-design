@@ -12,7 +12,7 @@ ruleTester.run('no-nested-ternary', rule as Rule.RuleModule, {
     'const x = isA ? () => (isB ? 1 : 2) : other;',
     'const x = isA ? list.map((x) => (x ? 1 : 2)) : [];',
     'const x = <Row name={isA ? one : two} title={isB ? one : two} />;',
-    // a direct branch is what the ready rule reports
+    // A direct branch is what the ready rule reports
     'const x = isA ? (isB ? 1 : 2) : 3;',
     'const x = isA ? 1 : isB ? 2 : 3;',
   ],

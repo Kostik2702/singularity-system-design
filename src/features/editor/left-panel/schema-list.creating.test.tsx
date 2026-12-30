@@ -77,7 +77,7 @@ describe('the list while a new schema is being written', () => {
   it('keeps the same field, with its letters and caret, when the write is refused', async () => {
     const world = await sendNewSchema();
 
-    // a second "+" asks for the next field while the first one is being written
+    // A second "+" asks for the next field while the first one is being written
     await world.user.click(screen.getByTestId('create-schema'));
     await world.refuse();
 
@@ -91,7 +91,7 @@ describe('the list while a new schema is being written', () => {
     const world = await sendNewSchema();
 
     await renameFirstRow(world.user);
-    // a refused renaming stays open after the focus leaves it: only "+" itself can close it
+    // A refused renaming stays open after the focus leaves it: only "+" itself can close it
     await world.user.keyboard('Gamma{Enter}');
     expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Gamma');
 

@@ -130,7 +130,7 @@ function scrollAway(page: Page): Promise<number> {
       area = area.parentElement!;
     }
 
-    // not to the end: the height of the translation differs
+    // Not to the end: the height of the translation differs
     area.scrollTop = Math.min(300, (area.scrollHeight - area.clientHeight) / 2);
 
     return Math.round(area.scrollTop);
@@ -161,7 +161,7 @@ test.describe('экран на английском', () => {
     await expect(backButton(page)).toContainText(contractsText('en', 'backToSchema'));
     expect([base.reads(), uk.reads()]).toEqual([1, 0]);
     base.release();
-    await expect.poll(uk.reads).toBe(1); // the main file came: the next one is asked for
+    await expect.poll(uk.reads).toBe(1); // The main file came: the next one is asked for
     await settle(page);
     await expectLanguage(page, 'en');
     await expect(settingsButton(page, 'en')).toHaveCount(1);
@@ -197,7 +197,7 @@ test.describe('экран на английском', () => {
     expect(asked).toEqual([]);
     await enterContracts(page);
     await expect(backButton(page)).toContainText(contractsText('ru', 'backToSchema'));
-    expect(asked.sort()).toEqual(['en', 'ru']); // and the control: the same search finds the requests
+    expect(asked.sort()).toEqual(['en', 'ru']); // And the control: the same search finds the requests
   });
 
   test('S-7 файл контрактов молчит, а настройка уже записана', async ({ page }) => {
@@ -278,7 +278,7 @@ test.describe('экран на английском', () => {
       const { frames, focused } = await watched(page);
 
       expectOnlyCleared(frames);
-      expect(focused.length).toBeGreaterThan(0); // control: focus moves are recorded
+      expect(focused.length).toBeGreaterThan(0); // Control: focus moves are recorded
       expect(focused.filter((place) => place.startsWith('view'))).toEqual([]);
       await expect(languageBox(page)).toBeFocused();
       expect((await placeOf(contractsView(page))).area.top).toBe(before);

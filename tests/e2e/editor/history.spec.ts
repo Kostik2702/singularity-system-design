@@ -253,7 +253,7 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(undoButton(page)).toBeDisabled();
     await expect(redoButton(page)).toBeDisabled();
 
-    // the sheet is taken first: where the first node of an empty sheet lands is not what this chain checks
+    // The sheet is taken first: where the first node of an empty sheet lands is not what this chain checks
     const ids = { client: '', service: '', database: '', queue: '', note: '' };
     const actions = [
       ...createActions(page, ids),
@@ -271,7 +271,7 @@ test.describe('Редактор: история и счётчики', () => {
       edges: 1,
     });
 
-    // backwards: after the k-th undo the sheet equals the state before action 20-k+1
+    // Backwards: after the k-th undo the sheet equals the state before action 20-k+1
     await blank(page);
     await expectUndoThrough(page, states, { from: 19, to: 0 });
     await expect(undoButton(page)).toBeDisabled();
@@ -283,7 +283,7 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(byTestId(page, 'node-count')).toContainText('4');
     await expect(byTestId(page, 'edge-count')).toContainText('1');
 
-    // half the way there and back once more: no drift has built up
+    // Half the way there and back once more: no drift has built up
     await expectUndoThrough(page, states, { from: 19, to: 10 });
     await expectRedoThrough(page, states, { from: 11, to: 20 });
   });
@@ -332,13 +332,13 @@ test.describe('Редактор: история и счётчики', () => {
 
     expect(end.x - start.x).toBeGreaterThan(150);
     expect(end.y - start.y).toBeGreaterThan(100);
-    await undoButton(page).click(); // one undo gives the start position
+    await undoButton(page).click(); // One undo gives the start position
     await expect.poll(() => takeSnapshot(page)).toEqual(before);
-    await redoButton(page).click(); // one redo gives the end position
+    await redoButton(page).click(); // One redo gives the end position
     await expect.poll(() => takeSnapshot(page)).toEqual(moved);
     await undoButton(page).click();
     await expect.poll(() => takeSnapshot(page)).toEqual(before);
-    // the next undo takes back the creation of the second node, not a part of the move
+    // The next undo takes back the creation of the second node, not a part of the move
     await undoButton(page).click();
     await expect(nodes(page)).toHaveCount(1);
     await expect.poll(async () => (await takeSnapshot(page)).nodes[0]?.id).toBe(first);
@@ -347,13 +347,13 @@ test.describe('Редактор: история и счётчики', () => {
 
   test('E18: клик и дрожание на месте не пишут в историю', async ({ page }) => {
     await openEmptySheet(page);
-    await dropNode(page, 'service', { x: 100, y: 100 }); // one entry: the creation
+    await dropNode(page, 'service', { x: 100, y: 100 }); // One entry: the creation
     const node = nodes(page).first();
 
     await node.click();
-    await dragNode(page, node, { dx: 0, dy: 0, steps: 5 }); // pressed, moved on the spot, released
+    await dragNode(page, node, { dx: 0, dy: 0, steps: 5 }); // Pressed, moved on the spot, released
     await blank(page);
-    await undoButton(page).click(); // this undo takes back the creation, so the click added no entry
+    await undoButton(page).click(); // This undo takes back the creation, so the click added no entry
     await expect(nodes(page)).toHaveCount(0);
     await expect(undoButton(page)).toBeDisabled();
   });
@@ -395,7 +395,7 @@ test.describe('Редактор: история и счётчики', () => {
     await check(3, 2, 'отмена удаления');
     await redoButton(page).click();
     await check(2, 0, 'повтор удаления');
-    // the singular wording
+    // The singular wording
     await selectNode(page, byId(page, firstId));
     await byTestId(page, 'inspector-delete').click();
     await check(1, 0, 'один узел');
@@ -413,13 +413,13 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(byTestId(page, 'schema-item')).toHaveCount(1);
     await expect(byTestId(page, 'schema-item').first()).toContainText(schemaName);
     await expect(byTestId(page, 'title-block-sheet')).toHaveText('1 of 1');
-    // the date is today, in the long format
+    // The date is today, in the long format
     const modified = (await byTestId(page, 'title-block-modified').textContent())!;
     const today = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }).format(new Date());
 
     expect(modified).toBe(today);
     await expect(stamp).toBeVisible();
-    // the title block is in the bottom right corner of the sheet
+    // The title block is in the bottom right corner of the sheet
     const canvasBox = (await canvasOf(page).boundingBox())!;
     const box = (await stamp.boundingBox())!;
 
@@ -431,7 +431,7 @@ test.describe('Редактор: история и счётчики', () => {
     await openEmptySheet(page, { project: 'Stamp Project' });
     const schemaName = ((await byTestId(page, 'title-block-schema').textContent()) ?? '').trim();
 
-    // a second diagram is sheet "2 of 2" and the first one "1 of 2"
+    // A second diagram is sheet "2 of 2" and the first one "1 of 2"
     await byTestId(page, 'create-schema').click();
     await page.getByTestId('schema-name-editor').locator('input').fill('Second sheet');
     await page.keyboard.press('Enter');

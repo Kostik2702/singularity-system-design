@@ -26,7 +26,7 @@ export async function create(
 ): Promise<SchemaOperationResult> {
   const { operations, later } = context;
 
-  // not ahead of what runs or was confirmed, also in a tick between two of them
+  // Not ahead of what runs or was confirmed, also in a tick between two of them
   if (operations.isFollowing) {
     return { ok: false, error: null };
   }
@@ -56,7 +56,7 @@ async function runCreation(
     (value) => value.project,
   );
 
-  // the new schema replaces the open one: not under a pressed pointer
+  // The new schema replaces the open one: not under a pressed pointer
   await operations.pointerHeld;
   await laterPressesReleased(operations.pressesAtCreate);
 
@@ -74,7 +74,7 @@ async function runCreation(
         await releaseOfPress(context);
       }
 
-      // after that wait: the click of the press may have asked for a save
+      // After that wait: the click of the press may have asked for a save
       isFree = isOpenKept(context);
 
       if (!isFree) {
@@ -95,7 +95,7 @@ function isOpenKept(context: SessionContext): boolean {
   return shouldStay(context) || context.operations.isUnasked;
 }
 
-// the new one is to replace the open one, and a button is down: held on the sheet, however long ago
+// The new one is to replace the open one, and a button is down: held on the sheet, however long ago
 // it was pressed, or pressed meanwhile
 function isUnderPress(context: SessionContext): boolean {
   return (

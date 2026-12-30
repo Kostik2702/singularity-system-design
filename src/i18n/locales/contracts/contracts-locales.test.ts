@@ -76,7 +76,7 @@ describe('пространство contracts: паритет языков', () =
       }
     }
 
-    // control: the search for substitutions does find them
+    // Control: the search for substitutions does find them
     expect(seen).toBeGreaterThan(100);
   });
 

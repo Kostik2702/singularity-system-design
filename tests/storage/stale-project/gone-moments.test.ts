@@ -124,7 +124,7 @@ async function isHalfWritten(world: World, to: string): Promise<boolean> {
   return manifest.at(-2) !== '}';
 }
 
-/** project.json lists no Y and there is no file of Y. */
+/** `project.json` lists no Y and there is no file of Y. */
 async function isLostY(world: World): Promise<boolean> {
   const hasManifest = await world.has(MANIFEST);
 
@@ -158,12 +158,12 @@ describe.each(KINDS)('%s', (kind) => {
         expect(gone, `before call ${index}`).toEqual(namedOf(gone, canName));
         told += gone.length;
 
-        // the file another program left is not touched by an operation on another schema
+        // The file another program left is not touched by an operation on another schema
         if (isSheetKept(act, to)) {
           expect(await world.get(SCHEMA_Y.file)).toBe(kept.sheet);
         }
 
-        // what the disk holds now is what the next write says
+        // What the disk holds now is what the next write says
         const isCut = await isHalfWritten(world, to);
 
         if (isCut) {
@@ -179,7 +179,7 @@ describe.each(KINDS)('%s', (kind) => {
         );
       }
 
-      // the control: where Y is away from the start, some of the answers do name it
+      // The control: where Y is away from the start, some of the answers do name it
       if (from === 'without Y' && to === 'whole' && act === 'saves X') {
         expect(told).toBeGreaterThan(0);
       }

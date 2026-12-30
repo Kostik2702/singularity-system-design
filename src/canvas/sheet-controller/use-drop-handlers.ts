@@ -23,7 +23,7 @@ export function useDropHandlers(
   const keepClearRef = useLatest(keepClearOf);
   const onDrop = useCallback(
     (event: DragEvent) => {
-      // the corner is snapped once, in handleDrop; snapping the pointer here too would add the errors up
+      // The corner is snapped once, in handleDrop; snapping the pointer here too would add the errors up
       const toFlowPosition = (screenPoint: Point) =>
         screenToFlowPosition(screenPoint, { snapToGrid: false });
 
@@ -33,7 +33,7 @@ export function useDropHandlers(
         select: selectionDeps.select,
         toFlowPosition,
         newId: () => newId(ID_PREFIX.node),
-        // the sheet is the element the handler is on; whatever lies over it hides a node under it
+        // The sheet is the element the handler is on; whatever lies over it hides a node under it
         cornerAt: placeClear(
           event.currentTarget,
           keepClearRef.current?.current ?? null,

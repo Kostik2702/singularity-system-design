@@ -56,7 +56,7 @@ vi.mock('@/editor', async (importOriginal) => {
   };
 });
 
-// the gate of the session is the real one; the test only gets its switch
+// The gate of the session is the real one; the test only gets its switch
 vi.mock('./use-session-commands', async (importOriginal) => {
   const original = await importOriginal<typeof import('./use-session-commands')>();
 

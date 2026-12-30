@@ -282,7 +282,7 @@ function armStep({ world, one, seen, racing }: Program, { when, act }: Step, i: 
     if (when === 'before the write') {
       const last = one.storage.log[one.storage.log.length - 1]!.path;
 
-      // the write of project.json itself: nothing is read after it, that window is not closed (architecture.md)
+      // The write of project.json itself: nothing is read after it, that window is not closed (architecture.md)
       if (last.endsWith('project.json')) {
         return;
       }
@@ -351,7 +351,7 @@ function isFileOfX(snap: FileTexts, file: string): boolean {
 
 /** A file of a live schema other than X that the operation had no right to change and did. */
 function isOverwritten({ then, after, racing }: Ended, file: string): boolean {
-  // a file of X under the entry of another stays that of X, so its rollback is no loss of the other
+  // A file of X under the entry of another stays that of X, so its rollback is no loss of the other
   if (racing.has(file) || isFileOfX(then!, file)) {
     return false;
   }
@@ -359,7 +359,7 @@ function isOverwritten({ then, after, racing }: Ended, file: string): boolean {
   return then![file] !== undefined && after[file] !== then![file];
 }
 
-// the live schemas other than X: entries and files as the other program left them
+// The live schemas other than X: entries and files as the other program left them
 function wrongOthers(ended: Ended): string[] {
   const { then, after } = ended;
 
@@ -388,7 +388,7 @@ function wrongOthers(ended: Ended): string[] {
   return wrong;
 }
 
-// whatever the entries say, a schema file that names another owner, or a newer format, is not touched
+// Whatever the entries say, a schema file that names another owner, or a newer format, is not touched
 function wrongForeignSchemas({ then, after, racing }: Ended): string[] {
   const wrong: string[] = [];
 
@@ -426,7 +426,7 @@ function wrongEntries({ after, isBeside, isUnseen, mine }: Ended): string[] {
   return wrong;
 }
 
-// only the contracts, only with `isLost`, and only while x.json is not there
+// Only the contracts, only with `isLost`, and only while x.json is not there
 function wrongBeside({ after, then, isUnseen }: Ended): string[] {
   const wrong: string[] = [];
 
@@ -527,7 +527,7 @@ function isOfX(content: string | undefined): boolean {
   return content !== undefined && (keysIn(content).id ?? keysIn(content).schemaId) === SCHEMA_X.id;
 }
 
-// a file this operation wrote and left behind
+// A file this operation wrote and left behind
 function wrongLeftBehind(ended: Ended): string[] {
   const { after, mine, isBeside } = ended;
   const own = pairOf(mine?.file ?? (isBeside ? SCHEMA_X.file : ''));
@@ -536,7 +536,7 @@ function wrongLeftBehind(ended: Ended): string[] {
   return left.map((file) => `${file} is left behind`);
 }
 
-// a refusal keeps every file of X, but for the one at a path that is another's now
+// A refusal keeps every file of X, but for the one at a path that is another's now
 function wrongKept({ then, after }: Ended): string[] {
   const others = entriesIn(after).filter((entry) => entry.id !== SCHEMA_X.id);
   const isHeldByOther = (file: string) => others.some((entry) => pairOf(entry.file).includes(file));
@@ -553,7 +553,7 @@ function wrongKept({ then, after }: Ended): string[] {
   return wrong;
 }
 
-// after a repeat the contracts file project.json names for X now (without an entry, the one written last) has the text
+// After a repeat the contracts file project.json names for X now (without an entry, the one written last) has the text
 function wrongSaidAfterRepeat(ended: Ended): string[] {
   const { op, after, mine, log, result } = ended;
   const lastContractsPath = log.findLast(
@@ -691,7 +691,7 @@ describe('one change in the middle of an operation, then a second one in the mid
 
     expect(bad).toEqual([]);
 
-    // the runs did get to what they are for
+    // The runs did get to what they are for
     for (const [what, total] of Object.entries(tally)) {
       expect(total, what).toBeGreaterThanOrEqual(15);
     }

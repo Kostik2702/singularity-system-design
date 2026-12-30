@@ -37,13 +37,13 @@ function settle() {
 async function openScreen(options: { autosave: boolean; seeds?: Seed[] }) {
   const world = await memoryWorld(options.seeds ?? [SCHEMA_X, SCHEMA_Z]);
 
-  // the index of the schemas promises the contract that is in the file
+  // The index of the schemas promises the contract that is in the file
   for (const seed of options.seeds ?? [SCHEMA_X, SCHEMA_Z]) {
     const schema = schemaOf(seed.id, seed.name) as unknown as { edges: object[] };
 
     schema.edges = schema.edges.map((edge) => ({ ...edge, contractCount: 1 }));
     await world.put(seed.file, toJsonText(schema));
-    // a reversal turns the responsibility round, so both files change
+    // A reversal turns the responsibility round, so both files change
     const contracts = contractsOf(seed.id) as unknown as { edges: Record<string, object[]> };
 
     contracts.edges.e_1 = contracts.edges.e_1!.map((contract) => ({
@@ -216,11 +216,11 @@ it('S-9 X is deleted in this window and its autosave comes late: X does not come
     release = resolve;
   });
 
-  // the deletion is under way: it waits before its write of project.json
+  // The deletion is under way: it waits before its write of project.json
   screen.storage.before({ op: 'writeText', ends: 'project.json', nth: 1 }, () => held);
   const removed = screen.session.remove(SCHEMA_X.id);
 
-  await waitUntil(() => expect(screen.status()).toBe('saving')); // the timer of the autosave fired
+  await waitUntil(() => expect(screen.status()).toBe('saving')); // The timer of the autosave fired
   release();
   expect(await removed).toEqual({ ok: true });
   await settle();
@@ -313,7 +313,7 @@ const quietly = {
   },
 };
 
-// one save puts the schema and its contracts on the disk, where it used to be refused
+// One save puts the schema and its contracts on the disk, where it used to be refused
 describe('S-21 the reversal of an edge in a schema that window 2 deleted is saved, and the user can go', () => {
   const rows: [string, string, (screen: Screen) => Promise<unknown>][] = [
     ['the namesake', 'schemas/x-2.json', (screen) => namesake(screen.world)],
@@ -414,7 +414,7 @@ it('the path is taken while the reversed contracts are being written: X is saved
 
     await screen.open().persistence.save();
     expect(screen.status(), when).toBe('saved');
-    // nothing of X is left beside the schema of Y
+    // Nothing of X is left beside the schema of Y
     expect(await screen.world.has('schemas/x.contracts.json'), when).toBe(false);
     expect(await screen.world.get(SCHEMA_X.file), when).toBe(ofY);
     expect(await screen.world.fileOf(idY), when).toBe(SCHEMA_X.file);
@@ -680,7 +680,7 @@ describe('S-52 through the session: the path of X is corrected in the middle of 
       expect(await screen.world.get(MXC)).toContain('first');
       expect(await screen.world.has(CONTRACTS_PATH_X)).toBe(false);
       expect(await backupCopies(screen.world)).toEqual([]);
-      // the next write knows its file: it is not read again, nothing is copied
+      // The next write knows its file: it is not read again, nothing is copied
       screen.storage.log = [];
       retitle(screen, 'second');
       await screen.open().persistence.save();
@@ -703,7 +703,7 @@ describe('S-52 through the session: the path of X is corrected in the middle of 
     await screen.open().persistence.save();
     expect(screen.status()).toBe('saved');
     expect(screen.open().persistence.hasSettledContracts()).toBe(true);
-    // both halves are in the files the entry names
+    // Both halves are in the files the entry names
     expect(JSON.parse(await screen.world.get(MOVED_SHEET_PATH)).edges[0]).toMatchObject({
       from: { node: 'n_2' },
       to: { node: 'n_1' },
@@ -765,7 +765,7 @@ describe('S-53 through the session: the repeat is refused, the edit stays in the
     expect(
       await screen.world.inner.exists(screen.world.inner.join(screen.world.root, 'x.json')),
     ).toBe(false);
-    // the path is put right: the same edit is saved
+    // The path is put right: the same edit is saved
     await moveX(screen.world, SCHEMA_X.file, { isMovingFiles: false });
     await screen.open().persistence.save();
     expect(screen.status()).toBe('saved');
@@ -1048,7 +1048,7 @@ describe('SSD-829 the file of X holds another schema, X of a newer format, or ca
         expect(screen.status()).toBe('error');
       }
 
-      // pressed twice: the repeat is refused in the same way and leaves nothing either
+      // Pressed twice: the repeat is refused in the same way and leaves nothing either
       for (let i = 0; i < 2; i += 1) {
         await screen.open().persistence.save();
         expect(screen.status()).toBe('error');
@@ -1164,7 +1164,7 @@ describe('G-51 "Start over" is about the file the user was told about', () => {
     await swapSchemaFiles(screen.world);
     await learns(screen);
     await expectRefusedNow(screen);
-    // and once more: the refusal does not make the new file the one that was told
+    // And once more: the refusal does not make the new file the one that was told
     await expectRefusedNow(screen);
   });
 
@@ -1245,7 +1245,7 @@ describe('G-51 "Start over" is about the file the user was told about', () => {
 
     await moveSchemaA(screen, '{there');
     await learns(screen);
-    // the user goes in and back before the file is read: the last word on the screen is still that of a.contracts.json
+    // The user goes in and back before the file is read: the last word on the screen is still that of a.contracts.json
     let release = (): void => {};
 
     screen.storage.before(

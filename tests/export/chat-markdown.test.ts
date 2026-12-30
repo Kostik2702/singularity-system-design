@@ -54,7 +54,7 @@ describe('Экспорт Markdown: пример с чатом', () => {
     const markdown = exportSchemaMarkdown(schema, labels);
     const realNodes = schema.nodes.filter((node) => node.type !== 'note');
 
-    expect(realNodes).toHaveLength(7); // control of the input: the reference really holds 7 nodes and 7 connections
+    expect(realNodes).toHaveLength(7); // Control of the input: the reference really holds 7 nodes and 7 connections
     expect(schema.edges).toHaveLength(7);
     const nodeLines = section(markdown, 'Узлы');
     const edgeLines = section(markdown, 'Связи');

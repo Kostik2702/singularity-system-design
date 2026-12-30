@@ -77,7 +77,7 @@ describe('sheet controller: handler identity', () => {
     });
 
     act(() => store.getState().select({ nodes: ['n_ext'], edges: [] }));
-    // control: the nodes array is new after the edit (the props were captured again)
+    // Control: the nodes array is new after the edit (the props were captured again)
     expect(store.getState().schema.layout.nodes['n_ui']).toEqual({ x: 48, y: 48 });
 
     for (const handler of HANDLERS) {

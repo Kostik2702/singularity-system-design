@@ -28,10 +28,10 @@ declare module 'i18next' {
   }
 }
 
-// en is bundled as the fallback. Loaded languages are added here to survive a repeated `init`.
+// `en` is bundled as the fallback. Loaded languages are added here to survive a repeated `init`.
 const resources: Record<string, Record<string, object>> = { [FALLBACK]: { [NAMESPACE]: en } };
 
-// the bundler cuts chunks by the literal paths in `import()`
+// The bundler cuts chunks by the literal paths in `import()`
 const LOADERS: Record<Exclude<Language, typeof FALLBACK>, () => Promise<TranslationModule>> = {
   ru: () => import('./locales/ru.json'),
   uk: () => import('./locales/uk.json'),
@@ -155,7 +155,7 @@ function within(pending: Promise<void>, language: Language, limitMs: number): Pr
  */
 export function setLanguage(language: Language, limitMs?: number): Promise<unknown> {
   const mine = ++choice;
-  // asked at the change, not at the choice: the contracts view may have opened while the file loaded
+  // Asked at the change, not at the choice: the contracts view may have opened while the file loaded
   const change = (): Promise<unknown> | undefined => {
     if (mine !== choice) {
       return undefined;

@@ -66,7 +66,7 @@ function web(records: Contract[]) {
   );
 }
 
-/** the id is the title itself, so no path holds the searched text */
+/** The id is the title itself, so no path holds the searched text */
 function titled(...titles: string[]) {
   return web(titles.map((title, i) => http(title, { title, path: `/p${i}`, example: '{"a":1}' })));
 }
@@ -109,7 +109,7 @@ function field() {
   return screen.getByLabelText<HTMLInputElement>('Filter');
 }
 
-/** in words, so that a failure can be read */
+/** In words, so that a failure can be read */
 function focused(): string {
   const element = document.activeElement as HTMLElement;
 
@@ -423,11 +423,11 @@ describe('S-8 удержание клавиши удаляет один конт
     await user.keyboard(`{${key}>6/}`);
     document.removeEventListener('keydown', watch, { capture: true });
     said.add(screen.getByTestId('contracts-announcement'));
-    // control: the repeats did arrive marked as auto-repeat
+    // Control: the repeats did arrive marked as auto-repeat
     expect(repeats).toEqual([false, true, true, true, true, true]);
     expect(ids(store)).toEqual(['A', 'C', 'D']);
     expect(focused()).toBe('row C');
-    // one and the same element: a new announcement with the same text would be read out again
+    // One and the same element: a new announcement with the same text would be read out again
     expect(said.size).toBe(1);
     act(() => store.getState().undo());
     expect(ids(store)).toEqual(['A', 'B', 'C', 'D']);
@@ -488,7 +488,7 @@ describe('S-11 обновление данных не уводит фокус и
       store.getState().dispatch({ type: 'removeContract', ...edge, contractId: 'n' });
     });
 
-    // control: the neighbour's edit reached the file
+    // Control: the neighbour's edit reached the file
     expect(records(store).map((record) => record.title)).toEqual(['Login', 'Logoff', 'Users']);
     expect(document.activeElement).toBe(input);
     expect([input.value, input.selectionStart]).toEqual([before, 2]);

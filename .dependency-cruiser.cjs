@@ -32,7 +32,7 @@ function onlyEntryPoints(layer, entryPoints, testOnly = []) {
     name: `${layer}-only-through-entry-points`,
     severity: 'error',
     comment: `Outside src/${layer}, src/** imports the layer only through its entry points, not by deep paths.`,
-    // the types of the layer are a part of it: they may name its values through `import type`
+    // The types of the layer are a part of it: they may name its values through `import type`
     from: { path: '^src/', pathNot: layerPath(layer) },
     to: {
       path: `^src/${layer}/`,
@@ -82,7 +82,7 @@ const EXPORT_LABELS_FIXTURE = '^src/export/contracts/labels\\.fixture\\.ts$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
-  // these rules come after the ones below: the tool appends those of the extended file
+  // These rules come after the ones below: the tool appends those of the extended file
   extends: './.dependency-cruiser.contracts.cjs',
   forbidden: [
     onlyLayers('model', []),
@@ -241,7 +241,7 @@ module.exports = {
       from: { path: '^src/features/([^/]+)/.*\\.test\\.tsx?$' },
       allowed: ['(^|/)test-support\\.tsx?$'],
     }),
-    // no-circular lives in .dependency-cruiser.cycles.cjs: it needs a graph without src/common/types.
+    // `no-circular` lives in `.dependency-cruiser.cycles.cjs`: it needs a graph without `src/common/types`.
   ],
   options: {
     doNotFollow: { path: 'node_modules' },

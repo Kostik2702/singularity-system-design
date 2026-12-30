@@ -92,7 +92,7 @@ interface Session {
 
 interface Attempt {
   command: EditorCommand;
-  apply: ((reference: Ref) => void) | null; // null means a refusal is expected
+  apply: ((reference: Ref) => void) | null; // `null` means a refusal is expected
 }
 
 interface Draw {
@@ -311,7 +311,7 @@ describe('SSD-190: случайные команды с id из Object.prototype
       for (let step = 0; step < 60; step++) {
         playStep(session, step);
 
-        // a command that changes nothing may make no history step, so only the model is compared
+        // A command that changes nothing may make no history step, so only the model is compared
         expect(fromSchema(session.store.getState().schema), `зерно ${seed}, шаг ${step}`).toBe(
           norm(session.current),
         );

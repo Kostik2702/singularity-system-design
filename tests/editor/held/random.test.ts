@@ -377,13 +377,13 @@ function isRowChosen(run: QueueRun): boolean {
 
 function clickRow(run: QueueRun, step: number) {
   const row = [run.idX, A.id, run.world.entryB.id][run.pick(3)]!;
-  // what did not open because of a failure is mostly clicked again
+  // What did not open because of a failure is mostly clicked again
   const isSame = isStopped(run) && isRowChosen(run) && step % 3 > 0;
   const id: string = isSame ? run.wayOut! : row;
 
   run.trace.push(`choose ${run.world.nameOf(id) ?? 'gone'}`);
 
-  // a schema that is to be deleted by then is another story
+  // A schema that is to be deleted by then is another story
   if (run.deletions.has(id)) {
     return;
   }
@@ -423,7 +423,7 @@ function closeWindow(run: QueueRun) {
     const isOver = isCreationOver(run);
 
     check(run, !isBegun || isOver, 'the window does not wait for the creation');
-    // the last one may be told a few turns later
+    // The last one may be told a few turns later
     check(
       run,
       already.filter((line) => run.waiting.includes(line)).length <= 1,
@@ -508,7 +508,7 @@ function expectLeftAndTold(run: QueueRun) {
     expect(world.onLeave, say('has not left')).toHaveBeenCalledTimes(1);
   }
 
-  // a way out that went over the notice takes it off, as any click does
+  // A way out that went over the notice takes it off, as any click does
   if (isStopped(run) || (hasFailed(run) && wayOut === null)) {
     expect(world.now().notice, say('a failure is not on the screen')).not.toBeNull();
   }
@@ -565,7 +565,7 @@ it(`${RUNS} random runs`, async () => {
     await runQueue(seed);
   }
 
-  // a failure, the end of its choice and the same choice again rarely fit in one queue: turn/random.test.ts has more
+  // A failure, the end of its choice and the same choice again rarely fit in one queue: turn/random.test.ts has more
   for (const [what, times] of Object.entries(met)) {
     expect(times, `${what}: ${JSON.stringify(met)}`).toBeGreaterThan(
       what === 'sameAfterARefusal' ? 0 : RUNS / 100,
@@ -957,7 +957,7 @@ async function runUnsaved(seed: number): Promise<void> {
   }
 
   await expectNothingLost(run, 'after the creation');
-  // then the ways out of what is open
+  // Then the ways out of what is open
   await expectWaysOutKeepChanges(run);
   expect(world.now().isBusy, run.say('something never ended')).toBe(false);
 }
@@ -1202,12 +1202,12 @@ function chooseWayOut(run: DrawnRun) {
   const { world, idX } = run;
   const to = [A.id, world.entryB.id, idX, 'projects'][run.pick(4)]!;
 
-  // the open one, chosen first, is no way out
+  // The open one, chosen first, is no way out
   if (to === idX && run.ways === 0) {
     return;
   }
 
-  // under a question no row can be pressed
+  // Under a question no row can be pressed
   if (world.now().leaveQuestion !== null) {
     return;
   }
@@ -1244,7 +1244,7 @@ function editByKey(run: DrawnRun) {
   }
 
   drawn.editedInHand += 1;
-  // after "Don't save" it goes with the rest
+  // After "Don't save" it goes with the rest
   addOnSheet(run, 'key');
 }
 
@@ -1305,7 +1305,7 @@ function dropIntoX(run: DrawnRun) {
   if (run.isLink) {
     addOnSheet(run, 'link');
   } else {
-    // a node that is dragged gets there past a closed sheet
+    // A node that is dragged gets there past a closed sheet
     run.given += 1;
     run.trace.push(`drop M${run.given}`);
     expect(isInX(run), run.say('X does not take the node')).toBe(true);
@@ -1318,7 +1318,7 @@ function dropIntoX(run: DrawnRun) {
 
 async function releaseInX(run: DrawnRun) {
   if (run.random() < 0.1) {
-    // the change of a lost release is lost without a way out too
+    // The change of a lost release is lost without a way out too
     run.trace.push('the release is lost, a move');
     drawn.releaseLost += 1;
     run.mouse.lose();
@@ -1459,7 +1459,7 @@ async function runDrawn(seed: number): Promise<void> {
     addOnSheet(run, 'edit');
   }
 
-  // a new link needs the sheet live at the release; a renaming closes it by its own rule
+  // A new link needs the sheet live at the release; a renaming closes it by its own rule
   run.isLink = run.random() < 0.4;
   run.trace.push(pressedOn(run));
   await run.mouse.down(run.isBeside ? 'list' : 'node');
@@ -1851,7 +1851,7 @@ async function runOperations(seed: number): Promise<void> {
   await actUnderGesture(run);
   await drain(run, { turns: 12, isDone: () => !world.now().isBusy && run.pending === 0 });
   check(run, isEverythingOver(run), 'something never ended');
-  // the autosave waits a while after the last change
+  // The autosave waits a while after the last change
   await world.session.unsavedWork.flush();
   await calm();
 

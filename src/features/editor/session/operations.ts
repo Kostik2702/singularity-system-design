@@ -76,7 +76,7 @@ function beginOperation(context: SessionContext, options: AttemptOptions): Opera
   operations.isPostponing = postpones !== undefined;
   operations.pointerHeld = operations.isPostponing ? pointerReleased() : Promise.resolve();
   const held = operations.pointerHeld;
-  // what the press that began it started goes on on a live screen
+  // What the press that began it started goes on on a live screen
   const isPressed = operations.isPostponing && pointer.isPressed && pointer.isFresh;
 
   notePress(context, isPressed);
@@ -108,7 +108,7 @@ function unlockWhileHeld(
     void run.held.then(() => setState(context, { isUnlocked: hasWorked(context) }));
   }
 
-  // a release that comes after the end changes nothing: the next operation decides anew
+  // A release that comes after the end changes nothing: the next operation decides anew
   if (isInHand) {
     void pointerReleased({ isAny: true, isEndless: true }).then(() => {
       if (!run.isFinished) {
@@ -145,7 +145,7 @@ async function finishOperation(
   run.isFinished = true;
   setState(context, { isBusy: false, isUnlocked: false });
 
-  // the screen adds the kept types before the schema is left or written by the guard of the window
+  // The screen adds the kept types before the schema is left or written by the guard of the window
   if (later.handed !== null && later.handed.nodes.length > 0) {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
@@ -180,7 +180,7 @@ function runNext(context: SessionContext): void {
     }
   }
 
-  // nothing runs that could still bring it
+  // Nothing runs that could still bring it
   if (!context.state.isBusy && !operations.isFollowing) {
     arrive(context);
   }

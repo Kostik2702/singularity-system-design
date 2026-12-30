@@ -65,7 +65,7 @@ describe('Canvas bend handles: a drag started while the one before still holds t
     fireEvent.pointerMove(handleAt(0), { ...pen, ...client({ x: 120, y: 120 }) });
     fireEvent.pointerDown(handleAt(1), { ...finger, button: 0, ...client(SECOND_BEND) });
     fireEvent.pointerMove(handleAt(1), { ...finger, ...client({ x: 300, y: 240 }) });
-    // a mouse press on the sheet does not end the drag of a finger
+    // A mouse press on the sheet does not end the drag of a finger
     fireEvent.pointerDown(pane, { pointerId: MOUSE, pointerType: 'mouse', button: 0, buttons: 1 });
     fireEvent.pointerMove(handleAt(1), { ...finger, ...client({ x: 360, y: 240 }) });
     expect(store.getState().schema.layout.edges['e_1']?.waypoints?.[1]).toEqual({ x: 360, y: 240 });
@@ -93,12 +93,12 @@ describe('Canvas bend handles: a click on a handle', () => {
   it('does not reach the edge under it, so the multi-select key does not unselect the edge', () => {
     const store = mountSelected();
 
-    // both, as the key of the platform is one of them
+    // Both, as the key of the platform is one of them
     fireEvent.keyDown(document, { key: 'Meta', code: 'MetaLeft' });
     fireEvent.keyDown(document, { key: 'Control', code: 'ControlLeft' });
     fireEvent.click(handleAt(0));
     expect(store.getState().selection.edges).toEqual(['e_1']);
-    // the control: with the key held the same click on the edge itself takes it off
+    // The control: with the key held the same click on the edge itself takes it off
     fireEvent.click(screen.getByTestId('canvas-edge'));
     expect(store.getState().selection.edges).toEqual([]);
   });

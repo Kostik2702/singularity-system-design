@@ -23,7 +23,7 @@ vi.mock('@/canvas', async (importOriginal) => {
   return { ...original, Canvas };
 });
 
-// the code of the contracts view comes when the test says so
+// The code of the contracts view comes when the test says so
 const viewCode = vi.hoisted(() => {
   let come = () => {};
   const came = new Promise<void>((done) => {
@@ -138,7 +138,7 @@ describe('"Export" pressed while the code of the contracts view comes (SSD-949, 
       </AppContextProvider>,
     );
     await screen.findByTestId('title-block');
-    // counted in the document: a window of the hidden sheet would be a second one
+    // Counted in the document: a window of the hidden sheet would be a second one
     const windows = () => document.querySelectorAll('dialog, [role="dialog"]').length;
     let most = 0;
     const watch = new MutationObserver(() => {

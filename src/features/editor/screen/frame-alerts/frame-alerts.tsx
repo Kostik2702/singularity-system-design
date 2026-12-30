@@ -23,7 +23,7 @@ export function FrameAlerts({ model, session }: FrameAlertsProps) {
   const { t } = useTranslation();
   const { notice, report } = model;
   const { saveState, saveText } = useSaveFailure(session.persistence, t);
-  // a warning, not an error: it stands with the other yellow bars
+  // A warning, not an error: it stands with the other yellow bars
   const warning = warningOf(notice);
 
   return (

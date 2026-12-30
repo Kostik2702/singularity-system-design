@@ -281,7 +281,7 @@ test.describe('SSD-837 S-1: Delete и Backspace на занятом листе �
       await setDelay(page, 0);
       await expect(nodes(page)).toHaveCount(3);
       await expect(edges(page)).toHaveCount(1);
-      // an explicit save: a deletion that reached the document would reach the file too
+      // An explicit save: a deletion that reached the document would reach the file too
       await page.keyboard.press('ControlOrMeta+s');
       await expectState(page, 'saved');
       expect(await schemaFile(page)).toEqual([
@@ -305,7 +305,7 @@ test.describe('SSD-837 S-2: операция не удалась, лист ве�
       await endBusy(page);
       await expect(alertOf(page).first()).toBeVisible();
       expect(await sheetState(page)).toEqual(before);
-      // after a refusal the name field stays open and focused: Esc closes it and leaves the sheet selection alone
+      // After a refusal the name field stays open and focused: Esc closes it and leaves the sheet selection alone
       const field = page.getByRole('textbox', { name: 'Diagram name' });
 
       await expect(field).toHaveCount(op === 'переименование' ? 1 : 0);
@@ -425,7 +425,7 @@ test.describe('SSD-837 S-6: сочетания и кнопка истории н
       expect(await sheetState(page)).toEqual(before);
       await endBusy(page);
       expect(await sheetState(page)).toEqual(before);
-      // control: the same action on an available sheet is visible
+      // Control: the same action on an available sheet is visible
       await go();
       await expect.poll(() => sheetState(page)).not.toEqual(before);
     });
@@ -456,7 +456,7 @@ test.describe('SSD-837 S-7: клавиши, которые React Flow слуша
       expect(await sheetState(page)).toEqual(before);
       await endBusy(page);
       expect(await sheetState(page)).toEqual(before);
-      // control: after a click the arrow moves the node again
+      // Control: after a click the arrow moves the node again
       await click();
       await page.keyboard.press('ArrowRight');
       await expect.poll(async () => (await sheetState(page)).places).not.toEqual(before.places);
@@ -499,7 +499,7 @@ test.describe('SSD-837 S-9: палитра на занятом экране не
       expect(await sheetState(page)).toEqual(before);
       await endBusy(page);
       expect(await sheetState(page)).toEqual(before);
-      // the same action after the busy time adds exactly one node; focus never left the palette item
+      // The same action after the busy time adds exactly one node; focus never left the palette item
       await go();
       await expect(nodes(page)).toHaveCount(4);
       await byTestId(page, 'btn-undo').click();
@@ -524,7 +524,7 @@ test('SSD-837 S-10: вход в контракты не отдаёт Delete сп
 
       observer.disconnect();
       document.documentElement.dataset.sent = String(sheet.isConnected);
-      // the press only: a release in the same task is taken by React Flow as "not pressed", which makes the check empty
+      // The press only: a release in the same task is taken by React Flow as "not pressed", which makes the check empty
       document.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Delete', code: 'Delete', bubbles: true }),
       );
@@ -539,7 +539,7 @@ test('SSD-837 S-10: вход в контракты не отдаёт Delete сп
   await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
   await expect(edges(page)).toHaveCount(1);
   await expect(byTestId(page, 'btn-undo')).toBeDisabled();
-  // the sheet is available again: the same key removes the selected link
+  // The sheet is available again: the same key removes the selected link
   await page.keyboard.press('Delete');
   await expect(edges(page)).toHaveCount(0);
   await expect(nodes(page)).toHaveCount(3);

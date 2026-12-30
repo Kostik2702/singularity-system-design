@@ -22,7 +22,7 @@ import { unwrap } from '@/storage/testing/results';
 import { utf8Bytes } from '@/storage/testing/bytes';
 import type { ManifestPair } from './support';
 
-// the fake plugin puts the Tauri commands on window, which the node environment does not have
+// The fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
 
@@ -122,7 +122,7 @@ class World {
   async rawManifest(): Promise<{ schemas: { id: string; file: string; name: string }[] }> {
     return JSON.parse(await this.storage.inner.readText(this.manifest));
   }
-  /** project.json written past the application, as another program would. */
+  /** `project.json` written past the application, as another program would. */
   async writeEntries(entries: readonly ManifestPair[]): Promise<void> {
     const manifest = await this.rawManifest();
 
@@ -417,7 +417,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     },
   );
 
-  // an id that is not that of the deleted schema is another schema, in the project or not
+  // An id that is not that of the deleted schema is another schema, in the project or not
   it.each([
     ['sch_b', 'sch_gone'],
     ['sch_b', 'SCH_B'],
@@ -610,7 +610,7 @@ describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
 
   it.each(WHERE)('the %s of four schemas holds the name (FR-5, FR-8)', async (_label, i) => {
     const name = MANY[i]![1].slice('schemas/'.length, -'.json'.length);
-    // the text names the deleted schema: only the name keeps the file
+    // The text names the deleted schema: only the name keeps the file
     const own = contractsText('sch_x');
     const world = await createWorld(kind, [['sch_x', `schemas/${name}`], ...MANY], {
       [`${name}.contracts.json`]: own,
@@ -622,14 +622,14 @@ describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
     expect(world.readsOf(`${name}.contracts.json`)).toBe(0);
   });
 
-  // the other two storages of this file have no `fileId` to ask
+  // The other two storages of this file have no `fileId` to ask
   const hasIds = kind === 'disk' || kind === 'memory, an id for every file';
 
   it.each(hasIds ? WHERE : [])(
     'one file with the contracts file of the %s of four schemas: the deletion leaves it',
     async (_label, i) => {
       const live = `${MANY[i]![0].slice('sch_'.length)}.contracts.json`;
-      // the text names the deleted schema: only the identity of the file keeps it
+      // The text names the deleted schema: only the identity of the file keeps it
       const own = contractsText('sch_b');
       const world = await createWorld(kind, [SCHEMA_B, ...MANY], { [live]: own });
 
@@ -678,7 +678,7 @@ describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
   it('open: a folder of 300 contracts files is left as it is, three calls (FR-6)', async () => {
     const files: Record<string, string> = {};
 
-    // by turns: an orphan, the contracts of a live schema, a file that does not say whose it is
+    // By turns: an orphan, the contracts of a live schema, a file that does not say whose it is
     for (let i = 0; i < 300; i += 1) {
       const name = `f${String(i).padStart(3, '0')}.contracts.json`;
 

@@ -276,7 +276,7 @@ async function insideStep({ seat, one, steps }: Walk): Promise<boolean> {
       return false;
     }
 
-    // a new schema has no node to move
+    // A new schema has no node to move
     seat
       .snap()
       .session!.store.getState()
@@ -314,11 +314,11 @@ async function expectListFollows(walk: WalkMet, { listed, hasWritten }: Step): P
 
     met.left += listed.filter((id) => !seat.list().includes(id)).length;
     met.away += away.length;
-    // after a deletion the neighbour is opened, and what its opening found is taken in as well
+    // After a deletion the neighbour is opened, and what its opening found is taken in as well
     expect(seat.list(), why).toEqual([...disk, ...away]);
   }
 
-  // whatever happened, a schema of project.json that was listed is listed
+  // Whatever happened, a schema of project.json that was listed is listed
   const kept = listed.filter((id) => disk.includes(id));
 
   expect(

@@ -113,7 +113,7 @@ describe('allowsSystemMenu: fields', () => {
     document.getSelection()!.selectAllChildren(box);
     document.elementFromPoint = () => box.querySelector('p');
     Range.prototype.getClientRects = () => [new DOMRect(0, 0, 50, 50)] as unknown as DOMRectList;
-    expect(canShowSystemMenu(box.querySelector('p'), 5, 5)).toBe(true); // specimen: here the text would allow it
+    expect(canShowSystemMenu(box.querySelector('p'), 5, 5)).toBe(true); // Specimen: here the text would allow it
     expect(canShowSystemMenu(field, 5, 5)).toBe(false);
   });
 });
@@ -233,7 +233,7 @@ describe('S-9 main.tsx installs the listener in the built app only', () => {
     }
 
     await import('./main');
-    // already in force when the page is first drawn, and still after it
+    // Already in force when the page is first drawn, and still after it
     expect(seen.isRefusedAtRender).toBe(installed);
     expect(isMenuRefused(document.body)).toBe(installed);
     expect(added).toHaveLength(installed ? 1 : 0);

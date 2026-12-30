@@ -168,13 +168,13 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
     const afterMove = store.getState().schema;
 
     ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'выдаёт токен'));
-    // the view of e_auth gates its Undo by scopeIn: the first press is allowed
+    // The view of e_auth gates its Undo by scopeIn: the first press is allowed
     expect(isInScope(store.getState().undoScope, ['e_auth'])).toBe(true);
     store.getState().undo();
     expect(
       valueOf(store, { edgeId: 'e_auth', contractId: 'c_tok' }, 'description'),
     ).toBeUndefined();
-    // the move is still applied and the next step is outside the view
+    // The move is still applied and the next step is outside the view
     expect(store.getState().schema).toBe(afterMove);
     expect(store.getState().schema.layout.nodes.web).toMatchObject({ x: 40 });
     expect(isInScope(store.getState().undoScope, ['e_auth'])).toBe(false);
@@ -302,7 +302,7 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
     expect(got.map(([fromContract]) => fromContract)).toEqual(
       got.map(([, fromPanel]) => fromPanel),
     );
-    // control: the patterns are not all one entry
+    // Control: the patterns are not all one entry
     expect(new Set(got.map(([fromContract]) => fromContract)).size).toBeGreaterThan(1);
   });
 
@@ -363,7 +363,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
 
     for (let i = 0; i <= HISTORY_LIMIT; i += 1) {
       ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, `v${i}`));
-      clock.advance(MERGE_WINDOW_MS + 1); // never merges
+      clock.advance(MERGE_WINDOW_MS + 1); // Never merges
     }
 
     let undos = 0;
@@ -440,7 +440,7 @@ interface ModelRun {
   current: ReturnType<typeof snapOf>;
   undo: ModelEntry[];
   redo: ModelEntry[];
-  isOpen: boolean; // the top entry may still take a merge
+  isOpen: boolean; // The top entry may still take a merge
   count: number;
 }
 
@@ -489,7 +489,7 @@ function redoStep(run: ModelRun, stats: Stats) {
     run.undo.push(entry);
     run.current = entry.after;
     stats.redos += 1;
-    // a redo does not reopen the entry; a redo with nothing to redo leaves the merge as it was
+    // A redo does not reopen the entry; a redo with nothing to redo leaves the merge as it was
     run.isOpen = false;
   }
 }
@@ -515,7 +515,7 @@ function sendEdit(run: ModelRun, stats: Stats, roll: number): string | null {
     return keyName;
   }
 
-  // a multi-field node patch never merges (null key)
+  // A multi-field node patch never merges (null key)
   ok(run.store, { type: 'updateNode', id: 'web', patch: { name: value, description: value } });
   stats.nonMergeable += 1;
 
@@ -588,7 +588,7 @@ function expectSameAsModel({ store, current, undo, redo }: ModelRun, where: stri
   expect(store.getState().canRedo, where).toBe(redo.length > 0);
 }
 
-// the whole chain: every undo lands on the model's `before`, and no more undos than the model has
+// The whole chain: every undo lands on the model's `before`, and no more undos than the model has
 function expectWholeChain({ store, undo }: ModelRun, seed: number) {
   while (undo.length > 0) {
     const entry = undo.pop()!;
@@ -615,7 +615,7 @@ describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT 
       expectWholeChain(run, seed);
     }
 
-    // control: the population exercised the risks
+    // Control: the population exercised the risks
     expect(stats.merged).toBeGreaterThan(500);
     expect(stats.splitAtWindow).toBeGreaterThan(20);
     expect(stats.evicted).toBeGreaterThan(100);

@@ -38,7 +38,7 @@ async function askAndUnlist() {
   await select(room.user, 'Склад');
   await toContracts(room.user);
   await screen.findAllByText(/\/of\/sch_d/);
-  // contracts that were edited stay loaded when the person goes back to the sheet
+  // Contracts that were edited stay loaded when the person goes back to the sheet
   retitle('first');
   await waitFor(async () => expect(await room.world.get(STOCK_CONTRACTS)).toContain('first'));
   await room.user.click(screen.getAllByRole('button', { name: 'К схеме' })[0] ?? document.body);
@@ -47,7 +47,7 @@ async function askAndUnlist() {
   await dropEntry(room.world, ORDERS.id);
   await room.world.remove(ORDERS.file);
   retitle('second');
-  // the list keeps the row while the question stands, so the end of the write is what tells of the loss
+  // The list keeps the row while the question stands, so the end of the write is what tells of the loss
   await waitFor(async () => expect(await room.world.get(STOCK_CONTRACTS)).toContain('second'));
   await waitFor(() => expect(saveStatusState()).toBe('saved'));
   await putPaymentsOverOrders(room.world);

@@ -3,7 +3,7 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { sheetBounds } from './geometry';
 import { NODE_HEIGHT } from './metrics';
 
-// two nodes 184 wide, 64 high: x 0..184 and 400..584, both at y 0; the box of the nodes is 584 x 64
+// Two nodes 184 wide, 64 high: x 0..184 and 400..584, both at y 0; the box of the nodes is 584 x 64
 function twoNodes(layoutEdges: SchemaFile['layout']['edges'], edgeId = 'e_1'): SchemaFile {
   return {
     formatVersion: 1,
@@ -36,7 +36,7 @@ describe('sheetBounds', () => {
   });
 
   it('the box takes in the whole line, not only the bends: a detour round a node may leave them behind', () => {
-    // the bend is level with the handles and left of A, so the line goes round A, above it and below it,
+    // The bend is level with the handles and left of A, so the line goes round A, above it and below it,
     // 24 beyond its top and bottom (the handle rings are 6 more): a box of 64 would cut it
     const box = sheetBounds(twoNodes({ e_1: { waypoints: [{ x: -100, y: 32 }] } }));
 

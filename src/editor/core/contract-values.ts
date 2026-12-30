@@ -55,7 +55,7 @@ export function assertContractPart(path: ContractPath, part: unknown, form?: str
     throw refused();
   }
 
-  // before the contents are read: a getter is not to be called
+  // Before the contents are read: a getter is not to be called
   assertJson(part, key);
 
   if (contentAt(path, form)?.([{ ...part, id: 'part' }]) === false) {
@@ -76,7 +76,7 @@ export function assertContract(
     throw new ModelError(MODEL_OP_ERROR.invalidPath, 'A contract is a plain object');
   }
 
-  // a contract of a newer form too, and before any of its values is read
+  // A contract of a newer form too, and before any of its values is read
   assertJson(contract, 'contract', null);
   const form = contract['form'];
 
@@ -132,7 +132,7 @@ function assertContractKey(
  */
 export function assertContractValue(path: ContractPath, value: unknown, form?: string): void {
   assertKeySteps(path);
-  // before the value is read by the checks of its key
+  // Before the value is read by the checks of its key
   assertJson(value, String(path[path.length - 1]));
   assertContractValueType(path, value);
   const kind = valueKindOf(path);

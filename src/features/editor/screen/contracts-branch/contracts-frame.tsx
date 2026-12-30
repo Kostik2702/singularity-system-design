@@ -44,7 +44,7 @@ export function ContractsFrame({
     void persistence.save();
   }
 
-  // the sheet's keys (zoom, select all) are not here: they are left to the system
+  // The sheet's keys (zoom, select all) are not here: they are left to the system
   useEditorShortcuts({ undo, redo, save });
 
   return (

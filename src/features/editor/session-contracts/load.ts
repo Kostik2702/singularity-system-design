@@ -91,11 +91,11 @@ async function readIntoStore(context: SessionContractsContext, token: number): P
   try {
     result = await loadContracts({ adapter: storage, project }, schemaId, TEXT_WANTED);
   } catch {
-    // a phase left in `loading` could not be retried
+    // A phase left in `loading` could not be retried
     result = { ok: false, error: { code: PROJECT_ERROR.io, path: pathOf(context, project) } };
   }
 
-  // the session is gone, or the user went back and the load was cancelled: nothing of it reaches
+  // The session is gone, or the user went back and the load was cancelled: nothing of it reaches
   // the store
   if (!isCurrent() || context.active !== token) {
     return;
@@ -133,7 +133,7 @@ function acceptFile(
         block: { code: CONTRACTS_READ_FAILURE.foreign, path, ownerId: loaded.ownerId },
       };
     case CONTRACTS_OWNERSHIP.leftover:
-      // the file of a schema that is not in the project is read as absent; the first write replaces
+      // The file of a schema that is not in the project is read as absent; the first write replaces
       // it after a copy
       context.base = loaded;
 

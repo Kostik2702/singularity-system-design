@@ -128,7 +128,7 @@ test('S-9 одна связь в двух ролях: строки «испол�
       message('m2', 'Paid', { direction: 'backward' }),
     ],
   });
-  await expect(box(editor(page), 'Имя сообщения')).toHaveValue('Paid'); // control: the edit mode is open
+  await expect(box(editor(page), 'Имя сообщения')).toHaveValue('Paid'); // Control: the edit mode is open
   await expect(editor(page).getByText(/используется на|Изменится на всех/)).toHaveCount(0);
 });
 

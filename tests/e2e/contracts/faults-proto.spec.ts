@@ -55,7 +55,7 @@ test('С-08 ключ __proto__ в edges: «Contracts file is damaged», прот
   const raw = `{"formatVersion":1,"schemaId":"x","edges":{"__proto__":[${JSON.stringify(TOKEN)}]}}`;
   const { contractsPath } = await openWorld(page, counted(raw));
   const before = await prototypeClean(page);
-  // putFile reaches the snapshot with the app's first write, so the expected bytes are those openWorld put.
+  // `putFile` reaches the snapshot with the app's first write, so the expected bytes are those `openWorld` put.
   const contractsBefore = raw.replace(
     '"schemaId":"x"',
     `"schemaId":"${await schemaIdOf(page, contractsPath)}"`,

@@ -25,7 +25,7 @@ vi.mock('@/canvas', async (importOriginal) => {
   };
 });
 
-// jsdom does no layout: the scroll of an element is the number it was given
+// `jsdom` does no layout: the scroll of an element is the number it was given
 const scrolled = new WeakMap<Element, number>();
 
 Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
@@ -177,7 +177,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     const world = await open();
     const write = await creating(world);
     const data = { types: ['application/x-ssd-node-type'], getData: () => 'queue' };
-    // jsdom has no DragEvent: a mouse event of that type carries the point
+    // `jsdom` has no `DragEvent`: a mouse event of that type carries the point
     const drop = new MouseEvent('drop', { bubbles: true, clientX: 100, clientY: 100 });
 
     Object.defineProperty(drop, 'dataTransfer', { value: data });
@@ -206,7 +206,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     );
   });
 
-  // a fast disk can open the new schema before any type is chosen
+  // A fast disk can open the new schema before any type is chosen
   it('the focus the keyboard left on a palette item stays on it in the new schema', async () => {
     const world = await open();
     const write = world.storage.hold('writeText', (path) => path.endsWith('/project.json'));
@@ -225,7 +225,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     expect(nodes()).toContain('0');
   });
 
-  // in a browser microtasks run between the blur of the field and the focus of the item: a fast disk opens the
+  // In a browser microtasks run between the blur of the field and the focus of the item: a fast disk opens the
   // new schema while the focus is still on its way
   it('the item the focus is on its way to gets it in the new schema', async () => {
     const world = await open();
@@ -234,7 +234,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     await world.user.click(screen.getByTestId('create-schema'));
     const field = screen.getByRole<HTMLInputElement>('textbox');
 
-    // the focus has left the field already, so the field cannot blur itself once more
+    // The focus has left the field already, so the field cannot blur itself once more
     vi.spyOn(field, 'blur').mockImplementation(() => {});
     fireEvent.keyDown(field, { key: 'Tab' });
     fireEvent.focusOut(field, { relatedTarget: paletteItem('queue') });
@@ -246,7 +246,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     expect(document.activeElement).toBe(paletteItem('queue'));
   });
 
-  // where the node lands is not the middle of the sheet: its centre is where the type was let go
+  // Where the node lands is not the middle of the sheet: its centre is where the type was let go
   it('a type dropped over the sheet lands where it was let go', async () => {
     const world = await open();
     const write = await creating(world);
@@ -278,7 +278,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
     await world.user.click(screen.getByTestId('create-schema'));
     const node = screen.getByTestId('sheet-node');
 
-    // the press on the node takes the focus off the name field, and that creates the schema
+    // The press on the node takes the focus off the name field, and that creates the schema
     await world.user.pointer({ keys: '[MouseLeft>]', target: node });
     await act(() => write.reached);
     expect(document.activeElement).toBe(node);
@@ -316,7 +316,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
       scrollTo(leftColumn(), 300);
       await world.user.click(screen.getByRole('button', { name: /Alpha$/ }));
       await waitFor(() => expect(activeRow()).toContain('Alpha'));
-      // the column stands above the schema and is not built anew with it
+      // The column stands above the schema and is not built anew with it
       expect(leftColumn().scrollTop).toBe(300);
 
       if (what === 'renaming') {
@@ -333,7 +333,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
 
   it.each([
     [
-      // the item under the hand is the same one after the creation
+      // The item under the hand is the same one after the creation
       'clicked with the mouse keeps the focus',
       async (world: Awaited<ReturnType<typeof open>>) => {
         await world.user.click(paletteItem('queue'));
@@ -445,7 +445,7 @@ describe('what the sheet promises to a type of the palette (SSD-947)', () => {
       );
       drag('drop', screen.getByTestId('canvas'));
       await act(async () => write?.release());
-      // the operation has done its work
+      // The operation has done its work
       const rows = () => screen.getAllByTestId('schema-item').map((element) => element.textContent);
 
       if (what === 'creates a schema') {

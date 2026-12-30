@@ -61,7 +61,7 @@ function isSchemaNumber(path: readonly string[]): boolean {
   return isProjectNumber(path);
 }
 
-// an id is written as a key of `layout` and of the contracts file: under this one the app could not open its own file
+// An id is written as a key of `layout` and of the contracts file: under this one the app could not open its own file
 function reservedIdFailure(schema: SchemaFile): FormatFailure | undefined {
   for (const list of ['nodes', 'edges'] as const) {
     const at = schema[list].findIndex((item) => item.id === EXACT_NUMBER_KEY);

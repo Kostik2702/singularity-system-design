@@ -103,7 +103,7 @@ export function LazyWindow<Module>({
 /** Reads the code and shows the answer; returns how to stop waiting for it. */
 function readWindowCode<Module>(read: WindowCodeRead<Module>): () => void {
   const { load, phase } = read;
-  // closed or gone: the answer does nothing, the code is still remembered
+  // Closed or gone: the answer does nothing, the code is still remembered
   let isGone = false;
   const answer = (next: LazyWindowAnswer) => {
     if (!isGone) {
@@ -133,7 +133,7 @@ function showAnswer<Module>(
     return setPhase(next);
   }
 
-  // a code that came is drawn closed
+  // A code that came is drawn closed
   setPhase(next === LAZY_PHASE.failed ? LAZY_PHASE.idle : LAZY_PHASE.ready);
   close.current();
 }
@@ -143,7 +143,7 @@ function holdCoveredKeys(
   layer: RefObject<HTMLDivElement | null>,
   close: RefObject<() => void>,
 ): () => void {
-  // the layer takes no focus, so the keys still reach the page under it
+  // The layer takes no focus, so the keys still reach the page under it
   const onKey = (event: globalThis.KeyboardEvent) => {
     if (isOtherWindow(layer.current, null)) {
       return;
@@ -173,14 +173,14 @@ function moveOnAfter(
   setPhase: (next: LazyWindowPhase) => void,
 ): (() => void) | undefined {
   if (phase === LAZY_PHASE.failed) {
-    // after the window of the refusal took the focus itself, and remembered where it was
+    // After the window of the refusal took the focus itself, and remembered where it was
     const timer = setTimeout(() => retry.current?.focus(), 0);
 
     return () => clearTimeout(timer);
   }
 
   if (phase === LAZY_PHASE.swap) {
-    // two ticks: the window of the refusal gives the focus back after the first one
+    // Two ticks: the window of the refusal gives the focus back after the first one
     let timer = setTimeout(() => {
       timer = setTimeout(() => setPhase(LAZY_PHASE.ready), 0);
     }, 0);

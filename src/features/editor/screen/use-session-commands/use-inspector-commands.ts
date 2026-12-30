@@ -17,7 +17,7 @@ export function useInspectorCommands({ store, send, report }: InspectorCommandsI
   );
   const updateEdge = useCallback(
     (id: string, patch: EdgePatch) => {
-      // a change of type that makes the edge a copy of another is not refused: only said
+      // A change of type that makes the edge a copy of another is not refused: only said
       if (!send({ type: SCHEMA_COMMAND.updateEdge, id, patch }) || patch.type === undefined) {
         return;
       }

@@ -244,7 +244,7 @@ describe('the names of a whole-project export (SSD-809)', () => {
   });
 });
 
-// every `import()` is a task boundary, and the export of a schema without contracts crosses none; a mock factory runs
+// Every `import()` is a task boundary, and the export of a schema without contracts crosses none; a mock factory runs
 // at the first evaluation of its module, so a counter of 0 means nothing was imported
 const contractEdge: SchemaEdge = {
   id: 'e1',
@@ -353,7 +353,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
 
     for (const [name, edges] of [
       ['Alpha', [contractEdge]],
-      // an edge with no contract: foreign ones would show on it
+      // An edge with no contract: foreign ones would show on it
       ['Bare', [{ ...contractEdge, contractCount: undefined }]],
       ['Gamma', [contractEdge]],
     ] as const) {
@@ -415,7 +415,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     expect(await storage.readText(written[0]!)).toContain('T0');
     expect(await storage.readText(written[2]!)).toContain('T2');
 
-    // the bytes of the bare schema do not change: the reference is the Markdown of the same schema rendered
+    // The bytes of the bare schema do not change: the reference is the Markdown of the same schema rendered
     // without any contracts (the sheet function itself, not the export), as the project without a contracts file gives
     const reference = exportSchemaMarkdown(schemas[1]!, LABELS);
     const bare = await storage.readText(written[1]!);
@@ -423,7 +423,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
     expect(bare).toBe(reference);
     expect(bare).not.toContain('T0');
 
-    // the same when the bare schema is read from disk (another one is open), not lent by the session; its contracts
+    // The same when the bare schema is read from disk (another one is open), not lent by the session; its contracts
     // file is an empty document, since a missing file reads as `io` here (`resetModules` gives the storage errors
     // a second class that the memory adapter, imported before it, does not throw)
     const emptyDoc = { formatVersion: 1, schemaId: schemas[1]!.id, edges: {} };
@@ -536,10 +536,10 @@ describe('the language of the export (SSD-964)', () => {
 
   for (const [language, then, expected, other] of switches) {
     it(`the contracts of an export started in ${language} stay in it after a switch to ${then}`, async () => {
-      // imported first: after a `resetModules` above its first import would run `initI18n` mid-export
+      // Imported first: after a `resetModules` above its first import would run `initI18n` mid-export
       await import('./contracts-labels');
       initI18n(language);
-      // the strings of the language switched to are there, so the labels could be taken from them
+      // The strings of the language switched to are there, so the labels could be taken from them
       await ensureContractsNamespace(then);
       const text = await markdownWith(language, then);
 

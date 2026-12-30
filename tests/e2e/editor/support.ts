@@ -123,7 +123,7 @@ export async function openEmptySheet(
   await byTestId(page, 'create-project').click();
   await page.getByRole('dialog').locator('input').fill(project);
   await page.keyboard.press('Enter');
-  // a new project opens by itself on its editor with no diagrams, with no click on its row
+  // A new project opens by itself on its editor with no diagrams, with no click on its row
   await expect(byTestId(page, 'editor-no-sheet')).toHaveAttribute('data-kind', 'empty');
   await byTestId(page, 'create-first-schema').click();
   await expect(byTestId(page, 'title-block')).toBeVisible();
@@ -215,7 +215,7 @@ interface ConnectionEnd {
 
 /** Drags a link with the mouse from a connection point of one node to a point of another. */
 export async function connect(page: Page, from: ConnectionEnd, to: ConnectionEnd): Promise<void> {
-  await from.node.hover(); // connection points show on hover
+  await from.node.hover(); // Connection points show on hover
   const start = await handleCentre(from.node, from.side);
   const end = await handleCentre(to.node, to.side);
 
@@ -292,7 +292,7 @@ export async function takeSnapshot(page: Page): Promise<Snapshot> {
         y: Math.round(rect.y),
       };
     });
-    // a link label lies in the label layer, it is found by the link id
+    // A link label lies in the label layer, it is found by the link id
     const labels = new Map(
       [...document.querySelectorAll('[data-testid=canvas-edge-label]')].map((element) => [
         (element as HTMLElement).dataset.edgeId ?? '',

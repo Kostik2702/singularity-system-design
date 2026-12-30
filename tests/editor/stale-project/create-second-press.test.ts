@@ -44,7 +44,7 @@ async function createUnderPress() {
   mouse.press();
   write.go();
   await saving;
-  // the creation goes on as far as the press lets it
+  // The creation goes on as far as the press lets it
   await new Promise((resolve) => setTimeout(resolve, 50));
 
   return { room, asked, done };
@@ -59,7 +59,7 @@ describe('a creation with a button pressed while it waits', () => {
     mouse.release();
     await clicked;
 
-    // either the new schema is written or the question is up
+    // Either the new schema is written or the question is up
     await until(async () => {
       const isWritten = await room.world.has(NEW);
 

@@ -79,7 +79,7 @@ describe('lost schemas leave the list (SSD-835, FR-10)', () => {
 
     await stage.drop('X', 'Y');
     expect(await stage.session.rename(stage.ids['Z']!, 'Zed')).toEqual({ ok: true });
-    // the record it has none of goes after those of the disk
+    // The record it has none of goes after those of the disk
     expect(stage.list()).toEqual(['Zed', 'X']);
     expect(stage.state().notice).toBeNull();
     expect(stage.removed().sort()).toEqual([stage.ids['X'], stage.ids['Y']].sort());
@@ -250,7 +250,7 @@ describe('"Start over" tells why it was refused (FR-13, FR-25)', () => {
     const stage = await createStage('X', 'Y');
     const { contracts } = stage.open();
 
-    // a file that cannot be parsed: the block with "Start over"
+    // A file that cannot be parsed: the block with "Start over"
     await stage.storage.inner.writeText(
       `${stage.state().project.dir}/schemas/x.contracts.json`,
       'no',

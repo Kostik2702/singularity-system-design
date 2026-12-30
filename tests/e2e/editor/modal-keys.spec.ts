@@ -138,7 +138,7 @@ for (const testWindow of WINDOWS) {
       if (testWindow.dialog === 'settings-dialog') {
         await byTestId(page, 'settings-language').click();
         await expect(page.getByRole('option').first()).toBeVisible();
-        await page.keyboard.press('Escape'); // the list closes first
+        await page.keyboard.press('Escape'); // The list closes first
         await expect(page.getByRole('option')).toHaveCount(0);
         await expect(byTestId(page, testWindow.dialog)).toBeVisible();
       }

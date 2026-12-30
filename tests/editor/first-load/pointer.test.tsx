@@ -11,7 +11,7 @@ it('S-8 X has been read and the rename written, the button is still down', async
   const world = await readingX();
 
   press('pointerdown');
-  // the press takes the focus from the name field, and its write starts in the same task
+  // The press takes the focus from the name field, and its write starts in the same task
   const renaming = world.session.rename(CONTRACTS_PATH_X.id, 'New');
 
   await calm();

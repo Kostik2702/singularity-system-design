@@ -324,7 +324,7 @@ describe('S-31: the way out of the project and the close: no message', () => {
     await done;
     expect(stopped()).toBe(false);
 
-    // the field lets go with the window: nothing comes up over it
+    // The field lets go with the window: nothing comes up over it
     if (how.startsWith('waiting')) {
       await user.keyboard('{Escape}');
     }
@@ -368,7 +368,7 @@ describe('S-32: the close was cancelled: the message comes', () => {
     await comes();
     expect(await titleOf(world)).toBe('правка');
     await keep(user);
-    // the sheet is not frozen
+    // The sheet is not frozen
     const next = move();
 
     await save(user);
@@ -475,7 +475,7 @@ it('after the way out neither a timer nor a listener of the window is left', asy
     await select(user, 'Оплата');
     down();
     await settle();
-    // the control: a waiting window looks around
+    // The control: a waiting window looks around
     expect(live.size).toBe(1);
     up();
     await comes();

@@ -51,7 +51,7 @@ export function Textarea({
 }
 
 function growingField(field: ReactElement, value: TextareaProps['value']) {
-  // the field shows `\r\n` from a file as one break, and the copy must do the same
+  // The field shows `\r\n` from a file as one break, and the copy must do the same
   return (
     <div data-copy={String(value ?? '').replace(/\r\n?/g, '\n')} className={growBox}>
       {field}

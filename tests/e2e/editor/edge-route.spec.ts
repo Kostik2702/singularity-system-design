@@ -276,11 +276,11 @@ async function countPointsInside(page: Page, boxes: ScreenRect[], id?: string): 
 async function entersFromOutside(page: Page, box: ScreenRect, id?: string): Promise<string> {
   const samples = await readSamples(page, id);
   const end = samples[samples.length - 1]!;
-  const before = samples[samples.length - 6]!; // about 10 px before the end
+  const before = samples[samples.length - 6]!; // About 10 px before the end
   const isInside = strictlyIn(before, box, 0);
   const dx = end.x - before.x;
   const dy = end.y - before.y;
-  // inwards means towards the node centre
+  // Inwards means towards the node centre
   const centerX = box.x + box.width / 2;
   const centerY = box.y + box.height / 2;
   const isTowards = dx * (centerX - end.x) + dy * (centerY - end.y) > 0;
@@ -390,7 +390,7 @@ async function expectClickOnLegKeepsShape(page: Page, { first, legs, i, log }: L
       await bendHandles(page).count(),
     );
     await page.mouse.dblclick(point.x, point.y);
-    // extra bends at corners are allowed, the shape of the line must stay
+    // Extra bends at corners are allowed, the shape of the line must stay
     await expect
       .poll(() => shownHandles(page).count(), `ручек после щелчка по отрезку ${i}`)
       .toBeGreaterThan(handlesBefore);
@@ -473,7 +473,7 @@ test.describe('UX-02: маршрут связи после изломов', () =
       await countPointsInside(page, [await nodeBox(page, 'Tgt'), databaseBox]),
       `d=${pathData}`,
     ).toBe(0);
-    // the line went around instead of staying straight: some point is to the right of both nodes
+    // The line went around instead of staying straight: some point is to the right of both nodes
     const samples = await readSamples(page);
 
     expect(Math.max(...samples.map((point) => point.x))).toBeGreaterThan(
@@ -490,7 +490,7 @@ test.describe('UX-02: маршрут связи после изломов', () =
     const first = await pathDataOf(page);
     const legs = parseCorners(first);
     const log: string[] = [];
-    let added = 1; // the edge has one bend already; its handle shows once the edge is selected
+    let added = 1; // The edge has one bend already; its handle shows once the edge is selected
 
     for (let i = 1; i < legs.length; i++) {
       const isClicked = await expectClickOnLegKeepsShape(page, { first, legs, i, log });
@@ -632,7 +632,7 @@ test.describe('UX-02: экспорт', () => {
     const editorPathData = await pathDataOf(page);
     const ys = parseCorners(editorPathData).map((point) => point.y);
 
-    // the detour leaves the box of the bends and nodes, otherwise the case does not test the export frame
+    // The detour leaves the box of the bends and nodes, otherwise the case does not test the export frame
     expect(Math.min(...ys) < 0 || Math.max(...ys) > 64, editorPathData).toBe(true);
     await runExport(page, 'Текущая схема', 'svg');
     const svg = await writtenFiles(page, '.svg');
@@ -715,7 +715,7 @@ test.describe('UX-02: линия при перетаскивании', () => {
       await page.mouse.move(centre.x - 4 * step, centre.y + 3 * step);
       await pathDataOf(page);
 
-      // the first move only starts the drag in React Flow
+      // The first move only starts the drag in React Flow
       if (step > 1) {
         expect(
           await countPointsInside(page, [bounds]),

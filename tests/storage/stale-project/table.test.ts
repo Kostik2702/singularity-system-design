@@ -95,7 +95,7 @@ const MANIFESTS: Record<Column | 'future', Record<string, Arrange>> = {
     'not JSON': (world) => world.put('project.json', '{oops'),
     'a failed reading': async (_, one) => one.storage.break('readText', 'project.json'),
   },
-  // put right by the id inside the file; when that is of neither, the same as `broken`
+  // Put right by the id inside the file; when that is of neither, the same as `broken`
   shared: {
     'two entries of one file': (world) =>
       world.edit((all) => [...all, { id: SCHEMA_Q.id, file: SCHEMA_X.file, name: 'q' }]),
@@ -121,7 +121,7 @@ function no(...codes: string[]): readonly string[] {
 type Table = Record<Row, Record<Column, Outcome>>;
 
 const SAVE: Table = {
-  // a save puts the file there, and with it the owner
+  // A save puts the file there, and with it the owner
   none: {
     entry: 'here',
     lost: 'here',
@@ -180,7 +180,7 @@ function everywhere(code: string): Record<Column, Outcome> {
     taken: no('contracts_path_conflict'),
     absent: no(code),
     broken: no('manifest_unreadable'),
-    // the owner is asked with project.json: only its own file, newer or not, gets past that
+    // The owner is asked with project.json: only its own file, newer or not, gets past that
     shared: no(code === 'newer_version' ? code : 'manifest_unreadable'),
   };
 }
@@ -197,7 +197,7 @@ const CONTRACTS: Table = {
   none: { ...passes, entry: 'beside', lost: 'beside', absent: 'beside' },
   own: { ...passes, shared: 'here' },
   foreign: everywhere('schema_mismatch'),
-  // no entry comes back to a file that does not say whose it is
+  // No entry comes back to a file that does not say whose it is
   unknown: { ...passes, lost: no('schema_not_found') },
   newer: everywhere('newer_version'),
   unread: everywhere('io'),
@@ -265,7 +265,7 @@ const RENAME_OWN_ERRORS: Record<string, string> = {
   'another schema, damaged': 'corrupt',
   'another schema of a newer format': 'newer_version',
 };
-// no rule for these: a reserved id is an error of the file, an undecoded one is neither the own nor another's
+// No rule for these: a reserved id is an error of the file, an undecoded one is neither the own nor another's
 const RENAME_NO_RULE = ['a name of the prototype', 'an id that could not be decoded'];
 
 interface Answer {
@@ -329,7 +329,7 @@ function wantedOf({ op, row, file, column }: Cell): Outcome {
     return OPS[op]!.table[row][column];
   }
 
-  // of project.json of a newer format nothing more is asked, whatever is in the file
+  // Of project.json of a newer format nothing more is asked, whatever is in the file
   const { broken } = RENAME[row];
 
   return op === 'rename' && typeof broken !== 'string' ? broken : no('manifest_unreadable');
@@ -347,7 +347,7 @@ interface Ran {
   changed: string[];
 }
 
-// a refusal always carries its error
+// A refusal always carries its error
 function errorOf(result: Answer) {
   return result.error!;
 }

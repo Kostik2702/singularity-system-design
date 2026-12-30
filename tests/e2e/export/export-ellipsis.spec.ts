@@ -80,7 +80,7 @@ async function measureEllipsis(page: Page, source: { svg?: string; png?: number[
     const width = element.width;
     const px = context.getImageData(0, 0, width, element.height).data;
     const at = (x: number, y: number) => (y * width + x) * 4;
-    const ref = at(650, 181); // the fill of the node right of the label
+    const ref = at(650, 181); // The fill of the node right of the label
     const countPixels = (area: { left: number; top: number; right: number; bottom: number }) => {
       let count = 0;
 
@@ -101,7 +101,7 @@ async function measureEllipsis(page: Page, source: { svg?: string; png?: number[
       return count;
     };
 
-    // the label of node n1: line 1 is y 130..166, line 2 is y 172..208 (picture px, pixelRatio 2); right edge x
+    // The label of node n1: line 1 is y 130..166, line 2 is y 172..208 (picture px, pixelRatio 2); right edge x
     // 596..640
     return {
       line1Top: countPixels({ left: 596, top: 134, right: 640, bottom: 156 }),
@@ -131,7 +131,7 @@ for (const mode of ['dark', 'light'] as const) {
     }
 
     expect(svg, 'правило в <style> картинки').toContain('-webkit-line-clamp');
-    // fonts are embedded (fontEmbedCSS is built by the application): without @font-face the picture draws a fallback
+    // Fonts are embedded (fontEmbedCSS is built by the application): without @font-face the picture draws a fallback
     // font
     expect(svg, 'шрифты встроены в SVG').toMatch(/@font-face[^}]*IBM Plex Sans/);
     const measured = await measureEllipsis(page, { svg });

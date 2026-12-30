@@ -125,7 +125,7 @@ export function importFixes(fixer, context, missing) {
       continue;
     }
 
-    // the name is imported as a type and is now read as a value
+    // The name is imported as a type and is now read as a value
     const text = sourceCode.getText(found.declaration).replace(/\btype\s+/, '');
 
     fixes.push(fixer.replaceText(found.declaration, text));

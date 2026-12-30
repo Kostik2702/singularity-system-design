@@ -26,7 +26,7 @@ export function openFirst(context: SessionContext): void {
     return;
   }
 
-  // a failed read ends the wait here; an opened schema has ended it in `install`
+  // A failed read ends the wait here; an opened schema has ended it in `install`
   void openFirstSchema(context, { id: firstId, isFirst: true }).then(() =>
     setState(context, { isLoading: false }),
   );
@@ -46,14 +46,14 @@ export async function open(context: SessionContext, opening: SchemaOpening): Pro
 
   const cleaned = cleanSchema(result);
 
-  // the header is built anew with the next schema: not under a button pressed there, or its click
+  // The header is built anew with the next schema: not under a button pressed there, or its click
   // is lost
   do {
     if (isHeldOnHeader()) {
       await pointerReleased({ isAny: true });
     }
 
-    // after that wait: the click of the press may have asked for a save
+    // After that wait: the click of the press may have asked for a save
     if (canReplace !== undefined) {
       const isReady = await canReplace();
 
@@ -125,7 +125,7 @@ function tellLoadFailure(
     return;
   }
 
-  // the notice of a failed action of the user stays in front of them
+  // The notice of a failed action of the user stays in front of them
   if (isFirst && context.state.notice !== null) {
     return;
   }

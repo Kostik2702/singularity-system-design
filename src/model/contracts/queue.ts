@@ -111,7 +111,7 @@ export function groupMembers(
     }
   }
 
-  // the sort is stable, and the groups of one name and channel are made in the order of their first copies
+  // The sort is stable, and the groups of one name and channel are made in the order of their first copies
   return groups.sort(
     (left, right) =>
       compareCodePoints(left.key.name, right.key.name) ||

@@ -461,7 +461,7 @@ describe('loadContracts', () => {
         { id: 'sch_b', file: fileB, name: 'B' },
       ]);
 
-      // the two files are one on the disk of the folder, whichever way the names are written
+      // The two files are one on the disk of the folder, whichever way the names are written
       expect(pathKey(contractsFileOf(fileA))).toBe(pathKey(contractsFileOf(fileB)));
       const path = `${SCHEMAS}/${contractsName}`;
       const bytes = textOf(docOf('sch_a'));
@@ -579,7 +579,7 @@ describe('loadContracts', () => {
     );
 
     await held.reached;
-    // the read must start after the write has ended: both are seen at the inner storage, in the order they reach it
+    // The read must start after the write has ended: both are seen at the inner storage, in the order they reach it
     const inner = storage.inner;
     const innerWrite = inner.writeText.bind(inner);
     const innerRead = inner.readText.bind(inner);
@@ -636,7 +636,7 @@ describe('saveContracts', () => {
       name: 'Orders',
       updatedAt: LATER_DAY,
     });
-    // an id of no schema: at the open below only the name keeps the file (past the log of the writes)
+    // An id of no schema: at the open below only the name keeps the file (past the log of the writes)
     await put(storage.inner, contractsPath, textOf(docOf('sch_gone')));
     expect(unwrap(await openProject(storage, DIR))).toEqual(saved.project);
     expect(await names(storage)).toEqual(['orders.contracts.json', 'orders.json']);
@@ -996,7 +996,7 @@ describe('saveContracts', () => {
     const { storage, project, schema, contractsPath } = await setup();
     const doc = docOf(schema.id);
 
-    // the file itself fails with the base ours
+    // The file itself fails with the base ours
     storage.failOn('writeText', { match: contractsPath });
     expect(
       await saveContracts(
@@ -1005,7 +1005,7 @@ describe('saveContracts', () => {
         clockAt(LATER_DAY),
       ),
     ).toMatchObject({ ok: false, isWritten: false, aside: null });
-    // the copy fails: nothing was written
+    // The copy fails: nothing was written
     await put(storage, contractsPath, 'old');
     storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
     expect(
@@ -1056,7 +1056,7 @@ describe('saveContracts', () => {
       );
 
       expect(first).toMatchObject({ ok: false, isWritten: false, aside: copy });
-      // later by the clock: another copy would get another name
+      // Later by the clock: another copy would get another name
       storage.failOn('writeText', { match: contractsPath });
       const second = await saveContracts(
         { adapter: storage, project },
@@ -1090,7 +1090,7 @@ describe('saveContracts', () => {
         { schemaId: schema.id, doc, base: { kind: 'absent' } },
         clockAt(LATER_DAY),
       );
-      // the same length, so a comparison of lengths alone would call it the same file
+      // The same length, so a comparison of lengths alone would call it the same file
       await put(storage, contractsPath, 'olt');
       const saved = await saveContracts(
         { adapter: storage, project },
@@ -1515,7 +1515,7 @@ describe('setAsideContracts', () => {
   });
 });
 
-// a copy is the bytes that lay on disk, not a re-encoded text
+// A copy is the bytes that lay on disk, not a re-encoded text
 describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () => {
   const utf8 = (text: string): number[] => [...new TextEncoder().encode(text)];
   const cases: [string, number[]][] = [
@@ -1601,7 +1601,7 @@ describe('a copy of a file that is not clean UTF-8 is byte for byte (R1-1)', () 
   });
 });
 
-// reuseAside is a copy of the contracts file of this schema, not any path that holds the same bytes.
+// `reuseAside` is a copy of the contracts file of this schema, not any path that holds the same bytes.
 describe('reuseAside is accepted only for a copy of the contracts file of this schema (SSD-602)', () => {
   const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
   const own = `${SCHEMAS}/orders.contracts.${STAMP}.bak.json`;

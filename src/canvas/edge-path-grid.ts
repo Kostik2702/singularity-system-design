@@ -120,7 +120,7 @@ function laneLines({ ends, bends, boxes, low, high }: RouteAxisSource): number[]
     .concat(boxes.flatMap((box) => [box[low] - 2 * STANDOFF, box[high] + 2 * STANDOFF]));
 }
 
-// with only the bodies in the way, the line may also run in the gap of less than a ring between a
+// With only the bodies in the way, the line may also run in the gap of less than a ring between a
 // handle and the body of the other node, so there is a line halfway across it
 function narrowGapLines(values: number[]): number[] {
   return values.flatMap((value, i) =>

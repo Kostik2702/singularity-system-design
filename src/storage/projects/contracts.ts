@@ -14,7 +14,7 @@ import { contractsFileOf, isReservedContractsName } from './contracts-sweep';
 import { attempt, fail, fromFormat, ok } from './result';
 import { writesInProgress } from './write-queue';
 
-// the naming of the file lives in `./contracts-sweep` (first load); this module comes with the first entry into the
+// The naming of the file lives in `./contracts-sweep` (first load); this module comes with the first entry into the
 // view
 export { contractsFileOf, isReservedContractsName };
 export { saveContracts } from './contracts-save';
@@ -29,7 +29,7 @@ export async function loadContracts(
   schemaId: string,
   options?: ContractsLoadOptions,
 ): Promise<ProjectResult<ContractsLoad>> {
-  // taken before the first await: a write queued after this call is not this read's business
+  // Taken before the first await: a write queued after this call is not this read's business
   const pending = writesInProgress(adapter, project.dir);
   const place = placeOf(adapter, project, schemaId);
 

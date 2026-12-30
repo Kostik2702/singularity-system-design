@@ -353,7 +353,7 @@ for (const speed of ['без задержки', 'медленно']) {
       expect(await shownNames(page)).toEqual(row.list);
       await expect(alertOf(page)).toHaveCount(0);
 
-      // the deletion moves the focus to the neighbouring row, as without «+»
+      // The deletion moves the focus to the neighbouring row, as without «+»
       if (row.say === 'Delete') {
         await expect.poll(() => focusAt(page)).toMatch(/^row /);
       }
@@ -436,7 +436,7 @@ async function letCodeCome(page: Page, gate: ExportGate): Promise<void> {
 
 function expectShownOnce(frames: { open: string; window: string }[]) {
   always(frames, DIAGRAM_ONE);
-  // shown once and never gone: no frame without the window after the first one with it
+  // Shown once and never gone: no frame without the window after the first one with it
   const from = frames.findIndex((frame) => frame.window === 'export');
 
   expect(from).toBeGreaterThanOrEqual(0);
@@ -865,7 +865,7 @@ const ACTS_BEFORE_REFUSAL: Record<
       await expect(exportWindow(page)).toBeVisible();
       const files = Object.keys(await exported(page, 'Current diagram'));
 
-      // the file is named after that of X, schemas/more-2.json
+      // The file is named after that of X, schemas/more-2.json
       expect(files).toEqual(['more-2.md']);
     },
   },
@@ -978,7 +978,7 @@ const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; a
 
 async function beginWrite(page: Page): Promise<void> {
   await shiftAlpha(page);
-  // the write itself is parked: its text is taken already, the node will not get into it
+  // The write itself is parked: its text is taken already, the node will not get into it
   await hold(page, SHEETS);
   await page.keyboard.press('ControlOrMeta+s');
   await waitParked(page);
@@ -1034,7 +1034,7 @@ for (const [name, row] of Object.entries(ACTS_WITH_X_UNSAVED)) {
     await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
     await pause(page, 400);
     expect(await questions()).toBe(false);
-    // the window of what was begun is a window too, hence one more
+    // The window of what was begun is a window too, hence one more
     const own = name.includes('корзине') || name.includes('Экспорт') ? 1 : 0;
 
     expect(await asked()).toBe(row.asked + own);
@@ -1042,7 +1042,7 @@ for (const [name, row] of Object.entries(ACTS_WITH_X_UNSAVED)) {
     await expectBegunKept(page, name);
 
     expect(await openName(page)).toBe(DIAGRAM_ONE);
-    // a Ctrl+S save runs while there is something to write, so it takes the later edit even without «+»
+    // A Ctrl+S save runs while there is something to write, so it takes the later edit even without «+»
     const isTaken = isWriting && !name.includes('откажет');
 
     const stateAfter = () => {
@@ -1114,7 +1114,7 @@ const CREATIONS_ENDING_ON_NEW: Record<
     },
     open: DIAGRAM_THREE,
     list: [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
-    // the window asks whose project lies in the folder; twice on the dev server (StrictMode)
+    // The window asks whose project lies in the folder; twice on the dev server (StrictMode)
     windowReads: 2,
   },
 };
@@ -1122,7 +1122,7 @@ const CREATIONS_ENDING_ON_NEW: Record<
 for (const [name, row] of Object.entries(CREATIONS_ENDING_ON_NEW)) {
   test(`S-7: ${name}: открыта Z, журнал прежний`, async ({ page }) => {
     await start(page);
-    // the folder choice of the export window reads the storage itself: those calls are not of the creation
+    // The folder choice of the export window reads the storage itself: those calls are not of the creation
     await hold(page);
     await plusOpen(page);
 
@@ -1327,7 +1327,7 @@ for (const [name, row] of Object.entries(LAST_ACT_WINS_CASES)) {
     await row.then(page);
     expect(await openName(page)).toBe(row.open ?? DIAGRAM_X);
 
-    // after a refusal the focus stays where the click was
+    // After a refusal the focus stays where the click was
     if (name === 'создание откажет, «+»') {
       await diagramNameField(page).focus();
     }
@@ -1637,7 +1637,7 @@ const CLOSED_BEFORE_END_CASES: Record<
 };
 
 async function expectAskedAndSaved(page: Page): Promise<void> {
-  // a click on Z asks the usual question
+  // A click on Z asks the usual question
   await choose(page, DIAGRAM_THREE);
   await answer(page, 'cancel');
   await expect(anyDialog(page)).toHaveCount(0);

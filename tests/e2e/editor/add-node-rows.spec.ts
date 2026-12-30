@@ -67,7 +67,7 @@ function expectRows(boxes: Box[], minSameRow = Math.floor(boxes.length / 2)) {
     }
   }
 
-  // not a diagonal: most steps stay in the row
+  // Not a diagonal: most steps stay in the row
   expect(sameRow, 'steps within a row').toBeGreaterThanOrEqual(minSameRow);
 }
 
@@ -99,7 +99,7 @@ for (const viewportSize of VIEWPORTS) {
       // 1280x720 holds 19 cells off the stamp; the 20th falls back to the diagonal and may lie over a node
       expectNoOverlap(viewportSize.height >= 900 ? boxes : boxes.slice(0, 19));
       expectRows(boxes);
-      // the first node is centred on the sheet
+      // The first node is centred on the sheet
       const sheet = (await canvasOf(page).boundingBox())!;
       const box = boxes[0]!;
 
@@ -142,7 +142,7 @@ for (const viewportSize of VIEWPORTS) {
 
       expect(level).toBeGreaterThan(100);
       const boxes: Box[] = [];
-      // at 144% 1280x720 holds 4 cells, 1440x900 holds 6
+      // At 144% 1280x720 holds 4 cells, 1440x900 holds 6
       const count = viewportSize.height >= 900 ? 6 : 4;
 
       for (let i = 0; i < count; i++) {
@@ -237,7 +237,7 @@ for (const viewportSize of VIEWPORTS) {
         boxes.map((nodeBox) => `${Math.round(nodeBox.x)},${Math.round(nodeBox.y)}`),
       );
 
-      // the distinct cells fill first; afterwards nodes may share a place (documented in addNodeCommand)
+      // The distinct cells fill first; afterwards nodes may share a place (documented in addNodeCommand)
       expect(places.size).toBeGreaterThanOrEqual(8);
       await expect(byTestId(page, 'node-count')).toContainText('60');
     });

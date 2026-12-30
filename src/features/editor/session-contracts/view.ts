@@ -28,7 +28,7 @@ export function leaveView(context: SessionContractsContext): void {
   const { kind } = store.getState().contracts;
 
   if (kind === CONTRACTS_PHASE.loading) {
-    // the load is also the one of a loader that joined it: it ends and the loader decides what to
+    // The load is also the one of a loader that joined it: it ends and the loader decides what to
     // release
     if (context.loaders > 0) {
       return;
@@ -61,7 +61,7 @@ export async function runWithContracts<Value>(
       await pending;
     }
 
-    // the session is gone (its late result never reached the store), or the load was dropped
+    // The session is gone (its late result never reached the store), or the load was dropped
     if (!isCurrent()) {
       return null;
     }
@@ -138,7 +138,7 @@ function releaseIfSettled(context: SessionContractsContext): void {
     return;
   }
 
-  // refused when a step of the contracts is left: held until the next `leave`, as at an ordinary
+  // Refused when a step of the contracts is left: held until the next `leave`, as at an ordinary
   // one
   store.getState().releaseContracts();
   disarmRelease(context);

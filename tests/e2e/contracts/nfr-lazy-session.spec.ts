@@ -30,7 +30,7 @@ async function untilSchemaSaved(page: Page, placed: Placed): Promise<StorageLogE
     )
     .toBeGreaterThan(0);
 
-  // the tail of the write (rename, copy) that is already in the log
+  // The tail of the write (rename, copy) that is already in the log
   seen.push(...(await takeLog(page)));
 
   return seen;
@@ -82,7 +82,7 @@ test('NFR-23 сессия на PERF500-C без входа и экспорта (
   test.setTimeout(120_000);
   const placed = await putPair(page, 'PERF500-C');
 
-  // control of "not read": the log of the opening does see the read of the schema file
+  // Control of "not read": the log of the opening does see the read of the schema file
   expect(onContractsPath(placed.openLog)).toEqual([]);
   expect(
     placed.openLog.some((entry) => entry.op === 'readText' && entry.path === placed.schemaPath),
@@ -149,7 +149,7 @@ test('NFR-23 правка листа при загруженных и чисты
   test.setTimeout(180_000);
   const placed = await putPair(page, 'PERF500-C');
 
-  // a view without edits: then an edit of the sheet writes no contracts file
+  // A view without edits: then an edit of the sheet writes no contracts file
   await enterHotContracts(page, placed);
   const read = await takeLog(page);
 
@@ -164,7 +164,7 @@ test('NFR-23 правка листа при загруженных и чисты
     'после просмотра: правка листа не пишет C',
   ).toEqual([]);
 
-  // the file is written and clean, the document is held for undo: still no write
+  // The file is written and clean, the document is held for undo: still no write
   await enterHotContracts(page, placed);
   await editContract(page, placed);
   await backToFullSheet(page);

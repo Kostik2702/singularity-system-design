@@ -75,7 +75,7 @@ function plus() {
   return screen.getByTestId('create-schema');
 }
 
-// the top bar's button comes first; the centre of a waiting screen has its own
+// The top bar's button comes first; the centre of a waiting screen has its own
 function back() {
   return screen.getAllByRole('button', { name: new RegExp(t('common.backToProjects')) })[0]!;
 }
@@ -353,7 +353,7 @@ describe('S-2 the field is closed by an action', () => {
   it.each([
     ['Enter, after the read', enter, true],
     ['blur, after the read', () => click(screen.getByRole('heading', { name: 'Diagrams' })), true],
-    // here the rename is over before the read ends, so the row guards a path that never depended on the wait
+    // Here the rename is over before the read ends, so the row guards a path that never depended on the wait
     ['Enter, before the read ends', enter, false],
   ])(
     'X itself is renamed while it waits (%s), edited and saved',
@@ -543,7 +543,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
       document.dispatchEvent(event);
     };
 
-    // another pointer says nothing about the press
+    // Another pointer says nothing about the press
     await act(async () => {
       move(77);
       await calm();
@@ -551,7 +551,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
 
     expectHeld(world.sheets);
 
-    // userEvent gives its mouse the pointerId 1
+    // `userEvent` gives its mouse the `pointerId` 1
     await act(async () => {
       move(1);
       await calm();

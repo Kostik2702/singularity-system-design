@@ -117,7 +117,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
       await expect(sigma).toHaveAttribute('data-node-type', 'service');
       expect(await takeSnapshot(page)).toEqual(before);
 
-      // the last history entry is the link Alpha → Delta, not a change of type
+      // The last history entry is the link Alpha → Delta, not a change of type
       await blank(page);
       await page.keyboard.press('ControlOrMeta+z');
       await expect(edges(page)).toHaveCount(2);
@@ -130,7 +130,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
   }) => {
     const { sigma } = await sheetWithEdges(page);
 
-    // there is something to undo and to redo: the link Alpha → Delta is undone
+    // There is something to undo and to redo: the link Alpha → Delta is undone
     await page.keyboard.press('ControlOrMeta+z');
     await expect(edges(page)).toHaveCount(2);
     const before = await takeSnapshot(page);
@@ -149,7 +149,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     await expect(confirm(page)).toHaveCount(0);
     expect(await takeSnapshot(page)).toEqual(before);
 
-    // control: without the question the same keys work on this sheet
+    // Control: without the question the same keys work on this sheet
     await blank(page);
     await page.keyboard.press('ControlOrMeta+Shift+z');
     await expect(edges(page)).toHaveCount(3);
@@ -163,7 +163,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
   }) => {
     const { sigma, fourth } = await sheetWithEdges(page);
 
-    // control for the query: on a node with links the same choice of Note opens the question
+    // Control for the query: on a node with links the same choice of Note opens the question
     await askNote(page, sigma);
     await byTestId(page, 'change-type-confirm-cancel').click();
     await expect(confirm(page)).toHaveCount(0);

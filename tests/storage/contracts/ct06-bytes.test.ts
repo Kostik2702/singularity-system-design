@@ -78,7 +78,7 @@ describe('K1.2 serializeSchema with contractCount (FR-95)', () => {
       done += 1;
     }
 
-    // control: the sample had schemas with edges at all (a zero here would prove nothing)
+    // Control: the sample had schemas with edges at all (a zero here would prove nothing)
     expect(done).toBeGreaterThan(3);
   });
 });

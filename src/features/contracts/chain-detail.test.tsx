@@ -106,7 +106,7 @@ describe('цепочка: список и «Открыть на связи» (FR
     ]);
     await user.click(openers[1]!);
     expect(onSelectionChange).toHaveBeenCalledWith({ kind: 'edge', edgeId: 'e2' });
-    // the parent applied the selection of one connection, so the detail opens right on the message of the reader
+    // The parent applied the selection of one connection, so the detail opens right on the message of the reader
     view.rerender(
       <ContractsScreen
         store={store}

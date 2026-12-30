@@ -105,7 +105,7 @@ function order(markdown: string, needles: string[]) {
 }
 
 function expectQueueEdgeReversed(markdown: string) {
-  // the queue edge `in`: billing -> orders now, billing keeps its role on the queue (it reads) and its text
+  // The queue edge `in`: billing -> orders now, billing keeps its role on the queue (it reads) and its text
   expect(lines(markdown)).toContain('- billing → orders, Async.');
   expect(lines(markdown)).not.toContain('- orders → billing, Async.');
   expect(markdown).toContain('**Responsibility: billing (reads)**');
@@ -186,7 +186,7 @@ describe('A: reversal -> Save -> reopen -> export', () => {
     expect(lines(markdown)).toContain('- billing → order, HTTP.');
     expect(lines(markdown)).not.toContain('- order → billing, HTTP.');
     expect(lines(markdown)).toContain('### billing → order, HTTP.');
-    // billing is now the initiator and its own text follows it; order is the provider with its own text
+    // Billing is now the initiator and its own text follows it; order is the provider with its own text
     const at = order(markdown, [
       'Responsibility: billing (initiator)',
       NAME_Y,

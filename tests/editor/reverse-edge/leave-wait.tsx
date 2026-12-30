@@ -179,7 +179,7 @@ export async function stand(options: Options = {}) {
     isAutosaveOn: () => setting.autosave,
     onLeave,
   });
-  // every question and every bar the user was shown, in order
+  // Every question and every bar the user was shown, in order
   const questions: { name: string; error: Error | null; hasHalfSavedLink?: boolean }[] = [];
   const notices: string[] = [];
   let last = session.getSnapshot();
@@ -238,7 +238,7 @@ export async function stand(options: Options = {}) {
     getWork: () => session.unsavedWork,
     isAutosaveOn: () => setting.autosave,
   });
-  // every question of the window, in order; a question that only changes its text is one
+  // Every question of the window, in order; a question that only changes its text is one
   const windowAsked: string[] = [];
   let shown: string | null = null;
 

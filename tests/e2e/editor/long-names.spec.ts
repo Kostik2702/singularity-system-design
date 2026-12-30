@@ -184,9 +184,9 @@ for (const [label, path, text] of [
       Math.abs(settingsBox.y - schemaX.y),
       'Настройки и Экспорт на одной строке',
     ).toBeLessThanOrEqual(2);
-    // the buttons on the right stay inside the window
+    // The buttons on the right stay inside the window
     expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(1280);
-    // control: the cut is real, at least one of the names is wider than its box
+    // Control: the cut is real, at least one of the names is wider than its box
     const isCut = await isAnyTitleCut(header);
 
     expect(isCut, 'контроль: имя обрезано многоточием').toBe(true);
@@ -233,7 +233,7 @@ test('кр.2+7: имя узла в 2 строки, высота узла не м
     );
   }
 
-  // control: a short name takes one line
+  // Control: a short name takes one line
   const scrollHeight = await lineCountOfShortName(all);
 
   expect(scrollHeight).toBeLessThan(1.5);
@@ -330,7 +330,7 @@ test('кр.4: title у обрезанных строк проекта и схе�
     await schemaTitle.evaluate((target) => target.scrollWidth > target.clientWidth),
     'контроль: обрезано',
   ).toBe(true);
-  // the folder path on the projects screen
+  // The folder path on the projects screen
   await byTestId(page, 'btn-back').click();
   await expect(byTestId(page, 'project-row').first()).toBeVisible();
   const withTitle = await page

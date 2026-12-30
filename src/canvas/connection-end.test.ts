@@ -10,7 +10,7 @@ function plain(): HTMLElement {
   return element;
 }
 
-/** jsdom builds no TouchEvent with touches, and the lookup reads only `changedTouches`. */
+/** `jsdom` builds no `TouchEvent` with touches, and the lookup reads only `changedTouches`. */
 function touchEnd(changed: { clientX: number; clientY: number }[]): TouchEvent {
   const event = new Event('touchend');
 

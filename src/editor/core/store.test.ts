@@ -81,7 +81,7 @@ function twentyCommands(): EditorCommand[] {
   ];
 }
 
-// the end state of the twenty commands, written by hand
+// The end state of the twenty commands, written by hand
 const END_STATE = {
   formatVersion: 1,
   id: 'sch_1',
@@ -110,7 +110,7 @@ describe('history chain', () => {
     const snapshots: SchemaFile[] = [structuredClone(store.getState().schema)];
 
     for (const command of chain) {
-      clock.advance(5000); // far outside the merge window
+      clock.advance(5000); // Far outside the merge window
       run(store, command);
       snapshots.push(structuredClone(store.getState().schema));
     }
@@ -181,7 +181,7 @@ describe('history chain', () => {
 
     expect(HISTORY_LIMIT).toBe(200);
     expect(steps).toBe(200);
-    // the first five additions were evicted and cannot be undone
+    // The first five additions were evicted and cannot be undone
     expect(store.getState().schema.nodes.map((node) => node.id)).toEqual([
       'a',
       'b',
@@ -255,7 +255,7 @@ describe('errors', () => {
     const { store } = setup();
     const before = store.getState().schema;
 
-    run(store, rename('Overview')); // same name as now
+    run(store, rename('Overview')); // Same name as now
     run(store, { type: 'moveNodes', moves: [] });
     const state = store.getState();
 
@@ -589,7 +589,7 @@ describe('merging', () => {
     run(store, addServiceNode('d'));
     clock.advance(100);
     undo(store);
-    run(store, rename('R2')); // after undo the rename R1 must stay a separate entry
+    run(store, rename('R2')); // After undo the rename R1 must stay a separate entry
     undo(store);
     expect(store.getState().schema.name).toBe('R1');
 
@@ -642,7 +642,7 @@ function expectDirtyFollowsSave(store: EditorStore) {
 }
 
 describe('edge waypoints', () => {
-  // e1 has no layout entry at all, e2 has one point, e3 has an entry with no points
+  // `e1` has no layout entry at all, `e2` has one point, `e3` has an entry with no points
   const buildSchema = (): SchemaFile => {
     const schema = base();
 
@@ -744,14 +744,14 @@ describe('edge waypoints', () => {
       const { store } = start();
       const before = store.getState().schema;
 
-      run(store, waypointsCommand('e2')); // different: one point -> none
+      run(store, waypointsCommand('e2')); // Different: one point -> none
       undo(store);
       store.getState().markSaved();
       const saved = store.getState().schema;
 
       run(store, { type: 'setEdgeWaypoints', id: 'e2', waypoints: [{ x: 9, y: 9 }] });
-      run(store, waypointsCommand('e3')); // an entry with no points -> no points
-      run(store, waypointsCommand('e1')); // no entry -> no points
+      run(store, waypointsCommand('e3')); // An entry with no points -> no points
+      run(store, waypointsCommand('e1')); // No entry -> no points
       expect(store.getState().schema).toBe(saved);
       expect(store.getState().schema).toEqual(before);
       expect(store.getState().isDirty).toBe(false);
@@ -819,7 +819,7 @@ describe('edge waypoints', () => {
       drag(store, 'g', rename('R1'));
       clock.advance(10);
       drag(store, 'g', rename('R2'));
-      expect(steps(store)).toBe(1); // merged as a rename, not because of the gesture
+      expect(steps(store)).toBe(1); // Merged as a rename, not because of the gesture
     });
   });
 
@@ -1150,7 +1150,7 @@ describe('edge waypoints', () => {
 
       undo(store);
       expect('e1' in layoutEdges(store)).toBe(false);
-      // the saved file has the middle of the drag
+      // The saved file has the middle of the drag
       expect(store.getState()).toMatchObject({ canUndo: false, isDirty: true });
       redo(store);
       expect(points(store, 'e1')).toEqual([{ x: 4, y: 5 }]);
@@ -1171,7 +1171,7 @@ describe('edge waypoints', () => {
       expect('e1' in layoutEdges(store)).toBe(false);
       expect(store.getState().isDirty).toBe(true);
       redo(store);
-      // the saved file has [1], the document has [2]: the redo must land on the last state of the drag
+      // The saved file has [1], the document has [2]: the redo must land on the last state of the drag
       expect(points(store, 'e1')).toEqual([{ x: 2, y: 3 }]);
       expect(store.getState().isDirty).toBe(true);
       undo(store);
@@ -1238,7 +1238,7 @@ describe('edge waypoints', () => {
     it('a gesture key never meets the key of another command, whatever the gesture id says', () => {
       const { store, clock } = start();
 
-      // gesture ids that spell the field of the label edit and the like
+      // Gesture ids that spell the field of the label edit and the like
       for (const [i, id] of ['name', 'description', 'type'].entries()) {
         run(store, { type: 'updateEdge', id: 'e2', patch: { name: `n-${id}` } });
         clock.advance(10);
@@ -1248,7 +1248,7 @@ describe('edge waypoints', () => {
         clock.advance(10);
       }
 
-      // label edits next to each other merge as before; every drag stays apart from them
+      // Label edits next to each other merge as before; every drag stays apart from them
       expect(steps(store)).toBe(7);
       expect(store.getState().schema).toEqual(buildSchema());
     });
@@ -1385,7 +1385,7 @@ describe('isDirty', () => {
     undo(store);
     expect(store.getState().isDirty).toBe(true);
     clock.advance(5000);
-    run(store, addServiceNode('e')); // the saved state (with d) is cut off
+    run(store, addServiceNode('e')); // The saved state (with d) is cut off
     expect(store.getState().isDirty).toBe(true);
     undo(store);
     expect(store.getState().isDirty).toBe(true);
@@ -1405,10 +1405,10 @@ describe('isDirty', () => {
     store.getState().markSaved();
     clock.advance(5000);
     run(store, addServiceNode('d'));
-    undo(store); // back to the saved state
+    undo(store); // Back to the saved state
     expect(store.getState().isDirty).toBe(false);
     clock.advance(5000);
-    run(store, addServiceNode('e')); // cuts off "d", not the saved state
+    run(store, addServiceNode('e')); // Cuts off "d", not the saved state
     expect(store.getState().isDirty).toBe(true);
     undo(store);
     expect(store.getState().isDirty).toBe(false);
@@ -1417,7 +1417,7 @@ describe('isDirty', () => {
   it('stays dirty when the saved state is evicted by the history limit', () => {
     const { store, clock } = setup();
 
-    store.getState().markSaved(); // saved = the initial state
+    store.getState().markSaved(); // Saved = the initial state
 
     for (let i = 1; i <= HISTORY_LIMIT; i++) {
       clock.advance(5000);
@@ -1436,7 +1436,7 @@ describe('isDirty', () => {
     }
 
     clock.advance(5000);
-    run(store, addServiceNode('extra')); // evicts the oldest entry, so the initial state is unreachable
+    run(store, addServiceNode('extra')); // Evicts the oldest entry, so the initial state is unreachable
 
     for (let i = 0; i < HISTORY_LIMIT; i++) {
       undo(store);
@@ -1487,7 +1487,7 @@ describe('selection', () => {
     const { store } = setup();
 
     store.getState().select({ nodes: ['a', 'b', 'c'], edges: ['e1', 'e2', 'e3'] });
-    run(store, { type: 'removeNodes', ids: ['b'] }); // takes e1 and e2 too
+    run(store, { type: 'removeNodes', ids: ['b'] }); // Takes e1 and e2 too
     expect(store.getState().selection).toEqual({ nodes: ['a', 'c'], edges: ['e3'] });
   });
 
@@ -1575,7 +1575,7 @@ describe('store contract', () => {
     const store = createEditorStore(base());
 
     run(store, rename('R1'));
-    run(store, rename('R2')); // same millisecond or nearby: merges
+    run(store, rename('R2')); // Same millisecond or nearby: merges
     undo(store);
     expect(store.getState().schema.name).toBe('Overview');
   });
@@ -1651,7 +1651,7 @@ describe('history of moves', () => {
     const start = store.getState().schema;
 
     run(store, { type: 'moveNodes', moves: [{ id: 'a', x: 50, y: 60 }] });
-    run(store, { type: 'moveNodes', moves: [{ id: 'b', x: 70, y: 4 }] }); // y unchanged: one coordinate only
+    run(store, { type: 'moveNodes', moves: [{ id: 'b', x: 70, y: 4 }] }); // `y` unchanged: one coordinate only
     undo(store);
     undo(store);
     expect(store.getState().schema).toEqual(start);
@@ -1706,7 +1706,7 @@ describe('history of moves', () => {
 });
 
 describe('removeSelection', () => {
-  // unknown fields on elements and in the layout must survive the round trip
+  // Unknown fields on elements and in the layout must survive the round trip
   const rich = (): SchemaFile => {
     const schema = base();
 
@@ -1741,7 +1741,7 @@ describe('removeSelection', () => {
     expect(after.nodes.map((node) => node.id)).toEqual(['a', 'c']);
     undo(store);
     expect(store.getState().schema).toEqual(rich());
-    // arrays keep their order byte for byte; only the key order inside the layout maps may differ
+    // Arrays keep their order byte for byte; only the key order inside the layout maps may differ
     const restored = store.getState().schema;
 
     expect(JSON.stringify([restored.nodes, restored.edges])).toBe(

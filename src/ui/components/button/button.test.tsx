@@ -10,7 +10,7 @@ import { Button, buttonVariantClass } from './button';
 
 afterEach(cleanup);
 
-// jsdom does not apply the Tailwind CSS, so the styles of the app are built here and their selectors are matched
+// `jsdom` does not apply the Tailwind CSS, so the styles of the app are built here and their selectors are matched
 // against the rendered button: the check does not depend on how a variant is called.
 async function utilityRules(classes: string) {
   // Of the packages only Tailwind is read: the other imports are fonts, which have no utilities.

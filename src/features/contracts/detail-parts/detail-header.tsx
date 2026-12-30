@@ -9,7 +9,7 @@ export function DetailHeader({ row, edge, title, contract, isEditing, t }: Detai
 
   return (
     <header className="flex flex-col gap-1">
-      {/* an unnamed gRPC or a long path wraps in the heading instead of stretching the view */}
+      {/* An unnamed gRPC or a long path wraps in the heading instead of stretching the view */}
       <h2
         data-focus="detail"
         tabIndex={-1}

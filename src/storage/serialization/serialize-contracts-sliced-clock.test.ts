@@ -15,7 +15,7 @@ describe('serializeContractsSliced: the clock of a slice', () => {
     let now = 0;
     let yields = 0;
 
-    // every reading is one millisecond of work, the page keeps the thread for 100 ms
+    // Every reading is one millisecond of work, the page keeps the thread for 100 ms
     vi.spyOn(performance, 'now').mockImplementation(() => {
       now += 1;
 

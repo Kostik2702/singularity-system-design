@@ -23,7 +23,7 @@ export function screenContextOf(input: ContractsScreenContextInput): ContractsSc
   const isEdgeSelected = slice.selection.kind === CONTRACT_LIST_KIND.edge;
   const canEdit = phase === CONTRACTS_PHASE.ready && view.isLoaded && isEdgeSelected;
   const queueEnd = slice.edges[0]?.queueEnd ?? null;
-  // null: there is no filter field, so no filter applies, as nothing could clear it.
+  // `null`: there is no filter field, so no filter applies, as nothing could clear it.
   // The text stays in the state.
   const filter = canEdit && view.total > 1 ? view.typed : null;
 

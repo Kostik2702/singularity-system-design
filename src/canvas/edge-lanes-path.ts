@@ -22,7 +22,7 @@ export function laneShift({ index, count, isReversed }: EdgeLane): number {
     return 0;
   }
 
-  // the same lines are on the other hand of an edge that runs the other way
+  // The same lines are on the other hand of an edge that runs the other way
   return isReversed ? -lane : lane;
 }
 
@@ -82,7 +82,7 @@ function movedCorners(
   shift: number,
 ): Point[] | null {
   const count = points.length;
-  // the right hand of a leg on the screen, where y runs down: east -> south
+  // The right hand of a leg on the screen, where y runs down: east -> south
   const right = (heading: Point): Point => ({ x: -heading.y, y: heading.x });
   const out: Point[] = [];
 

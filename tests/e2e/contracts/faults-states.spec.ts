@@ -39,12 +39,12 @@ test.use({ locale: 'en-US' });
 
 const BACKUP = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
 
-/** the button is both in the panel and in the header of the view; take the first */
+/** The button is both in the panel and in the header of the view; take the first */
 function back(page: Page) {
   return buttonNamed(page, 'Back to schema').first();
 }
 
-/** a sound contracts file of this schema: two contracts on Web App → Auth Service */
+/** A sound contracts file of this schema: two contracts on Web App → Auth Service */
 async function readGoodContracts(page: Page, contractsPath: string): Promise<string> {
   const edges = { e_web_auth: [TOKEN, { id: 'c_p', form: 'http', method: 'GET', path: '/me' }] };
 
@@ -55,7 +55,7 @@ async function readGoodContracts(page: Page, contractsPath: string): Promise<str
   });
 }
 
-/** openWorld parses the body as JSON, so a file that is not JSON is put apart */
+/** `openWorld` parses the body as JSON, so a file that is not JSON is put apart */
 async function openCorrupt(page: Page): Promise<{ contractsPath: string }> {
   const { contractsPath } = await openWorld(page, promised());
 
@@ -79,7 +79,7 @@ test('S-16.10 файл не найден: путь и число 2, «Try again�
   await put(page, contractsPath, await readGoodContracts(page, contractsPath));
   await buttonNamed(page, 'Try again').click();
   await expect(rows(page)).toHaveCount(2);
-  // control of "no button": the same query finds the button in an ordinary list
+  // Control of "no button": the same query finds the button in an ordinary list
   await expect(buttonNamed(page, 'Add contract')).toHaveCount(1);
 });
 
@@ -96,7 +96,7 @@ test('S-16.11 / С-08 повреждённый файл: путь и перва�
   await back(page).click();
   await startLog(page);
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
-  // autosave must leave the contracts file alone too
+  // Autosave must leave the contracts file alone too
   await setAutosave(page, { isOn: true });
   await dragNode(page, byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }), {
     dx: 40,
@@ -163,7 +163,7 @@ test('S-16.13 / С-08 «Start over»: «Cancel» ничего не меняет;
   const log = await takeLog(page);
 
   expect(writesTo(log, contractsPath)).toEqual([]);
-  // control: the copy was tried, so the failure hit exactly it
+  // Control: the copy was tried, so the failure hit exactly it
   expect(log.filter((entry) => /^write/.test(entry.op) && BACKUP.test(entry.path)).length).toBe(1);
   await back(page).click();
   await moveAndSaveSchema(page, schemaPathOf(contractsPath));
@@ -219,7 +219,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
     }) => {
       const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
-      // a live schema owns the foreign file; a file of an unknown schema is a leftover, not a foreign one
+      // A live schema owns the foreign file; a file of an unknown schema is a leftover, not a foreign one
       await moveAndSaveSchema(page, schemaPathOf(contractsPath));
       await addPayments(page, 'schemas/payments.json');
       await reopenChat(page);
@@ -250,7 +250,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
     });
   }
 
-  // a read error: the chunk that stores the contracts does not load
+  // A read error: the chunk that stores the contracts does not load
   test('S-16.15 ошибка чтения: «Could not read the contracts», только «Try again»; лист цел, повтор читает', async ({
     page,
   }) => {
@@ -382,7 +382,7 @@ test('S-16.20 файл не появлялся: копии и полосы не�
   await saved(page);
   await expect(page.getByText(/appeared on disk/)).toHaveCount(0);
   expect(await diskPaths(page, BACKUP)).toEqual([]);
-  // control of the query for copies: it finds a path that is in the snapshot
+  // Control of the query for copies: it finds a path that is in the snapshot
   expect(await diskPaths(page, /\.contracts\.json$/)).toEqual([contractsPath]);
 });
 
@@ -415,7 +415,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
   await expect(page.getByRole('textbox', { name: 'Path', exact: true })).toHaveValue('/me');
   await expect(page.getByText(/appeared on disk/)).toHaveCount(0);
   expect(await diskPaths(page, BACKUP)).toEqual([]);
-  // the failure is gone: first a byte-for-byte copy of the file that appeared, then the file of the app
+  // The failure is gone: first a byte-for-byte copy of the file that appeared, then the file of the app
   await page.keyboard.press(SAVE);
   await contractsOnDisk(
     page,
@@ -429,11 +429,11 @@ test('S-16.20 / С-21 файл появился, копию создать не 
   expect(await fileText(page, backups[0]!)).toBe(appeared);
 });
 
-// a write cycle that hangs turns the test red by its timeout
+// A write cycle that hangs turns the test red by its timeout
 test.describe('С-05 / С-04 сбой одной из двух записей: ошибка видна, циклов записи не больше двух', () => {
   test.setTimeout(45_000);
 
-  /** the detail in edit mode; the sheet has been saved once, so the schema file is in the snapshot */
+  /** The detail in edit mode; the sheet has been saved once, so the schema file is in the snapshot */
   async function tokenEdit(page: Page, { isAutosaveOn }: { isAutosaveOn: boolean }) {
     const { contractsPath } = await openWorld(page, tokenWorld());
     const schemaPath = schemaPathOf(contractsPath);
@@ -680,7 +680,7 @@ test('SSD-598 written:false (C write fails): no bar; the repeat — the bar name
   const backups = await diskPaths(page, BACKUP);
 
   expect(backups).toHaveLength(1);
-  // control: this query finds a bar once it is there (below)
+  // Control: this query finds a bar once it is there (below)
   await expect(barOf(page)).toHaveCount(0);
   await expect(page.getByText(/Contracts started over/)).toHaveCount(0);
   await confirmStartOver(page, /^Start over$/, /^Start over$/);

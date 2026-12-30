@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  // the watch of the pointer is one for all the sessions of the file
+  // The watch of the pointer is one for all the sessions of the file
   await mouse.down('header');
   await mouse.up();
 });
@@ -347,7 +347,7 @@ describe('S-8: the way out meets another work with the disk', () => {
 
     expect(kept).toHaveLength(1);
     expect(await inFile(world, kept[0]!.file)).toContain('moved');
-    // the window "brought back" names it
+    // The window "brought back" names it
     expect(world.now().returned).toEqual([kept[0]!.id]);
     free(world);
   });
@@ -584,7 +584,7 @@ describe('NFR-2: a name is confirmed, the button is held on the node and never l
     await vi.advanceTimersByTimeAsync(600);
     expect(mouse.held()).toBe(true);
 
-    // a creation confirmed by a key shows the new schema at the release only, however late
+    // A creation confirmed by a key shows the new schema at the release only, however late
     if (what === 'a creation' && how === 'Enter') {
       await vi.advanceTimersByTimeAsync(600_000);
       expect(end).not.toHaveBeenCalled();

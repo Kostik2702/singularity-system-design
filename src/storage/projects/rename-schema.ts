@@ -63,7 +63,7 @@ async function runRename(
   const read = await attempt(path, () => adapter.readBytes(path));
   const readable = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
 
-  // another project in the folder is told before anything its schema files could say
+  // Another project in the folder is told before anything its schema files could say
   if (!readable.ok && readable.error.code === PROJECT_ERROR.projectMismatch) {
     return readable;
   }
@@ -81,7 +81,7 @@ async function followEntry(
   const disk = readable.ok ? readable.value : null;
   const entry = disk?.schemas.find((candidate) => candidate.id === schemaId);
   const isRemoved = disk !== null && entry === undefined;
-  // a refusal for a schema that was removed from the project says so
+  // A refusal for a schema that was removed from the project says so
   const lost = isRemoved
     ? await lostSchemas({ adapter, dir: project.dir }, project.manifest, disk)
     : [];
@@ -96,7 +96,7 @@ async function followEntry(
 
     run.read = await attempt(run.path, () => adapter.readBytes(run.path));
   } else if (isRemoved) {
-    // the entry is gone: the file is judged by what it holds after the lost ones were read
+    // The entry is gone: the file is judged by what it holds after the lost ones were read
     run.read = await attempt(run.path, () => adapter.readBytes(run.path));
     noteIfAway(lost, schemaId, run.read);
   }
@@ -104,7 +104,7 @@ async function followEntry(
   return checkRenamed(rename, run, { readable, disk, entry, lost });
 }
 
-// gone or another's by now, though `lostSchemas` saw it in place: lost all the same
+// Gone or another's by now, though `lostSchemas` saw it in place: lost all the same
 function noteIfAway(lost: string[], schemaId: string, read: ProjectResult<Uint8Array>): void {
   const isAway = read.ok
     ? schemaOwnerOf(read.value, schemaId).kind === SCHEMA_OWNER.foreign
@@ -128,7 +128,7 @@ async function checkRenamed(
   }
 
   const before = read.value;
-  // decoded the way `readText` does it (a leading BOM dropped, bad sequences replaced)
+  // Decoded the way `readText` does it (a leading BOM dropped, bad sequences replaced)
   const parsed = parseSchemaFile(new TextDecoder().decode(before));
 
   const isGone = disk !== null && entry === undefined;
@@ -137,7 +137,7 @@ async function checkRenamed(
     return withLost(schemaNotFound(rename), lost, schemaId);
   }
 
-  // the errors of the schema file come before those of project.json
+  // The errors of the schema file come before those of project.json
   if (!parsed.ok) {
     const error = withHolder(
       fromFormat(parsed, path),
@@ -152,7 +152,7 @@ async function checkRenamed(
     return readable;
   }
 
-  // the name of this schema never goes into the file of another; asked of the bytes read above
+  // The name of this schema never goes into the file of another; asked of the bytes read above
   const owner = parsed.data.id === schemaId ? null : schemaOwnerOf(before, schemaId);
 
   if (owner?.kind === SCHEMA_OWNER.foreign) {
@@ -166,7 +166,7 @@ function schemaNotFound({ project, schemaId }: SchemaRename): ProjectResult<neve
   return fail({ code: PROJECT_ERROR.schemaNotFound, path: project.dir, schemaId });
 }
 
-// the entry is gone: the file is not this schema's by what it holds, or its path is another schema's by now
+// The entry is gone: the file is not this schema's by what it holds, or its path is another schema's by now
 function isNoLongerOwn(
   disk: Project['manifest'],
   { parsed, before, file }: RenamedSheet,
@@ -209,10 +209,10 @@ async function writeName(
     },
   });
 
-  // a file whose path was given away is not put back: it would replace the schema that has it now; nor is one
+  // A file whose path was given away is not put back: it would replace the schema that has it now; nor is one
   // in a folder that holds another project by now
   if (!saved.ok && !isTaken && saved.error.code !== PROJECT_ERROR.projectMismatch) {
-    // the file may have changed hands since it was written: only one that still is this one's
+    // The file may have changed hands since it was written: only one that still is this one's
     const owner = await schemaFileOwner(adapter, path, schemaId);
 
     if (owner.ok && owner.value.kind === SCHEMA_OWNER.own) {

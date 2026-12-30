@@ -68,7 +68,7 @@ describe('Canvas handlers see the schema of the event, not of the opening', () =
     const body = document.createElement('div');
 
     body.dataset.nodeId = 'n_new';
-    // the node under the pointer is the one the browser lists at the point of the release; jsdom
+    // The node under the pointer is the one the browser lists at the point of the release; jsdom
     // has no `elementsFromPoint`
     Object.defineProperty(document, 'elementsFromPoint', {
       configurable: true,

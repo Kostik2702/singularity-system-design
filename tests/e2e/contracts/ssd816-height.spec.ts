@@ -69,7 +69,7 @@ for (const [name, text, tall] of [
     expect(await regionOverflow(page)).toBe(0);
 
     if (name === 'три строки') {
-      // two lines of text more: the height of a line comes from the computed style of the field
+      // Two lines of text more: the height of a line comes from the computed style of the field
       const line = await field.evaluate((element) =>
         parseFloat(getComputedStyle(element).lineHeight),
       );
@@ -83,7 +83,7 @@ for (const [name, text, tall] of [
           const [rect, style] = [element.getBoundingClientRect(), getComputedStyle(element)];
           const line = parseFloat(style.lineHeight);
 
-          // the first line: a one-line field centres its text, a multi-line one starts at the top padding
+          // The first line: a one-line field centres its text, a multi-line one starts at the top padding
           return element.tagName === 'INPUT'
             ? rect.top + rect.height / 2
             : rect.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop) + line / 2;
@@ -106,7 +106,7 @@ const MIN_DESCRIPTION = 164;
 // The shares of the other columns depend on the width of the substituted field and on the font of the machine.
 const NEAR = 8;
 
-// every description cell gets a copy of the name field of its row, in the ordinary font of a description
+// Every description cell gets a copy of the name field of its row, in the ordinary font of a description
 function swapForSingleLines(block: Locator) {
   return block.locator('tbody tr').evaluateAll((rows) =>
     rows
@@ -123,7 +123,7 @@ function swapForSingleLines(block: Locator) {
   );
 }
 
-// the own width of a one-line field on this machine: a copy outside the table, where nothing stretches it
+// The own width of a one-line field on this machine: a copy outside the table, where nothing stretches it
 function naturalWidth(block: Locator, column: number) {
   return block
     .locator(`tbody tr:first-child td:nth-child(${column + 1}) input`)
@@ -295,7 +295,7 @@ test.describe('S-5 текст сменился не набором', () => {
   });
 });
 
-// the entry into the edit mode and the click scroll the view for hundreds of ms more: wait until it stays
+// The entry into the edit mode and the click scroll the view for hundreds of ms more: wait until it stays
 async function scrollToEndAndStay(page: Page): Promise<void> {
   let still = 0;
 
@@ -340,7 +340,7 @@ function scrollPlace(field: Locator) {
   });
 }
 
-// a late scroll comes after hundreds of ms: the place has to hold after the typing too
+// A late scroll comes after hundreds of ms: the place has to hold after the typing too
 async function expectPlaceHeld(field: Locator, before: number[]): Promise<void> {
   let calm = 0;
 
@@ -484,7 +484,7 @@ function lookOf(element: Locator) {
   });
 }
 
-// the focus ring (2px and 1px offset) is not clipped by any ancestor
+// The focus ring (2px and 1px offset) is not clipped by any ancestor
 function clippingAncestor(field: Locator) {
   return field.evaluate((fieldElement) => {
     const rect = fieldElement.getBoundingClientRect();
@@ -530,7 +530,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await field.hover();
     expect(await lookOf(field)).toEqual(hoverName);
-    expect(hoverName.border).not.toBe(calm.border); // control: hovering changes the border
+    expect(hoverName.border).not.toBe(calm.border); // Control: hovering changes the border
     await shot('hover');
     await page.mouse.move(2, 2);
     await name.focus();

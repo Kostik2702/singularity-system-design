@@ -37,7 +37,7 @@ async function tokenDetail(
   await rows(page).first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
-  // the contracts as the history left them: the snapshot of the storage changes at the next write of the app
+  // The contracts as the history left them: the snapshot of the storage changes at the next write of the app
   const contractsBefore = await fileText(page, contractsPath);
 
   expect(
@@ -60,7 +60,7 @@ async function reopenToken(page: Page): Promise<void> {
 test('S-16.1 автосохранение правки контракта переживает перезапуск: у связи «GET /me»', async ({
   page,
 }) => {
-  // the schema has no contracts and there is no contracts file: the first edit creates it
+  // The schema has no contracts and there is no contracts file: the first edit creates it
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
   await setAutosave(page, { isOn: true });
@@ -82,7 +82,7 @@ test('S-16.1 автосохранение правки контракта пер
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText(/GET\s*\/me/);
-  // the neighbouring edge did not get the contract
+  // The neighbouring edge did not get the contract
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await selectEdge(page, 'Auth Service', 'Billing');
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
@@ -96,7 +96,7 @@ test('S-16.2 явное сохранение Ctrl+S из детали: «Не с
   await behavior(page).fill('Новое');
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
   await expect(saveStatus(page)).toHaveText(/^Unsaved/);
-  // with autosave off the edit did not reach the file
+  // With autosave off the edit did not reach the file
   expect(await fileText(page, contractsPath)).toBe(contractsBefore);
   await page.keyboard.press(SAVE);
   await saved(page);
@@ -107,7 +107,7 @@ test('S-16.2 явное сохранение Ctrl+S из детали: «Не с
   );
 
   expect(contractsFile.edges.e_web_auth).toHaveLength(1);
-  // the level of the view, the edit mode and the focus do not change
+  // The level of the view, the edit mode and the focus do not change
   await expect(editor(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
   await expect(behavior(page)).toBeFocused();
@@ -128,7 +128,7 @@ test('S-16.3 «К списку» и «К схеме» с несохранённ�
   await expect(leaveDialog(page)).toHaveCount(0);
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
   await expect(saveStatus(page)).toHaveText(/^Unsaved/);
-  // control of the same query: leaving to the projects with the same edits does ask
+  // Control of the same query: leaving to the projects with the same edits does ask
   await page.getByRole('button', { name: /Back to projects/ }).click();
   await expect(leaveDialog(page)).toBeVisible();
 });
@@ -195,7 +195,7 @@ test('С-15 при автосохранении уход к проектам и�
   const { contractsPath } = await tokenDetail(page, { isAutosaveOn: true });
 
   await behavior(page).fill('Новое');
-  await visible(page, 'btn-back').click(); // at once, before the timer of autosave
+  await visible(page, 'btn-back').click(); // At once, before the timer of autosave
   await expect(byTestId(page, 'project-row').filter({ hasText: 'Chat' })).toBeVisible();
   await expect(leaveDialog(page)).toHaveCount(0);
   await contractsOnDisk(
@@ -217,7 +217,7 @@ test('S-16.6 / С-04 ошибка записи из вида контракто�
   await page.keyboard.press(SAVE);
   await expect(saveStatus(page)).toHaveAttribute('data-state', 'error');
   await expect(saveStatus(page)).toContainText('Save failed');
-  // the user stays in the view, the edits are in memory, the file is not written
+  // The user stays in the view, the edits are in memory, the file is not written
   await expect(byTestId(page, 'contracts-view')).toBeVisible();
   await expect(editor(page)).toBeVisible();
   await expect(behavior(page)).toHaveValue('Новое');

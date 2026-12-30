@@ -38,7 +38,7 @@ test('A4 контроль: сканер видит нарушение на эк�
 for (const theme of THEMES) {
   test(`A1: экран проектов, тема ${theme}: нет serious/critical`, async ({ page }, info) => {
     await gotoProjects(page);
-    await createProject(page, 'Chat'); // a row of the list must be scanned too
+    await createProject(page, 'Chat'); // A row of the list must be scanned too
     await backToProjects(page);
     await openSettings(page);
     await chooseTheme(page, 'en', theme);
@@ -97,7 +97,7 @@ for (const theme of THEMES) {
       await expectTheme(page, theme);
       await expect(page.getByRole('dialog', { name: TEXT[language].settings })).toBeVisible();
       const { results, blocking } = await axeScan(page);
-      // the scanner must see the window itself, so its "Done" button has to be among the checked nodes
+      // The scanner must see the window itself, so its "Done" button has to be among the checked nodes
       const isScanned = [...results.passes, ...results.violations].some((violation) =>
         violation.nodes.some((node) => JSON.stringify(node.target).includes('settings-done')),
       );

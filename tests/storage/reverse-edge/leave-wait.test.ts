@@ -248,7 +248,7 @@ describe('S-11: the awaited save fails: one question with its reason', () => {
       questionsAsked: 1,
     });
     expect(reasonPath(leaveQuestionOf(world)!.error)).toBe(fileOf(world, point));
-    // the button "Don't save" is there exactly while the two files agree
+    // The button "Don't save" is there exactly while the two files agree
     expect(leaveQuestionOf(world)!.hasHalfSavedLink === true).toBe(point !== 'C');
     expect((await direction(world)).agree).toBe(point === 'C');
     world.session.answerLeave('cancel');
@@ -321,7 +321,7 @@ describe('S-15: "Don\'t save" after Ctrl+S under the open question', () => {
     ['fails at S', 'S', 'held', HALF],
     ['fails at S', 'S', 'ended', HALF],
   ];
-  // the same text `%o` gave for each pair, so the names of the tests stay
+  // The same text `%o` gave for each pair, so the names of the tests stay
   const PAIR_LABELS = new Map([
     [REVERSED, "{ from: 'billing', …(2) }"],
     [STRAIGHT, "{ from: 'orders', dir: 'forward', …(1) }"],
@@ -351,7 +351,7 @@ describe('S-15: "Don\'t save" after Ctrl+S under the open question', () => {
       world.session.answerLeave('discard');
       await calm();
       expect(timesDone(world, way)).toBe(0);
-      // while the answer waits the question is closed and the sheet is not available
+      // While the answer waits the question is closed and the sheet is not available
       expect(leaveQuestionOf(world)).toBeNull();
       expect(snapshot(world).isBusy).toBe(true);
       expect(status(world)).toBe('saving');
@@ -404,7 +404,7 @@ async function expectClosingOutcome(world: World, { closing, point, pair }: Clos
   }
 
   expect(await direction(world)).toEqual(pair);
-  // after the end of this save nothing else is written
+  // After the end of this save nothing else is written
   const before = [...world.adapter.writes];
 
   await advanceTime(AUTOSAVE_DELAY_MS * 5);
@@ -463,7 +463,7 @@ describe('S-16: the same when the window closes', () => {
       closing.guard.answer('discard');
       await calm();
       expect(closing.decided()).toBe(false);
-      // the question stays, its buttons are not available
+      // The question stays, its buttons are not available
       expect(closing.guard.getState()).toMatchObject({ open: true, isBusy: true });
       held.release();
       await untilReal(() => expect(closing.guard.getState().isBusy).toBe(false));
@@ -508,7 +508,7 @@ describe('S-17: a save begun under the question of the window that does not end'
 });
 
 async function expectAutosaveOnNextEdit(world: World) {
-  // the lead's decision: autosave waits for the next edit
+  // The lead's decision: autosave waits for the next edit
   world.adapter.writes.length = 0;
   await advanceTime(AUTOSAVE_DELAY_MS * 5);
   await calm();
@@ -729,7 +729,7 @@ interface Outcome {
 function expectOutcome(world: World, { pair, opened, timesRead, newAtLeave }: Outcome) {
   if (opened === null) {
     expect(world.onLeave).toHaveBeenCalledTimes(1);
-    // what was confirmed before the way out is done before it, and once
+    // What was confirmed before the way out is done before it, and once
     expect(newAtLeave).toEqual([pair === 'create + leave' ? 1 : 0]);
   } else {
     expect(world.onLeave).not.toHaveBeenCalled();
@@ -763,7 +763,7 @@ describe('S-20: a second way out while the first one waits: the latest one count
     }
 
     await calm();
-    // both wait for the save under way
+    // Both wait for the save under way
     expect(world.open().schemaId).toBe(world.id);
     expect(world.onLeave).not.toHaveBeenCalled();
     held.release();
@@ -780,7 +780,7 @@ describe('S-20: a second way out while the first one waits: the latest one count
 
     expectOutcome(world, { pair, opened, timesRead, newAtLeave });
 
-    // the schema chosen first may open for a moment and is not read again; one nobody chose is not read
+    // The schema chosen first may open for a moment and is not read again; one nobody chose is not read
     expect(timesRead('other')).toBeLessThanOrEqual(pair === 'create + leave' ? 0 : 1);
 
     if (opened !== 'third') {
@@ -991,12 +991,12 @@ describe('S-24: no save under way: the question opens in the same call and touch
         }),
     });
 
-    // the control: the log sees what the session does
+    // The control: the log sees what the session does
     expect(ops.length).toBeGreaterThan(0);
     await prepare(world);
     ops.length = 0;
     go(world, way);
-    // no wait of any kind before this line
+    // No wait of any kind before this line
     const question: Record<string, unknown> = { name: 'Orders', error: null };
 
     if (!isOffered) {
@@ -1135,7 +1135,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
       disk.failing.clear();
 
       if (i === 0) {
-        // back to a question with three buttons
+        // Back to a question with three buttons
         save(world);
         await untilReal(() => expect(status(world)).toBe('saved'));
         reverse(world);
@@ -1191,7 +1191,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
           await closing.done;
           expect(closing.closed()).toBe(true);
           expect(await direction(world)).toEqual(REVERSED);
-          // the window that could not be closed: the platform tells the guard
+          // The window that could not be closed: the platform tells the guard
           closing.guard.onCloseFailed();
         }
       }
@@ -1308,7 +1308,7 @@ describe('Delete while a way out is under way', () => {
 
     await expectDeleteKeptOut(world);
     held.release();
-    // the schema chosen after "to the projects" opens, so what became of the node is read in the file
+    // The schema chosen after "to the projects" opens, so what became of the node is read in the file
     await untilReal(() => expect(timesDone(world, 'select')).toBe(1));
     await calm();
     expect(world.open().schemaId).toBe(world.otherId);
@@ -1381,7 +1381,7 @@ describe('the answer comes at the very end of the save', () => {
       expect(snapshot(world).isBusy).toBe(false);
     }
 
-    // the control: some of the answers came before the question had changed, and some after
+    // The control: some of the answers came before the question had changed, and some after
     expect(early).toBeGreaterThan(0);
     expect(early).toBeLessThan(steps.length);
   }, 60_000);

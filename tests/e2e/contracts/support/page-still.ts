@@ -5,7 +5,7 @@ export interface Place {
   /** `header` is the top of the page header */
   page: { height: number; width: number; y: number; x: number; header: number };
   window: { height: number; width: number };
-  /** the closest ancestor of the element that scrolls vertically */
+  /** The closest ancestor of the element that scrolls vertically */
   area: { top: number; max: number; scrollWidth: number };
 }
 
@@ -58,7 +58,7 @@ export async function placeOf(inside: Locator): Promise<Place> {
   });
 }
 
-/** the height of rows not yet seen is approximate, so it repeats until the end stops moving away */
+/** The height of rows not yet seen is approximate, so it repeats until the end stops moving away */
 export async function areaToEnd(inside: Locator): Promise<Place> {
   for (let i = 0; i < 40; i++) {
     const now = await placeOf(inside);
@@ -81,7 +81,7 @@ export async function areaToEnd(inside: Locator): Promise<Place> {
   throw new Error('область не дошла до конца');
 }
 
-/** control: without a scrolling area the check of the page proves nothing */
+/** Control: without a scrolling area the check of the page proves nothing */
 export function expectAreaScrolls(place: Place): void {
   expect(place.area.max, 'содержимое области длиннее области').toBeGreaterThan(100);
 }
@@ -90,7 +90,7 @@ export function expectPageStill(place: Place): void {
   expect(place.page).toEqual({ ...place.window, y: 0, x: 0, header: 0 });
 }
 
-/** inside the window and cut by no scrolling ancestor */
+/** Inside the window and cut by no scrolling ancestor */
 export async function expectWhole(what: Locator): Promise<void> {
   const cut = await what.evaluate((element) => {
     const box = element.getBoundingClientRect();

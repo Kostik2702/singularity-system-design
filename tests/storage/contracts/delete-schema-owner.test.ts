@@ -23,7 +23,7 @@ import { FIRST_DAY } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
 import type { ManifestPair } from './support';
 
-// the fake plugin puts the Tauri commands on window, which the node environment does not have
+// The fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
 
@@ -177,7 +177,7 @@ class World {
   async entries(): Promise<ManifestPair[]> {
     return (await this.raw()).schemas.map((schema) => [schema.id, schema.file] as const);
   }
-  /** project.json written past the application, as another program would. */
+  /** `project.json` written past the application, as another program would. */
   async writeEntries(entries: readonly ManifestPair[]): Promise<void> {
     const manifest = await this.raw();
 
@@ -348,7 +348,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
 });
 
 describe('the pair under the name of the deleted schema', () => {
-  // the third column: which of the two files stay
+  // The third column: which of the two files stay
   type Row = [schema: Content | null, contracts: Content | null, left: string[]];
   const pair = async ([schema, contracts, left]: Row, unread: string[] = []) => {
     const files: Files = {
@@ -466,7 +466,7 @@ describe('the pair under the name of the deleted schema', () => {
     ['no file | contracts B', null, contractsOf('sch_b'), [CONTRACTS_PATH_A]],
     ['no file | not JSON', null, NOT_JSON, []],
     ['contracts A | schema A', contractsOf('sch_a'), sheetOf('sch_a'), []],
-    // the owner is known by the key of the other kind
+    // The owner is known by the key of the other kind
     [
       'AC-10 contracts A | contracts B',
       contractsOf('sch_a'),
@@ -496,7 +496,7 @@ describe('the pair under the name of the deleted schema', () => {
       sheetOf('sch_\uFFFD', { schemaId: 'sch_b' }),
       [SHEET_FILE_A],
     ],
-    // another id with U+FFFD is still no owner: the pair rule keeps both
+    // Another id with U+FFFD is still no owner: the pair rule keeps both
     ['another id with U+FFFD | contracts B', sheetOf('x_\uFFFD'), [SHEET_FILE_A, CONTRACTS_PATH_A]],
   ])('the id of the deleted schema holds U+FFFD: %s', async (label, schema, left) => {
     const contracts = label.endsWith('contracts B')
@@ -613,7 +613,7 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
       SCHEMA_B,
       FILES_OF_SCHEMA_B,
     ],
-    // b.json holds the id of A, so the lost entry of B is not written; the window still has B
+    // `b.json` holds the id of A, so the lost entry of B is not written; the window still has B
     [
       'only the project in memory has B',
       [SCHEMA_A, SCHEMA_B],
@@ -629,7 +629,7 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
       FILES_OF_SCHEMA_B,
     ],
     [
-      // the files to remove are those of the path on disk, where each file is with its own schema
+      // The files to remove are those of the path on disk, where each file is with its own schema
       'the paths are swapped in project.json, not in memory',
       [SCHEMA_A, SCHEMA_B],
       (world) =>
@@ -723,7 +723,7 @@ describe('S-11 a path a live schema holds is neither read nor removed', () => {
   });
 
   it('a.json and b.json have one fileId', async () => {
-    // both are schemas of A: only the fileId keeps a.json
+    // Both are schemas of A: only the fileId keeps a.json
     const files = { ...gone, 'b.json': sheetOf('sch_a') };
     const world = await createWorld('memory, an id for every file', [SCHEMA_A, SCHEMA_B], files);
 
@@ -1068,7 +1068,7 @@ it('S-2 the live schema comes back from the file that was left', async () => {
 
   await world.drop();
   await world.expectOnly(pick(SWAPPED, [SHEET_FILE_A, 'b.json', 'b.contracts.json']));
-  // while its file lies under the name of A, B does not open: the control of the return below
+  // While its file lies under the name of A, B does not open: the control of the return below
   expect((await loadSchema(world.storage, await world.open(), 'sch_b')).ok).toBe(false);
   await world.storage.inner.remove(world.path('b.json'));
   const left = await world.storage.inner.readBytes(world.path(SHEET_FILE_A));

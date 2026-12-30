@@ -32,7 +32,7 @@ function onKey(event: KeyboardEvent): void {
     pressedOn = event.target;
 
     if (!holders) {
-      // a new press after leaving the screen: the page never got the release
+      // A new press after leaving the screen: the page never got the release
       return release();
     }
   } else if (!event.isComposing && event.target !== pressedOn) {
@@ -54,7 +54,7 @@ function release(): void {
 export function useHeldKeyGuard(): void {
   useLayoutEffect(() => {
     holders += 1;
-    // the same listener is not added twice
+    // The same listener is not added twice
     document.addEventListener(DOM_EVENT.keydown, onKey, true);
     document.addEventListener(DOM_EVENT.keyup, onKey, true);
 

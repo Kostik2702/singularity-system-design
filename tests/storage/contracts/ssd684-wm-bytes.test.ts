@@ -58,28 +58,28 @@ const SHEET_A_ON_DISK = expected('sch_a', 'schemas/a-disk.json', 'A on disk');
 
 interface Case {
   label: string;
-  disk: string | null; // the project.json on disk before the write; null = no file
+  disk: string | null; // The project.json on disk before the write; null = no file
   memory: ReturnType<typeof base>;
   removedId?: string;
-  written: ReturnType<typeof expected>[]; // the entries project.json holds after the write, in order
+  written: ReturnType<typeof expected>[]; // The entries project.json holds after the write, in order
 }
 
 const CASES: Case[] = [
-  // nothing to add
+  // Nothing to add
   {
     label: 'same entries',
     disk: text([SHEET_PATH_A, SHEET_PATH_B]),
     memory: base([SHEET_PATH_A, SHEET_PATH_B]),
     written: [SHEET_PATH_A, SHEET_PATH_B],
   },
-  // two entries added on disk, in disk order after ours (the disk lists C before B)
+  // Two entries added on disk, in disk order after ours (the disk lists C before B)
   {
     label: 'disk adds two',
     disk: text([SHEET_PATH_A, SHEET_PATH_C, SHEET_PATH_B]),
     memory: base([SHEET_PATH_A]),
     written: [SHEET_PATH_A, SHEET_PATH_C, SHEET_PATH_B],
   },
-  // the same id on disk with another file and name: the operation is not about it, the disk wins; C is added
+  // The same id on disk with another file and name: the operation is not about it, the disk wins; C is added
   {
     label: 'an entry of memory differs on disk',
     disk: text([SHEET_A_ON_DISK, SHEET_PATH_C]),
@@ -107,7 +107,7 @@ const CASES: Case[] = [
     memory: base([SHEET_PATH_A, SHEET_PATH_B]),
     written: [SHEET_PATH_A, SHEET_PATH_B],
   },
-  // a BOM at the start is accepted by the parser: the entry is merged and the BOM is not written back
+  // A BOM at the start is accepted by the parser: the entry is merged and the BOM is not written back
   {
     label: 'disk with a BOM',
     disk: `\uFEFF${text([SHEET_PATH_A, SHEET_PATH_C])}`,
@@ -158,7 +158,7 @@ it.each(CASES.map((testCase) => [testCase.label, testCase] as const))(
       }
 
       expect(result.value.manifest).toEqual(base(written));
-      expect(memory).toEqual(passed); // the manifest of the caller is not changed
+      expect(memory).toEqual(passed); // The manifest of the caller is not changed
       expect(await fs.readFile(path.join(dir, 'project.json'), 'utf8')).toBe(text(written));
     } finally {
       await fs.rm(dir, { recursive: true, force: true });
@@ -168,9 +168,9 @@ it.each(CASES.map((testCase) => [testCase.label, testCase] as const))(
 
 interface Refused {
   label: string;
-  disk: string; // the project.json on disk before the write
+  disk: string; // The project.json on disk before the write
   reason: 'corrupt' | 'newer_version' | 'io';
-  isUnreadable?: true; // the file is made unreadable (mode 000) for the write
+  isUnreadable?: true; // The file is made unreadable (mode 000) for the write
 }
 
 // There but not read as a manifest: the write is refused and project.json stays byte for byte. Overwriting it from
@@ -178,19 +178,19 @@ interface Refused {
 const REFUSED: Refused[] = [
   { label: 'disk unparsable', disk: '{oops', reason: 'corrupt' },
   { label: 'disk empty', disk: '', reason: 'corrupt' },
-  // reserved id added by hand: the file is invalid; the entry on disk is kept
+  // Reserved id added by hand: the file is invalid; the entry on disk is kept
   {
     label: 'disk with a reserved id',
     disk: text([SHEET_PATH_A, expected('constructor', 'schemas/x.json')]),
     reason: 'corrupt',
   },
-  // a file of a newer format is never written over by this version
+  // A file of a newer format is never written over by this version
   {
     label: 'disk of a newer format',
     disk: text([SHEET_PATH_A, SHEET_PATH_C]).replace('"formatVersion": 1', '"formatVersion": 99'),
     reason: 'newer_version',
   },
-  // the file is there but cannot be read (permissions)
+  // The file is there but cannot be read (permissions)
   {
     label: 'disk unreadable (mode 000)',
     disk: text([SHEET_PATH_A, SHEET_PATH_C]),
@@ -226,7 +226,7 @@ it.each(REFUSED.map((testCase) => [testCase.label, testCase] as const))(
         ok: false,
         error: { code: 'manifest_unreadable', reason, path: file },
       });
-      expect(await fs.readFile(file, 'utf8')).toBe(disk); // byte for byte
+      expect(await fs.readFile(file, 'utf8')).toBe(disk); // Byte for byte
       expect(await fs.readdir(dir)).toEqual(['project.json']);
     } finally {
       await fs.rm(dir, { recursive: true, force: true });

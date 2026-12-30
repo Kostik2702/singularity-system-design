@@ -14,7 +14,7 @@ const ROOT = '/projects';
 const FAIL: SaveSettingsResult = { ok: false, error: new Error('disk') };
 const FOLDER_ERROR = 'Could not save the new projects folder.';
 
-// jsdom lacks these APIs, and Radix Select calls them.
+// `jsdom` lacks these APIs, and Radix Select calls them.
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);

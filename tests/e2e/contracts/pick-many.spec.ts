@@ -309,7 +309,7 @@ async function expectWheelReachesEnd(
   page: Page,
   { listBox, last, isPanelScrolling }: WheelTarget,
 ): Promise<void> {
-  // the wheel is tried from the start of the list
+  // The wheel is tried from the start of the list
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Add message' }).click();
@@ -341,7 +341,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
 
       expect(Math.round(box.y)).toBe(30);
       expect(Math.round(box.y + box.height)).toBe(570);
-      // control of the check of visibility: the last card is not visible at the opening
+      // Control of the check of visibility: the last card is not visible at the opening
       const name = onScreen(60)[index]!;
 
       expect(await fullyVisible(card(page, onScreen(60)[59]!))).toBe(false);
@@ -403,7 +403,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
 
       expect(list.scroll > list.client).toBe(isScrolling);
 
-      // the heights of the window depend on the font; a scrolling window's 30 px from the edges do not
+      // The heights of the window depend on the font; a scrolling window's 30 px from the edges do not
       if (isScrolling) {
         const box = (await dialog(page).boundingBox())!;
 
@@ -416,7 +416,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
     });
   }
 
-  // with nothing to choose from there is one card, and only the usual gap lies between it and the buttons
+  // With nothing to choose from there is one card, and only the usual gap lies between it and the buttons
   for (const count of [0, 1]) {
     test(`FR-3 без пустого места под списком: чужих сообщений ${count}`, async ({ page }) => {
       await openPick(page, many(count));
@@ -430,7 +430,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
   for (const field of ['name', 'channel'] as const) {
     test(`S-5 слово из 200 букв переносится внутри карточки: ${field}`, async ({ page }) => {
       const [first, ...rest] = many(3);
-      // the name "AAA…" stays the first in the order
+      // The name "AAA…" stays the first in the order
       const long = field === 'name' ? 'A'.repeat(200) : LONG;
 
       await openPick(page, [{ ...first, [field]: long }, ...rest]);

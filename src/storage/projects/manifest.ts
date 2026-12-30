@@ -53,14 +53,14 @@ export async function writeChangedManifest(
     return onDisk;
   }
 
-  // without `project.json` every entry comes back with this write
+  // Without `project.json` every entry comes back with this write
   const all = manifest.schemas.map((entry) => entry.id);
   let next = { written: manifest, kept: manifest, restored: all, gone: [] as string[] };
 
   if (onDisk.value !== null) {
     const removed = onDisk.value.schemas.find((entry) => entry.id === removedId);
 
-    // the files of this entry are removed next: its path passes the check of `locate`
+    // The files of this entry are removed next: its path passes the check of `locate`
     if (removed !== undefined && !isSchemaPath(removed.file)) {
       return fail({
         code: PROJECT_ERROR.unsafePath,

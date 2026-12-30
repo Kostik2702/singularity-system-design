@@ -62,7 +62,7 @@ test('AC1 Undo в нетронутом Description: имя в поле, на л�
   await namedNode(page);
   await descriptionField(page).focus();
 
-  // a repeat has no effect either
+  // A repeat has no effect either
   for (let i = 0; i < 3; i++) {
     await page.keyboard.press(UNDO);
   }
@@ -84,7 +84,7 @@ test('AC1 имя набрано с клавиатуры, Description выбра�
 
   await nameField(page).fill('');
   await nameField(page).pressSequentially(NAME);
-  await expect(node).toHaveCount(0); // the name on the sheet is no longer 'X'
+  await expect(node).toHaveCount(0); // The name on the sheet is no longer 'X'
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await descriptionField(page).click();
   await page.keyboard.press(UNDO);
@@ -101,7 +101,7 @@ test('AC2 Undo/Redo в Description трогают только Description; мо
   await page.keyboard.press(UNDO);
   await expect(descriptionField(page)).toHaveValue('');
   await expect(nameField(page)).toHaveValue(NAME);
-  await page.keyboard.press(UNDO); // no step of its own is left: the name stays
+  await page.keyboard.press(UNDO); // No step of its own is left: the name stays
   await expect(nameField(page)).toHaveValue(NAME);
   await expect(descriptionField(page)).toBeFocused();
   await expect(nodeByName(page, NAME)).toHaveCount(1);
@@ -138,10 +138,10 @@ test('Redo в Description не возвращает откаченное имя;
 }) => {
   const before = await namedNode(page);
 
-  await page.keyboard.press(UNDO); // focus in Name: its own name is rolled back
+  await page.keyboard.press(UNDO); // Focus in Name: its own name is rolled back
   await expect(nameField(page)).toHaveValue(before);
   await descriptionField(page).focus();
-  await page.keyboard.press(REDO); // the redo step belongs to the name, focus is in Description
+  await page.keyboard.press(REDO); // The redo step belongs to the name, focus is in Description
   await expect(nameField(page)).toHaveValue(before);
   await expect(descriptionField(page)).toBeFocused();
   await expect(nodeByName(page, before)).toHaveCount(1);
@@ -155,10 +155,10 @@ test('AC4 Undo и Redo вне поля — по-прежнему история 
   await namedNode(page);
   await blank(page);
   await expect(nameField(page)).toHaveCount(0);
-  await page.keyboard.press(UNDO); // the last step of the sheet is the name
+  await page.keyboard.press(UNDO); // The last step of the sheet is the name
   await expect(nodeByName(page, NAME)).toHaveCount(0);
   await expect(byTestId(page, 'canvas-node')).toHaveCount(1);
-  await page.keyboard.press(UNDO); // the node is gone
+  await page.keyboard.press(UNDO); // The node is gone
   await expect(byTestId(page, 'canvas-node')).toHaveCount(0);
   await page.keyboard.press(REDO);
   await page.keyboard.press(REDO);
@@ -203,12 +203,12 @@ test('переименование схемы: Undo в его поле не от
   const field = page.getByRole('textbox', { name: 'Diagram name' });
 
   await expect(field).toBeFocused();
-  await page.keyboard.press(UNDO); // no steps of its own, the name of the node is on top
+  await page.keyboard.press(UNDO); // No steps of its own, the name of the node is on top
   await expect(nodeByName(page, NAME)).toHaveCount(1);
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('Diagram 1');
   await field.fill('Renamed');
-  await page.keyboard.press(UNDO); // its own step
+  await page.keyboard.press(UNDO); // Its own step
   await expect(field).toHaveValue('Diagram 1');
   await expect(nodeByName(page, NAME)).toHaveCount(1);
 });

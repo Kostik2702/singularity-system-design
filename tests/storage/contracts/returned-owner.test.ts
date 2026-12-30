@@ -18,7 +18,7 @@ import { unwrap } from '@/storage/testing/results';
 import { utf8Bytes } from '@/storage/testing/bytes';
 import type { ManifestPair } from './support';
 
-// the fake plugin puts the Tauri commands on window, which the node environment does not have
+// The fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
 
@@ -461,7 +461,7 @@ describe.each(THREE)(
         aside: null,
       });
       expect(await world.tree()).toEqual(before);
-      // the control: the next write goes through, with the copy
+      // The control: the next write goes through, with the copy
       await expectCopied(world, unwrap(await save()), { content: REMNANT });
     });
   },
@@ -628,9 +628,9 @@ describe('S-20: no more calls to the disk than promised', () => {
     ).toBe(file);
     expect(world.count('list')).toBe(folder);
     expect(world.count('writeBytes')).toBe(copy);
-    // the file of the schema is read once
+    // The file of the schema is read once
     expect(world.count('readBytes', world.path('b.json'))).toBe(1);
-    // and nothing beside them: the contracts and the stamp
+    // And nothing beside them: the contracts and the stamp
     expect(world.storage.log).toHaveLength(2 + 1 + file + folder + copy + 2);
   });
 
@@ -653,7 +653,7 @@ describe('S-20: no more calls to the disk than promised', () => {
 
     expect(unwrap(saved).aside).toBeNull();
     expect(world.count('readText', world.manifest)).toBe(2);
-    // the file of the schema is read once, and no other one
+    // The file of the schema is read once, and no other one
     expect(world.count('readBytes', world.path('b.json'))).toBe(1);
     expect(world.count('readBytes') + world.count('list') + world.count('writeBytes')).toBe(1);
     expect(world.count('readText', world.path(CONTRACTS_PATH))).toBe(0);

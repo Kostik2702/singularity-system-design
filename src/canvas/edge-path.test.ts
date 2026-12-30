@@ -35,7 +35,7 @@ describe('orthogonalPath', () => {
       { x: 40, y: 80 },
     ]);
 
-    // down to the bend's level, along it past the bend and up into the handle: no dead-end branch
+    // Down to the bend's level, along it past the bend and up into the handle: no dead-end branch
     expect(points).toEqual([
       { x: 0, y: 0 },
       { x: 24, y: 0 },
@@ -124,7 +124,7 @@ describe('orthogonalPath', () => {
   });
 
   it('puts the name at the middle of the polyline by length', () => {
-    // legs of 50, 100 and 50: the middle, 100 along, is the middle of the long leg
+    // Legs of 50, 100 and 50: the middle, 100 along, is the middle of the long leg
     const { labelX, labelY } = orthogonalPath(
       { source: at(0, 0, 'right'), target: at(100, 100, 'left') },
       [
@@ -153,7 +153,7 @@ describe('orthogonalPath', () => {
     const target = at(500, 300, 'left');
     const before = orthogonalPath({ source: at(0, 0, 'right'), target }, bends).points;
     const after = orthogonalPath({ source: at(0, 40, 'right'), target }, bends).points;
-    // everything from the first bend on is the same
+    // Everything from the first bend on is the same
     const tail = (points: Point[]) =>
       points.slice(points.findIndex((point) => point.x === 200 && point.y === 60));
 
@@ -208,7 +208,7 @@ describe('orthogonalPath corner rounding', () => {
   });
 
   it('limits the radius to half of a short leg', () => {
-    // the middle leg is 8 long: r becomes 4 on both of its corners
+    // The middle leg is 8 long: r becomes 4 on both of its corners
     const { path } = orthogonalPath(
       { source: at(0, 0, 'right'), target: at(100, 8, 'left') },
       [{ x: 50, y: 4 }],
@@ -226,7 +226,7 @@ describe('orthogonalPath corner rounding', () => {
       radius,
     );
 
-    // first leg is 6 long: r is 3 at the first corner
+    // First leg is 6 long: r is 3 at the first corner
     expect(path.startsWith('M 0 0 L 3 0 Q 6 0 6 3')).toBe(true);
   });
 
@@ -236,7 +236,7 @@ describe('orthogonalPath corner rounding', () => {
     const bend = { x: 150, y: 0 };
     const { path, points } = orthogonalPath({ source, target }, [bend], radius);
 
-    // no line avoids the node and passes the bend, so the node is not kept clear; the rest of the rules hold
+    // No line avoids the node and passes the bend, so the node is not kept clear; the rest of the rules hold
     expect(violations(points, { source, target, rects: [] }, [bend])).toEqual([]);
     noNaN(path);
   });
@@ -304,7 +304,7 @@ describe('orthogonalPath corner rounding', () => {
   });
 
   it('the rounded path of an edge with bends is the smoothstep corner form', () => {
-    // a smoothstep with a step in the middle: the corner at (110,20) is L before, Q through the corner
+    // A smoothstep with a step in the middle: the corner at (110,20) is L before, Q through the corner
     const [smooth] = getSmoothStepPath({
       sourceX: 0,
       sourceY: 0,
@@ -537,7 +537,7 @@ function lineViolations(nodes: Nodes, bends: readonly Point[]): string[] {
 }
 
 describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
-  // the other node: beside, diagonal, above and below
+  // The other node: beside, diagonal, above and below
   const targetCorners: Point[] = [
     { x: 480, y: 0 },
     { x: 480, y: 300 },
@@ -564,7 +564,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
       }
     }
 
-    // exactly on the axis of a handle, and 200 away from it
+    // Exactly on the axis of a handle, and 200 away from it
     for (const edge of [point, target]) {
       out.push({ x: edge.x, y: mid.y }, { x: mid.x, y: edge.y });
 
@@ -594,7 +594,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     const { points } = orthogonalPath({ source, target }, [bend]);
 
     expect(violations(points, { source, target, rects }, [bend])).toEqual([]);
-    // the last leg comes from the left, from outside the node, into the left handle
+    // The last leg comes from the left, from outside the node, into the left handle
     expect(points[points.length - 2]!.y).toBe(target.y);
     expect(points[points.length - 2]!.x).toBeLessThan(target.x);
     expect(points[points.length - 1]).toEqual({ x: target.x, y: target.y });
@@ -667,7 +667,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     expect([target.x, target.y]).toEqual([source.x, source.y]);
   });
 
-  // bends on a 300 px lattice round both nodes, three at a time in a fixed spread of orders
+  // Bends on a 300 px lattice round both nodes, three at a time in a fixed spread of orders
   function freeLattice(rects: Nodes['rects']): Point[] {
     const lattice: Point[] = [];
 
@@ -754,7 +754,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
 });
 
 describe('orthogonalPath when the search runs out of its steps (SSD-381)', () => {
-  // each input used up the 20000 steps of the search that keeps the nodes in the way
+  // Each input used up the 20000 steps of the search that keeps the nodes in the way
   // and was then drawn through the target node
   it.each([
     [
@@ -794,7 +794,7 @@ describe('orthogonalPath when the search runs out of its steps (SSD-381)', () =>
     },
   );
 
-  // the searches that keep the nodes in the way give up (the step limit, or the 16 searches with lanes)
+  // The searches that keep the nodes in the way give up (the step limit, or the 16 searches with lanes)
   // before they have a line that does not run over itself: the first way found is drawn, so P3 may not hold
   it.each([
     [
@@ -1162,7 +1162,7 @@ function isStraightThrough(
 describe('orthogonalPath keeps every line that already kept the rules (criterion 9)', () => {
   const node = (x: number, y: number, side: Side) => handleAnchor({ x, y }, side as never);
 
-  // the scenarios of tests/e2e/editor/edge-waypoints-snapshot.spec.ts and
+  // The scenarios of tests/e2e/editor/edge-waypoints-snapshot.spec.ts and
   // tests/e2e/export/edge-waypoints-export.spec.ts: the lines they held before lines were searched for
   it.each([
     [
@@ -1281,7 +1281,7 @@ describe('orthogonalPath keeps every line that already kept the rules (criterion
       })
       .map(({ where }) => where);
 
-    // both kinds are in the set: the check is not empty either way
+    // Both kinds are in the set: the check is not empty either way
     expect(kept).toBeGreaterThan(1000);
     expect(redrawn).toBeGreaterThan(1000);
     expect(changed.slice(0, 20), `${changed.length} of ${kept}`).toEqual([]);
@@ -1372,7 +1372,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
   const lineOf = (points: readonly Point[]) =>
     points.map((point) => `${point.x},${point.y}`).join(' ');
 
-  // the way round the target used to go up along 238 and come down along 240
+  // The way round the target used to go up along 238 and come down along 240
   it('a bend 2 px from the line round the target: the way up keeps a grid step from the way down', () => {
     const source = handleAnchor({ x: 0, y: 0 }, 'right' as never);
     const target = handleAnchor({ x: 24, y: 384 }, 'bottom' as never);
@@ -1383,11 +1383,11 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     const rects = [nodeRect({ x: 0, y: 0 }), nodeRect({ x: 24, y: 384 })];
 
     expect(violations(points, { source, target, rects }, bends)).toEqual([]);
-    // the way up moved 10 px away from the way down, the bend is on the line as before
+    // The way up moved 10 px away from the way down, the bend is on the line as before
     expect(lineOf(points)).toBe('190,32 228,32 228,-540 240,-540 240,478 116,478 116,454');
   });
 
-  // on the sample sheet the way back past the nodes ran along 212 beside the way out along 214,
+  // On the sample sheet the way back past the nodes ran along 212 beside the way out along 214,
   // for the 60 px of the gap between the nodes
   it('a bend far above the gap between two nodes: the way back past the nodes is a grid step from the way out', () => {
     const source = handleAnchor({ x: 0, y: 0 }, 'right' as never);
@@ -1475,12 +1475,12 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
         pointsOf('190,32 214,32 214,-30 900,-30 900,-300 212,-300 212,56 214,56 214,32 234,32'),
       ),
     ).toEqual(['x 214/212', 'x 212/214']);
-    // a grid step apart is not a hairpin; legs one on the other are P3, not this
+    // A grid step apart is not a hairpin; legs one on the other are P3, not this
     expect(hairpins(pointsOf('0,0 0,100 12,100 12,0'))).toEqual([]);
     expect(hairpins(pointsOf('0,0 0,100 0,50'))).toEqual([]);
   });
 
-  // the line the search gives here crosses itself twice; the leg moved off the hairpin made it four
+  // The line the search gives here crosses itself twice; the leg moved off the hairpin made it four
   it('the leg is not moved off a hairpin when that makes the line cross itself more often', () => {
     const source = handleAnchor({ x: 0, y: 0 }, 'right' as never);
     const target = handleAnchor({ x: -481, y: -55 }, 'left' as never);
@@ -1491,12 +1491,12 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
     const { points } = orthogonalPath({ source, target }, bends);
 
     expect(crossings(points)).toBe(2);
-    // the legs 193 and 190 stay a hairpin: the step would cost two more crossings
+    // The legs 193 and 190 stay a hairpin: the step would cost two more crossings
     expect(hairpins(points)).not.toEqual([]);
   });
 
   it('the oracle counts crossings of legs that do not follow one another', () => {
-    // a plus: the first and the third leg cross; legs that follow one another and legs that only touch do not
+    // A plus: the first and the third leg cross; legs that follow one another and legs that only touch do not
     expect(crossings(pointsOf('0,0 20,0 20,20 10,20 10,-10'))).toBe(1);
     expect(crossings(pointsOf('0,0 20,0 20,20 0,20'))).toBe(0);
     expect(crossings(pointsOf('0,0 20,0 20,20 10,20 10,0'))).toBe(0);
@@ -1554,7 +1554,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
   it.each(SIDES)(
     'a leg is not moved off a hairpin across the last leg into the %s handle: a plus is a crossing',
     (side) => {
-      // the handle is 2 px farther: x 0 is now inside the last leg, so the way back stays on x 4
+      // The handle is 2 px farther: x 0 is now inside the last leg, so the way back stays on x 4
       const { drawn, turned } = pastTheHandle(side, 2);
 
       expect(drawn).toBe(turned('4,-100 4,-60 12,-60 12,60 4,60 4,-60 -20,-60 -20,0 2,0'));

@@ -26,7 +26,7 @@ import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
 import { expectNameKeepsAtOpen } from './held-by-name';
 
-// hand-computed from T1 by 3.2.2: <YYYYMMDDTHHmmssZ>, UTC, no colons
+// Hand-computed from T1 by 3.2.2: <YYYYMMDDTHHmmssZ>, UTC, no colons
 const STAMP = '20261218T102030Z';
 
 function error<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): {
@@ -234,7 +234,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ).toBeTruthy();
       const temp = '.a.contracts.json.0p7q.tmp';
 
-      // the temp name of a C write fits the pattern 0.1.0 and this version clean up
+      // The temp name of a C write fits the pattern 0.1.0 and this version clean up
       expect(isTempFileName(temp)).toBe(true);
       await putRaw(world, world.storage.join(world.schemas, temp), '{"formatVersion":1,"sch');
       const reopened = unwrap(await openProject(world.storage, world.dir));
@@ -258,7 +258,7 @@ for (const kind of ['memory', 'disk'] as const) {
       let { project } = seeded;
       const readGoodContracts = seeded.contracts;
 
-      // the cycle: S with two contracts on e_1, then C with two
+      // The cycle: S with two contracts on e_1, then C with two
       project = unwrap(
         await saveSchema(
           { adapter: world.storage, project },
@@ -389,7 +389,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const projectJson = await readRaw(world, world.storage.join(world.dir, 'project.json'));
 
       world.storage.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
-      // the copy is written as bytes, so either write of the copy has to fail
+      // The copy is written as bytes, so either write of the copy has to fail
       world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
       expect(
         error(
@@ -483,7 +483,7 @@ for (const kind of ['memory', 'disk'] as const) {
           clockAt(LATER_DAY),
         ),
       );
-      // the file is the same text without the orphan record, typed by hand
+      // The file is the same text without the orphan record, typed by hand
       expect(await readRaw(world, world.contractsPathA)).toBe(contractsText(world.idA));
     });
   });
@@ -685,7 +685,7 @@ for (const kind of ['memory', 'disk'] as const) {
         expect(failure.ownerName).toBe(owner);
       }
 
-      // the log of ScriptedStorage is empty on this path: no read, no write, no check
+      // The log of ScriptedStorage is empty on this path: no read, no write, no check
       expect(callsOn(world, held, mark)).toEqual([]);
       expect(await readRaw(world, held)).toBe(heldText);
       expect(await readRaw(world, world.storage.join(world.dir, 'project.json'))).toBe(projectJson);
@@ -839,7 +839,7 @@ for (const kind of ['memory', 'disk'] as const) {
         const projectJson = await readRaw(world, world.storage.join(world.dir, 'project.json'));
 
         world.storage.failOn('writeText', { match: (path) => path.endsWith('.bak.json') });
-        // the copy is written as bytes, so either write of the copy has to fail
+        // The copy is written as bytes, so either write of the copy has to fail
         world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
         const result = (await act(world)) as { ok: boolean };
 

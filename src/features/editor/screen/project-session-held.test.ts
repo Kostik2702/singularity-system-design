@@ -208,7 +208,7 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
     const creating = session.create('Zulu');
     const removing = session.remove(thirdId);
 
-    // a kept type makes the tick in which the screen is free
+    // A kept type makes the tick in which the screen is free
     session.addLater!({ type: 'queue' });
     const asked: Promise<unknown>[] = [];
     const stop = session.subscribe(() => {
@@ -291,7 +291,7 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
 
     expect(await once).toEqual(done);
     expect(await twice).toEqual(done);
-    // the same answer to a question that stood open until now
+    // The same answer to a question that stood open until now
     expect(await session.remove(thirdId)).toEqual(done);
     expect(sessionState(session).notice).toBeNull();
   });

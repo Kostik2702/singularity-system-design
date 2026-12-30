@@ -39,9 +39,9 @@ describe.each([
   it('Enter ввода и его автоповтор не создают проект, новое нажатие создаёт один', async () => {
     const { field, onCreated } = await open('日本');
 
-    // not prevented: the key belongs to the input method
+    // Not prevented: the key belongs to the input method
     expect(fireEvent.keyDown(field, { key: 'Enter', ...ime })).toBe(true);
-    // the button is busy for as long as a creation runs
+    // The button is busy for as long as a creation runs
     const create = screen.getByRole('button', { name: 'Create' });
 
     expect(create.getAttribute('aria-busy')).toBeNull();

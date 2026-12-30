@@ -18,7 +18,7 @@ import { createBackend, type Backend } from '@tests/storage/support';
 import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
 
-// typed by hand from the time of the test clock: <base>.contracts.<YYYYMMDDTHHmmssZ>[-n].bak.json
+// Typed by hand from the time of the test clock: <base>.contracts.<YYYYMMDDTHHmmssZ>[-n].bak.json
 const STAMP = '20261218T102030Z';
 
 function ascii(text: string) {
@@ -56,7 +56,7 @@ const BINARY = [
 // Notepad «Unicode»: UTF-16LE with its BOM, `{}`
 const UTF16LE = [0xff, 0xfe, 0x7b, 0x00, 0x7d, 0x00];
 const PLAIN = ascii('{"formatVersion": 1, "edges": [oops');
-// a large file of every byte value (boundary on size; not a multiple of any chunk)
+// A large file of every byte value (boundary on size; not a multiple of any chunk)
 const LARGE = Array.from({ length: 256 * 1024 + 7 }, (_, i) => (i * 31 + 7) % 256);
 
 const SAMPLES: [string, number[]][] = [
@@ -107,7 +107,7 @@ async function createWorld(kind: 'memory' | 'disk'): Promise<W> {
   const schemasDir = inner.join(project.dir, 'schemas');
   const file = project.manifest.schemas[0]!.file;
   const contractsPath = inner.join(project.dir, file.replace(/\.json$/, '.contracts.json'));
-  // reading and placing past the product: node:fs on disk; on memory, the adapter's writeBytes and its raw node
+  // Reading and placing past the product: node:fs on disk; on memory, the adapter's writeBytes and its raw node
   const raw = async (path: string): Promise<number[] | null> => {
     if (kind === 'disk') {
       try {
@@ -310,7 +310,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
 
     it('B8 leftover of the same owner with a BOM: the copy holds the BOM (SSD-804), C replaced', async () => {
       const world = await createWorld(kind);
-      // a second schema B, deleted: its id is the owner of a leftover file put on A's place
+      // A second schema B, deleted: its id is the owner of a leftover file put on A's place
       let project = unwrap(
         await createSchema(
           { adapter: world.storage, project: world.project },

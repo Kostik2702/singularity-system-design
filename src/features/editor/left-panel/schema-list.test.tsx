@@ -120,7 +120,7 @@ describe('SchemaList: создание', () => {
     const input = screen.getByRole('textbox', { name: 'Название схемы' });
 
     expect(document.activeElement).toBe(input);
-    // the suggested name is selected: typing replaces it
+    // The suggested name is selected: typing replaces it
     await userEvent.keyboard('  Новая  {Enter}');
     expect(props.onCreate.mock.calls).toEqual([['Новая']]);
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -262,7 +262,7 @@ describe('SchemaList: потеря фокуса при создании', () => 
     await userEvent.click(screen.getByTestId('create-schema'));
     await userEvent.keyboard('Платежи{Enter}');
     expect(screen.getByRole<HTMLInputElement>('textbox').disabled).toBe(true);
-    // a disabled field must not keep the focus: a dialog taking it later would blur it inside a commit
+    // A disabled field must not keep the focus: a dialog taking it later would blur it inside a commit
     expect(document.activeElement).not.toBe(screen.getByRole('textbox'));
     write.resolve(true);
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
@@ -646,7 +646,7 @@ describe('SchemaList: клик, на котором поле потеряло ф
 
   async function press(user: ReturnType<typeof userEvent.setup>, target: Element) {
     await user.pointer({ keys: '[MouseLeft>]', target });
-    await settle(); // the write ends while the button is still down
+    await settle(); // The write ends while the button is still down
   }
 
   const lift = (user: ReturnType<typeof userEvent.setup>, target: Element) =>
@@ -790,7 +790,7 @@ describe.each(composing)('SchemaList: составной ввод (IME), при�
     async (_name, { button, command, args }) => {
       const { handlers, input } = await open(button, '日本');
 
-      // not prevented: the key belongs to the input method
+      // Not prevented: the key belongs to the input method
       expect(fireEvent.keyDown(input, { key: 'Enter', ...ime })).toBe(true);
       expect(handlers[command]).not.toHaveBeenCalled();
       expect(input.value).toBe('日本');

@@ -127,7 +127,7 @@ it.each<[Edit, keyof typeof discardBy]>([
       expect(schema.layout.nodes.n_1.x).toBe(40);
     }
 
-    // the view of the contracts of the project opened anew says that the file is not there
+    // The view of the contracts of the project opened anew says that the file is not there
     expect((await reopened(stage)).contracts).toMatchObject({
       ok: true,
       value: { kind: 'absent' },
@@ -383,7 +383,7 @@ async function expectClosedAfterWrite(
   await new Promise((resolve) => setTimeout(resolve, 30));
   expect(isClosed).toBe(false);
 
-  // the question may come at once or after the write; the answer is the same
+  // The question may come at once or after the write; the answer is the same
   if (guard.getState().open) {
     guard.answer('discard');
   }
@@ -545,7 +545,7 @@ describe('S-24 the contracts of X stayed: no half after any refusal (G-26)', () 
       expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(old);
     }
 
-    // the contracts are turned and there is no schema beside them
+    // The contracts are turned and there is no schema beside them
     const isHalf = what === 'x.json';
 
     if (isHalf) {
@@ -574,7 +574,7 @@ describe('S-24 the contracts of X stayed: no half after any refusal (G-26)', () 
     expectRefused(stage, 'io', SCHEMA_X.file);
     expect(await stage.titleOnDisk()).toBe('work');
     expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
-    // another window opens the folder meanwhile: what it takes for an orphan is not lost
+    // Another window opens the folder meanwhile: what it takes for an orphan is not lost
     await (await stage.world.open()).loadContracts(SCHEMA_Z.id);
     stage.storage.mend();
     await stage.save();
@@ -891,7 +891,7 @@ describe('S-45 the path of X was given to Y and back, a file of another beside i
   ])('%s', async (_label, there, shouldPass) => {
     const stage = await edited();
 
-    // x.json is still of X, only the entry is of Y
+    // `x.json` is still of X, only the entry is of Y
     await stage.world.edit((all) =>
       all.map((entry) =>
         entry.id === SCHEMA_X.id ? { id: 'sch_y', file: SCHEMA_X.file, name: 'y' } : entry,

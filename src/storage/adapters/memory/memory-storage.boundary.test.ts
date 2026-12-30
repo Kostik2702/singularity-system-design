@@ -148,7 +148,7 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
     await expectWritten(store, storage, () =>
       storage.writeBytes('/wx', new Uint8Array(3 * 2_621_405 - 2)),
     );
-    // now '/wx' holds 4c chars; overwrite with one byte past 3c: 4(c+1) -> LIMIT + 4
+    // Now '/wx' holds 4c chars; overwrite with one byte past 3c: 4(c+1) -> LIMIT + 4
     await expectRefusedWithoutTrace(store, storage, () =>
       storage.writeBytes('/wx', new Uint8Array(3 * 2_621_405 + 1)),
     );

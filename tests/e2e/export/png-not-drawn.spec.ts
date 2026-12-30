@@ -199,7 +199,7 @@ test('S-2: третья картинка проекта не вышла — не
   expect(await entries(page, folder)).toEqual([]);
   expect(await writtenFiles(page, '.png')).toEqual([]);
 
-  // control: the same query finds the folder and the files after a successful export
+  // Control: the same query finds the folder and the files after a successful export
   await respond(page, null);
   await start(page, 'Весь проект', 'png');
   const after = await entries(page, folder);
@@ -216,7 +216,7 @@ for (const [schema, file, isWide] of [
 ] as const) {
   test(`S-3: ${schema} — файл байт в байт равен ответу браузера`, async ({ page }) => {
     await openSeeded(page, 'Sizes', schema);
-    // the sheet width is taken from the SVG, which uses no canvas
+    // The sheet width is taken from the SVG, which uses no canvas
     await runExport(page, 'Текущая схема', 'svg');
     const svg = await writtenFiles(page, `/${file}.svg`);
     const sheet = Number((await parseXml(page, asText(svg[0]!))).width);

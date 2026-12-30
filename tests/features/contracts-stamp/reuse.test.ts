@@ -29,7 +29,7 @@ import { nextTask } from '@/storage/testing/tasks';
 import type { StampBackend } from './support';
 import { addHttpContract } from './support';
 
-// every copy, with or without the -N suffix of a clash
+// Every copy, with or without the -N suffix of a clash
 const BACKUP = /\.bak\.json$/;
 
 function at(min: number) {
@@ -320,7 +320,7 @@ for (const kind of ['memory', 'disk'] as const) {
       await world.storage.inner.writeText(world.contractsPath, originalText);
       world.failContracts();
       const doc = docOf(world.alphaId, { e1: [http('n1')] });
-      // the same clock: the new copy has to take the -2 name, not the damaged one's
+      // The same clock: the new copy has to take the -2 name, not the damaged one's
       const firstSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
@@ -524,7 +524,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const [first] = await world.backups();
 
       expect(await session.open().contracts.startOver()).toEqual({ copy: first });
-      // the file is damaged again, with the very same bytes, after the passed write
+      // The file is damaged again, with the very same bytes, after the passed write
       await world.storage.inner.writeText(world.contractsPath, 'not json');
       await session.open().contracts.leave();
       await session.open().contracts.enter();

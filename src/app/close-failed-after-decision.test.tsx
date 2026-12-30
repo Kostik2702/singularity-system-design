@@ -151,7 +151,7 @@ async function setup() {
   expect(platform.kind).toBe('tauri');
   render(<Harness platform={platform} storage={storage} dir={project.dir} />);
   await screen.findByTestId('canvas-edge');
-  // the guard registers itself with the window in an effect, through a dynamic import
+  // The guard registers itself with the window in an effect, through a dynamic import
   await vi.waitFor(() => expect(tauri.listener).not.toBeNull());
   const file = storage.join(project.dir, 'schemas/alpha.json');
 
@@ -240,7 +240,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
     expect(await rig.bendsOnDisk()).toEqual(BENDS);
     const second = requestClose();
 
-    // not closed without a question: it is still unsaved
+    // Not closed without a question: it is still unsaved
     await screen.findByTestId('close-guard-dialog');
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByTestId('close-guard-cancel'));
@@ -498,7 +498,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     async function undecided(more: number, shown: number, decide: () => void | Promise<void>) {
       const requests = Array.from({ length: more }, ask);
 
-      // not their `done`: a request let through by mistake would hang the test instead of failing it
+      // Not their `done`: a request let through by mistake would hang the test instead of failing it
       await drainInAct();
       expect(requests.map(({ prevented }) => prevented())).toEqual(requests.map(() => 1));
       expect(questions()).toBe(shown);
@@ -553,7 +553,7 @@ describe('the window is asked to close again after the decision (autosave off)',
       });
 
       expect(await bendsOnDisk()).toEqual(BENDS);
-      // the write still hangs, the decision is made: the next request does not wait for it again
+      // The write still hangs, the decision is made: the next request does not wait for it again
       ask();
       await act(async () => {});
       expect(commands).toHaveLength(2);
@@ -564,7 +564,7 @@ describe('the window is asked to close again after the decision (autosave off)',
   it('S-12: a command without an answer gives nothing back in ten minutes, a new request sends another', async () => {
     const rig = await dragging();
 
-    // before the command is sent: a limit put on it would be a timer of the fake clock
+    // Before the command is sent: a limit put on it would be a timer of the fake clock
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
     });

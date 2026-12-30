@@ -6,7 +6,7 @@ vi.mock('@tauri-apps/plugin-fs', async () => (await import('./fake-plugin-fs')).
 
 const plainStat = fsModule.stat.getMockImplementation();
 
-// the fake disk has no inodes: without them `fileId` answers null for every file
+// The fake disk has no inodes: without them `fileId` answers null for every file
 function giveInodes(): void {
   fsModule.stat.mockImplementation(async (path) => {
     const info = await plainStat?.(path);

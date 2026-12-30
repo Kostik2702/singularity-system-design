@@ -6,7 +6,7 @@ import { mountSheet, stubSheetDom } from './fixtures-dom';
 beforeAll(() => {
   initI18n('en');
   stubSheetDom();
-  // jsdom has no hit testing; React Flow asks for the handle under the pointer
+  // `jsdom` has no hit testing; React Flow asks for the handle under the pointer
   document.elementFromPoint = vi.fn(() => null);
 });
 

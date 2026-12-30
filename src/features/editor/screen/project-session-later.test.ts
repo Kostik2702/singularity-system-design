@@ -254,7 +254,7 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
     expect(session.takeLater!(first.key)).toEqual([{ type: 'queue' }]);
   });
 
-  // the write of a renaming may end long before the button is let go (a fast disk)
+  // The write of a renaming may end long before the button is let go (a fast disk)
   it.each([
     ['passes', 0],
     ['fails', 1],
@@ -284,7 +284,7 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
     },
   );
 
-  // the click of the press comes with the release, after "+" was pressed out of the name field
+  // The click of the press comes with the release, after "+" was pressed out of the name field
   it.each([
     [
       'saves the schema',

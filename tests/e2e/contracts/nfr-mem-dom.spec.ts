@@ -12,7 +12,7 @@ const LIST = 50;
 const RESPONSES = 20;
 const EXAMPLE_BYTES = 100_000;
 
-/** the same number of lines, still JSON, at least 100 KB */
+/** The same number of lines, still JSON, at least 100 KB */
 function widen(text: string) {
   return text.replace(/": "([^"]*)"/g, (_, value: string) => `": "${value.padEnd(100, 'x')}"`);
 }
@@ -123,7 +123,7 @@ test('NFR-02 0 элементов листа в виде контрактов (P
 }) => {
   test.setTimeout(120_000);
   const placed = await putPair(page, 'PERF500-C');
-  // control of the query: on the schema view it finds the sheet
+  // Control of the query: on the schema view it finds the sheet
   const before = await sheetCount(page);
 
   expect(before).toBeGreaterThan(1000);
@@ -173,9 +173,9 @@ test('NFR-02 ≤ 2500 элементов DOM на детали контракт�
   const detail = byTestId(page, 'contract-detail');
 
   await expect(detail).toBeVisible();
-  // the detail really shows the big contract
+  // The detail really shows the big contract
   await expect(detail.getByText('Outcome 19 of the big contract')).toBeVisible();
-  // without the header row of the table
+  // Without the header row of the table
   const fields = await detail
     .getByRole('row')
     .filter({ has: page.getByRole('cell') })
@@ -199,7 +199,7 @@ function contractsIn(document: Doc): number {
 }
 
 test('NFR-10 объёмы раздела 6 требований держат фикстуры замеров', () => {
-  // the volumes: contracts per edge and per schema, fields in a block, responses in a contract, lines and bytes of an
+  // The volumes: contracts per edge and per schema, fields in a block, responses in a contract, lines and bytes of an
   // example
   const performanceContracts = JSON.parse(buildFixture('PERF500-C').contracts!) as Doc;
   const perSchema = contractsIn(performanceContracts);
@@ -210,7 +210,7 @@ test('NFR-10 объёмы раздела 6 требований держат ф�
   const responses = (contracts.edges[HOT_EDGE]![0]! as { responses: unknown[] }).responses.length;
   const example = exampleOf(contracts.edges[HOT_EDGE]![0])!;
 
-  JSON.parse(example); // the widened example is still JSON
+  JSON.parse(example); // The widened example is still JSON
   const lines = example.split('\n').length;
   const bytes = new TextEncoder().encode(example).length;
   const rawBytes = new TextEncoder().encode(exampleOf(big)!).length;

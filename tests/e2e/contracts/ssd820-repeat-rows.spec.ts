@@ -69,10 +69,10 @@ for (const [button, trail, field] of [
     await expect(page.getByRole('navigation', { name: 'Контракты' })).toContainText(trail);
     await expectOnly(page, field);
     await expect(byTestId(page, 'contracts-view')).toContainText('2 из 2');
-    // the file is as before: viewing writes nothing
+    // The file is as before: viewing writes nothing
     const log = await takeLog(page);
 
-    expect(touches(log, contractsPath).length).toBeGreaterThan(0); // control: the log sees the read of this file
+    expect(touches(log, contractsPath).length).toBeGreaterThan(0); // Control: the log sees the read of this file
     expect(writesTo(log, contractsPath)).toEqual([]);
     expect(noise.filter((text) => /same key/.test(text))).toEqual([]);
   });

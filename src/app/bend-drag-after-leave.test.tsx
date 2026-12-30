@@ -172,7 +172,7 @@ describe('a bend drag move that comes after the window is decided to close (auto
 
     dragBend(LATE_POINT);
 
-    // what the person chose to throw away stays thrown away, and nothing newer is added to it
+    // What the person chose to throw away stays thrown away, and nothing newer is added to it
     expect(bendOnScreen()).toEqual(BEFORE);
     expect(await rig.bendsOnDisk()).toEqual(BENDS);
     expect(schemaWrites(rig.storage)).toHaveLength(0);

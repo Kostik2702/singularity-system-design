@@ -8,7 +8,7 @@ const closedLimitBars = new WeakSet<EditorStore>();
 
 export function SheetLimitBar({ store }: Pick<OpeningBarsProps, 'store'>) {
   const { t } = useTranslation();
-  // the number, not the layout: drawn again only when the number changes
+  // The number, not the layout: drawn again only when the number changes
   const count = useBeyondLimit(store);
 
   if (count === 0) {

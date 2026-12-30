@@ -33,7 +33,7 @@ describe('ghostPositions', () => {
     expect(ghost!.y).toBe(0);
     expect(ghost!.x % SNAP_STEP).toBe(0);
     expect(Math.abs(ghost!.x - label.x)).toBeGreaterThan(label.width / 2);
-    // the name is a little left of the middle, so the free place on the right is the nearer
+    // The name is a little left of the middle, so the free place on the right is the nearer
     expect(ghost!.x).toBeGreaterThan(label.x);
   });
 
@@ -46,7 +46,7 @@ describe('ghostPositions', () => {
       expect(Math.abs(ghost!.x - label.x)).toBeGreaterThan(width / 2 + HANDLE_SIZE);
     }
 
-    // across the leg too: a leg that passes close beside the name
+    // Across the leg too: a leg that passes close beside the name
     const beside: EdgeLabelBox = { x: 60, y: 20, width: 40, height: 16 };
     const [near] = ghostPositions([POINT_A, { x: 120, y: 0 }], beside);
 

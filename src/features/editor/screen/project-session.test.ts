@@ -218,7 +218,7 @@ describe('select', () => {
     expect(second.key).not.toBe(first.key);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(sessionState(session).isBusy).toBe(false);
-    // the rename went around the manifest: the entry keeps the name of `project.json`
+    // The rename went around the manifest: the entry keeps the name of `project.json`
     expect((await onDisk())[0]).toMatchObject({ id: ids[0], inFile: 'Alpha' });
   });
 
@@ -276,7 +276,7 @@ describe('the exclusive operation', () => {
     const file = holdSchemaFile(storage);
 
     session.select(ids[1]!);
-    session.answerLeave('save'); // saves the open schema first: held on the disk
+    session.answerLeave('save'); // Saves the open schema first: held on the disk
     await file.reached;
     expect(sessionState(session)).toMatchObject({ isBusy: true, notice: null });
 
@@ -317,7 +317,7 @@ describe('the exclusive operation', () => {
     const file = holdSchemaFile(storage);
 
     session.select(ids[1]!);
-    session.answerLeave('save'); // saves the open schema first: held on the disk
+    session.answerLeave('save'); // Saves the open schema first: held on the disk
     await file.reached;
     expect(sessionState(session).isBusy).toBe(true);
     session.create('Gamma');
@@ -390,7 +390,7 @@ describe('a way out asked while a name is being written', () => {
 
     await file.reached;
 
-    session.select(ids[0]!); // the open one: the create is about to replace it
+    session.select(ids[0]!); // The open one: the create is about to replace it
     file.release();
     expect(await creating).toEqual({ ok: true });
     await nextTask();
@@ -440,7 +440,7 @@ describe('a way out asked while a name is being written', () => {
     const { storage, session, onLeave } = await setup({ autosave: true });
 
     edit(session, 'Edited');
-    const file = holdSchemaFile(storage); // the quiet save of the open schema, before the creation
+    const file = holdSchemaFile(storage); // The quiet save of the open schema, before the creation
     const creating = session.create('Gamma');
 
     await file.reached;
@@ -599,7 +599,7 @@ describe('a way out asked while a name is being written', () => {
     const renaming = session.rename(ids[1]!, 'Gamma');
 
     await file.reached;
-    edit(session, 'Edited'); // autosave is off: leaving the open schema now has to ask
+    edit(session, 'Edited'); // Autosave is off: leaving the open schema now has to ask
 
     session.select(ids[1]!);
     file.release();
@@ -678,19 +678,19 @@ describe('a write started by a pressed pointer', () => {
     const creating = session.create('Gamma');
 
     await nextTask();
-    // the write is done, the pointer is still down: nothing changed on screen
+    // The write is done, the pointer is still down: nothing changed on screen
     expect(sessionState(session)).toMatchObject({ isBusy: true });
     expect(opened(session).schemaId).toBe(ids[0]);
 
     lift();
 
-    // the click comes in the same task as the release, after the microtasks that follow the mouseup
+    // The click comes in the same task as the release, after the microtasks that follow the mouseup
     for (let i = 0; i < 10; i += 1) {
       await Promise.resolve();
     }
 
     expect(sessionState(session)).toMatchObject({ isBusy: true });
-    expect(opened(session).schemaId).toBe(ids[0]); // the screen under the pointer is still the same
+    expect(opened(session).schemaId).toBe(ids[0]); // The screen under the pointer is still the same
     session.select(ids[1]!);
     expect(await creating).toEqual({ ok: true });
     await nextTask();
@@ -745,7 +745,7 @@ describe('a write started by a pressed pointer', () => {
     await file.reached;
     file.fail();
     await nextTask();
-    expect(sessionState(session).isBusy).toBe(true); // the failure is told when the pointer is up
+    expect(sessionState(session).isBusy).toBe(true); // The failure is told when the pointer is up
 
     session.leave();
     session.select(ids[1]!);
@@ -794,7 +794,7 @@ describe('a write started by a pressed pointer', () => {
 
     creating.catch(() => undefined);
     await nextTask();
-    session.select(ids[1]!); // too late: the create has ended; this one is taken at once
+    session.select(ids[1]!); // Too late: the create has ended; this one is taken at once
     await expect(creating).rejects.toThrow('listener broke');
     await nextTask();
     expect(sessionState(session).isBusy).toBe(false);
@@ -844,7 +844,7 @@ describe('a write started by a pressed pointer', () => {
     expect(await creating).toEqual({ ok: true });
     expect(sessionState(session).isBusy).toBe(false);
 
-    // a press that was never lifted does not hold the next write
+    // A press that was never lifted does not hold the next write
     const next = session.rename(ids[1]!, 'Delta');
 
     await vi.advanceTimersByTimeAsync(0);
@@ -863,7 +863,7 @@ describe('a write started by a pressed pointer', () => {
     expect(sessionState(session).isBusy).toBe(true);
 
     document.dispatchEvent(new Event('pointercancel'));
-    await vi.advanceTimersByTimeAsync(0); // the limit (1000 ms) is far away: only the event can end it now
+    await vi.advanceTimersByTimeAsync(0); // The limit (1000 ms) is far away: only the event can end it now
     expect(sessionState(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
   });
@@ -872,14 +872,14 @@ describe('a write started by a pressed pointer', () => {
     const { session, ids } = await setup();
 
     vi.useFakeTimers();
-    lift(); // the release of an earlier click: its delayed release is still queued
-    press(); // the new press comes before that timer ran
+    lift(); // The release of an earlier click: its delayed release is still queued
+    press(); // The new press comes before that timer ran
     const creating = session.create('Gamma');
 
-    await vi.advanceTimersByTimeAsync(0); // the old timer fires now
+    await vi.advanceTimersByTimeAsync(0); // The old timer fires now
     await vi.advanceTimersByTimeAsync(50);
     expect(sessionState(session).isBusy).toBe(true);
-    expect(opened(session).schemaId).toBe(ids[0]); // not replaced under the pressed button
+    expect(opened(session).schemaId).toBe(ids[0]); // Not replaced under the pressed button
 
     lift();
     await vi.advanceTimersByTimeAsync(0);
@@ -901,8 +901,8 @@ describe('a write started by a pressed pointer', () => {
   it('a press that was never released and is long past: a create or rename by key does not wait for it (F1)', async () => {
     const { session, ids } = await setup();
 
-    press(); // e.g. a context menu took the release
-    await nextTask(); // the task of that press is over: a blur from now on is not caused by it
+    press(); // For example, a context menu took the release
+    await nextTask(); // The task of that press is over: a blur from now on is not caused by it
 
     const creating = session.create('Gamma');
 
@@ -920,7 +920,7 @@ describe('a write started by a pressed pointer', () => {
   it('a key pressed right after a real press (before the task of the press ends): create and rename by key do not wait (F1real)', async () => {
     const { session, ids } = await setup();
 
-    press(); // the press is still fresh: its timer 0 has not run
+    press(); // The press is still fresh: its timer 0 has not run
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
     const creating = session.create('Gamma');
@@ -939,7 +939,7 @@ describe('a write started by a pressed pointer', () => {
   });
 
   it('the listeners of the pointer are added once for the document, however many sessions are made', async () => {
-    await setup(); // the first session adds them (or an earlier test did)
+    await setup(); // The first session adds them (or an earlier test did)
     const added = vi.spyOn(document, 'addEventListener');
 
     await setup();
@@ -957,7 +957,7 @@ describe('a write started by a pressed pointer', () => {
     const { session, ids, requestClose } = await setup();
 
     press();
-    // a rename: its own work is over at once, only the hold of the pointer keeps the operation going
+    // A rename: its own work is over at once, only the hold of the pointer keeps the operation going
     const renaming = session.rename(ids[1]!, 'Gamma');
 
     await nextTask();
@@ -965,7 +965,7 @@ describe('a write started by a pressed pointer', () => {
     const closing = requestClose();
 
     await nextTask();
-    expect(closing.settled()).toBe(false); // the operation still holds the screen: the pointer is down
+    expect(closing.settled()).toBe(false); // The operation still holds the screen: the pointer is down
 
     lift();
     await renaming;
@@ -989,7 +989,7 @@ describe('a write started by a pressed pointer', () => {
     await creating;
     await closing.result;
 
-    // the flush ended after the postponed select was done, not while it was still running
+    // The flush ended after the postponed select was done, not while it was still running
     expect(sessionState(session).isBusy).toBe(false);
     expect(opened(session).schemaId).toBe(ids[1]);
     expect(onLeave).not.toHaveBeenCalled();
@@ -1407,7 +1407,7 @@ describe('getAutosave', () => {
 
     edit(session, 'Edited');
     await persistence.flush();
-    expect(persistence.hasUnsavedChanges()).toBe(true); // autosave is off
+    expect(persistence.hasUnsavedChanges()).toBe(true); // Autosave is off
 
     session.setCallbacks({ isAutosaveOn: () => true, onLeave: vi.fn() });
     await persistence.flush();
@@ -1444,7 +1444,7 @@ describe('dispose', () => {
     edit(session, 'One');
     const manifest = holdManifestWrite(storage);
 
-    void persistence.save(); // the schema file is written, the manifest is held
+    void persistence.save(); // The schema file is written, the manifest is held
     await manifest.reached;
     edit(session, 'Two');
 
@@ -1488,7 +1488,7 @@ describe('unsavedWork', () => {
     const manifest = holdManifestWrite(storage);
 
     session.rename(ids[0]!, 'Gamma');
-    await manifest.reached; // the schema file is written, the manifest is not
+    await manifest.reached; // The schema file is written, the manifest is not
     const close = requestClose();
 
     await nextTask();
@@ -1525,16 +1525,16 @@ describe('unsavedWork', () => {
     const replaced = opened(session);
     const manifest = holdManifestWrite(storage);
 
-    session.create('Gamma'); // the new schema file is written, the manifest is held
+    session.create('Gamma'); // The new schema file is written, the manifest is held
     await manifest.reached;
-    const close = requestClose(); // the queue holds the creation only
+    const close = requestClose(); // The queue holds the creation only
 
     edit(session, 'Late');
-    void replaced.persistence.save(); // queued behind the creation, after the close was asked
+    void replaced.persistence.save(); // Queued behind the creation, after the close was asked
     const file = holdSchemaFile(storage);
 
     manifest.release();
-    await file.reached; // the creation is done, the edited session stays, its write is on the disk
+    await file.reached; // The creation is done, the edited session stays, its write is on the disk
     await nextTask();
     expect(opened(session)).toBe(replaced);
     expect(close.settled()).toBe(false);
@@ -1550,18 +1550,18 @@ describe('unsavedWork', () => {
     const replaced = opened(session);
     const read = storage.hold('readText', (path) => path.includes('/schemas/'));
 
-    session.select(ids[1]!); // nothing unsaved: the switch goes straight to loading Beta, which is held
+    session.select(ids[1]!); // Nothing unsaved: the switch goes straight to loading Beta, which is held
     await read.reached;
-    const close = requestClose(); // the queue is empty now
+    const close = requestClose(); // The queue is empty now
 
     edit(session, 'Late');
     const file = holdSchemaFile(storage);
 
-    void replaced.persistence.save(); // queued after the close was asked, not awaited by the switch
+    void replaced.persistence.save(); // Queued after the close was asked, not awaited by the switch
     read.release();
     await file.reached;
     await nextTask();
-    expect(opened(session)).toBe(replaced); // it is replaced only after that write
+    expect(opened(session)).toBe(replaced); // It is replaced only after that write
     expect(close.settled()).toBe(false);
 
     file.release();
@@ -1578,7 +1578,7 @@ describe('unsavedWork', () => {
     const file = holdSchemaFile(storage);
 
     session.select(ids[1]!);
-    session.answerLeave('save'); // the save of the open schema is held
+    session.answerLeave('save'); // The save of the open schema is held
     await file.reached;
     const close = requestClose();
 
@@ -1938,7 +1938,7 @@ describe('the question before the open schema is left', () => {
       expect(sessionState(session).leaveQuestion).toBe(question);
 
       session.answerLeave('discard');
-      session.answerLeave('discard'); // the question is gone: ignored
+      session.answerLeave('discard'); // The question is gone: ignored
       await nextTask();
       expect(onLeave.mock.calls.length).toBeLessThanOrEqual(1);
     });
@@ -2047,7 +2047,7 @@ describe('the question before the open schema is left', () => {
       const { session, ids, storage, requestClose } = context;
 
       edit(session, 'Edited');
-      // the write of the autosave and the retry of the leave
+      // The write of the autosave and the retry of the leave
       storage.failOn('writeText', { match: () => true, times: 2 });
       ways[way].start(session, ids);
       await nextTask();
@@ -2072,7 +2072,7 @@ describe('the question before the open schema is left', () => {
     const { session, storage, onLeave } = await setup({ autosave: true });
 
     edit(session, 'Edited');
-    // the write of the autosave and the retry of the leave
+    // The write of the autosave and the retry of the leave
     storage.failOn('writeText', { match: () => true, times: 2 });
     session.leave();
     await nextTask();
@@ -2143,7 +2143,7 @@ describe('the question before the open schema is left', () => {
       edit(session, 'Edited');
       const file = holdSchemaFile(storage);
 
-      session.leave(); // the quiet save runs, held
+      session.leave(); // The quiet save runs, held
       await file.reached;
       storage.failOn('writeText', { match: () => true, times: Infinity });
       const close = requestClose();
@@ -2739,7 +2739,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
       path: ['title'],
       value: 'Renamed',
     });
-    // the name of a contract is in the contracts document only
+    // The name of a contract is in the contracts document only
     expect(first.store.getState().schemaRevision).toBe(schemaRevision);
     file.release();
 
@@ -2895,7 +2895,7 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     release();
     await nextTask();
     expect(sessionState(session).session).toBeNull();
-    // the one read of the failed open asks whose the folder is
+    // The one read of the failed open asks whose the folder is
     const reads = storage.log.filter((call) => call.op === 'readText');
 
     expect(reads.map((call) => call.path)).toEqual([expect.stringMatching(/\/project\.json$/)]);

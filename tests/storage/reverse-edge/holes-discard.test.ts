@@ -28,7 +28,7 @@ function move(world: World) {
 async function discard(world: World) {
   world.session.leave();
   await until(() => expect(leaveQuestionOf(world)).not.toBeNull());
-  // no half of the step is on disk, so "Don't save" is offered (no flag in the question)
+  // No half of the step is on disk, so "Don't save" is offered (no flag in the question)
   expect(leaveQuestionOf(world)?.hasHalfSavedLink ?? false).toBe(false);
   world.session.answerLeave('discard');
   await until(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
@@ -123,7 +123,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
       if (path === world.schemaAbsolutePath && !isReversed) {
         isReversed = true;
         reverse(world);
-        // the next cycle (C first) fails on C: what this cycle left on disk stays observable
+        // The next cycle (C first) fails on C: what this cycle left on disk stays observable
         world.adapter.failWrite = (failedPath) => failedPath === world.contractsAbsolutePath;
       }
     };

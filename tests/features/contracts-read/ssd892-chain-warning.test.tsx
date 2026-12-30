@@ -54,7 +54,7 @@ function createThirdEdge() {
 
 const chain = { kind: 'chain', queueId: 'q', edges: ['e1', 'e2'] } as const;
 
-// e1: forward publishes; e2: backward publishes.
+// `e1`: `forward` publishes; `e2`: `backward` publishes.
 function firstPublisher(description: string, name = 'OrderCreated', extra: RawRecord = {}) {
   return message(name, 'forward', { description, extra });
 }
@@ -132,9 +132,9 @@ describe('S-6 edge drawn earlier in the schema', () => {
 
     expect(note.textContent).toContain(WARN);
     expect(document.querySelectorAll('[data-row-key]')).toHaveLength(0);
-    // the announcement, if there is one, has had time to appear; another case proves that it does
+    // The announcement, if there is one, has had time to appear; another case proves that it does
     await new Promise((resolve) => setTimeout(resolve, 100));
-    // the announcement on entry counts no shared messages: a difference in description does not make one
+    // The announcement on entry counts no shared messages: a difference in description does not make one
     expect(screen.getByRole('status').textContent).toBe('List opened: 0 messages');
     const user = userEvent.setup();
 

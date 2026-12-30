@@ -14,12 +14,12 @@ import { makeOldDate } from '@/storage/testing/clock';
 import { seededRandom } from '@/model/fixtures-random';
 import { isContractsPath } from '@/storage/testing/paths';
 
-// a task of its own, without the least delay of a timer
+// A task of its own, without the least delay of a timer
 function tick() {
   return new Promise<void>((resolve) => setImmediate(resolve));
 }
 
-// far above any real load of the lazy chunk, and under the limit of the test: a wait that never ends says so
+// Far above any real load of the lazy chunk, and under the limit of the test: a wait that never ends says so
 const WAIT_LIMIT_MS = 15_000;
 
 async function within(event: Promise<void>, what: string) {
@@ -108,7 +108,7 @@ async function walk(seed: number) {
   const { store, contracts, persistence } = ctl.getSnapshot().session!;
   const stateOf = () => store.getState();
   let isPending = false;
-  // resolves when the latest wait of a reversal is over
+  // Resolves when the latest wait of a reversal is over
   let waitOver: Promise<void> = Promise.resolve();
   let isInView = false;
   let held: HeldCall | null = null;
@@ -133,7 +133,7 @@ async function walk(seed: number) {
     }
   };
 
-  // undo everything, redo everything: a step of the contracts under any other step throws without the document
+  // Undo everything, redo everything: a step of the contracts under any other step throws without the document
   const drain = () => {
     if (stateOf().contracts.kind === 'ready') {
       return;
@@ -364,7 +364,7 @@ async function walk(seed: number) {
       await tick();
     }
 
-    // looked at where the user could press a key: between tasks
+    // Looked at where the user could press a key: between tasks
     await tick();
     check();
 
@@ -374,7 +374,7 @@ async function walk(seed: number) {
   }
 
   (held as HeldCall | null)?.release();
-  // the first load of the lazy chunk of the contracts is real I/O of the runner: no number of ticks bounds it
+  // The first load of the lazy chunk of the contracts is real I/O of the runner: no number of ticks bounds it
   await within(waitOver, `seed ${seed}: the wait ended`);
 
   for (let i = 0; i < 10; i += 1) {
@@ -393,7 +393,7 @@ it('session of a project, 400 random walks: no step of the contracts is in the h
     await walk(seed);
   }
 
-  // the walks did meet every situation the claim is about
+  // The walks did meet every situation the claim is about
   for (const [key, value] of Object.entries(seen)) {
     if (key !== 'nulls') {
       expect(value, key).toBeGreaterThan(0);

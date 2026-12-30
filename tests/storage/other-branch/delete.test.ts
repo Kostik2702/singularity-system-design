@@ -117,7 +117,7 @@ describe('every pair of `schemaId` and `id` in the contracts file', () => {
       JSON.stringify({ formatVersion: 1, schemaId: VALUES[schemaId], id: VALUES[id], edges: {} }),
     );
     ok(await (await world.open()).drop(SCHEMA_M.id));
-    // a `schemaId` of another schema, or an `id` of a live one, keeps the file; the rest is told by the file name
+    // A `schemaId` of another schema, or an `id` of a live one, keeps the file; the rest is told by the file name
     const isStaying = schemaId === 'F' || schemaId === 'O' || id === 'O';
 
     expect(await world.has(PLACE)).toBe(isStaying);

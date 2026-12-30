@@ -40,7 +40,7 @@ function nameOf(row: HTMLElement) {
   return (within(row).getByRole('textbox', { name: 'Field' }) as HTMLInputElement).value;
 }
 
-// at the edge the button gets `aria-disabled` instead of `disabled`, so that the focus stays on it
+// At the edge the button gets `aria-disabled` instead of `disabled`, so that the focus stays on it
 function enabled(row: HTMLElement, name: string) {
   return within(row).getByRole('button', { name }).getAttribute('aria-disabled') !== 'true';
 }

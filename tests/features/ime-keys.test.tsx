@@ -32,20 +32,20 @@ function settle() {
 
 interface Opened {
   input: HTMLInputElement;
-  /** project names on disk, or the calls that create and rename a schema */
+  /** Project names on disk, or the calls that create and rename a schema */
   done(): Promise<string[]>;
-  /** failed tries count as well */
+  /** Failed tries count as well */
   attempts(): number;
   /** `true` makes writing fail, `false` lets it pass again */
   refuse(isOn: boolean): void;
 }
 
 function ignoreOpen() {
-  // the suite never leaves the projects screen
+  // The suite never leaves the projects screen
 }
 
 function ignoreSelect() {
-  // switching schemas is not under test
+  // Switching schemas is not under test
 }
 
 function refuseDelete() {

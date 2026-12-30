@@ -37,7 +37,7 @@ export function saveContracts(
     reuseAside: options?.reuseAside,
   };
 
-  // a file that cannot be read counts as written here (a mark too many costs one write), not by "Start over"
+  // A file that cannot be read counts as written here (a mark too many costs one write), not by "Start over"
   return writeContracts(saving, stillHolds, (onMoved, trail) =>
     runContractsSave(saving, onMoved, trail),
   );
@@ -58,7 +58,7 @@ async function runContractsSave(
     return notWritten(inMemory.error);
   }
 
-  // another schema's document under this schema's path would replace its contracts
+  // Another schema's document under this schema's path would replace its contracts
   if (doc.schemaId !== schemaId) {
     return notWritten({
       code: PROJECT_ERROR.schemaMismatch,
@@ -82,14 +82,14 @@ async function runContractsSave(
     : writeDoc(saving, run, { aside: null });
 }
 
-// what lies there is not taken for what this window knows: moved, refused before, a repeat, or a
+// What lies there is not taken for what this window knows: moved, refused before, a repeat, or a
 // schema whose file is gone
 function isDoubted(
   base: ContractsBase,
   place: UnrecordedWritePlace,
   isRepeatRun: boolean,
 ): boolean {
-  // the contracts were read from, or written to, another file than the one this write goes to
+  // The contracts were read from, or written to, another file than the one this write goes to
   const isMoved =
     base.kind === CONTRACTS_OWNERSHIP.ours && base.file !== undefined && base.file !== place.file;
 

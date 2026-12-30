@@ -2,31 +2,31 @@
 // tasks and frame waits. See docs/contracts/architecture.md.
 import type { CDPSession, Page } from '@playwright/test';
 
-/** the CPU slowdown the thresholds were taken at, on the developer's machine */
+/** The CPU slowdown the thresholds were taken at, on the developer's machine */
 export const TARGET_RATE = 4;
-/** time of the probe on the developer's machine without slowdown, median of five runs */
+/** Time of the probe on the developer's machine without slowdown, median of five runs */
 export const REFERENCE_MS = 87;
-/** no higher slowdown: on a very fast machine the measurement just comes out easier */
+/** No higher slowdown: on a very fast machine the measurement just comes out easier */
 export const MAX_RATE = 12;
 
 export interface Machine {
-  /** time of the probe on this machine, with the simulation when it is on, ms */
+  /** Time of the probe on this machine, with the simulation when it is on, ms */
   referenceMs: number;
   chosen: number;
-  /** the slowdown set in the browser: simulation times chosen */
+  /** The slowdown set in the browser: simulation times chosen */
   applied: number;
-  /** how much the time thresholds are stretched when the machine is slower than can be made up for */
+  /** How much the time thresholds are stretched when the machine is slower than can be made up for */
   stretch: number;
 }
 
-/** with an even count it takes the upper of the two middle values */
+/** With an even count it takes the upper of the two middle values */
 export function median(xs: number[]): number {
   const sorted = [...xs].sort((left, right) => left - right);
 
   return sorted[Math.floor(sorted.length / 2)] ?? 0;
 }
 
-/** with an even count it takes the mean of the two middle values */
+/** With an even count it takes the mean of the two middle values */
 export function pooledMedian(xs: number[]): number {
   const sorted = [...xs].sort((left, right) => left - right);
   const height = Math.floor(sorted.length / 2);
@@ -44,7 +44,7 @@ export function sum(xs: number[]): number {
   return total;
 }
 
-/** simulates a slower machine; a value below 1 is an error */
+/** Simulates a slower machine; a value below 1 is an error */
 export function simSlowdown(): number {
   const sim = Number(process.env.PERF_SIM_SLOWDOWN ?? 1);
 
@@ -55,7 +55,7 @@ export function simSlowdown(): number {
   return sim;
 }
 
-/** runs inside the page, so the function is self-contained: synchronous work of plain JS and of DOM with layout */
+/** Runs inside the page, so the function is self-contained: synchronous work of plain JS and of DOM with layout */
 export function speedProbe(): number {
   const startedAt = performance.now();
   let accumulated = 0;
@@ -194,7 +194,7 @@ export async function calibrate(
   const applied = sim * chosen;
 
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: applied });
-  // even without slowdown the machine is slower than the target: the thresholds are stretched by the rest
+  // Even without slowdown the machine is slower than the target: the thresholds are stretched by the rest
   const stretch = Math.max((chosen * referenceMs) / (TARGET_RATE * REFERENCE_MS), 1);
 
   console.log(
@@ -204,7 +204,7 @@ export async function calibrate(
   return { referenceMs, chosen, applied, stretch };
 }
 
-/** needs Performance.enable on the session */
+/** Needs Performance.enable on the session */
 export async function busyMs(cdp: CDPSession): Promise<number> {
   const { metrics } = await cdp.send('Performance.getMetrics');
   const task = metrics.find((metric) => metric.name === 'TaskDuration');
@@ -212,7 +212,7 @@ export async function busyMs(cdp: CDPSession): Promise<number> {
   return (task?.value ?? 0) * 1000;
 }
 
-/** two frames in a row mean the result of the previous action is painted */
+/** Two frames in a row mean the result of the previous action is painted */
 export function nextTwoFrames(page: Page): Promise<void> {
   return page.evaluate(
     () =>

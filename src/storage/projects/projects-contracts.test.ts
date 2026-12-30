@@ -47,7 +47,7 @@ async function projectWith(
     serializeProject({ ...created.manifest, schemas }),
   );
 
-  // every file of a contracts name is a real one: a test that keeps it then shows the rule, not the unknown owner
+  // Every file of a contracts name is a real one: a test that keeps it then shows the rule, not the unknown owner
   for (const name of onDisk) {
     const text = /\.contracts\./i.test(name) ? ORPHAN : `text of ${name}`;
 
@@ -388,7 +388,7 @@ describe('deleteSchema and the contracts file', () => {
       ['orders.json', 'orders.contracts.json'],
     );
 
-    // the contracts of the deleted schema itself: the name alone keeps them
+    // The contracts of the deleted schema itself: the name alone keeps them
     await storage.writeText(`${SCHEMAS}/orders.contracts.json`, contractsText('sch_0'));
     unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     expect(await names(storage)).toEqual(['orders.contracts.json']);
@@ -402,7 +402,7 @@ describe('deleteSchema and the contracts file', () => {
       ['orders.json', 'orders.contracts.json'],
     );
 
-    // the contracts of the deleted schema itself: the name alone keeps them
+    // The contracts of the deleted schema itself: the name alone keeps them
     await storage.writeText(`${SCHEMAS}/orders.contracts.json`, contractsText('sch_0'));
     unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     expect(await names(storage)).toEqual(['orders.contracts.json']);
@@ -410,7 +410,7 @@ describe('deleteSchema and the contracts file', () => {
 });
 
 describe('deleteSchema keeps a contracts file that a schema still in the project holds', () => {
-  // the contracts file of `schemas/a` and of `schemas/a.json` is the same file: it belongs to the one that stays
+  // The contracts file of `schemas/a` and of `schemas/a.json` is the same file: it belongs to the one that stays
   it.each([
     ['schemas/a.json', 'schemas/a'],
     ['schemas/a', 'schemas/a.json'],
@@ -421,7 +421,7 @@ describe('deleteSchema keeps a contracts file that a schema still in the project
   ])('deleting %s with %s staying keeps the file', async (deleted, staying) => {
     const storage = new ScriptedStorage(new MemoryStorage());
     const project = await projectWith(storage, [deleted, staying], []);
-    // the file the deletion would remove, by its literal name
+    // The file the deletion would remove, by its literal name
     const contractsPath = contractsFileOf(deleted).slice('schemas/'.length);
 
     await storage.writeText(`${SCHEMAS}/${contractsPath}`, 'contracts of the live schema');
@@ -452,7 +452,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
       ['a.json', 'b.json'],
     );
 
-    // a real schema file: one that does not say whose it is would stay next to the contracts of a live schema
+    // A real schema file: one that does not say whose it is would stay next to the contracts of a live schema
     await storage.writeText(
       `${SCHEMAS}/b.json`,
       serializeSchema(emptySchema({ id: 'sch_1', name: 'S1', kind: 'architecture' })),

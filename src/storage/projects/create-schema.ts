@@ -64,7 +64,7 @@ async function addSchema(creation: SchemaCreation): Promise<ProjectResult<Create
     return fail({ code: PROJECT_ERROR.notFound, path: manifest });
   }
 
-  // an unreadable project.json is refused before anything is created: no schemas/ folder, no orphan schema file
+  // An unreadable project.json is refused before anything is created: no schemas/ folder, no orphan schema file
   const readable = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
 
   if (!readable.ok) {
@@ -147,7 +147,7 @@ async function moveNewSchema(
   return ok(other);
 }
 
-// no name whose contracts file is held or lies on disk, and none that an entry of another window
+// No name whose contracts file is held or lies on disk, and none that an entry of another window
 // holds, whether its file is there or not
 function freeSchemaFile(project: Project, base: string, { names, disk }: SchemasOnDisk): string {
   const schemas = [...project.manifest.schemas, ...(disk?.schemas ?? [])];
@@ -170,7 +170,7 @@ function createdAnswer(
   saved: ProjectSuccess<Project>,
   schema: SchemaFile,
 ): ProjectResult<CreatedSchema> {
-  // the new schema is not one that came back
+  // The new schema is not one that came back
   const restored = saved.restored?.filter((other) => other !== schema.id);
 
   const answer: ProjectSuccess<CreatedSchema> = {

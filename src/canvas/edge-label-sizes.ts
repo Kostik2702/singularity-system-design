@@ -29,7 +29,7 @@ function createLabelHeights(): EdgeLabelHeights {
   };
 }
 
-// one set of heights per sheet: the sheet of the picture is drawn beside the one being edited, with the same ids
+// One set of heights per sheet: the sheet of the picture is drawn beside the one being edited, with the same ids
 const sheets = new WeakMap<object, EdgeLabelHeights>();
 
 /** `owner` is an object that lives as long as the sheet does. */

@@ -89,7 +89,7 @@ function judgedAt(
     return { path, is: isUnreadable };
   }
 
-  // a name that is not the one written must have been looked at: without a look the disk is what counts
+  // A name that is not the one written must have been looked at: without a look the disk is what counts
   const since = check?.at ?? (path === wrote.path ? wrote.at : Infinity);
   const isLater = events.some(
     (event) => event.who === 'outside' && event.path === path && event.at > since,

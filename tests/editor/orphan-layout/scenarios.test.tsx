@@ -111,7 +111,7 @@ function body(raw: Record<string, unknown>, extra: Extra): string {
     routes.push([id, '{"waypoints":[]}']);
   }
 
-  // by hand: an object literal would lose a key `__proto__`
+  // By hand: an object literal would lose a key `__proto__`
   const record = (of: [string, string][]) =>
     `{${of.map(([key, value]) => `"${key}":${value}`).join(',')}}`;
 
@@ -301,7 +301,7 @@ describe('S-1 the bar names the number of entries', () => {
 
   for (const { nodes, edges, language, text } of COUNTED) {
     it(`${nodes} node + ${edges} edge entries, ${language}: «${text}»`, async () => {
-      // the same id in both sections on the row 1+1
+      // The same id in both sections on the row 1+1
       await open({ X: { nodes: ids(nodes, 'gone'), edges: ids(edges, 'gone') } }, { language });
       await active('X');
       expect(texts()).toEqual([expect.stringContaining(text)]);
@@ -423,7 +423,7 @@ describe('S-2 other actions do not wipe the bar', () => {
     await rename(stage, 'Y', 'Y2');
     await waitFor(() => expect(texts()).toHaveLength(2));
     stands();
-    // the bar of the lost schema is the lower one
+    // The bar of the lost schema is the lower one
     expect(RECORDS.test(texts()[0]!)).toBe(true);
   });
 });
@@ -545,7 +545,7 @@ it('S-6 a closed bar is not returned by a click on the open schema, and is by a 
   await pick(stage, 'Y');
   await pick(stage, 'X');
   expect(records()).toEqual([expect.stringContaining('убраны 2 записи')]);
-  // the list of projects and back is a new opening too
+  // The list of projects and back is a new opening too
   await leave(stage);
   await stage.user.click(screen.getByTestId('project-row'));
   await active('X');

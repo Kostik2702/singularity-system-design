@@ -95,14 +95,14 @@ async function openChain(page: Page, theme: ThemeChoice): Promise<Locator> {
 type End = 'left' | 'right';
 interface Head {
   end: End;
-  /** painted share of a column near the base, in the middle and near the tip, if the tip points to `end` */
+  /** Painted share of a column near the base, in the middle and near the tip, if the tip points to `end` */
   columns: [number, number, number];
-  /** points inside the triangle, without its antialiased edge */
+  /** Points inside the triangle, without its antialiased edge */
   colors: string[];
 }
 interface Arrow {
   isDashed: boolean;
-  /** painted points of the line, away from the heads */
+  /** Painted points of the line, away from the heads */
   line: string[];
   background: string;
   heads: Head[];
@@ -203,7 +203,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
             return [...count.values()].sort((left, right) => right.counts - left.counts)[0]!.color;
           };
 
-          // the background is the most frequent colour around the line, away from the heads
+          // The background is the most frequent colour around the line, away from the heads
           const middle = range(line.x + line.width * 0.3, line.x + line.width * 0.7);
           const background = common(
             middle.flatMap((x) => range(line.y + 2, line.y + 5).map((y) => point(x, y))),
@@ -249,7 +249,7 @@ async function arrows(page: Page, root: Locator): Promise<Arrow[]> {
 
           return {
             isDashed: line.dashed,
-            // some points of a dashed line are background and antialiased ends of dashes
+            // Some points of a dashed line are background and antialiased ends of dashes
             line: line.dashed ? [text(ink)] : [...new Set(strip.map(text))],
             background: text(background),
             heads,
@@ -278,7 +278,7 @@ async function expectArrows(page: Page, root: Locator, { name, want }: Expected)
     })),
     `${name}: стрелки`,
   ).toEqual(want);
-  // the mode works in the screenshot itself: the background is a system one
+  // The mode works in the screenshot itself: the background is a system one
   const system = await Promise.all(['Canvas', 'ButtonFace'].map((one) => colorOf(page, one)));
 
   for (const [i, arrow] of got.entries()) {
@@ -290,7 +290,7 @@ async function expectArrows(page: Page, root: Locator, { name, want }: Expected)
       const say = `${name}, стрелка ${i}, наконечник ${head.end}: столбцы ${head.columns.join(' / ')}`;
       const [base, middle, tip] = head.columns;
 
-      // the triangle covers 7/8, 1/2 and 1/4 of the height here, a square all of it. The very tip is skipped, as the
+      // The triangle covers 7/8, 1/2 and 1/4 of the height here, a square all of it. The very tip is skipped, as the
       // lifeline of the same colour runs through it in the full view. The tolerance is half a pixel.
       expect(Math.abs(base - 7 / 8), say).toBeLessThan(0.15);
       expect(Math.abs(middle - 1 / 2), say).toBeLessThan(0.15);
@@ -310,7 +310,7 @@ const DASHED_LEFT = { ...LEFT, isDashed: true };
 for (const theme of THEMES) {
   test(`S-1, S-3 HTTP: шапка, строка и контракт, палитра ${theme}`, async ({ page }) => {
     const row = await openHttp(page, theme);
-    // the sender on the left, the receiver on the right
+    // The sender on the left, the receiver on the right
     const cards = byTestId(page, 'contracts-sides').locator('[data-end]');
 
     expect(
@@ -318,7 +318,7 @@ for (const theme of THEMES) {
     ).toEqual(['a', 'b']);
     await expectArrows(page, byTestId(page, 'contracts-sides'), { name: 'шапка', want: [RIGHT] });
     await expectArrows(page, row, { name: 'строка', want: [RIGHT, LEFT] });
-    // the emulation has one colour for button and window text, a user's palette may have two
+    // The emulation has one colour for button and window text, a user's palette may have two
     await page.addStyleTag({ content: '[data-row-key] { color: LinkText; }' });
     const link = await colorOf(page, 'LinkText');
     const inRow = await expectArrows(page, row, {

@@ -94,7 +94,7 @@ describe('the open question about a rename', () => {
   it.each(['save', 'leave'] as const)('writes nothing on a flush for %s', async (reason) => {
     const { store } = await askToRename();
 
-    // the other copy goes away while the question stands, so the draft now belongs to one link
+    // The other copy goes away while the question stands, so the draft now belongs to one link
     act(() => {
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e2', contractId: 'm2' });
     });

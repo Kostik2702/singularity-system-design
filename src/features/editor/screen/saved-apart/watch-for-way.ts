@@ -17,7 +17,7 @@ function isTyping(): boolean {
 
 function isHindered(model: EditorSession, id: string): boolean {
   const status = model.session?.schemaId === id ? model.session.persistence.status : undefined;
-  // the write of this very schema goes on, or it failed: its contracts may still be on their way
+  // The write of this very schema goes on, or it failed: its contracts may still be on their way
   const isWriteUnsettled =
     status === PERSISTENCE_STATUS.saving || status === PERSISTENCE_STATUS.error;
 
@@ -42,7 +42,7 @@ export function watchForWay({ latest, id, storage, lacksContracts, show }: Saved
     void lacksContracts(storage, latest.current.project, id).then((isLacking) => {
       isLooking = false;
 
-      // the hindrance may have come while the disk was read
+      // The hindrance may have come while the disk was read
       if (isCancelled || isHindered(latest.current, id)) {
         return;
       }

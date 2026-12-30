@@ -417,14 +417,14 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
       if (isAcceptedByDoc) {
         full++;
         expect(isAcceptedByFile, JSON.stringify(doc)).toBe(true);
-        // the envelope hands the document on without losing a key
+        // The envelope hands the document on without losing a key
         expect(ContractsFileSchema.parse(doc)).toStrictEqual(doc);
       } else if (isAcceptedByFile) {
         envelopeOnly++;
       }
     }
 
-    // controls: the sample has both kinds, so the implication was not checked on one side only
+    // Controls: the sample has both kinds, so the implication was not checked on one side only
     expect(docs.length).toBeGreaterThanOrEqual(200);
     expect(full).toBeGreaterThanOrEqual(100);
     expect(envelopeOnly).toBeGreaterThanOrEqual(50);

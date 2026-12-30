@@ -51,7 +51,7 @@ export function serializeSchema(schema: SchemaFile): string {
 /** Canonical text of project.json, same conventions as `serializeSchema`. */
 export function serializeProject(project: ProjectFile): string {
   const file = record(PROJECT_FILE_KEYS, {
-    // own list, not PROJECT_SCHEMA_ENTRY_KEYS: `updatedAt` is written among the unknown keys (bytes of old files)
+    // Own list, not PROJECT_SCHEMA_ENTRY_KEYS: `updatedAt` is written among the unknown keys (bytes of old files)
     schemas: arrayOf(record(['id', 'file', 'name'])),
   });
 

@@ -119,7 +119,7 @@ export function addNodeCommand(
   const nodes = placedNodes(schema);
 
   if (view !== undefined) {
-    // the rows are walked from where the first node goes
+    // The rows are walked from where the first node goes
     const start = clampPoint(clear(asked));
     const rowCorner = freeRowCorner({ start, typeKey, view, nodes, clear });
 

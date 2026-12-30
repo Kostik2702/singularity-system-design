@@ -28,7 +28,7 @@ export function exportFailureText(t: TFunction, cause: unknown): string {
     return `${t('export.result.failure')} ${cause.path}`;
   }
 
-  // another project in the folder, reserved words in a schema file or a file that holds something
+  // Another project in the folder, reserved words in a schema file or a file that holds something
   // else: the file is not damaged, the reason is told in its own words
   if (hasOwnReason(cause)) {
     return `${t('export.result.failure')} ${errorReason(t, cause.cause)}`;

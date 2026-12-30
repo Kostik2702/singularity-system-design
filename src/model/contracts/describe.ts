@@ -48,7 +48,7 @@ function nonBlankString(value: unknown): string | null {
 /** Derived, never stored. An unknown `edgeType` means the generic form. */
 export function describeContract(read: ContractRead, edgeType: string): ContractDescription {
   if (!read.isKnown) {
-    // a contract that cannot be read is shown by its name, read-only; the form key tells what it was
+    // A contract that cannot be read is shown by its name, read-only; the form key tells what it was
     const raw =
       typeof read.raw === 'object' && read.raw !== null
         ? (read.raw as Record<string, unknown>)

@@ -17,7 +17,7 @@ export interface SaveSettingsFailure {
 
 export interface AppPlatform {
   kind: ValueOf<typeof PLATFORM_KIND>;
-  /** null when the user cancels; always null in the browser. */
+  /** `null` when the user cancels; always `null` in the browser. */
   pickDirectory(): Promise<string | null>;
   /** Tauri: Documents/singularity-system-design. Browser: /projects. */
   defaultProjectsRoot: string;
@@ -30,7 +30,7 @@ export interface UnsavedWork {
    * group of more than one stays in its field.
    */
   hasUnsavedChanges(): boolean;
-  /** null when the last write passed or nothing was written. */
+  /** `null` when the last write passed or nothing was written. */
   lastError(): Error | null;
   /**
    * The error whose reason a question shows, and whether the contracts alone failed; null without
@@ -99,6 +99,6 @@ export interface AppContextValue {
   openSettings(): void;
   /** Problems of loading the settings file; defaults were used for them. */
   settingsWarnings: SettingsWarning[];
-  /** null when the screen has gone. */
+  /** `null` when the screen has gone. */
   setUnsavedWork(work: UnsavedWork | null): void;
 }

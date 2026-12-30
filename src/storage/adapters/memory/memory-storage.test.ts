@@ -499,7 +499,7 @@ describe('MemoryStorage snapshot cost and limits', () => {
 
       await expect(storage.writeText('/b.txt', 'bb')).rejects.toMatchObject({ code: 'io' });
       store.shouldThrowOnSet = false;
-      // the store has room again, but the state is still as large as when it refused: not tried
+      // The store has room again, but the state is still as large as when it refused: not tried
       await expect(storage.writeText('/b.txt', 'bb')).rejects.toMatchObject({ code: 'io' });
       expect(stringify).toHaveBeenCalledTimes(1);
 
@@ -685,7 +685,7 @@ describe('MemoryStorage: an operation whose snapshot is not written is taken bac
         { op: 'writeText', path: '/d/new.txt' },
         { op: 'mkdir', path: '/n' },
       ]);
-      // a validation failure is still told by its own code, not by the snapshot
+      // A validation failure is still told by its own code, not by the snapshot
       await expect(storage.removeEmptyDir('/d')).rejects.toMatchObject({ code: 'not_empty' });
     });
 

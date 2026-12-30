@@ -68,7 +68,7 @@ export async function lookOf(target: Locator): Promise<Look> {
 
     const rgb = (color: Rgba): [number, number, number] => [color[0], color[1], color[2]];
 
-    // the opacity of the node with its ancestors and the colour painted under it
+    // The opacity of the node with its ancestors and the colour painted under it
     const surfaceOf = () => {
       const layers: Rgba[] = [];
       let opacity = Number(getComputedStyle(node).opacity);

@@ -19,7 +19,7 @@ const panelClass =
 
 const sizeClass = { md: 'w-96', lg: 'w-150' } as const;
 
-// the padding with an equal negative margin leaves room for the focus ring inside the scroll;
+// The padding with an equal negative margin leaves room for the focus ring inside the scroll;
 // `shrink!` beats `*:shrink-0` of the panel, `min-h` leaves room for one card
 const scrollBodyClass = '-m-1 min-h-20 shrink! scroll-p-1 overflow-y-auto p-1';
 
@@ -99,7 +99,7 @@ function portalWindow(
 /** For a window without `Trigger`: the opener is remembered and gets the focus back. */
 function useDialogFocus(hasTrigger: boolean): DialogFocus {
   const openerRef = useRef<Element | null>(null);
-  // a window opened from a `Select` item opens with the list closed and the focus on `body`
+  // A window opened from a `Select` item opens with the list closed and the focus on `body`
   const selectTriggerRef = useRef<Element | null>(null);
 
   useEffect(() => {
@@ -121,7 +121,7 @@ function useDialogFocus(hasTrigger: boolean): DialogFocus {
       openerRef.current =
         selectTriggerOf(active) ?? (active === document.body ? tracked : null) ?? active;
     },
-    // without `Trigger` the `triggerRef` of Radix is empty and the focus would go to `body`
+    // Without `Trigger` the `triggerRef` of Radix is empty and the focus would go to `body`
     returnToOpener: (event) => {
       if (hasTrigger) {
         return;

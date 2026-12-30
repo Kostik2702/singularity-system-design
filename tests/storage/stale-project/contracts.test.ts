@@ -161,7 +161,7 @@ describe('S-34 a name next to the contracts of another is taken', () => {
     const before = await world.snap();
 
     ok(await one.save(SCHEMA_X.id, 'edit'));
-    // the base of the session is still the file the contracts were read from
+    // The base of the session is still the file the contracts were read from
     ok(await one.contracts(SCHEMA_X.id, '/edit', base));
 
     const made = [`schemas/${name}.json`, `schemas/${name}.contracts.json`];
@@ -251,7 +251,7 @@ it.each<[string, (world: World) => Promise<void>]>([
   ['the entry is in project.json', async () => {}],
   ['there is no project.json', (world) => world.remove('project.json')],
 ])(
-  // they are not saved yet, the answer sends for the schema
+  // They are not saved yet, the answer sends for the schema
   'S-48 there is no schema file, the contracts of X lie there: written alone, as lost: %s',
   async (_label, arrange) => {
     const world = await memoryWorld();

@@ -102,7 +102,7 @@ async function settleOwnEntry(
   }
 
   if (own?.moved) {
-    // lost since the first read, and the file the operation wrote with it: no entry comes back
+    // Lost since the first read, and the file the operation wrote with it: no entry comes back
     // without it
     let isGone = false;
 
@@ -151,7 +151,7 @@ async function mergeMissing(
     settleEntry(run, entry, state);
 
     if (state === MANIFEST_ENTRY_STATE.foreign) {
-      // when no name could be looked for on disk, it is one that is the entry's own by its id
+      // When no name could be looked for on disk, it is one that is the entry's own by its id
       const query = { previous: entry.file, schemas: run.named, schemaId: entry.id };
       const free = await nextFreeFile(run, query);
 
@@ -162,7 +162,7 @@ async function mergeMissing(
   return mergeAnswer(run);
 }
 
-// for a file that is not there yet, or a write that goes beyond it, the contracts path counts too
+// For a file that is not there yet, or a write that goes beyond it, the contracts path counts too
 function isOwnPathTaken(
   run: EntryMerge,
   mine: ProjectSchemaEntry,
@@ -180,7 +180,7 @@ function isPathTaken(run: EntryMerge, file: string): boolean {
   return run.isHeld(file) || run.claimed.has(file);
 }
 
-// for a file that is not there yet, the contracts path counts too
+// For a file that is not there yet, the contracts path counts too
 function countContractsPath(
   run: EntryMerge,
   file: string,

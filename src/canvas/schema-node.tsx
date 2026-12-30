@@ -17,7 +17,7 @@ const BOX = `group flex size-full items-center border px-3 text-text forced-colo
 // colours of the theme: the type tile (first child, inline style) and the ring of the shadow are overridden.
 const SELECTED =
   'border-accent shadow-[0_0_0_1px_var(--color-accent)] forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:border-[Highlight] forced-colors:shadow-none forced-colors:*:first:text-[HighlightText]! forced-colors:*:first:bg-transparent!';
-// a node a dragged connection may end at. High contrast: a 4px frame in `::before`, under the connection
+// A node a dragged connection may end at. High contrast: a 4px frame in `::before`, under the connection
 // points; no `relative` on the box, or the points would be placed from inside its border.
 const CONNECT_TARGET =
   'border-accent bg-[color-mix(in_srgb,var(--color-accent)_14%,var(--color-node))] forced-colors:before:absolute forced-colors:before:inset-0 forced-colors:before:rounded-[inherit] forced-colors:before:border-4 forced-colors:before:border-[Highlight] forced-colors:before:pointer-events-none';
@@ -63,7 +63,7 @@ export function SchemaNode({
       ),
   );
   const attributes = {
-    // first, so that the attributes keep their order in the markup; React writes none for `undefined`
+    // First, so that the attributes keep their order in the markup; React writes none for `undefined`
     'data-connect-target': isDropTarget ? 'true' : undefined,
     'data-testid': 'canvas-node',
     'data-node-id': id,
@@ -87,7 +87,7 @@ export function SchemaNode({
     );
   }
 
-  // the gaps of a dashed border show what is under it: without `bg-clip-padding` that is the node's own
+  // The gaps of a dashed border show what is under it: without `bg-clip-padding` that is the node's own
   // fill, almost the colour of the line, and the dashes cannot be told from a solid border
   const border =
     data.look === NODE_LOOK.external ? 'border-dashed bg-clip-padding' : 'border-solid';

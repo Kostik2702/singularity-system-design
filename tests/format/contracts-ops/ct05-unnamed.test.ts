@@ -17,7 +17,7 @@ import {
 } from '@/model/contracts';
 import type { RawRecord } from '@/common/types/shared/raw-record';
 
-// a -> Q (e1, publishes), Q -> b (e2, reads), c -> Q (e3, publishes)
+// `a` -> `Q` (`e1`, publishes), `Q` -> `b` (`e2`, reads), `c` -> `Q` (`e3`, publishes)
 const graph = {
   nodes: [
     { id: 'a', type: 'service', name: 'a' },
@@ -269,7 +269,7 @@ describe('controls and consequences', () => {
     );
 
     expect([of(retyped, 'e1', 'm1')['name'], of(retyped, 'e2', 'm2')['name']]).toEqual(['Ord', '']);
-    // undefined on name behaves as '' (required text) — not a removal
+    // `undefined` on `name` behaves as '' (required text) — not a removal
     const undef = produce(doc, (draft) =>
       setContractValue(draft, graph, {
         edgeId: 'e1',

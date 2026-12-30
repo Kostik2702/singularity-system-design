@@ -75,7 +75,7 @@ const CHECKS = {
         (holder) =>
           `${holder} > :matches(FunctionExpression, ArrowFunctionExpression[body.type=/^(BlockStatement|LogicalExpression|ConditionalExpression)$/])`,
       ),
-      // a handler handed over inside an object of a prop
+      // A handler handed over inside an object of a prop
       'JSXExpressionContainer Property[key.name=/^on[A-Z]/] > :matches(FunctionExpression, ArrowFunctionExpression[body.type="BlockStatement"]).value',
     ].join(', '),
   },
@@ -92,7 +92,7 @@ const CHECKS = {
   },
   'imports-first': {
     message: 'Imports stand first: move the code below them.',
-    // only the first import after such code: one report for a file
+    // Only the first import after such code: one report for a file
     selector: `${NOT_ABOVE_IMPORTS} ~ ImportDeclaration:not(${NOT_ABOVE_IMPORTS} ~ ImportDeclaration ~ ImportDeclaration)`,
   },
   'no-error-assign': {

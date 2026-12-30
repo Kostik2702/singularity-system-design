@@ -21,7 +21,7 @@ import { writeSchemaFile } from './folder-world';
 import { createProjectWithFiles } from './support';
 import { listNames } from './list-names';
 
-// hand-computed from T1 by 3.2.2: <YYYYMMDDTHHmmssZ>, UTC, no colons
+// Hand-computed from T1 by 3.2.2: <YYYYMMDDTHHmmssZ>, UTC, no colons
 const STAMP = '20261218T102030Z';
 
 function error(result: { ok: boolean; error?: { code: string } } & object): {
@@ -616,7 +616,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     const projectJson = await inner.readText('/w/p/project.json');
 
     storage.failOn('writeText', { match: (target: string) => target.endsWith('.bak.json') });
-    // the copy is written as bytes, so either write of the copy has to fail
+    // The copy is written as bytes, so either write of the copy has to fail
     storage.failOn('writeBytes', { match: (target: string) => target.endsWith('.bak.json') });
     const result = await saveContracts(
       { adapter: storage, project },
@@ -741,7 +741,7 @@ describe('K5 setAsideContracts', () => {
     const projectJson = await inner.readText('/w/p/project.json');
 
     storage.failOn('writeText', { match: (path: string) => path.endsWith('.bak.json') });
-    // the copy is written as bytes, so either write of the copy has to fail
+    // The copy is written as bytes, so either write of the copy has to fail
     storage.failOn('writeBytes', { match: (path: string) => path.endsWith('.bak.json') });
     expect(
       (await setAsideContracts({ adapter: storage, project }, id, clockAt(LATER_DAY))).ok,

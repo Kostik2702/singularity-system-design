@@ -15,7 +15,7 @@ const PHASE_IMPORT = `import type { CONTRACTS_PHASE } from './${PHASE_FILE}';`;
 
 const OPTIONS = {
   maps: [
-    // the rule only reads the entries: the file of the second map stands for any file of numbers
+    // The rule only reads the entries: the file of the second map stands for any file of numbers
     {
       name: 'SIZE_PX',
       file: path.join(ROOT, 'src/common/constants/size.ts'),

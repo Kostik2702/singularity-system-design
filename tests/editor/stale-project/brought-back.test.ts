@@ -47,7 +47,7 @@ describe.each([false, true])('S-39 the entry of X is brought back, autosave %s',
       name === 'creates a schema' ? await created(stage) : SCHEMA_X.id,
     );
     expect(await stage.copies()).toEqual([]);
-    // one write of them, and none of x.json but by its own rename
+    // One write of them, and none of x.json but by its own rename
     expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(1);
     expect(writesOf(stage, SCHEMA_X.file)).toBe(name === 'renames X' ? 1 : 0);
     const { storage, project } = await stage.world.open();
@@ -180,9 +180,9 @@ describe('the contracts are refused (K-8)', () => {
     expect(await created(stage)).toBeDefined();
     expect(stage.open().schemaId).toBe(SCHEMA_X.id);
     expectLeftUnsaved(stage);
-    // the answer holds: the sheet was not written
+    // The answer holds: the sheet was not written
     expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
-    // and the hold of the answer is off: the next save writes both
+    // And the hold of the answer is off: the next save writes both
     stage.storage.mend();
     await stage.save();
     expectSaved(stage);
@@ -232,7 +232,7 @@ describe('a save begins while they are written', () => {
       }
 
       expect(stage.status()).toBe('saving');
-      // the second write has not begun: they go one after the other
+      // The second write has not begun: they go one after the other
       expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(1);
       gate.go();
       await Promise.all([renaming, saving]);
@@ -240,7 +240,7 @@ describe('a save begins while they are written', () => {
       expect(writesOf(stage, CONTRACTS_PATH_X)).toBe(2);
       expect(await stage.titleOnDisk()).toBe('second');
       expect(await stage.copies()).toEqual([]);
-      // the file is its own again: the next write does not read it
+      // The file is its own again: the next write does not read it
       const from = stage.storage.log.length;
 
       stage.retitle('third');

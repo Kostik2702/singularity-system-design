@@ -229,7 +229,7 @@ describe('S-19 another project in the folder, with a shared file of its own', ()
     }
 
     expect(one.storage.log.filter((call) => call.path.includes('/schemas'))).toEqual([]);
-    // a rename reads its own sheet first, as in a sound project
+    // A rename reads its own sheet first, as in a sound project
     expect(await one.rename(SCHEMA_Y.id, 'New')).toMatchObject({
       error: { code: 'project_mismatch' },
     });
@@ -292,7 +292,7 @@ const SWEEPS: Record<string, { act: WindowAct; destroyed: string[] }> = {
   'start over Y': { act: (one) => one.startOver(SCHEMA_Y.id), destroyed: [] },
   'create N': { act: (one) => one.create('N'), destroyed: [] },
   'delete Z': { act: (one) => one.drop(SCHEMA_Z.id), destroyed: [] },
-  // the risk the ticket names: X comes after the last look at the shared file and before the removal of it
+  // The risk the ticket names: X comes after the last look at the shared file and before the removal of it
   'delete Y': {
     act: (one) => one.drop(SCHEMA_Y.id),
     destroyed: [
@@ -343,21 +343,21 @@ describe.each(KINDS)('[%s] before every call', (kind) => {
         out.push(`${index} ${at}`);
       }
 
-      // refused: project.json is as it was; written: never with two entries of one file
+      // Refused: project.json is as it was; written: never with two entries of one file
       const now = await world.get('project.json');
 
       if (now !== was) {
         await onePathEach(world);
       }
 
-      // whatever the moment, the contracts of Y are somewhere, unless Y was deleted or they were written anew
+      // Whatever the moment, the contracts of Y are somewhere, unless Y was deleted or they were written anew
       if (label !== 'delete Y' && !label.startsWith('write')) {
         expect(files, at).toContain(latin(toJsonText(contractsOf(SCHEMA_Y.id))));
       }
     }
 
     expect(lost).toEqual(destroyed);
-    // the last look at the shared file comes right before the write: the entry of X goes only when the change is later,
+    // The last look at the shared file comes right before the write: the entry of X goes only when the change is later,
     // or when the sheet of X itself was written over
     const last = all.lastIndexOf(JSON_WRITE);
 
@@ -399,7 +399,7 @@ describe.each(KINDS)('[%s] before every call', (kind) => {
       await world.healthy();
     }
 
-    // between the last read of project.json and its write there is one look at the shared file and nothing else
+    // Between the last read of project.json and its write there is one look at the shared file and nothing else
     const last = all.lastIndexOf(JSON_WRITE);
 
     expect(out).toEqual(numbered(all).slice(last - 1, last + 1));

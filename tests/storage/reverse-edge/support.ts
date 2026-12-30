@@ -73,13 +73,13 @@ export class Switched extends NodeFsAdapter {
 const roots: string[] = [];
 
 afterEach(async () => {
-  // the retries: a write that is still under way may put a file into the folder while it is removed
+  // The retries: a write that is still under way may put a file into the folder while it is removed
   for (const root of roots.splice(0)) {
     await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 20 });
   }
 });
 
-/** contractsSchema() reuses the id `pay` for a node and an edge, which loadSchema refuses: rename the edge. */
+/** `contractsSchema()` reuses the id `pay` for a node and an edge, which `loadSchema` refuses: rename the edge. */
 function ren(key: string) {
   return key === 'pay' ? 'e_pay' : key;
 }
@@ -203,7 +203,7 @@ async function openSheet(
 
 function sessionOver(adapter: Switched, project: Project, options: WorldOptions) {
   const onLeave = vi.fn();
-  // read at every decision, so a test may switch autosave in the middle of a run
+  // Read at every decision, so a test may switch autosave in the middle of a run
   const settings = { autosave: options.autosave ?? false };
   const session = createProjectSession({
     storage: options.wrap?.(adapter) ?? adapter,
@@ -441,7 +441,7 @@ export function diskOf(world: World) {
   };
 }
 
-// kept from before any `vi.useFakeTimers()`: the files are real, so waiting for them takes real time
+// Kept from before any `vi.useFakeTimers()`: the files are real, so waiting for them takes real time
 const realTimeout = globalThis.setTimeout;
 
 export function realTick(ms = 1) {

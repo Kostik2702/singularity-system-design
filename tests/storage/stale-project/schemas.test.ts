@@ -27,7 +27,7 @@ import {
 import type { RawEntry, Seed, Window, World } from './support';
 import { dropSchemaXEntry } from './edits';
 
-// the fake plugin puts the Tauri commands on window, which the node environment does not have
+// The fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
 
@@ -636,7 +636,7 @@ it.each(['schemas/x.json', 'schemas/X.json'])(
     const { schema } = ok(await one.create('x'));
 
     expect(await world.fileOf(schema.id)).toBe('schemas/x-2.json');
-    // not written there first and moved away afterwards
+    // Not written there first and moved away afterwards
     expect(one.storage.log.filter((call) => call.path === world.path('schemas/x.json'))).toEqual(
       [],
     );

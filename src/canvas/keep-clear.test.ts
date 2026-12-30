@@ -50,7 +50,7 @@ describe('keepClear', () => {
   );
 
   it('does not move a node that stands right next to the allowed margin', () => {
-    // the node 12 from the left and top edge of the view: corner (12, 12), centre (104, 44)
+    // The node 12 from the left and top edge of the view: corner (12, 12), centre (104, 44)
     expect(keepClear({ x: 104, y: 44 }, 'service', { view: VIEW, stamp: STAMP })).toEqual({
       x: 12,
       y: 12,
@@ -80,7 +80,7 @@ describe('keepClear', () => {
   });
 
   it('moves a node that would lie under the stamp to the nearest side of it, above here', () => {
-    // centre (544, 570): the corner (456, 540) lies under the stamp; the floor above is 96 away,
+    // Centre (544, 570): the corner (456, 540) lies under the stamp; the floor above is 96 away,
     // the left side 276
     expect(keepClear({ x: 544, y: 570 }, 'service', { view: VIEW, stamp: STAMP })).toEqual({
       x: 456,
@@ -89,7 +89,7 @@ describe('keepClear', () => {
   });
 
   it('prefers the left of the stamp when that is nearer than the top', () => {
-    // the corner (192, 540) reaches 4 into the stamp's margin: 12 to the left, 96 up
+    // The corner (192, 540) reaches 4 into the stamp's margin: 12 to the left, 96 up
     const corner = keepClear({ x: 284, y: 572 }, 'service', { view: VIEW, stamp: STAMP });
 
     expect(corner).toEqual({ x: 180, y: 540 });
@@ -97,7 +97,7 @@ describe('keepClear', () => {
   });
 
   it('uses the own height of a note (88) and of a node (64) when it tests for the stamp', () => {
-    // centre (544, 476): the node (corner y 444, bottom 508) clears the stamp (top 524 - 12 = 512),
+    // Centre (544, 476): the node (corner y 444, bottom 508) clears the stamp (top 524 - 12 = 512),
     // the note (corner y 432, bottom 520) does not
     const center = { x: 544, y: 476 };
 
@@ -172,7 +172,7 @@ function elementAt(box: { left: number; top: number; right: number; bottom: numb
 }
 
 describe('placeClear', () => {
-  // the sheet is shown at 200 %, its origin 100 px right and 50 px below the page's origin
+  // The sheet is shown at 200 %, its origin 100 px right and 50 px below the page's origin
   const toSheet = (screen: Point) => ({ x: (screen.x - 100) / 2, y: (screen.y - 50) / 2 });
   const view = elementAt({ left: 100, top: 50, right: 1540, bottom: 1310 });
   const stamp = elementAt({ left: 868, top: 1098, right: 1508, bottom: 1278 });

@@ -103,7 +103,7 @@ describe('S-1: «Отменить» while the contracts are written does not kee
         ok: true,
         value: { kind: 'ours', doc: { edges: { e_1: [{ title }] } } },
       });
-      // the files, the entries and what the person is told are those of the same save without "Undo"
+      // The files, the entries and what the person is told are those of the same save without "Undo"
       const { stage: plain } = await go(() => {});
 
       expect(await lie(scene)).toEqual(await lie(plain));
@@ -256,7 +256,7 @@ describe('S-6: refused, undone, and X came back from outside with another sheet'
     expect(part(await stage.world.snap(), [SCHEMA_X.file, CONTRACTS_PATH_X])).toEqual(before);
     expect(await stage.copies()).toEqual([]);
     expect(stage.status()).toBe('saved');
-    // up to here nothing is owed, so nothing is written
+    // Up to here nothing is owed, so nothing is written
     expect(told, 'what the window said of the refusal').toBe('error');
   });
 
@@ -311,7 +311,7 @@ describe('S-12: the sheet of the cycle is written, X is erased before its contra
       stage.move(50);
       stage.retitle('t1');
       let sheet: number | null = null;
-      // the write of the sheet looks at project.json twice
+      // The write of the sheet looks at project.json twice
       const hook = atLook(
         stage,
         async () => {

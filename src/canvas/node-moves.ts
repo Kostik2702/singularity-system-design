@@ -45,7 +45,7 @@ function isElsewhere(place: Point | undefined, from: Point): boolean {
 export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChangeDeps): void {
   applyToSelection(changes, deps);
 
-  // read before the stream of this batch is written: it tells what was dragged until now
+  // Read before the stream of this batch is written: it tells what was dragged until now
   const wasDragged = deps.getDragged();
   const { streaming, reported } = positionsOf(changes);
 

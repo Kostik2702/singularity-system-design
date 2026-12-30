@@ -97,7 +97,7 @@ test.describe('UX-08: порядок «недавние сверху»', () => {
     }
 
     await expect(rows(page)).toHaveCount(4);
-    // the order by folders would be exactly the reverse
+    // The order by folders would be exactly the reverse
     expect(await order(page, PROJECT_NAMES)).toEqual([
       'CRM',
       'Биллинг',
@@ -171,7 +171,7 @@ test.describe('UX-08: повтор имени', () => {
     const create = dialog.getByRole('button', { name: 'Create' });
 
     await field.fill('Уникальный');
-    await expect(create).toBeEnabled(); // control: the field is accepted and the window is alive
+    await expect(create).toBeEnabled(); // Control: the field is accepted and the window is alive
     await expect(warning).toHaveCount(0);
     await field.fill('broken-one');
     await expect(warning).toHaveCount(0);
@@ -205,7 +205,7 @@ test.describe('UX-08: открытие после создания (A-12)', () =
       await expect(page.getByRole('heading', { name: 'Projects' })).toHaveCount(0);
       await expect(byTestId(page, 'project-row')).toHaveCount(0);
       await expect(page.getByRole('dialog')).toHaveCount(0);
-      // this is the editor of the new project: the top bar shows its name after the first diagram
+      // This is the editor of the new project: the top bar shows its name after the first diagram
       await byTestId(page, 'create-first-schema').click();
       await expect(page.getByRole('button', { name: /Fresh\s+Back to projects/ })).toBeVisible();
     });

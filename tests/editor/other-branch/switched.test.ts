@@ -88,7 +88,7 @@ describe.each(KINDS)('%s', (kind) => {
     );
     await open().persistence.save();
 
-    // the pair may need the second save when the schema has moved in the first one
+    // The pair may need the second save when the schema has moved in the first one
     if (open().persistence.status !== 'saved') {
       await open().persistence.save();
     }

@@ -93,7 +93,7 @@ function randomContractCommand(random: Random, { schema, doc, id }: CommandSourc
     return { type: 'addContract', edgeId, contract: randomNewContract(random, edge.type, id) };
   }
 
-  // the kinds from 1 to 9 change one contract, the last one shares a queue message
+  // The kinds from 1 to 9 change one contract, the last one shares a queue message
   if (kind <= 3) {
     return {
       type: 'setContractValue',
@@ -257,7 +257,7 @@ interface Sequence {
   token: number | null;
   staleToken: number | null;
   hasBeenEdited: boolean;
-  // the model of the history: every state a reader of the history can reach, and where we stand
+  // The model of the history: every state a reader of the history can reach, and where we stand
   reachable: HistoryState[];
   at: number;
 }
@@ -422,7 +422,7 @@ function settleBlocked({ store }: Sequence, token: number, note: string) {
   expect(store.getState().contracts.kind, note).toBe('blocked');
 }
 
-// an absent file with no index: the memory has the empty document, and so does the model
+// An absent file with no index: the memory has the empty document, and so does the model
 function takeLoadedAsDisk(sequence: Sequence) {
   const loaded = docOf(sequence);
 
@@ -474,7 +474,7 @@ function cancelStep(sequence: Sequence, note: string) {
   expect(store.getState().contracts.kind, note).toBe('unloaded');
 }
 
-// a result of a load that is not the current one
+// A result of a load that is not the current one
 function lateSettleStep(sequence: Sequence, note: string) {
   const { staleToken, store, diskDoc, coverage } = sequence;
 
@@ -550,7 +550,7 @@ function replaceStep(sequence: Sequence, note: string) {
   expect(store.getState().contracts.kind, note).toBe('unloaded');
 }
 
-// each step takes the rolls below its limit that the steps before it have not taken
+// Each step takes the rolls below its limit that the steps before it have not taken
 const SEQUENCE_STEPS: [number, SequenceStep][] = [
   [32, contractStep],
   [48, schemaStep],
@@ -565,7 +565,7 @@ const SEQUENCE_STEPS: [number, SequenceStep][] = [
   [100, replaceStep],
 ];
 
-// a part that says "saved" is what was written; the index of an edge is the length of its list
+// A part that says "saved" is what was written; the index of an edge is the length of its list
 function checkDocument(sequence: Sequence, current: ContractsFile, note: string) {
   const state = sequence.store.getState();
 
@@ -621,7 +621,7 @@ function runSequence(seed: number, coverage: Coverage) {
 
   restartHistory(sequence);
 
-  // starts loaded half of the time
+  // Starts loaded half of the time
   if (chance(random, 0.5)) {
     const token = load(sequence);
     const doc = structuredClone(sequence.diskDoc);
@@ -632,7 +632,7 @@ function runSequence(seed: number, coverage: Coverage) {
 
   for (let step = 0; step < STEPS; step += 1) {
     coverage.steps += 1;
-    clock.advance(2 * MERGE_WINDOW_MS); // no merging: one command is one state of the model
+    clock.advance(2 * MERGE_WINDOW_MS); // No merging: one command is one state of the model
     const roll = nextInteger(random, 100);
     const note = `seed ${seed}, step ${step}`;
     const [, takeStep] = SEQUENCE_STEPS.find(([limit]) => roll < limit)!;
@@ -666,7 +666,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
     }
 
     expect(coverage.sequences).toBe(SEQUENCES);
-  }, 60_000); // a guard against a hang on a slow runner, not a measure of speed
+  }, 60_000); // A guard against a hang on a slow runner, not a measure of speed
 
   it('the sequences met the cases the property is about (a zero would speak about the run, not the code)', () => {
     expect(coverage.contractSteps).toBeGreaterThan(1000);

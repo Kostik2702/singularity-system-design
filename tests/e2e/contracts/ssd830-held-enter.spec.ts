@@ -423,7 +423,7 @@ test('S-6 «Начать заново»: окно вопроса открыто,
   await expect(byTestId(page, 'contracts-block-text')).toHaveCount(1);
 });
 
-// the entry loads the code of the view and the file: the key is held until the focus lands, and five repeats more
+// The entry loads the code of the view and the file: the key is held until the focus lands, and five repeats more
 for (const ids of [['A', 'B'], []]) {
   test(`S-7 вход в вид, контрактов ${ids.length}: ничего не открыто и не создано`, async ({
     page,
@@ -524,7 +524,7 @@ test('после ухода из вида слушателей клавиш на
   await buttonNamed(page, 'Back to schema').first().focus();
   await page.keyboard.down('Enter');
   await expect(byTestId(page, 'contracts-entry')).toBeFocused();
-  // the key is still held, but the project screen holds the rule with its own listener: there is no extra one
+  // The key is still held, but the project screen holds the rule with its own listener: there is no extra one
   expect(await listeners()).toBe(before);
   await page.keyboard.up('Enter');
   expect(await listeners()).toBe(before);

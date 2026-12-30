@@ -33,7 +33,7 @@ function sendSchema(context: SessionContext, write: PendingSchemaWrite, current:
   const entry = current.manifest.schemas.find((listed) => listed.id === schema.id);
   const named = entry === undefined ? schema : { ...schema, name: entry.name };
 
-  // read before the answer is taken in (`learn`), which forgets it
+  // Read before the answer is taken in (`learn`), which forgets it
   write.isSilent = context.lost.savingId === schema.id;
   write.given = current;
 
@@ -45,10 +45,10 @@ function answerWriter(
   { schema, isSilent, given }: PendingSchemaWrite,
   result: ProjectResult<Project>,
 ) {
-  // the writer reads the flags: the file is on disk (maybe not the one `project.json` names), the
+  // The writer reads the flags: the file is on disk (maybe not the one `project.json` names), the
   // next cycle repeats it with the stamp
   if (!result.ok) {
-    // the sheet is on disk and only its record is not: the write that brings that returns the
+    // The sheet is on disk and only its record is not: the write that brings that returns the
     // schema
     if (result.error.isSchemaWritten && result.error.gone?.includes(schema.id)) {
       context.lost.unlisted.add(schema.id);
@@ -59,14 +59,14 @@ function answerWriter(
 
   const isSheetKept = result.isSheetKept === true;
 
-  // found on disk: nothing is written, and it is not lost
+  // Found on disk: nothing is written, and it is not lost
   if (result.value === given) {
     noteFound(context, schema.id);
 
     return { isSheetKept };
   }
 
-  // lost, and back with this very write
+  // Lost, and back with this very write
   if (result.isLost && !isSilent && !context.state.returned.includes(schema.id)) {
     setState(context, { returned: [...context.state.returned, schema.id] });
   }

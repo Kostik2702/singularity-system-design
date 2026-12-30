@@ -13,7 +13,7 @@ export function useSheetLinks(input: SheetLinksInput) {
     latest.current = { canvas, onEnterContracts, addNode };
   });
 
-  // the palette stands above the key: it adds to the sheet that is open at the moment of the press
+  // The palette stands above the key: it adds to the sheet that is open at the moment of the press
   useLayoutEffect(() => {
     addRef.current = addNode;
 
@@ -28,7 +28,7 @@ export function useSheetLinks(input: SheetLinksInput) {
     [],
   );
 
-  // the types of the palette chosen while this schema was being created or renamed
+  // The types of the palette chosen while this schema was being created or renamed
   useEffect(() => {
     if (isModelBusy) {
       return;

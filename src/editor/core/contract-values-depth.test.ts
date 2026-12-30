@@ -15,7 +15,7 @@ function nested(levels: number): unknown {
 describe('the refusal of a value nested too deep', () => {
   it('names the key where an object met before goes past the limit', () => {
     const tall = nested(199);
-    // at `a` it fits in the 200 levels, one level deeper at `c` it does not
+    // At `a` it fits in the 200 levels, one level deeper at `c` it does not
     const value = { a: tall, b: { c: tall } };
 
     const run = () => assertContractValue(['x-note'], value);

@@ -45,7 +45,7 @@ export function keepClear(center: Point, typeKey: string, { view, stamp }: Clear
 
 /** A side past its opposite means no room. */
 function cornerRoom(view: SheetRect, height: number): SheetRect {
-  // what is seen of the sheet ends at its limit: a corner brought back to it later could land under the stamp
+  // What is seen of the sheet ends at its limit: a corner brought back to it later could land under the stamp
   return {
     left: Math.max(ceilToGrid(view.left + SNAP_STEP), -SHEET_LAST),
     right: Math.min(floorToGrid(view.right - SNAP_STEP - NODE_WIDTH), SHEET_LAST),

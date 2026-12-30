@@ -35,7 +35,7 @@ export function useExportFolder({
 
     let isLive = true;
 
-    // only raises the warning: a late answer cannot take away the one found by the click
+    // Only raises the warning: a late answer cannot take away the one found by the click
     void holdsForeignProject().then((isFound) => {
       if (isLive && isFound) {
         setForeign(true);

@@ -131,13 +131,13 @@ async function settled(target: Locator) {
 }
 
 interface Side {
-  /** the colour at the middle of the ring line, when the whole side has one */
+  /** The colour at the middle of the ring line, when the whole side has one */
   color: string;
-  /** share of side points where the line has its full 2 px in this colour */
+  /** Share of side points where the line has its full 2 px in this colour */
   solid: number;
-  /** share of side points where the line is no thicker: another colour right past both of its edges */
+  /** Share of side points where the line is no thicker: another colour right past both of its edges */
   thin: number;
-  /** the most frequent colour 3 px inside the element */
+  /** The most frequent colour 3 px inside the element */
   inside: string;
 }
 
@@ -219,7 +219,7 @@ async function ring(page: Page, element: Locator, at: number): Promise<Side[]> {
         }
 
         const part = (ok: (offset: number) => boolean) => along.filter(ok).length / along.length;
-        // the browser draws an edge on a whole pixel while the element may sit on a fraction: a shift of up to half a
+        // The browser draws an edge on a whole pixel while the element may sit on a fraction: a shift of up to half a
         // pixel
         const shifted = [0, 1, -1, 2, -2].map((shift) => {
           const by = shift * px;
@@ -286,7 +286,7 @@ for (const theme of ['dark', 'light'] as const) {
     await middle.hover({ position: { x: 60, y: 20 } });
     const [hovered] = await expectRing(page, middle, { name: 'средняя под указателем', color });
 
-    // control: the pointer really does change the row background
+    // Control: the pointer really does change the row background
     expect(hovered!.inside).not.toBe(rest!.inside);
 
     if (theme === 'dark') {
@@ -302,7 +302,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     await tabTo(page, middle);
     const [top] = await ring(page, middle, 0);
-    // the mode works in the screenshot itself: the row background and the ring colour are system ones
+    // The mode works in the screenshot itself: the row background and the ring colour are system ones
     const system = await Promise.all(['Canvas', 'ButtonFace'].map((name) => colorOf(page, name)));
 
     expect(system).toContain(top!.inside);
@@ -372,13 +372,13 @@ test('S-3 у строки, на которой держат кнопку мыш�
   await expect(row).toBeFocused();
 
   for (const side of await ring(page, row, 0)) {
-    // a solid background from the edge inwards, without the focus colour
+    // A solid background from the edge inwards, without the focus colour
     expect(side.color).toBe(side.inside);
     expect(side.color).not.toBe(color);
     expect(side.solid).toBe(1);
   }
 
-  // control: from the keyboard the same sampling finds the ring on the same row
+  // Control: from the keyboard the same sampling finds the ring on the same row
   await page.mouse.move(0, 0);
   await page.mouse.up();
   await tabTo(page, rows(page).nth(3));

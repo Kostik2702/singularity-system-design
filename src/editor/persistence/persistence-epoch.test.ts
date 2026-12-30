@@ -23,7 +23,7 @@ function fakeStore(initial: SchemaFile) {
     markSaved: () => set({ hasUnsavedSchema: false }),
   };
   const listeners = new Set<(state: PersistableState, previous: PersistableState) => void>();
-  // the schema is immutable: another reference is another revision
+  // The schema is immutable: another reference is another revision
   const set = (patch: Partial<PersistableState>) => {
     const previous = state;
     const schemaRevision =
@@ -85,7 +85,7 @@ describe('persistence follows schemaEpoch', () => {
     set({ schema: blankSchema({ name: 'v1' }), hasUnsavedSchema: true });
     const done = persistence.save();
 
-    // the replacement keeps "history" in this fake: not the shape the real store produces
+    // The replacement keeps "history" in this fake: not the shape the real store produces
     set({ schema: blankSchema({ name: 'loaded' }), hasUnsavedSchema: false, schemaEpoch: 1 });
     finish();
     await done;
@@ -102,7 +102,7 @@ describe('persistence follows schemaEpoch', () => {
 
     set({ schema: blankSchema({ name: 'v2' }), hasUnsavedSchema: false });
     finish();
-    // the loop of `save` has started the repeat write for the stale disk
+    // The loop of `save` has started the repeat write for the stale disk
     await settleMicrotasks();
     expect(persistence.hasUnsavedChanges()).toBe(true);
     finish();

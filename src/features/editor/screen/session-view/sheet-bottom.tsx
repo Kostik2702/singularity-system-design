@@ -28,7 +28,7 @@ export function SheetBottom(props: SheetBottomProps) {
         onFit={canvas.fitView}
       />
       <ExportHost
-        // while another schema is on its way the window waits for it
+        // While another schema is on its way the window waits for it
         open={isExportOpen && !model.isSwitching}
         onClose={() => onExportOpen(false)}
         project={model.project}

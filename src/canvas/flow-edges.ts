@@ -65,7 +65,7 @@ function flowOfEdge(
   edge: SchemaEdge,
 ): SchemaFlowEdge {
   const { schema, dragged } = pass;
-  // an end the file has no node for is spoken by its id
+  // An end the file has no node for is spoken by its id
   const endNames: readonly [string, string] = [
     pass.names.get(edge.from.node) ?? edge.from.node,
     pass.names.get(edge.to.node) ?? edge.to.node,
@@ -246,7 +246,7 @@ function buildFlowEdge(
     },
     markerEnd: marker,
     markerStart: arrows === EDGE_ARROWS.both ? marker : undefined,
-    // the name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids.
+    // The name is drawn by `EdgeLabel`, not inside the edge; the library's own text is English and spells out ids.
     // Spoken: the kind of object, its own name (not the type's, which is no name), and the two ends.
     ariaLabel: spokenEdge(edge, { source: sourceName, target: targetName }, spoken),
     domAttributes: attributes,

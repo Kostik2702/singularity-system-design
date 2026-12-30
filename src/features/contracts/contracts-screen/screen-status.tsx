@@ -13,11 +13,11 @@ export function statusOf(input: ContractsStatusInput): ReactNode {
   }
 
   function handleRun(action: AnnouncementAction): void {
-    // read before the undo: the undo itself changes it
+    // Read before the undo: the undo itself changes it
     const { undoScope } = store.getState();
     const hasRun = action.run();
 
-    // the button in the announcement announces the undo as the top bar does, and only once
+    // The button in the announcement announces the undo as the top bar does, and only once
     if (hasRun && undoScope !== null && 'edges' in undoScope) {
       onStep?.(HISTORY_STEP.undo, undoScope.edges);
     }

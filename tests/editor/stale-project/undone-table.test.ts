@@ -140,7 +140,7 @@ async function play(row: Row) {
   startSave(stage, isAutosaveOn);
   await vi.advanceTimersByTimeAsync(3000);
   const result = await resultOf(stage, { before, content, notices, from });
-  // nothing goes round: once it is saved, no call more
+  // Nothing goes round: once it is saved, no call more
   const calm = stage.storage.log.length;
 
   await vi.advanceTimersByTimeAsync(3000);
@@ -186,7 +186,7 @@ function dueUntouched(row: Row, title: string) {
     return plain;
   }
 
-  // with no record in project.json the write of the contracts is what brings it back, the same bytes too
+  // With no record in project.json the write of the contracts is what brings it back, the same bytes too
   if (lie === 'the same') {
     return { ...plain, writes: loss === 'twice' ? 1 : 0 };
   }
@@ -217,7 +217,7 @@ function due(row: Row, title: string) {
       return { ...plain, file: 'schemas/x-2.json', lies: true };
     }
 
-    // the edited contracts go first, are refused, and the sheet after them is not reached
+    // The edited contracts go first, are refused, and the sheet after them is not reached
     if (lie === 'a newer version' && isEdited) {
       return {
         ...plain,

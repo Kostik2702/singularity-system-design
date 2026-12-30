@@ -48,7 +48,7 @@ function removeWhenFree({ isOver, held, changed, remove }: SheetWatchState): voi
     return;
   }
 
-  // the menu of a release of the secondary button comes after its events, in the same task
+  // The menu of a release of the secondary button comes after its events, in the same task
   if (changed === 2) {
     setTimeout(remove);
   } else {
@@ -60,7 +60,7 @@ function handlePointer(state: SheetWatchState, pointer: globalThis.PointerEvent)
   const isOwn = pointer.pointerId === state.pointerId;
 
   if (pointer.type === DOM_EVENT.pointerdown) {
-    // a finger (a palm by the pen) that comes down during the drag changes nothing
+    // A finger (a palm by the pen) that comes down during the drag changes nothing
     if (!isOwn && !state.isOver && pointer.pointerType === POINTER_TYPE.touch) {
       return;
     }
@@ -99,7 +99,7 @@ function handleMouseDown(event: Event): void {
 function endWatch(state: SheetWatchState, sheet: Element): void {
   state.isOver = true;
 
-  // a sheet that is gone has nothing left to be kept from
+  // A sheet that is gone has nothing left to be kept from
   if (sheet.isConnected) {
     removeWhenFree(state);
   } else {

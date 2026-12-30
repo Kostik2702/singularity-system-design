@@ -26,7 +26,7 @@ const OUTSIDE = [
   'reorder',
   'drop the file',
 ] as const;
-/** what lies in the files is not what the entries say */
+/** What lies in the files is not what the entries say */
 const INSIDE = [
   'swap the schema files',
   'swap the entries',
@@ -37,7 +37,7 @@ const INSIDE = [
   'forbid the reading',
   'put it right',
 ] as const;
-/** the name, the date of creation and the unknown keys of project.json are written anew, the entries stay */
+/** The name, the date of creation and the unknown keys of project.json are written anew, the entries stay */
 const ROOT = 'change the root';
 
 type WindowKind = (typeof MORE_WINDOW_ACTIONS)[number];
@@ -151,7 +151,7 @@ interface Did {
   name: string;
   /** Another program was there in the middle: `before` is what it left. */
   isMidway?: boolean;
-  // the contracts were written beside a schema file that is gone
+  // The contracts were written beside a schema file that is gone
   isLost?: boolean;
 }
 
@@ -177,11 +177,11 @@ function foreignFile({ before, after }: Change, one: Window): string | null {
 
   for (const entry of entriesIn(after)) {
     const inside = after[entry.file];
-    // what another program left so is not the doing of this action
+    // What another program left so is not the doing of this action
     const isLeft =
       was.find((listedEntry) => listedEntry.id === entry.id)?.file === entry.file &&
       keysIn(before[entry.file]).id === keysIn(inside).id;
-    // a lost entry comes back when its file cannot be read or does not say whose it is
+    // A lost entry comes back when its file cannot be read or does not say whose it is
     const holder = keysIn(inside).id;
     const isBlind = one.storage.isBroken('readBytes', entry.file) || holder === undefined;
 
@@ -195,7 +195,7 @@ function foreignFile({ before, after }: Change, one: Window): string | null {
   return null;
 }
 
-// a deletion takes only its own files when the entry was gone
+// A deletion takes only its own files when the entry was gone
 function wrongRemoval({ name, content }: SnapFile, was: RawEntry[], target?: string) {
   const { id, schemaId } = keysIn(content);
   const isListed = was.some((entry) => entry.id === target);
@@ -207,7 +207,7 @@ function wrongRemoval({ name, content }: SnapFile, was: RawEntry[], target?: str
   return null;
 }
 
-// a schema file that names another schema, or is of a newer format, is not touched by a write
+// A schema file that names another schema, or is of a newer format, is not touched by a write
 function wrongWrite({ name, content }: SnapFile, { kind, target }: Did) {
   const { id, formatVersion } = keysIn(content);
 
@@ -242,7 +242,7 @@ function wrongTouch({ before, after, did }: Change): string | null {
   return null;
 }
 
-// also when a file cannot be read and no free name could be looked for
+// Also when a file cannot be read and no free name could be looked for
 function doubledInList(one: Window): string | null {
   const listed = one.project.manifest.schemas.map((entry) => entry.file.toLowerCase());
 
@@ -269,7 +269,7 @@ function wrongRefusalInTheMiddle({ before, after, did }: Change): string | null 
   return null;
 }
 
-// the schemas the action does not concern: entry and both files as they were
+// The schemas the action does not concern: entry and both files as they were
 function changedEntry({ before, after, did }: Change): string | null {
   const now = entriesIn(after);
 
@@ -298,12 +298,12 @@ interface Owners {
 function isRightlyChanged(name: string, owner: string | undefined, owners: Owners): boolean {
   const { did, live, listedIds } = owners;
 
-  // the remnant of a deleted schema
+  // The remnant of a deleted schema
   if (owner !== undefined && !live.has(owner) && isContractsPath(name)) {
     return true;
   }
 
-  // a deletion removes what is of no schema of project.json or of this window
+  // A deletion removes what is of no schema of project.json or of this window
   if (did.kind === 'delete' && !live.has(owner ?? '') && !listedIds.has(owner ?? '')) {
     return true;
   }
@@ -311,7 +311,7 @@ function isRightlyChanged(name: string, owner: string | undefined, owners: Owner
   return isOwnUnsigned(name, owner, owners);
 }
 
-// the own file that does not say whose it is is written over
+// The own file that does not say whose it is is written over
 function isOwnUnsigned(name: string, owner: string | undefined, { did, now }: Owners): boolean {
   return (
     owner === undefined &&
@@ -452,7 +452,7 @@ function wrongTarget(
   return kind === 'start over' ? null : wrongSchema(after, mine, did);
 }
 
-// what no action may leave, whatever it answered
+// What no action may leave, whatever it answered
 function wrongAnyway(change: Change, one: Window): string | null {
   return (
     doubledFile(change.after) ??
@@ -561,7 +561,7 @@ async function meet(run: Run, { one, mid, seen }: Meeting) {
 function armMiddle(run: Run, { action, one, seen }: Call): void {
   const { mid } = action;
 
-  // one that did not run before belongs to an action that ended early
+  // One that did not run before belongs to an action that ended early
   one.storage.forget();
 
   if (mid === undefined || action.kind === 'delete') {
@@ -674,7 +674,7 @@ function isFileOfAnotherInTheWay({ racing, isMet, before }: Seen, target?: strin
     return true;
   }
 
-  // so is a file that does not say whose it is, once its entry is another's
+  // So is a file that does not say whose it is, once its entry is another's
   const holder = entriesIn(before).find((entry) => entry.file === racing)?.id ?? target;
 
   return of === undefined && schemaId === undefined && holder !== target;
@@ -725,7 +725,7 @@ async function wrongRoot(run: Run, { one, action }: Call, { held, result }: Outc
   const mine = flat({ ...one.project.manifest });
 
   if (result.ok && result.isLost && kind === 'contracts') {
-    // nothing went to project.json, so the window has nothing new from it
+    // Nothing went to project.json, so the window has nothing new from it
     return mine === held ? null : `lost ${kind}: the window has ${mine}`;
   }
 
@@ -891,7 +891,7 @@ async function run(
     }
   }
 
-  // the project opens at the end, and every entry with a file loads
+  // The project opens at the end, and every entry with a file loads
   const tap = new Tap(context.world.inner);
   const opened = await openProject(tap, context.world.dir);
 
@@ -1066,7 +1066,7 @@ async function reorder({ run, action }: Outer): Promise<boolean> {
   return true;
 }
 
-// of any two entries, so that a second swap may put the first right
+// Of any two entries, so that a second swap may put the first right
 function swapAny({ isOfEntries }: { isOfEntries: boolean }): OuterChange {
   return async (outer) => {
     const { action, entries } = outer;
@@ -1110,7 +1110,7 @@ async function forbidReading({ run }: Outer, entry: RawEntry): Promise<void> {
   }
 }
 
-// every entry gets a file that is its own, and every file can be read
+// Every entry gets a file that is its own, and every file can be read
 async function putRight(outer: Outer): Promise<boolean> {
   const { run, snap, entries } = outer;
 

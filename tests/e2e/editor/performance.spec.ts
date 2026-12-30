@@ -183,7 +183,7 @@ test.describe('Редактор: 100 узлов', () => {
     expect(Math.abs(moved.x - box.x) + Math.abs(moved.y - box.y)).toBeGreaterThan(20);
     const { zoom, zoomBefore, topZoom } = await measureWheelZoom(page);
 
-    // control that it was the zoom that was measured: the scale changed and all nodes are still there
+    // Control that it was the zoom that was measured: the scale changed and all nodes are still there
     expect(topZoom).toBeGreaterThan(zoomBefore);
     await expect(nodes(page)).toHaveCount(100);
     console.log(
@@ -274,7 +274,7 @@ async function setCpuRate(cpu: Cpu, rate: number): Promise<void> {
 }
 
 /**
- * calibrate measures the reference and only then sends the chosen slowdown, so the value before the last send is the
+ * `calibrate` measures the reference and only then sends the chosen slowdown, so the value before the last send is the
  * one of the calibration.
  */
 async function calibrateCpu(page: Page, cpu: Cpu): Promise<Machine> {
@@ -461,7 +461,7 @@ async function dragNode(page: Page, run: number, { way, start }: { way: number; 
 
   await page.mouse.move(x, y);
   await page.mouse.down();
-  // the path in sheet units does not depend on the zoom: 4 by 2 units a step
+  // The path in sheet units does not depend on the zoom: 4 by 2 units a step
   const sample = await measureMoves(page, (step) =>
     page.mouse.move(x + way * step * 4 * ZOOM, y + way * step * 2 * ZOOM),
   );

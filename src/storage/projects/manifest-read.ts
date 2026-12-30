@@ -111,7 +111,7 @@ async function parseManifest(
 
   if (!parsed.ok && parsed.errors.every((error) => error.code === MODEL_ERROR.duplicateFile)) {
     damaged = fromFormat(parsed, path);
-    // no migrations given: those of the format
+    // No migrations given: those of the format
     const migrations = undefined;
     const hasSharedFiles = true;
 

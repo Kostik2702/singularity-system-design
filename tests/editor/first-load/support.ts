@@ -85,7 +85,7 @@ export interface Seen {
 
 function noticeOf(session: ProjectSession): string | null {
   const { notice, session: open } = session.getSnapshot();
-  // the edges at a note are told by a bar of their own, kept with the opened schema
+  // The edges at a note are told by a bar of their own, kept with the opened schema
   const count = open?.opened?.noteEdgesDropped ?? 0;
 
   const noticeWords = () => {

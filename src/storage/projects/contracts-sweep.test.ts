@@ -221,7 +221,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
 
     unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
     expect(await names(storage)).toContain('a.contracts.json');
-    // the deleted schema file is the one thing asked about
+    // The deleted schema file is the one thing asked about
     expect(storage.calls).toEqual([pathOf('a.json')]);
   });
 
@@ -244,7 +244,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
     const storage = new IdentifiedStorage(inner, {});
 
     unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
-    // the candidates have no id: the live ones are never looked up
+    // The candidates have no id: the live ones are never looked up
     expect(storage.calls).toEqual([pathOf('a.json'), pathOf('a.contracts.json')]);
   });
 });
@@ -259,7 +259,7 @@ function has(storage: StorageAdapter, name: string): Promise<boolean> {
 }
 
 describe('deleteSchema removes only what the ids inside the two files do not give to a live schema', () => {
-  // schema `sch_0` (a.json, a.contracts.json) is deleted, `sch_1` (b.json) stays, `sch_gone` is in no project
+  // Schema `sch_0` (a.json, a.contracts.json) is deleted, `sch_1` (b.json) stays, `sch_gone` is in no project
   const json = (keys: object): string => JSON.stringify({ formatVersion: 1, ...keys });
   const schemaOf = (id: unknown): string => json({ id, nodes: [{ id: 'sch_1' }] });
   const NOT_JSON = '<<<<<<< HEAD\n{ "id": "sch_1", "schemaId": "sch_1" }';
@@ -298,7 +298,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
   };
 
   it.each<[string, SweepCase]>([
-    // of a live schema: stays, by either key, whatever the second key and the other file say
+    // Of a live schema: stays, by either key, whatever the second key and the other file say
     [
       'schema of B, contracts of A',
       { schema: schemaOf('sch_1'), contracts: contractsText('sch_0'), left: [sheetPathA] },
@@ -347,9 +347,9 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
         left: [contractsPath],
       },
     ],
-    // of a known owner that is not live: goes, and is not saved by the other file
+    // Of a known owner that is not live: goes, and is not saved by the other file
     ['both of A', { schema: schemaOf('sch_0'), contracts: contractsText('sch_0'), left: NONE }],
-    // contracts that name another schema stay, in the project or not
+    // Contracts that name another schema stay, in the project or not
     [
       'both of a gone schema',
       { schema: schemaOf('sch_gone'), contracts: ORPHAN, left: [contractsPath] },
@@ -382,7 +382,7 @@ describe('deleteSchema removes only what the ids inside the two files do not giv
         left: [contractsPath],
       },
     ],
-    // of an unknown owner: stays only with a live second file
+    // Of an unknown owner: stays only with a live second file
     [
       'schema of B, contracts not JSON',
       { schema: schemaOf('sch_1'), contracts: NOT_JSON, left: [contractsPath, sheetPathA] },

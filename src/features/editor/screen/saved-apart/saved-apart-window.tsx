@@ -32,7 +32,7 @@ export function SavedApartWindow({ model, lacksContracts }: SavedApartWindowProp
 
     keep();
     setAsking({ ...shown, open: false });
-    // after the window gave the focus back: the question takes it from there
+    // After the window gave the focus back: the question takes it from there
     afterTwoTicks(openQuestion);
   };
 

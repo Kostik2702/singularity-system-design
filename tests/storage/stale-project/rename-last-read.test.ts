@@ -282,7 +282,7 @@ describe('S-9 the calls of a rename (NFR-1)', () => {
   });
 
   it('the entry is gone: one reading of x.json more, and nothing else', async () => {
-    // before the ticket: read, look, read (whether X is lost), write, look, put
+    // Before the ticket: read, look, read (whether X is lost), write, look, put
     expect(await calls(true)).toEqual([read, look, read, read, write, look, put]);
   });
 });

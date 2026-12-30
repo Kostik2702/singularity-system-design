@@ -99,7 +99,7 @@ describe('addNode', () => {
 
     act(() => commands.addNode('service', { x: 600, y: 400 }));
     const added = store.getState().selection.nodes[0]!;
-    // the stub of `measureCorner` puts the corner onto the point it is asked about
+    // The stub of `measureCorner` puts the corner onto the point it is asked about
     const corner = store.getState().schema.layout.nodes[added]!;
 
     expect(Math.abs(corner.x - 600)).toBeLessThanOrEqual(SNAP_STEP);

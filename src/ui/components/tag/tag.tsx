@@ -16,7 +16,7 @@ export function Tag({ tone = 'neutral', shouldWrap = false, className, ...rest }
       data-tone={tone}
       className={joinClassNames(
         'inline-flex items-center rounded-sm border px-1.5 font-mono text-mono font-medium',
-        // a wrapped tag has 16px lines, so that on one line it is 18px high, as a plain one
+        // A wrapped tag has 16px lines, so that on one line it is 18px high, as a plain one
         shouldWrap
           ? 'min-h-4.5 max-w-full leading-4 wrap-anywhere'
           : 'h-4.5 shrink-0 leading-none whitespace-nowrap',

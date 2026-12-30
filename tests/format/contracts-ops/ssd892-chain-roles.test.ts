@@ -31,7 +31,7 @@ type MessageRow = [Role, string, string, (string | undefined)?, RawRecord?];
 let sequenceNumber = 0;
 
 function record(edge: 'e1' | 'e2' | 'e3', [role, name, content, channel, extra]: MessageRow) {
-  // on `e1` the publisher writes forward, on the other edges backward
+  // On `e1` the publisher writes forward, on the other edges backward
   const forwardRole: Role = edge === 'e1' ? 'pub' : 'read';
 
   const sent: RawRecord = {
@@ -189,7 +189,7 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
 
   it.each(rows)('%s', (_label, { first, second, count }) => {
     expect(run({ first, second }).conflicts).toBe(count);
-    expect(run({ first: second, second: first }).conflicts).toBe(count); // swapped contents: the same count
+    expect(run({ first: second, second: first }).conflicts).toBe(count); // Swapped contents: the same count
   });
 
   it('three different contents on one key still count once', () => {

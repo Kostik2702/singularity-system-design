@@ -35,7 +35,7 @@ export function SheetCenter(props: SheetCenterProps) {
     // Around the sheet, not on it: an inert sheet gets no drop. "copy" only while a type would be
     // kept for later; else the sheet or the guard of the closed window answers.
     <div
-      // the title block needs this much not to lie on the red bars
+      // The title block needs this much not to lie on the red bars
       className="flex min-h-28 flex-1 flex-col"
       onDragOver={handleDragOver}
       onDropCapture={handleDrop}

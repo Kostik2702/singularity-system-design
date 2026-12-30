@@ -199,7 +199,7 @@ test.describe('сообщение очереди на двух связях', ()
     const contractsPath = await openQueue(page, 'old');
     const field = descriptionAt(page, 0, 'payload');
 
-    // the name is edited: the file is written, and any loss of the descriptions would show in it
+    // The name is edited: the file is written, and any loss of the descriptions would show in it
     await box(fieldRow(page, 0, 'payload'), 'Field').fill('orderKey');
     await page.keyboard.press('Tab');
     await contractsOnDisk(
@@ -304,7 +304,7 @@ test('S-11 клавиатура, диктор и число шагов отме�
     await page.keyboard.press('Tab');
     await expect(row.getByRole('button', { name: 'Move up' })).toBeFocused();
     await expect(field).toHaveValue(lines.join('\n'));
-    // a screen reader meets the description once: the hidden copy is not in the name of the cell
+    // A screen reader meets the description once: the hidden copy is not in the name of the cell
     const cell = await row.getByRole('cell').nth(3).ariaSnapshot();
 
     expect(cell).toContain(`cell "Description ${lines.join(' ')}"`);
@@ -331,7 +331,7 @@ test('S-11 клавиатура, диктор и число шагов отме�
 });
 
 test.describe('S-12 остальные поля прежние', () => {
-  // the heights are those of the fields before the description could grow
+  // The heights are those of the fields before the description could grow
   const REST: [string, (page: Page) => ReturnType<typeof box>, number, string, string][] = [
     [
       'описание поведения',

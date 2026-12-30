@@ -107,7 +107,7 @@ export function freeCorner(
     findOnWay(isTaken, inward) ??
     findAround(search, wide) ??
     findAround(search, { step: SNAP_STEP, toward, place }) ??
-    // the view is full: without `clear` the node goes just past its edge; there are fewer nodes than
+    // The view is full: without `clear` the node goes just past its edge; there are fewer nodes than
     // places on the sheet, so rings without an end find one
     findFarAround(search, { step: WAY_STEP, toward, place: clampPoint })
   );
@@ -143,7 +143,7 @@ function findOnWay(
   return null;
 }
 
-// per axis, the side where places reach further from the first one; even: towards the sheet's origin
+// Per axis, the side where places reach further from the first one; even: towards the sheet's origin
 function roomierSide(search: CornerSearch, axis: 'x' | 'y'): number {
   const { first } = search;
   const reach = (sign: number) => {
@@ -155,7 +155,7 @@ function roomierSide(search: CornerSearch, axis: 'x' | 'y'): number {
   return Math.sign(reach(1) - reach(-1)) || (first[axis] > 0 ? -1 : 1);
 }
 
-// the borders of the squares around the first place, the nearest first and within one the side of `toward`
+// The borders of the squares around the first place, the nearest first and within one the side of `toward`
 function findAround(search: CornerSearch, walk: RingWalk): Point | null {
   for (let ring = 1; ring <= MAX_STEPS; ring++) {
     const corner = findOnRing(search, ring, walk);
@@ -183,7 +183,7 @@ function findOnRing(search: CornerSearch, ring: number, walk: RingWalk): Point |
   const { step, toward, place } = walk;
 
   for (let column = ring; column >= -ring; column--) {
-    // a column inside the square has only its two ends on the border
+    // A column inside the square has only its two ends on the border
     const gap = Math.abs(column) === ring ? 1 : 2 * ring;
 
     for (let row = ring; row >= -ring; row -= gap) {

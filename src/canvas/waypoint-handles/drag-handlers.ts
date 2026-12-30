@@ -35,7 +35,7 @@ export function handlePointerDown(
     return;
   }
 
-  // a second pointer on a handle: the drag that is on ends first
+  // A second pointer on a handle: the drag that is on ends first
   endDrag(context);
   context.drag.current = startedDrag(context.waypoints, event, index);
   const handle = event.currentTarget;
@@ -47,7 +47,7 @@ export function handlePointerDown(
   try {
     event.currentTarget.setPointerCapture(event.pointerId);
   } catch {
-    // jsdom has no pointer capture; a pointer that is not captured still reports its moves to the handle under it
+    // `jsdom` has no pointer capture; a pointer that is not captured still reports its moves to the handle under it
   }
 }
 
@@ -68,7 +68,7 @@ function startedDrag(
   };
 }
 
-// a finger has no other buttons, and its long press stays what it is
+// A finger has no other buttons, and its long press stays what it is
 function watchPress(
   context: BendDragContext,
   sheet: Element | null,
@@ -87,7 +87,7 @@ function handleStrayEvent(context: BendDragContext, stray: globalThis.PointerEve
   if (stray.type === DOM_EVENT.pointermove) {
     handlePointerMove(context, stray);
   }
-  // the press can be of another pointer than the drag's
+  // The press can be of another pointer than the drag's
   else if (stray.type === DOM_EVENT.pointerdown) {
     endDrag(context);
   } else {
@@ -95,7 +95,7 @@ function handleStrayEvent(context: BendDragContext, stray: globalThis.PointerEve
   }
 }
 
-// no further than the sheet's limit, and clamped before it is sent: `sent` holds what will be shown
+// No further than the sheet's limit, and clamped before it is sent: `sent` holds what will be shown
 function pointerAt({ screenToFlowPosition }: BendDragContext, event: DragPointer): Point {
   return clampPoint(
     snapPoint(screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false })),
@@ -117,7 +117,7 @@ export function handlePointerMove(context: BendDragContext, event: DragPointer):
     return;
   }
 
-  // another button going down or up is a move too, with the pointer where it was
+  // Another button going down or up is a move too, with the pointer where it was
   if (event.clientX === current.x && event.clientY === current.y) {
     return;
   }
@@ -137,7 +137,7 @@ function moveBend(context: BendDragContext, current: WaypointDrag, event: DragPo
 
   const next = movedWaypoint(current.start, current.index, pointerAt(context, event));
 
-  // back at what is shown: there may be no redraw at all, and what was sent before will never be shown
+  // Back at what is shown: there may be no redraw at all, and what was sent before will never be shown
   if (hasSamePoints(next, context.shown.current)) {
     current.sent.length = 0;
   } else {
@@ -168,12 +168,12 @@ export function handleLostCapture(
   try {
     event.currentTarget.setPointerCapture(event.pointerId);
 
-    // with no button down it is not taken, and nothing is thrown
+    // With no button down it is not taken, and nothing is thrown
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       return;
     }
   } catch {
-    // the pointer is gone
+    // The pointer is gone
   }
 
   endDrag(context);

@@ -182,7 +182,7 @@ for (const row of EXPORT_CASES) {
     await start(page);
 
     if (row.isSeeded) {
-      // in the view "Contracts", which holds those of X: its Markdown needs nothing from the folder
+      // In the view "Contracts", which holds those of X: its Markdown needs nothing from the folder
       await clickEdge(page, 'e_1');
       await enterContracts(page);
       await expect(byTestId(page, 'contracts-view')).toContainText('/mine');
@@ -288,7 +288,7 @@ for (const { folder, warns } of REMEMBERED_FOLDERS) {
   });
 }
 
-// the base 623fedb reads project.json 0 times in one opening and one export (counted by this very test there)
+// The base 623fedb reads project.json 0 times in one opening and one export (counted by this very test there)
 const STATES: Record<string, string | null | undefined> = {
   свой: undefined,
   удалён: null,
@@ -299,7 +299,7 @@ const STATES: Record<string, string | null | undefined> = {
 for (const [state, text] of Object.entries(STATES)) {
   test(`S-5: project.json ${state} - окно и выгрузка прежние`, async ({ page }, info) => {
     await start(page);
-    // the bytes of the export of the untouched project, to compare with
+    // The bytes of the export of the untouched project, to compare with
     await openExport(page);
     await answerPicker(page, null);
     await byTestId(page, 'export-run').click();
@@ -352,7 +352,7 @@ test('S-6: ответ прошлого открытия, пришедший по
   await holdNextRead(page);
   await openExport(page);
   await checked(page, 1);
-  // control: the held read is the window's own check and nothing is warned before its answer
+  // Control: the held read is the window's own check and nothing is warned before its answer
   const first = await readProbe(page);
 
   expect(first.reads === 0 || first.held).toBe(true);

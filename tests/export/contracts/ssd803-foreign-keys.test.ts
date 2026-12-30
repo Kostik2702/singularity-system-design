@@ -25,7 +25,7 @@ const LABELS: MarkdownLabels = {
   fields: {},
 };
 
-/** svc -e1- api (no queue), svc -q1-> queue -q2-> bill. */
+/** `svc` -`e1`- `api` (no queue), `svc` -`q1`-> `queue` -`q2`-> `bill`. */
 const PARTS: Pick<SchemaFile, 'nodes' | 'edges' | 'layout'> = {
   nodes: [
     createNode('svc', 'service', 'Orders'),
@@ -159,7 +159,7 @@ describe('SSD-803 AC-1: the export of the whole project, the contract in a schem
     expect(errorRows(out[1]!)).toEqual(['|  | нет |']);
     const plain = await exportProject({ ...BASES[form], errors: [ROW] });
 
-    // the ids of the schemas are not in the texts, so the two projects are comparable
+    // The ids of the schemas are not in the texts, so the two projects are comparable
     expect(out.slice(0, 2)).toEqual(plain.slice(0, 2));
   });
 });
@@ -204,7 +204,7 @@ describe('SSD-803: which rows are listed', () => {
 
     expect(text).not.toContain('**Ошибки**');
     expect(errorRows(text)).toEqual([]);
-    // control: the same query finds the caption when there is something to list
+    // Control: the same query finds the caption when there is something to list
     expect(one({ ...BASES['async'], errors: [ROW] })).toContain('**Ошибки**');
   });
 

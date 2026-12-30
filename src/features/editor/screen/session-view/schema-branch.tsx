@@ -22,7 +22,7 @@ export function SchemaBranch(props: SchemaBranchProps) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
   const { project, report, takeLater } = model;
-  // closed to pointer and keys while an operation runs, unless the press that began it is still
+  // Closed to pointer and keys while an operation runs, unless the press that began it is still
   // being carried through
   const isBusy = model.isBusy && !model.isUnlocked;
   const { store } = session;
@@ -68,7 +68,7 @@ export function SchemaBranch(props: SchemaBranchProps) {
 
   return (
     <EditorLayout
-      // the top and the bottom go past the hidden wrapper of a sheet held under the contracts view:
+      // The top and the bottom go past the hidden wrapper of a sheet held under the contracts view:
       // not drawn then
       top={
         <SheetTopBar

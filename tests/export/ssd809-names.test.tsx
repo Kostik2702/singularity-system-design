@@ -207,7 +207,7 @@ const CLASHES: [string[], ExportFormat, string[]][] = [
     'markdown',
     ['orders.md', 'orders-2.md', 'index.md'],
   ],
-  // both orders
+  // Both orders
   [
     ['schemas/index.json', 'schemas/index-2.json'],
     'markdown',
@@ -220,10 +220,10 @@ const CLASHES: [string[], ExportFormat, string[]][] = [
   ],
   [['schemas/index.json', 'schemas/orders.json'], 'png', ['index.png', 'orders.png']],
   [['schemas/index.json', 'schemas/orders.json'], 'svg', ['index.svg', 'orders.svg']],
-  // identical names in pictures: the second does not overwrite the first
+  // Identical names in pictures: the second does not overwrite the first
   [['schemas/a/x.json', 'schemas/b/x.json'], 'png', ['x.png', 'x-2.png']],
   [['schemas/a/x.json', 'schemas/b/x.json'], 'svg', ['x.svg', 'x-2.svg']],
-  // index, index-2, index-3 mixed
+  // `index`, `index-2`, `index-3` mixed
   [
     [
       'schemas/index-3.json',
@@ -234,7 +234,7 @@ const CLASHES: [string[], ExportFormat, string[]][] = [
     'markdown',
     ['index-3.md', 'index-4.md', 'index-2.md', 'index-5.md', 'index.md'],
   ],
-  // a file without .json, clashing with one that has it
+  // A file without .json, clashing with one that has it
   [['schemas/plain', 'schemas/a/plain.json'], 'markdown', ['plain.md', 'plain-2.md', 'index.md']],
   [
     ['schemas/con.json', 'schemas/constructor.json', 'schemas/__proto__.json'],
@@ -519,7 +519,7 @@ describe('the export window', () => {
 
     await user.click(runButton());
     await screen.findByTestId('export-success');
-    // the window lists the names of the files, not full paths
+    // The window lists the names of the files, not full paths
     expect(listedExportFiles()).toEqual(['index-2.md', 'orders.md', 'index.md']);
     expect((await storage.list(dir)).map((entry) => entry.name).sort()).toEqual([
       'index-2.md',

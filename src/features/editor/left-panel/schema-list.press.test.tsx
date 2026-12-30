@@ -21,7 +21,7 @@ const SCHEMAS = [entry('sch_a', 'Alpha'), entry('sch_b', 'Beta')];
 
 beforeAll(async () => {
   await initI18n('en');
-  // the document is watched for the pointer from the first session on
+  // The document is watched for the pointer from the first session on
   const storage = new MemoryStorage();
   const created = await createProject(storage, { root: '/p', name: 'Chat' });
 

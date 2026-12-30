@@ -58,7 +58,7 @@ function numbered(inner: StorageAdapter, count: number, run: () => Promise<void>
 
 function moved(scene: Scene) {
   return async () => {
-    // the third program works in the folder of the window only
+    // The third program works in the folder of the window only
     const { id } = await scene.world.raw();
 
     if (id !== 'prj_1') {
@@ -302,7 +302,7 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
         await expectTrulyWritten(scene, { label, where });
       }
 
-      // the number of a file is asked for on the disk only; what follows such a call is the same as after the next one
+      // The number of a file is asked for on the disk only; what follows such a call is the same as after the next one
       if (differs.length > 0 && !calls[index - 1]!.startsWith('fileId')) {
         under[calls[index - 1]!] = [answer.ok ? 'ok' : answer.error!.code, ...differs];
       }
@@ -343,7 +343,7 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       ];
     }
 
-    // the project under creation goes to the next name, is refused, or was past its last reading
+    // The project under creation goes to the next name, is refused, or was past its last reading
     expect(under).toEqual({
       '1 mkdir ': ['chat-2'],
       '2 list ': ['chat-2'],
@@ -373,7 +373,7 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       total = Math.max(total, calls.length);
       const differs = changed(tree, await scene.now());
 
-      // swapped before the first reading, the other project is the one that is opened, and tidied as its own
+      // Swapped before the first reading, the other project is the one that is opened, and tidied as its own
       expect(answer).toMatchObject({
         ok: true,
         value: { manifest: { id: index === 1 ? 'prj_2' : 'prj_1' } },
@@ -384,7 +384,7 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       }
     }
 
-    // the opening changes no contracts file, in whichever folder
+    // The opening changes no contracts file, in whichever folder
     expect(under).toEqual({});
   });
 });

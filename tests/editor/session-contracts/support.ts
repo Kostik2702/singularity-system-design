@@ -40,7 +40,7 @@ export interface WorldOptions {
     | ((ids: { alpha: string; beta: string }) => ContractsFile | string);
   /** A second schema Beta. */
   hasBeta?: boolean;
-  /** project.json lists Beta with the contracts file of Alpha as its schema file. */
+  /** `project.json` lists Beta with the contracts file of Alpha as its schema file. */
   hasConflict?: boolean;
 }
 

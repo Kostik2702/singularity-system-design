@@ -59,7 +59,7 @@ async function scrollArea(page: Page, to: number | 'end'): Promise<void> {
     let last = '';
 
     for (let i = 0, still = 0; i < 300 && still < 8; i++) {
-      // the height of rows not yet seen is approximate, so the end is set again on every frame
+      // The height of rows not yet seen is approximate, so the end is set again on every frame
       area.scrollTop = to === 'end' ? area.scrollHeight : to;
       await frame();
       const now = `${area.scrollTop} ${area.scrollHeight} ${element.getBoundingClientRect().top}`;
@@ -111,7 +111,7 @@ function strip(page: Page, { from, to, step = 1 }: Band) {
 
       for (let y = bounds.top + from! + 0.5; y < bounds.top + to!; y += step!) {
         for (const x of xs) {
-          // only the top element, not the whole stack under the point: with the stack the test ran out of time on CI
+          // Only the top element, not the whole stack under the point: with the stack the test ran out of time on CI
           const top = document.elementFromPoint(x, y)!;
 
           if (element.contains(top)) {
@@ -121,7 +121,7 @@ function strip(page: Page, { from, to, step = 1 }: Band) {
           } else if (top === area) {
             seen.area++;
           } else
-          // only the first points need a label for the failure message: textContent of a large ancestor is costly
+          // Only the first points need a label for the failure message: textContent of a large ancestor is costly
           {
             foreign.push(
               foreign.length < 5
@@ -146,12 +146,12 @@ function barBackground(page: Page) {
   return bar(page).evaluate((element) => {
     const root = document.documentElement;
     const was = root.getAttribute('data-theme')!;
-    // the colour is painted on a canvas, so any notation will do: rgb, oklch, color(), transparent
+    // The colour is painted on a canvas, so any notation will do: rgb, oklch, color(), transparent
     const paint = document.createElement('canvas').getContext('2d')!;
     const read = (theme: string) => {
       root.setAttribute('data-theme', theme);
       paint.clearRect(0, 0, 1, 1);
-      paint.fillStyle = 'transparent'; // a notation the canvas does not know leaves this value, and the check goes red
+      paint.fillStyle = 'transparent'; // A notation the canvas does not know leaves this value, and the check goes red
       paint.fillStyle = getComputedStyle(element).backgroundColor;
       paint.fillRect(0, 0, 1, 1);
 
@@ -176,11 +176,11 @@ async function expectStuck(page: Page, at: number | 'end') {
   expect(Math.abs(top.gap), `зазор над строкой при прокрутке ${at}: ${top.gap}`).toBeLessThan(0.5);
   expect(top.foreign.slice(0, 5), `в верхних 47 px при прокрутке ${at}`).toEqual([]);
   expect(top.seen.bar).toBeGreaterThan(1000);
-  // the sheet background shows only in the rounded corners of the stuck bar
+  // The sheet background shows only in the rounded corners of the stuck bar
   expect(top.seen.sheet + top.seen.area, 'фон сверх углов строки').toBeLessThan(60);
-  // control: the same sampling below the bar finds the content of the view; full density is not needed here
+  // Control: the same sampling below the bar finds the content of the view; full density is not needed here
   expect((await strip(page, { from: 52, to: 200, step: 8 })).foreign.length).toBeGreaterThan(50);
-  // the bar background is opaque in both palettes, or the view shows through it
+  // The bar background is opaque in both palettes, or the view shows through it
   const { dark, light } = await barBackground(page);
 
   expect(dark.token, 'контроль: палитра переключилась').not.toBe(light.token);
@@ -229,7 +229,7 @@ test('S-2 до 21 px строка действий едет вместе с ли
     expect(Math.abs(got.gap - gap), `прокрутка ${at}: зазор ${got.gap}`).toBeLessThan(0.5);
     expect(got.foreign, `прокрутка ${at}`).toEqual([]);
 
-    // a press on a pixel border already reaches the bar, so the last pixel of the gap is not counted for it
+    // A press on a pixel border already reaches the bar, so the last pixel of the gap is not counted for it
     if (gap === 1) {
       continue;
     }
@@ -266,7 +266,7 @@ const ROWS = [
   {
     title: 'пустое имя, под ним предупреждение',
     field: { name: '', description: 'a' },
-    // the number of lines of the warning depends on glyph widths, so the row height is derived from the cells
+    // The number of lines of the warning depends on glyph widths, so the row height is derived from the cells
     height: null,
     nodes: 42,
   },
@@ -299,8 +299,8 @@ function measureRow(row: Locator) {
             return [rect.top - px(style.marginTop), rect.bottom + px(style.marginBottom)] as const;
           });
           const own = getComputedStyle(cell);
-          // border-collapse: a row gets half of the line above and half of the one below (the last one has none of its
-          // own)
+          // `border-collapse`: a row gets half of the line above and half of the one below (the last one has none of
+          // its own)
           const under = (row: Element) => px(getComputedStyle(row).borderBottomWidth);
           const line = (under(tableRow.previousElementSibling ?? tableRow) + under(tableRow)) / 2;
 

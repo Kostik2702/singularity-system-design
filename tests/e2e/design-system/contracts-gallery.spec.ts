@@ -50,7 +50,7 @@ for (const theme of THEMES) {
       }
 
       await expect(page.locator('[data-gallery-item="Color / --color-warning"]')).toBeVisible();
-      // control: a component that is not in the gallery finds nothing with the same query
+      // Control: a component that is not in the gallery finds nothing with the same query
       expect(await itemsOf(page, 'NoSuchComponent').count()).toBe(0);
     });
 
@@ -119,9 +119,9 @@ for (const theme of THEMES) {
       );
 
       expect(icons.danger).not.toBeNull();
-      expect(icons.warning).toBe(icons.danger); // both use the `warning` icon
+      expect(icons.warning).toBe(icons.danger); // Both use the `warning` icon
       expect(icons.info).not.toBeNull();
-      expect(icons.info).not.toBe(icons.warning); // control: the comparison can tell two icons apart
+      expect(icons.info).not.toBe(icons.warning); // Control: the comparison can tell two icons apart
       expect(icons.neutral).toBeNull();
 
       for (const tone of TONES) {
@@ -195,7 +195,7 @@ test('CodeBlock: «Копировать» кладёт в буфер ровно 
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('sentinel-before-copy');
   await withButton.getByRole('button').click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(shown);
-  // repeat: the same text again, and the shown text did not change
+  // Repeat: the same text again, and the shown text did not change
   await page.evaluate(() => navigator.clipboard.writeText('sentinel-2'));
   await withButton.getByRole('button').click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(shown);
@@ -214,7 +214,7 @@ test('CodeBlock: область кода фокусируется, высота 
     scroll: element.scrollHeight,
   }));
 
-  expect(scroll).toBeGreaterThan(client); // really clipped, so the scroll is needed
+  expect(scroll).toBeGreaterThan(client); // Really clipped, so the scroll is needed
   expect(await long.evaluate((element) => getComputedStyle(element).overflowY)).toMatch(
     /auto|scroll/,
   );

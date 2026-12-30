@@ -111,7 +111,7 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
     cells[7] = cellsOf(7, 'edited');
     update(() => rerender(<DataTable label="Fields" columns={columns()} rows={build()} />));
 
-    expect(rendersOfRows()).toBeLessThanOrEqual(2); // one row is two fibers
+    expect(rendersOfRows()).toBeLessThanOrEqual(2); // One row is two fibers
     expect(rendersOfRows()).toBeGreaterThan(0);
     expect(screen.getByTestId('a7').textContent).toBe('edited');
     expect(screen.getByTestId('a8').textContent).toBe('v8');

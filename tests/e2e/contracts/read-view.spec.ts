@@ -32,7 +32,7 @@ test.describe('список', () => {
     await expect(rows(page)).toHaveCount(2);
     await expect(rowTarget(page, 0)).toHaveAccessibleName('Login, POST /login');
     await expect(rowTarget(page, 1)).toHaveAccessibleName('GET /me, GET /me');
-    // the query finds no row for a contract that does not exist; the rows above are its control
+    // The query finds no row for a contract that does not exist; the rows above are its control
     await expect(page.getByRole('button', { name: 'DELETE /nothing' })).toHaveCount(0);
   });
 

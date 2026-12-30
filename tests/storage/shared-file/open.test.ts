@@ -249,7 +249,7 @@ describe('S-2 more entries and more shared files', () => {
 
     expect(idsIn(one)).toEqual(left);
 
-    // every one of them opens with what is its own
+    // Every one of them opens with what is its own
     for (const id of left) {
       expect(ok(await one.load(id)).nodes[0]!.name).toBe(`Of ${id}`);
     }
@@ -516,6 +516,6 @@ it('S-9 the list: the broken project keeps its place by date, with the schemas t
     ['Proj', 3],
     ['Older', 0],
   ]);
-  // neither the list nor the opening writes
+  // Neither the list nor the opening writes
   expect(await world.raw()).toMatchObject({ schemas: { length: 5 } });
 });

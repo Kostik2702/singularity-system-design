@@ -339,7 +339,7 @@ async function expectPressArea(
     [height + 3.5, grow > 0],
     [-5.5, false],
     [height + 5.5, false],
-    [height / 2, true], // control: a press on the track itself does switch
+    [height / 2, true], // Control: a press on the track itself does switch
   ] as const) {
     const was = await state();
 

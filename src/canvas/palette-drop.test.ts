@@ -140,7 +140,7 @@ describe('handleDrop', () => {
     const context = dropDeps({ toFlowPosition: () => ({ x: 700, y: 650 }), cornerAt });
 
     handleDrop(dragEvent('note').event, context.deps);
-    // the middle of the note whose corner is under the pointer, (612, 612) on the grid
+    // The middle of the note whose corner is under the pointer, (612, 612) on the grid
     expect(cornerAt).toHaveBeenCalledExactlyOnceWith({ x: 704, y: 656 }, 'note');
     const command = context.commands[0];
 
@@ -234,7 +234,7 @@ describe('handleDrop: selection and overlap', () => {
   });
 
   it('moves a node dropped 5 px from the centre of another down and to the right until it covers none', () => {
-    // the drop point (200, 100) puts the corner of a service at (108, 72)
+    // The drop point (200, 100) puts the corner of a service at (108, 72)
     const context = dropDeps({
       toFlowPosition: () => ({ x: 205, y: 100 }),
       getSchema: () => schemaWith(['n1', 'service', 108, 72]),
@@ -261,7 +261,7 @@ describe('handleDrop: selection and overlap', () => {
   });
 
   it('asks `cornerAt` again for every shift, so that the keep-clear rules apply to the moved place', () => {
-    // the drop point (200, 100) puts the corner of a service at (108, 72), its middle at (200, 104)
+    // The drop point (200, 100) puts the corner of a service at (108, 72), its middle at (200, 104)
     const cornerAt = vi.fn(nodeCornerAt);
     const context = dropDeps({
       toFlowPosition: () => ({ x: 200, y: 100 }),
@@ -284,7 +284,7 @@ describe('freeCorner', () => {
 
   it('returns the start when the node there would touch no other', () => {
     expect(freeCorner(start, 'service', { nodes: [] })).toEqual(start);
-    // next to a node (edges meet) is not an overlap
+    // Next to a node (edges meet) is not an overlap
     expect(
       freeCorner(start, 'service', {
         nodes: [{ typeKey: 'service', position: { x: 100 + NODE_WIDTH, y: 100 } }],
@@ -317,7 +317,7 @@ describe('freeCorner', () => {
   it('ends when the place cannot move on, and still not on the very corner of a node', () => {
     const nodes = [{ typeKey: 'service', position: start }];
 
-    // one step of 24 into the sheet, past the only node
+    // One step of 24 into the sheet, past the only node
     expect(freeCorner(start, 'service', { nodes, clear: () => start })).toEqual({ x: 76, y: 76 });
   });
 
@@ -466,7 +466,7 @@ describe('the limit of the sheet', () => {
 });
 
 describe('drops at the limit of the sheet, with the stamp over the view', () => {
-  // the view of a 1440 x 900 window: 920 x 852 with a stamp of 320 x 90 in its bottom right corner
+  // The view of a 1440 x 900 window: 920 x 852 with a stamp of 320 x 90 in its bottom right corner
   const setup = (left: number, top: number, point: Point) => {
     const view: SheetRect = { left, top, right: left + 920, bottom: top + 852 };
     const stamp: SheetRect = {
@@ -513,7 +513,7 @@ describe('drops at the limit of the sheet, with the stamp over the view', () => 
   const inSheet = (spot: Point) => Math.abs(spot.x) <= 7992 && Math.abs(spot.y) <= 7992;
 
   it.each([
-    // the limit in sight, the drop beyond it next to the stamp
+    // The limit in sight, the drop beyond it next to the stamp
     ['left', { left: -8662, top: 0, at: { x: -8162, y: 792 } }],
     ['top', { left: 0, top: -8754, at: { x: 770, y: -8102 } }],
     ['right', { left: 7500, top: 0, at: { x: 8350, y: 800 } }],
@@ -630,12 +630,12 @@ interface Scene {
 }
 
 describe('drop after drop at one point of the view', () => {
-  // the size of the view is in px of the sheet; the stamp has its size on the screen
+  // The size of the view is in px of the sheet; the stamp has its size on the screen
   const sizes = [
     { size: '900x828 at 100 %', width: 900, height: 828, zoom: 1 },
     { size: '390x260 at 200 %', width: 390, height: 260, zoom: 2 },
   ];
-  // the last place inside the limit is 7992: the views at the corners of the sheet reach beyond it
+  // The last place inside the limit is 7992: the views at the corners of the sheet reach beyond it
   const positions: [string, (width: number, height: number) => Point][] = [
     ['the start of the sheet', () => ({ x: 0, y: 0 })],
     ['negative coordinates', () => ({ x: -3000, y: -3000 })],

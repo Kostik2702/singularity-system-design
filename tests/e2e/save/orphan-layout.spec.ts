@@ -132,10 +132,10 @@ for (const [language, locale] of [
       test.use({ locale, colorScheme });
 
       test('one yellow bar with 1, 2, 5 and 21', async ({ page }, info) => {
-        // the storage helpers of the sheet are in English; the language of the app follows the locale
+        // The storage helpers of the sheet are in English; the language of the app follows the locale
         await prepare(page, { orphans: 1 });
         await enter(page);
-        // the theme of the app is a setting of its own, `colorScheme` does not choose it
+        // The theme of the app is a setting of its own, `colorScheme` does not choose it
         await openSettings(page, language);
         await chooseTheme(page, language, colorScheme);
         await closeSettings(page);
@@ -282,7 +282,7 @@ async function closeOpeningBars(page: Page, all: string[]): Promise<void> {
     await yellow(page).filter({ hasText: own }).getByRole('button', { name: 'Dismiss' }).click();
     left = left.filter((text) => !own.test(text));
     expect(await yellow(page).allTextContents()).toEqual(left);
-    // the save error stays; the refusal of the creation went with the renaming, as any notice does
+    // The save error stays; the refusal of the creation went with the renaming, as any notice does
     await expect(page.getByRole('alert')).toHaveCount(1);
   }
 }
@@ -299,7 +299,7 @@ async function expectNoScrollBox(page: Page): Promise<void> {
     lastBar: [...element.querySelectorAll('[role=status]')].at(-1)!.getBoundingClientRect().bottom,
   }));
 
-  // a headless browser hides the scroll bars: `scroll` shows only in the style
+  // A headless browser hides the scroll bars: `scroll` shows only in the style
   expect(view.overflow).not.toBe('scroll');
   expect(view.scrollbar).toBe(0);
   expect(view.lastBar).toBeCloseTo(view.bottom, 1);
@@ -309,7 +309,7 @@ async function expectNoScrollBox(page: Page): Promise<void> {
 /** On top of every text and button of the two bars there is the bar itself. */
 async function expectNothingCovers(page: Page): Promise<void> {
   const hits = await area(page).evaluate((element) => {
-    // an overlay that lets the clicks through still hides the bar
+    // An overlay that lets the clicks through still hides the bar
     const style = document.createElement('style');
 
     style.textContent = '*, *::before, *::after { pointer-events: auto !important }';
@@ -427,10 +427,10 @@ test.describe('the place of the bars', () => {
     await page.setViewportSize({ width: 960, height: 600 });
     await enter(page);
     await expect(yellow(page)).toHaveCount(4);
-    // there from the start: the area is not scrolled
+    // There from the start: the area is not scrolled
     expect(await area(page).evaluate((element) => element.scrollTop)).toBe(0);
 
-    // the edits are made in a wide window, where the properties panel has room
+    // The edits are made in a wide window, where the properties panel has room
     await page.setViewportSize({ width: 1280, height: 800 });
     await raiseRedBars(page);
     await expect(yellow(page)).toHaveCount(4);

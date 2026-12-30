@@ -25,7 +25,7 @@ function sheetRectOf(canvas: SessionCommandsInput['canvas'], rect: DOMRect | und
 export function addNodeAt(context: AddNodeContext, type: string, at?: Point) {
   const { isBusy, sheetRef, canvas, measureCorner, store, send } = context;
 
-  // the palette is not under the `inert` of the sheet: nothing is added while the screen is busy
+  // The palette is not under the `inert` of the sheet: nothing is added while the screen is busy
   if (isBusy) {
     return;
   }
@@ -33,7 +33,7 @@ export function addNodeAt(context: AddNodeContext, type: string, at?: Point) {
   const rect = sheetRef.current?.getBoundingClientRect();
   const center = canvas.screenToSheet(at ?? middleOf(rect));
   const shown = sheetRectOf(canvas, rect);
-  // a given point is kept as it is: no rows of the view, as at a drop on the open sheet
+  // A given point is kept as it is: no rows of the view, as at a drop on the open sheet
   const view = rect === undefined || at !== undefined ? undefined : shown;
   const command = addNodeCommand(
     store.getState().schema,

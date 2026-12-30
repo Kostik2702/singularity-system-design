@@ -11,7 +11,7 @@ function file(language: 'ru' | 'uk', save: string) {
     refuse = () => reject(new Error('404'));
   });
 
-  gate.catch(() => {}); // a refusal may come before the file was asked for
+  gate.catch(() => {}); // A refusal may come before the file was asked for
   const requested = vi.fn();
 
   vi.doMock(`./locales/${language}.json`, async () => {

@@ -99,7 +99,7 @@ function drawnBox(sheet: HTMLElement): SheetRect | null {
 
   for (const element of drawn) {
     const rect = element.getBoundingClientRect();
-    // the box of a path is that of its middle line
+    // The box of a path is that of its middle line
     const half = element.tagName === 'path' ? EDGE_HALF : 0;
 
     box.left = Math.min(box.left, (rect.left - origin.left - x) / zoom - half);

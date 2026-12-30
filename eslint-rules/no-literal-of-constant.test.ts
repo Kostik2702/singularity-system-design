@@ -77,11 +77,11 @@ const SEVERAL = { messageId: 'severalMaps' };
 
 tester.run('no-literal-of-constant', rule as Rule.RuleModule, {
   valid: [
-    // the same word in another list of values
+    // The same word in another list of values
     inFile(`export const a: 'ready' | 'done' = 'ready';`),
     inFile(`export const a: string = 'ready';`),
     inFile(`export const a = 'ready';`),
-    // names of fields
+    // Names of fields
     inFile(`export const a: Record<string, number> = { 'ready': 1 };`),
     inFile(`declare const o: { ready: number };\nexport const a = o['ready'];`),
     inFile(`interface O { undo: number; redo: number }
@@ -91,20 +91,20 @@ export interface C extends Omit<O, 'undo'> {
 }
 export type B = O['undo'];`),
     inFile(`declare const x: unknown;\nexport const a = typeof x === 'ready';`),
-    // a segment of a path: the place of the tuple holds this word only
+    // A segment of a path: the place of the tuple holds this word only
     inFile(`export const at: ['replies', 'ready'][] = [['replies', 'ready']];`),
-    // a property of a component
+    // A property of a component
     inFile(
       `${PHASE}declare function X(p: { kind: Phase }): null;
 export const a = <X kind="ready" />;`,
       {},
       'rule-case.tsx',
     ),
-    // a layer that does not take the map
+    // A layer that does not take the map
     inFile(`export const a: 'undo' | 'redo' = 'undo';`, {
       layers: [{ from: '^rule-case', to: ['^src/common/constants/shared/'] }],
     }),
-    // a place of a plain string counts only where the compiler takes any string
+    // A place of a plain string counts only where the compiler takes any string
     inFile(`declare const e: { type: 'drop' | 'paste' };\nexport const a = e.type === 'drop';`),
   ],
   invalid: [
@@ -113,7 +113,7 @@ export const a = <X kind="ready" />;`,
       output: `${PHASE}export let phase: Phase = CONTRACTS_PHASE.ready;`,
       errors: [USE],
     },
-    // the declared type of the other side, not the narrowed one
+    // The declared type of the other side, not the narrowed one
     {
       ...inFile(`${PHASE}declare const s: { phase: Phase };
 export function f(): boolean {
@@ -133,7 +133,7 @@ export function f(): boolean {
 }`,
       errors: [USE],
     },
-    // a type import that a value needs becomes an import of the value
+    // A type import that a value needs becomes an import of the value
     {
       ...inFile(`${PHASE_TYPE_IMPORT}
 type Phase = (typeof CONTRACTS_PHASE)[keyof typeof CONTRACTS_PHASE];
@@ -147,7 +147,7 @@ export const phase: Phase = 'ready';`),
       output: `${PHASE}export const phase: Phase = CONTRACTS_PHASE.ready;`,
       errors: [USE],
     },
-    // a whole map in a declaration
+    // A whole map in a declaration
     {
       ...inFile(`export type Step = 'undo' | 'redo';`),
       output: `${VALUE_OF_IMPORT}
@@ -156,7 +156,7 @@ import type { HISTORY_STEP } from ${STEP_AT};
 export type Step = ValueOf<typeof HISTORY_STEP>;`,
       errors: [USE],
     },
-    // a part of a map in a declaration: the import comes with the first fix, the rest follow in the next pass
+    // A part of a map in a declaration: the import comes with the first fix, the rest follow in the next pass
     {
       ...inFile(`export type Settled = 'ready' | 'blocked';`),
       output: `${PHASE_TYPE_IMPORT}
@@ -164,7 +164,7 @@ export type Step = ValueOf<typeof HISTORY_STEP>;`,
 export type Settled = typeof CONTRACTS_PHASE.ready | 'blocked';`,
       errors: [USE, USE],
     },
-    // the next pass of a fix: the members and elements already written as a map still tell the choice
+    // The next pass of a fix: the members and elements already written as a map still tell the choice
     {
       ...inFile(`${PHASE_TYPE_IMPORT}
 export type Settled = typeof CONTRACTS_PHASE.blocked | 'ready';`),
@@ -179,7 +179,7 @@ export const settled = [CONTRACTS_PHASE.blocked, 'ready'] as const;`),
 export const settled = [CONTRACTS_PHASE.blocked, CONTRACTS_PHASE.ready] as const;`,
       errors: [USE],
     },
-    // a discriminant in an object: the choice is over all the variants
+    // A discriminant in an object: the choice is over all the variants
     {
       ...inFile(`${PHASE}type State = { [K in Phase]: { kind: K } }[Phase];
 export const state: State = { kind: 'ready' };`),
@@ -187,7 +187,7 @@ export const state: State = { kind: 'ready' };`),
 export const state: State = { kind: CONTRACTS_PHASE.ready };`,
       errors: [USE],
     },
-    // variants that have names of their own, under `&`: the choice of `kind` is still over all of them
+    // Variants that have names of their own, under `&`: the choice of `kind` is still over all of them
     {
       ...inFile(`${PHASE_TYPE_IMPORT}
 export type State = (Loading | Unloaded) & { at?: number };
@@ -207,7 +207,7 @@ export interface Unloaded {
 }`,
       errors: [USE, USE],
     },
-    // a variant that a second «or» borrows belongs to the one above it
+    // A variant that a second «or» borrows belongs to the one above it
     {
       ...inFile(`${PHASE_TYPE_IMPORT}
 export type State = Loading | Unloaded;
@@ -229,7 +229,7 @@ export interface Unloaded {
 export type Loaded = Loading | { kind: 'undo' };`,
       errors: [USE],
     },
-    // a discriminant in a declaration
+    // A discriminant in a declaration
     {
       ...inFile(`${PHASE_TYPE_IMPORT}
 export type State = { kind: 'loading' } | { kind: 'unloaded' };`),
@@ -237,13 +237,13 @@ export type State = { kind: 'loading' } | { kind: 'unloaded' };`),
 export type State = { kind: typeof CONTRACTS_PHASE.loading } | { kind: typeof CONTRACTS_PHASE.unloaded };`,
       errors: [USE, USE],
     },
-    // a template literal without parts is a literal
+    // A template literal without parts is a literal
     {
       ...inFile(`${PHASE}export const phase: Phase = \`ready\`;`),
       output: `${PHASE}export const phase: Phase = CONTRACTS_PHASE.ready;`,
       errors: [USE],
     },
-    // several maps hold the expected values and none is exactly them
+    // Several maps hold the expected values and none is exactly them
     {
       ...inFile(`declare function take(value: 'loading' | 'ready'): void;\ntake('ready');`),
       output: null,
@@ -256,7 +256,7 @@ export type State = { kind: typeof CONTRACTS_PHASE.loading } | { kind: typeof CO
         SEVERAL,
       ],
     },
-    // the hint of the move chooses between them
+    // The hint of the move chooses between them
     {
       ...inFile(
         `import { LOAD_STATUS } from './src/common/constants/features/load-status';
@@ -267,7 +267,7 @@ export const a = [LOAD_STATUS.ready, 'loading'] satisfies ('loading' | 'ready')[
 export const a = [LOAD_STATUS.ready, LOAD_STATUS.loading] satisfies (typeof LOAD_STATUS.loading | typeof LOAD_STATUS.ready)[];`,
       errors: 3,
     },
-    // a type that joins maps, like the kinds of all commands
+    // A type that joins maps, like the kinds of all commands
     {
       ...inFile(`import { HISTORY_STEP } from ${STEP_AT};
 import { LINKED_COMMAND } from './src/common/constants/editor/linked-command';
@@ -281,7 +281,7 @@ declare function send(kind: Command): void;
 send(HISTORY_STEP.undo);`,
       errors: [USE],
     },
-    // a place where the compiler only knows `string`
+    // A place where the compiler only knows `string`
     {
       ...inFile(`declare const node: { addEventListener(type: string, on: () => void): void };
 node.addEventListener('keydown', () => undefined);`),
@@ -291,7 +291,7 @@ declare const node: { addEventListener(type: string, on: () => void): void };
 node.addEventListener(DOM_EVENT.keydown, () => undefined);`,
       errors: [USE],
     },
-    // a map at the top of the file itself
+    // A map at the top of the file itself
     {
       ...inFile(`const ANSWER = { yes: 'yes', no: 'no' } as const;
 type Answer = (typeof ANSWER)[keyof typeof ANSWER];
@@ -301,7 +301,7 @@ type Answer = (typeof ANSWER)[keyof typeof ANSWER];
 export const a: Answer = Math.random() > 0.5 ? ANSWER.yes : ANSWER.no;`,
       errors: [USE, USE],
     },
-    // the key of a map is in camelCase while its value is not: the fix takes the key
+    // The key of a map is in camelCase while its value is not: the fix takes the key
     {
       ...inFile(`const CODE = { notFound: 'not_found', io: 'io' } as const;
 type Code = (typeof CODE)[keyof typeof CODE];
@@ -311,7 +311,7 @@ type Code = (typeof CODE)[keyof typeof CODE];
 export const a: Code = CODE.notFound;`,
       errors: [USE],
     },
-    // where the new import stands: with the imports from common/
+    // Where the new import stands: with the imports from common/
     {
       ...inFile(`import path from 'node:path';
 import { LOAD_STATUS } from './src/common/constants/features/load-status';
@@ -326,7 +326,7 @@ declare const node: { addEventListener(type: string, on: () => void): void };
 node.addEventListener(DOM_EVENT.keydown, () => sibling(path, LOAD_STATUS));`,
       errors: [USE],
     },
-    // without one: after the imports of packages
+    // Without one: after the imports of packages
     {
       ...inFile(`import path from 'node:path';
 import { sibling } from './sibling';
@@ -339,7 +339,7 @@ declare const node: { addEventListener(type: string, on: () => void): void };
 node.addEventListener(DOM_EVENT.keydown, () => sibling(path));`,
       errors: [USE],
     },
-    // without these too: before the first import
+    // Without these too: before the first import
     {
       ...inFile(`import { sibling } from './sibling';
 declare const node: { addEventListener(type: string, on: () => void): void };
@@ -350,7 +350,7 @@ declare const node: { addEventListener(type: string, on: () => void): void };
 node.addEventListener(DOM_EVENT.keydown, () => sibling());`,
       errors: [USE],
     },
-    // from another folder the new import starts at the root and stands with those from common/
+    // From another folder the new import starts at the root and stands with those from common/
     {
       ...inFile(
         `import { LOAD_STATUS } from '@/common/constants/features/load-status';
@@ -367,7 +367,7 @@ declare const node: { addEventListener(type: string, on: () => void): void };
 node.addEventListener(DOM_EVENT.keydown, () => sibling(LOAD_STATUS));`,
       errors: [USE],
     },
-    // a word named by hand
+    // A word named by hand
     {
       ...inFile(`export const events = ['drop'];`, {
         byHand: [{ file: 'rule-case.ts', line: 'events', map: 'DOM_EVENT', values: ['drop'] }],

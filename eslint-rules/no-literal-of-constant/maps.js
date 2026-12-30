@@ -5,7 +5,7 @@ import { isAsConst } from './syntax.js';
 const MAP_NAME = /^[A-Z][A-Z0-9_]*$/;
 
 export function buildMap({ name, file, entries }) {
-  // a number is left to @typescript-eslint/no-magic-numbers
+  // A number is left to @typescript-eslint/no-magic-numbers
   const strings = Object.entries(entries).filter(([, value]) => typeof value === 'string');
   const keys = new Map(strings.map(([key, value]) => [value, key]));
 

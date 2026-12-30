@@ -110,7 +110,7 @@ describe.each(KINDS)('%s', (kind) => {
     const calls = await journal(world, storage);
 
     expect(await world.snap()).toEqual(before);
-    // the temporary files are removed, and nothing else about contracts is asked
+    // The temporary files are removed, and nothing else about contracts is asked
     expect(calls.filter((call) => call.includes('.contracts.'))).toEqual([`remove ${temps[1]}`]);
     expect(calls).toContain(`remove ${temps[0]}`);
   });
@@ -193,7 +193,7 @@ describe.each(KINDS)('%s', (kind) => {
     const one = await world.open();
     const base = await read(one, SCHEMA_M.id);
 
-    // nothing after the copy reaches the disk
+    // Nothing after the copy reaches the disk
     one.storage.break('writeText', '.json');
     expect(await one.contracts(SCHEMA_M.id, '/m', base as never)).toMatchObject({ ok: false });
     const [first, ...none] = await backupCopies(world);
@@ -234,7 +234,7 @@ describe.each(KINDS)('%s', (kind) => {
     expect((await copies(world)).sort()).toEqual([latin(FILE_F), ofMain].sort());
     expect(await bytesAt(world, PLACE)).toBe(ofFeature);
     await expectMine(world, { id: SCHEMA_F.id, mark: '/new' });
-    // by hand: the time and `.bak` go out of the name of the copy
+    // By hand: the time and `.bak` go out of the name of the copy
     await checkout(world, [SCHEMA_F, SCHEMA_O]);
     const names = await backupCopies(world);
     const first = names[(await copies(world)).indexOf(latin(FILE_F))]!;

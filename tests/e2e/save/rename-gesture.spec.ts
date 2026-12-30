@@ -134,7 +134,7 @@ interface Held {
 }
 
 async function expectWhileHeld(page: Page, { isRefused, isEarly, renamed }: Held): Promise<void> {
-  // the button is still down: the write is over or going
+  // The button is still down: the write is over or going
   if (isRefused) {
     await expect(alertOf(page)).toHaveCount(isEarly ? 1 : 0);
   } else if (isEarly) {
@@ -385,14 +385,14 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
     await expect(alertOf(page)).toHaveCount(1, { timeout: 10_000 });
     await setDelay(page, 0);
     await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual([...OF_X, 'queue']);
-    // the row of X is a field with the typed name, the project is open
+    // The row of X is a field with the typed name, the project is open
     await expect(diagramNameField(page)).toHaveValue(NEW_NAME);
     await expect(byTestId(page, 'title-block')).toContainText(DIAGRAM_ONE);
   });
 });
 
 test.describe('FR-2, FR-15: тип, принятый в последний миг, не теряется', () => {
-  // the creation does not wait for the presses: one of them falls on the moment Z opens, wherever that is
+  // The creation does not wait for the presses: one of them falls on the moment Z opens, wherever that is
   for (const delay of [0, 15, 40]) {
     test(`Enter на типе 24 раза подряд, задержка записи ${delay} мс`, async ({ page }) => {
       await start(page);
@@ -505,14 +505,14 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
         const was = await scroll(page);
 
         expect(was).toBeGreaterThan(100);
-        // with a warning under the field one click only: between two the field goes away and the palette moves up
+        // With a warning under the field one click only: between two the field goes away and the palette moves up
         const clicks = name === DIAGRAM_TWO ? 1 : 2;
 
         await gesture(page, clicks === 1 ? 'щелчок' : 'двойной', () => pause(page, 60));
         await expect.poll(async () => (await disk(page)).names).toHaveLength(29);
         await expect.poll(() => typesOn(page)).toEqual(Array<string>(clicks).fill('queue'));
         expect(await openName(page)).toBe(name);
-        // the warning line left with the field, the column got shorter and cannot be scrolled past its new end
+        // The warning line left with the field, the column got shorter and cannot be scrolled past its new end
         const max = await column(page).evaluate(
           (element) => element.scrollHeight - element.clientHeight,
         );
@@ -556,7 +556,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
 
         if (by === 'Enter') {
           expect(await scroll(page)).toBe(200);
-          // the focus does not move to the palette, else the next Enter would place a node
+          // The focus does not move to the palette, else the next Enter would place a node
           expect(
             await page.evaluate(() => document.activeElement?.closest('[data-node-type]') ?? null),
           ).toBeNull();
@@ -571,7 +571,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
   test('выбрали схему из прокрученного списка, «+» и Enter: прежняя прокрутка не вернулась', async ({
     page,
   }) => {
-    // a short list in a low window: the field is visible without scrolling, only the palette scrolls
+    // A short list in a low window: the field is visible without scrolling, only the palette scrolls
     await start(page, { total: 11, viewport: { width: 1100, height: 600 } });
     await roll(page, 40);
     await schemaItem(page, 'Flow 5').click();
@@ -658,7 +658,7 @@ async function answerQuestion(page: Page, { was, asked, write, mend }: Answered)
     await pause(page, 50);
   }
 
-  // the last arming may remain: «Don't save» takes it off, as it does not write X
+  // The last arming may remain: «Don't save» takes it off, as it does not write X
   await answer(page, write === 'отказала' ? 'discard' : 'save');
 }
 
@@ -691,7 +691,7 @@ test.describe('FR-7: вопрос есть, когда X закрывают и �
         const asked = await countDialogs(page);
         const point = await pickPoint(page, where);
 
-        // the refusal is armed every 4 ms: the write is longer, so a retry cannot slip past it
+        // The refusal is armed every 4 ms: the write is longer, so a retry cannot slip past it
         await setDelay(page, { быстрая: 0, медленная: SLOW, отказала: 30 }[write]);
         const mend = write === 'отказала' ? await breakX(page) : null;
 

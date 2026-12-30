@@ -228,7 +228,7 @@ describe('S-18 what writes no contracts does not touch the file of F', () => {
     [
       'an edge without contracts is reversed',
       async (world) => {
-        // the button loads the contracts before it turns the edge round
+        // The button loads the contracts before it turns the edge round
         await world.open().contracts.enter();
         expect(
           world.open().store.getState().dispatch({ type: 'reverseEdge', id: 'e1' }),
@@ -262,7 +262,7 @@ describe('S-18 what writes no contracts does not touch the file of F', () => {
       );
 
     expect(changes).toEqual([]);
-    // the control: what was to be written has been
+    // The control: what was to be written has been
     const hasWritten = world.calls().some((call) => call.op === 'writeText');
 
     expect(hasWritten).toBe(!/left|export/.test(label));

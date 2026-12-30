@@ -133,7 +133,7 @@ test('S-20 a schema whose file holds another one is deleted, the content of the 
   await expect(byTestId(page, 'warning-bars').getByRole('status')).toHaveText(kept);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect.poll(() => onDisk(page)).toEqual({ 'a.json': TEXT_B, 'b.json': TEXT_A });
-  // the same after a reload: the list comes from the disk, the opening of the project cleans nothing up
+  // The same after a reload: the list comes from the disk, the opening of the project cleans nothing up
   await page.reload();
   await rows(page).filter({ hasText: 'Магазин' }).click();
   await expect(schemaItem(page, 'Оплата')).toHaveCount(1);

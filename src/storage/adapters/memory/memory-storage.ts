@@ -124,7 +124,7 @@ export class MemoryStorage implements StorageAdapter {
     await this.pause();
 
     await this.ordered(pathKey(path), async () => {
-      // a long text is encoded in slices; a short one in the same turn as the commit
+      // A long text is encoded in slices; a short one in the same turn as the commit
       const bytes =
         text.length > SLICED_ABOVE_CHARS
           ? await encodeTextSliced(text)

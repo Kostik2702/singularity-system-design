@@ -68,14 +68,14 @@ describe('readContract', () => {
 
   it('gives a damaged contract back as the very same object, with the reason "invalid"', () => {
     const damaged = [
-      http({ method: 7 }), // wrong type
-      { id: 'c', form: 'http', method: 'GET' }, // required part missing
+      http({ method: 7 }), // Wrong type
+      { id: 'c', form: 'http', method: 'GET' }, // Required part missing
       http({ id: '' }),
-      http({ body: [{ id: 'p', name: 'x' }] }), // field without a type
+      http({ body: [{ id: 'p', name: 'x' }] }), // Field without a type
       { id: 'c', form: 'websocket', message: { name: 'm', direction: 'sideways' } },
       { id: 'c', form: 'websocket' },
-      { form: 'generic', operation: 'x' }, // no id
-      { id: 'c', operation: 'x' }, // no form
+      { form: 'generic', operation: 'x' }, // No id
+      { id: 'c', operation: 'x' }, // No form
       { id: 'c', form: 7 },
     ];
 
@@ -152,7 +152,7 @@ describe('readEdgeContracts', () => {
       'known',
       'duplicate_id',
     ]);
-    // the duplicate is handed back as the very object of the file, so it is written back unchanged
+    // The duplicate is handed back as the very object of the file, so it is written back unchanged
     expect(reads[1]).toEqual({ isKnown: false, raw: second, reason: 'duplicate_id' });
     expect(reads[1]!.isKnown === false && reads[1]!.raw).toBe(second);
   });
@@ -190,7 +190,7 @@ describe('read cache by record (NFR-06)', () => {
 
     expect(next).not.toBe(first);
     expect(next.isKnown && next.contract.form === 'http' && next.contract.path).toBe('/changed');
-    // the old record still reads as before
+    // The old record still reads as before
     expect(first.isKnown && first.contract.form === 'http' && first.contract.path).toBe(
       '/oauth/token',
     );
@@ -235,7 +235,7 @@ describe('read cache by record (NFR-06)', () => {
       'known',
       'duplicate_id',
     ]);
-    // the record read once as a duplicate reads as known again when it stands alone
+    // The record read once as a duplicate reads as known again when it stands alone
     expect(readEdgeContracts(doc([one]), 'e_1')[0]!.isKnown).toBe(true);
   });
 });

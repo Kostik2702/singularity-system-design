@@ -185,7 +185,7 @@ describe('Canvas bend handles: a drag', () => {
     const after = linePath().getAttribute('d');
 
     expect(after).not.toBe(before);
-    // the corner of the line is at the bend (the curve of the rounded corner runs through it)
+    // The corner of the line is at the bend (the curve of the rounded corner runs through it)
     expect(after).toContain('Q 96 96');
     expectRightAngled(after ?? '');
   });
@@ -199,7 +199,7 @@ describe('Canvas bend handles: a drag', () => {
     const pathData = linePath().getAttribute('d') ?? '';
 
     expectRightAngled(pathData);
-    // the last piece of the path comes to the left handle of the target (x 234, y 32) from the left
+    // The last piece of the path comes to the left handle of the target (x 234, y 32) from the left
     const numbers = (pathData.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
     const end = { x: numbers[numbers.length - 2], y: numbers[numbers.length - 1] };
     const before = { x: numbers[numbers.length - 4], y: numbers[numbers.length - 3] };
@@ -329,7 +329,7 @@ describe('Canvas bend handles: a drag that is cut off', () => {
 
     select(store, ['e_1']);
     dragWithoutEnd(handleAt(0), { x: 100, y: 100 }, { x: 120, y: 120 });
-    // the next drag starts without the end of the first
+    // The next drag starts without the end of the first
     dragWithoutEnd(handleAt(0), { x: 240, y: 240 });
     handleAt(0).focus();
     fireEvent.keyDown(handleAt(0), { key: 'ArrowRight' });
@@ -403,7 +403,7 @@ describe('Canvas bend handles: adding and removing by the mouse', () => {
   it('adds a bend on the line by a double click, as one command that one undo takes back', () => {
     const store = mount(sampleSchema());
 
-    // the first leg runs from the right side of n_ui (184,32) to the right side of n_ext's left side (240,32)
+    // The first leg runs from the right side of n_ui (184,32) to the right side of n_ext's left side (240,32)
     fireEvent.doubleClick(linePath(), toClientPoint({ x: 205, y: 32 }));
     expect(bends(store)).toEqual([{ x: 204, y: 32 }]);
     expect(store.getState().canUndo).toBe(true);
@@ -416,7 +416,7 @@ describe('Canvas bend handles: adding and removing by the mouse', () => {
     const store = mount();
     const before = linePath().getAttribute('d');
 
-    // on the straight stretch between the two bends
+    // On the straight stretch between the two bends
     fireEvent.doubleClick(linePath(), toClientPoint({ x: 205, y: 75 }));
     expect(bends(store)).toEqual([BENDS[0], { x: 204, y: 72 }, BENDS[1]]);
     expect(linePath().getAttribute('d')).toBe(before);
@@ -505,7 +505,7 @@ describe('Canvas bend handles: the keyboard', () => {
     expect(expected.x % SNAP_STEP).toBe(0);
     expect(expected.y % SNAP_STEP).toBe(0);
     expect(WAYPOINT_LARGE_STEP % SNAP_STEP).toBe(0);
-    // one press is one history entry
+    // One press is one history entry
     act(() => store.getState().undo());
     expect(bends(store)).toEqual(BENDS);
   });
@@ -560,7 +560,7 @@ describe('Canvas bend handles: the keyboard', () => {
       act(() => handleAt(0).focus());
       await userEvent.keyboard(key);
       expect(bends(store)).toEqual([BENDS[1]]);
-      // give a delete of the edge, if it were queued, the time React Flow takes for it
+      // Give a delete of the edge, if it were queued, the time React Flow takes for it
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(store.getState().schema.edges).toHaveLength(1);
       expect(store.getState().schema.nodes).toHaveLength(4);
@@ -644,7 +644,7 @@ const WIDE_BENDS = [
   { x: 396, y: 80 },
 ];
 
-/** jsdom has no layout: the box of the name (the layout size of the element) is the one a test gives it. */
+/** `jsdom` has no layout: the box of the name (the layout size of the element) is the one a test gives it. */
 function sizeLabel(width: number, height: number) {
   const size = (own: number, other: number) =>
     function (this: HTMLElement) {
@@ -703,7 +703,7 @@ describe('Canvas bend ghosts', () => {
 
     expect(place.y).toBe(32);
     expect(place.x % SNAP_STEP).toBe(0);
-    // the name is 40 wide on the middle of the line (332)
+    // The name is 40 wide on the middle of the line (332)
     expect(Math.abs(place.x - 332)).toBeGreaterThan(20);
     expect(ghost.getAttribute('aria-label')).toBe('Add bend');
     expect(ghost.getAttribute('tabindex')).toBeNull();
@@ -723,7 +723,7 @@ describe('Canvas bend ghosts', () => {
     select(store, ['e_1']);
     expect(handleElements()).toHaveLength(2);
     expect(ghostElements()).toHaveLength(5);
-    // the leg between the two handles has one, and none stands on a handle
+    // The leg between the two handles has one, and none stands on a handle
     const places = ghostElements().map(placeOf);
 
     expect(places.some((place) => place.y === 80 && place.x > 300 && place.x < 396)).toBe(true);
@@ -740,7 +740,7 @@ describe('Canvas bend ghosts', () => {
     const place = placeOf(ghostElements()[0]!);
 
     fireEvent.click(ghostElements()[0]!);
-    // the click waits for a second one, which would make it a double click on the line
+    // The click waits for a second one, which would make it a double click on the line
     expect(bends(store)).toEqual([]);
     await waitFor(() => expect(bends(store)).toEqual([place]));
     expect(handleElements()).toHaveLength(1);
@@ -774,7 +774,7 @@ describe('Canvas bend ghosts', () => {
     const ghost = ghostElements()[0]!;
     const { x } = placeOf(ghost);
 
-    // what the browser sends for a double click: two clicks, then the double click
+    // What the browser sends for a double click: two clicks, then the double click
     fireEvent.click(ghost, { detail: 1, ...toClientPoint({ x, y: 32 }) });
     fireEvent.click(ghost, { detail: 2, ...toClientPoint({ x, y: 32 }) });
     fireEvent.doubleClick(ghost, { detail: 2, ...toClientPoint({ x: x + 1, y: 32 }) });
@@ -836,7 +836,7 @@ describe('Canvas bend ghosts', () => {
 
     fireEvent.doubleClick(labelElement(), toClientPoint({ x: 332, y: 32 }));
     expect(bends(store)).toEqual([{ x: 336, y: 32 }]);
-    // the library writes `M190 32L474 32`, `orthogonalPath` `M 190 32 L 474 32`: one line
+    // The library writes `M190 32L474 32`, `orthogonalPath` `M 190 32 L 474 32`: one line
     expect(linePath().getAttribute('d')?.replace(/\s/g, '')).toBe(before?.replace(/\s/g, ''));
     act(() => store.getState().undo());
     expect(bends(store)).toEqual([]);
@@ -974,7 +974,7 @@ describe('Canvas bend handles: other buttons in the middle of a drag', () => {
 
   it('sends one command per move of the pointer, and none for a button that goes down or up in place', () => {
     const store = createEditorStore(bentSchema());
-    // before the sheet is drawn: it takes `dispatch` from the store when it mounts
+    // Before the sheet is drawn: it takes `dispatch` from the store when it mounts
     const sent = vi.spyOn(store.getState(), 'dispatch');
 
     mountSheet(store);
@@ -1233,7 +1233,7 @@ describe('Canvas bend handles: the bends changed by someone else in the middle o
 
     act(() => store.getState().undo());
     act(() => store.getState().redo());
-    // the same bends, drawn by a sheet no drag has touched
+    // The same bends, drawn by a sheet no drag has touched
     cleanup();
     const still = mount(store.getState().schema);
 

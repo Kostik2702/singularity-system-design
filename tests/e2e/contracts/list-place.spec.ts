@@ -27,7 +27,7 @@ const responses = Array.from({ length: 30 }, (_, index) => ({
   description: 'ok',
 }));
 
-/** rows of different height, so that estimated heights are wrong */
+/** Rows of different height, so that estimated heights are wrong */
 function many(total: number) {
   return Array.from({ length: total }, (_, i) => contractOfRow(i));
 }
@@ -53,16 +53,16 @@ interface Box {
 interface Seen {
   scroll: number;
   scrollable: number;
-  /** the top of the scroll area in the window */
+  /** The top of the scroll area in the window */
   origin: number;
-  /** the visible part: from the bottom of the sticky bar to the lower edge of the area */
+  /** The visible part: from the bottom of the sticky bar to the lower edge of the area */
   from: number;
   to: number;
   rows: Box[];
   focus: Box;
 }
 
-/** the view is read only after no row has moved for 8 frames in a row */
+/** The view is read only after no row has moved for 8 frames in a row */
 function look(page: Page): Promise<Seen> {
   return page.evaluate(async () => {
     const scroller = (from: Element) => {
@@ -156,13 +156,13 @@ function near(got: number, want: number, what: string) {
   expect(Math.abs(got - want), `${what}: ${got} вместо ${want}`).toBeLessThanOrEqual(1);
 }
 
-/** the focus is on the row and the row is where it was */
+/** The focus is on the row and the row is where it was */
 function expectKept(before: Seen, after: Seen, id: string) {
   expect(after.focus.key).toBe(id);
   near(at(after, id).top, at(before, id).top, `место ${id}`);
 }
 
-/** a row with a long detail whose neighbours above and below are whole on screen */
+/** A row with a long detail whose neighbours above and below are whole on screen */
 function middle(seen: Seen): { id: string; above: string } {
   const shown = whole(seen);
   const centre = Math.floor(shown.length / 2);
@@ -396,7 +396,7 @@ for (const action of ['Delete contract', 'Duplicate', 'Add contract'] as const) 
   });
 }
 
-/** a row without an id is keyed by its place in the list */
+/** A row without an id is keyed by its place in the list */
 async function openRows(page: Page, noId: readonly number[], list = many(40)) {
   const contracts = list.map((contract, i) =>
     noId.includes(i) ? { ...contract, id: undefined } : contract,
@@ -412,7 +412,7 @@ async function openRows(page: Page, noId: readonly number[], list = many(40)) {
   await expect(byTestId(page, 'contract-row')).toHaveCount(40);
 }
 
-/** rows are told apart by title: ids repeat or are missing here */
+/** Rows are told apart by title: ids repeat or are missing here */
 function names(page: Page) {
   return byTestId(page, 'contract-row').evaluateAll((elements) =>
     elements.map((element) => element.querySelector('[title]')!.getAttribute('title')!),
@@ -498,7 +498,7 @@ for (const back of [1, 2]) {
     expect(await names(page)).toEqual(
       many(40).map((contract) => (contract as { title?: string }).title),
     );
-    // the copy stood right under the original
+    // The copy stood right under the original
     const focus = back === 1 ? 'drop 07' : 'keep 06';
 
     await expectAfterDelete(page, { name: 'drop 07', top: before.rows[7]!.top, focus });
@@ -514,7 +514,7 @@ test(`S-4 удаление в списке отменено в детали др
     .getByRole('button', { name: 'Delete contract' })
     .click();
   await expect(byTestId(page, 'contract-row')).toHaveCount(39);
-  // without row 05 every later row has a number one less
+  // Without row 05 every later row has a number one less
   const before = await putAt(page, 17, () => 400);
   const first = before.rows.findIndex((row) => row.top >= before.from);
   const name = (await names(page))[first]!;
@@ -610,7 +610,7 @@ async function putRow(page: Page, want: (seen: Seen, height: number) => number) 
   throw new Error('строка не встала на место');
 }
 
-/** a click on the element itself would scroll the list first */
+/** A click on the element itself would scroll the list first */
 async function clickSeen(page: Page, seen: Seen, box: Box) {
   const top = Math.max(box.top, seen.from);
   const bottom = Math.min(box.bottom, seen.to);
@@ -689,7 +689,7 @@ test('S-4 удалили строку, обрезанную нижним кра�
   near(after.focus.bottom, after.to, 'низ строки с фокусом');
 });
 
-// a guard: the place is counted from the first remaining row that is whole, which is the next one
+// A guard: the place is counted from the first remaining row that is whole, which is the next one
 test('S-4 удалили строку, обрезанную верхним краем: следующая видна целиком и на прежнем месте', async ({
   page,
 }) => {
@@ -716,7 +716,7 @@ for (const [press, step] of [
     await openList(page);
     const { id } = middle(await toMiddle(page));
     const i = Number(id.slice(1));
-    // the row to open is whole, exactly half of its neighbour is visible
+    // The row to open is whole, exactly half of its neighbour is visible
     const before = await putAt(page, i + step, (seen) => {
       const height = seen.rows[i + step]!.bottom - seen.rows[i + step]!.top;
 
@@ -778,7 +778,7 @@ test('S-11 новый контракт отменён в детали: перв�
   expect(after.scroll).toBe(0);
 });
 
-// holding the place must not fight the user who takes the list on the very next frame after the return
+// Holding the place must not fight the user who takes the list on the very next frame after the return
 for (const [name, type, init] of [
   ['колесо', 'wheel', { deltaY: 300 }],
   ['клавиша', 'keydown', { key: 'PageDown', code: 'PageDown' }],

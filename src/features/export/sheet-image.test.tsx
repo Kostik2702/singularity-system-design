@@ -102,7 +102,7 @@ describe('the sheet drawn for the picture', () => {
   });
 });
 
-// the sheet is drawn inside the document, so it inherits data-theme of <html>; the export is called without a color
+// The sheet is drawn inside the document, so it inherits data-theme of <html>; the export is called without a color
 // of its own, so the library reads --color-canvas
 describe('the sheet follows the theme of the app', () => {
   it('is drawn inside the document body, paints with the canvas token, and passes no color of its own', async () => {
@@ -180,7 +180,7 @@ describe('settle', () => {
 });
 
 describe('paneSize with bends of edges', () => {
-  // two nodes 184 wide: x 0..184 and 400..584, both at y 0, 64 high; the nodes' box is 584 x 64
+  // Two nodes 184 wide: x 0..184 and 400..584, both at y 0, 64 high; the nodes' box is 584 x 64
   function twoNodes(layoutEdges: SchemaFile['layout']['edges'], edgeId = 'e_1'): SchemaFile {
     return {
       formatVersion: 1,
@@ -318,7 +318,7 @@ describe('which sheet is framed tight', () => {
     const schema = apart(19800);
 
     expect(paneSize({ schema, stamp }).width).toBeGreaterThan(24000);
-    // jsdom lays nothing out: the frame is the one of what it reports, far below the room of a quarter
+    // `jsdom` lays nothing out: the frame is the one of what it reports, far below the room of a quarter
     expect(await widthOfPicture(schema)).toBeLessThan(8192);
   });
 });
@@ -335,7 +335,7 @@ describe('the language of the sheet (SSD-964)', () => {
     expect(spoken).not.toContain('Node Top');
   });
 
-  // the styles of the picture take `-webkit-locale` from the element the sheet lies in
+  // The styles of the picture take `-webkit-locale` from the element the sheet lies in
   it('is the `lang` of the element the sheet is drawn in; none without a job language', async () => {
     await domSheetRenderer.png({ schema: sampleSchema(), stamp, language: 'ru' });
     await domSheetRenderer.png({ schema: sampleSchema(), stamp });

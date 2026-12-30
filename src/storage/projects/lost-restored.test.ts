@@ -479,7 +479,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
   it('erased on the repeat too: io on project.json, not written, no entry, no third write', async () => {
     const world = await createWorld();
 
-    // the second read of each of the two runs: after its write of the contracts
+    // The second read of each of the two runs: after its write of the contracts
     before(world, { op: 'readText', path: MANIFEST, calls: [2, 4] }, () => dropContracts(world));
 
     const result = await save(world);

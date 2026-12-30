@@ -195,7 +195,7 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
     const room = await open();
 
     await editEntryTitle(room, 't1');
-    // the sheet is taken with the record: one that lies as it was would not be written
+    // The sheet is taken with the record: one that lies as it was would not be written
     await takeOut(room.world, SCHEMA_X);
     refuse(room, SCHEMA_X.file);
     expect(await saveRefused(room)).toEqual(['sheet']);
@@ -322,7 +322,7 @@ describe('S-6 the texts are as they were', () => {
 
       await editEntryTitle(room, 't1', language);
       await lose(room);
-      // the names of the schemas are data, but the field of the name is found by its label: the action goes by the row
+      // The names of the schemas are data, but the field of the name is found by its label: the action goes by the row
       const label = { ru: 'Переименовать', en: 'Rename', uk: 'Перейменувати' }[language];
       const rows = screen.getAllByTestId('schema-item');
       const row = rows.find((one) => one.textContent!.includes('Доставка'))!;
@@ -390,7 +390,7 @@ describe('beyond the scenarios', () => {
     await editEntryTitle(room, 't1');
     await is('error');
     barOfContracts();
-    // the next edit starts the timer again: the sheet is written, the contracts are refused again
+    // The next edit starts the timer again: the sheet is written, the contracts are refused again
     let from = room.tap.log.length;
 
     move();

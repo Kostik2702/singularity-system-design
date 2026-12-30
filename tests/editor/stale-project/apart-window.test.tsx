@@ -271,7 +271,7 @@ describe('S-3: nothing was saved separately: no window and no bar', () => {
     expect(listed()).toContain('Заказы');
     expect(seen.windows).toEqual([]);
     expect(bars()).toEqual([]);
-    // the control: the same screen shows the window when X is really away
+    // The control: the same screen shows the window when X is really away
     await takeOut(world, SCHEMA_X);
     move();
     await comes();

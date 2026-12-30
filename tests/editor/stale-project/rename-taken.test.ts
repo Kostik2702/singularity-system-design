@@ -152,7 +152,7 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
       SCHEMA_X.id,
       SCHEMA_Z.id,
     ]);
-    // the open one stays in the list
+    // The open one stays in the list
     expect(list(stage)).toEqual([SCHEMA_X.id]);
     expect(isBarShown(stage)).toBe(true);
     stage.session.saveLost();

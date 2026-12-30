@@ -98,7 +98,7 @@ describe('F5 on a real disk', () => {
 
     expect(names.filter((name) => name.endsWith('.tmp') || name.startsWith('.'))).toEqual([]);
 
-    // a new start of the application: the project opens and shows the edit, and the copy is still there
+    // A new start of the application: the project opens and shows the edit, and the copy is still there
     const anew = new Tap(new NodeFsAdapter());
     const project = ok(await openProject(anew, world.dir));
 

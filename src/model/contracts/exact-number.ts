@@ -59,7 +59,7 @@ export function markExactNumbers(json: string): string {
   let marked = '';
   let done = 0;
 
-  // by character codes: `json[i]` makes a string of each character, several times slower in JavaScriptCore
+  // By character codes: `json[i]` makes a string of each character, several times slower in JavaScriptCore
   for (let i = 0; i < json.length; i++) {
     const code = json.charCodeAt(i);
 
@@ -106,10 +106,10 @@ function closingQuote(json: string, open: number): number {
 
 /** The key of the mark is left out of the path: it is never shown. Iterative: nesting depth is not ours to limit. */
 export function ownMarkPath(input: unknown): string | null {
-  // an entry knows the one it came from and its own key: the path is put together for a mark alone
+  // An entry knows the one it came from and its own key: the path is put together for a mark alone
   const queue: MarkSearchEntry[] = [{ value: input, parent: null, key: '' }];
 
-  // the queue grows while it is walked
+  // The queue grows while it is walked
   for (const entry of queue) {
     const { value } = entry;
 

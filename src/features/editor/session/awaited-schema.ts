@@ -12,7 +12,7 @@ export function stopAwaiting(context: SessionContext, { isSilent }: AwaitingStop
     return;
   }
 
-  // the awaited first schema counts as open
+  // The awaited first schema counts as open
   const open = context.state.session?.schemaId ?? (context.state.isLoading ? firstId : undefined);
   const next = awaited.beingOpened;
 
@@ -92,7 +92,7 @@ export function skipDeleted(context: SessionContext, id: string): boolean {
     awaited.beingOpened = null;
   }
 
-  // not over a third one chosen meanwhile
+  // Not over a third one chosen meanwhile
   if (isStillHeading(context, id)) {
     awaited.heading = null;
     stopAwaiting(context, { isSilent: true });

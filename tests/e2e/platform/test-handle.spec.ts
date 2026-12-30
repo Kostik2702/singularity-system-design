@@ -93,7 +93,7 @@ test('H2: журнал пуст, пока не включён; после startL
   expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]);
   const dialog = await createProject(page, 'Log One');
 
-  await page.keyboard.press('Enter'); // log was never started: nothing recorded
+  await page.keyboard.press('Enter'); // Log was never started: nothing recorded
   await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
   expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]);
   await expect(dialog).toBeHidden();
@@ -103,7 +103,7 @@ test('H2: журнал пуст, пока не включён; после startL
   await expect(byTestId(page, 'create-project')).toBeVisible();
   const first = await onHandle(page, (handle) => handle.takeLog());
 
-  expect(first.length).toBeGreaterThan(0); // control: the log records what the app does after startLog
+  expect(first.length).toBeGreaterThan(0); // Control: the log records what the app does after startLog
   expect(first.every((entry) => typeof entry.op === 'string' && entry.path.startsWith('/'))).toBe(
     true,
   );
@@ -130,8 +130,8 @@ test('H3: putFile не попадает в журнал и снимок, не г
     ),
   );
   expect(await onHandle(page, (handle) => handle.takeLog())).toEqual([]);
-  expect(underProjects(await stored(page))).toEqual([]); // not in the snapshot
-  // the app sees it: a new project with the same name gets a different folder
+  expect(underProjects(await stored(page))).toEqual([]); // Not in the snapshot
+  // The app sees it: a new project with the same name gets a different folder
   await onHandle(page, (handle) => handle.failNextWrite('/other-suffix'));
   await createProject(page, 'Chat App');
   await page.keyboard.press('Enter');
@@ -139,7 +139,7 @@ test('H3: putFile не попадает в журнал и снимок, не г
   const paths = underProjects(await stored(page));
 
   expect(paths).toContain('/projects/chat-app-2/project.json');
-  // the snapshot catches up with the file on the next operation
+  // The snapshot catches up with the file on the next operation
   expect(paths).toContain('/projects/chat-app/project.json');
 });
 
@@ -147,14 +147,14 @@ test('H4: failNextWrite(суффикс) роняет только запись �
   page,
 }) => {
   await open(page);
-  // a non-matching suffix: the write goes through (control that the failure is not global)
+  // A non-matching suffix: the write goes through (control that the failure is not global)
   await onHandle(page, (handle) => handle.failNextWrite('/nothing-ends-with-this.json'));
   await createProject(page, 'Alpha');
   await page.keyboard.press('Enter');
   await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
   expect(underProjects(await stored(page))).toContain('/projects/alpha/project.json');
 
-  // a matching suffix: the write fails, no orphan folder, one shot
+  // A matching suffix: the write fails, no orphan folder, one shot
   await byTestId(page, 'btn-back').click();
   await expect(byTestId(page, 'create-project')).toBeVisible();
   await onHandle(page, (handle) => handle.failNextWrite('/project.json'));
@@ -165,7 +165,7 @@ test('H4: failNextWrite(суффикс) роняет только запись �
   expect(
     underProjects(await stored(page)).filter((path) => path.startsWith('/projects/beta')),
   ).toEqual([]);
-  await page.keyboard.press('Enter'); // repeat with no pending failure
+  await page.keyboard.press('Enter'); // Repeat with no pending failure
   await expect(byTestId(page, 'editor-no-sheet')).toBeVisible();
   expect(underProjects(await stored(page))).toContain('/projects/beta/project.json');
 });

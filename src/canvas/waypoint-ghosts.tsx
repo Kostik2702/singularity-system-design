@@ -105,7 +105,7 @@ function isUnderName(label: EdgeLabelBox, leg: GhostLeg, place: number): boolean
 /** A double click meant for the line under the ghost must make one bend, not two. */
 export const GHOST_CLICK_DELAY = 250;
 
-// a ghost that would lie in the area of a handle is left out: the handle is what the pointer must find there
+// A ghost that would lie in the area of a handle is left out: the handle is what the pointer must find there
 function shownGhosts(
   points: readonly Point[],
   waypoints: readonly Point[],
@@ -119,7 +119,7 @@ function shownGhosts(
   );
 }
 
-// two legs that double back over each other have the same middle: the coordinates alone are no key
+// Two legs that double back over each other have the same middle: the coordinates alone are no key
 function ghostKeys(ghosts: readonly Point[]): string[] {
   const seen = new Map<string, number>();
 
@@ -154,7 +154,7 @@ export function WaypointGhosts({
     pending.current = null;
   };
 
-  // a ghost that goes away (the edge is deselected) takes its waiting click with it
+  // A ghost that goes away (the edge is deselected) takes its waiting click with it
   useEffect(() => cancel, []);
 
   const ghosts = shownGhosts(points, waypoints, label);

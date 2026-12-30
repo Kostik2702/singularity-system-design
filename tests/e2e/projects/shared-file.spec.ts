@@ -382,7 +382,7 @@ for (const view of ['schema', 'contracts'] as const) {
 
     await open(page, { language: 'ru', entries: many(count) });
 
-    // the disk refuses every write from now on
+    // The disk refuses every write from now on
     await page.evaluate(() => {
       type Invoke = (command: string, args: unknown, options: unknown) => Promise<unknown>;
       const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
@@ -489,7 +489,7 @@ test('the export of the whole project: the schemas that stay, and project.json a
   const written = async () =>
     Object.entries(await diskFiles(page)).filter(([path]) => path.endsWith('.md'));
 
-  // the index and a file for each of the two
+  // The index and a file for each of the two
   await expect.poll(async () => (await written()).length, { timeout: 30_000 }).toBe(3);
   const all = (await written()).map(([, text]) => text).join('\n');
 
@@ -500,7 +500,7 @@ test('the export of the whole project: the schemas that stay, and project.json a
 
   expect(all).not.toContain('Orders');
   expect(await folder(page)).toMatchObject(files);
-  // the window of the export hides what is behind it from the roles until it is closed
+  // The window of the export hides what is behind it from the roles until it is closed
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);

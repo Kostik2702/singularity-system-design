@@ -164,7 +164,7 @@ describe('S-1 the blank of every form is added', () => {
     web.type = type;
     delete web.contractCount;
     const { store } = readyStore(emptyContractsFile('sch_1'), schema);
-    // the blank the view itself sends
+    // The blank the view itself sends
     const blank = CONTRACT_FORMS[form].create({ edge: web, queueEnd: null, newId: () => 'n1' });
 
     expect(dispatchCode(store, add(blank))).toBe('ok');
@@ -310,7 +310,7 @@ describe('S-5 a wrong part inside', () => {
   });
 });
 
-// every value a key may be given, on the keys of the forms and of every part inside them
+// Every value a key may be given, on the keys of the forms and of every part inside them
 const VALUES: unknown[] = [
   'text',
   '',
@@ -415,7 +415,7 @@ function changedContracts(form: keyof typeof FULL) {
 
 /** Adds the contract: is it taken, and does the answer agree with what readContract says of it. */
 function addAndCompare({ path, contract }: ReturnType<typeof changedContracts>[number]) {
-  // a value that is not JSON is refused also where the form does not judge it
+  // A value that is not JSON is refused also where the form does not judge it
   const isKnown = readContract(structuredClone(contract)).isKnown && isWholeJson(contract);
   const result = storeWith().getState().dispatch(add(contract));
 
@@ -561,7 +561,7 @@ describe('S-10 the order of the refusals', () => {
         ...emptyContractsFile('sch_1'),
         edges: {
           web: [httpOf('h1'), httpOf('h2')],
-          // the record that stays after its edge is removed
+          // The record that stays after its edge is removed
           elsewhere: [messageContract({ id: 'x', name: 'N', direction: 'forward' })],
         },
       });

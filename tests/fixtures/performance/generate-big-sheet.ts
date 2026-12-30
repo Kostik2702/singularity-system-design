@@ -20,7 +20,7 @@ const nodes = Array.from({ length: NODES }, (_, i) => ({
   name: `Node ${padIndex(i)}`,
 }));
 
-// links along the rows first, then along the columns, EDGES in all
+// Links along the rows first, then along the columns, EDGES in all
 const pairs: Array<[number, number]> = [];
 
 for (let i = 0; i < NODES; i++) {

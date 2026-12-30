@@ -18,7 +18,7 @@ for (const theme of THEMES) {
       await expect(items.first()).toBeVisible();
     }
 
-    // no extra component may appear among the hand-written ones
+    // No extra component may appear among the hand-written ones
     const headings = await page.locator('main > section > h2').allTextContents();
 
     expect([...headings].sort()).toEqual([...COMPONENTS].sort());

@@ -27,7 +27,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(phase.kind).toBe('ready');
     expect(phase.kind === 'ready' && Object.keys(phase.doc.edges)).toEqual(['e1']);
     expect(world.indexSum()).toBe(1);
-    // the next write of S carries the reconciled index
+    // The next write of S carries the reconciled index
     moveNode(world);
     await world.open().persistence.save();
     const edges = parse(await world.onDisk(world.schemaPath))['edges'] as {
@@ -71,7 +71,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     await world.open().persistence.save();
     expect(world.schemaWriteCalls()).toHaveLength(1);
     expect(world.contractsWriteCalls()).toEqual([]);
-    // the file came back (sync, git): retry reads it
+    // The file came back (sync, git): retry reads it
     await world.putOutside(serializeContracts(docOf(world.alphaId)));
     await world.open().contracts.retry();
     expect(world.phase().kind).toBe('ready');
@@ -309,7 +309,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
       kind: 'contractsAside',
       path: world.storage.join(world.project.dir, 'schemas', copies[0]!),
     });
-    // the base is ours now: a second write copies nothing
+    // The base is ours now: a second write copies nothing
     editTitle(world, 'Again', { edgeId: 'e1', contractId: 'n1' });
     await world.open().persistence.save();
     expect(backup(await world.names())).toHaveLength(1);

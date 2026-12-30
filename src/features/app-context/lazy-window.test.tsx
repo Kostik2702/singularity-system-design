@@ -111,7 +111,7 @@ describe('while the code of the window comes', () => {
     expect(cover.getAttribute('aria-modal')).toBe('true');
     expect(cover.parentElement).toBe(document.body);
     expect(windowOf()).toBeNull();
-    // a press on the layer must not move the focus to the page
+    // A press on the layer must not move the focus to the page
     expect(fireEvent.mouseDown(cover)).toBe(false);
     await userEvent.click(cover);
     expect(document.activeElement).toBe(opener());
@@ -166,7 +166,7 @@ describe('while the code of the window comes', () => {
     expect(document.activeElement).toBe(opener());
 
     await userEvent.click(opener());
-    // at once: no layer and no second read
+    // At once: no layer and no second read
     expect(windowOf()).not.toBeNull();
     expect(layer()).toBeNull();
     expect(loader.load).toHaveBeenCalledTimes(1);
@@ -324,7 +324,7 @@ describe('the code did not come', () => {
 
     expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
     expect(fireEvent.keyDown(button, { key: ' ', repeat: true })).toBe(false);
-    // the press itself is not taken
+    // The press itself is not taken
     expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
   });
 });

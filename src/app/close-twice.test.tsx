@@ -300,7 +300,7 @@ describe('the platform counts the commands to close the window', () => {
     await nextTask();
     expect(later).not.toHaveBeenCalled();
     expect(first.failed).not.toHaveBeenCalled();
-    // the first command still answers to its own subscription
+    // The first command still answers to its own subscription
     commands[0]!.refuse();
     await nextTask();
     expect(first.failed).toHaveBeenCalledTimes(1);
@@ -431,7 +431,7 @@ describe('the platform with the real guard', () => {
       expect(rig.seen, at).toMatchObject({ frozen: false, held: 0 });
     }
 
-    // before the decision is over the request is dropped, after it it is a command of its own; nothing else
+    // Before the decision is over the request is dropped, after it it is a command of its own; nothing else
     expect([...met]).toEqual([1, 2]);
   });
 
@@ -581,7 +581,7 @@ describe('the platform with the real guard', () => {
     commands[index!]!.refuse();
   }
 
-  // the person leaves the screen or opens one; the old one is kept to see that it is let go too
+  // The person leaves the screen or opens one; the old one is kept to see that it is let go too
   function leaveOrOpen(walk: Walk) {
     const isOpening = walk.current === null;
 
@@ -653,7 +653,7 @@ describe('the platform with the real guard', () => {
       }
     }
 
-    // the sequences met every case the rule is about
+    // The sequences met every case the rule is about
     for (const [name, times] of Object.entries(met)) {
       expect(times, name).toBeGreaterThan(5);
     }
@@ -824,7 +824,7 @@ describe('the whole app, autosave off', () => {
     await screen.findByTestId('close-guard-dialog');
     expect(commands).toHaveLength(1);
 
-    // the refusal of the first command changes nothing under the open question
+    // The refusal of the first command changes nothing under the open question
     commands[0]!.refuse();
     await settled();
     expect(question()).toBeTruthy();
@@ -915,7 +915,7 @@ describe('the whole app, autosave off', () => {
     await answer('discard');
     await sent(1);
 
-    // the frozen screen is left through its own question, and that one does not stop the window
+    // The frozen screen is left through its own question, and that one does not stop the window
     await back();
     await screen.findByTestId('leave-dialog-text');
     ask();
@@ -936,7 +936,7 @@ describe('the whole app, autosave off', () => {
     fireEvent.click(screen.getAllByTestId('schema-item')[1]!.querySelector('button')!);
     await screen.findByText('Try again');
 
-    // nothing is open: no question, one more command
+    // Nothing is open: no question, one more command
     ask();
     await sent(2);
     expect(question()).toBeNull();
@@ -1215,7 +1215,7 @@ describe('the whole app, autosave off', () => {
   const nameOnDisk = async (file: string) =>
     JSON.parse(await storage.readText(file)).edges.e2[0].name;
 
-  // typed, left and saved: with no freeze all three would put it on the disk, as the last part of the test shows
+  // Typed, left and saved: with no freeze all three would put it on the disk, as the last part of the test shows
   const typeAndSave = async (text: string) => {
     await userEvent.clear(contractName());
     await userEvent.type(contractName(), text);

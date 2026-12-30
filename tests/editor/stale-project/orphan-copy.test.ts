@@ -194,7 +194,7 @@ describe('S-1: the first write lays a copy and shows the bar, the second does ne
 describe('S-3: what lies on the disk at the moment of the write is copied', () => {
   it('the file was replaced, e2 is still in it: the copy is the new file', async () => {
     const room = await editedRoom();
-    // a BOM, CRLF and a key the application does not know: the copy is bytes, not a document written anew
+    // A BOM, CRLF and a key the application does not know: the copy is bytes, not a document written anew
     const theirs = `\uFEFF${fileOf({ e1: [createCall('c1', 'theirs')], e2: [createCall('c2', 'new')] }, SCHEMA_X.id, { 'x-team': 'ї' }).replaceAll('\n', '\r\n')}`;
 
     await room.world.put(CONTRACTS_PATH_X, theirs);
@@ -364,7 +364,7 @@ describe('S-6: a refusal and the return of the schema do not call the copy off',
 
     await room.save();
     expect(room.status()).toBe('saved');
-    // the window looked at the file with e2 and left it
+    // The window looked at the file with e2 and left it
     expect(room.onContractsPath(from)).toContain(`readBytes ${CONTRACTS_PATH_X}`);
     expect(await room.disk()).toBe(OLD);
     expect(await room.world.get(SCHEMA_X.file)).toBe(sheet);

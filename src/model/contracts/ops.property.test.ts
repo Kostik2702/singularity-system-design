@@ -602,7 +602,7 @@ function applyStep(before: ContractsFile, run: Step['run']): Change {
   return { before, after, patches, inverse };
 }
 
-/** the key of an edge that goes with its last contract comes back at the end, so that case is compared in file order */
+/** The key of an edge that goes with its last contract comes back at the end, so that case is compared in file order */
 function expectUndoExact({ before, after, inverse, patches }: Change) {
   const back = applyPatches(after, inverse);
 
@@ -787,11 +787,11 @@ function expectGroupsSound(graph: SchemaGraph, doc: ContractsFile) {
       for (const member of ms) {
         expect([member.channel, member.name]).toEqual([group.key.channel, group.key.name]);
         expect(hasSameContent(member.raw, ms[0]!.raw)).toBe(true);
-        // equal data without part ids, checked by a comparison that is not the model's
+        // Equal data without part ids, checked by a comparison that is not the model's
         expect(sharedData(member.raw)).toBe(sharedData(ms[0]!.raw));
       }
 
-      // a message without a name is in no group with others
+      // A message without a name is in no group with others
       if (!isNamed(group.key.name)) {
         expect(group.copies).toHaveLength(1);
       }
@@ -890,7 +890,7 @@ describe('the reverse patches of every operation restore the document byte for b
         applied += 1;
       }
 
-      // the control: the generator gives the operation something to do in most documents
+      // The control: the generator gives the operation something to do in most documents
       expect(applied).toBeGreaterThanOrEqual(DOCS * 0.6);
     });
   }
@@ -942,7 +942,7 @@ function expectNamedEdgesCompared(step: Step, doc: ContractsFile, compared: numb
     return;
   }
 
-  // the edges of the group come on top
+  // The edges of the group come on top
   let least = 0;
 
   for (const id of new Set([...step.edgeIds, step.target.edgeId])) {
@@ -1030,7 +1030,7 @@ function expectSoundStep(
   const next = change.after;
 
   expectUndoExact(change);
-  // counted at the call: the step has a target AND the loop of per-contract comparisons made at least one
+  // Counted at the call: the step has a target AND the loop of per-contract comparisons made at least one
   const compared = expectInScope(testCase, change, step);
 
   expectNamedEdgesCompared(step, doc, compared);
@@ -1076,14 +1076,14 @@ describe('a random sequence of operations keeps the data sound', () => {
         expectSoundSequence(seed);
 
       expect(done).toBe(500);
-      // the control: the sequence did meet messages that share a queue
+      // The control: the sequence did meet messages that share a queue
       expect(reachedGroups).toBeGreaterThan(50);
-      // the controls of the scope check and of the rule for a message without a name: both happened
+      // The controls of the scope check and of the rule for a message without a name: both happened
       expect(unnamed).toBeGreaterThan(20);
       expect(groupEdits).toBeGreaterThan(5);
-      // the sequence did meet groups whose copies have other ids of the parts
+      // The sequence did meet groups whose copies have other ids of the parts
       expect(otherIds).toBeGreaterThan(20);
-      // the control of the early return in expectInScope: steps without a target are legal, but the per-contract
+      // The control of the early return in expectInScope: steps without a target are legal, but the per-contract
       // check of the target must have run in a real share of the steps
       expect(
         scopeDeep,

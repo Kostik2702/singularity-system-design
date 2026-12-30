@@ -57,7 +57,7 @@ export async function serializeContractsSliced(
   const { sliceMs = DEFAULT_SLICE_MS, yieldToMain = yieldToEventLoop } = options;
   const edges: unknown = doc.edges;
 
-  // not an object of entries: a damaged file kept as it came (`emitContractsByEdge`), nothing to cut into slices
+  // Not an object of entries: a damaged file kept as it came (`emitContractsByEdge`), nothing to cut into slices
   if (!isKeyedObject(edges)) {
     return serializeContracts(doc);
   }

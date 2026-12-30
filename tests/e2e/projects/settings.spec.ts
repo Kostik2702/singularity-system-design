@@ -130,7 +130,7 @@ test.describe('язык: применяется сразу и сохраняет
       page,
     }) => {
       await gotoProjects(page);
-      // another language first, so that choosing "en" is a change too and not the default
+      // Another language first, so that choosing "en" is a change too and not the default
       const start: Language = language === 'ru' ? 'uk' : 'ru';
 
       await openSettings(page);
@@ -172,7 +172,7 @@ test.describe('язык: применяется сразу и сохраняет
     await expect(page.getByRole('button', { name: TEXT.ru.newDiagram })).toBeVisible();
     await expect(page.getByText(TEXT.ru.diagrams, { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: TEXT.en.back })).toHaveCount(0);
-    // type names of nodes stay English, typed names are untouched
+    // Type names of nodes stay English, typed names are untouched
     await expect(page.getByTestId('palette-item').filter({ hasText: 'Service' })).toHaveCount(1);
     await expect(nodeByName(page, 'Gateway-A')).toHaveCount(1);
     await expect(nodeByName(page, 'Billing-B')).toHaveCount(1);
@@ -187,7 +187,7 @@ test.describe('язык: применяется сразу и сохраняет
     await closeSettings(page);
     await expectProjectsIn(page, 'uk');
     await page.reload();
-    await expectProjectsIn(page, 'uk'); // control: in this context the language really was saved
+    await expectProjectsIn(page, 'uk'); // Control: in this context the language really was saved
 
     const other = await browser.newContext();
 
@@ -214,7 +214,7 @@ test.describe('тема: применяется сразу и сохраняет
       page,
     }) => {
       await gotoProjects(page);
-      // the start is the opposite theme, so that a change is what is checked
+      // The start is the opposite theme, so that a change is what is checked
       const other = theme === 'dark' ? 'light' : 'dark';
 
       await openSettings(page);
@@ -281,7 +281,7 @@ test.describe('тема: применяется сразу и сохраняет
     await expectProjectsIn(page, 'ru');
     await expectTheme(page, 'light');
     await openSettings(page, 'ru');
-    // changing one must not roll back the other
+    // Changing one must not roll back the other
     await chooseTheme(page, 'ru', 'dark');
     await page.reload();
     await expectProjectsIn(page, 'ru');

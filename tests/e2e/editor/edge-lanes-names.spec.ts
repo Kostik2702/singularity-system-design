@@ -111,7 +111,7 @@ async function check(page: Page, tag: string, list: string[]): Promise<void> {
   let smallestGap = -Infinity;
   let heights = '';
 
-  // measuring the heights and re-laying the lanes settle over several frames: wait for the final state
+  // Measuring the heights and re-laying the lanes settle over several frames: wait for the final state
   await expect(async () => {
     const boxes = await labelBoxes(page, list);
 
@@ -228,7 +228,7 @@ test('D1 экспорт SVG и PNG: длинные подписи пары не 
   expect(svg).toHaveLength(1);
   expect(png).toHaveLength(1);
   const text = asText(svg[0]!);
-  // labels in the SVG are divs with transform: matrix(1, 0, 0, 1, x, y) and width and height in the style
+  // Labels in the SVG are divs with transform: matrix(1, 0, 0, 1, x, y) and width and height in the style
   const pattern =
     /<div data-testid="canvas-edge-label" data-edge-id="([^"]+)"[^>]*?style="([^"]*)"/g;
   const inSvg: ScreenRect[] = [];

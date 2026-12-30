@@ -12,7 +12,7 @@ import { isCountedOpen, setState } from '@/features/editor/session/session-conte
 export function removeInTurn(context: SessionContext, id: string): Promise<SchemaOperationResult> {
   const { awaited } = context;
 
-  // the deletion of the open one that waits its turn: the neighbour is on its way already
+  // The deletion of the open one that waits its turn: the neighbour is on its way already
   if (context.operations.isFollowing && context.state.session?.schemaId === id) {
     headFor(context, () => context.state.session?.schemaId !== id);
   }
@@ -42,7 +42,7 @@ async function remove(
     await attempt<SchemaOperationResult>(
       context,
       () => runRemoval(context, id, end),
-      // deleting the open one takes what is in hand with it: the sheet closes at once
+      // Deleting the open one takes what is in hand with it: the sheet closes at once
       { isSchemaKept: !isCountedOpen(context, id) },
     ),
   );
@@ -57,7 +57,7 @@ async function runRemoval(
     return { ok: true };
   }
 
-  // the awaited first schema counts as open here and below
+  // The awaited first schema counts as open here and below
   if (isCountedOpen(context, id)) {
     headFor(context, () => context.state.session?.schemaId !== id);
   }
@@ -74,12 +74,12 @@ async function runRemoval(
   noteDeleted(context, id);
   await bringContracts(context, result);
 
-  // the awaited first schema counts as open: its neighbour takes its place
+  // The awaited first schema counts as open: its neighbour takes its place
   if (!isCountedOpen(context, id)) {
     return tellKept(context, removal);
   }
 
-  // the next schema that is left, else the nearest previous one; a lost one is passed over
+  // The next schema that is left, else the nearest previous one; a lost one is passed over
   const { order, left } = searchNeighbours(context, removal);
   let isOpened = false;
 
@@ -90,7 +90,7 @@ async function runRemoval(
 
     isOpened = await open(context, { id: next, isQuiet: true });
 
-    // any other failure is told, and nothing else is tried
+    // Any other failure is told, and nothing else is tried
     if (isOpened || !context.state.removed.has(next)) {
       break;
     }
@@ -130,7 +130,7 @@ function deleteListed(context: SessionContext, removal: SchemaRemoval) {
 function keptOptions(current: Project, removal: SchemaRemoval): DeleteSchemaOptions {
   const entry = current.manifest.schemas.find((schema) => schema.id === removal.id);
 
-  // the storage refuses a schema that this copy does not list, so there is no file to tell of
+  // The storage refuses a schema that this copy does not list, so there is no file to tell of
   if (entry === undefined) {
     return {};
   }
@@ -145,7 +145,7 @@ function keptOptions(current: Project, removal: SchemaRemoval): DeleteSchemaOpti
 function noteDeleted(context: SessionContext, id: string): void {
   context.awaited.deleted.add(id);
 
-  // the message about a file kept for this one asks to give it back to a schema that is no more
+  // The message about a file kept for this one asks to give it back to a schema that is no more
   if (
     context.state.notice?.kind === NOTICE_KIND.deletedFileKept &&
     context.state.notice.ownerId === id
@@ -153,13 +153,13 @@ function noteDeleted(context: SessionContext, id: string): void {
     setState(context, { notice: null });
   }
 
-  // the reversal of a deleted schema matters to nothing
+  // The reversal of a deleted schema matters to nothing
   if (context.state.session?.schemaId === id) {
     context.reversal.drop();
   }
 }
 
-// told last: the refusal of a neighbour, often the owner itself, must not take its place
+// Told last: the refusal of a neighbour, often the owner itself, must not take its place
 function tellKept(context: SessionContext, { kept }: SchemaRemoval): SchemaOperationResult {
   if (kept !== null) {
     setState(context, { notice: kept });

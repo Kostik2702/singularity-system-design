@@ -205,7 +205,7 @@ describe('S-41: at the place of X lies not all of X', () => {
     expect(more).toEqual([]);
     expect(await world.get(`schemas/${copy}`)).toBe(theirs);
     expect(document.body.textContent).toContain(copy);
-    // the next edit of the contracts
+    // The next edit of the contracts
     await toContracts();
     await ready();
     retitle('дальше');
@@ -219,7 +219,7 @@ describe('S-41: at the place of X lies not all of X', () => {
   it('contracts alone, equal to those of the window: they are not written, no copy', async () => {
     const room = await stand(true);
     const { world, tap, user, taken } = room;
-    // the same value, other bytes: a file written anew would show
+    // The same value, other bytes: a file written anew would show
     const theirs = JSON.stringify(JSON.parse(taken.files[CONTRACTS_PATH_X]!));
 
     expect(theirs).not.toBe(taken.files[CONTRACTS_PATH_X]);
@@ -317,7 +317,7 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
     const theirs = toDiskContent(taken.files[CONTRACTS_PATH_X]!);
 
     expect(theirs).not.toBe(taken.files[CONTRACTS_PATH_X]);
-    // the entry is back without the sheet, beside it lie other contracts
+    // The entry is back without the sheet, beside it lie other contracts
     await world.edit((all) => [...taken.entries, ...all]);
     await world.put(CONTRACTS_PATH_X, theirs);
     const done = moveEntryUnderTheSave(room);
@@ -331,7 +331,7 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
     expect(more).toEqual([]);
     expect(await world.get(`schemas/${copy}`)).toBe(theirs);
     expect(document.body.textContent).toContain(copy);
-    // the next edit of the contracts
+    // The next edit of the contracts
     await toContracts();
     await ready();
     retitle('дальше');
@@ -346,7 +346,7 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
     const room = await stand(true);
     const { world, tap, user, taken } = room;
 
-    // the first press wrote the sheet itself: what it says of the file must not outlive the second one
+    // The first press wrote the sheet itself: what it says of the file must not outlive the second one
     tap.break('writeText', 'project.json');
     await user.click(barButton());
     await is('error');
@@ -354,7 +354,7 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
       JSON.parse(taken.files[SCHEMA_X.file]!),
     );
     expect(await world.has(CONTRACTS_PATH_X)).toBe(false);
-    // another program lays another sheet and other contracts there, without an entry
+    // Another program lays another sheet and other contracts there, without an entry
     const theirs = Object.entries(taken.files).map(
       ([file, content]) => [file, toDiskContent(content)] as const,
     );
@@ -406,7 +406,7 @@ describe('G-54: only a save of X itself keeps its window away', () => {
     expect(await xOfFirstNode(world, SCHEMA_X.file)).toBe(x);
 
     if (next === 'Y') {
-      // the keyboard's way: the button of the mouse stays down
+      // The keyboard's way: the button of the mouse stays down
       fireEvent.click(opener(SCHEMA_Y.name));
       await waitFor(() => expect(active()).toBe(SCHEMA_Y.name));
     }

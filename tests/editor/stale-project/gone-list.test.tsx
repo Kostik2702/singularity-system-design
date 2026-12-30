@@ -134,7 +134,7 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
 
     await take(world, SCHEMA_X, SCHEMA_Y);
     await rename(user, nameZ, 'Новая');
-    // the entry the disk does not have goes last (as before the ticket)
+    // The entry the disk does not have goes last (as before the ticket)
     await waitFor(() => expect(listed()).toEqual(['Новая', nameV, nameX]));
     expect(active()).toBe(nameX);
     await select(user, 'Новая');
@@ -186,7 +186,7 @@ describe.each(['memory', 'disk'] as const)('S-15 everything counts what is seen:
     await user.clear(nameField());
     await user.type(nameField(), nameY);
     expect(document.body.textContent).not.toContain('Схема с таким названием уже есть.');
-    // the control: the warning is there for a name that is in the list
+    // The control: the warning is there for a name that is in the list
     await user.clear(nameField());
     await user.type(nameField(), nameZ);
     expect(document.body.textContent).toContain('Схема с таким названием уже есть.');
@@ -245,7 +245,7 @@ describe('S-16 a schema that is back on the disk is in the list again', () => {
     await waitFor(() => expect(listed()).toEqual(list));
     quiet();
     await select(user, back.name);
-    // what is on the sheet is what was put back, and an edit of it goes to the file it is in now
+    // What is on the sheet is what was put back, and an edit of it goes to the file it is in now
     move();
     await waitFor(async () => expect(await xOfFirstNode(world, back.file)).not.toBe(777));
     expect(Object.fromEntries(await world.places())[SCHEMA_Y.id]).toBe(back.file);
@@ -335,7 +335,7 @@ describe('S-18 a row with an open field or question does not go from under the h
   const inField = () => {
     expect(nameField().value).toBe('Счета');
     expect(document.activeElement).toBe(nameField());
-    // its place: after X, before Z
+    // Its place: after X, before Z
     const list = screen.getByTestId('schema-list');
     const order = [
       ...list.querySelectorAll('[data-testid="schema-item"], [data-testid="schema-name-editor"]'),
@@ -378,7 +378,7 @@ describe('S-18 a row with an open field or question does not go from under the h
 
     expect(dialog.textContent).toContain(`Удалить схему «${nameY}» (2 из 3)?`);
     expect(dialog.contains(document.activeElement)).toBe(true);
-    // the row is under the question: the application behind a modal window is hidden from roles
+    // The row is under the question: the application behind a modal window is hidden from roles
     expect(document.querySelector(`[data-schema-id="${SCHEMA_Y.id}"]`)).not.toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
     await waitFor(() => expect(listed()).toEqual([nameX, nameZ]));
@@ -445,7 +445,7 @@ describe('the question of a deletion moved out of the list looks and works as be
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(listed()).toEqual([nameX, nameY, nameZ]);
     expect(await idsOnDisk(world)).toEqual([SCHEMA_X.id, SCHEMA_Y.id, SCHEMA_Z.id]);
-    // the focus is where the question took it from
+    // The focus is where the question took it from
     const trash = within(item(nameY)).getByRole('button', { name: 'Удалить схему' });
 
     await waitFor(() => expect(document.activeElement).toBe(trash));

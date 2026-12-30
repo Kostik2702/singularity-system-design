@@ -61,7 +61,7 @@ describe('a node becomes a note', () => {
 
     expect(left).toEqual({ edges: ['own'], layout: ['own'], type: 'note' });
 
-    // one command is one history entry: the first undo is the last one
+    // One command is one history entry: the first undo is the last one
     store.getState().undo();
     expect(bytes(store)).toBe(before);
     expect(store.getState().canUndo).toBe(false);
@@ -103,7 +103,7 @@ describe('a node becomes a note', () => {
   });
 
   it('a note turned into another type keeps what it has, and that is its own undo step', () => {
-    // two type changes of one node inside the merge window would be one entry (`mergeKey`)
+    // Two type changes of one node inside the merge window would be one entry (`mergeKey`)
     let time = 1_000_000;
     const store = createEditorStore(schema(), { now: () => time });
 
@@ -136,7 +136,7 @@ describe('an edge to a note', () => {
     }
 
     expect(bytes(store)).toBe(noted);
-    // the only entry is still the type change
+    // The only entry is still the type change
     store.getState().undo();
     expect(store.getState().canUndo).toBe(false);
   });

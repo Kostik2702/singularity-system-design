@@ -20,7 +20,7 @@ import {
 } from './leave-wait';
 
 vi.setConfig({ testTimeout: 30_000 });
-// the code of the contracts is loaded before the clock is faked
+// The code of the contracts is loaded before the clock is faked
 beforeAll(() => import('@/features/editor/screen/session-contracts'));
 
 beforeEach(() => {
@@ -48,9 +48,9 @@ describe('S-1: the way out waits for the read, then goes once and unasked', () =
     await rig.go(way);
     nothingYet(rig, way);
     expect(await rig.schemas()).toEqual(['Alpha', 'Beta', 'Gamma']);
-    await rig.release(held); // the clock stands still
+    await rig.release(held); // The clock stands still
     expect({
-      // the clock stands still
+      // The clock stands still
       pair: await rig.pair(),
       isWayTaken: rig.taken(way),
       questions: rig.questions,
@@ -130,7 +130,7 @@ describe('S-2: autosave off, one question and only after the read', () => {
 });
 
 describe('S-3: a save runs or autosave is switched while the reversal waits', () => {
-  // autosave off; the node is renamed and "Save" pressed, its write is parked; the way out before or after the press
+  // Autosave off; the node is renamed and "Save" pressed, its write is parked; the way out before or after the press
   describe.each(['saved, then the way out', 'the way out, then saved'])('%s', (order) => {
     async function saving() {
       const rig = await stand({ autosave: false });
@@ -232,7 +232,7 @@ describe('S-3: a save runs or autosave is switched while the reversal waits', ()
     const held = await rig.wait();
 
     await rig.go('open Beta');
-    // the palette is shut while the screen is busy; a drag begun before ends in the model
+    // The palette is shut while the screen is busy; a drag begun before ends in the model
     rig.dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 48, y: 96 }] });
     await rig.release(held);
     expect(rig.questions).toEqual([]);
@@ -352,7 +352,7 @@ describe('S-5: a refused reversal keeps the user here with the reason; the next 
     expect(rig.box.commands.isReversePending).toBe(false);
     const reads = rig.reads();
 
-    // in the same call
+    // In the same call
     if (way === 'open Beta') {
       rig.session.select(rig.ids.beta);
     } else if (way === 'create') {
@@ -737,7 +737,7 @@ describe('S-21: the reversed edge has a twin', () => {
     await rig.go(way);
     await rig.release(held);
     expect(rig.taken(way)).toBe(true);
-    expect(rig.notices).toEqual(['duplicateEdgeRetyped']); // it was shown, and it is gone
+    expect(rig.notices).toEqual(['duplicateEdgeRetyped']); // It was shown, and it is gone
     expect(rig.notice()).toBeNull();
     expect((await rig.schemaOnDisk()).edges.map((edge) => edge.from.node)).toEqual(['b', 'b']);
   });
@@ -758,7 +758,7 @@ describe('S-21: the reversed edge has a twin', () => {
     const held = await rig.wait();
 
     await rig.go('open Beta');
-    // from outside: project.json gives Alpha another file, and a broken contracts file lies beside that one
+    // From outside: project.json gives Alpha another file, and a broken contracts file lies beside that one
     const manifest = await rig.doc<{ schemas: { id: string; file: string }[] }>(rig.paths.manifest);
 
     manifest.schemas[0]!.file = 'schemas/moved.json';
@@ -822,7 +822,7 @@ describe('S-29: a delete or a rename while the way out waits is done after it (S
     await rig.go(way);
     const mark = rig.mark();
 
-    // the pencil and the bin: "to the projects" pressed before them is off
+    // The pencil and the bin: "to the projects" pressed before them is off
     somethingBegun();
     const result = renameOrDelete(rig, what);
 
@@ -874,7 +874,7 @@ describe('S-31: the rename failed while the pointer was still down', () => {
 
     await calm();
     expect(rig.notice()?.kind).toBe('rename');
-    expect(result).toBeNull(); // it is held by the pointer
+    expect(result).toBeNull(); // It is held by the pointer
     document.dispatchEvent(new Event('pointerup'));
     rig.session.select(rig.ids.beta);
     await pass(0);

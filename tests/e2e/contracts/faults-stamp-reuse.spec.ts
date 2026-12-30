@@ -14,7 +14,7 @@ import { enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
 
-// every copy, with or without the -N suffix of a clash
+// Every copy, with or without the -N suffix of a clash
 const BACKUP = /\.bak\.json$/;
 const BROKEN = '{"formatVersion": 1, "edges": "oops"}';
 
@@ -79,7 +79,7 @@ test('SSD-597 A: «Start over» fails at the empty C after the copy; the repeat 
   expect((await contractsOnDisk(page, contractsPath, () => true)).edges).toEqual({});
   expect(await backupPaths(page)).toEqual(backups);
   expect(await diskText(page, backups[0]!, (content) => content !== null)).toBe(BROKEN);
-  // the announcement carries no name of the copy; the bar names it
+  // The announcement carries no name of the copy; the bar names it
   await expect(page.getByText('Contracts started over', { exact: true })).toHaveCount(1);
   await expect(
     page.getByText(

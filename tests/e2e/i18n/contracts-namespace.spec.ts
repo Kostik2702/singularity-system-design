@@ -36,7 +36,7 @@ test('список проектов не запрашивает простран
 }) => {
   const urls = await setup(page);
 
-  // control: the same query finds a specimen
+  // Control: the same query finds a specimen
   expect(urls.some((url) => /\/i18n\/locales\/(en|ru|uk)\.json/.test(url))).toBe(true);
   expect(contractsRequests(urls)).toEqual([]);
 });
@@ -85,16 +85,16 @@ test('смена языка без загрузчика пространство
   expect(await bundles(page)).toEqual({ en: null, ru: null, uk: null });
   await change(page, 'uk');
   await page.waitForLoadState('networkidle');
-  expect(contractsRequests(urls)).toEqual([]); // nothing follows the language until the loader is called
+  expect(contractsRequests(urls)).toEqual([]); // Nothing follows the language until the loader is called
   expect(await bundles(page)).toEqual({ en: null, ru: null, uk: null });
 
   await ensure(page);
   expect(contractsRequests(urls).map(pageLanguage).sort()).toEqual(['en', 'uk']);
-  expect(await bundles(page)).toEqual({ en: file('en'), ru: null, uk: file('uk') }); // ru not asked for
+  expect(await bundles(page)).toEqual({ en: file('en'), ru: null, uk: file('uk') }); // `ru` not asked for
 
   await ensure(page);
   await ensure(page);
-  expect(contractsRequests(urls).map(pageLanguage).sort()).toEqual(['en', 'uk']); // repeated calls load nothing again
+  expect(contractsRequests(urls).map(pageLanguage).sort()).toEqual(['en', 'uk']); // Repeated calls load nothing again
 });
 
 test('после загрузки пространство следует за языком: ru подгружается при смене, возврат — без запроса', async ({
@@ -115,6 +115,6 @@ test('после загрузки пространство следует за �
   await change(page, 'en');
   await change(page, 'ru');
   await page.waitForLoadState('networkidle');
-  // back and forth: no further requests
+  // Back and forth: no further requests
   expect(contractsRequests(urls).map(pageLanguage).sort()).toEqual(['en', 'ru', 'uk']);
 });

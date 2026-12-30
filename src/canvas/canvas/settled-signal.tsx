@@ -14,7 +14,7 @@ export function SettledSignal({ isEmpty, onSettled }: SettledSignalProps) {
   const isInitialized = useNodesInitialized();
   const latest = useLatest(onSettled);
   const isSaid = useRef(false);
-  // an empty sheet has no fit to wait for
+  // An empty sheet has no fit to wait for
   const isReady = isEmpty || isInitialized;
 
   useEffect(() => {

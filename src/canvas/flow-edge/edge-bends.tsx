@@ -14,7 +14,7 @@ export function EdgeBends({
 }: EdgeBendsProps) {
   return (
     <>
-      {/* the ghosts first, so that a handle is over a ghost whose area of click it shares */}
+      {/* The ghosts first, so that a handle is over a ghost whose area of click it shares */}
       <WaypointGhosts
         edgeId={edgeId}
         points={points}

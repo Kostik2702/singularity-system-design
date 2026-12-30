@@ -342,7 +342,7 @@ for (const count of [2, 0] as const) {
     await getEntry(page).click();
     await expect(first).toBeFocused();
     await toSheet(page);
-    // the first repeat without a pause: keydown right after keydown
+    // The first repeat without a pause: keydown right after keydown
     await page.keyboard.down('Enter');
     await page.keyboard.down('Enter');
 

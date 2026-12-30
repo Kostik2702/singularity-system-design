@@ -36,7 +36,7 @@ function message(id: string, direction: string, payload: RawRecord[]): RawRecord
   };
 }
 
-/** a publishes, b reads, c publishes; every part id differs per copy; `extra` is added to the part by copy letter. */
+/** A publishes, b reads, c publishes; every part id differs per copy; `extra` is added to the part by copy letter. */
 function three(extra: (path: string) => RawRecord): ContractsFile {
   return {
     version: 1,

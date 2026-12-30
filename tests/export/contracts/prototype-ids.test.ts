@@ -27,7 +27,7 @@ function render(spec: Spec) {
     .filter((queue) => queue.hasNoEntry !== true)
     .map((queue, queueIndex) => {
       const list = queue.contractIds.map((contractId, i) => {
-        const name = `Msg${queueIndex}x${i}`; // no '_' : a heading escapes it
+        const name = `Msg${queueIndex}x${i}`; // No '_' : a heading escapes it
 
         names.push(name);
 
@@ -66,7 +66,7 @@ function expectConsistent(spec: Spec, messages: number) {
   const { names, headings, links } = render(spec);
 
   expect(names).toHaveLength(messages);
-  // every declared message is its own heading, none lost or merged
+  // Every declared message is its own heading, none lost or merged
   expect(headings).toHaveLength(messages);
 
   for (const name of names) {
@@ -74,10 +74,10 @@ function expectConsistent(spec: Spec, messages: number) {
   }
 
   expect(new Set(headings.map((heading) => heading.anchor)).size).toBe(messages);
-  // control: the links exist, so the checks below are not vacuous
+  // Control: the links exist, so the checks below are not vacuous
   expect(links.length).toBeGreaterThanOrEqual(messages);
 
-  // no dangling link; a link leads to the heading of the message it names
+  // No dangling link; a link leads to the heading of the message it names
   for (const link of links) {
     const target = headings.find((heading) => heading.anchor === link.anchor);
 

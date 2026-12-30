@@ -68,7 +68,7 @@ async function createWorld(name = 'Orders'): Promise<World> {
     (listedEntry) => listedEntry.id === created.schema.id,
   )!;
   const schemaFile = entry.file;
-  // the name the contracts file is expected to have, typed from the rule of the format
+  // The name the contracts file is expected to have, typed from the rule of the format
   const contractsFile = `${schemaFile.replace(/\.json$/, '')}.contracts.json`;
 
   return {
@@ -192,7 +192,7 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
         expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(CBYTES);
         expect(await stateOf(world)).toEqual(before);
 
-        // idempotent: a repeated trigger refuses again, still nothing written
+        // Idempotent: a repeated trigger refuses again, still nothing written
         const again = (await run(world)) as { ok: boolean; error?: Record<string, unknown> };
 
         expect(again.ok).toBe(false);
@@ -205,7 +205,8 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
 
   it('NFD spelling of a non-ASCII C path (one file on APFS) / saveContracts base ours', async () => {
     const renamedWorld = await createWorld();
-    // createSchema keeps ASCII only, so the entry gets a non-ASCII (NFC) file by an edit of project.json, then a reopen
+    // `createSchema` keeps ASCII only, so the entry gets a non-ASCII (NFC) file by an edit of `project.json`, then a
+    // reopen
     const manifest = JSON.parse(await fs.readFile(renamedWorld.manifestAbsolutePath, 'utf8'));
     const schemaPathNfc = 'schemas/café.json';
 
@@ -226,7 +227,7 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
     };
     const nfd = world.contractsFile.normalize('NFD');
 
-    expect(nfd).not.toBe(world.contractsFile.normalize('NFC')); // control: the name has a composed letter
+    expect(nfd).not.toBe(world.contractsFile.normalize('NFC')); // Control: the name has a composed letter
     await fs.writeFile(world.contractsAbsolutePath, CBYTES);
     await addOnDisk(world, { id: 'sch_ext', file: nfd });
     world.adapter.writes.length = 0;
@@ -288,7 +289,7 @@ describe('Q1-Q3 the write queue', () => {
     world.adapter.after = async (filePath) => {
       if (!hasFired && path.resolve(filePath) === path.resolve(world.contractsAbsolutePath)) {
         hasFired = true;
-        // the outside writer steps in right after write 1 of C
+        // The outside writer steps in right after write 1 of C
         await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
       }
     };
@@ -299,7 +300,7 @@ describe('Q1-Q3 the write queue', () => {
       { schemaId: world.schemaId, doc: doc1, base: { kind: 'absent' } },
       clockAt(FIRST_DAY),
     );
-    const queuedOurs = writeOurs(world); // queued with the same stale project
+    const queuedOurs = writeOurs(world); // Queued with the same stale project
     const [contractsResult, oursResult] = await Promise.all([queuedContracts, queuedOurs]);
 
     expect(hasFired).toBe(true);
@@ -469,7 +470,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
       aside: null,
     });
     expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(CBYTES);
-    // the edit of the person is there
+    // The edit of the person is there
     expect(await fs.readFile(world.manifestAbsolutePath, 'utf8')).toBe(manifestBefore);
     expect(await listing(world)).toEqual(schemasBefore);
   });

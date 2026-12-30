@@ -18,7 +18,7 @@ export function assertJson(value: unknown, key: string, top: string | null = key
   try {
     const walk: JsonWalk = { open: new Set(), heights: new Map() };
 
-    // a proxy passes the walk and is not copied
+    // A proxy passes the walk and is not copied
     if (jsonHeight(walk, value, place) > 0) {
       structuredClone(value);
     }
@@ -118,7 +118,7 @@ function walkMembers(walk: JsonWalk, value: object, place: JsonPlace): number {
     const member = memberPlace(place, isList ? place.key : name);
     const content = dataOf(value, name, member);
 
-    // left out of an object, as the writing of JSON does; in a list it would become null
+    // Left out of an object, as the writing of JSON does; in a list it would become null
     if (content === undefined && !isList) {
       continue;
     }
@@ -158,7 +158,7 @@ function memberNames(value: object, place: JsonPlace): string[] {
 
   const names = Object.keys(value);
 
-  // a hole or a named property of a list
+  // A hole or a named property of a list
   if (isList && names.length !== value.length) {
     throw notJson(place);
   }
@@ -173,7 +173,7 @@ function memberPlace({ top, depth }: JsonPlace, key: string): JsonPlace {
 function dataOf(holder: object, name: string, place: JsonPlace): unknown {
   const property = Object.getOwnPropertyDescriptor(holder, name);
 
-  // a proxy that lists a key it does not hold: `assertJson` words the throw as data that JSON does
+  // A proxy that lists a key it does not hold: `assertJson` words the throw as data that JSON does
   // not hold
   if (property === undefined) {
     throw new Error(`No own key "${name}"`);

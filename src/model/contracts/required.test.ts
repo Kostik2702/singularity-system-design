@@ -43,7 +43,7 @@ interface UnknownObject {
   shape: Record<string, zod.ZodMiniType>;
 }
 
-// the mini schemas have no `isOptional` method
+// The mini schemas have no `isOptional` method
 function isOptional(schema: zod.ZodMiniType): boolean {
   return schema.safeParse(undefined).success;
 }
@@ -150,7 +150,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
 
           expect(isRequiredKey(form, path, key), where).toBe(isExpected);
 
-          // required: a text when the type takes '' (the empty value), otherwise something that cannot be cleared
+          // Required: a text when the type takes '' (the empty value), otherwise something that cannot be cleared
           const requirement = () => {
             if (!isExpected) {
               return null;
@@ -167,7 +167,7 @@ describe('the required keys equal the Zod schemas of the forms', () => {
         }
       }
 
-      // controls: the walk found parts, and found required keys to agree about
+      // Controls: the walk found parts, and found required keys to agree about
       expect(objects.length).toBeGreaterThan(1);
       expect(required).toBeGreaterThan(0);
     },
@@ -437,7 +437,7 @@ describe('an accepted clearing keeps the contract readable, for every key of eve
           }),
         );
 
-      // refused exactly when the key is required and its Zod type takes no empty text
+      // Refused exactly when the key is required and its Zod type takes no empty text
       if (!isOptional(schema) && !schema.safeParse('').success) {
         expectRefused(call, where);
         expect(JSON.stringify(doc), where).toBe(before);

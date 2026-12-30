@@ -37,7 +37,7 @@ function noYield() {
 }
 
 describe('encodeTextSliced: the bytes', () => {
-  // a piece of 2 characters and everything cut at once: every boundary of a short text is tried
+  // A piece of 2 characters and everything cut at once: every boundary of a short text is tried
   const cut = { chunkChars: 2, slicedAboveChars: 0, yieldToMain: noYield };
 
   it.each([
@@ -86,7 +86,7 @@ describe('encodeTextSliced: the bytes', () => {
       clock += 100;
 
       return clock;
-    }); // every check finds the slice over
+    }); // Every check finds the slice over
 
     try {
       const options = { chunkChars: 4, slicedAboveChars: 20, yieldToMain, sliceMs: 8 };
@@ -138,7 +138,7 @@ describe('encodeTextSliced: giving the main thread back', () => {
   });
 
   it('a long text gives it back, and not after every piece', async () => {
-    // a call of the clock is 1 ms; a piece has 2 calls (the check) apart: a slice of 8 ms is about 4 pieces
+    // A call of the clock is 1 ms; a piece has 2 calls (the check) apart: a slice of 8 ms is about 4 pieces
     steppedClock(1);
     const yieldToMain = vi.fn(noYield);
     const text = 'a'.repeat(400);
@@ -164,7 +164,7 @@ describe('encodeTextSliced: giving the main thread back', () => {
   });
 
   it('the time between two returns of the thread is a slice and a piece, not the text', async () => {
-    // fake time: every call of the clock is 1 ms, so the check is the same on any machine and under any load
+    // Fake time: every call of the clock is 1 ms, so the check is the same on any machine and under any load
     const now = steppedClock(1);
     const sliceMs = 8;
     const text = 'a'.repeat(1000) + 'я'.repeat(1000) + '€'.repeat(1000);

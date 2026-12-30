@@ -96,7 +96,7 @@ describe('NFR-23 on PERF500', () => {
   it('NFR-23 PERF500: no entry and no export: moves, delete + undo of edges with contracts, saves, switches — 0 calls on *.contracts.json', async () => {
     const world = await perf500World();
 
-    // precondition: the open sheet is PERF500 with its index (700 edges × 5)
+    // Precondition: the open sheet is PERF500 with its index (700 edges × 5)
     expect(store(world).schema.edges).toHaveLength(700);
     expect(indexSum(world)).toBe(3500);
     move(world, 7);
@@ -120,7 +120,7 @@ describe('NFR-23 on PERF500', () => {
 
     expect(schemaWrites.length).toBeGreaterThanOrEqual(3);
     expect(contractsCalls(world)).toEqual([]);
-    // control: the same filter on the same log sees the C file once the user enters
+    // Control: the same filter on the same log sees the C file once the user enters
     await world.open().contracts.enter();
     expect(world.calls('readText', (path) => path === world.contractsPath)).toHaveLength(1);
     expect(contractsCalls(world).length).toBeGreaterThan(0);
@@ -134,7 +134,7 @@ describe('NFR-23 on PERF500', () => {
 
     expect(phase.kind).toBe('ready');
 
-    // precondition: the whole C of PERF500 is loaded (700 edges, 3500 contracts), the index still sums to 3500
+    // Precondition: the whole C of PERF500 is loaded (700 edges, 3500 contracts), the index still sums to 3500
     if (phase.kind !== 'ready') {
       throw new Error('not ready');
     }
@@ -149,7 +149,7 @@ describe('NFR-23 on PERF500', () => {
     expect(world.calls('writeText', (path) => path === world.schemaPath)).toHaveLength(1);
     expect(world.calls('writeText', isContractsPath)).toHaveLength(before);
     expect(before).toBe(0);
-    // control: a contracts edit on the same sheet is one write of C, seen by the same filter
+    // Control: a contracts edit on the same sheet is one write of C, seen by the same filter
     store(world).dispatch({
       type: 'setContractValue',
       edgeId: 'e_000',

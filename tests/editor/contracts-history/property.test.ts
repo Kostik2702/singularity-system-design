@@ -261,7 +261,7 @@ function record(run: Run, step: { after: Parts; key: string | null }, parts: Par
   learn(run);
 }
 
-// undo/redo in the model replay snapshots of the parts the entry touches (the index of the schema
+// Undo/redo in the model replay snapshots of the parts the entry touches (the index of the schema
 // is outside the comparison: reconciliation moves it outside the history)
 function walk(run: Run, entry: ModelEntry, side: 'before' | 'after') {
   if (touches(entry, 'schema')) {
@@ -445,7 +445,7 @@ function undoOp(run: Run) {
   if (entry) {
     if (touches(entry, 'contracts')) {
       run.stats.undoneContracts += 1;
-      // an undoable contract step implies a held document
+      // An undoable contract step implies a held document
       expect(run.phase, run.trace.join(' ')).toBe('ready');
     }
 
@@ -648,7 +648,7 @@ function expectSameAsModel(run: Run, where: string) {
   ]);
 }
 
-// the end of a sequence: undo to the bottom never throws and every part comes back
+// The end of a sequence: undo to the bottom never throws and every part comes back
 function expectUnwound(run: Run) {
   while (run.store.getState().canUndo) {
     const entry = run.undoStack.pop()!;
@@ -701,7 +701,7 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
       }
     }
 
-    // control: the population exercised the risks
+    // Control: the population exercised the risks
     expect(stats.releaseFalse).toBeGreaterThan(50);
     expect(stats.release - stats.releaseFalse).toBeGreaterThan(50);
     expect(stats.undoneContracts).toBeGreaterThan(100);

@@ -177,7 +177,7 @@ function skipScalar(scan: JsonScan): void {
   }
 }
 
-// one stack frame per level of nesting: how deep a broken file still gets its line number depends on it
+// One stack frame per level of nesting: how deep a broken file still gets its line number depends on it
 function skipValue(scan: JsonScan): void {
   skipBlanks(scan);
   const close = CLOSER_BY_OPENER.get(scan.text[scan.at] ?? '');

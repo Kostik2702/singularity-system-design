@@ -30,7 +30,7 @@ export function useWindowAndQuestion({ model, lacksContracts }: SavedApartWindow
 
   const schemas = model.project.manifest.schemas;
 
-  // deleted or lost again while the window or its question was up: the text is not true any more
+  // Deleted or lost again while the window or its question was up: the text is not true any more
   if (shown !== null && !model.returned.includes(shown.id)) {
     setShown(null);
   }

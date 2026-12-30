@@ -70,7 +70,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  // the permissions may still be off if the test failed before the repair
+  // The permissions may still be off if the test failed before the repair
   await fs.chmod(manifest, 0o755).catch(() => undefined);
   await backend.cleanup();
 });
@@ -157,7 +157,7 @@ const BREAKAGES: { name: string; reason: Reason; apply: () => Promise<void> }[] 
     reason: 'io',
     apply: async () => {
       await fs.chmod(manifest, 0o000);
-      // control: under root the permissions do not apply, and the case would check nothing
+      // Control: under root the permissions do not apply, and the case would check nothing
       await expect(fs.readFile(manifest)).rejects.toMatchObject({ code: 'EACCES' });
     },
   },
@@ -242,14 +242,14 @@ describe.each(BREAKAGES)('renameSchema, project.json is $name', ({ reason, apply
 
     await parked.reached;
     await apply();
-    storage.failOn('writeBytes', { match: fileA }); // the rollback writes bytes, not text
+    storage.failOn('writeBytes', { match: fileA }); // The rollback writes bytes, not text
     parked.release();
 
     await expect(renaming).resolves.toEqual({
       ok: false,
       error: { code: 'manifest_unreadable', reason, path: manifest },
     });
-    // the rollback really was tried, and the file stayed a whole document
+    // The rollback really was tried, and the file stayed a whole document
     expect(mutations().map((call) => call.path)).toEqual([fileA, fileA]);
     expect(await nameInFile(fileA)).toBe('Renamed');
 

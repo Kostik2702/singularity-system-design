@@ -178,7 +178,7 @@ async function press(user: TestUser, id: (typeof IDS)[number], way: string) {
   }
 }
 
-// control: while there is a step, the same press makes it, and the focus stays
+// Control: while there is a step, the same press makes it, and the focus stays
 async function expectEachWayMakesStep(user: TestUser, id: (typeof IDS)[number]) {
   for (const way of WAYS) {
     const before = state().schema;
@@ -249,7 +249,7 @@ describe('S-2: a press without a step does nothing', () => {
         expect(document.activeElement).toBe(button(id));
       }
 
-      // the autosave that a wrong "unsaved" would start had its time
+      // The autosave that a wrong "unsaved" would start had its time
       await act(() => new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 300)));
       observer.disconnect();
       expect(writes()).toBe(before.writes);
@@ -345,7 +345,7 @@ function topBarProps(reasons: Reasons, { onStep, onOther }: Presses): TopBarProp
 }
 
 describe('S-5: the reasons to be off do not cancel each other', () => {
-  // step, waits, hint -> aria-disabled, aria-description, steps made by a click
+  // Step, waits, hint -> aria-disabled, aria-description, steps made by a click
   const ROWS = [
     { hasStep: true, isWaiting: false, hasHint: false, aria: null, said: null, made: 1 },
     { hasStep: false, isWaiting: false, hasHint: false, aria: 'true', said: null, made: 0 },
@@ -377,7 +377,7 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
           element.getAttribute('aria-label'),
           element.getAttribute('aria-keyshortcuts'),
         ]).toEqual(NAMES[id]);
-        // each way of pressing on its own
+        // Each way of pressing on its own
         const user = userEvent.setup();
 
         await user.click(element);
@@ -388,7 +388,7 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
         await user.keyboard(' ');
         expect(onStep).toHaveBeenCalledTimes(made * 3);
         expect(onOther).not.toHaveBeenCalled();
-        // the reason of one button is not said by the other
+        // The reason of one button is not said by the other
         expect(button(other(id)).getAttribute('aria-description')).toBeNull();
       });
     }
@@ -442,7 +442,7 @@ describe('S-7: a neighbour action brings the person back to the same button', ()
     const done = guard.onCloseRequest(event);
     const dialog = await screen.findByTestId('close-guard-dialog');
 
-    // control: the question took the focus, so it has something to give back
+    // Control: the question took the focus, so it has something to give back
     await waitFor(() => expect(document.activeElement).not.toBe(screen.getByTestId('btn-undo')));
     await user.click(screen.getByTestId('close-guard-cancel'));
     await done;

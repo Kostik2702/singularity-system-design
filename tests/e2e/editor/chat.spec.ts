@@ -52,7 +52,7 @@ const CHAT_EDGES: {
     toSide: 'right',
     type: 'generic',
   },
-  // client to chat service: from the top point to the top one, under the gateway
+  // Client to chat service: from the top point to the top one, under the gateway
   { from: 'Web Client', fromSide: 'top', to: 'Chat Service', toSide: 'top', type: 'websocket' },
 ];
 
@@ -77,7 +77,7 @@ async function buildChat(page: Page): Promise<void> {
     await expect(edges(page), `связь ${chatEdge.from} -> ${chatEdge.to}`).toHaveCount(before + 1);
   }
 
-  // the app gives every new link a default type, and the reference chat needs its own types
+  // The app gives every new link a default type, and the reference chat needs its own types
   for (const chatEdge of CHAT_EDGES) {
     await selectEdgeVia(page, nodeByName(page, chatEdge.from), chatEdge.to);
     await setType(page, EDGE_LABEL[chatEdge.type]);
@@ -102,7 +102,7 @@ test.describe('Редактор: сценарий «чат»', () => {
 
     expect(types.sort()).toEqual([...NODE_TYPES].sort());
 
-    // control: the type name from the registry is on screen
+    // Control: the type name from the registry is on screen
     for (const nodeType of NODE_TYPES) {
       await expect(
         page.locator(`[data-testid=palette-item][data-node-type=${nodeType}]`),
@@ -142,7 +142,7 @@ test.describe('Редактор: сценарий «чат»', () => {
   test('E2, E3, П1: у собранного «чата» концы связей, счётчики и штамп верны', async ({ page }) => {
     await buildChat(page);
 
-    // every node lists as many link rows in the properties panel as it has links in the reference
+    // Every node lists as many link rows in the properties panel as it has links in the reference
     for (const chatNode of CHAT_NODES) {
       const expected = CHAT_EDGES.filter(
         (chatEdge) => chatEdge.from === chatNode.name || chatEdge.to === chatNode.name,
@@ -158,7 +158,7 @@ test.describe('Редактор: сценарий «чат»', () => {
         const row = byTestId(page, 'inspector-edge-row').filter({ hasText: other });
 
         await expect(row, `${chatNode.name} <-> ${other}`).toHaveCount(1);
-        // the start of a link sees it as outgoing and the end as incoming; a two-way link reads so from both sides
+        // The start of a link sees it as outgoing and the end as incoming; a two-way link reads so from both sides
         const direction = await row.getAttribute('data-direction');
         const isOutgoing = edge.from === chatNode.name;
 

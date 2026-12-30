@@ -382,7 +382,7 @@ for (const language of LANGUAGES) {
 
     await create(page, 'Billing');
     expect(await fileOf(page, 'Billing')).toBe('schemas/billing-2.json');
-    // the sheet of the new schema gets an edge past the application: its contracts view is what is asked about
+    // The sheet of the new schema gets an edge past the application: its contracts view is what is asked about
     await leave(page);
     const made = at('billing-2.json');
     const { id } = JSON.parse((await files(page))[made]!) as { id: string };
@@ -399,7 +399,7 @@ for (const language of LANGUAGES) {
       .first()
       .click();
 
-    // its own contracts go with it, the others stay
+    // Its own contracts go with it, the others stay
     await putOnDisk(page, at('billing-2.contracts.json'), contracts(id));
     await drop(page, language, 'Billing');
     await expect

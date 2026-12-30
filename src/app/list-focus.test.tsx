@@ -23,7 +23,7 @@ it('focuses the first row once "Settings", opened with the focus nowhere, is clo
   render(<App platform={async () => platform} />);
   // A click that gives the button no focus, as in WebKit.
   fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
-  // the clear layer that stands there while the code of the window comes is a dialog too
+  // The clear layer that stands there while the code of the window comes is a dialog too
   const dialog = await screen.findByRole('dialog', { name: 'Settings' });
 
   held.release();

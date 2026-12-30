@@ -324,7 +324,7 @@ for (const language of LANGUAGES) {
         await expect(byTestId(page, 'export-result')).toHaveCount(0);
         expect(await files(page)).toEqual(before);
         expect(await exported(page)).toEqual([]);
-        // control: the same query finds the files of an export that went through
+        // Control: the same query finds the files of an export that went through
         await edit(page, PATH, pay());
         await byTestId(page, 'export-run').click();
         await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
@@ -346,7 +346,7 @@ for (const language of LANGUAGES) {
     test(`S-5 ${language}: слова названы по одному, после последней замены схема открыта`, async ({
       page,
     }) => {
-      // each step is the file after one more replacement; the last has none left
+      // Each step is the file after one more replacement; the last has none left
       const steps: [Section, string][] = [
         ['nodes', 'prototype'],
         ['nodes', PROTO],
@@ -477,7 +477,7 @@ test.describe('прежние тексты', () => {
       const row = byTestId(page, 'project-row').filter({ hasText: 'Shop' });
 
       await expect(row).toHaveCount(1);
-      // broken after the list was read: the project itself meets it
+      // Broken after the list was read: the project itself meets it
       await edit(page, MANIFEST, body);
       await row.click();
       await expect(alertOf(page)).toHaveText([damaged(MANIFEST)]);

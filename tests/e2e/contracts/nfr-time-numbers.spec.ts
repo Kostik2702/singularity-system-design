@@ -99,7 +99,7 @@ for (const { kind, name, chars, reads } of CASES) {
 
     const first = await series();
 
-    // preconditions: both were read, the first is as big as the scenario says, the second is twice that
+    // Preconditions: both were read, the first is as big as the scenario says, the second is twice that
     expect(first.ok).toBe(true);
     expect(first.sizes[0]).toBeGreaterThan(chars);
     expect(first.sizes[1]! / first.sizes[0]!).toBeCloseTo(2, 1);

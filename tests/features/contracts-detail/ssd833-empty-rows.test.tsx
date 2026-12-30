@@ -69,7 +69,7 @@ function keyOf(form: Form) {
   return form === 'grpc' ? 'status' : 'code';
 }
 
-/** the file requires a gRPC status, so an unset one is an empty string */
+/** The file requires a gRPC status, so an unset one is an empty string */
 function codeField(form: Form, code?: string) {
   if (code !== undefined) {
     return { [keyOf(form)]: code };
@@ -240,7 +240,7 @@ describe('SSD-833 S-4: ответ с одной заполненной част�
     const { detail } = await openDetail(contract);
     const part = sectionOf(detail, 'responses')!;
 
-    expect([...part.children]).toHaveLength(2); // the heading and one card
+    expect([...part.children]).toHaveLength(2); // The heading and one card
     expect(part.textContent).toContain(inDetail);
     const text = spec(contract);
 
@@ -305,7 +305,7 @@ function tableCells(table: string) {
     .map((line) => line.split('|').map((cell) => cell.trim()));
 }
 
-/** the order of calls defines the cases, so changing it changes what is tested */
+/** The order of calls defines the cases, so changing it changes what is tested */
 function diceOf(seed: number) {
   const next = seededRandom(seed);
   const pick = <Item,>(list: readonly Item[]): Item => list[Math.floor(next() * list.length)]!;
@@ -356,7 +356,7 @@ function isFilledHttpRow(row: RawRecord): boolean {
 }
 
 function expectedRows(form: ResponseForm, rows: RawRecord[]) {
-  // the test works out the expectation itself: which rows are filled and in what order they stand
+  // The test works out the expectation itself: which rows are filled and in what order they stand
   const cellOf = (value: unknown) => (isBlank(value) ? '' : (value as string));
   let expected: { ok: unknown[]; errors: unknown[] };
   let filled: RawRecord[];
@@ -541,7 +541,7 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
       }
     }
 
-    // control: the sample holds the cases it was made for
+    // Control: the sample holds the cases it was made for
     for (const kind of ['some', 'all', 'none'] as const) {
       expect(totals[kind], kind).toBeGreaterThan(20);
     }

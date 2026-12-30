@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// a loadContracts that throws (a rejected write the read waited for): the phase must not stay in loading
+// A loadContracts that throws (a rejected write the read waited for): the phase must not stay in loading
 vi.mock('@/storage/projects', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/storage/projects')>();
   let hasThrown = false;

@@ -21,7 +21,7 @@ const tooMany = [{ messageId: 'tooMany', data: { count: 11, max: 10 } }];
 ruleTester.run('max-test-lines', rules['max-test-lines'] as Rule.RuleModule, {
   valid: [
     testOf(statements(40)),
-    // blank lines and comments are no code
+    // Blank lines and comments are no code
     testOf(`${statements(20)}\n\n  // act\n${statements(20)}`),
     `describe('a', () => {\n${statements(41)}\n});`,
     `test.describe('a', () => {\n${statements(41)}\n});`,

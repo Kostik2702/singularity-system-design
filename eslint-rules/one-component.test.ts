@@ -14,7 +14,7 @@ ruleTester.run('one-component', rule as Rule.RuleModule, {
     'const Context = createContext(null);\nexport function Provider() {}',
     'export function Row() {}\nclass SaveError extends Error {}',
     'export function Row() { function Cell() {} return null; }',
-    // a wrapped component of the same file is that component
+    // A wrapped component of the same file is that component
     'function Row() {}\nexport const Table = memo(Row);',
     'export function Row() {}\nconst Sizes = Object.freeze({ small: 1 });',
   ],

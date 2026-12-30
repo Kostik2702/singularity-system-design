@@ -67,10 +67,10 @@ export const BAD_APP_ONLY = [
   'duplicate-node-id.schema.json',
   'duplicate-schema-id.project.json',
   'node-edge-id-collision.schema.json',
-  // the key __proto__ is refused at any level; JSON Schema cannot forbid a key name
+  // The key __proto__ is refused at any level; JSON Schema cannot forbid a key name
   'reserved-key-proto.project.json',
   'reserved-key-proto.schema.json',
-  // reserved ids are ordinary strings for JSON Schema
+  // Reserved ids are ordinary strings for JSON Schema
   'reserved-id-constructor.schema.json',
   'reserved-id-prototype.schema.json',
 ] as const;

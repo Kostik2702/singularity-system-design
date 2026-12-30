@@ -93,7 +93,7 @@ for (const kind of ['memory', 'disk'] as const) {
         ),
       );
 
-      // openProject keeps this file as the contracts of a live schema; deleteSchema must not be less careful
+      // `openProject` keeps this file as the contracts of a live schema; `deleteSchema` must not be less careful
       expect((await listNames(world)).includes('foo.contracts.json')).toBe(true);
       expect(
         unwrap(await loadContracts({ adapter: world.adapter, project: after }, liveId)).kind,

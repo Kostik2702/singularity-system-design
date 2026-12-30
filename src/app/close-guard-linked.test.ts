@@ -125,7 +125,7 @@ describe('close guard with half of a linked step on disk', () => {
     work.save.mockImplementation(async () => {});
     release();
     await nextTask();
-    // the write did not clear the work: asked again, still with the flag
+    // The write did not clear the work: asked again, still with the flag
     expect(guard.getState()).toMatchObject({ open: true, isBusy: false, hasHalfSavedLink: true });
     guard.answer('discard');
     await nextTask();

@@ -49,7 +49,7 @@ describe('S-12: loaded contracts, no edit: «Сохранить схему» wri
     const { returned, removed } = stage.session.getSnapshot();
 
     expect([returned, [...removed]]).toEqual([[], []]);
-    // the next loss, with an edit, is told
+    // The next loss, with an edit, is told
     await out(stage.world);
     stage.move(77);
     await stage.save();
@@ -91,7 +91,7 @@ describe('G-44: `onlyGone`', () => {
 
     expect((await stage.run()).ok).toBe(true);
     expect(await stage.world.snap()).toEqual(stage.before);
-    // the control: without the option the same call writes
+    // The control: without the option the same call writes
     const otherStage = await call((world) => world.put(SCHEMA_X.file, theirs), {
       isOnlyGone: false,
     });

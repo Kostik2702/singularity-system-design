@@ -22,7 +22,7 @@ import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { NodeFsAdapter } from './node-fs-adapter';
 import { CLOCK_1, CLOCK_2, createDiskBackend, json, type Backend } from './support';
 
-// the fake fs plugin puts the Tauri commands on `window`, which the node environment lacks
+// The fake fs plugin puts the Tauri commands on `window`, which the node environment lacks
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
 
@@ -36,7 +36,7 @@ vi.mock(
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
-/** not UTF-8: a lone 0xFF and the start of a two-byte character with no continuation */
+/** Not UTF-8: a lone 0xFF and the start of a two-byte character with no continuation */
 const BROKEN = Buffer.from([0xff, 0xc3, 0x28]);
 const LABEL = 'Сервис';
 
@@ -142,7 +142,7 @@ describe('renameSchema on a real disk', () => {
       refusal: 'the system refuses the write (a read-only project folder)',
       run: async () => {
         await fs.chmod(project.dir, 0o555);
-        // control: under root the permissions do not apply, and the case would check nothing
+        // Control: under root the permissions do not apply, and the case would check nothing
         await expect(fs.writeFile(path.join(project.dir, 'probe'), '')).rejects.toMatchObject({
           code: 'EACCES',
         });
@@ -177,7 +177,7 @@ describe('renameSchema on a real disk', () => {
 
       expect(result).toEqual({ ok: false, error: error() });
       expect([...(await fs.readFile(file))]).toEqual([...original]);
-      // the file really was replaced and put back; it was read before the write and again before the rollback
+      // The file really was replaced and put back; it was read before the write and again before the rollback
       expect(writesOn(file)).toHaveLength(2);
       expect(readsOn(file)).toHaveLength(2);
       expect(await fs.readdir(path.dirname(file))).toEqual(['alpha.json']);
@@ -210,7 +210,7 @@ describe('renameSchema on a real disk', () => {
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
       await fs.readFile(file),
     );
-    // the broken bytes of the label are read as U+FFFD, one for 0xFF and one for 0xC3; 0x28 is a bracket
+    // The broken bytes of the label are read as U+FFFD, one for 0xFF and one for 0xC3; 0x28 is a bracket
     const label = original.includes(Buffer.concat([Buffer.from('Сер'), BROKEN]))
       ? 'Сер\uFFFD\uFFFD(вис'
       : LABEL;
@@ -374,7 +374,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
   });
 
   describe('a schema file long enough to be encoded in slices', () => {
-    // surrogate pairs and two-byte characters, so that a slice border falls inside a character too
+    // Surrogate pairs and two-byte characters, so that a slice border falls inside a character too
     const label = 'я😀'.repeat(Math.ceil(SLICED_ABOVE_CHARS / 3) + 1000);
     let original: Buffer;
 
@@ -403,7 +403,7 @@ describe.each(STANDS)('renameSchema on the $name adapter', ({ name: adapterName,
     it('two renames at once, the first is rolled back: the second starts from the old bytes and wins', async () => {
       storage.failOn('writeText', { match: manifest });
       let restored: Promise<boolean> | undefined;
-      // the third read of the file starts the second rename: the rollback of the first one is over by then
+      // The third read of the file starts the second rename: the rollback of the first one is over by then
       let reads = 0;
       const onThirdRead = (at: string) => {
         if (at === file && ++reads === 3) {

@@ -194,7 +194,7 @@ test.describe('S-3: удержание на том же элементе пре�
     await expect(nodes(page)).toHaveCount(3);
     await visibleUndoButton(page).focus();
     await press(page, 'Enter', 2);
-    await expect(nodes(page)).toHaveCount(1); // step by step: the press and one repeat make two steps
+    await expect(nodes(page)).toHaveCount(1); // Step by step: the press and one repeat make two steps
     await press(page, 'Enter', 6);
     await page.keyboard.up('Enter');
     await expect(nodes(page)).toHaveCount(0);
@@ -278,10 +278,10 @@ test.describe('S-6: экран сменился под зажатым Enter', ()
   test('«К проектам»: открыт список проектов, проект не открыт', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await byTestId(page, 'btn-back').focus();
-    // for 400 ms after a screen change the button ignores the key that opened the screen
+    // For 400 ms after a screen change the button ignores the key that opened the screen
     await page.evaluate(() => new Promise((done) => setTimeout(done, 450)));
     await page.keyboard.down('Enter');
-    // focus lands on the project row by itself: the repeats go to it
+    // Focus lands on the project row by itself: the repeats go to it
     await expect(byTestId(page, 'project-row')).toBeFocused();
     await press(page, 'Enter', 5);
     await page.keyboard.up('Enter');

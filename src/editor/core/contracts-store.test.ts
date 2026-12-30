@@ -858,7 +858,7 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
       false,
     ]);
     expect(after.undoScope).toBe(state.undoScope);
-    // the steps still walk: both undos reach the first state and the index stays reconciled
+    // The steps still walk: both undos reach the first state and the index stays reconciled
     store.getState().undo();
     store.getState().undo();
     store.getState().undo();
@@ -962,7 +962,7 @@ describe('releaseContracts (criterion 7)', () => {
 
     expect(store.getState().releaseContracts()).toBe(false);
     expect(store.getState().contracts).toBe(held);
-    // once it is written the document may go
+    // Once it is written the document may go
     store.getState().markSaved('contracts');
     expect(store.getState().releaseContracts()).toBe(true);
   });
@@ -1120,7 +1120,7 @@ describe('the index after an undo or a redo while the document is held (С-18)',
     expect([after.canUndo, after.canRedo]).toEqual([false, true]);
     expect([after.hasUnsavedSchema, after.hasUnsavedContracts]).toEqual([true, false]);
     expect(after.redoScope).toEqual({ kind: 'schema' });
-    // the redo takes the edge away again, and a second undo brings it back right as before
+    // The redo takes the edge away again, and a second undo brings it back right as before
     store.getState().redo();
     expect(countOf(store, 'web')).toBeUndefined();
     expect(store.getState().schema.edges.some((edge) => edge.id === 'web')).toBe(false);
@@ -1176,7 +1176,7 @@ describe('a step of the contracts that cannot be applied is not skipped silently
       const { store } = readyStore();
 
       run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));
-      // the invariant "a step of the contracts holds the document" is broken from outside
+      // The invariant "a step of the contracts holds the document" is broken from outside
       store.setState({ contracts: { kind: phase } });
       expect(() => store.getState().undo()).toThrow(`the contracts are ${phase}`);
     }
@@ -1236,7 +1236,7 @@ describe('the store is what persistence reads (7.6)', () => {
 
 describe('the reversal of an edge needs the chunk of the contracts too (NFR-07)', () => {
   it('without the registered body the step is refused as unavailable, with nothing applied; after the registration it runs', async () => {
-    // a fresh module graph starts as the first load of the app does: no contract operations registered
+    // A fresh module graph starts as the first load of the app does: no contract operations registered
     vi.resetModules();
     const support = await import('./test-support');
     const { store } = support.readyStore();

@@ -141,7 +141,7 @@ test.describe('Экспорт: Markdown', () => {
     expect(asText(markdownFile[0]!)).toBe(fixture('chat.expected.md.txt'));
   });
 
-  // after success there is an icon, "Done" is the main button, "Export" is secondary and the path is shown once
+  // After success there is an icon, "Done" is the main button, "Export" is secondary and the path is shown once
   test('X19: после экспорта Markdown успех выделен, «Готово» основная, папка в результате один раз', async ({
     page,
   }) => {
@@ -151,7 +151,7 @@ test.describe('Экспорт: Markdown', () => {
     const folder = (await byTestId(page, 'export-folder').textContent())!.trim();
     const accent = await colourOf(page, '--color-accent');
 
-    // before the run "Export" is the main button and "Cancel" has no accent fill
+    // Before the run "Export" is the main button and "Cancel" has no accent fill
     await expectAccent(page, { main: 'export-run', other: 'export-cancel', accent });
 
     await byTestId(page, 'export-scope').getByText('Текущая схема', { exact: true }).click();
@@ -205,12 +205,12 @@ test.describe('Экспорт: SVG', () => {
     expect(stamp).toContain('Chat App');
     expect(stamp).toContain('Обзор системы');
 
-    // every word of the sheet title block (project, schema, sheet number, date) is in the picture title block too
+    // Every word of the sheet title block (project, schema, sheet number, date) is in the picture title block too
     for (const token of live.split(' ').filter(Boolean)) {
       expect(stamp, `слово штампа «${token}»`).toContain(token);
     }
 
-    // negative control: the picture has no node names of another schema
+    // Negative control: the picture has no node names of another schema
     for (const other of ADMIN_NAMES) {
       expect(xml.text).not.toContain(other);
     }
@@ -300,7 +300,7 @@ test.describe('Экспорт: PNG', () => {
   test('X11–X12: с узлами «чернил» в PNG больше, чем у пустой схемы', async ({ page }) => {
     const { chat } = await chatPictures(page);
 
-    // sensitivity control: an empty schema is a PNG too, but has clearly less ink
+    // Sensitivity control: an empty schema is a PNG too, but has clearly less ink
     await byTestId(page, 'schema-item').filter({ hasText: 'Пустая' }).click();
     await expect(byTestId(page, 'title-block')).toContainText('Пустая');
     await runExport(page, 'Текущая схема', 'png');

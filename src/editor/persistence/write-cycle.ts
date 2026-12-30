@@ -14,7 +14,7 @@ export function startCycle(
   afterWrite: (ok: boolean) => void,
   options?: WriteStartOptions,
 ): void {
-  // an earlier refusal of the sheet counts only if it is still unsaved as the cycle begins
+  // An earlier refusal of the sheet counts only if it is still unsaved as the cycle begins
   if (!isSchemaUnsaved(context)) {
     context.sheetFailure = null;
   }
@@ -30,7 +30,7 @@ export function startCycle(
   context.inFlight = runCycle(context, cycle);
 }
 
-// not `async`: the promise of the chosen run is `inFlight` itself, with no turn of the queue added
+// Not `async`: the promise of the chosen run is `inFlight` itself, with no turn of the queue added
 function runCycle(context: WriterContext, cycle: WriteCycle): Promise<boolean> {
   if (cycle.isContractsOnly) {
     return runContractsAlone(context, cycle);
@@ -44,7 +44,7 @@ function runCycle(context: WriterContext, cycle: WriteCycle): Promise<boolean> {
 }
 
 async function runContractsAlone(context: WriterContext, cycle: WriteCycle): Promise<boolean> {
-  // after `inFlight` is set: the mark changes the store, and that must read as a write under way
+  // After `inFlight` is set: the mark changes the store, and that must read as a write under way
   await null;
   markContractsUnsaved(context, context.store.getState().linkedMark?.());
   recordFailure(context, cycle, await writeContracts(context));
@@ -52,17 +52,17 @@ async function runContractsAlone(context: WriterContext, cycle: WriteCycle): Pro
   return finishCycle(context, cycle);
 }
 
-// a linked step (a reversal) changed both parts: the schema goes only after the contracts of it are
+// A linked step (a reversal) changed both parts: the schema goes only after the contracts of it are
 // on disk
 async function runLinked(context: WriterContext, cycle: WriteCycle): Promise<boolean> {
   await tryContracts(context, cycle);
 
-  // a contracts edit during the write leaves the disk stale: the next cycle writes the contracts
+  // A contracts edit during the write leaves the disk stale: the next cycle writes the contracts
   // again, then the schema
   if (canSchemaFollow(context, cycle)) {
     const isSchemaWritten = await trySchema(context, cycle);
 
-    // the record came back with it: the contracts go beside it once more
+    // The record came back with it: the contracts go beside it once more
     if (isSchemaWritten && hasUnsavedBroughtContracts(context)) {
       await tryContracts(context, cycle);
     }
@@ -78,13 +78,13 @@ async function runUnlinked(context: WriterContext, cycle: WriteCycle): Promise<b
     await trySchema(context, cycle);
   }
 
-  // decided after the schema write: contracts edited during it go in the same cycle, unless a
+  // Decided after the schema write: contracts edited during it go in the same cycle, unless a
   // linked step appeared meanwhile: the next cycle writes the contracts first
   if (canContractsFollow(context, cycle)) {
     await tryContracts(context, cycle);
   }
 
-  // the contracts were written beside a schema that has no record: it goes in this cycle
+  // The contracts were written beside a schema that has no record: it goes in this cycle
   if (isSchemaOwed(context, cycle)) {
     const isSchemaWritten = await trySchema(context, cycle);
 
@@ -125,7 +125,7 @@ async function trySchema(
 async function tryContracts(context: WriterContext, cycle: WriteCycle): Promise<void> {
   const failure = await writeContracts(context);
 
-  // the refusal of the pass is not an error of the cycle: what follows it answers
+  // The refusal of the pass is not an error of the cycle: what follows it answers
   if (!shouldRunAnotherPass(context, cycle, failure)) {
     recordFailure(context, cycle, failure);
 
@@ -143,12 +143,12 @@ function finishCycle(context: WriterContext, cycle: WriteCycle): boolean {
   context.inFlight = null;
   const ok = cycle.failures.length === 0;
 
-  // that save is over, also when no write of the contracts ran (they are not loaded)
+  // That save is over, also when no write of the contracts ran (they are not loaded)
   if (ok && !isAnyUnsaved(context)) {
     context.demanded = null;
   }
 
-  // the contracts alone say nothing of a refused sheet: its reason stays while it is unsaved
+  // The contracts alone say nothing of a refused sheet: its reason stays while it is unsaved
   if (ok && !shouldKeepSheetError(context, cycle)) {
     context.lastError = null;
     context.sheetFailure = null;

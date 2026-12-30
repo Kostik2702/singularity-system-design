@@ -41,7 +41,7 @@ function graphOf(nodes: unknown[], edges: unknown[]) {
   return { nodes, edges } as unknown as SchemaGraph;
 }
 
-/** the canonical file text: edges by id in code-unit order, other keys keep their order */
+/** The canonical file text: edges by id in code-unit order, other keys keep their order */
 function canon(doc: ContractsFile): string {
   const parts: string[] = [];
 
@@ -77,7 +77,7 @@ function run(op: ContractsOperation, { doc, graph }: Stored, args: unknown) {
   const undone = applyPatches(next, inverse);
 
   expect(canon(undone)).toBe(canon(doc));
-  // undo must give back the bytes of the serializer of the product as well
+  // Undo must give back the bytes of the serializer of the product as well
   expect(serializeContracts(undone)).toBe(serializeContracts(doc));
   expect(undone).toEqual(doc);
   const redone = applyPatches(doc, patches);
@@ -187,7 +187,7 @@ describe('A contractEntry (FR-03, FR-04, FR-75, FR-76)', () => {
 
     expect(selection(['e1', 'e2'])).toEqual(want);
     expect(selection(['e2', 'e1'])).toEqual(want);
-    // both toward the queue / both away
+    // Both toward the queue / both away
     expect(selection(['e3', 'e1'])).toEqual({
       kind: 'chain',
       selection: { kind: 'chain', queueId: 'q', edges: ['e1', 'e3'] },
@@ -310,7 +310,7 @@ function outcomeThrough(queueId: string, first: Edge, second: Edge): string {
   return isLoop(first) || isLoop(second) ? 'selfLoop' : 'chain';
 }
 
-// the refusals are tried in the order of the requirement text, selfLoop last
+// The refusals are tried in the order of the requirement text, selfLoop last
 function docOrder(first: Edge, second: Edge): string {
   if (first.type !== 'async' || second.type !== 'async') {
     return 'notAsync';
@@ -730,7 +730,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
       { edgeId: 'e3', contractId: 'm3' },
     );
 
-    expect(kept.next).toBe(doc); // no write at all
+    expect(kept.next).toBe(doc); // No write at all
     rejects(
       joinQueueMessage,
       { doc, graph: queueGraph, args: { edgeId: 'e3', contractId: 'nope' } },
@@ -752,7 +752,7 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
     );
     const part = byId(result.next, 'e4', 'n1');
 
-    expect(part['direction']).toBe('backward'); // e4: bill -> Q; reading = away from queue = backward
+    expect(part['direction']).toBe('backward'); // `e4`: `bill` -> `Q`; reading = away from queue = `backward`
     expect(part['responsibility']).toBeUndefined();
     expect(part['payload']).toEqual(shared.payload);
     expect(part['x-unknown']).toEqual(shared['x-unknown']);
@@ -1408,7 +1408,7 @@ interface Step {
 type Group = ReturnType<typeof queueMessages>[number];
 type Result = ReturnType<typeof run>;
 
-const NAMES = ['Evt', 'Evt', 'Заказ', '𝒜x', 'Evt2', '', '  ']; // blank names too
+const NAMES = ['Evt', 'Evt', 'Заказ', '𝒜x', 'Evt2', '', '  ']; // Blank names too
 const CHANNELS = ['c', 'c', 'ch.ü'];
 const TEXTS = ['', 'a', '  sp  \n', 'Ω', undefined];
 const DIRECTIONS = ['forward', 'backward'];
@@ -1714,7 +1714,7 @@ function expectOtherContractsKept(
   }
 }
 
-// patches only inside the step's scope; nothing outside the target and its group moves
+// Patches only inside the step's scope; nothing outside the target and its group moves
 interface Played {
   step: Step;
   result: Result;
@@ -1769,7 +1769,7 @@ function messageCount(doc: ContractsFile, queue: string): number {
   ).length;
 }
 
-// every copy in exactly one group; copies equal outside QUEUE_OWN_KEYS
+// Every copy in exactly one group; copies equal outside QUEUE_OWN_KEYS
 function expectGroups(next: ContractsFile, stats: Stats): void {
   for (const queue of QUEUES) {
     const groups = queueMessages(payGraph, next, queue);
@@ -1802,7 +1802,7 @@ function isOwnKeyEdit({ kind, args }: Step): boolean {
   return kind === 'set' && ['direction', 'responsibility'].includes(String(part));
 }
 
-// clearing the name of a group writes '' to every copy, and they fall apart into singles
+// Clearing the name of a group writes '' to every copy, and they fall apart into singles
 function expectFallenApart(next: ContractsFile, before: Group): void {
   const all = QUEUES.flatMap((queue) => queueMessages(payGraph, next, queue));
 
@@ -1823,7 +1823,7 @@ function expectStillTogether(next: ContractsFile, before: Group, target: Target)
   }
 }
 
-// a shared edit never splits the group the copy was in
+// A shared edit never splits the group the copy was in
 function expectNoSplit(world: World, { step, result, before }: Played): void {
   const { next } = result;
 
@@ -1840,7 +1840,7 @@ function expectNoSplit(world: World, { step, result, before }: Played): void {
   }
 }
 
-// index equals the document after the step, by full sync and by the scope of the patches
+// Index equals the document after the step, by full sync and by the scope of the patches
 function expectIndexInSync(schema: SchemaFile, result: Result): SchemaFile {
   const touched = result.patches
     .concat(result.inverse)
@@ -1876,7 +1876,7 @@ function applyStep(world: World, { op, args }: Step): Result | null {
 
 function playStep(world: World): void {
   const step = nextStep(world);
-  // taken before the step, for the no-split check of shared edits
+  // Taken before the step, for the no-split check of shared edits
   const before = groupHolding(world.doc, step.target);
   const result = applyStep(world, step);
 
@@ -1895,7 +1895,7 @@ function playStep(world: World): void {
   world.doc = result.next;
 }
 
-// the last test adds up what the seeds did, so the order inside this block is fixed
+// The last test adds up what the seeds did, so the order inside this block is fixed
 describe(
   'H properties on random sequences (own generator), CT-T2 criterion 5',
   { shuffle: false },

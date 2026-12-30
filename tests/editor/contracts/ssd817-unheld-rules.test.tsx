@@ -210,7 +210,7 @@ describe('FR-41: a block without fields is not shown in read mode', () => {
   });
 });
 
-/** jsdom computes no font: monospace shows only as the `font-mono` utility on the element or above */
+/** `jsdom` computes no font: monospace shows only as the `font-mono` utility on the element or above */
 function isMonospace(element: Element): boolean {
   return element.closest('.font-mono') !== null;
 }

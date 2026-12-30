@@ -166,7 +166,7 @@ export interface WriteCycle {
   afterWrite: (ok: boolean) => void;
   isContractsOnly: boolean | undefined;
   failures: Error[];
-  // the schema was written (or tried) in this cycle; its refusal was that of a schema that is gone
+  // The schema was written (or tried) in this cycle; its refusal was that of a schema that is gone
   hasTriedSchema: boolean;
   isSchemaGone: boolean;
 }

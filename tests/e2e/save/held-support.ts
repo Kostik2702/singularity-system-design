@@ -436,7 +436,7 @@ export async function settled(page: Page, list: string[]): Promise<void> {
   await expect.poll(() => onDisk(page), { timeout: 15_000 }).toEqual(list);
   await expect(page.locator('main [inert]')).toHaveCount(0);
 
-  // ticks of the application after the last write
+  // Ticks of the application after the last write
   await page.evaluate(async () => {
     for (let i = 0; i < 6; i += 1) {
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));

@@ -34,7 +34,7 @@ export function useExportWish(session: Session | null, model: EditorSession) {
     onExportOpen(false);
   }
 
-  // from the press, the loading of the window and its failure included
+  // From the press, the loading of the window and its failure included
   useEffect(() => (isExportOpen ? holdOpen?.() : undefined), [isExportOpen, holdOpen]);
 
   return { isExportOpen, onExportOpen };

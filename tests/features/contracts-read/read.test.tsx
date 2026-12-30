@@ -111,7 +111,7 @@ function panelOf(heading: HTMLElement): HTMLElement {
   return element!;
 }
 
-/** a row also holds its action buttons, so the target is the one real button marked with `data-row-key` */
+/** A row also holds its action buttons, so the target is the one real button marked with `data-row-key` */
 function rowTarget(row: HTMLElement): HTMLElement {
   const targets = row.querySelectorAll<HTMLElement>('[data-row-key]');
 
@@ -244,7 +244,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
       expect(text.includes(UNCHANGED)).toBe(code !== 'newer_version');
       expect(buttonNames(panel).sort()).toEqual([...testCase.buttons].sort());
       expect(screen.queryByRole('alert')).toBeNull();
-      // the case names start with their row in the requirements table of notices
+      // The case names start with their row in the requirements table of notices
       expect(testCase.row).toMatch(/^С-\d\d$/);
     },
   );
@@ -327,7 +327,7 @@ describe('loading (ux.md §2.5): placeholder only after 150 ms, aria-busy, then 
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     mountSession(world);
-    // the screen draws after its namespace promise; one microtask round, no timer
+    // The screen draws after its namespace promise; one microtask round, no timer
     await act(async () => {});
     let entering!: Promise<void>;
 
@@ -464,7 +464,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     });
 
     expect(row).toBeTruthy();
-    // control: the same query with another status finds nothing
+    // Control: the same query with another status finds nothing
     expect(
       screen.queryByRole('button', {
         name: /^Выдача токена, POST \/oauth\/token, 200, 400, 401, ответы 201/,
@@ -487,7 +487,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     await screen.findByRole('button', {
       name: /^Выдача токена, POST \/oauth\/token, 200, 201, 202, 203, 204, 205, \+2, ответы 200, 201, 202, 203, 204, 205, ошибки 400, 401$/,
     });
-    // control: without «+2» (the old shape) the same query finds nothing
+    // Control: without «+2» (the old shape) the same query finds nothing
     expect(
       screen.queryByRole('button', {
         name: /^Выдача токена, POST \/oauth\/token, 200, 201, 202, 203, 204, 205, ответы/,

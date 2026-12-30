@@ -68,7 +68,7 @@ describe('S-7: the text is the same byte for byte', () => {
   });
 });
 
-// the expressions of 42eb96c
+// The expressions of 42eb96c
 const SPECIAL = /[\\`*_[\]<|]/g;
 
 function oldFlat(text: string) {

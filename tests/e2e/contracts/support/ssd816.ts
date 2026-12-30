@@ -74,7 +74,7 @@ export function descriptionAt(page: Page, i: number, block = 'body'): Locator {
 
 export interface Fit {
   height: number;
-  /** a second, independent measure: a field of the same width with no height of its own */
+  /** A second, independent measure: a field of the same width with no height of its own */
   need: number;
   hiddenY: number;
   hiddenX: number;
@@ -109,7 +109,7 @@ export function fitOf(field: Locator): Promise<Fit> {
   });
 }
 
-/** no hidden text, no spare room, no resize handle and no inner scroll */
+/** No hidden text, no spare room, no resize handle and no inner scroll */
 export async function expectFits(field: Locator, what: string): Promise<Fit> {
   const fit = await fitOf(field);
 
@@ -122,7 +122,7 @@ export async function expectFits(field: Locator, what: string): Promise<Fit> {
   return fit;
 }
 
-/** the page and everything that scrolls sideways inside the contracts view */
+/** The page and everything that scrolls sideways inside the contracts view */
 export function sideways(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];

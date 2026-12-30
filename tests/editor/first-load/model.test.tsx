@@ -56,7 +56,7 @@ const met = {
 const rare = { clickedADeleted: 0, deletedUnderTheQuestionBehind: 0 };
 
 beforeAll(async () => {
-  // the lazy parts are loaded beforehand, so a run takes the same course every time
+  // The lazy parts are loaded beforehand, so a run takes the same course every time
   await import('@/features/editor/screen/session-contracts');
   await import('@/storage/projects/contracts');
 });
@@ -265,7 +265,7 @@ function park(model: Model, what: string) {
 }
 
 function keepRead(model: Model, what: string) {
-  // the first read of X is always kept: where it ends is what the runs vary
+  // The first read of X is always kept: where it ends is what the runs vary
   if (what.endsWith('/x.json') && model.xRead.left > 0) {
     model.xRead.left -= 1;
 
@@ -321,13 +321,13 @@ function checkLoadNotice(model: Model, state: Snapshot, before: Snapshot) {
   }
 
   if (!state.isBusy) {
-    // only the first read reports without an action of the user
+    // Only the first read reports without an action of the user
     check(model, state.session === null, 'the failed read of X is told over an open schema');
     check(model, before.notice === null, 'the failed read of X took away the notice of an action');
     check(model, model.xRead.isFailed, 'a failure is told although X was read');
   }
 
-  // no name of a schema in these runs is an id: an id here is a schema no longer in the list
+  // No name of a schema in these runs is an id: an id here is a schema no longer in the list
   check(model, !model.known.has(notice.name), 'a deleted schema is reported as failed to open');
 }
 
@@ -411,7 +411,7 @@ function handleSnapshot(model: Model) {
   model.previous = state;
   check(model, before.isLoading || !state.isLoading, 'the wait came back');
 
-  // the question about the open schema stays in front of the user, the click goes
+  // The question about the open schema stays in front of the user, the click goes
   if (state.leaveQuestion !== null) {
     model.waiting = null;
   }
@@ -452,7 +452,7 @@ function handleClickTurn(model: Model, isDone: boolean) {
     return;
   }
 
-  // gone by the time its turn comes: passed over, the open schema stays
+  // Gone by the time its turn comes: passed over, the open schema stays
   if (model.removed.has(id)) {
     rare.clickedADeleted += 1;
 
@@ -503,7 +503,7 @@ function takeItsTurn(model: Model, what: string, done: Promise<SchemaOperationRe
 
 function handleDeleted(model: Model, id: string, result: SchemaOperationResult) {
   model.deletions.set(id, model.deletions.get(id)! - 1);
-  // a second yes about a schema that is deleted already is passed over
+  // A second yes about a schema that is deleted already is passed over
   check(
     model,
     result.ok || !model.removed.has(id),
@@ -550,7 +550,7 @@ function removeSchema(model: Model, id: string) {
     noteQueuedDeletion(model, id, done);
   }
 
-  // two deletions of one schema may wait: the refusal of the first leaves the second asked for
+  // Two deletions of one schema may wait: the refusal of the first leaves the second asked for
   model.deletions.set(id, (model.deletions.get(id) ?? 0) + 1);
   void done.then((result) => handleDeleted(model, id, result));
 }
@@ -621,7 +621,7 @@ function answerTheQuestion(model: Model) {
 
   if (answer === 'discard') {
     met.discarded += 1;
-    // when the way out does not happen after all, the schema stays open and must still show its edits
+    // When the way out does not happen after all, the schema stays open and must still show its edits
     model.discarded.add(now(model).session!);
   }
 
@@ -647,7 +647,7 @@ function chooseSchema(model: Model) {
     model.waiting = id;
   }
 
-  // a row pressed while the way out still writes keeps the user in the project
+  // A row pressed while the way out still writes keeps the user in the project
   if (now(model).isBusy && now(model).leaveQuestion === null && !model.removed.has(id)) {
     if (model.isLeaving) {
       met.wayOutCalledOff += 1;
@@ -665,7 +665,7 @@ function createOne(model: Model) {
 
   beginAsking(model);
 
-  // the end of the last confirmed one may be told a few turns after the queue is free again
+  // The end of the last confirmed one may be told a few turns after the queue is free again
   if (!now(model).isBusy && now(model).leaveQuestion === null) {
     model.asked.isCreated = true;
   }
@@ -682,7 +682,7 @@ function renameOne(model: Model) {
     return;
   }
 
-  // the press on another place takes the focus from the name field and begins the write in the same task
+  // The press on another place takes the focus from the name field and begins the write in the same task
   if (!model.isPressed && model.random() < 0.5) {
     pointer('pointerdown');
     model.isPressed = true;
@@ -716,7 +716,7 @@ function removeOne(model: Model) {
 
 function editOne(model: Model) {
   const { session: current, isBusy, leaveQuestion } = now(model);
-  // the sheet is inert while an operation runs or a question is open
+  // The sheet is inert while an operation runs or a question is open
   const isSheetInert = isBusy || leaveQuestion !== null;
 
   if (current === null || isSheetInert || model.leftCount > 0) {
@@ -922,7 +922,7 @@ function expectAllEnded(model: Model) {
 }
 
 function expectDeletedGone(model: Model) {
-  // a deletion that was carried out stays carried out
+  // A deletion that was carried out stays carried out
   const listedDeleted = now(model).project.manifest.schemas.filter((listedEntry) =>
     model.removed.has(listedEntry.id),
   );
@@ -1001,7 +1001,7 @@ async function run(seed: number): Promise<void> {
     endFirstRead(model, step >= xEndsAt);
     await takeAction(model);
 
-    // now and then nothing has a chance to run between two actions
+    // Now and then nothing has a chance to run between two actions
     if (model.random() < 0.7) {
       await calm(1 + pick(model, 5));
     }
@@ -1009,7 +1009,7 @@ async function run(seed: number): Promise<void> {
     releaseSome(model);
   }
 
-  // at once: a turn later the last release would still meet the refusals
+  // At once: a turn later the last release would still meet the refusals
   model.isChaos = false;
   await settle(model);
   expectAllEnded(model);
@@ -1024,13 +1024,13 @@ it(`${RUNS} random runs`, async () => {
     await run(seed);
   }
 
-  // the runs met what they are for, many times each
+  // The runs met what they are for, many times each
   for (const [what, times] of Object.entries(met)) {
     expect(times, `${what}: ${JSON.stringify(met)}`).toBeGreaterThan(RUNS / 100);
   }
 }, 240_000);
 
-// two runs outside the set above, where a rule is met that its seeds hardly ever meet
+// Two runs outside the set above, where a rule is met that its seeds hardly ever meet
 for (const { seed, what } of [
   { seed: 501_244, what: 'clickedADeleted' },
   { seed: 900_943, what: 'deletedUnderTheQuestionBehind' },

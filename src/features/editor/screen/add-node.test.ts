@@ -56,7 +56,7 @@ describe('addNodeCommand', () => {
   const center = { x: 500, y: 500 };
 
   it('centres an ordinary node by its height 64, named by its type', () => {
-    // x: 500 - 92 = 408 = 34 * 12; y: 500 - 32 = 468 = 39 * 12
+    // `x`: 500 - 92 = 408 = 34 * 12; `y`: 500 - 32 = 468 = 39 * 12
     const args = addedAt(addNodeCommand(emptySchema(), { center, typeKey: 'service' }));
 
     expect(args).toMatchObject({ type: 'service', name: 'Service', position: { x: 408, y: 468 } });
@@ -64,7 +64,7 @@ describe('addNodeCommand', () => {
   });
 
   it('centres a note by its height 88', () => {
-    // x: 408; y: 500 - 44 = 456 = 38 * 12
+    // `x`: 408; `y`: 500 - 44 = 456 = 38 * 12
     expect(addedAt(addNodeCommand(emptySchema(), { center, typeKey: 'note' })).position).toEqual({
       x: 408,
       y: 456,
@@ -72,7 +72,7 @@ describe('addNodeCommand', () => {
   });
 
   it('moves diagonally by two grid steps off a node it would cover, until it covers none', () => {
-    // the node is 64 high: the first shift of 24 that clears it in y is 3 steps (72)
+    // The node is 64 high: the first shift of 24 that clears it in y is 3 steps (72)
     const schema = emptySchema({ n1: { x: 408, y: 456 } });
 
     expect(addedAt(addNodeCommand(schema, { center, typeKey: 'note' })).position).toEqual({
@@ -124,7 +124,7 @@ describe('addNodeCommand', () => {
     const cornerAt = vi.fn(() => ({ x: 60, y: 24 }));
     const args = addedAt(addNodeCommand(schema, { center, typeKey: 'service' }, { cornerAt }));
 
-    // one step of 24 towards the origin, past the only node: never on its very corner
+    // One step of 24 towards the origin, past the only node: never on its very corner
     expect(args.position).toEqual({ x: 36, y: 0 });
   });
 
@@ -165,7 +165,7 @@ describe('addNodeCommand', () => {
   });
 
   describe('with the visible part of the sheet: rows from left to right', () => {
-    // the sheet is the window less the top bar (48) and the palette and inspector (520); the stamp
+    // The sheet is the window less the top bar (48) and the palette and inspector (520); the stamp
     // lies in its bottom right corner
     const windows = [
       { name: '1440x900', width: 1440, height: 900 },
@@ -261,7 +261,7 @@ describe('addNodeCommand', () => {
 
         expect(rowBreak).toBeGreaterThan(1);
 
-        // within a row x grows; the new row is lower and starts left of where the old one ended
+        // Within a row x grows; the new row is lower and starts left of where the old one ended
         for (let i = 1; i < rowBreak; i++) {
           expect(at(i).x).toBeGreaterThan(at(i - 1).x);
         }
@@ -428,7 +428,7 @@ describe('sixty Enter in a row at the limit of the sheet, with the stamp', () =>
 
 describe('a click on the palette', () => {
   it('measures the page once for the node it adds, and not before', () => {
-    // the place at the centre of a view with no size is taken: the search asks about many places
+    // The place at the centre of a view with no size is taken: the search asks about many places
     const store = createEditorStore(emptySchema({ n1: { x: -96, y: -36 } }));
     const session = { store, persistence: { save: vi.fn() } } as unknown as Session;
     const cornerAt = vi.fn(() => ({ x: -96, y: -36 }));

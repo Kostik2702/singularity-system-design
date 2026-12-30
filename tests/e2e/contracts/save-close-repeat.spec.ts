@@ -84,7 +84,7 @@ test('T568-R1 beforeunload event: first leave cancelled (stay), save, type again
     await saveAndWait(page, 'OrderZedQ');
     await page.keyboard.type('W');
     await expect(page.getByLabel('Message name')).toHaveValue('OrderZedQW');
-    // control: the same probe on a clean page with no draft says false (the oracle can say "no")
+    // Control: the same probe on a clean page with no draft says false (the oracle can say "no")
     expect(await fireLeave(page)).toBe(true);
     await saveAndWait(page, 'OrderZedQW');
     expect(await fireLeave(page)).toBe(false);

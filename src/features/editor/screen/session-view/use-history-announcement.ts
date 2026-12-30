@@ -18,12 +18,12 @@ const ANNOUNCEMENT_KEYS = {
 export function useHistoryAnnouncement({ store, commands, t }: HistoryAnnouncementInput) {
   const [announcement, setAnnouncement] = useState<Pick<Announcement, 'id' | 'text'> | null>(null);
 
-  // the schema view undoes any step; one that changed contracts says so
+  // The schema view undoes any step; one that changed contracts says so
   const stepWithMessage = (step: HistoryStep) => {
     const state = store.getState();
     const scope = step === HISTORY_STEP.undo ? state.undoScope : state.redoScope;
 
-    // no step (the sheet is being switched, a reversal waits for the contracts): nothing to
+    // No step (the sheet is being switched, a reversal waits for the contracts): nothing to
     // announce
     if (!commands[step]()) {
       return;
@@ -33,7 +33,7 @@ export function useHistoryAnnouncement({ store, commands, t }: HistoryAnnounceme
       return;
     }
 
-    // after the step: a reversal reads as the edge now is, "back to A → B" after an undo, "now B →
+    // After the step: a reversal reads as the edge now is, "back to A → B" after an undo, "now B →
     // A" after a redo
     const label = edgesLabel(store.getState().schema, scope.edges);
     const key = ANNOUNCEMENT_KEYS[scope.kind][step];

@@ -73,7 +73,7 @@ test('W1: S-13, пока уход ждёт, лист не меняется ни 
   await drag(page, order(page));
   await expectState(page, 'saving');
   await expectSheetStill(page, box);
-  // the write was still going while the sheet was checked
+  // The write was still going while the sheet was checked
   await expectState(page, 'saving');
 
   await expect(projectRow(page)).toHaveCount(1, SAVING);

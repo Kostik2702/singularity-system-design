@@ -53,7 +53,7 @@ async function start(page: Page) {
     };
   });
 
-  // installed second, so a refused write still tells which map holds the files
+  // Installed second, so a refused write still tells which map holds the files
   await catchStorageMaps(page);
   const { contractsPath } = await openWorld(page, {
     ...QUEUE_WORLD,
@@ -119,11 +119,11 @@ async function editContract(page: Page): Promise<void> {
   await expectState(page, 'dirty');
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
-  // while the views change both are on the page, each with its own status line
+  // While the views change both are on the page, each with its own status line
   await expect(byTestId(page, 'save-status')).toHaveCount(1);
 }
 
-/** an edit of the sheet alone */
+/** An edit of the sheet alone */
 async function nudge(page: Page): Promise<void> {
   await byTestId(page, 'canvas-node').filter({ hasText: 'Inventory' }).click();
   await page.keyboard.press('ArrowRight');
@@ -176,7 +176,7 @@ test('S-4: отказали обе записи - о схеме; правку л
   await nudge(page);
   await refuseAll(page, paths.schemaPath, paths.contractsPath);
   await saveButton(page).click();
-  // the path of the very file the bar speaks of
+  // The path of the very file the bar speaks of
   await barIs(page, OF_SCHEMA, paths.schemaPath);
   await pressUndo(page);
   await barIs(page, OF_SCHEMA, paths.schemaPath);

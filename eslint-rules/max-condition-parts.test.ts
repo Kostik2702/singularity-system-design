@@ -24,7 +24,7 @@ ruleTester.run('max-condition-parts', rule as Rule.RuleModule, {
     // `??` picks a value: it joins no parts
     'const x = a ?? b ?? c ?? d;',
     'const x = a && b && (c ?? d);',
-    // two expressions of three parts each, not one of six
+    // Two expressions of three parts each, not one of six
     'if (a && b && f(c && d && e)) {}',
     'const x = a && b && (c ? d && e && f : g);',
     'const x = (a && b && c) ?? (d && e && f);',
@@ -38,7 +38,7 @@ ruleTester.run('max-condition-parts', rule as Rule.RuleModule, {
     { code: 'if (!!(a && b) && (c && d && e)) {}', errors: [tooMany(5)] },
     { code: 'if (a && b && ((c || d) as boolean)) {}', errors: [tooMany(4)] },
     { code: 'if (a && b && (c || d)!) {}', errors: [tooMany(4)] },
-    // inside `??` the expression is still counted on its own
+    // Inside `??` the expression is still counted on its own
     { code: 'const x = (a && b && c && d) ?? e;', errors: [tooMany(4)] },
     { code: 'if (a && f(b || c || d || e)) {}', errors: [tooMany(4)] },
   ],

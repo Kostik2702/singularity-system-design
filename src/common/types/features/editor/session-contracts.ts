@@ -10,7 +10,7 @@ import type { ProjectWriteQueue } from './project-write-queue';
 
 /** Read only when asked for. */
 export interface SessionContracts {
-  /** unloaded | blocked → loading → ready | blocked. While loading it is the same load. */
+  /** `unloaded` | `blocked` → `loading` → `ready` | `blocked`. While loading it is the same load. */
   enter(): Promise<void>;
   /**
    * Cancels a load, or releases a ready document once no write of it is pending.

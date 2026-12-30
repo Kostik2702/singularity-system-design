@@ -44,13 +44,13 @@ async function editBig(page: Page): Promise<void> {
   await expect(byTestId(page, 'contract-detail')).toBeVisible();
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(editor(page)).toBeVisible();
-  // control that this is the big contract
+  // Control that this is the big contract
   expect(
     await editor(page).getByRole('textbox', { name: 'Field', exact: true }).count(),
   ).toBeGreaterThanOrEqual(50);
 }
 
-/** label for the test title, where the field is, and the limit of the median busy time of a press (ms) */
+/** Label for the test title, where the field is, and the limit of the median busy time of a press (ms) */
 const FIELDS: [string, (page: Page) => Locator, number][] = [
   [
     'описание',
@@ -62,7 +62,7 @@ const FIELDS: [string, (page: Page) => Locator, number][] = [
     (page) => editor(page).getByRole('textbox', { name: 'Field', exact: true }).first(),
     LIMIT.medianField,
   ],
-  // a cell of the same table as the field name, so the same limit
+  // A cell of the same table as the field name, so the same limit
   [
     'описание поля в блоке из 50 полей',
     (page) =>
@@ -73,7 +73,7 @@ const FIELDS: [string, (page: Page) => Locator, number][] = [
   ],
 ];
 
-/** busy time is TaskDuration from the press to two frames */
+/** Busy time is TaskDuration from the press to two frames */
 async function typing(
   page: Page,
   field: Locator,
@@ -103,7 +103,7 @@ async function typing(
 
   const longs = await stopLongTasks(page, 'keep');
 
-  // control that typing was what got measured
+  // Control that typing was what got measured
   expect((await field.inputValue()).length).toBe(before.length + PRESSES);
   await saved(page);
 
@@ -111,7 +111,7 @@ async function typing(
 }
 
 test.beforeEach(async ({ page }) => {
-  // an absolute limit holds only on the production build
+  // An absolute limit holds only on the production build
   test.skip(
     test.info().project.name !== 'nfr-prod',
     'абсолютный порог — только на production-сборке: npx playwright test -c playwright.nfr-prod.config.ts',
@@ -225,11 +225,11 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
   const bounds = (await list.boundingBox())!;
 
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  const steps = 60; // two frames a step: about 2 s at 60 frames a second
+  const steps = 60; // Two frames a step: about 2 s at 60 frames a second
   const delta = Math.ceil(max / steps) + 20;
   const pass = (sign: 1 | -1) => scroll(page, { steps, delta: sign * delta });
 
-  // warm-up: down and back up
+  // Warm-up: down and back up
   await pass(1);
   await pass(-1);
   await expect.poll(top).toBe(0);

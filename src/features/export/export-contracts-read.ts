@@ -57,7 +57,7 @@ export async function readContractsOf(
     };
   }
 
-  // absent, or the file of a deleted schema: no contracts, unless the schema says there should be some
+  // Absent, or the file of a deleted schema: no contracts, unless the schema says there should be some
   const hasPromisedContracts = schema.edges.some((edge) => contractCount(edge) > 0);
 
   return hasPromisedContracts
@@ -84,7 +84,7 @@ export async function contractsOrFail(
   try {
     result = await read();
   } catch (cause) {
-    // a chunk of the storage that does not come is an error of the read, like any other
+    // A chunk of the storage that does not come is an error of the read, like any other
     const path = storage.join(project.dir, contractsFileOf(entry.file));
 
     await contractsNamespaceOrFail(path);
@@ -99,7 +99,7 @@ export async function contractsOrFail(
     return result.value;
   }
 
-  // the dialog words a failed read in the `contracts` namespace, which the export no longer loads up front
+  // The dialog words a failed read in the `contracts` namespace, which the export no longer loads up front
   await contractsNamespaceOrFail(result.error.path);
 
   throw new ExportError(EXPORT_STAGE.read, result.error.path, {

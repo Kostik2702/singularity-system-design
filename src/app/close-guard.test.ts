@@ -123,7 +123,7 @@ describe('close guard: window close requests', () => {
     });
 
     await nextTask();
-    // the write has not finished: the close request is undecided and no question is shown
+    // The write has not finished: the close request is undecided and no question is shown
     expect(isSettled).toBe(false);
     expect(guard.getState().open).toBe(false);
     expect(event.preventDefault).not.toHaveBeenCalled();
@@ -200,7 +200,7 @@ describe('close guard: window close requests', () => {
     await nextTask();
     expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
     expect(guard.getState().error?.message).toBe('disk full');
-    expect(event.preventDefault).not.toHaveBeenCalled(); // still undecided, not closed
+    expect(event.preventDefault).not.toHaveBeenCalled(); // Still undecided, not closed
     work.fail = false;
     guard.answer('save');
     await done;
@@ -249,7 +249,7 @@ describe('close guard: window close requests', () => {
     guard.answer('discard');
     release();
     await nextTask();
-    // the write "finished" but changes remain: the question is open again, not closed by the stray answer
+    // The write "finished" but changes remain: the question is open again, not closed by the stray answer
     expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
     guard.answer('cancel');
     await done;
@@ -316,13 +316,13 @@ describe('close guard: window close requests', () => {
       expect(event.preventDefault).toHaveBeenCalledTimes(1);
       expect(logged).toHaveBeenCalledTimes(1);
       expect(guard.getState()).toEqual({ open: false, isBusy: false, error: null });
-      // the failure does not wedge the guard: the next request is decided as the first one
+      // The failure does not wedge the guard: the next request is decided as the first one
       work.flush.mockResolvedValue(undefined);
       const next = request();
 
       await nextTask();
       expect(next.event.preventDefault).not.toHaveBeenCalled();
-      expect(guard.getState().open).toBe(true); // flush wrote nothing: the question is shown
+      expect(guard.getState().open).toBe(true); // `flush` wrote nothing: the question is shown
       guard.answer('discard');
       await next.done;
     });
@@ -393,7 +393,7 @@ describe('close guard: waits for the queued writes', () => {
     const { event, done } = request();
 
     await drain();
-    expect(work.flush).not.toHaveBeenCalled(); // the settings write comes first
+    expect(work.flush).not.toHaveBeenCalled(); // The settings write comes first
     gate.release();
     await drain();
     expect(work.flush).toHaveBeenCalledTimes(1);
@@ -467,7 +467,7 @@ describe('close guard: page unload (browser)', () => {
   it('autosave on: starts the flush and warns while changes remain', () => {
     const work = makeWork();
 
-    work.flush.mockImplementation(async () => {}); // the write has not landed yet
+    work.flush.mockImplementation(async () => {}); // The write has not landed yet
     const { guard } = setup(work, { isAutosaveOn: true });
     const event = unload(guard);
 

@@ -44,7 +44,7 @@ export function packPatches(patches: readonly Patch[]): HistoryPatch[] {
 
     const last = rows.at(-1);
 
-    // only an `x` leaves a row without its `y`, so such a last row was made by the patch just
+    // Only an `x` leaves a row without its `y`, so such a last row was made by the patch just
     // before
     if (at.axis === 'y' && last?.[0] === at.id && last[2] === null) {
       last[2] = at.value;

@@ -258,7 +258,7 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
   });
 
   it('leaves a line alone when a step would turn one of its legs inside out: it takes the line it had alone', () => {
-    // the gap between the handles is 40 px, so each leg next to a handle is 20 px: less than the 24 px
+    // The gap between the handles is 40 px, so each leg next to a handle is 20 px: less than the 24 px
     // the outer line of five is moved
     const { source, target } = anchors(POINT_A, { x: NODE_WIDTH + 52, y: 48 });
     const drawn = lanePath({ source, target }, lane(0, 5), { cornerRadius: EDGE_CORNER_RADIUS });

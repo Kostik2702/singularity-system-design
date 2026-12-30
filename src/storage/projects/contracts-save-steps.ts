@@ -51,7 +51,7 @@ export async function writeOverLying(
     const isSeenText = await sameText(seen.text, onDisk.text);
 
     if (isSeenText) {
-      // the very text the window judged before, a file of this schema: not parsed again
+      // The very text the window judged before, a file of this schema: not parsed again
       return copyThenWrite(saving, run, { onDisk, isReplaced: true, hasDropped: seen.hasDropped });
     }
   }
@@ -67,7 +67,7 @@ export async function writeDoc(
 ): Promise<ContractsSaveResult> {
   const { adapter, project, doc, options } = saving;
   const { path, isUnrecorded } = run.place;
-  // in slices: a large file is not one task of the page
+  // In slices: a large file is not one task of the page
   let text = '';
   const written = await attempt(path, async () => {
     text = await serializeContractsSliced(doc);
@@ -78,7 +78,7 @@ export async function writeDoc(
     return notWritten(written.error, aside, why);
   }
 
-  // the text just written holds no contracts of edges the session never had
+  // The text just written holds no contracts of edges the session never had
   const hasDroppedEdges = false;
 
   options?.onFile?.(text, hasDroppedEdges);
@@ -149,7 +149,7 @@ function refusalOfLying(
   return null;
 }
 
-// the window is told of the file, and whether it holds contracts of edges the session never had
+// The window is told of the file, and whether it holds contracts of edges the session never had
 function tellOwnFile({ options }: ContractsSaving, text: string, own: ContractsFile): boolean {
   if (!options?.known) {
     return false;
@@ -162,7 +162,7 @@ function tellOwnFile({ options }: ContractsSaving, text: string, own: ContractsF
   return hasDropped;
 }
 
-// the base of a window with no edits of its own
+// The base of a window with no edits of its own
 function specialBase(base: ContractsBase): UnsureContractsBase | undefined {
   return base.kind === CONTRACTS_OWNERSHIP.unsure && (base.isUntouched || base.shouldKeep)
     ? base
@@ -184,7 +184,7 @@ async function compareLying(
     isReplaced = lying === wanted;
   }
 
-  // nothing is written when the entry is there, or when making it is not this write's business
+  // Nothing is written when the entry is there, or when making it is not this write's business
   const shouldStay = shouldKeep || run.place.hasSeenEntry || run.place.isUnrecorded;
 
   if (isReplaced && shouldStay) {
@@ -237,7 +237,7 @@ async function sameText(left: string | undefined, right: string): Promise<boolea
   }
 
   for (let at = 0; at < right.length; at += COMPARED_AT_ONCE_UNITS) {
-    // a text of one step is compared at once: nothing of its write changes, its timers included
+    // A text of one step is compared at once: nothing of its write changes, its timers included
     if (right.length > COMPARED_AT_ONCE_UNITS) {
       await new Promise<void>((resolve) => setTimeout(resolve));
     }

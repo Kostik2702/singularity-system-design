@@ -105,7 +105,7 @@ test('«Отменить» на экране: язык убирает объяв
   await settle(page);
   const { frames, focused } = await watched(page);
 
-  expect(frames[0]!.said).toBe('Contract deletedUndo'); // control: the announcement has not timed out yet
+  expect(frames[0]!.said).toBe('Contract deletedUndo'); // Control: the announcement has not timed out yet
   expect(frames.filter((frame) => frame.language === 'uk' && (frame.said ?? '') !== '')).toEqual(
     [],
   );
@@ -202,7 +202,7 @@ test.describe('экран на русском', () => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');
     await byTestId(page, 'contracts-entry').click();
-    // not "one": in development StrictMode enters the view twice and writes the reason twice
+    // Not "one": in development StrictMode enters the view twice and writes the reason twice
     await expect.poll(() => heard.told.length).toBeGreaterThan(0);
     await settle(page);
     expect(await rawKeys(page)).toEqual([]);
@@ -210,7 +210,7 @@ test.describe('экран на русском', () => {
     expect(files.map((file) => file.reads())).toEqual([1, 1]);
     expect(heard.unhandled).toEqual([]);
 
-    // the view button is gone with its strings; the way out is "To projects" in the header
+    // The view button is gone with its strings; the way out is "To projects" in the header
     await page.getByRole('button', { name: mainText('ru', 'common.backToProjects') }).click();
     await expect(byTestId(page, 'project-row').first()).toBeVisible();
     files.forEach((file) => file.set('pass'));

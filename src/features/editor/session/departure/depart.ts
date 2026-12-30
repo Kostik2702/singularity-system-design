@@ -59,11 +59,11 @@ function leaveOpenSchema<Result>(
   departure: SessionDeparture<Result>,
 ): void {
   const current = context.state.session;
-  // the autosave setting and the unsaved changes of now decide only when nothing is waited for
+  // The autosave setting and the unsaved changes of now decide only when nothing is waited for
   const isWaiting =
     context.reversal.pending !== null || (current?.persistence.underWay() ?? null) !== null;
 
-  // a creation asks only once the pointer is let go
+  // A creation asks only once the pointer is let go
   if (!isWaiting && isWorkAtStake(context, current) && !isPressedCreation(departure)) {
     askBeforeLeaving(context, departure, null);
 
@@ -96,7 +96,7 @@ function postpone<Result>(
     isCalledOff,
     failureCount,
     run: () => {
-      // a reversal refused since this choice keeps the user here; an earlier one does not
+      // A reversal refused since this choice keeps the user here; an earlier one does not
       if (!tellRefusalSince(context, chosenAt)) {
         again();
       }
@@ -119,7 +119,7 @@ function headAfterChoice(
 ): void {
   const { operations, awaited } = context;
 
-  // the latest choice stands: a way out of the project calls the chosen schema off (the open one
+  // The latest choice stands: a way out of the project calls the chosen schema off (the open one
   // still to be deleted stays awaited)
   if (to === undefined) {
     awaited.heading = null;
@@ -128,14 +128,14 @@ function headAfterChoice(
     return;
   }
 
-  // chosen before a failure (at the press): off already, so it is not on its way
+  // Chosen before a failure (at the press): off already, so it is not on its way
   if (failureCount !== operations.failureCount) {
     awaited.heading = null;
 
     return;
   }
 
-  // the open one, chosen while nothing replaces it, is not on its way
+  // The open one, chosen while nothing replaces it, is not on its way
   if (isOnItsWay(context, to)) {
     headToSchema(context, to);
   }

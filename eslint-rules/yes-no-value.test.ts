@@ -9,7 +9,7 @@ import yesNoValue from './yes-no-value.js';
 
 vi.setConfig({ testTimeout: TYPED_LINT_TIMEOUT });
 
-// the rule reads types, so the probes are files of a project of their own
+// The rule reads types, so the probes are files of a project of their own
 const typed = new RuleTester({
   languageOptions: {
     parser: tseslint.parser,
@@ -58,9 +58,9 @@ typed.run('yes-no-value', yesNoValue as Rule.RuleModule, {
     found('declare const pair: [number, number]; const [isFirst] = pair;', 'isFirst'),
     found('declare const source: { wide: number }; const { wide: isWide } = source;', 'isWide'),
     found('interface Refs { isBox: { current: number } }', 'isBox'),
-    // not a map of constants: the string is another one
+    // Not a map of constants: the string is another one
     found("const SIGN = { isLost: 'lost' };", 'isLost'),
-    // the key belongs to the project, so its name is ours
+    // The key belongs to the project, so its name is ours
     found(
       "declare function f(options: { isName: string }): void; f({ isName: 'a' });",
       'isName',

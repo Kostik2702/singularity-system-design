@@ -123,7 +123,7 @@ export async function start(
     options.viewport ? { viewport: options.viewport } : {},
   );
 
-  // the snapshot is edited whole: the page handle writes past it, and a reload forgets such writes
+  // The snapshot is edited whole: the page handle writes past it, and a reload forgets such writes
   await page.evaluate(
     ([total, contracts]) => {
       const key = 'ssd.web-storage.v1';

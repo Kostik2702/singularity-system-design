@@ -150,7 +150,7 @@ describe('a sliced write of the contracts and the revision of the part', () => {
           editContracts('v1');
         }
 
-        // the first write is over when the second one starts: what was on disk by then is its text
+        // The first write is over when the second one starts: what was on disk by then is its text
         if (yields === 6) {
           diskAfterFirstWrite.push(await storage.readText(contractsPath));
         }
@@ -159,7 +159,7 @@ describe('a sliced write of the contracts and the revision of the part', () => {
 
     await persistence.save();
 
-    // two writes: the edit made during the first one is not lost, and nothing was marked between them
+    // Two writes: the edit made during the first one is not lost, and nothing was marked between them
     expect(markedAtWriteStart).toEqual([0, 0]);
     expect(diskAfterFirstWrite).toEqual([serializeContracts(docOf(schemaId, 'v0'))]);
     expect(marked).toEqual(['contracts']);

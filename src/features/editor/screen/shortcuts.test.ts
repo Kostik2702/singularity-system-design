@@ -39,7 +39,7 @@ describe('shortcutFor', () => {
     expect(shortcutFor(press({ key: 'я', code: 'KeyZ', ctrlKey: true }))).toBe('undo');
     expect(shortcutFor(press({ key: 'ы', code: 'KeyS', ctrlKey: true }))).toBe('save');
     expect(shortcutFor(press({ key: 'й', code: 'KeyQ', ctrlKey: true }))).toBeNull();
-    // not a letter: the key code of another layout must not trigger it
+    // Not a letter: the key code of another layout must not trigger it
     expect(shortcutFor(press({ key: ';', code: 'KeyZ', ctrlKey: true }))).toBeNull();
   });
 
@@ -178,10 +178,10 @@ describe('shortcutFor', () => {
       expect(shortcutFor(press({ key: '+', code: 'Equal', ctrlKey: true, shiftKey: true }))).toBe(
         'zoomIn',
       );
-      // a layout whose letters are not Latin: the key does not say '='
+      // A layout whose letters are not Latin: the key does not say '='
       expect(shortcutFor(press({ key: 'ё', code: 'Equal', ctrlKey: true }))).toBe('zoomIn');
       expect(shortcutFor(press({ key: '+', code: 'NumpadAdd', ctrlKey: true }))).toBe('zoomIn');
-      // a layout with + on another key (German)
+      // A layout with + on another key (German)
       expect(shortcutFor(press({ key: '+', code: 'BracketRight', ctrlKey: true }))).toBe('zoomIn');
     });
 
@@ -199,7 +199,7 @@ describe('shortcutFor', () => {
       expect(shortcutFor(press({ key: '0', code: 'Digit0', metaKey: true }))).toBe('zoomReset');
       expect(shortcutFor(press({ key: '0', code: 'Numpad0', ctrlKey: true }))).toBe('zoomReset');
       expect(shortcutFor(press({ key: '!', code: 'Digit1', shiftKey: true }))).toBe('zoomFit');
-      // a layout where Shift+1 is not '!'
+      // A layout where Shift+1 is not '!'
       expect(shortcutFor(press({ key: '1', code: 'Digit1', shiftKey: true }))).toBe('zoomFit');
     });
 
@@ -506,7 +506,7 @@ describe('useEditorShortcuts', () => {
 
       expect(handlers.undo).not.toHaveBeenCalled();
       expect(handlers.redo).not.toHaveBeenCalled();
-      // control: the same keys do reach the cancelling branch once a window is open
+      // Control: the same keys do reach the cancelling branch once a window is open
       const cover = mount('<div role="dialog"></div>');
 
       try {
@@ -655,7 +655,7 @@ describe('useEditorShortcuts: native history aimed at another field', () => {
     expect(beforeInput(name, 'historyUndo').defaultPrevented).toBe(false);
   });
 
-  // a panel that stops the bubbling hides the event from a listener on the bubbling phase only
+  // A panel that stops the bubbling hides the event from a listener on the bubbling phase only
   function fieldsUnderStoppingParent() {
     const panel = document.createElement('div');
 

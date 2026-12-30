@@ -38,7 +38,7 @@ async function setup(autosave = false) {
     ids.push(next.value.schema.id);
   }
 
-  // stable, like the screen's: a new function every render would reopen the schema every render
+  // Stable, like the screen's: a new function every render would reopen the schema every render
   const onLeave = vi.fn();
   const getAutosave = () => autosave;
   const hook = renderHook(() =>
@@ -94,7 +94,7 @@ describe('closing the window during an operation of the project', () => {
       void hook.result.current.rename(ids[0]!, 'Gamma');
     });
 
-    await manifest.reached; // the schema file is written, the manifest is not
+    await manifest.reached; // The schema file is written, the manifest is not
     const close = requestClose();
 
     await drainInAct();
@@ -249,11 +249,11 @@ describe('closing the window after the screen has gone', () => {
     edit('One');
     const manifest = holdManifestWrite(storage);
 
-    void persistence.save(); // the first write: the schema file is written, the manifest is held
+    void persistence.save(); // The first write: the schema file is written, the manifest is held
     await manifest.reached;
-    edit('Two'); // edited while that write runs
+    edit('Two'); // Edited while that write runs
 
-    hook.unmount(); // the final flush of the screen starts: it has to write 'Two' after the first write
+    hook.unmount(); // The final flush of the screen starts: it has to write 'Two' after the first write
     const close = requestClose();
 
     await drainInAct();
@@ -275,7 +275,7 @@ describe('a new session of the same project while the closed one is still writin
     const made = await setup(true);
     const { store } = made.hook.result.current.session!;
 
-    // not a rename: the name written is the one of `project.json`, so a node is the mark of the final write
+    // Not a rename: the name written is the one of `project.json`, so a node is the mark of the final write
     store.getState().dispatch({
       type: 'addNode',
       args: { id: 'n1', type: 'cache', name: 'Final', position: { x: 0, y: 0 } },
@@ -289,8 +289,8 @@ describe('a new session of the same project while the closed one is still writin
     const { storage, hook, ids, file } = await closeWithHeldWrite();
     const dir = hook.result.current.project.dir;
 
-    hook.unmount(); // the final write is requested here
-    const reopened = openProject(storage, dir); // what the new screen does in the same commit
+    hook.unmount(); // The final write is requested here
+    const reopened = openProject(storage, dir); // What the new screen does in the same commit
 
     await file.reached;
     await drainInAct();
@@ -305,7 +305,7 @@ describe('a new session of the same project while the closed one is still writin
       throw new Error('open');
     }
 
-    // the final write moved `updatedAt` of the entry off the value `setup` gave it
+    // The final write moved `updatedAt` of the entry off the value `setup` gave it
     expect(project.value.manifest.schemas.find((entry) => entry.id === ids[0])?.updatedAt).not.toBe(
       makeOldDate().toISOString(),
     );
@@ -316,7 +316,7 @@ describe('a new session of the same project while the closed one is still writin
     const project = hook.result.current.project;
 
     hook.unmount();
-    await file.reached; // the final write is on its way, the file still holds the older text
+    await file.reached; // The final write is on its way, the file still holds the older text
     let isSettled = false;
     const loading = loadSchema(storage, project, ids[0]!).then((result) => {
       isSettled = true;

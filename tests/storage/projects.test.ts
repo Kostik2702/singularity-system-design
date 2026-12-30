@@ -155,7 +155,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         expect(unwrap(await openProject(backend.adapter, dir)).manifest.schemas).toEqual([]);
       }
 
-      // the first project is not overwritten by the second creation
+      // The first project is not overwritten by the second creation
       expect(
         json(await backend.readRaw(backend.adapter.join(first.dir, 'project.json')))['id'],
       ).toBe(first.manifest.id);
@@ -458,7 +458,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
         edges: [],
         layout: { nodes: {}, edges: {} },
       });
-      // the Project that was passed in is left as it was
+      // The Project that was passed in is left as it was
       expect([project.manifest.schemas, project.manifest.updatedAt]).toEqual([[], SECOND_DAY]);
     });
 

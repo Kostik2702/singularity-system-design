@@ -176,7 +176,7 @@ export function propertyValues(checker, type, name) {
   const present = checker.getNonNullableType(type);
   const variants = present.isUnion() ? present.types : [present];
   const types = variants
-    // a function has a `name` of its own: `useState` takes a value or a function that makes one
+    // A function has a `name` of its own: `useState` takes a value or a function that makes one
     .filter((variant) => variant.getCallSignatures().length === 0)
     .map((variant) => checker.getPropertyOfType(variant, name))
     .filter((property) => property !== undefined)

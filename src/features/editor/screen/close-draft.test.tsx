@@ -202,7 +202,7 @@ describe('закрытие окна с черновиком имени сооб�
       expect(world.beforeUnload()).toBe(false);
       expect(await world.closeRequest()).toBe(false);
       expect(await world.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
-      // no question «Rename on 2 connections?» either: the draft goes away as «Revert»
+      // No question «Rename on 2 connections?» either: the draft goes away as «Revert»
       await act(async () => {});
       expect(screen.queryByText(/Rename the message on/)).toBeNull();
     } finally {
@@ -214,7 +214,7 @@ describe('закрытие окна с черновиком имени сооб�
     const world = await open({ autosave: false, peer: 'Other' });
 
     try {
-      // the draft is put back: the field holds what the document holds
+      // The draft is put back: the field holds what the document holds
       await userEvent.setup().type(screen.getByLabelText('Message name'), '{Backspace}');
       expect(world.beforeUnload()).toBe(false);
     } finally {

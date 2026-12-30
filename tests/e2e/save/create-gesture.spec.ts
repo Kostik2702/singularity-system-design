@@ -198,7 +198,7 @@ test.describe('S-2: палитра не уезжает под нажатой к�
       await expect(byTestId(page, 'schema-item')).toHaveCount(total + 1);
       await expect.poll(() => typesOn(page)).toEqual(['queue']);
       await under(page, 'queue', at);
-      // a sheet with the same name: the last entry on disk is the new diagram
+      // A sheet with the same name: the last entry on disk is the new diagram
       await expect.poll(async () => (await disk(page)).names.at(-1)).toBe(typed);
     });
   }
@@ -306,7 +306,7 @@ for (const [speed, delay] of SPEEDS) {
         if (at) {
           await under(page, 'service', at);
         } else {
-          // the first one is in the middle of the sheet, up to the step aside from its neighbours
+          // The first one is in the middle of the sheet, up to the step aside from its neighbours
           const sheet = centreOfBox((await byTestId(page, 'canvas').boundingBox())!);
           const first = await centre(page, nodes(page).first());
 
@@ -397,7 +397,7 @@ test.describe('S-7: нажатие на тип, которое не щелчок
 
       await ended(page, DIAGRAM_THREE);
       await pause(page, 400);
-      // a type held still lands in Z: the item under the hand is not rebuilt
+      // A type held still lands in Z: the item under the hand is not rebuilt
       const held = how === 'правой кнопкой' ? [] : ['queue'];
 
       expect(await typesOn(page)).toEqual(held);
@@ -687,7 +687,7 @@ test.describe('S-14: вопрос о несохранённом не обрыв�
 });
 
 test.describe('S-15: вопрос по другим причинам тоже ждёт отпускания', () => {
-  // the answer after the fault is gone is in tests/editor/stale-project/create-gesture.test.ts: once refused, the page
+  // The answer after the fault is gone is in tests/editor/stale-project/create-gesture.test.ts: once refused, the page
   // storage stops writing to the snapshot
   test('автосохранение включено, каждая запись отказывает', async ({ page }) => {
     await start(page);
@@ -1319,7 +1319,7 @@ test.describe('S-27: схема пропала с диска во время ж�
     await catchStorageMaps(page);
     await start(page);
     await takeOut(page, DIAGRAM_ONE);
-    // a write is what tells the window about the loss
+    // A write is what tells the window about the loss
     await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Rename' }).click();
     await diagramNameField(page).fill('Payments');
     await page.keyboard.press('Enter');

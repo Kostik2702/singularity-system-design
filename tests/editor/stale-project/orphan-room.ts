@@ -285,7 +285,7 @@ export async function createRoom(options: RoomOptions = {}) {
         .filter((bytes) => {
           const content = bytes.toString('utf8').replace(/^\uFEFF/, '');
 
-          // not JSON: nobody can say whose contracts are there, so a copy is owed too
+          // Not JSON: nobody can say whose contracts are there, so a copy is owed too
           if (!content.trimEnd().endsWith('}')) {
             return true;
           }

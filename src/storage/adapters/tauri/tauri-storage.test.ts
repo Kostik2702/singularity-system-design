@@ -735,7 +735,7 @@ describe('tauri storage: fileId', () => {
     const write = storage.writeText('/work/a.json', 'x');
 
     await flush();
-    expect(ipc.invoke).toHaveBeenCalledTimes(1); // the write is held at the gate
+    expect(ipc.invoke).toHaveBeenCalledTimes(1); // The write is held at the gate
     fsModule.stat.mockClear();
     const id = storage.fileId?.('/work/a.json');
 
@@ -743,7 +743,7 @@ describe('tauri storage: fileId', () => {
     expect(fsModule.stat).not.toHaveBeenCalled();
     release();
     await write;
-    await id; // the fake fills no dev/ino: the value is null, the order is what counts
+    await id; // The fake fills no dev/ino: the value is null, the order is what counts
     expect(fsModule.stat).toHaveBeenCalledWith('/work/a.json');
   });
 });

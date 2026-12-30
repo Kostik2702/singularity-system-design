@@ -4,7 +4,7 @@ import { detailSections } from './detail-model';
 
 /** The codes shown in the errors table of the detail. */
 function shown(form: string, errors: readonly Record<string, unknown>[]): unknown[] {
-  // the websocket builder reads `message`; the other forms ignore it here
+  // The websocket builder reads `message`; the other forms ignore it here
   const contract = { id: 'c', form, message: { name: 'ping', direction: 'forward' }, errors };
 
   return detailSections(contract as unknown as Contract)

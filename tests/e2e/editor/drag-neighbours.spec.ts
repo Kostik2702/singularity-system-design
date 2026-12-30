@@ -246,7 +246,7 @@ for (const [name, act] of [
     const at = await hold(page, 0);
     const moved = await line(page);
 
-    // the drag sends the same bends again, and the document does not change
+    // The drag sends the same bends again, and the document does not change
     await page.mouse.move(at.x + 2, at.y + 1);
     expect(await line(page)).toEqual(moved);
     const left = await changed(page, act);
@@ -305,7 +305,7 @@ test('S-7 a drag there and back, within a cell and through the same cells, is on
   expect(await changed(page, pressUndo)).toEqual(start);
 });
 
-// the mouse of Playwright sends neither a pen nor a finger: their events go to the browser by CDP
+// The mouse of Playwright sends neither a pen nor a finger: their events go to the browser by CDP
 
 type Mouse = 'mousePressed' | 'mouseMoved' | 'mouseReleased';
 
@@ -428,7 +428,7 @@ const LOST: [string, (page: Page, cdp: CDPSession) => Promise<void>][] = [
       await finger(cdp, 'touchStart', { x: 1100, y: 700 });
       await finger(cdp, 'touchEnd');
       expect(await menusOf(page, menuKey), 'given back by the finger').toEqual([false]);
-      // d3-zoom takes no mousedown for a while after a touch, so the press is made until it is taken
+      // `d3-zoom` takes no mousedown for a while after a touch, so the press is made until it is taken
       await expect(async () => middlePans(page)).toPass({ timeout: 10_000 });
     },
   ],
@@ -461,7 +461,7 @@ for (const [name, act] of [
     await pen(cdp, 'mouseReleased', { point: shifted(at, 96, 60), button: 'left', buttons: 0 });
     expect(await line(page)).toEqual(moved);
     expect(await changed(page, pressUndo)).toEqual(start);
-    // a late move would have written over what was undone
+    // A late move would have written over what was undone
     expect(await changed(page, pressRedoShortcut)).toEqual(moved);
   });
 }
@@ -509,7 +509,7 @@ for (const [held, gone] of [
     await finger(cdp, 'touchMove', shifted(point, 0, 120));
     await finger(cdp, 'touchEnd');
     expect(await line(page)).toEqual(left);
-    // a move after the removal would be one more step here
+    // A move after the removal would be one more step here
     expect(await changed(page, pressUndo)).toEqual(moved);
     expect(await changed(page, pressUndo)).toEqual(start);
   });
@@ -690,7 +690,7 @@ test('another diagram is opened in the middle of a drag: its sheet is not touche
   page,
 }) => {
   await sheet(page);
-  // a creation waits for the button, so another diagram comes under a drag by deleting the open one
+  // A creation waits for the button, so another diagram comes under a drag by deleting the open one
   await click(page, 'create-schema');
   await byTestId(page, 'schema-name-editor').locator('input').fill('Another');
   await page.keyboard.press('Enter');
@@ -698,7 +698,7 @@ test('another diagram is opened in the middle of a drag: its sheet is not touche
   const row = (name: string) => byTestId(page, 'schema-item').filter({ hasText: name });
 
   await row('Diagram 1').getByText('Diagram 1', { exact: true }).click();
-  // ends of bends come with the selection of the link
+  // Ends of bends come with the selection of the link
   const on = await edges(page)
     .first()
     .locator('.react-flow__edge-path')

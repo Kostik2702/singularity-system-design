@@ -72,7 +72,7 @@ function withoutRings(line: BentLine, direct: Point[], spent: RouteSearchSpent):
     return open;
   }
 
-  // the steps this line has left of what one line may take; the way found stays out of `spent`
+  // The steps this line has left of what one line may take; the way found stays out of `spent`
   const left = MOST_LINE_STEPS - spent.total;
 
   if (left <= 0) {

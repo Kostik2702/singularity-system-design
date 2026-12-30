@@ -82,14 +82,14 @@ async function walkProjectScreens(page: Page, screen: Screen): Promise<void> {
   await page.goto('/?lang=qps');
   await expect(byTestId(page, 'create-project')).toBeVisible();
   await screen('проекты, пусто');
-  // control: the walk sees text at all, there are translated strings on the screen
+  // Control: the walk sees text at all, there are translated strings on the screen
   await expect(page.getByText(/⟦/).first()).toBeVisible();
   await byTestId(page, 'create-project').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await screen('проекты, окно создания');
   await page.getByRole('dialog').locator('input').fill('PseudoProject');
   await page.keyboard.press('Enter');
-  // a new project opens by itself; the list is reached by the last button of the screen without diagrams
+  // A new project opens by itself; the list is reached by the last button of the screen without diagrams
   await expect(byTestId(page, 'create-first-schema')).toBeVisible();
   await screen('проект без схем');
   await byTestId(page, 'editor-no-sheet').getByRole('button').last().click();
@@ -146,7 +146,7 @@ test.describe('Строки не из переводов в псевдоязык
     await walkProjectScreens(page, screen);
     await walkEditorScreens(page, screen);
 
-    // control: the walk finds a foreign string if there is one
+    // Control: the walk finds a foreign string if there is one
     await page.evaluate(() => {
       const stray = document.createElement('p');
 

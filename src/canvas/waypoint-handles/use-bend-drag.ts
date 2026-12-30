@@ -16,7 +16,7 @@ export function useBendDrag({ edgeId, waypoints, send, onMoving }: WaypointHandl
   const drag = useRef<WaypointDrag | null>(null);
   const sheetWatch = useRef<SheetWatch | null>(null);
 
-  // handles that go away in the middle of a drag (the edge is no longer selected) end it
+  // Handles that go away in the middle of a drag (the edge is no longer selected) end it
   useEffect(() => {
     const current = drag;
 

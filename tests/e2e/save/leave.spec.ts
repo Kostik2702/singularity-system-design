@@ -41,7 +41,7 @@ async function expectAsked(page: Page, schema: string) {
   await expect(byTestId(page, 'leave-dialog-text')).toHaveText(
     `Diagram “${schema}” has unsaved changes.`,
   );
-  // the same three answers in the same order as in «Close the window?»
+  // The same three answers in the same order as in «Close the window?»
   await expect(leaveDialog(page).locator('button[data-testid^="leave-"]')).toHaveText([
     'Cancel',
     "Don't save",
@@ -79,7 +79,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
       }
 
       if (how === 'outside') {
-        // the backdrop of the window
+        // The backdrop of the window
         await page.mouse.click(50, 450);
       }
 
@@ -87,7 +87,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
       await expect(projectRow(page)).toHaveCount(0);
       await expect(nodeByName(page, 'Kept')).toHaveCount(1);
       await expectState(page, 'dirty');
-      // the answer wrote nothing
+      // The answer wrote nothing
       await reloadAndReopen(page);
       await expect(nodeByName(page, 'Kept')).toHaveCount(0);
     });
@@ -277,7 +277,7 @@ test.describe('UX-11, решение владельца C-02: автосохра
     await failAllWrites(page);
     await back(page).click();
     await expectAsked(page, FIRST_SCHEMA);
-    // the same error text as on closing the window
+    // The same error text as on closing the window
     await expect(leaveDialog(page).getByRole('alert')).toContainText('Could not save the diagram.');
   }
 
@@ -298,7 +298,7 @@ test.describe('UX-11, решение владельца C-02: автосохра
     await failedThenLeave(page);
     await answer(page, 'discard');
     await expect(projectRow(page)).toHaveCount(1);
-    // a discarded edit does not count as unsaved on leaving. Checked over the project list first (the window would
+    // A discarded edit does not count as unsaved on leaving. Checked over the project list first (the window would
     // cover the project row), then in the reopened project.
     await expectNoLeftWindow(page);
     await reopen(page);
@@ -341,7 +341,7 @@ async function pollStatus(page: Page, during: () => Promise<void>, tailMs: numbe
   });
 
   await during();
-  await page.waitForTimeout(tailMs); // the observation window of 3 s from the criterion, not a wait for an event
+  await page.waitForTimeout(tailMs); // The observation window of 3 s from the criterion, not a wait for an event
 
   return page.evaluate(() => {
     const testWindow = window as unknown as { __poll: string[]; __pollId: number };
@@ -371,7 +371,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
     expect(Date.now() - edited).toBeGreaterThanOrEqual(3000);
     expect(seen.length).toBeGreaterThanOrEqual(25);
     expect(seen).not.toContain('Unsaved');
-    // control: the polling caught the wait for the write, where «Unsaved» used to show
+    // Control: the polling caught the wait for the write, where «Unsaved» used to show
     expect(seen).toContain('Saving');
     expect(seen.at(-1)).toBe('Saved');
   });
@@ -406,12 +406,12 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
         locator.evaluate((element) => getComputedStyle(element).color);
 
       expect(await color(status(page))).not.toBe(await color(label));
-      // control: «Saved» has another icon and the text colour of the label, else the comparison means nothing
+      // Control: «Saved» has another icon and the text colour of the label, else the comparison means nothing
       await byTestId(page, 'btn-save').click();
       await expectState(page, 'saved');
       expect(await color(status(page))).toBe(await color(label));
 
-      // the color-contrast rule ran on this node and found nothing
+      // The color-contrast rule ran on this node and found nothing
       await addSelectedNode(page, 'Marked again', { x: 520, y: 320 });
       await expectState(page, 'dirty');
       const results = await new AxeBuilder({ page })

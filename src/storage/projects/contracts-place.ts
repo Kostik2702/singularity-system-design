@@ -57,7 +57,7 @@ export function placeOf(
     });
   }
 
-  // two entries whose contracts files are one file: neither reads nor writes it, whatever the order of the entries
+  // Two entries whose contracts files are one file: neither reads nor writes it, whatever the order of the entries
   const twin = twinOfContracts(project, schemaId, file);
 
   if (twin !== undefined) {
@@ -114,7 +114,7 @@ async function placeByDisk(
   const live = entry ? disk.schemas : [...disk.schemas, mine];
   const { file: schemaFile } = entry ?? mine;
   const isGone = entry === undefined;
-  // a schema that is gone is asked of its file before its path, so that a refused path can say the loss too
+  // A schema that is gone is asked of its file before its path, so that a refused path can say the loss too
   const owner = isGone
     ? await ownerOfCandidate({ adapter, dir: project.dir }, schemaFile, schemaId)
     : undefined;
@@ -138,7 +138,7 @@ async function placeByDisk(
   return toldOfLoss(query, disk, await askSheet(query, found, { isGone, read: owner }));
 }
 
-// a path refused for a schema that is gone says the loss too, unless its file is still its own
+// A path refused for a schema that is gone says the loss too, unless its file is still its own
 function refusedPlace(
   query: PlaceQuery,
   disk: Project['manifest'],
@@ -151,7 +151,7 @@ function refusedPlace(
     : refusal;
 }
 
-// a refusal the loss led to names every schema that is lost
+// A refusal the loss led to names every schema that is lost
 async function toldOfLoss<Result extends ProjectResult<unknown>>(
   { adapter, project }: PlaceQuery,
   disk: Project['manifest'],
@@ -162,7 +162,7 @@ async function toldOfLoss<Result extends ProjectResult<unknown>>(
     : result;
 }
 
-// the last question of every place: the schema file, read once
+// The last question of every place: the schema file, read once
 async function askSheet(
   query: PlaceQuery,
   found: ContractsWritePlace,

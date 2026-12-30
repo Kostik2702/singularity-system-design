@@ -21,7 +21,7 @@ function ids(items: readonly { id: string }[]) {
   return items.map((item) => item.id);
 }
 
-/** no reference leads nowhere: ends of links and keys of the layout */
+/** No reference leads nowhere: ends of links and keys of the layout */
 function expectConsistent(schema: SchemaFile): void {
   const nodeIds = new Set(ids(schema.nodes));
   const edgeIds = new Set(ids(schema.edges));
@@ -402,7 +402,7 @@ describe('Операции: коды ошибок публичного конт�
     expect(codeOf(() => loop('e_ws', 'n_ui'))).toBe('duplicate_id');
     expect(codeOf(() => loop('', 'n_ui'))).toBe('invalid_id');
     expect(codeOf(() => loop('__proto__', 'n_ui'))).toBe('invalid_id');
-    expect(codeOf(() => loop('n_ui', 'n_ui'))).toBe('duplicate_id'); // a link id cannot repeat a node id
+    expect(codeOf(() => loop('n_ui', 'n_ui'))).toBe('duplicate_id'); // A link id cannot repeat a node id
     expect(codeOf(() => loop('e_new', 'n_ghost'))).toBe('unknown_node');
     const before = schema();
     const draft = createDraft(before);
@@ -412,26 +412,26 @@ describe('Операции: коды ошибок публичного конт�
     ).toThrow(ModelError);
     expect(serializeSchema(finishDraft(draft))).toBe(
       readFixture('good', 'chat-overview.schema.json'),
-    ); // no orphan appeared
+    ); // No orphan appeared
   });
 
   it('T9.3: удаление узла убирает его связь с самим собой вместе с раскладкой; чужие остаются', () => {
     const loopSchema = () => mustParseSchema(readFixture('good', 'self-loop.schema.json'));
 
     expect(ids(loopSchema().edges)).toEqual(['e_retry', 'e_pull']);
-    // removing n_queue takes e_pull and leaves the loop on n_worker
+    // Removing n_queue takes e_pull and leaves the loop on n_worker
     const keepLoop = produce(loopSchema(), (editedDraft) => removeNodes(editedDraft, ['n_queue']));
 
     expect(ids(keepLoop.edges)).toEqual(['e_retry']);
     expectConsistent(keepLoop);
-    // removing n_worker takes the loop and e_pull, with the layout of both
+    // Removing n_worker takes the loop and e_pull, with the layout of both
     const noEdges = produce(loopSchema(), (editedDraft) => removeNodes(editedDraft, ['n_worker']));
 
     expect(noEdges.edges).toEqual([]);
     expect(ids(noEdges.nodes)).toEqual(['n_queue']);
     expectConsistent(noEdges);
     expect(Object.keys(noEdges.layout.edges)).toEqual([]);
-    // removeEdges takes the loop only
+    // `removeEdges` takes the loop only
     const noLoop = produce(loopSchema(), (editedDraft) => removeEdges(editedDraft, ['e_retry']));
 
     expect(ids(noLoop.edges)).toEqual(['e_pull']);

@@ -73,7 +73,7 @@ function landedOf(
     return { made: result.value, doc: result.value.doc, isRepeated };
   }
 
-  // only the stamp failed: the disk holds the empty file and the copy, the phase follows the disk
+  // Only the stamp failed: the disk holds the empty file and the copy, the phase follows the disk
   if (failure?.isWritten) {
     return { made: failure, doc: emptyContractsFile(context.schemaId), isRepeated };
   }
@@ -93,7 +93,7 @@ function refuseStartOver(
   keepForLater(context, failure);
   const error = failure?.error;
 
-  // an unreadable or foreign `project.json` is not "the folder is not writable": the screen tells
+  // An unreadable or foreign `project.json` is not "the folder is not writable": the screen tells
   // the reason
   if (
     error?.code === PROJECT_ERROR.manifestUnreadable ||
@@ -102,7 +102,7 @@ function refuseStartOver(
     throw new ProjectOpError(error);
   }
 
-  // the panel's own words are about a folder that is not writable: only a failed write is that
+  // The panel's own words are about a folder that is not writable: only a failed write is that
   if (error && (error.code !== PROJECT_ERROR.io || error.isReading)) {
     refused?.(error);
   }
@@ -115,11 +115,11 @@ function finishStartOver(
 ): ContractsStartOverResult {
   const { queue, store, isCurrent } = context;
 
-  // after a repeat the file is read before the next write
+  // After a repeat the file is read before the next write
   context.base = landed.isRepeated
     ? { kind: CONTRACTS_OWNERSHIP.unsure }
     : oursAt(context, queue.project());
-  // the copy of a call that did not land is named now
+  // The copy of a call that did not land is named now
   const copy = takeCopy(context, landed.made);
 
   if (isCurrent()) {
@@ -129,7 +129,7 @@ function finishStartOver(
       tellStartedOver(context, block, copy);
     }
 
-    // the user went back meanwhile: the disk is right, the next entry reads it
+    // The user went back meanwhile: the disk is right, the next entry reads it
     if (context.isInView && store.getState().contracts.kind === CONTRACTS_PHASE.blocked) {
       const token = store.getState().beginContractsLoad();
 
@@ -149,7 +149,7 @@ function tellStartedOver(
   copy: AsideCopy,
 ): void {
   const { onAside } = context;
-  // a known owner is named whatever the panel was; `hasDropped` is the reason of an earlier write's
+  // A known owner is named whatever the panel was; `hasDropped` is the reason of an earlier write's
   // copy
   const hasAppeared =
     copy.hasDropped ||

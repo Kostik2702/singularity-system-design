@@ -103,7 +103,7 @@ describe('contracts refused because the schema is gone (FR-2)', () => {
 });
 
 describe('the signs of a refused schema (the table of K-2), after a reversal', () => {
-  // the contracts are on disk first, then the schema fails
+  // The contracts are on disk first, then the schema fails
   it.each([
     ['1 no sign: the half stands', {}, { half: true, contracts: false, schema: true }],
     [
@@ -276,7 +276,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
       },
       isAutosaveOn: () => autosave,
     });
-    // the mark is set after one turn of the queue
+    // The mark is set after one turn of the queue
     const started = async () => {
       while (log.length === 0) {
         await Promise.resolve();
@@ -551,7 +551,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
 
     editContractTitle(stage.store);
     expect(await stage.save()).toEqual(['contracts', 'schema']);
-    // the edited contracts are written by the usual rules, not as kept ones
+    // The edited contracts are written by the usual rules, not as kept ones
     expect(await stage.save()).toEqual(['schema onlyGone', 'contracts']);
     expect(stage.persistence.status).toBe('saved');
   });
@@ -594,7 +594,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     editContractTitle(stage.store);
     expect(await stage.save()).toEqual(['contracts', 'schema', 'contracts']);
     expect(stage.persistence.status).toBe('error');
-    // the record came back in the pass, so the store holds the contracts as edited whatever the undo
+    // The record came back in the pass, so the store holds the contracts as edited whatever the undo
     expect(await stage.save()).toEqual(['schema onlyGone', 'contracts']);
   });
 

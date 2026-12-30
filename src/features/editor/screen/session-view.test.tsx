@@ -213,7 +213,7 @@ describe('SessionView: what follows an edit of the schema', () => {
   it('a move of a node draws none of the inspector, the bars, the palette and the dialog', async () => {
     const store = await setup();
 
-    // the first edit of all turns undo on, which the top bar shows
+    // The first edit of all turns undo on, which the top bar shows
     act(() => {
       store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 10, y: 10 }] });
     });
@@ -276,7 +276,7 @@ describe('SessionView: what follows an edit of the schema', () => {
         store.getState().dispatch({ type: 'moveNodes', moves: [{ id: 'a', x, y: x }] });
       });
 
-    // the first edit of all turns undo on, which the top bar shows: after it only the dialog is left to follow a move
+    // The first edit of all turns undo on, which the top bar shows: after it only the dialog is left to follow a move
     move(10);
     act(() => seen.props.topBar?.onExport?.());
     await waitFor(() => expect(seen.props.exportDialog?.open).toBe(true));

@@ -39,7 +39,7 @@ class Meddled extends MemoryStorage {
     }
 
     this.manifestReads += 1;
-    // what the other window reads while it works is not counted
+    // What the other window reads while it works is not counted
     this.isMeddling = true;
     await this.before.get(this.manifestReads)?.();
     this.isMeddling = false;
@@ -88,7 +88,7 @@ async function savedIntoSwappedFolder() {
   );
   const written = `${DIR}/schemas/orders.contracts.json`;
 
-  // the first reading finds the place, the second stamps the entry, the third starts the repeat
+  // The first reading finds the place, the second stamps the entry, the third starts the repeat
   storage.before.set(2, async () => {
     await moveFile(storage, written, `${DIR}/schemas/moved.contracts.json`);
     await moveFile(storage, `${DIR}/schemas/orders.json`, `${DIR}/schemas/moved.json`);

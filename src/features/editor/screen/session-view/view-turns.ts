@@ -30,7 +30,7 @@ export function leaveContracts(context: ViewExitContext) {
   }
 
   current.current = { kind: DOC_PART.schema };
-  // the document is let go before the sheet takes its memory back; the selection is the one the
+  // The document is let go before the sheet takes its memory back; the selection is the one the
   // view had
   session.contracts.leave();
   session.store.getState().select({ nodes: [], edges: [...selectionEdges(left.selection)] });
@@ -73,7 +73,7 @@ export function enterContracts(
   }
 
   isEntering.current = true;
-  // the read of the file goes on while the code of the view comes and the sheet goes. A failed
+  // The read of the file goes on while the code of the view comes and the sheet goes. A failed
   // chunk of the session part fails `withViewCode` too, which reports it
   session.contracts.enter().catch(() => undefined);
 

@@ -96,7 +96,7 @@ export async function expectWholeOnDisk(stage: Stage, file = SCHEMA_X.file): Pro
   const contracts = await jsonAt(stage, contractsFileOf(file));
 
   expect(contracts).toEqual(doc);
-  // the arrow and the responsible end look one way
+  // The arrow and the responsible end look one way
   const isForward = sheet.edges[0]!.from.node === 'n_1';
 
   expect(contracts.edges.e_1[0]!.responsibility).toEqual(isForward ? { from: 'A' } : { to: 'A' });

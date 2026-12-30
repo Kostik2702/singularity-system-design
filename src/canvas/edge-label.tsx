@@ -28,7 +28,7 @@ export function EdgeLabel({
       return;
     }
 
-    // the layout size, which the zoom of the sheet does not change
+    // The layout size, which the zoom of the sheet does not change
     const measure = () => onSize(element.offsetWidth, element.offsetHeight);
 
     measure();

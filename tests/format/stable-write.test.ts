@@ -113,7 +113,7 @@ describe('П7: порядок ключей во входном файле не �
 });
 
 describe('П7: одна и та же модель, полученная разным порядком операций, даёт одни байты', () => {
-  // edits that do not change which elements there are or their order, so they do not depend on each other
+  // Edits that do not change which elements there are or their order, so they do not depend on each other
   const independent: Op[] = [
     (draft) => renameSchema(draft, 'Переименована'),
     (draft) => updateNode(draft, 'n_gw', { name: 'Edge Gateway', description: 'Точка входа' }),
@@ -212,10 +212,10 @@ describe('П7: одна и та же модель, полученная разн
 });
 
 describe('П7: одна итоговая модель, разные цепочки операций (решение лида от 2026-12-06 по Q1)', () => {
-  // the order of nodes and links is part of the model: the chains differ, the result is one
+  // The order of nodes and links is part of the model: the chains differ, the result is one
   const base = () => mustParseSchema(readFixture('good', 'minimal.schema.json'));
 
-  // a reference written by hand
+  // A reference written by hand
   const expected = `{
   "formatVersion": 1,
   "id": "sch_min001",

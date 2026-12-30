@@ -76,7 +76,7 @@ describe('CloseGuardDialog with half of a linked step on disk', () => {
       screen.getByTestId('close-guard-dialog').compareDocumentPosition(linked) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    // the explanation is part of the description of the dialog
+    // The explanation is part of the description of the dialog
     const described = document.getElementById(dialog.getAttribute('aria-describedby') ?? '');
 
     expect(described?.contains(linked)).toBe(true);

@@ -76,7 +76,7 @@ describe('the inspector when the selection changes', () => {
     const view = render(inspector(readEdge));
     const panel = screen.getByTestId('inspector');
 
-    // nothing inside lives through a change of mode, so the panel itself holds the focus here
+    // Nothing inside lives through a change of mode, so the panel itself holds the focus here
     panel.tabIndex = -1;
     panel.focus();
     view.rerender(inspector(next));

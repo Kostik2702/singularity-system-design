@@ -8,7 +8,7 @@ import { joinClassNames } from '@/ui/components/styles';
 export const ACTION_SIZE_PX = 24;
 
 const actionsClass = 'absolute top-1 right-1 flex gap-1';
-// the row of actions shows on hover and focus, and stays shown on the active row
+// The row of actions shows on hover and focus, and stays shown on the active row
 const actionsHidden = 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100';
 
 // High contrast: the buttons lie on the Highlight of the open row, and their own colours would be
@@ -20,7 +20,7 @@ export function SchemaRow(props: SchemaRowProps) {
   const { schema, isActive, isHidden, onSelect, onRename, onDelete, onGone } = props;
   const { t } = useTranslation();
 
-  // the cleanup runs before the node is removed: the focus is still in it
+  // The cleanup runs before the node is removed: the focus is still in it
   function watchRemoval(element: HTMLDivElement | null) {
     return () => {
       if (element?.contains(document.activeElement)) {

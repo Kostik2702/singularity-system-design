@@ -77,12 +77,12 @@ function buildFlowNode(node: SchemaNode, view: FlowNodeView, spoken: SpokenNames
     type: FLOW_NODE_TYPE,
     position: { x: view.x, y: view.y },
     data: nodeData(node),
-    // the name is drawn inside the node, but a node that is labelled is read as that label alone
+    // The name is drawn inside the node, but a node that is labelled is read as that label alone
     ariaLabel: spoken.node(node.name),
     selected: view.selected,
     width: NODE_WIDTH,
     height,
-    // the size is fixed, so there is nothing to measure; without it React Flow refuses to drag the node
+    // The size is fixed, so there is nothing to measure; without it React Flow refuses to drag the node
     measured: { width: NODE_WIDTH, height },
     connectable: canTakeEdges(node.type),
     handles: canTakeEdges(node.type) ? NODE_HANDLES : [],

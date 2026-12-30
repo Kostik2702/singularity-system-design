@@ -25,7 +25,7 @@ import { isManifestPath } from '@/storage/testing/paths';
 import { ignoreCall } from '@/features/editor/test-support';
 import { EditorScreen } from './editor-screen';
 
-// jsdom has no layout engine for React Flow; the stub draws one button per node and selects on click,
+// `jsdom` has no layout engine for React Flow; the stub draws one button per node and selects on click,
 // which is all the screen needs from the sheet.
 const probe: { props: CanvasProps; shouldCrashOnNodes?: boolean } = { props: {} };
 /** What the screen registered through the app context; the calls in order. */
@@ -186,7 +186,7 @@ async function open(
     />,
   );
   await screen.findByTestId(names.length > 0 ? 'title-block' : 'create-first-schema');
-  // what the setup and the first load did is not what the tests look at
+  // What the setup and the first load did is not what the tests look at
   storage.log.length = 0;
 
   return { storage, project, onBack, onSettings, user: userEvent.setup() };
@@ -505,7 +505,7 @@ describe('EditorScreen: switching schemas (decision 1)', () => {
     const { storage, user } = await open(['Alpha', 'Beta'], { isAutosaveOn: false });
 
     await addNode(user);
-    // nothing was written yet: the switch itself has to do it
+    // Nothing was written yet: the switch itself has to do it
     expect(
       storage.log.some((call) => call.op === 'writeText' && call.path.endsWith(fileOf('alpha'))),
     ).toBe(false);
@@ -670,7 +670,7 @@ describe('EditorScreen: the question before the schema is left', () => {
     expect(screen.queryByText(/Unsaved changes could not be saved/)).toBeNull();
     expect(onBack).not.toHaveBeenCalled();
 
-    // every call is logged at its start, also a failing one: a retry would show
+    // Every call is logged at its start, also a failing one: a retry would show
     const before = writesOf(storage);
 
     await answer(user, 'discard');
@@ -744,7 +744,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
     const { storage, project, user } = await open(['Alpha'], { isAutosaveOn: true });
 
     await addNode(user);
-    cleanup(); // well before the autosave timer
+    cleanup(); // Well before the autosave timer
     await waitFor(() => expect(schemaWrites(storage)).toHaveLength(1));
     expect(await nodesInFile(storage, project)).toBe(1);
   });
@@ -755,7 +755,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     try {
-      // not userEvent: its waits run on the timers that are faked here
+      // Not userEvent: its waits run on the timers that are faked here
       fireEvent.keyDown(
         screen
           .getAllByTestId('palette-item')
@@ -764,7 +764,7 @@ describe('EditorScreen: the screen goes away with unsaved changes', () => {
       );
       expect(nodeCount()).toBe('1 node');
       cleanup();
-      // well past the autosave delay: a timer that outlived the screen would have written by now
+      // Well past the autosave delay: a timer that outlived the screen would have written by now
       await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 5);
     } finally {
       vi.useRealTimers();
@@ -1229,7 +1229,7 @@ describe('EditorScreen: autosave switch', () => {
     await addNode(user);
     storage.log.length = 0;
 
-    // the autosave timer of the edit fires with autosave off and writes nothing
+    // The autosave timer of the edit fires with autosave off and writes nothing
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, AUTOSAVE_DELAY_MS + 200));
     });
@@ -1314,7 +1314,7 @@ describe('EditorScreen: shortcuts (decision 5)', () => {
 
     await user.clear(field);
     await user.type(field, 'Chat Server');
-    // the field still has the focus: no blur has happened
+    // The field still has the focus: no blur has happened
     expect(document.activeElement).toBe(field);
     await user.keyboard('{Control>}s{/Control}');
     await waitFor(() =>

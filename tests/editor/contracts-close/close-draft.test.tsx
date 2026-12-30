@@ -300,7 +300,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     const field = screen.getByLabelText('Message name') as HTMLInputElement;
 
     expect(field.value).toBe('OrderCreatedX');
-    // the draft was committed by the close request: one undo takes it back
+    // The draft was committed by the close request: one undo takes it back
     await rig.user.click(document.body);
     await rig.user.keyboard('{Control>}z{/Control}');
     await waitFor(() =>
@@ -308,7 +308,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
         'OrderCreated',
       ),
     );
-    // and a second close asks nothing (nothing unsaved after undo)
+    // And a second close asks nothing (nothing unsaved after undo)
     const again = requestClose();
 
     await again.settled;

@@ -45,7 +45,7 @@ const FOREIGN_CALLS = [
   'createElementNS',
   'cloneNode',
   'JSON.stringify',
-  // i18next, zod, vitest and its matchers
+  // `i18next`, zod, vitest and its matchers
   'addResourceBundle',
   'zod.catch',
   'vi.stubEnv',
@@ -54,7 +54,7 @@ const FOREIGN_CALLS = [
   'toHaveBeenNthCalledWith',
   'toHaveProperty',
   'toHaveBeenCalledExactlyOnceWith',
-  // testing-library and the TypeScript compiler
+  // `testing-library` and the TypeScript compiler
   'findByTestId',
   'vi.stubGlobal',
   'ts.preProcessFile',
@@ -69,32 +69,35 @@ const MORE_TEST_SUPPORT = [
 
 /** Yes/no names somebody else chose: see the reason at each. */
 const FOREIGN_NAMES = [
-  // a field of the saved settings file
+  // A field of the saved settings file
   'autosave',
-  // attributes of HTML and the props of Radix and React Flow that repeat them
+  // Attributes of HTML and the props of Radix and React Flow that repeat them
   'checked',
   'disabled',
   'open',
   'readOnly',
   'required',
   'selected',
-  // a prop of the Radix dialog that the props of our dialog repeat
+  // A prop of the Radix dialog that the props of our dialog repeat
   'defaultOpen',
-  // the option of `mkdir` and `remove` of the Tauri fs plugin, which its fake repeats
+  // The option of `mkdir` and `remove` of the Tauri fs plugin, which its fake repeats
   'recursive',
-  // the result of a call, as in `Response.ok`
+  // The result of a call, as in `Response.ok`
   'ok',
-  // options of `addEventListener` and fields of a keyboard event, which the fakes of tests repeat
+  // Options of `addEventListener` and fields of a keyboard event, which the fakes of tests repeat
   'capture',
   'repeat',
   'shiftKey',
-  // the option of the Playwright locators
+  // The option of the Playwright locators
   'exact',
-  // the answer of `MediaQueryList`
+  // The answer of `MediaQueryList`
   'matches',
-  // the result of `safeParse` of zod
+  // The result of `safeParse` of zod
   'success',
 ];
+
+/** Words that tools read in a comment and that the rule does not skip by itself, as it skips `eslint-…`. */
+const TOOL_DIRECTIVES = 'prettier-ignore|v8 ignore';
 
 const PREFIXES = ['is', 'has', 'can', 'should', 'IS_', 'HAS_', 'CAN_', 'SHOULD_'];
 
@@ -109,7 +112,7 @@ const YES_NO_NAME = {
 
 const NAMING = [
   { selector: ['variable', 'parameter'], ...YES_NO_NAME },
-  // a destructured name is the name of a field, which is checked where it is declared
+  // A destructured name is the name of a field, which is checked where it is declared
   {
     selector: ['variable', 'parameter'],
     modifiers: ['destructured'],
@@ -123,7 +126,7 @@ const NAMING = [
   },
 ];
 
-// a `__name` is a flag a test hangs on the window of the page: it must not look like a name of the app
+// A `__name` is a flag a test hangs on the window of the page: it must not look like a name of the app
 const NOT_FOREIGN_IN_TESTS = { ...NOT_FOREIGN, regex: `^(__.*|${FOREIGN_NAMES.join('|')})$` };
 
 const TEST_NAMING = NAMING.map((option) => ({ ...option, filter: NOT_FOREIGN_IN_TESTS }));
@@ -174,13 +177,19 @@ const EVERY_FILE = {
     'local/blank-around-block-call': 'error',
     'local/max-ternary-lines': 'error',
     'local/no-nested-ternary': 'error',
-    // every line counts, blank ones and comments too: the reader scrolls through all of them
+    // Every line counts, blank ones and comments too: the reader scrolls through all of them
     'max-lines': ['error', { max: MAX_FILE_LINES }],
     'local/function-declaration': 'error',
     'local/no-ticket-in-comment': 'error',
     'local/no-russian-comment': 'error',
     'local/max-comment-lines': 'error',
     'local/block-comment-shape': 'error',
+    // Neighbouring `//` lines are one comment; a name from the code takes backticks and keeps its case
+    'capitalized-comments': [
+      'error',
+      'always',
+      { ignoreConsecutiveComments: true, ignorePattern: TOOL_DIRECTIVES },
+    ],
     '@typescript-eslint/no-non-null-assertion': 'error',
     eqeqeq: ['error', 'always'],
     'no-negated-condition': 'error',
@@ -227,7 +236,7 @@ function wholeNames(root) {
       files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}', ...scripts],
       rules: { 'local/whole-words': 'error', 'local/letter-number': 'error' },
     },
-    // the types of the other files of `src/**` come from the block of typed files above
+    // The types of the other files of `src/**` come from the block of typed files above
     { files: ['src/**/*.{ts,tsx}'], rules: typedNames },
     {
       files: ['src/**/*.test.{ts,tsx}'],
@@ -243,7 +252,7 @@ function wholeNames(root) {
       languageOptions: typesFrom(root, { project: './tsconfig.tests-dom.json' }),
       rules: typedNames,
     },
-    // the product code gets the same check from the block of typed files above
+    // The product code gets the same check from the block of typed files above
     {
       files: ['src/**/*.test.{ts,tsx}', 'tests/**/*.{ts,tsx}'],
       rules: { '@typescript-eslint/naming-convention': ['error', ...TEST_NAMING] },

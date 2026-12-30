@@ -273,7 +273,7 @@ async function expectRefusal(stage: Stage, { code, place }: { code: string; plac
     return;
   }
 
-  // the schema could not be written, its reason is told, and nothing of X is on the disk
+  // The schema could not be written, its reason is told, and nothing of X is on the disk
   expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(place) });
   expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
   expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
@@ -295,7 +295,7 @@ async function expectOwnAgain(stage: Stage) {
 
   expect(await Promise.all(all.map((name) => stage.world.get(`schemas/${name}`)))).toEqual([GONE]);
   expect(await stage.titleOnDisk()).toBe('edited');
-  // and now it is its own: the next write reads nothing and copies nothing
+  // And now it is its own: the next write reads nothing and copies nothing
   const from = stage.storage.log.length;
 
   stage.retitle('later');
@@ -323,7 +323,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       'manifest_unreadable',
       (stage) => async () => {
         await lose(stage);
-        // the read of the stamp passes: it is the one this runs before; the first one of the repeat does not
+        // The read of the stamp passes: it is the one this runs before; the first one of the repeat does not
         stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, async () =>
           stage.storage.break('readText', 'project.json'),
         );
@@ -349,7 +349,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       (stage) => async () => {
         await lose(stage);
 
-        // the repeat finds the place free; Y takes it before the stamp of the repeat
+        // The repeat finds the place free; Y takes it before the stamp of the repeat
         stage.storage.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
           await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_y', 'x')));
           await stage.world.edit((all) => [
@@ -478,7 +478,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
 
     stage.dispatch({ type: 'removeContract', edgeId: 'e_1', contractId: 'c_1' });
 
-    // the number of contracts changed too, so the sheet is written first
+    // The number of contracts changed too, so the sheet is written first
     stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: 1 }, () => {
       stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, async () => {
         await replace(stage, OF_SCHEMA_Z)();
@@ -522,7 +522,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
       expect(await Promise.all(all.map((name) => stage.world.get(`schemas/${name}`)))).toEqual(
         there === GONE ? [GONE] : [],
       );
-      // the file left at the first path is of Z: nobody takes it away
+      // The file left at the first path is of Z: nobody takes it away
       expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);
 
       if (status === 'error') {
@@ -540,7 +540,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
     stage.retitle('edited');
     await stage.save();
     stage.move(5);
-    await stage.save(); // the entry is back with the sheet, the contracts are refused
+    await stage.save(); // The entry is back with the sheet, the contracts are refused
     stage.session.select(SCHEMA_Z.id);
     await waitUntil(() => expect(stage.question()).not.toBeNull());
     stage.session.answerLeave('discard');

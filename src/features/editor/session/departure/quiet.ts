@@ -20,7 +20,7 @@ export function leaveQuietly<Result>(
 ): void {
   const { postpones } = departure;
 
-  // when the question is asked from the operation below, its answer settles the promise
+  // When the question is asked from the operation below, its answer settles the promise
   void attempt(context, () => whileDeparting(context, () => runQuietWay(context, departure)), {
     postpones,
   }).then((done) => {
@@ -57,7 +57,7 @@ async function runQuietWay<Result>(
     await operations.pointerHeld;
     await laterPressesReleased(operations.pressesAtCreate);
 
-    // the click of that press may have saved the schema or switched the autosave on: decided anew
+    // The click of that press may have saved the schema or switched the autosave on: decided anew
     const isSettled = await waitUntilSettled(context, current);
 
     if (!isSettled) {
@@ -93,16 +93,16 @@ async function askAfter<Result>(
     await operations.pointerHeld;
     await laterPressesReleased(operations.pressesAtCreate);
 
-    // nobody leaves the open schema: nothing to ask
+    // Nobody leaves the open schema: nothing to ask
     if (shouldStay(context)) {
-      // so it stays even if what held it is closed by the end: its changes would be dropped
+      // So it stays even if what held it is closed by the end: its changes would be dropped
       operations.isUnasked = true;
 
       return go(false);
     }
   }
 
-  // a way out that was called off asks nothing
+  // A way out that was called off asks nothing
   if (isCalledOff?.()) {
     return null;
   }

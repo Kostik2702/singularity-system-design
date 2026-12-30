@@ -40,7 +40,7 @@ it.each([
     () => false,
   );
 
-  // macOS takes both forms for one name; a disk that does not is told apart in `written.test.ts` too
+  // `macOS` takes both forms for one name; a disk that does not is told apart in `written.test.ts` too
   if (process.platform === 'darwin') {
     expect(canOpen).toBe(true);
   }

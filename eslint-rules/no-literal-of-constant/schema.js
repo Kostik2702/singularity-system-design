@@ -1,4 +1,4 @@
-// numbers are let in because a map of constants may hold them; the rule itself looks at the strings only
+// Numbers are let in because a map of constants may hold them; the rule itself looks at the strings only
 const CONSTANT_MAP = {
   type: 'object',
   additionalProperties: { type: ['string', 'number'] },

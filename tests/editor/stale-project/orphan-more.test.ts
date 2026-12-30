@@ -62,7 +62,7 @@ describe('every call of the disk fails in turn, then another one at the repeat',
           const label = `${first}, ${second}: ${room.calls.log.slice(from).join(' | ')}`;
 
           expect(await room.lost(), label).toEqual([]);
-          // the bar is there when the contracts are, and not before
+          // The bar is there when the contracts are, and not before
           const hasLanded = !(await room.disk())!.includes('"c2"');
 
           expect(room.bars().length, label).toBe(hasLanded ? 1 : 0);
@@ -73,7 +73,7 @@ describe('every call of the disk fails in turn, then another one at the repeat',
         expect(room.status()).toBe('saved');
 
         if (isUnread) {
-          // the copy made before could not be looked at: another one is made, nothing is lost
+          // The copy made before could not be looked at: another one is made, nothing is lost
           expect(await room.copies()).toEqual([OLD, OLD]);
           expect(room.bars()).toHaveLength(1);
           expect(await room.titles()).toEqual(titles);
@@ -220,7 +220,7 @@ describe('the schema is gone and comes back, the contracts with e2', () => {
       expect(room.status()).toBe('saved');
       expect(await room.lost()).toEqual([]);
       expect(await room.titles()).toEqual({ e1: ['mine'] });
-      // e2 is in one copy for every time it lay on the disk when the window wrote
+      // `e2` is in one copy for every time it lay on the disk when the window wrote
       const hasCopy = isBroughtBack || !gone.includes('contracts');
 
       expect(await room.copies()).toEqual(
@@ -280,7 +280,7 @@ describe('an edge of this session beside the lying one', () => {
         await room.save();
       }
 
-      // the contracts of an edge deleted in this session stay in the file until the next one
+      // The contracts of an edge deleted in this session stay in the file until the next one
       await expectKeptOnce(room, { was: WAS, titles: { e1: ['mine'], e3: ['c3'] } });
       room.editor().undo();
       room.editor().undo();
@@ -298,7 +298,7 @@ describe('an edge of this session beside the lying one', () => {
 
       expect(room.status()).toBe('saved');
       await expectKeptOnce(room, { was: WAS, titles: { e1: ['c1'], e3: ['c3'] } });
-      // deleted once more, a refusal, the repeat: e3 is of this session, no copy is made for it
+      // Deleted once more, a refusal, the repeat: e3 is of this session, no copy is made for it
       room.remove('e3');
       room.title('late');
       room.calls.failNext('readBytes', CONTRACTS_PATH_X);

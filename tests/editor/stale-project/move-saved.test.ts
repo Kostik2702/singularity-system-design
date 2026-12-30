@@ -250,7 +250,7 @@ describe('S-6 a contracts file appears only when there is something to write', (
         isFileThere: true,
       },
     ],
-    // a key this format does not know is kept, so such a document is not empty
+    // A key this format does not know is kept, so such a document is not empty
     [
       'no contracts, but an unknown key',
       { make: () => blank({ later: { a: 1 } }), act: () => {}, isFileThere: true },
@@ -496,7 +496,7 @@ it('S-16 the reversal is undone between the writes and x.json is written no more
     JSON.stringify(pair) !== JSON.stringify(REVERSED);
 
   expect(question.hasHalfSavedLink ?? false).toBe(isApart);
-  // the case is the one it is meant to be: the undone contracts beside the turned schema
+  // The case is the one it is meant to be: the undone contracts beside the turned schema
   expect(isApart).toBe(true);
   stage.storage.mend();
   stage.session.answerLeave('save');
@@ -531,7 +531,7 @@ it('S-17 X is taken out again and again: one pass a save', async () => {
   const stage = await edited();
 
   await takeOut(stage);
-  // right after X came to project.json: before the next read of it
+  // Right after X came to project.json: before the next read of it
   const again = (): void =>
     stage.storage.before({ op: 'writeText', ends: MANIFEST, nth: 1 }, () =>
       stage.storage.before({ op: 'readText', ends: MANIFEST, nth: 1 }, async () => {

@@ -34,7 +34,7 @@ import {
   expectWaitOver,
 } from '@/features/editor/screen/test-support';
 
-// far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
+// Far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
 const WAIT_LIMIT_MS = 15_000;
 
 configure({ asyncUtilTimeout: WAIT_LIMIT_MS });
@@ -263,7 +263,7 @@ async function pressedAtOnce() {
 }
 
 async function back() {
-  // the key is heard only once the feature is mounted (first load of its chunk)
+  // The key is heard only once the feature is mounted (first load of its chunk)
   await waitFor(() => {
     if (!isSheetUp()) {
       fireEvent.keyDown(document, { key: 'Escape' });
@@ -350,7 +350,7 @@ describe('SessionView: back on the schema while the contracts are read', () => {
       expect(probe.store!.getState().schema).toBe(schema);
       expect(status()).toBe('');
       expect(await storage.inner.readText(contractsPath)).toBe(contracts);
-      // round trip once more: still one gate
+      // Round trip once more: still one gate
       await enterContractsView();
       await back();
       expect(busy()).toEqual(BUSY);
@@ -502,7 +502,7 @@ describe('SessionView: the read gives no result or throws', () => {
         await act(async () => done.reject(new Error('boom')));
         await free();
         await settle();
-        // nothing but the exception itself
+        // Nothing but the exception itself
         expect(seen.filter((error) => (error as Error).message !== 'boom')).toEqual([]);
       } finally {
         process.off('unhandledRejection', on);
@@ -577,7 +577,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     expect(fromOfE1()).toBe('a');
     await act(async () => held.release());
     await waitFor(() => expect(nameOfSchemaA()).toBe('BA'));
-    // both parts of Alpha are on the disk, each once
+    // Both parts of Alpha are on the disk, each once
     const schema = JSON.parse(await storage.inner.readText(schemaPath));
 
     expect(schema.edges[0].from.node).toBe('b');
@@ -589,7 +589,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     await expectBetaFreeOfTheWait();
   });
 
-  // the list of schemas is not drawn in the contracts view: the way out there is the one to the projects
+  // The list of schemas is not drawn in the contracts view: the way out there is the one to the projects
   it.each([false, true])('strict=%s: from the contracts view to the projects', async (isStrict) => {
     const { storage, contractsPath, held, onBack } = await reverseWithReadParked({
       isStrict,
@@ -608,7 +608,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     expect(errors.mock.calls).toEqual([]);
   });
 
-  // a reversal cannot be begun while a schema is being created
+  // A reversal cannot be begun while a schema is being created
   it('while a schema is created the button is under inert, and it is back after a refusal', async () => {
     const { storage } = await open();
 
@@ -620,7 +620,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
     const field = screen.getByTestId('schema-name-editor').querySelector('input')!;
 
     fireEvent.change(field, { target: { value: 'Delta' } });
-    // no wait between: the panel is shut by the very event that starts the creation
+    // No wait between: the panel is shut by the very event that starts the creation
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(reverseButton().closest('[inert]')).not.toBeNull();
     await act(async () => write.reached);
@@ -646,7 +646,7 @@ describe('SessionView: the schema is switched or the screen is unmounted during 
   });
 });
 
-// only the sheet shows the bar of a missing chunk, and it is not mounted in the contracts view
+// Only the sheet shows the bar of a missing chunk, and it is not mounted in the contracts view
 describe('SessionView: the way out is stopped by a reversal without a result', () => {
   const BAR = /Изменение не применено/;
 

@@ -8,18 +8,18 @@ import { appErrors, kindOf, listDir, readFixture } from './support';
 
 interface Expectation {
   file: string;
-  /** several codes where the specification does not tell the cases apart */
+  /** Several codes where the specification does not tell the cases apart */
   codes: FormatErrorCode[];
-  /** the place in the file, in the notation of FormatError.path */
+  /** The place in the file, in the notation of FormatError.path */
   path?: string;
-  /** what the message must name: the field, the id, the version */
+  /** What the message must name: the field, the id, the version */
   mentions: string[];
 }
 
 const MISSING_OR_SHAPE: FormatErrorCode[] = ['invalid_shape', 'missing_version'];
 
 const BAD: Expectation[] = [
-  // a missing required field or a wrong shape
+  // A missing required field or a wrong shape
   { file: 'not-object.schema.json', codes: ['invalid_shape'], mentions: [] },
   {
     file: 'missing-format-version.schema.json',
@@ -106,15 +106,15 @@ const BAD: Expectation[] = [
     path: 'layout.edges.e_ws.waypoints',
     mentions: ['waypoints'],
   },
-  // repeated id
+  // Repeated id
   { file: 'duplicate-node-id.schema.json', codes: ['duplicate_id'], mentions: ['n_ui'] },
   { file: 'duplicate-edge-id.schema.json', codes: ['duplicate_id'], mentions: ['e_ws'] },
-  // ids are unique across the project: a node and a link cannot share one
+  // Ids are unique across the project: a node and a link cannot share one
   { file: 'node-edge-id-collision.schema.json', codes: ['duplicate_id'], mentions: ['n_ui'] },
-  // a link to a missing node
+  // A link to a missing node
   { file: 'dangling-edge-from.schema.json', codes: ['dangling_edge'], mentions: ['n_ghost'] },
   { file: 'dangling-edge-to.schema.json', codes: ['dangling_edge'], mentions: ['n_ghost'] },
-  // the key __proto__ is refused, not kept
+  // The key __proto__ is refused, not kept
   {
     file: 'reserved-key-proto.schema.json',
     codes: ['reserved_key'],
@@ -127,7 +127,7 @@ const BAD: Expectation[] = [
     path: 'schemas[0].__proto__',
     mentions: ['__proto__'],
   },
-  // constructor and prototype are reserved ids just as __proto__ is
+  // `constructor` and prototype are reserved ids just as `__proto__` is
   {
     file: 'reserved-id-constructor.schema.json',
     codes: ['reserved_id'],
@@ -140,13 +140,13 @@ const BAD: Expectation[] = [
     path: 'edges[0].id',
     mentions: ['prototype'],
   },
-  // a newer version has its own code and names both versions
+  // A newer version has its own code and names both versions
   {
     file: 'format-version-newer.schema.json',
     codes: ['newer_version'],
     mentions: [String(SCHEMA_FORMAT_VERSION + 1), String(SCHEMA_FORMAT_VERSION)],
   },
-  // broken JSON
+  // Broken JSON
   { file: 'truncated.schema.txt', codes: ['invalid_json'], mentions: [] },
   { file: 'trailing-comma.schema.txt', codes: ['invalid_json'], mentions: [] },
   { file: 'empty.schema.txt', codes: ['invalid_json'], mentions: [] },

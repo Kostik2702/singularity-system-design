@@ -8,7 +8,7 @@ export const CONTRACTS_NAMESPACE = 'contracts';
 
 const FALLBACK: Language = LANGUAGE.en;
 
-// the bundler cuts chunks by the literal paths in `import()`
+// The bundler cuts chunks by the literal paths in `import()`
 const LOADERS: Record<Language, () => Promise<TranslationModule>> = {
   en: () => import('./locales/contracts/en.json'),
   ru: () => import('./locales/contracts/ru.json'),

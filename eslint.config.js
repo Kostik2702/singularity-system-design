@@ -24,7 +24,7 @@ async function mapsOfFile(name) {
 }
 
 /**
- * src/** takes the strings of these maps and does not write them again. The folder is the list: a new
+ * `src/**` takes the strings of these maps and does not write them again. The folder is the list: a new
  * file there is a new map.
  */
 const CONSTANT_MAPS = (
@@ -99,7 +99,7 @@ const noAnonymousInCode = {
 };
 
 const noAnonymousInTypes = {
-  // the body of `type X = { … }` is the one place where an object type already has a name
+  // The body of `type X = { … }` is the one place where an object type already has a name
   selector:
     ':matches(TSTypeLiteral, TSMappedType):not(TSTypeAliasDeclaration > :matches(TSTypeLiteral, TSMappedType))',
   message:
@@ -158,14 +158,14 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    // a ternary inside a ternary is a riddle: the fork is written as `if` with early return or a map
+    // A ternary inside a ternary is a riddle: the fork is written as `if` with early return or a map
     rules: { 'no-nested-ternary': 'error' },
   },
   {
-    // every block has braces, and the logical parts of a body are told apart by a blank line
+    // Every block has braces, and the logical parts of a body are told apart by a blank line
     rules: {
       curly: ['error', 'all'],
-      // built into ESLint until 11 removes it: then take the same rule from @stylistic/eslint-plugin
+      // Built into ESLint until 11 removes it: then take the same rule from @stylistic/eslint-plugin
       'padding-line-between-statements': [
         'error',
         { blankLine: 'always', prev: ['const', 'let', 'var'], next: '*' },
@@ -205,7 +205,7 @@ export default tseslint.config(
     },
   },
   {
-    // a function is small enough to be read at once; what old code breaks is listed in
+    // A function is small enough to be read at once; what old code breaks is listed in
     // eslint-suppressions.json, and that list only shrinks
     plugins: { local: LOCAL },
     rules: {
@@ -215,7 +215,7 @@ export default tseslint.config(
       'local/max-condition-parts': 'error',
     },
   },
-  // a component is mostly markup
+  // A component is mostly markup
   { files: ['**/*.tsx'], rules: { 'max-lines-per-function': functionLength(MAX_COMPONENT_LINES) } },
   { files: ANY_LENGTH, rules: { 'max-lines-per-function': 'off' } },
   {
@@ -241,7 +241,7 @@ export default tseslint.config(
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/common/constants/**', 'src/**/*.test.{ts,tsx}'],
-    // the expected type of a place decides which map a string belongs to
+    // The expected type of a place decides which map a string belongs to
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },

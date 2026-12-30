@@ -520,7 +520,7 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
     await prepare(page, { shouldHold: false });
     await openEmptySheet(page, { project: 'Chat', url: APP_URL });
 
-    // the sheet breaks with a node unsaved and the last write hangs: the only way to the list with a write running
+    // The sheet breaks with a node unsaved and the last write hangs: the only way to the list with a write running
     await page.evaluate(() => {
       const testWindow = window as unknown as Stand;
 
@@ -741,7 +741,7 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
 
     expect(at, 'specimen: the page is scrolled').toBeGreaterThan(0);
     await expect(rows(page).first()).not.toBeInViewport();
-    // the gear is above the screen now, so not a mouse
+    // The gear is above the screen now, so not a mouse
     await gear(page).evaluate((element: HTMLElement) => element.click());
     await expect(settingsDialog(page)).toBeVisible();
     await escape(page);
@@ -751,7 +751,7 @@ test.describe('a list longer than the window stays where it was scrolled to', ()
     await page.keyboard.press('Tab');
     await expect(rows(page).nth(1)).toBeFocused();
     await expect(rows(page).nth(1)).toBeInViewport({ ratio: 1 });
-    // specimen: an ordinary focus on the first row does scroll this page
+    // Specimen: an ordinary focus on the first row does scroll this page
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await rows(page)
       .first()

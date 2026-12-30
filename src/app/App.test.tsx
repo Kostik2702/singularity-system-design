@@ -551,7 +551,7 @@ describe('closing the window with unsaved work', () => {
 
       const { unmount } = render(<App platform={loader(makePlatform(storage))} />);
 
-      // the browser platform has no onCloseRequested
+      // The browser platform has no onCloseRequested
       await userEvent.click(await screen.findByTestId('project-row'));
       await screen.findByTestId('title-block');
       expect(unload()).toBe(false);
@@ -675,7 +675,7 @@ describe('closing the window waits for the settings write', () => {
 
   it('a write queued while the close is already waiting is waited for too', async () => {
     const { storage, close, drain } = await openList();
-    // every write of the settings file stops at a gate of its own
+    // Every write of the settings file stops at a gate of its own
     const gates: Array<() => void> = [];
     const original = storage.writeText.bind(storage);
 
@@ -697,7 +697,7 @@ describe('closing the window waits for the settings write', () => {
     await drain();
     expect(request.settled()).toBe(false);
 
-    // the window is already waiting when the next write is queued
+    // The window is already waiting when the next write is queued
     act(() => {
       void captured!.updateSettings({ autosave: false });
     });
@@ -805,7 +805,7 @@ describe('closing the window during a rename of a schema', () => {
     return handler!;
   }
 
-  // the rename writes the schema file first, then project.json: hold the second write
+  // The rename writes the schema file first, then project.json: hold the second write
   function holdManifestWrite(storage: MemoryStorage) {
     let release = () => {};
     let reached = () => {};
@@ -1094,7 +1094,7 @@ describe('closing the window around the end of an editor screen', () => {
 
   it('a rename that fails after the close request: the window is not closed silently', async () => {
     const { storage, close, drain } = await openEditor({ autosave: false });
-    // the rename writes the schema file first, then project.json: hold the second write
+    // The rename writes the schema file first, then project.json: hold the second write
     let release = () => {};
     let reached = () => {};
     const open = new Promise<void>((resolve) => {
@@ -1109,7 +1109,7 @@ describe('closing the window around the end of an editor screen', () => {
         spy.mockImplementation(original);
         reached();
         await open;
-        storage.failNextWrite(); // the write the rename is waiting for fails
+        storage.failNextWrite(); // The write the rename is waiting for fails
       }
 
       return original(path, text);

@@ -363,7 +363,7 @@ test('S-2 a palette node carried over the panel lands on the sheet where it was 
   await expect(node).toHaveAttribute('data-selected', 'true');
   const at = await centre(node);
 
-  // half a step of the grid on either side, and the pixel of the border
+  // Half a step of the grid on either side, and the pixel of the border
   expect(Math.abs(at.x - goal.x)).toBeLessThanOrEqual(13);
   expect(Math.abs(at.y - goal.y)).toBeLessThanOrEqual(13);
   await expectState(page, 'dirty');
@@ -687,7 +687,7 @@ test('S-12 a word dragged from field to field inside the app moves', async ({ pa
   const from = await name.evaluate((element) => {
     const [rect, style] = [element.getBoundingClientRect(), getComputedStyle(element)];
 
-    // inside the first letters of the selected word
+    // Inside the first letters of the selected word
     return { x: rect.x + parseFloat(style.paddingLeft) + 10, y: rect.y + rect.height / 2 };
   });
   const to = (await description.boundingBox())!;
@@ -766,7 +766,7 @@ test.describe('S-13 the guard is there on every start and every screen', () => {
     await page.goto(APP_URL);
     await expect(byTestId(page, 'create-project')).toBeVisible();
 
-    // the sheet needs a ResizeObserver: without it the editor screen fails and nothing else does
+    // The sheet needs a ResizeObserver: without it the editor screen fails and nothing else does
     await page.evaluate(() => {
       window.ResizeObserver = class {
         constructor() {

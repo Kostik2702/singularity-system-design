@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { canShowSystemMenu } from './system-menu';
 
-// jsdom has no layout: the element at the point and the rectangle of the selected text are set by hand.
+// `jsdom` has no layout: the element at the point and the rectangle of the selected text are set by hand.
 afterEach(() => {
   document.getSelection()?.removeAllRanges();
   document.body.replaceChildren();

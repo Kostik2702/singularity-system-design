@@ -74,7 +74,7 @@ describe('the draft hook of the contracts view when the chunk fails (SSD-570)', 
       </AppContextProvider>,
     );
 
-    // wait for the event: the factory of the chunk ran and threw (the failure is then cached for every `import()`)
+    // Wait for the event: the factory of the chunk ran and threw (the failure is then cached for every `import()`)
     await vi.waitFor(() => expect(attempts.count).toBeGreaterThanOrEqual(1));
     // `setImmediate` runs after the microtasks drain and Node has processed the rejections of this turn,
     // so an `unhandledRejection` of the failed `import()` has been emitted by now

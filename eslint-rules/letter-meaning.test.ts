@@ -9,7 +9,7 @@ import { TYPED_LINT_TIMEOUT } from './rule-tester.js';
 
 vi.setConfig({ testTimeout: TYPED_LINT_TIMEOUT });
 
-// the rule reads types, so the probes are files of a project of their own
+// The rule reads types, so the probes are files of a project of their own
 const typed = new RuleTester({
   languageOptions: {
     parser: tseslint.parser,

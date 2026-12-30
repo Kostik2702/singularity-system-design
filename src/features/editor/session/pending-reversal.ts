@@ -13,7 +13,7 @@ export function trackReversal(context: SessionContext, done: Promise<ReversalEnd
       resolve(null);
     };
   });
-  // noted also for a dropped one: its sheet may still show it, and `install` takes it down
+  // Noted also for a dropped one: its sheet may still show it, and `install` takes it down
   const said = done.then((end) => {
     reversal.notice = end.notice;
 
@@ -32,7 +32,7 @@ export function trackReversal(context: SessionContext, done: Promise<ReversalEnd
       operations.failure = new Error('The edge is not reversed');
       awaited.heading = null;
 
-      // the schema chosen and still waiting will not be opened; a way out under way says so itself
+      // The schema chosen and still waiting will not be opened; a way out under way says so itself
       if (operations.postponed?.to !== undefined) {
         stopAwaiting(context);
       }
@@ -52,7 +52,7 @@ export function sayIfUntold(context: SessionContext, end: ReversalEnd): void {
 export function tellRefusalSince(context: SessionContext, chosenAt: ReversalEnd | null): boolean {
   const { refusal } = context.reversal;
 
-  // never set back to null: null here means that none came since `chosenAt`
+  // Never set back to null: null here means that none came since `chosenAt`
   if (refusal === null || refusal === chosenAt) {
     return false;
   }

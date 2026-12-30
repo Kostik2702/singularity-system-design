@@ -32,7 +32,7 @@ export function handleKeyDown(
   event.preventDefault();
   event.stopPropagation();
 
-  // at the limit the key moves nothing, and nothing is sent
+  // At the limit the key moves nothing, and nothing is sent
   if (moved.x === point.x && moved.y === point.y) {
     return;
   }

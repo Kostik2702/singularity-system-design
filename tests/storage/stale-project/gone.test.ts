@@ -80,13 +80,13 @@ describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
 
     await take(world, SCHEMA_Y, SCHEMA_V);
     expect(goneIn(await act(one))).toEqual(idsOf(SCHEMA_Y, SCHEMA_V));
-    // the window keeps them, project.json does not have them
+    // The window keeps them, project.json does not have them
     expect(idsIn(one)).toEqual(expect.arrayContaining([SCHEMA_Y.id, SCHEMA_V.id]));
     const left = await idsOnDisk(world);
 
     expect(left).not.toContain(SCHEMA_Y.id);
     expect(left).not.toContain(SCHEMA_V.id);
-    // the next one says it again: the answer is complete, not a change
+    // The next one says it again: the answer is complete, not a change
     expect(goneIn(await act(one))).toEqual(idsOf(SCHEMA_Y, SCHEMA_V));
   });
 
@@ -194,7 +194,7 @@ describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: 
 
     await does(world, one);
     const file = await sheetOf(world);
-    // the refusal to open, where there is one, does not say it either
+    // The refusal to open, where there is one, does not say it either
     const opened = said(await one.load(SCHEMA_Y.id));
 
     expect(opened.error?.isRemoved).toBeUndefined();
@@ -289,7 +289,7 @@ describe.each(KINDS)('S-20 the refusal says that the schema was removed: %s', (k
 
     expect(opened).toMatchObject({ ok: false, error: { isRemoved: true } });
     expect(goneIn(opened)).toEqual(idsOf(SCHEMA_Y, SCHEMA_V));
-    // one reading of project.json serves the whole action
+    // One reading of project.json serves the whole action
     expect(manifestReads(one)).toBe(1);
     const renamed = said(await one.rename(SCHEMA_Y.id, 'Новая'));
 
@@ -322,7 +322,7 @@ describe.each(KINDS)('S-21 another refusal is not told as a removal: %s', (kind)
       expect(answer.error!.gone ?? []).not.toContain(SCHEMA_Y.id);
     }
 
-    // the entry is whole: also the write that follows keeps Y
+    // The entry is whole: also the write that follows keeps Y
     expect(goneIn(await one.rename(SCHEMA_Z.id, 'Новая'))).toEqual([SCHEMA_V.id]);
     expect(await world.fileOf(SCHEMA_Y.id)).toBe(SCHEMA_Y.file);
   });

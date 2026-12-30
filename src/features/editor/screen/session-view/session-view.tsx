@@ -17,7 +17,7 @@ export function SessionView({ session, children, ...props }: MaybeSessionViewPro
   const [contractsOf, onContracts] = useState<number | null>(null);
   const { isExportOpen, onExportOpen } = useExportWish(session, model);
   const { keepTarget, dropTarget } = useKeptFocus(session?.key);
-  // the contracts view has no left column
+  // The contracts view has no left column
   const isColumnShown = session === null || contractsOf !== session.key;
   const column = (
     <SessionColumn

@@ -14,7 +14,7 @@ export function directRoute(
 ): Point[] {
   const stops: Point[] = [source, ...waypoints, target];
   const raw: Point[] = [{ x: source.x, y: source.y }];
-  // whether the leg that has just been drawn was horizontal; the source side stands in for the first
+  // Whether the leg that has just been drawn was horizontal; the source side stands in for the first
   let isHorizontal = isHorizontalSide(source.side);
   let isFirst = true;
 
@@ -29,7 +29,7 @@ export function directRoute(
     const isLast = i === stops.length - 1;
 
     if (from.x !== to.x && from.y !== to.y) {
-      // true: the first leg is horizontal, to (b.x, a.y)
+      // `true`: the first leg is horizontal, to (`b.x`, `a.y`)
       let isHorizontalFirst: boolean;
 
       if (isLast) {

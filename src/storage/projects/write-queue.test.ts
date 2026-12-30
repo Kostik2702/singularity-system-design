@@ -168,7 +168,7 @@ describe('the write queue of a project', () => {
     const holder = saveSchema({ adapter: storage, project }, renamed(schema, 'Held'), NOW);
 
     await gate.reached;
-    // queued behind the held write; its schema file write is the next one in the folder and fails
+    // Queued behind the held write; its schema file write is the next one in the folder and fails
     storage.failOn('writeText', { match: `${project.dir}/schemas/` });
     const failing = saveSchema({ adapter: storage, project }, renamed(schema, 'Failing'), NOW);
     const next = saveSchema({ adapter: storage, project }, renamed(schema, 'Next'), NOW);
@@ -213,8 +213,8 @@ describe('the write queue of a project', () => {
     const reading = loadSchema(storage, project, schema.id);
     const later = saveSchema({ adapter: storage, project }, renamed(schema, 'Later'), NOW);
 
-    await gate.reached; // the later write is held now
-    const read = unwrap(await reading); // and the read still came back
+    await gate.reached; // The later write is held now
+    const read = unwrap(await reading); // And the read still came back
 
     expect(read.name).toBe('Sheet');
     gate.release();
@@ -269,7 +269,7 @@ describe('the write queue of a project', () => {
     const later = new Promise<void>((resolve) => {
       reachStorage = resolve;
     });
-    // a caller with a queue of its own: it decided to write, and calls `saveSchema` a moment later
+    // A caller with a queue of its own: it decided to write, and calls `saveSchema` a moment later
     const outside = later.then(() =>
       saveSchema({ adapter: storage, project: first.project }, renamed(first.schema, 'Late'), NOW),
     );

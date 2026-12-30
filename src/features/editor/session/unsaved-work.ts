@@ -34,7 +34,7 @@ export function createUnsavedWork(context: SessionContext): SessionUnsavedWork {
 }
 
 function holdDrafts(context: SessionContext): void {
-  // the close of the window is a way out: a second "+" is not opened under its question
+  // The close of the window is a way out: a second "+" is not opened under its question
   supersede(context, { isClosing: true });
   setState(context, { isClosing: true });
   context.unsaved.flushDrafts?.(DRAFT_FLUSH_REQUEST.hold);
@@ -53,7 +53,7 @@ function hasUnsavedChanges(context: SessionContext): boolean {
     return false;
   }
 
-  // a waiting reversal is unsaved work too: a browser tab cannot wait for it, it warns
+  // A waiting reversal is unsaved work too: a browser tab cannot wait for it, it warns
   return context.reversal.pending !== null || current.persistence.hasUnsavedChanges();
 }
 
@@ -80,14 +80,14 @@ async function flush(context: SessionContext): Promise<void> {
   // the queue, then the writes of the current session. See docs/code/editing-session.md.
   let waited: Promise<unknown>;
 
-  // once more for a reversal started while a long write was waited for
+  // Once more for a reversal started while a long write was waited for
   do {
     do {
       waited = operations.running;
       await waited;
       answerLeave(context, LEAVE_ANSWER.cancel);
 
-      // after the operation: a delete of the open schema drops the reversal
+      // After the operation: a delete of the open schema drops the reversal
       if (reversal.pending !== null) {
         sayIfUntold(context, await reversal.pending);
       }

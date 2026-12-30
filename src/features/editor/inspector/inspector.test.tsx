@@ -9,7 +9,7 @@ import { updateEdge, updateNode } from '@/model/ops';
 import { Inspector } from './inspector';
 import { nodeSelection, edgeSelection } from './test-support';
 
-// jsdom has none of these, and the Radix Select calls them
+// `jsdom` has none of these, and the Radix Select calls them
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);

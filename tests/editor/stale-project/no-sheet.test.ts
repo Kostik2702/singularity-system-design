@@ -268,7 +268,7 @@ describe('S-24 any one call fails: "saved" only over the whole pair, the next sa
       }
     }
 
-    // the loop went through every call of the save
+    // The loop went through every call of the save
     expect(count - 1).toBeGreaterThanOrEqual(8);
     expect(refused).toBeGreaterThanOrEqual(7);
   });
@@ -406,7 +406,7 @@ describe('project.json alone is erased and another schema is touched: nothing be
       await waitUntil(() => expect(stage.status()).toBe('saved'));
       await expectSavedWhole(stage);
     } else {
-      // the edit waits for the person: neither file is written unasked
+      // The edit waits for the person: neither file is written unasked
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(stage.status()).not.toBe('saved');
       expect([

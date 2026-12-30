@@ -32,7 +32,7 @@ export function handleNameBlur(editor: NameEditorContext, event: FocusEvent<HTML
     return;
   }
 
-  // a window that came over the field by itself or by a key confirms and cancels nothing; a press
+  // A window that came over the field by itself or by a key confirms and cancels nothing; a press
   // does
   if (isCoveredWithoutPress(editor.hasPressedPast)) {
     editor.setUnder([event.target.selectionStart, event.target.selectionEnd]);
@@ -83,7 +83,7 @@ function leaveField(editor: NameEditorContext) {
     return;
   }
 
-  // the field and its words leave the column: not while the palette below is pressed
+  // The field and its words leave the column: not while the palette below is pressed
   editor.onLeaving?.();
   whenReleased(() => cancelIfAway(editor));
 }

@@ -46,7 +46,7 @@ interface PartTarget {
   key?: string;
 }
 
-/** the address is taken from the current list, as the screen does */
+/** The address is taken from the current list, as the screen does */
 function type(store: EditorStore, { place, key = 'name' }: PartTarget, letter: string) {
   const list = query(store);
   const step = partStep(partAddresses(list.map((item) => item['id'] as string))[place]!);
@@ -265,7 +265,7 @@ describe('SSD-802 S-21: места нет в списке', () => {
       { type: 'removeContractPart', ...address, path: ['headers'], partId: 0 },
       'invalid_path',
     ],
-    // the type of a command does not allow it, but code without types could send it
+    // The type of a command does not allow it, but code without types could send it
     [
       'место null',
       { type: 'removeContractPart', ...address, path, partId: null as unknown as number },

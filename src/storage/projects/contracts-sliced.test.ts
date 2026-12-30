@@ -8,7 +8,7 @@ import { FIRST_DAY, clockAt, mockSlowClock } from '@/storage/testing/clock';
 import { saveContracts } from './contracts';
 import { createProject, createSchema } from './projects';
 
-// saveContracts writes in slices: the page gets control back between the entries of `edges`, and the file is the same
+// `saveContracts` writes in slices: the page gets control back between the entries of `edges`, and the file is the same
 // bytes.
 
 const ROOT = '/projects';

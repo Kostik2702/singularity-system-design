@@ -18,7 +18,7 @@ const MERGE_BY_TYPE: MergePolicyTable = {
   [SCHEMA_COMMAND.updateNode]: (command) => mergingField('node', command.id, command.patch),
   [SCHEMA_COMMAND.updateEdge]: (command) => mergingField('edge', command.id, command.patch),
   [SCHEMA_COMMAND.renameSchema]: () => merging(['schema', 'name']),
-  // typing into one field of one contract; another field or contract is a new entry
+  // Typing into one field of one contract; another field or contract is a new entry
   [CONTRACT_COMMAND.setContractValue]: (command) =>
     merging(['contract', command.edgeId, command.contractId, command.path]),
   [SCHEMA_COMMAND.moveNodes]: mergingKeyboardMove,

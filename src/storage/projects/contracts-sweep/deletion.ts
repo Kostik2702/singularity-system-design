@@ -147,7 +147,7 @@ export async function removeFilesOfDeleted(
     await attempt(file.path, () => adapter.remove(file.path));
   }
 
-  // by `id`, the key of a schema file; a live one is left by either rule above
+  // By `id`, the key of a schema file; a live one is left by either rule above
   const inside = schema.keys?.id;
 
   return inside !== undefined && liveIds.has(inside) ? inside : undefined;

@@ -26,7 +26,7 @@ const met = {
 };
 
 beforeAll(async () => {
-  // the lazy parts are loaded beforehand, so a run takes the same course every time
+  // The lazy parts are loaded beforehand, so a run takes the same course every time
   await import('@/features/editor/screen/session-contracts');
   await import('@/storage/projects/contracts');
 });
@@ -197,7 +197,7 @@ async function run(seed: number): Promise<void> {
     await expectContracts(idsOf(state.contracts.doc), entry.file);
   };
 
-  // a schema without contracts has no file of them
+  // A schema without contracts has no file of them
   const expectContracts = async (ids: unknown, schemaFile: string) => {
     const file = contractsFileOf(schemaFile);
     const isThere = await disk.inner.exists(`${DIR}/${file}`);
@@ -219,11 +219,11 @@ async function run(seed: number): Promise<void> {
       if (live === null && last === closed) {
         const judged = judge(closed, result);
 
-        // awaited at the end of the run
+        // Awaited at the end of the run
         judged.catch(() => undefined);
         problems.push(judged);
 
-        // the second open of a pair is judged too: the screen comes at the next step
+        // The second open of a pair is judged too: the screen comes at the next step
         if (result.ok) {
           opened = result.value;
         }
@@ -255,7 +255,7 @@ async function run(seed: number): Promise<void> {
       });
     }
 
-    // the application takes the screen away with its unsaved work
+    // The application takes the screen away with its unsaved work
     void track('the flush of the closed screen', session.unsavedWork.flush());
     last = closed;
     live = null;
@@ -362,7 +362,7 @@ async function run(seed: number): Promise<void> {
 
     const session: ReturnType<typeof createProjectSession> = live;
     const { session: current, project, isBusy, isLoading, leaveQuestion } = session.getSnapshot();
-    // the sheet is inert while an operation runs (`isBusy`), so nothing is edited then
+    // The sheet is inert while an operation runs (`isBusy`), so nothing is edited then
     const dispatch = (command: unknown) =>
       isBusy ? undefined : current?.store.getState().dispatch(command as EditorCommand);
     const some = project.manifest.schemas[pick(Math.max(1, project.manifest.schemas.length))];
@@ -378,7 +378,7 @@ async function run(seed: number): Promise<void> {
       return;
     }
 
-    // no way out while the first schema is still being read: that read would then replace what was opened meanwhile,
+    // No way out while the first schema is still being read: that read would then replace what was opened meanwhile,
     // on any disk and without a closed screen, which is not what this suite is about
     const action = ACTIONS[what] ?? fall;
 
@@ -391,7 +391,7 @@ async function run(seed: number): Promise<void> {
   for (let step = 0; step < STEPS; step += 1) {
     act();
 
-    // now and then nothing has a chance to run between two actions
+    // Now and then nothing has a chance to run between two actions
     if (random() < 0.7) {
       await calm(1 + pick(4));
     }
@@ -403,7 +403,7 @@ async function run(seed: number): Promise<void> {
     expect(disk.stolen, say('the temporary file of a running write was deleted')).toEqual([]);
   }
 
-  // nothing is parked or refused any more
+  // Nothing is parked or refused any more
   if (live !== null) {
     if (random() < 0.3) {
       await disk.inner.writeText(`${DIR}/.project.json.left.tmp`, 'left');
@@ -436,7 +436,7 @@ it(`${RUNS} random runs`, async () => {
     await run(seed);
   }
 
-  // the runs met what they are for, many times each
+  // The runs met what they are for, many times each
   for (const [what, times] of Object.entries(met)) {
     expect(times, `${what}: ${JSON.stringify(met)}`).toBeGreaterThan(RUNS / 10);
   }

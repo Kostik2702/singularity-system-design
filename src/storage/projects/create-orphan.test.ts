@@ -15,7 +15,7 @@ async function names(storage: StorageAdapter, dir: string): Promise<string[]> {
   return (await storage.list(dir)).map((entry) => entry.name);
 }
 
-/** mkdir of `<dir>/schemas` creates `<dir>` (the recursive part) and then fails: a partial mkdir. */
+/** `mkdir` of `<dir>/schemas` creates `<dir>` (the recursive part) and then fails: a partial `mkdir`. */
 class PartialMkdir extends MemoryStorage {
   isArmed = true;
   override async mkdir(dir: string): Promise<void> {
@@ -30,7 +30,7 @@ class PartialMkdir extends MemoryStorage {
   }
 }
 
-/** mkdir of `<dir>/schemas` does its work and then reports a failure (e.g. a flush error after the create). */
+/** `mkdir` of `<dir>/schemas` does its work and then reports a failure (e.g. a flush error after the create). */
 class LateFailMkdir extends MemoryStorage {
   isArmed = true;
   override async mkdir(dir: string): Promise<void> {
@@ -235,7 +235,7 @@ describe('createProject: failures that must not leave an orphan folder', () => {
       ok: false,
       error: { code: 'io', path: `${DIR}/project.json`, storageCode: 'io' },
     });
-    // the cleanup did run (both steps tried, each one threw), so the assertion above is about the swallowed error
+    // The cleanup did run (both steps tried, each one threw), so the assertion above is about the swallowed error
     expect(
       storage.log.filter((call) => call.op === 'removeEmptyDir').map((call) => call.path),
     ).toEqual([`${DIR}/schemas`, DIR]);
@@ -303,7 +303,7 @@ describe('createProject: the cleanup against a concurrent create of the same nam
     const opened = unwrap(await openProject(storage, DIR));
 
     expect(unwrap(await listProjects(storage, ROOT)).map((entry) => entry.dir)).toEqual([DIR]);
-    // the cleanup of A took B's still-empty schemas/ away; creating the first schema must still work
+    // The cleanup of A took B's still-empty schemas/ away; creating the first schema must still work
     expect((await createSchema({ adapter: storage, project: opened }, 'Main')).ok).toBe(true);
     expect((await storage.list(`${DIR}/schemas`)).length).toBe(1);
   });

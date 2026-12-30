@@ -26,7 +26,7 @@ import { EditorScreen } from '@/features/editor/screen/editor-screen';
 import { makeOldDate } from '@/storage/testing/clock';
 import { pressRedoKeys, pressUndoKeys, isSheetUp } from '@/features/editor/screen/test-support';
 
-// far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
+// Far above any real load of a lazy chunk, and under the limit of a test: an event that never comes still says so
 const WAIT_LIMIT_MS = 15_000;
 
 configure({ asyncUtilTimeout: WAIT_LIMIT_MS });
@@ -170,7 +170,7 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   });
 
   chunk.fail = true;
-  // the rest of the code of the view is here already: only the chunk that waits can keep the sheet up
+  // The rest of the code of the view is here already: only the chunk that waits can keep the sheet up
   await Promise.all([
     import('@/features/editor/screen/contracts-branch'),
     import('@/features/contracts'),
@@ -190,11 +190,11 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
     await new Promise((resolve) => setTimeout(resolve, 100));
   });
 
-  // the view cannot open before the chunk: the sheet that waits is never taken down
+  // The view cannot open before the chunk: the sheet that waits is never taken down
   expect(isSheetUp()).toBe(true);
   expect(screen.queryByTestId('contracts-pending')).toBeNull();
   pressUndoKeys();
-  expect(nameOfSchemaA()).toBe('Z'); // before the redo: an undo that got through would be hidden by it
+  expect(nameOfSchemaA()).toBe('Z'); // Before the redo: an undo that got through would be hidden by it
   pressRedoKeys();
   expect(nameOfSchemaA()).toBe('Z');
   await act(async () => go());
@@ -204,7 +204,7 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
     expect(reverseButton().getAttribute('aria-busy')).toBeNull();
   });
 
-  // nothing was applied: a late application still has the pause to show itself
+  // Nothing was applied: a late application still has the pause to show itself
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
   });
@@ -212,6 +212,6 @@ it('SessionView: the chunk of the contracts fails while the user enters the view
   expect(fromOfE1()).toBe('a');
   chunk.fail = false;
   fireEvent.click(reverseButton());
-  // the first real load of the chunk
+  // The first real load of the chunk
   await waitFor(() => expect(fromOfE1()).toBe('b'));
 });

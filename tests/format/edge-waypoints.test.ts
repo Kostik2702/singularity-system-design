@@ -58,7 +58,7 @@ describe('SSD-175: файл с изломами и незнакомыми пол
       '😀',
       '～',
     ]);
-    // the order by code points would differ: U+FF5E comes before U+1F600
+    // The order by code points would differ: U+FF5E comes before U+1F600
     expect('～'.codePointAt(0)!).toBeLessThan('😀'.codePointAt(0)!);
   });
 

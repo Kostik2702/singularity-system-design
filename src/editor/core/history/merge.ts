@@ -42,7 +42,7 @@ export function continueStep(
     const old = step.patches[part];
 
     if (old === undefined) {
-      // first touched by the merge: the part was in the state it is now before this change
+      // First touched by the merge: the part was in the state it is now before this change
       step.patches[part] = copyPatches(added);
       step.before[part] = state.current[part];
     } else {
@@ -62,7 +62,7 @@ export function copyPatches({ undo, redo }: ChangePatches): ChangePatches {
 }
 
 function appendPatches(old: ChangePatches, added: ChangePatches): void {
-  // the inverse of the later change runs first
+  // The inverse of the later change runs first
   old.undo = [...added.undo, ...old.undo];
   old.redo = [...old.redo, ...added.redo];
 }

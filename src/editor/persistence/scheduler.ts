@@ -85,7 +85,7 @@ function shouldAutosave(context: SaveSchedulerContext): boolean {
 
 function handleWriteEnd(context: SaveSchedulerContext, { isOk }: ScheduledWriteEnd): void {
   const { onChange } = context;
-  // decided after the writer recorded the outcome: after an undo during the write the store looks
+  // Decided after the writer recorded the outcome: after an undo during the write the store looks
   // clean
   const shouldRepeat = isOk && context.shouldRerun && shouldAutosave(context);
 
@@ -109,11 +109,11 @@ function beginSchedule(context: SaveSchedulerContext): void {
 function restartQuietPeriod(context: SaveSchedulerContext): void {
   const { isDirty } = context;
 
-  // the timer is always armed and reads `isAutosaveOn` when it fires, so a switch of the setting
+  // The timer is always armed and reads `isAutosaveOn` when it fires, so a switch of the setting
   // between the edit and the firing is honoured
   clearTimer(context);
 
-  // during a write the store may look clean (undo to the state before it): the timer still has to
+  // During a write the store may look clean (undo to the state before it): the timer still has to
   // look at the result
   if (isDirty() || context.writer.inFlight !== null) {
     armTimer(context);
@@ -123,7 +123,7 @@ function restartQuietPeriod(context: SaveSchedulerContext): void {
 function writeContractsAlone(context: SaveSchedulerContext): void {
   const { onChange } = context;
 
-  // the timer of the sheet stays armed, and what it asked for during the cycle stands also after a
+  // The timer of the sheet stays armed, and what it asked for during the cycle stands also after a
   // failure
   context.writer.start(() => handleWriteEnd(context, { isOk: true }), { isContractsOnly: true });
   context.contractsRun = context.writer.inFlight;

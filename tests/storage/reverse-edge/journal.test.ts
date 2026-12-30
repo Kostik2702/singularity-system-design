@@ -214,7 +214,7 @@ async function runPath(
   extra?: (world: World) => (op: string, path: string) => string | null,
 ) {
   const ops: string[] = [];
-  // set after the opening, so that the control adds its line only to the walk
+  // Set after the opening, so that the control adds its line only to the walk
   const added: { more?: (op: string, path: string) => string | null } = {};
   const { autosave = false, walk } = PATHS[name]!;
   const world = await createWorld({

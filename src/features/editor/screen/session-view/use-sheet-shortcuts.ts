@@ -7,7 +7,7 @@ import { useEditorShortcuts } from '@/features/editor/screen/shortcuts';
 export function useSheetShortcuts(input: SheetShortcutsInput) {
   const { isActive, isBusy, store, canvas, onStep, onSave } = input;
   const selectAll = useCallback(() => {
-    // while the sheet is being switched the store is the old one's: nothing to select there
+    // While the sheet is being switched the store is the old one's: nothing to select there
     if (isBusy) {
       return;
     }

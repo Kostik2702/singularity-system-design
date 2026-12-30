@@ -220,7 +220,7 @@ test('S-11 what was not saved is gone, and new edits are asked about as usual', 
   await openApp(page, { autosave: true });
   await addSelectedNode(page, 'Kept');
   await expectState(page, 'saved');
-  // a setting changed just before the fall
+  // A setting changed just before the fall
   await setAutosave(page, { isOn: false });
   await expect
     .poll(async () => JSON.parse((await diskFiles(page))[SETTINGS_FILE]!) as unknown)
@@ -394,7 +394,7 @@ async function crashAndReload(
   { countFalls, time }: { countFalls: () => number; time: number },
 ): Promise<void> {
   await evaluate(cdp, `window.__SAME_PAGE__ = true`);
-  // the command is not answered: the process that would answer is gone
+  // The command is not answered: the process that would answer is gone
   void cdp.send('Page.crash').catch(() => {});
   await expect.poll(countFalls, 'the process of the page ended').toBe(time);
   await cdp.send('Page.reload');
@@ -518,7 +518,7 @@ test.describe('S-15 the process of the page really ends', () => {
 
     for (const time of [1, 2]) {
       await crashAndReload(cdp, { countFalls: () => falls, time });
-      // the first fall is with a project open: the message, answered; the second is on the list: none
+      // The first fall is with a project open: the message, answered; the second is on the list: none
       await expect.poll(() => count('[role=dialog]')).toBe(time === 1 ? 1 : 0);
 
       if (time === 1) {
@@ -846,7 +846,7 @@ test.describe('SSD-852 S-7 there is nowhere to return to', () => {
 
       const healthy = await diskFiles(page);
 
-      // the ordinary opening of such a project: the row is on the screen, the disk has changed under it
+      // The ordinary opening of such a project: the row is on the screen, the disk has changed under it
       await byTestId(page, 'btn-back').click();
       await expect(row(page, 'Chat')).toBeVisible();
       await spoil();
@@ -888,7 +888,7 @@ test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', (
       await serveBuilt(page, built);
       await fakeWithDisk(page);
 
-      // only the record of the app: the disk of this test is kept in the same storage
+      // Only the record of the app: the disk of this test is kept in the same storage
       await page.addInitScript(
         ([name, key]) => {
           const own = Storage.prototype[name as 'getItem'] as (...args: string[]) => unknown;
@@ -917,7 +917,7 @@ test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', (
       await reopen(page);
       await restart(page);
 
-      // a record that was never written, or cannot be read and erased, is not reported
+      // A record that was never written, or cannot be read and erased, is not reported
       if (method !== 'removeItem' && method !== 'getItem') {
         expect(await anyDialog(page).count()).toBe(0);
       }
@@ -973,7 +973,7 @@ test('SSD-852 S-4 the fall comes before the project file itself is read', async 
   await byTestId(page, 'btn-back').click();
   await expect(row(page, 'Chat')).toBeVisible();
 
-  // only the next reading of this page: the list of the next one reads the same file
+  // Only the next reading of this page: the list of the next one reads the same file
   await page.evaluate(() => {
     (window as unknown as { __HOLD_PROJECT__: boolean }).__HOLD_PROJECT__ = true;
   });
@@ -1204,7 +1204,7 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
 
   test('the list cannot be read: the button that creates a project', async ({ page }) => {
     await fallInOlder(page, [FAIL_LIST]);
-    // not by role: the page under the window is hidden from the accessibility tree
+    // Not by role: the page under the window is hidden from the accessibility tree
     await expect(page.locator('main [role=alert]').filter({ hasText: ROOT_DIR })).toHaveCount(1);
     await expect(byTestId(page, 'project-row')).toHaveCount(0);
     expect(await focusOf(page)).toEqual(inWindow(TEXTS.en.open));
@@ -1305,11 +1305,11 @@ test('SSD-852 AC-8 no window: the focus of the list is what it was', async ({ pa
   await byTestId(page, 'btn-back').click();
   await expect(byTestId(page, 'project-row')).toHaveCount(2);
   await expectFirstRow(page, 'Newer');
-  // the ordinary start
+  // The ordinary start
   await restart(page);
   await expect(anyDialog(page)).toHaveCount(0);
   await expectFirstRow(page, 'Newer');
-  // the window of a new project: closed, it gives the focus back; the project made is on top of the list
+  // The window of a new project: closed, it gives the focus back; the project made is on top of the list
   await byTestId(page, 'create-project').click();
   await expect(anyDialog(page).locator('input')).toBeFocused();
   await page.keyboard.press('Escape');

@@ -111,7 +111,7 @@ describe('галереи компонентов', () => {
       const names = galleryModule.default.examples.map((example) => example.name);
 
       for (const state of ['hover', 'focus', 'disabled']) {
-        // the state is a word of its own in the example name, not a piece of another word
+        // The state is a word of its own in the example name, not a piece of another word
         const word = new RegExp(`(^|[^a-zA-Z])${state}([^a-zA-Z]|$)`);
 
         expect(
@@ -165,7 +165,7 @@ describe('страница галереи', () => {
 
     expect(item.querySelector('button[role="combobox"]')).toBeNull();
     expect(screen.queryByRole('listbox')).toBeNull();
-    // the other examples are rendered right away: the page is neither hidden nor blocked
+    // The other examples are rendered right away: the page is neither hidden nor blocked
     expect(container.closest('[aria-hidden="true"]')).toBeNull();
     expect(screen.getAllByRole('combobox').length).toBe(6);
 

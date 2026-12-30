@@ -175,7 +175,7 @@ for (const screen of screens) {
     await page.keyboard.press('Escape');
     await expect(anyDialog(page)).toHaveCount(0);
     await expect(button).toBeFocused();
-    // the second window is there in the same frame as the click: no layer and no waiting
+    // The second window is there in the same frame as the click: no layer and no waiting
     const isSameFrame = await button.evaluate(async (element, id) => {
       (element as HTMLElement).click();
       await Promise.resolve();

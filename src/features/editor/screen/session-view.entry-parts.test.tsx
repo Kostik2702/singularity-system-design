@@ -127,8 +127,8 @@ describe('SessionView: a failed part of the code is not "loaded" (SSD-875, S-4)'
       expect(fail.times).toBe(0);
 
       enter();
-      expect(view()).toBeNull(); // still waits for the code
-      // the view waits for the code: the sheet is still shown (a lazy branch alone shows nothing either way)
+      expect(view()).toBeNull(); // Still waits for the code
+      // The view waits for the code: the sheet is still shown (a lazy branch alone shows nothing either way)
       expect(screen.getByTestId('canvas').closest('[hidden]')).toBeNull();
       await waitFor(() => expect(view()).not.toBeNull());
       expect(report).toHaveBeenCalledTimes(1);

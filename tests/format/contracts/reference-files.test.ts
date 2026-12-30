@@ -6,7 +6,7 @@ import { ContractsFileSchema, parseContractsFile } from '@/model/contracts';
 import { FIX, ajvContracts, readText } from './support';
 
 const GOOD = ['all-forms.contracts.json', 'empty.contracts.json'];
-// the app keeps an unknown form of a newer version, but the JSON Schema is a choice by `form` and refuses it
+// The app keeps an unknown form of a newer version, but the JSON Schema is a choice by `form` and refuses it
 const APP_ONLY = ['unknown.contracts.json'];
 const ALL = [...GOOD, ...APP_ONLY];
 
@@ -113,10 +113,10 @@ describe('negative cases: both validators reject what JSON Schema can express', 
 
       expect(result.ok).toBe(false);
       expect(!result.ok && result.errors.some((issue) => issue.code === 'reserved_key')).toBe(true);
-      expect(ajvContracts(value).isValid).toBe(true); // app-only rejection, as for schema/project files
+      expect(ajvContracts(value).isValid).toBe(true); // App-only rejection, as for schema/project files
     }
 
-    // control: the same shapes without __proto__ are accepted by both
+    // Control: the same shapes without __proto__ are accepted by both
     const clean = JSON.parse(
       '{"formatVersion":1,"schemaId":"s","edges":{"e":[{"id":"c","form":"http","method":"GET","path":"/"}]}}',
     ) as unknown;

@@ -17,12 +17,12 @@ import { backToSchema, selectEdge, timeTo, type Target } from './support/measure
 
 test.use({ locale: 'en-US', actionTimeout: 30_000, navigationTimeout: 30_000 });
 
-/** the HTTP edge n_000 → n_001 with 50 contracts in PERF500-C50 */
+/** The HTTP edge n_000 → n_001 with 50 contracts in PERF500-C50 */
 const EDGE = { node: 'n_000', edge: 'e_000', rows: 50 };
-/** two Async edges through the queue n_046 */
+/** Two Async edges through the queue n_046 */
 const CHAIN = { queue: 'n_046', first: 'e_045', second: 'e_501', rows: 5 };
 
-/** milliseconds at four times CPU slowdown */
+/** Milliseconds at four times CPU slowdown */
 const LIMIT = {
   read: 400,
   noRead: 200,
@@ -32,7 +32,7 @@ const LIMIT = {
   chainRead: 400,
 } as const;
 
-/** the second edge is added by a click with Shift held */
+/** The second edge is added by a click with Shift held */
 async function selectChain(page: Page): Promise<void> {
   await selectEdge(page, CHAIN.queue, CHAIN.first);
   await page.keyboard.down('Shift');
@@ -54,7 +54,7 @@ function contractsReads(placed: Placed, log: { op: string; path: string }[]): nu
     .length;
 }
 
-/** an edit holds the document, which "without a read" needs */
+/** An edit holds the document, which "without a read" needs */
 async function holdDocument(page: Page): Promise<void> {
   await selectEdge(page, EDGE.node, EDGE.edge);
   await byTestId(page, 'contracts-entry').click();
@@ -74,7 +74,7 @@ let CDP: CDPSession;
 let MACHINE: Machine;
 
 test.beforeEach(async ({ page }) => {
-  // an absolute limit holds only on the production build
+  // An absolute limit holds only on the production build
   test.skip(
     test.info().project.name !== 'nfr-prod',
     'абсолютный порог — только на production-сборке: npx playwright test -c playwright.nfr-prod.config.ts',
@@ -116,7 +116,7 @@ const CHAIN_VIEW: Target = {
   all: [
     ['[data-testid=contracts-view]', null],
     ['[data-testid=contracts-sides]', null],
-    // the header with the sides appears before the file is read, so only the rows mark the end of the transition
+    // The header with the sides appears before the file is read, so only the rows mark the end of the transition
     ['[data-testid=contract-row]', CHAIN.rows],
   ],
   none: ['[data-testid=contracts-placeholder]', '[data-testid=contracts-empty]'],
@@ -155,7 +155,7 @@ test('NFR-04 вход с чтением файла C (первый за сесс
 
       await viewReady(page, EDGE.rows);
       expect(contractsReads(PLACED, await takeLog(page)), 'вход читает файл C').toBeGreaterThan(0);
-      // without edits the return lets the file go: the next entry reads it again
+      // Without edits the return lets the file go: the next entry reads it again
       await backToSchema(page);
 
       return timing.ms;
@@ -330,7 +330,7 @@ test('NFR-04 вход в цепочку через очередь с чтени�
         contractsReads(PLACED, await takeLog(page)),
         'вход в цепочку читает C',
       ).toBeGreaterThan(0);
-      // without edits the return lets the file go: the next entry reads it again
+      // Without edits the return lets the file go: the next entry reads it again
       await backToSchema(page);
 
       return timing.ms;

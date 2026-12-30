@@ -102,7 +102,7 @@ describe('valueKindOf: the kind of the value by the key', () => {
     const fieldBlocks = [
       ...new Set(topLists.filter((key) => !['responses', 'replies', 'errors'].includes(key))),
     ].map((key) => [key]);
-    // the blocks of fields inside the parts that have them
+    // The blocks of fields inside the parts that have them
     const nested = [
       ['responses', part, 'headers'],
       ['responses', part, 'body'],
@@ -245,7 +245,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
   const dispatch = (store: EditorStore, command: EditorCommand) =>
     store.getState().dispatch(command);
 
-  // one wrong type per kind of key, on the key that carries it
+  // One wrong type per kind of key, on the key that carries it
   const WRONG: [string, WrongValue][] = [
     ['text of the form (the witness of the tester)', { edgeId: 'web', path: ['path'], value: 42 }],
     ['text of a contract', { edgeId: 'web', path: ['title'], value: { a: 1 } }],
@@ -277,7 +277,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
         expect(result.error.code).toBe('invalid_path');
       }
 
-      // nothing was published: the very same state object, so neither the documents, the revisions nor the flags moved
+      // Nothing was published: the very same state object, so neither the documents, the revisions nor the flags moved
       expect(store.getState()).toBe(state);
       expect(store.getState().canUndo).toBe(false);
       expect(store.getState().hasUnsavedContracts).toBe(false);
@@ -738,7 +738,7 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
       ),
     );
 
-    // a control: the nested block of a response and the object of gRPC are among them
+    // A control: the nested block of a response and the object of gRPC are among them
     expect(covered.has('http:responses.#.body')).toBe(true);
     expect(covered.has('grpc:request')).toBe(true);
   });
@@ -766,7 +766,7 @@ describe('the table against the Zod forms of the contracts (no false refusal, no
 
     expect(differ).toEqual([]);
     expect(compared).toBe(cases.length);
-    // both verdicts occur: neither a table that refuses everything nor one that passes everything agrees by luck
+    // Both verdicts occur: neither a table that refuses everything nor one that passes everything agrees by luck
     expect(accepted).toBeGreaterThan(100);
     expect(compared - accepted).toBeGreaterThan(300);
   });
@@ -1158,7 +1158,7 @@ describe('the store refuses a path the model would break the form with (SSD-766)
       'a part into an unknown key',
       { command: add(['x-newer']), key: 'x-newer', expected: [createField('n1')] },
     ],
-    // a name with a dot is one key of its own, not the two keys of the table it reads like
+    // A name with a dot is one key of its own, not the two keys of the table it reads like
     [
       'an unknown key named like a list',
       {
@@ -1275,7 +1275,7 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
 
   it.each(CONTENTS)('%s: invalid_path', (_name, { path, part, at }) => {
     expect(codeOf(add(path, part, at))).toBe('invalid_path');
-    // the same rule judges the item of the list in the other command
+    // The same rule judges the item of the list in the other command
     expect(codeOf(set(path, [part], at))).toBe('invalid_path');
   });
 
@@ -1376,7 +1376,7 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
     expect(error?.message).toContain('"query"');
   });
 
-  // every value a key of a form may be given: right and wrong items of each list and object among them
+  // Every value a key of a form may be given: right and wrong items of each list and object among them
   const VALUES: unknown[] = [
     'x',
     '',
@@ -1738,7 +1738,7 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
 
     expect(refusal(set(nested(200)))).toBeNull();
     expect(refusal(set(nested(201)))?.code).toBe('invalid_path');
-    // the same object met again deeper counts from where it stands
+    // The same object met again deeper counts from where it stands
     const tall = nested(199);
 
     expect(refusal(set({ a: tall, b: tall }))).toBeNull();
@@ -1855,7 +1855,7 @@ describe('a proxy that throws stands for a whole argument (SSD-812, F1)', () => 
 
       expect(error.code).toBe('invalid_path');
 
-      // a proxy the walk reaches is named by the walk
+      // A proxy the walk reaches is named by the walk
       if (!error.message.includes('takes only data that JSON holds')) {
         expect(error.message).toContain(text);
       }

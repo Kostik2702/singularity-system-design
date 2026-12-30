@@ -283,7 +283,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
   });
 
   describe('проект, записанный до появления поля', () => {
-    /** project.json written by hand as text: its entries have no `updatedAt`. */
+    /** `project.json` written by hand as text: its entries have no `updatedAt`. */
     async function legacy(): Promise<Setup> {
       const stage = await setup(name);
       const text = JSON.stringify(
@@ -489,7 +489,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
         await saveSchema({ adapter: stage.backend.adapter, project: savedProject }, model, CLOCK_5),
       );
       expect(await stage.backend.readRaw(path)).toBe(first);
-      // and the date moved, so the difference of the clocks really reached the product
+      // And the date moved, so the difference of the clocks really reached the product
       expect(await datesOnDisk(stage)).toEqual([ISO_5, ISO_2]);
     });
   });
@@ -523,7 +523,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
 
       expect(json(fileText)['nodes']).toEqual([{ id: 'n_ui', type: 'client', name: 'Chat UI' }]);
 
-      // control: the same call with no failure does set the date
+      // Control: the same call with no failure does set the date
       unwrap(await saveSchema({ adapter: stage.faulty, project: stage.project }, model, CLOCK_4));
       expect(await datesOnDisk(stage)).toEqual([ISO_4, ISO_2]);
     });

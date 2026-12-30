@@ -125,7 +125,7 @@ describe('SSD-723 session «Start over» with an unreadable project.json', () =>
 
       await breakers[reason](world.manifest);
 
-      // fixture control
+      // Fixture control
       if (reason === 'newer_version') {
         expect(await fs.readFile(world.manifest, 'utf8')).toContain('"formatVersion": 99');
       }
@@ -151,7 +151,7 @@ describe('SSD-723 session «Start over» with an unreadable project.json', () =>
       });
       expect(await snapshot(world.project)).toEqual(disk);
 
-      // the file is fixed: the next start goes through (the "starting" guard was released)
+      // The file is fixed: the next start goes through (the "starting" guard was released)
       await fs.chmod(world.manifest, 0o644);
       await fs.writeFile(world.manifest, before);
       const again = await world.open().contracts.startOver();

@@ -39,7 +39,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
   await expectState(page, 'saved');
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
-  // while the views change both are on the page, each with its own status line
+  // While the views change both are on the page, each with its own status line
   await expect(byTestId(page, 'save-status')).toHaveCount(1);
   await expect(schemaItem(page, DIAGRAM_TWO)).toBeVisible();
 
@@ -143,14 +143,14 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
 
     await expectLeftOpen(page, { contractsPath, list });
 
-    // the sheet is alive under the red bar
+    // The sheet is alive under the red bar
     await byTestId(page, 'canvas-node').filter({ hasText: 'Alpha' }).click();
     await expect(byTestId(page, 'inspector-name')).toHaveValue('Alpha');
 
     await page.keyboard.press('ControlOrMeta+s');
     await expectContractsWritten(page, contractsPath);
 
-    // the move that was held back before
+    // The move that was held back before
     await schemaItem(page, RENAMED_DIAGRAM).getByText(RENAMED_DIAGRAM, { exact: true }).click();
     await expect.poll(() => openName(page)).toBe(RENAMED_DIAGRAM);
     await expect(alertOf(page)).toHaveCount(0);
@@ -212,7 +212,7 @@ for (const { button, under } of BUTTONS) {
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     await release(page, 10);
-    // shorter than the 1 s limit of the wait
+    // Shorter than the 1 s limit of the wait
     await expect.poll(() => isFileLive(page, contractsPath)).toBe(true);
     await pause(page, 250);
     await expectHeldByButton(page);

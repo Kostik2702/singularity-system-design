@@ -60,11 +60,11 @@ test('S-16.5 / FR-98 черновик имени сообщения (групп�
 
   await expect(name).toBeFocused();
   await page.keyboard.type('OrderYak');
-  // the draft is not in the file yet: the field was not left
+  // The draft is not in the file yet: the field was not left
   expect(await storedContracts(page)).not.toContain('"OrderYak"');
   await beforeUnload(page);
   await expect.poll(() => storedContracts(page), { timeout: 5000 }).toContain('"OrderYak"');
-  // the page stayed; new typing in the same field is the second draft
+  // The page stayed; new typing in the same field is the second draft
   await expect(name).toBeFocused();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('OrderZed');

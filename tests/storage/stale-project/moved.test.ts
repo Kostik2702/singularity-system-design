@@ -26,7 +26,7 @@ import {
 import type { RawEntry, Seed, Window, World } from './support';
 import type { WindowAct } from './edits';
 
-// the fake plugin puts the Tauri commands on window, which the node environment does not have
+// The fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
 
@@ -141,7 +141,7 @@ function point(world: World, file: string) {
 }
 
 async function carry(world: World): Promise<void> {
-  // the file of the other program differs from what the window had: what a repeat keeps is that of moved.json
+  // The file of the other program differs from what the window had: what a repeat keeps is that of moved.json
   await world.move(SCHEMA_X.file, MOVED);
   await world.move(CONTRACTS_PATH_X, MOVED_CONTRACTS_PATH);
   await point(world, MOVED);
@@ -215,7 +215,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         renameByWindow,
         async (world) => {
           expect((await entryOfX(world))!.name).toBe('New');
-          // the rest of the content is that of moved.json
+          // The rest of the content is that of moved.json
           expect(JSON.parse(await world.get(MOVED))).toEqual({
             ...schemaOf(SCHEMA_X.id, 'x', 'theirs'),
             name: 'New',
@@ -274,12 +274,12 @@ describe.each(KINDS)('[%s]', (kind) => {
 
       expect(fired()).toBe(1);
       ok(result as never);
-      // one repeat, no more
+      // One repeat, no more
       expect(reads(one)).toBe(4);
       expect(one.fileOf(SCHEMA_X.id)).toBe(MOVED);
       expect(await filesOfX(world)).toEqual([MOVED_CONTRACTS_PATH, MOVED]);
       await check(world, one, result as never);
-      // the entry of X differs in what the operation sets, nothing else in project.json does
+      // The entry of X differs in what the operation sets, nothing else in project.json does
       const now = await world.entries();
 
       expect(now.map((listedEntry) => [listedEntry.id, listedEntry.file])).toEqual(
@@ -290,7 +290,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       );
       expect(part(await world.snap(), Object.keys(others))).toEqual(others);
       await world.healthy();
-      // the window goes on from there without another repeat
+      // The window goes on from there without another repeat
       one.storage.log = [];
       ok((await saveByWindow(one)) as never);
       expect(reads(one)).toBe(2);
@@ -371,7 +371,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       const after = await world.snap();
 
       expect(after['project.json']).toBe(then['project.json']);
-      // the former file is there: the rename put it back, a write left its own edit in it
+      // The former file is there: the rename put it back, a write left its own edit in it
       expect(JSON.parse(after[SCHEMA_X.file]!).id).toBe(SCHEMA_X.id);
       expect(JSON.parse(after[CONTRACTS_PATH_X]!).schemaId).toBe(SCHEMA_X.id);
 
@@ -384,7 +384,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       }
 
       expect(without(after, ...OF_Y)).toEqual(without(then, ...OF_Y));
-      // the window keeps the copy it had, so its work is still of X
+      // The window keeps the copy it had, so its work is still of X
       expect(one.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     });
 
@@ -426,7 +426,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         expect(count).toBe(2);
         expect(reads(one)).toBe(4);
         expect(await world.fileOf(SCHEMA_X.id)).toBe('schemas/m2.json');
-        // nothing of X was removed
+        // Nothing of X was removed
         expect(await filesOfX(world)).toEqual(
           expect.arrayContaining([SCHEMA_X.file, CONTRACTS_PATH_X, 'schemas/m1.json']),
         );
@@ -532,7 +532,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       expect(after[SCHEMA_X.file]).toBe(then[SCHEMA_X.file]);
 
       if (code !== null) {
-        // nothing at all is written after a refusal, and no file comes back
+        // Nothing at all is written after a refusal, and no file comes back
         expect(result).toMatchObject({ ok: false, error: { code } });
         expect(after).toEqual(then);
 
@@ -590,13 +590,13 @@ describe.each(KINDS)('[%s]', (kind) => {
       expect(fired()).toBe(1);
       const after = await expectFilesOfEntries(world);
 
-      // one repeat: its refusal comes before a second look at project.json
+      // One repeat: its refusal comes before a second look at project.json
       expect(reads(one)).toBe(4);
       ok(result as never);
       expect(await entryOfX(world)).toMatchObject({ file: SCHEMA_X.file, name: SCHEMA_X.name });
       expect(await world.markIn(SCHEMA_X.id)).toBe('edit');
       expect(without(after, 'project.json', SCHEMA_X.file)).toEqual(without(then, 'project.json'));
-      // the contracts of X were deleted with it; the window writes them again under the schema that is back
+      // The contracts of X were deleted with it; the window writes them again under the schema that is back
       ok((await writeContractsByWindow(one)) as never);
 
       await world.healthy();
@@ -615,7 +615,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       expect(fired()).toBe(1);
       const after = await expectFilesOfEntries(world);
 
-      // one repeat: its refusal comes before a second look at project.json
+      // One repeat: its refusal comes before a second look at project.json
       expect(reads(one)).toBe(3);
       expect(result).toMatchObject({ ok: false, error: { code } });
       expect(after).toEqual(then);
@@ -630,7 +630,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         );
       }
 
-      // the window still has X: its next save brings the schema back
+      // The window still has X: its next save brings the schema back
       ok((await saveByWindow(one)) as never);
       expect(await world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
 
@@ -652,7 +652,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       ]);
     };
 
-    /** x-2.json is of a schema that no entry names: only the listing shows that the name is in use. */
+    /** `x-2.json` is of a schema that no entry names: only the listing shows that the name is in use. */
     const withThird = async () => {
       const world = await createWorld(kind);
 
@@ -675,7 +675,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       one.storage.break('list', 'schemas');
       expect(await saveByWindow(one)).toMatchObject(noFolder(world));
       expect(await world.snap()).toEqual(before);
-      // the folder is read again: the same save takes the next name that is free
+      // The folder is read again: the same save takes the next name that is free
       one.storage.mend();
       ok((await saveByWindow(one)) as never);
       expect(await world.fileOf(SCHEMA_X.id)).toBe('schemas/x-3.json');
@@ -711,7 +711,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       await giveToSchemaQ(world);
       one.storage.break('list', 'schemas');
       ok(await one.save(SCHEMA_Z.id, 'edit'));
-      // no file is taken blindly, and the file of Q is not kept
+      // No file is taken blindly, and the file of Q is not kept
       expect(one.fileOf(SCHEMA_X.id)).toBe('schemas/x-sch-x.json');
       expect(await world.places()).toEqual([
         [SCHEMA_Z.id, SCHEMA_Z.file],
@@ -788,7 +788,7 @@ describe.each(KINDS)('[%s]', (kind) => {
           isWritten: false,
         });
         expect(await world.get(MOVED_CONTRACTS_PATH)).toBe(theirs);
-        // no copy of that file; the first pass of a start over had made one of the former contracts
+        // No copy of that file; the first pass of a start over had made one of the former contracts
         expect(await world.snap()).toEqual(then);
 
         if (isMidway && what === 'started over') {
@@ -832,7 +832,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       );
       expect(await world.get(CONTRACTS_PATH_X)).toBe(content);
 
-      // the contracts of X still have no place: they are not written into the file of Q
+      // The contracts of X still have no place: they are not written into the file of Q
       for (const write of [
         writeContractsByWindow,
         startOverByWindow,
@@ -846,7 +846,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       }
 
       expect(await world.get(CONTRACTS_PATH_X)).toBe(content);
-      // neither the deletion of X nor a new schema of its name touches the file of Q
+      // Neither the deletion of X nor a new schema of its name touches the file of Q
       ok(await one.drop(SCHEMA_X.id));
       expect(await world.has(SCHEMA_X.file)).toBe(false);
       expect(await world.get(CONTRACTS_PATH_X)).toBe(content);
@@ -889,7 +889,7 @@ describe.each(['disk', 'memory', 'memory that does not tell case'] as const)(
       }
 
       const fired = during(one, { when, file }, async () => {
-        // where the disk tells the case, the other program renames the files
+        // Where the disk tells the case, the other program renames the files
         if (!isCaseless) {
           await world.move(SCHEMA_X.file, 'schemas/X.json');
           await world.move(CONTRACTS_PATH_X, 'schemas/X.contracts.json');
@@ -1116,7 +1116,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
         [SCHEMA_X.id, file],
       ]);
       expect(one.fileOf(SCHEMA_X.id)).toBe(file);
-      // the file is left as it was at that moment, whatever is in it
+      // The file is left as it was at that moment, whatever is in it
       expect(await world.get(file)).toBe(theirs()[file]);
       const schema = JSON.parse(theirs()[file]!.replace('{oops', '{}'));
 
@@ -1153,7 +1153,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
       } else {
         expect(result).toMatchObject({ ok: false, error: { code } });
 
-        // what was written lies at the path, whatever became of the schema file
+        // What was written lies at the path, whatever became of the schema file
         if (op !== 'rename') {
           expect(result).toMatchObject({ isWritten: true });
         }
@@ -1231,7 +1231,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
   );
 
   it.each([
-    // written once more beside the schema that is gone, and the answer says so
+    // Written once more beside the schema that is gone, and the answer says so
     [
       'written',
       {
@@ -1299,7 +1299,7 @@ describe('FR-21 what the rollback of a rename finds in the file', () => {
     });
 
     ok((await renameByWindow(one)) as never);
-    // it was put back to what it was before the rename
+    // It was put back to what it was before the rename
     expect(left).toBe(toJsonText(schemaOf(SCHEMA_X.id, 'x')));
     expect(await world.has(SCHEMA_X.file)).toBe(false);
     expect((await entryOfX(world))!.file).toBe(MOVED);

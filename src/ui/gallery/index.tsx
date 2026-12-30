@@ -10,7 +10,7 @@ const modules = import.meta.glob<GalleryModule>('../components/*/*.gallery.tsx',
   eager: true,
 });
 
-// a stable order: by `title`, not by the order the files are walked in
+// A stable order: by `title`, not by the order the files are walked in
 const galleries = Object.values(modules)
   .map((galleryModule) => galleryModule.default)
   .sort((left, right) => left.title.localeCompare(right.title));

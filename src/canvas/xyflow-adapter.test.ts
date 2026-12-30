@@ -121,7 +121,7 @@ describe('smoothStepCorners: the corners of the line React Flow draws without be
 });
 
 describe('the contract with getSmoothStepPath at borderRadius 0', () => {
-  // smoothStepCorners reads the numbers out of the string `d` in pairs; these pin the format it relies
+  // `smoothStepCorners` reads the numbers out of the string `d` in pairs; these pin the format it relies
   // on, so a library that changes the way it writes the path fails here and not in the editor.
   it.each(FORMS)('%s: only M, L and Q, in plain decimals', (_name, source, target) => {
     const path = libraryPath(source, target);

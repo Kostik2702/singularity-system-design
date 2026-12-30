@@ -136,7 +136,7 @@ describe('the sheet draws again only what an edit changed (500 nodes, 700 edges)
     expect(selected.nodes).toBeGreaterThan(0);
     expect(selected.nodes).toBeLessThanOrEqual(MOST_NODES);
     expect(selected.lines).toBe(0);
-    // the names are the ones that follow the layer: they are all drawn again, and all lie higher
+    // The names are the ones that follow the layer: they are all drawn again, and all lie higher
     expect(nameZ()).toHaveLength(EDGES);
     expect(new Set(nameZ())).toEqual(new Set(['1000']));
 
@@ -162,7 +162,7 @@ describe('the sheet draws again only what an edit changed (500 nodes, 700 edges)
 
   it('a new name of a node and its undo draw that node and the edges at it, no other edge', async () => {
     const store = await mountBig();
-    // the spoken name of an edge has the names of its ends in it, so those edges are made anew
+    // The spoken name of an edge has the names of its ends in it, so those edges are made anew
     const atNode = store
       .getState()
       .schema.edges.filter((edge) => edge.from.node === 'n5' || edge.to.node === 'n5').length;

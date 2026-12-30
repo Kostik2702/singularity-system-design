@@ -12,7 +12,7 @@ import type { RawEntry, Window, World } from './support';
 import type { WindowAct } from './edits';
 import { callsOfWindow } from './observe';
 
-// the fake plugin puts the Tauri commands on window, which the node environment does not have
+// The fake plugin puts the Tauri commands on window, which the node environment does not have
 vi.hoisted(() => {
   const root = globalThis as { window?: unknown };
 
@@ -57,7 +57,7 @@ function raw(value: unknown): string {
 
 const BIG = digits('12345678901234567890');
 
-/** project.json as the application writes it: its own keys first, then the others as `more` lists them. */
+/** `project.json` as the application writes it: its own keys first, then the others as `more` lists them. */
 function file(root: Root, schemas: readonly object[]): string {
   return raw({
     formatVersion: 1,
@@ -274,7 +274,7 @@ describe('S-5 the file of another project does not become the one that is open',
     expect(await one.save(SCHEMA_X.id, 'edit')).toStrictEqual(refused(world, ''));
     expect(await world.snap()).toEqual(before);
     expect(rootOf(one)).toStrictEqual(inWindow(OPENED));
-    // no file at all: the one written is made of what the window holds, and that is its own root
+    // No file at all: the one written is made of what the window holds, and that is its own root
     await world.remove('project.json');
     ok(await one.save(SCHEMA_X.id, 'edit'));
     expect(await manifest(world)).toBe(file(now(OPENED), [TOUCHED_ENTRY_X, ENTRY_Z]));
@@ -514,7 +514,7 @@ describe('S-12 project.json is gone: the root is that of the window', () => {
 });
 
 describe('S-13 the calls to the storage are those of a root nobody changed', () => {
-  // the lists themselves are typed in journal.test.ts, for a root nobody changed
+  // The lists themselves are typed in journal.test.ts, for a root nobody changed
   it.each(SIX)('%s', async (label, act) => {
     const lists: string[][] = [];
 
@@ -571,7 +571,7 @@ it('S-15 one write keeps the change of the root and that of the entries, the key
       { id: MADE, file: 'schemas/v.json', name: 'v', updatedAt: HOLIDAY },
     ]),
   );
-  // the order by hand, not by the helper that also wrote the file
+  // The order by hand, not by the helper that also wrote the file
   expect(Object.keys(await world.raw())).toEqual([
     ...['formatVersion', 'id', 'name', 'createdAt', 'updatedAt', 'schemas'],
     ...['added', 'big', 'kind', 'team'],
@@ -587,7 +587,7 @@ describe('two windows of one project: neither brings back the root the other has
     await world.put('project.json', file(FOREIGN, BOTH));
     const two = await world.open();
 
-    // the first window still holds the root of its opening
+    // The first window still holds the root of its opening
     expect(rootOf(one)).toStrictEqual(inWindow(OPENED));
 
     for (const root of [FOREIGN, third, OPENED, FOREIGN]) {

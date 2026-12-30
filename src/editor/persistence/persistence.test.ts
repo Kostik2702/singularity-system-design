@@ -8,7 +8,7 @@ import { advanceTime } from '@/storage/testing/tasks';
 import { AUTOSAVE_DELAY_MS, createPersistence } from './persistence';
 import { createBaseSchema } from './test-support';
 
-// the editor store has no contracts document loaded here: this part is never written
+// The editor store has no contracts document loaded here: this part is never written
 function noContracts() {
   return Promise.resolve();
 }
@@ -194,21 +194,21 @@ describe('an edit during a write', () => {
     await advanceTime(1000);
     expect(stub.names()).toEqual(['v1']);
 
-    // the write is running; a series of edits
+    // The write is running; a series of edits
     await advanceTime(100);
     edit(store, 'v2');
     await advanceTime(100);
     edit(store, 'v3');
     expect(persistence.status).toBe('saving');
     await advanceTime(5000);
-    // the timer fired during the write, but a second write must not start next to the first
+    // The timer fired during the write, but a second write must not start next to the first
     expect(stub.save).toHaveBeenCalledTimes(1);
 
     stub.calls[0]!.resolve();
     await advanceTime(0);
     expect(stub.names()).toEqual(['v1', 'v3']);
     expect(persistence.status).toBe('saving');
-    // the first write was not enough to call the store saved
+    // The first write was not enough to call the store saved
     expect(store.getState().isDirty).toBe(true);
 
     stub.calls[1]!.resolve();
@@ -226,9 +226,9 @@ describe('an edit during a write', () => {
     edit(store, 'v1');
     await advanceTime(1000);
     await advanceTime(100);
-    edit(store, 'v2'); // at 1100; the timer is due at 2100
+    edit(store, 'v2'); // At 1100; the timer is due at 2100
     await advanceTime(100);
-    stub.calls[0]!.resolve(); // at 1200
+    stub.calls[0]!.resolve(); // At 1200
     await advanceTime(800);
     expect(stub.save).toHaveBeenCalledTimes(1); // 2000
     await advanceTime(100); // 2100
@@ -241,8 +241,8 @@ describe('an edit during a write', () => {
     edit(store, 'v1');
     await advanceTime(1000);
     await advanceTime(100);
-    edit(store, 'v2'); // timer due at 2100
-    stub.calls[0]!.reject(new Error('disk full')); // at 1100
+    edit(store, 'v2'); // Timer due at 2100
+    stub.calls[0]!.reject(new Error('disk full')); // At 1100
     await advanceTime(0);
     expect(persistence.status).toBe('error');
     expect(persistence.lastError?.message).toBe('disk full');
@@ -264,7 +264,7 @@ describe('an edit during a write', () => {
     await advanceTime(1000);
     await advanceTime(100);
     edit(store, 'v2');
-    await advanceTime(2000); // the timer fired during the write
+    await advanceTime(2000); // The timer fired during the write
     stub.calls[0]!.reject(new Error('disk full'));
     await advanceTime(0);
     expect(persistence.status).toBe('error');
@@ -288,7 +288,7 @@ describe('an edit during a write', () => {
     await advanceTime(0);
     edit(store, 'v2');
     await advanceTime(0);
-    // save() chases the edit made after it was called, so end it with the failure of the first write
+    // `save()` chases the edit made after it was called, so end it with the failure of the first write
     stub.calls[0]!.reject(new Error('EIO'));
     await advanceTime(60_000);
     expect(stub.save).toHaveBeenCalledTimes(1);
@@ -305,7 +305,7 @@ describe('an edit during a write', () => {
 
     await advanceTime(0);
     edit(store, 'v2');
-    await advanceTime(10_000); // the timer does not write with autosave off
+    await advanceTime(10_000); // The timer does not write with autosave off
     expect(stub.save).toHaveBeenCalledTimes(1);
     stub.calls[0]!.resolve();
     await advanceTime(0);
@@ -328,7 +328,7 @@ describe('an edit during a write', () => {
     await advanceTime(1000);
     await advanceTime(100);
     edit(store, 'v2');
-    await advanceTime(1000); // the timer fires while the write runs, with autosave still on: a repeat is armed
+    await advanceTime(1000); // The timer fires while the write runs, with autosave still on: a repeat is armed
     expect(stub.save).toHaveBeenCalledTimes(1);
     flag.autosave = false;
     stub.calls[0]!.resolve();
@@ -428,7 +428,7 @@ describe('write errors', () => {
     expect(persistence.status).toBe('error');
     expect(persistence.lastError?.message).toBe('plain string');
     expect(persistence.hasUnsavedChanges()).toBe(true);
-    // not stuck in "saving": a new attempt really calls save again
+    // Not stuck in "saving": a new attempt really calls save again
     await persistence.save();
     expect(save).toHaveBeenCalledTimes(2);
   });
@@ -518,7 +518,7 @@ describe('flush()', () => {
     edit(store, 'v1');
     const done = track(persistence.flush());
 
-    expect(stub.names()).toEqual(['v1']); // no wait for the 1000 ms
+    expect(stub.names()).toEqual(['v1']); // No wait for the 1000 ms
     await advanceTime(0);
     expect(done.done).toBe(false);
     stub.calls[0]!.resolve();
@@ -628,9 +628,9 @@ describe('autosave switched at run time', () => {
     await advanceTime(500);
     flag.autosave = false;
     await advanceTime(100);
-    edit(store, 'v2'); // at 600
+    edit(store, 'v2'); // At 600
     await advanceTime(100);
-    flag.autosave = true; // at 700
+    flag.autosave = true; // At 700
     await advanceTime(500); // 1200: the first edit's 1000 ms are over
     expect(stub.save).not.toHaveBeenCalled();
     await advanceTime(399); // 1599
@@ -742,9 +742,9 @@ describe('undo to the saved state', () => {
     edit(store, 'v1');
     await advanceTime(1000);
     expect(stub.names()).toEqual(['v1']);
-    store.getState().undo(); // v0, the store looks clean
+    store.getState().undo(); // `v0`, the store looks clean
     expect(persistence.status).toBe('saving');
-    await advanceTime(1000); // the timer fires during the write: a repeat is due
+    await advanceTime(1000); // The timer fires during the write: a repeat is due
     expect(stub.save).toHaveBeenCalledTimes(1);
     stub.calls[0]!.resolve();
     await advanceTime(0);
@@ -778,22 +778,22 @@ describe('undo to the saved state', () => {
 
     edit(store, 'v1');
     await advanceTime(1000);
-    await advanceTime(1001); // not merged into the history entry of v1
+    await advanceTime(1001); // Not merged into the history entry of v1
     edit(store, 'v2');
     store.getState().undo();
     expect(store.getState().schema.name).toBe('v1');
     stub.calls[0]!.resolve();
     await advanceTime(0);
-    // the undo returned the revision of the written state: the disk already holds it
+    // The undo returned the revision of the written state: the disk already holds it
     expect(persistence.hasUnsavedChanges()).toBe(false);
     await advanceTime(10_000);
-    // the requirement: the disk holds the document and the state is "saved"
+    // The requirement: the disk holds the document and the state is "saved"
     expect(stub.calls.at(-1)!.schema.name).toBe('v1');
-    // the written document equals the current one (another reference: the undo made a new object)
+    // The written document equals the current one (another reference: the undo made a new object)
     expect(stub.calls.at(-1)!.schema).toEqual(store.getState().schema);
     expect(persistence.status).toBe('saved');
     expect(persistence.hasUnsavedChanges()).toBe(false);
-    // the real store tells the two equal states apart by revision: no extra write
+    // The real store tells the two equal states apart by revision: no extra write
     expect(stub.names()).toEqual(['v1']);
   });
 
@@ -813,7 +813,7 @@ describe('undo to the saved state', () => {
       hasUnsavedSchema: true,
     });
     await advanceTime(600);
-    // the same reference, the next revision: the quiet period starts over at 600 ms
+    // The same reference, the next revision: the quiet period starts over at 600 ms
     set({ schemaRevision: 2 });
     await advanceTime(399);
     expect(stub.save).not.toHaveBeenCalled();
@@ -828,7 +828,7 @@ describe('undo to the saved state', () => {
 
     edit(store, 'v1');
     await advanceTime(1000);
-    // the store is clean again (v0 is its saved state), but v1 is going to the disk
+    // The store is clean again (v0 is its saved state), but v1 is going to the disk
     store.getState().undo();
     expect(store.getState().isDirty).toBe(false);
     expect(store.getState().schema.name).toBe('v0');
@@ -900,7 +900,7 @@ describe('dispose()', () => {
     edit(store, 'v1');
     await advanceTime(1000);
     edit(store, 'v2');
-    await advanceTime(1000); // the timer fired during the write: a repeat is due
+    await advanceTime(1000); // The timer fired during the write: a repeat is due
     persistence.dispose();
     stub.calls[0]!.resolve();
     await advanceTime(10_000);
@@ -952,7 +952,7 @@ describe('close()', () => {
     const { store, persistence, stub } = setup();
 
     edit(store, 'A');
-    await advanceTime(1000); // write A started
+    await advanceTime(1000); // Write A started
     edit(store, 'B');
     const closed = track(persistence.close().then(() => undefined));
 
@@ -963,7 +963,7 @@ describe('close()', () => {
     stub.calls[1]!.resolve();
     await advanceTime(0);
     expect(closed.done).toBe(true);
-    // the last write is the latest state, and the store knows it is saved
+    // The last write is the latest state, and the store knows it is saved
     expect(stub.calls.at(-1)!.schema).toBe(store.getState().schema);
     expect(persistence.hasUnsavedChanges()).toBe(false);
     expect(persistence.status).toBe('saved');
@@ -976,7 +976,7 @@ describe('close()', () => {
     edit(store, 'A');
     await advanceTime(1000);
     edit(store, 'B');
-    await advanceTime(1000); // the timer fired during the write: a repeat is due
+    await advanceTime(1000); // The timer fired during the write: a repeat is due
     const result = persistence.close();
 
     stub.calls[0]!.resolve();
@@ -1023,8 +1023,8 @@ describe('close()', () => {
     const listener = vi.fn();
 
     persistence.subscribe(listener);
-    edit(store, 'late'); // the screen is gone: this should not happen, and must not write
-    expect(vi.getTimerCount()).toBe(0); // a live store subscription would arm the autosave timer
+    edit(store, 'late'); // The screen is gone: this should not happen, and must not write
+    expect(vi.getTimerCount()).toBe(0); // A live store subscription would arm the autosave timer
     await advanceTime(10_000);
     await persistence.flush();
     expect(stub.names()).toEqual(['A', 'B']);
@@ -1032,7 +1032,7 @@ describe('close()', () => {
   });
 
   it('from the first call, whatever autosave says: the timer is cleared, a late edit arms none', async () => {
-    const { store, persistence } = setup(false); // no final write starts here, so only close() can clear the timer
+    const { store, persistence } = setup(false); // No final write starts here, so only close() can clear the timer
 
     edit(store, 'A');
     expect(vi.getTimerCount()).toBe(1);
@@ -1192,7 +1192,7 @@ describe('subscribe()', () => {
     const unsubscribe = persistence.subscribe(() => seen.push(persistence.status));
 
     edit(store, 'v1');
-    edit(store, 'v1b'); // no change of status: no call
+    edit(store, 'v1b'); // No change of status: no call
     await advanceTime(1000);
     stub.calls[0]!.reject(new Error('EIO'));
     await advanceTime(0);

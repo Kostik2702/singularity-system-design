@@ -290,7 +290,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     const close = requestClose();
 
     await screen.findByTestId('close-guard-dialog');
-    // the guard question took the focus away from the field
+    // The guard question took the focus away from the field
     expect(document.activeElement).not.toBe(nameField());
     await rig.user.click(screen.getByTestId('close-guard-cancel'));
     await close.settled;
@@ -300,7 +300,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(screen.queryByText(RENAME_QUESTION)).toBeNull();
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
     expect(rig.writes).toEqual([]);
-    // the hold is let go: leaving the field asks as before
+    // The hold is let go: leaving the field asks as before
     await rig.user.tab();
     expect(await screen.findByText(RENAME_QUESTION)).toBeTruthy();
     expect(nameField().value).toBe('OrderCreatedX');
@@ -345,7 +345,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
     expect(rig.writes).toEqual([]);
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
-    // the screen still lives until the window is gone: leaving the field neither asks nor writes
+    // The screen still lives until the window is gone: leaving the field neither asks nor writes
     await rig.user.tab();
     await act(async () => {});
     expect(screen.queryByText(RENAME_QUESTION)).toBeNull();
@@ -393,7 +393,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     const first = requestClose();
 
     await screen.findByTestId('close-guard-dialog');
-    // not inside act(): a nested act() scope would leak into the next tests
+    // Not inside act(): a nested act() scope would leak into the next tests
     let isSecondPrevented = false;
 
     await tauri.listener!({
@@ -512,7 +512,7 @@ describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', 
     const close = requestClose();
     const dialog = await screen.findByTestId('close-guard-dialog');
 
-    // body has pointer-events: none under the modal question: a raw pointer press outside its content
+    // `body` has `pointer-events: none` under the modal question: a raw pointer press outside its content
     await act(async () => {
       fireEvent.pointerDown(document.body);
       fireEvent.pointerUp(document.body);

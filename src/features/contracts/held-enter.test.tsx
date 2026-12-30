@@ -134,7 +134,7 @@ describe('a new press and the element the press began on (FR-2, FR-3)', () => {
     await user.keyboard('{Enter>6}');
     expect(level()).toBe('list');
     fireEvent.blur(window);
-    // a second keyboard holds no key: its first keydown is a new press, with no keyup before it
+    // A second keyboard holds no key: its first keydown is a new press, with no keyup before it
     await userEvent.setup().keyboard('{Enter}');
     expect(level()).toBe('detail');
   });

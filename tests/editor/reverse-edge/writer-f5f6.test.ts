@@ -247,7 +247,7 @@ describe('SSD-742c writer F5/F6', () => {
     stage.store.getState().undo();
     gate.resolve();
     await run;
-    // after the undo the current C equals the saved C of before the cycle; with no `isWritten` it stays clean by stamp
+    // After the undo the current C equals the saved C of before the cycle; with no `isWritten` it stays clean by stamp
     expect(stage.flags()).toMatchObject({ half: true, hasUnsavedContracts: false });
   });
 

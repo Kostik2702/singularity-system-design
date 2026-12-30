@@ -58,7 +58,7 @@ test('Эталон одного шага: ввод и щелчок по пуст
   await setup(page);
   await blank(page);
   await page.keyboard.press(UNDO);
-  // reference: typing a node name is one history step, so one undo brings back the first name
+  // Reference: typing a node name is one history step, so one undo brings back the first name
   await expect(nodeByName(page, 'Service')).toHaveCount(1);
   await expect(byTestId(page, 'canvas-node')).toHaveCount(1);
 });
@@ -78,11 +78,11 @@ for (const testWindow of WINS) {
       }
 
       await expect(byTestId(page, testWindow.dialog)).toBeVisible();
-      // the field is not focused
+      // The field is not focused
       expect(await readActive(page)).not.toBe('INPUT#inspector-name');
       await expect(nodeByName(page, `${NAME}Q`)).toHaveCount(1);
 
-      // undo under the window does not change the model
+      // Undo under the window does not change the model
       for (let i = 0; i < 3; i++) {
         await page.keyboard.press(UNDO);
       }
@@ -91,7 +91,7 @@ for (const testWindow of WINS) {
       await byTestId(page, testWindow.closer).click();
       await expect(byTestId(page, testWindow.dialog)).toBeHidden();
       await expect(nameField(page)).not.toHaveAttribute('readonly');
-      // one step: a click on the sheet and one undo bring back the value from before the typing as a whole
+      // One step: a click on the sheet and one undo bring back the value from before the typing as a whole
       await blank(page);
       await page.keyboard.press(UNDO);
       await expect(nodeByName(page, 'Service')).toHaveCount(1);
