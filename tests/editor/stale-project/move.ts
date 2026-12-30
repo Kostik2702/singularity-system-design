@@ -1,5 +1,5 @@
-// SSD-798, stage B (tester): what the scenarios of the move share: the places of X on the disk, the pair read from both
-// files wherever they lie, the statuses a save went through and the ways out of the screen.
+// What the scenarios of the move share: the places of X on the disk, the pair read from both files wherever they lie,
+// the statuses a save went through and the ways out of the screen.
 import { expect, vi } from 'vitest';
 import { createCloseGuard } from '@/app/close-guard';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
@@ -34,7 +34,9 @@ export async function takeOut(
   await stage.dropEntry();
 
   for (const file of files) {
-    if (await stage.world.has(file)) {
+    const isThere = await stage.world.has(file);
+
+    if (isThere) {
       await stage.world.remove(file);
     }
   }
@@ -52,7 +54,15 @@ export async function lose(stage: Stage, place: Place): Promise<void> {
 export async function pairAt(stage: Stage, file: string) {
   const contracts = contractsFileOf(file);
 
-  if (!(await stage.world.has(file)) || !(await stage.world.has(contracts))) {
+  const isSheetThere = await stage.world.has(file);
+
+  if (!isSheetThere) {
+    return null;
+  }
+
+  const isContractsThere = await stage.world.has(contracts);
+
+  if (!isContractsThere) {
     return null;
   }
 
@@ -242,7 +252,13 @@ export function watched(storage: StorageAdapter, world: World, bare: string[]): 
             (JSON.parse(content) as { schemas: { id: string; file: string }[] }).schemas,
           );
 
-          if (now !== undefined && !(await world.has(now.file))) {
+          if (now === undefined) {
+            return;
+          }
+
+          const isThere = await world.has(now.file);
+
+          if (!isThere) {
             bare.push(now.file);
           }
         };

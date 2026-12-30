@@ -1,5 +1,5 @@
-// SSD-931 (tester): what the scenarios of an undone edit share. Another program takes the record of X out, the person
-// edits a contract, an action that does not save X brings the record back, and the edit is undone.
+// What the scenarios of an undone edit share: another program takes the record of X, the person edits a contract, an
+// action that does not save X brings the record back, and the edit is undone.
 import { expect, vi } from 'vitest';
 import {
   SCHEMA_D,
@@ -8,11 +8,12 @@ import {
   contractsOf,
   toJsonText,
 } from '@tests/storage/stale-project/support';
+import { redo, undo } from './loss';
 import { MANIFEST, mine, takeOut } from './move';
 import { CONTRACTS_PATH_X, edited } from './stage';
 import type { Stage } from './stage';
 
-export { SCHEMA_D, MANIFEST, SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, mine, takeOut };
+export { SCHEMA_D, MANIFEST, SCHEMA_X, CONTRACTS_PATH_X, SCHEMA_Z, mine, redo, takeOut, undo };
 export type { Stage };
 
 export type Options = NonNullable<Parameters<typeof edited>[0]>;
@@ -21,14 +22,6 @@ export function three(options: Options = {}): Promise<Stage> {
   options.seeds ??= [SCHEMA_X, SCHEMA_Z, SCHEMA_D];
 
   return edited(options);
-}
-
-export function undo(stage: Stage) {
-  stage.editor().undo();
-}
-
-export function redo(stage: Stage) {
-  stage.editor().redo();
 }
 
 export const ACTIONS: Record<string, (stage: Stage) => Promise<unknown>> = {
@@ -53,7 +46,7 @@ export async function undone(options: Options = {}): Promise<Stage> {
   const stage = await returned(options);
 
   undo(stage);
-  await waits(stage);
+  await expectUndoneWaiting(stage);
 
   return stage;
 }
@@ -64,7 +57,7 @@ export function titleInWindow(stage: Stage) {
   return phase.kind === 'ready' ? (phase.doc.edges.e_1?.[0] as { title?: string }).title : null;
 }
 
-export async function waits(stage: Stage): Promise<void> {
+export async function expectUndoneWaiting(stage: Stage): Promise<void> {
   expect(stage.open().schemaId).toBe(SCHEMA_X.id);
   expect(titleInWindow(stage)).toBe('loaded');
   expect(stage.status()).toBe('dirty');
@@ -73,7 +66,11 @@ export async function waits(stage: Stage): Promise<void> {
 }
 
 /** "Saved", the contracts of the window lie beside X, and the next save asks nothing of the disk. */
-export async function lies(stage: Stage, title = 'loaded', copies: readonly string[] = []) {
+export async function expectSavedBeside(
+  stage: Stage,
+  title = 'loaded',
+  copies: readonly string[] = [],
+) {
   expect(stage.status()).toBe('saved');
   expect(await stage.titleOnDisk()).toBe(title);
   expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
@@ -84,7 +81,6 @@ export async function lies(stage: Stage, title = 'loaded', copies: readonly stri
   expect(stage.calls(from)).toEqual([]);
 }
 
-/** What the copies hold. */
 export async function copied(stage: Stage) {
   return Promise.all((await stage.copies()).map((name) => stage.world.get(`schemas/${name}`)));
 }
@@ -129,9 +125,13 @@ export const LIES: Record<string, (own: string) => string | null> = {
     toJsonText({ ...contractsOf(SCHEMA_X.id), edges: {} }),
 };
 export async function lay(stage: Stage, content: string | null): Promise<void> {
-  if (content !== null) {
+  if (content === null) {
+    const isThere = await stage.world.has(CONTRACTS_PATH_X);
+
+    if (isThere) {
+      await stage.world.remove(CONTRACTS_PATH_X);
+    }
+  } else {
     await stage.world.put(CONTRACTS_PATH_X, content);
-  } else if (await stage.world.has(CONTRACTS_PATH_X)) {
-    await stage.world.remove(CONTRACTS_PATH_X);
   }
 }

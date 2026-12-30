@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-798, stage B (tester), through the session: X is gone from the project, and one save of any edit of it puts the
-// schema and its contracts on the disk. S-3 to S-7, S-13 to S-17, S-21, S-27, S-28, S-40, S-43 of the ticket. The files
-// are read past the application.
+// Through the session: X is gone from the project, and one save of any edit of it puts the schema and its contracts on
+// the disk. The files are read past the application.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { contractsFileOf } from '@/storage/projects';
 import { SCHEMA_X, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
@@ -46,7 +45,7 @@ async function written(stage: Stage, autosave: boolean) {
   }
 }
 
-function saved(stage: Stage) {
+function expectSaved(stage: Stage) {
   expect(stage.error()).toBeUndefined();
   expect(stage.status()).toBe('saved');
   expect(stage.open().persistence.hasUnsavedChanges()).toBe(false);
@@ -61,7 +60,7 @@ function addContract(stage: Stage) {
 }
 
 /** X opens in the project opened anew, with the contracts of the window. */
-async function opensAgain(stage: Stage, file: string) {
+async function expectOpensAgain(stage: Stage, file: string) {
   const { project, schema, contracts } = await reopened(stage);
 
   expect(project.manifest.schemas.find((entry) => entry.id === SCHEMA_X.id)).toMatchObject({
@@ -98,7 +97,7 @@ describe('S-3 an edit of the contracts alone brings X back with its contracts', 
     }
 
     await written(stage, autosave);
-    saved(stage);
+    expectSaved(stage);
     expect(seen).not.toContain('error');
     const file = NEW_FILE[place];
 
@@ -116,9 +115,15 @@ describe('S-3 an edit of the contracts alone brings X back with its contracts', 
 
     expect(await others(stage, place)).toEqual(rest);
     expect(await stage.copies()).toEqual([]);
-    await opensAgain(stage, file);
+    await expectOpensAgain(stage, file);
   });
 });
+
+interface Saving {
+  before: (stage: Stage) => Promise<void>;
+  act: (stage: Stage) => void;
+  pair: object;
+}
 
 describe('S-4 a reversal, its undo and its redo are saved with both parts', () => {
   const reverseAndSave = async (stage: Stage) => {
@@ -126,37 +131,55 @@ describe('S-4 a reversal, its undo and its redo are saved with both parts', () =
     await stage.save();
   };
 
-  it.each<[string, Place, (stage: Stage) => Promise<void>, (stage: Stage) => void, object]>([
-    ['reverses', 'gone', async () => {}, (stage) => stage.reverse(), REVERSED],
-    ['reverses', 'twin', async () => {}, (stage) => stage.reverse(), REVERSED],
-    ['undoes', 'gone', reverseAndSave, (stage) => stage.editor().undo(), FORWARD],
-    ['undoes', 'twin', reverseAndSave, (stage) => stage.editor().undo(), FORWARD],
+  it.each<[string, Place, Saving]>([
+    [
+      'reverses',
+      'gone',
+      { before: async () => {}, act: (stage) => stage.reverse(), pair: REVERSED },
+    ],
+    [
+      'reverses',
+      'twin',
+      { before: async () => {}, act: (stage) => stage.reverse(), pair: REVERSED },
+    ],
+    [
+      'undoes',
+      'gone',
+      { before: reverseAndSave, act: (stage) => stage.editor().undo(), pair: FORWARD },
+    ],
+    [
+      'undoes',
+      'twin',
+      { before: reverseAndSave, act: (stage) => stage.editor().undo(), pair: FORWARD },
+    ],
     [
       'redoes',
       'twin',
-      async (stage) => {
-        await reverseAndSave(stage);
-        stage.editor().undo();
-        await stage.save();
+      {
+        before: async (stage) => {
+          await reverseAndSave(stage);
+          stage.editor().undo();
+          await stage.save();
+        },
+        act: (stage) => stage.editor().redo(),
+        pair: REVERSED,
       },
-      (stage) => stage.editor().redo(),
-      REVERSED,
     ],
-  ])('%s, %s', async (_label, place, before, act, pair) => {
+  ])('%s, %s', async (_label, place, { before, act, pair }) => {
     const stage = await edited();
 
     await before(stage);
-    saved(stage);
+    expectSaved(stage);
     await lose(stage, place);
     const rest = await others(stage, place);
 
     act(stage);
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(NEW_FILE[place]);
     expect(await pairAt(stage, NEW_FILE[place])).toEqual(pair);
     expect(await others(stage, place)).toEqual(rest);
-    await opensAgain(stage, NEW_FILE[place]);
+    await expectOpensAgain(stage, NEW_FILE[place]);
   });
 });
 
@@ -170,19 +193,25 @@ it.each(PLACES)(
 
     stage.move(40);
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await jsonAt(stage, contractsFileOf(file))).toEqual(docOf(stage));
     expect((await stage.nodeOnDisk(file)).x).toBe(40);
-    await opensAgain(stage, file);
+    await expectOpensAgain(stage, file);
     const from = stage.storage.log.length;
 
     stage.move(50);
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(writesOf(stage, contractsFileOf(file), from)).toBe(0);
     expect((await stage.nodeOnDisk(file)).x).toBe(50);
   },
 );
+
+interface EmptyCase {
+  make: () => Promise<Stage>;
+  act: (stage: Stage) => void;
+  isFileThere: boolean;
+}
 
 describe('S-6 a contracts file appears only when there is something to write', () => {
   const blank = async (extra: object = {}) => {
@@ -199,32 +228,40 @@ describe('S-6 a contracts file appears only when there is something to write', (
     return stage;
   };
 
-  it.each<[string, () => Promise<Stage>, (stage: Stage) => void, boolean]>([
-    ['the document is empty', () => blank(), () => {}, false],
-    ['the view was never opened', () => createStage(), () => {}, false],
+  it.each<[string, EmptyCase]>([
+    ['the document is empty', { make: () => blank(), act: () => {}, isFileThere: false }],
+    ['the view was never opened', { make: () => createStage(), act: () => {}, isFileThere: false }],
     [
       'the file was not found',
-      async () => {
-        const stage = await createStage();
+      {
+        make: async () => {
+          const stage = await createStage();
 
-        await stage.world.remove(CONTRACTS_PATH_X);
-        await stage.open().contracts.enter();
-        expect(stage.editor().contracts.kind).toBe('blocked');
+          await stage.world.remove(CONTRACTS_PATH_X);
+          await stage.open().contracts.enter();
+          expect(stage.editor().contracts.kind).toBe('blocked');
 
-        return stage;
+          return stage;
+        },
+        act: () => {},
+        isFileThere: false,
       },
-      () => {},
-      false,
     ],
     [
       'the last contract was removed and that is not saved',
-      () => edited(),
-      (stage) => stage.dispatch({ type: 'removeContract', edgeId: 'e_1', contractId: 'c_1' }),
-      true,
+      {
+        make: () => edited(),
+        act: (stage) =>
+          stage.dispatch({ type: 'removeContract', edgeId: 'e_1', contractId: 'c_1' }),
+        isFileThere: true,
+      },
     ],
-    // G-30: a key this format does not know is kept, so such a document is not empty
-    ['no contracts, but an unknown key', () => blank({ later: { a: 1 } }), () => {}, true],
-  ])('%s', async (_label, make, act, there) => {
+    // a key this format does not know is kept, so such a document is not empty
+    [
+      'no contracts, but an unknown key',
+      { make: () => blank({ later: { a: 1 } }), act: () => {}, isFileThere: true },
+    ],
+  ])('%s', async (_label, { make, act, isFileThere }) => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const stage = await make();
 
@@ -232,11 +269,11 @@ describe('S-6 a contracts file appears only when there is something to write', (
     act(stage);
     stage.move(40);
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(there);
+    expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(isFileThere);
 
-    if (there) {
+    if (isFileThere) {
       expect((await jsonAt(stage, CONTRACTS_PATH_X)).edges.e_1 ?? []).toEqual([]);
     }
 
@@ -266,7 +303,7 @@ describe('S-7 the first return did not write project.json: the repeat brings the
     expect(await stage.world.has(contractsFileOf(file))).toBe(false);
     stage.storage.mend();
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(file);
     expect(await jsonAt(stage, contractsFileOf(file))).toEqual(docOf(stage));
     expect(await pairAt(stage, file)).toEqual(what === 'a reversal' ? REVERSED : FORWARD);
@@ -303,37 +340,46 @@ describe('S-13 an edit undone before the save does not bring X back', () => {
   });
 });
 
+interface Ordered {
+  act: (stage: Stage) => void;
+  order: (from: number, stage: Stage, file: string) => void;
+}
+
 describe('S-14 an undo after the return leaves X in the project as it was before the edit', () => {
-  it.each<
-    [Place, string, (stage: Stage) => void, (from: number, stage: Stage, file: string) => void]
-  >([
+  it.each<[Place, string, Ordered]>([
     [
       'gone',
       'a field',
-      (stage) => stage.retitle('work'),
-      (from, stage, file) => expect(writesOf(stage, file, from)).toBe(0),
+      {
+        act: (stage) => stage.retitle('work'),
+        order: (from, stage, file) => expect(writesOf(stage, file, from)).toBe(0),
+      },
     ],
     [
       'twin',
       'a reversal',
-      (stage) => stage.reverse(),
-      (from, stage, file) => {
-        const calls = stage.calls(from);
-        const [contractsAt, x] = [contractsFileOf(file), file].map((filePath) =>
-          calls.indexOf(`writeText ${filePath}`),
-        );
+      {
+        act: (stage) => stage.reverse(),
+        order: (from, stage, file) => {
+          const calls = stage.calls(from);
+          const [contractsAt, x] = [contractsFileOf(file), file].map((filePath) =>
+            calls.indexOf(`writeText ${filePath}`),
+          );
 
-        expect(contractsAt).toBeGreaterThanOrEqual(0);
-        expect(x).toBeGreaterThan(contractsAt!);
+          expect(contractsAt).toBeGreaterThanOrEqual(0);
+          expect(x).toBeGreaterThan(contractsAt!);
+        },
       },
     ],
     [
       'twin',
       'the sheet',
-      (stage) => stage.move(40),
-      (from, stage, file) => expect(writesOf(stage, contractsFileOf(file), from)).toBe(0),
+      {
+        act: (stage) => stage.move(40),
+        order: (from, stage, file) => expect(writesOf(stage, contractsFileOf(file), from)).toBe(0),
+      },
     ],
-  ])('%s, %s', async (place, _what, act, order) => {
+  ])('%s, %s', async (place, _what, { act, order }) => {
     const stage = await edited();
     const [schema, contracts] = [
       await jsonAt(stage, SCHEMA_X.file),
@@ -345,12 +391,12 @@ describe('S-14 an undo after the return leaves X in the project as it was before
 
     act(stage);
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     const from = stage.storage.log.length;
 
     stage.editor().undo();
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(file);
     expect(await jsonAt(stage, file)).toEqual(schema);
     expect(await jsonAt(stage, contractsFileOf(file))).toEqual(contracts);
@@ -359,49 +405,64 @@ describe('S-14 an undo after the return leaves X in the project as it was before
   });
 });
 
+interface TwoEdits {
+  first: (stage: Stage) => void;
+  file: string;
+  second: string;
+  then: (stage: Stage) => void;
+  pair: object;
+  title: string;
+}
+
 describe('S-15 an edit between the writes of the return: the disk has what the screen shows', () => {
-  it.each<[string, (stage: Stage) => void, string, string, (stage: Stage) => void, object, string]>(
+  it.each<[string, TwoEdits]>([
     [
-      [
-        'a reversal',
-        (stage) => stage.reverse(),
-        SCHEMA_X.file,
-        'its undo',
-        (stage) => stage.editor().undo(),
-        FORWARD,
-        'loaded',
-      ],
-      [
-        'a reversal',
-        (stage) => stage.reverse(),
-        CONTRACTS_PATH_X,
-        'its undo',
-        (stage) => stage.editor().undo(),
-        FORWARD,
-        'loaded',
-      ],
-      [
-        'a field',
-        (stage) => stage.retitle('w'),
-        SCHEMA_X.file,
-        'a reversal',
-        (stage) => stage.reverse(),
-        REVERSED,
-        'w',
-      ],
-      [
-        'the sheet',
-        (stage) => stage.move(4),
-        SCHEMA_X.file,
-        'a field',
-        (stage) => stage.retitle('w'),
-        FORWARD,
-        'w',
-      ],
+      'a reversal',
+      {
+        first: (stage) => stage.reverse(),
+        file: SCHEMA_X.file,
+        second: 'its undo',
+        then: (stage) => stage.editor().undo(),
+        pair: FORWARD,
+        title: 'loaded',
+      },
     ],
-  )(
+    [
+      'a reversal',
+      {
+        first: (stage) => stage.reverse(),
+        file: CONTRACTS_PATH_X,
+        second: 'its undo',
+        then: (stage) => stage.editor().undo(),
+        pair: FORWARD,
+        title: 'loaded',
+      },
+    ],
+    [
+      'a field',
+      {
+        first: (stage) => stage.retitle('w'),
+        file: SCHEMA_X.file,
+        second: 'a reversal',
+        then: (stage) => stage.reverse(),
+        pair: REVERSED,
+        title: 'w',
+      },
+    ],
+    [
+      'the sheet',
+      {
+        first: (stage) => stage.move(4),
+        file: SCHEMA_X.file,
+        second: 'a field',
+        then: (stage) => stage.retitle('w'),
+        pair: FORWARD,
+        title: 'w',
+      },
+    ],
+  ])(
     '%s, and another edit during a write (row %#)',
-    async (_action, first, file, _second, then, pair, title) => {
+    async (_action, { first, file, then, pair, title }) => {
       const stage = await edited();
 
       await takeOut(stage);
@@ -413,7 +474,7 @@ describe('S-15 an edit between the writes of the return: the disk has what the s
       then(stage);
       gate.go();
       await saving;
-      saved(stage);
+      expectSaved(stage);
       expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
       expect(await pairAt(stage, SCHEMA_X.file)).toEqual(pair);
       expect(await stage.titleOnDisk()).toBe(title);
@@ -466,9 +527,11 @@ it('S-28 the reversal is undone while the contracts wait for their refusal: no r
   stage.editor().undo();
   gate.go();
   await saving;
-  saved(stage);
+  expectSaved(stage);
 
-  if ((await stage.world.fileOf(SCHEMA_X.id)) === undefined) {
+  const fileOfX = await stage.world.fileOf(SCHEMA_X.id);
+
+  if (fileOfX === undefined) {
     expect(await stage.world.names()).toEqual(['z.contracts.json', 'z.json']);
   } else {
     expect(await pairAt(stage, SCHEMA_X.file)).toEqual(FORWARD);
@@ -499,7 +562,7 @@ it('S-17 X is taken out again and again: one pass a save', async () => {
   expect(stage.open().persistence.hasSettledContracts()).toBe(false);
   stage.storage.forget();
   await stage.save();
-  saved(stage);
+  expectSaved(stage);
   expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
   expect(await pairAt(stage, SCHEMA_X.file)).toEqual(REVERSED);
 });
@@ -515,7 +578,7 @@ it.each<[Place, 'leave' | 'close']>([
 
   stage.reverse();
   await stage.save();
-  saved(stage);
+  expectSaved(stage);
   expect(await pairAt(stage, NEW_FILE[place])).toEqual(REVERSED);
   expect(await others(stage, place)).toEqual(rest);
   expect(await stage.copies()).toEqual([]);
@@ -551,12 +614,12 @@ describe('S-27 the entry is gone and x.json has the marks of a merge: the edit l
 
     act(stage);
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json');
     expect(await stage.world.get(SCHEMA_X.file)).toBe(JUNK);
     expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(old);
     expect(await jsonAt(stage, 'schemas/x-2.contracts.json')).toEqual(docOf(stage));
-    await opensAgain(stage, 'schemas/x-2.json');
+    await expectOpensAgain(stage, 'schemas/x-2.json');
   });
 });
 
@@ -603,7 +666,7 @@ describe('S-40 the entry and x.json go after the contracts were written: both pa
     stage.afterWrite(() => takeOut(stage, files));
     act(stage);
     await stage.save();
-    saved(stage);
+    expectSaved(stage);
     expect(seen).not.toContain('error');
     expect(bare).toEqual([]);
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
@@ -623,7 +686,7 @@ describe('S-43 a reversal, the contracts are erased once: the repeat and the sch
     if (what !== 'reverses') {
       stage.reverse();
       await stage.save();
-      saved(stage);
+      expectSaved(stage);
     }
 
     vi.useFakeTimers();
@@ -637,7 +700,7 @@ describe('S-43 a reversal, the contracts are erased once: the repeat and the sch
     }
 
     await written(stage, autosave);
-    saved(stage);
+    expectSaved(stage);
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     expect(await pairAt(stage, SCHEMA_X.file)).toEqual(pair);
     expect(stage.calls().filter((call) => /^writeText schemas/.test(call))).toEqual([

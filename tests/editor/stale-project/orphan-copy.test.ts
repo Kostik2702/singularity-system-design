@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-893 (tester): scenarios S-1, S-3…S-7, S-9, S-10, S-13 and S-14 of the ticket, a session over a real folder. The
-// open schema is X; `e1` is its edge, `e2` lies in the contracts file and not in the sheet.
+// A session over a real folder: the open schema is X, `e1` is its edge, `e2` lies in the contracts file and not in the
+// sheet.
 import { execFileSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -11,7 +11,7 @@ import {
   SCHEMA_Z,
   createCall,
   fileOf,
-  keptOnce,
+  expectKeptOnce,
   latin,
   createRoom,
   sheetOf,
@@ -181,11 +181,11 @@ describe('S-1: the first write lays a copy and shows the bar, the second does ne
     room.title('mine');
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, was, { e1: ['mine'] });
+    await expectKeptOnce(room, { was, titles: { e1: ['mine'] } });
     room.title('again');
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, was, { e1: ['again'] });
+    await expectKeptOnce(room, { was, titles: { e1: ['again'] } });
   });
 });
 
@@ -197,7 +197,7 @@ describe('S-3: what lies on the disk at the moment of the write is copied', () =
 
     await room.world.put(CONTRACTS_PATH_X, theirs);
     await room.save();
-    await keptOnce(room, latin(theirs), { e1: ['mine'] });
+    await expectKeptOnce(room, { was: latin(theirs), titles: { e1: ['mine'] } });
   });
   it('the file was replaced, e2 is not in it any more: no copy, no bar', async () => {
     const room = await editedRoom();
@@ -224,7 +224,7 @@ describe('S-3: what lies on the disk at the moment of the write is copied', () =
     );
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, latin(theirs), { e1: ['mine'] }, C2);
+    await expectKeptOnce(room, { was: latin(theirs), titles: { e1: ['mine'] }, relativePath: C2 });
     expect((await room.copyNames())[0]).toMatch(/^schemas\/moved\.contracts\./);
     expect(await room.world.has(CONTRACTS_PATH_X)).toBe(false);
   });
@@ -248,7 +248,7 @@ describe('S-4: the copy cannot be made - the file is whole', () => {
     expect(room.bars()).toEqual([]);
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, OLD, { e1: ['mine'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
   });
 });
 
@@ -257,7 +257,7 @@ describe('S-5: one loss is one copy and one bar', () => {
     room.title('again');
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, OLD, { e1: ['again'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['again'] } });
   };
 
   it('the view was left and entered again in the middle of the write', async () => {
@@ -271,7 +271,7 @@ describe('S-5: one loss is one copy and one bar', () => {
     await room.save();
     expect(back).toBeDefined();
     await back;
-    await keptOnce(room, OLD, { e1: ['mine'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
     await again(room);
   });
   it('the copy is there, the contracts failed: the bar waits for the write that passes', async () => {
@@ -285,7 +285,7 @@ describe('S-5: one loss is one copy and one bar', () => {
     expect(room.bars()).toEqual([]);
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, OLD, { e1: ['mine'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
     await again(room);
   });
   it.each([
@@ -297,10 +297,10 @@ describe('S-5: one loss is one copy and one bar', () => {
     room.calls.before('writeText', CONTRACTS_PATH_X, () => room.calls.failNext(op, 'project.json'));
     await room.save();
     expect(room.status()).toBe('error');
-    await keptOnce(room, OLD, { e1: ['mine'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, OLD, { e1: ['mine'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
     await again(room);
   });
   it('autosave, another schema was chosen in the middle of the write: the bar is over that one', async () => {
@@ -312,7 +312,7 @@ describe('S-5: one loss is one copy and one bar', () => {
     expect(await room.copies()).toEqual([OLD]);
     await until(() => expect(room.bars()).toHaveLength(1));
     expect(room.notice()).toMatchObject({ kind: 'contractsAside', hasDropped: true });
-    await keptOnce(room, OLD, { e1: ['mine'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
     room.session.select(SCHEMA_X.id);
     await until(() => expect(room.open().schemaId).toBe(SCHEMA_X.id));
     await room.enter();
@@ -335,7 +335,7 @@ describe('S-6: a refusal and the return of the schema do not call the copy off',
     room.title('again');
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, OLD, { e1: ['again'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['again'] } });
   });
   it('the sheet was gone and came back, "Save" left both files as they lay', async () => {
     const room = await createRoom();
@@ -359,7 +359,7 @@ describe('S-6: a refusal and the return of the schema do not call the copy off',
     room.title('mine');
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, OLD, { e1: ['mine'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
   });
   it('e2 came with the files that were brought back, "Save" left them as they lay', async () => {
     const room = await createRoom({ file: { e1: [createCall('c1')] } });
@@ -383,7 +383,7 @@ describe('S-6: a refusal and the return of the schema do not call the copy off',
     room.title('mine');
     await room.save();
     expect(room.status()).toBe('saved');
-    await keptOnce(room, OLD, { e1: ['mine'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['mine'] } });
   });
 });
 
@@ -431,7 +431,7 @@ describe('S-13: the copy was put back in its place while the window was open', (
 
 describe('S-14: an edge deleted in this session is not a lying one, though the file is read before the write', () => {
   const OWN: Edges = { e1: [createCall('c1')], e3: [createCall('c3')] };
-  const quiet = async (room: Room, relativePath = CONTRACTS_PATH_X) => {
+  const expectQuietSave = async (room: Room, relativePath = CONTRACTS_PATH_X) => {
     expect(room.status()).toBe('saved');
     expect(await room.copies()).toEqual([]);
     expect(room.bars()).toEqual([]);
@@ -455,7 +455,7 @@ describe('S-14: an edge deleted in this session is not a lying one, though the f
 
     await room.save();
     expect(room.onContractsPath(from)).toContain(`readBytes ${CONTRACTS_PATH_X}`);
-    await quiet(room);
+    await expectQuietSave(room);
   });
   it('the schema got another file name together with its contracts', async () => {
     const room = await createRoom({ sheet: ['e1', 'e3'], file: OWN });
@@ -472,9 +472,15 @@ describe('S-14: an edge deleted in this session is not a lying one, though the f
     room.title('mine');
     await room.save();
     expect(room.onContractsPath()).toContain('readBytes schemas/moved.contracts.json');
-    await quiet(room, 'schemas/moved.contracts.json');
+    await expectQuietSave(room, 'schemas/moved.contracts.json');
   });
 });
+
+interface Journalled {
+  options: Parameters<typeof createRoom>[0];
+  act: (room: Room) => Promise<void>;
+  journal: string[];
+}
 
 describe('S-7: nothing to erase - no copy, no bar, no read more', () => {
   const READ = `readText ${CONTRACTS_PATH_X}`;
@@ -486,59 +492,69 @@ describe('S-7: nothing to erase - no copy, no bar, no read more', () => {
     expect(await room.titles()).toMatchObject({ e1: [title] });
   };
 
-  it.each<[string, Parameters<typeof createRoom>[0], (room: Room) => Promise<void>, string[]]>([
+  it.each<[string, Journalled]>([
     [
       'every edge of the file is in the sheet: two edits',
-      { sheet: ['e1', 'e2'] },
-      async (room) => {
-        await room.enter();
-        await edit(room, 'mine');
-        await edit(room, 'again');
+      {
+        options: { sheet: ['e1', 'e2'] },
+        act: async (room) => {
+          await room.enter();
+          await edit(room, 'mine');
+          await edit(room, 'again');
+        },
+        journal: [READ, WRITE, WRITE],
       },
-      [READ, WRITE, WRITE],
     ],
     [
       'the list of the lying edge is empty',
-      { file: { e1: [createCall('c1')], e2: [] } },
-      async (room) => {
-        await room.enter();
-        await edit(room, 'mine');
+      {
+        options: { file: { e1: [createCall('c1')], e2: [] } },
+        act: async (room) => {
+          await room.enter();
+          await edit(room, 'mine');
+        },
+        journal: [READ, WRITE],
       },
-      [READ, WRITE],
     ],
     [
       'e2 is deleted before the view is entered',
-      { sheet: ['e1', 'e2'] },
-      async (room) => {
-        room.remove('e2');
-        await room.enter();
-        await edit(room, 'mine');
+      {
+        options: { sheet: ['e1', 'e2'] },
+        act: async (room) => {
+          room.remove('e2');
+          await room.enter();
+          await edit(room, 'mine');
+        },
+        journal: [READ, WRITE],
       },
-      [READ, WRITE],
     ],
     [
       'e2 is deleted after the view is entered',
-      { sheet: ['e1', 'e2'] },
-      async (room) => {
-        await room.enter();
-        room.remove('e2');
-        await edit(room, 'mine');
+      {
+        options: { sheet: ['e1', 'e2'] },
+        act: async (room) => {
+          await room.enter();
+          room.remove('e2');
+          await edit(room, 'mine');
+        },
+        journal: [READ, WRITE],
       },
-      [READ, WRITE],
     ],
     [
       'a lying edge, the contracts are only looked at and exported',
-      {},
-      async (room) => {
-        await room.enter();
-        room.leave();
-        expect(await room.open().contracts.readForExport()).toMatchObject({ ok: true });
-        await room.save();
-        expect(await room.disk()).toBe(OLD);
+      {
+        options: {},
+        act: async (room) => {
+          await room.enter();
+          room.leave();
+          expect(await room.open().contracts.readForExport()).toMatchObject({ ok: true });
+          await room.save();
+          expect(await room.disk()).toBe(OLD);
+        },
+        journal: [READ, READ],
       },
-      [READ, READ],
     ],
-  ])('%s', async (_what, options, act, journal) => {
+  ])('%s', async (_what, { options, act, journal }) => {
     const room = await createRoom(options);
 
     await act(room);
@@ -589,6 +605,13 @@ describe('S-9: what lies in the place of the file is not of this schema - the wr
   });
 });
 
+interface Failure {
+  fail: ((room: Room) => void) | null;
+  after: object;
+  copies: number;
+  bars: number;
+}
+
 describe('S-10: an edge is turned round while a lying edge is in the file', () => {
   const FULL = [
     `readBytes ${CONTRACTS_PATH_X}`,
@@ -612,28 +635,43 @@ describe('S-10: an edge is turned round while a lying edge is in the file', () =
   const WAS = { from: 'n_1', side: { from: 'A' } };
   const TURNED = { from: 'n_2', side: { to: 'A' } };
 
-  it.each<[string, ((room: Room) => void) | null, object, number, number]>([
-    ['nothing', null, TURNED, 1, 1],
-    ['the copy', (room) => room.calls.failNext('writeBytes', BACKUP), WAS, 0, 0],
-    ['the contracts', (room) => room.calls.failNext('writeText', CONTRACTS_PATH_X), WAS, 1, 0],
+  it.each<[string, Failure]>([
+    ['nothing', { fail: null, after: TURNED, copies: 1, bars: 1 }],
+    [
+      'the copy',
+      { fail: (room) => room.calls.failNext('writeBytes', BACKUP), after: WAS, copies: 0, bars: 0 },
+    ],
+    [
+      'the contracts',
+      {
+        fail: (room) => room.calls.failNext('writeText', CONTRACTS_PATH_X),
+        after: WAS,
+        copies: 1,
+        bars: 0,
+      },
+    ],
     [
       'project.json after the contracts',
-      (room) =>
-        room.calls.before('writeText', CONTRACTS_PATH_X, () =>
-          room.calls.failNext('writeText', 'project.json'),
-        ),
-      { ...WAS, side: TURNED.side },
-      1,
-      1,
+      {
+        fail: (room) =>
+          room.calls.before('writeText', CONTRACTS_PATH_X, () =>
+            room.calls.failNext('writeText', 'project.json'),
+          ),
+        after: { ...WAS, side: TURNED.side },
+        copies: 1,
+        bars: 1,
+      },
     ],
     [
       'the sheet',
-      (room) => room.calls.failNext('writeText', SCHEMA_X.file),
-      { ...WAS, side: TURNED.side },
-      1,
-      1,
+      {
+        fail: (room) => room.calls.failNext('writeText', SCHEMA_X.file),
+        after: { ...WAS, side: TURNED.side },
+        copies: 1,
+        bars: 1,
+      },
     ],
-  ])('fails: %s', async (_what, fail, after, copies, bars) => {
+  ])('fails: %s', async (_what, { fail, after, copies, bars }) => {
     const room = await createRoom();
 
     await room
@@ -659,6 +697,6 @@ describe('S-10: an edge is turned round while a lying edge is in the file', () =
     await room.save();
     expect(room.status()).toBe('saved');
     expect(await halves(room)).toEqual(TURNED);
-    await keptOnce(room, OLD, { e1: ['c1'] });
+    await expectKeptOnce(room, { was: OLD, titles: { e1: ['c1'] } });
   });
 });

@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-798, S-22 and NFR-1 (tester): nothing is changed from outside, and every action of the screen makes the calls it
-// made before the ticket. The lists were taken by this very file on 4abd8e7, before the first edit of the ticket.
+// Nothing is changed from outside: every action makes the calls of the storage it made before saves learned to find a
+// moved schema. The lists were recorded by this file then.
 import { describe, expect, it } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import { edited, until } from './stage';

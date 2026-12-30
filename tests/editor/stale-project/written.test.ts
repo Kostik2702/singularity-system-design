@@ -1,5 +1,5 @@
-// SSD-864 (tester): the screen after a save of contracts whose repeat was refused. The files are read past the
-// application; the way an edge and its contracts must agree is that of `move.ts` (FORWARD, REVERSED).
+// The screen after a save of contracts whose repeat was refused. The files are read past the application; how an edge
+// and its contracts agree is said by FORWARD and REVERSED in `move.ts`.
 import { expect, describe, it, vi } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
 import { CONTRACTS_PATH_X, edited, createStage, until } from './stage';
@@ -326,7 +326,7 @@ describe('"Start over" whose repeat was refused', () => {
     const answer = await stage.open().contracts.startOver();
 
     expect(docOf(stage)).toEqual({ formatVersion: 1, schemaId: SCHEMA_X.id, edges: {} });
-    // the repeat may copy what the first pass wrote (G-40, G-44): the one named is of the former file
+    // the repeat may copy what the first pass wrote: the copy named is that of the former file
     const copies = await stage.copies();
 
     expect(told).toHaveLength(1);
@@ -604,7 +604,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
   });
 });
 
-// SSD-946: Z opens only after the write of X, so the copy that write made or found is named, by its full path, over Z
+// Z opens only after the write of X, so the copy that write made or found is named, by its full path, over Z
 describe('X is saved while Z is read: Z opens after that write, and the copy is named', () => {
   it.each<[string, string, () => Promise<{ stage: Stage; told: Told[] }>]>([
     [
@@ -690,19 +690,19 @@ describe('S-16 a file of another put at the path after "written"', () => {
     stage.storage.mend();
     await stage.save();
 
-    if (code !== null) {
-      expect(stage.status()).toBe('error');
-      expect(stage.error()?.code).toBe(code);
-      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(theirs);
-      expect(docOf(stage)!.edges.e_1![0]).toMatchObject({ title: 'mine' });
-      expect(await stage.copies()).toEqual([]);
-    } else {
+    if (code === null) {
       expect(stage.status()).toBe('saved');
       expect(await stage.titleOnDisk()).toBe('mine');
       const copy = await theOnlyCopy(stage);
 
       expect(await stage.world.get(`schemas/${copy}`)).toBe(theirs);
       expect(told).toEqual([appearedAs(stage, copy)]);
+    } else {
+      expect(stage.status()).toBe('error');
+      expect(stage.error()?.code).toBe(code);
+      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(theirs);
+      expect(docOf(stage)!.edges.e_1![0]).toMatchObject({ title: 'mine' });
+      expect(await stage.copies()).toEqual([]);
     }
   });
 
@@ -729,17 +729,17 @@ describe('S-16 a file of another put at the path after "written"', () => {
     add(stage, 'c_2');
     await stage.save();
 
-    if (code !== null) {
-      expect(stage.error()?.code).toBe(code);
-      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(theirs);
-      expect(await stage.copies()).toEqual(copies);
-    } else {
+    if (code === null) {
       expect(stage.status()).toBe('saved');
       const more = (await stage.copies()).filter((name) => !copies.includes(name));
 
       expect(await Promise.all(more.map((name) => stage.world.get(`schemas/${name}`)))).toEqual([
         theirs,
       ]);
+    } else {
+      expect(stage.error()?.code).toBe(code);
+      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(theirs);
+      expect(await stage.copies()).toEqual(copies);
     }
   });
 });

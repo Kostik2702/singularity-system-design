@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-860 (tester): the screen of a project while another program changes the root of project.json (its name, the date
-// of creation, the keys the application does not know). Scenarios S-2, S-4, S-11 and S-16 of the ticket, "Start over",
-// a file moved in the middle of a save and a project.json that is gone, all through the session. Expectations come from
-// the ticket; the files are read past the application. The storage level is in tests/storage/stale-project/root.test.ts.
+// Another program changes the root of project.json: its name, the date of creation, keys the application does not know.
+// All goes through the session; tests/storage/stale-project/root.test.ts holds the storage.
 import { describe, expect, it, vi } from 'vitest';
 import { listProjects } from '@/storage/projects';
 import { createProjectSession } from '@/features/editor/screen/project-session';
@@ -29,7 +27,9 @@ const ENTRIES: RawEntry[] = [
   { id: 'sch_z', file: 'schemas/z.json', name: 'z' },
 ];
 const OLD = { name: 'Chat', createdAt: T0, team: 'old', gone: 1, kind: 'text' };
-/** The root of the other program without `updatedAt`, which every action sets, and `big`, which is compared by digits. */
+/**
+ * The root of the other program without `updatedAt`, which every action sets, and `big`, which is compared by digits.
+ */
 const NEW = {
   name: 'Chat 2',
   createdAt: '2025-05-05T00:00:00.000Z',

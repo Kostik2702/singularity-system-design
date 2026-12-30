@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-944 (tester), S-3, S-4 and S-9 through the session: X is open and is renamed, its entry is gone, and another program
-// gives x.json away between two readings of it. What the person sees: the refusal, the bar, and what «Сохранить схему» does.
+// X is open and is renamed, its entry is gone, and another program gives x.json away between two readings of it. What
+// the person sees: the refusal, the bar, and what "Save the schema" does.
 import { describe, expect, it } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsOf, part, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
@@ -18,6 +18,8 @@ import type { Stage } from './loss';
 import { allWrites } from './move';
 import { until } from './stage';
 
+const SETTINGS = { autosave: false };
+
 function yOf(more: object = {}) {
   return toJsonText({ ...schemaOf('sch_y', 'y'), ...more });
 }
@@ -26,37 +28,54 @@ function listY(stage: Stage) {
   return stage.world.edit((all) => [...all, { id: 'sch_y', file: SCHEMA_X.file, name: 'y' }]);
 }
 
-function bar(stage: Stage) {
-  return isLostBarShown(stage.session.getSnapshot(), false);
+function isBarShown(stage: Stage) {
+  return isLostBarShown(stage.session.getSnapshot(), SETTINGS.autosave);
 }
 
 function list(stage: Stage) {
   return stage.session.getSnapshot().project.manifest.schemas.map((entry) => entry.id);
 }
 
-type Row = [nth: number, what: string, content: string | null, code: string, stands: boolean];
+interface Reading {
+  content: string | null;
+  code: string;
+  isStanding: boolean;
+}
+
+type Row = [nth: number, what: string, reading: Reading];
+
 const ROWS: Row[] = [
-  [1, 'Y with an entry', yOf(), 'schema_not_found', true],
-  [1, 'Y', yOf(), 'schema_not_found', true],
-  [2, 'Y with an entry', yOf(), 'schema_not_found', true],
-  [2, 'Y', yOf(), 'schema_not_found', true],
-  [2, 'Y with a BOM', `\uFEFF${yOf()}`, 'schema_not_found', true],
-  [2, 'Y of a newer version', yOf({ formatVersion: 999 }), 'schema_not_found', true],
-  [2, 'nothing', null, 'not_found', true],
-  [2, 'a sheet without an id', toJsonText({ formatVersion: 1 }), 'corrupt', false],
-  [2, 'a text that is no JSON', '<<<<<<< HEAD', 'corrupt', false],
-  [2, 'an empty file', '', 'corrupt', false],
+  [1, 'Y with an entry', { content: yOf(), code: 'schema_not_found', isStanding: true }],
+  [1, 'Y', { content: yOf(), code: 'schema_not_found', isStanding: true }],
+  [2, 'Y with an entry', { content: yOf(), code: 'schema_not_found', isStanding: true }],
+  [2, 'Y', { content: yOf(), code: 'schema_not_found', isStanding: true }],
+  [2, 'Y with a BOM', { content: `\uFEFF${yOf()}`, code: 'schema_not_found', isStanding: true }],
+  [
+    2,
+    'Y of a newer version',
+    { content: yOf({ formatVersion: 999 }), code: 'schema_not_found', isStanding: true },
+  ],
+  [2, 'nothing', { content: null, code: 'not_found', isStanding: true }],
+  [
+    2,
+    'a sheet without an id',
+    { content: toJsonText({ formatVersion: 1 }), code: 'corrupt', isStanding: false },
+  ],
+  [2, 'a text that is no JSON', { content: '<<<<<<< HEAD', code: 'corrupt', isStanding: false }],
+  [2, 'an empty file', { content: '', code: 'corrupt', isStanding: false }],
   [
     2,
     'X of a newer version',
-    toJsonText({ ...schemaOf(SCHEMA_X.id, SCHEMA_X.name), formatVersion: 999 }),
-    'newer_version',
-    false,
+    {
+      content: toJsonText({ ...schemaOf(SCHEMA_X.id, SCHEMA_X.name), formatVersion: 999 }),
+      code: 'newer_version',
+      isStanding: false,
+    },
   ],
 ];
 
 describe('S-3: X is open, its entry is gone, x.json is changed while it is renamed', () => {
-  it.each(ROWS)('after the reading %i: %s', async (nth, what, content, code, stands) => {
+  it.each(ROWS)('after the reading %i: %s', async (nth, what, { content, code, isStanding }) => {
     const stage = await createRoom();
 
     await stage.dropEntry();
@@ -80,9 +99,9 @@ describe('S-3: X is open, its entry is gone, x.json is changed while it is renam
     expect(await stage.world.snap()).toEqual(lay);
     expect(answer).toMatchObject({ ok: false, error: { code } });
     expect(allWrites(stage)).toEqual([]);
-    expect(bar(stage)).toBe(stands);
+    expect(isBarShown(stage)).toBe(isStanding);
 
-    if (!stands) {
+    if (!isStanding) {
       return;
     }
 
@@ -101,7 +120,7 @@ describe('S-3: X is open, its entry is gone, x.json is changed while it is renam
       expect(await stage.world.fileOf('sch_y')).toBe(SCHEMA_X.file);
     }
 
-    expect(bar(stage)).toBe(false);
+    expect(isBarShown(stage)).toBe(false);
   });
 });
 
@@ -136,7 +155,7 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
     ]);
     // the open one stays in the list
     expect(list(stage)).toEqual([SCHEMA_X.id]);
-    expect(bar(stage)).toBe(true);
+    expect(isBarShown(stage)).toBe(true);
     stage.session.saveLost();
     await until(async () => expect(await stage.world.fileOf(SCHEMA_X.id)).toBe('schemas/x-2.json'));
     await until(() => expect(stage.status()).toBe('saved'));
@@ -163,11 +182,17 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
     expect(await stage.world.snap()).toEqual(lay);
     expect([...stage.session.getSnapshot().removed]).toEqual([SCHEMA_Z.id]);
     expect(list(stage)).toEqual([SCHEMA_X.id, SCHEMA_D.id]);
-    expect(bar(stage)).toBe(false);
+    expect(isBarShown(stage)).toBe(false);
   });
 });
 
-/** The lists were taken on b91385b, the code before the ticket, by this very file. */
+/** The lists were recorded by this very file, before saves learned to find a moved schema. */
+interface UndoneWrite {
+  edit: (stage: Stage) => void;
+  first: string[];
+  next: string[];
+}
+
 describe('S-9: X is in its place: the calls are what they were, with «Отменить» in the middle too', () => {
   const [look, put] = ['readText project.json', 'writeText project.json'];
   const [seen, sheet, contracts] = [
@@ -178,12 +203,25 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
   const sheetSteps = [look, seen, sheet, look, put];
   const contractsSteps = [look, seen, contracts, look, put];
 
-  it.each<[string, (stage: Stage) => void, string[], string[]]>([
-    // «Отменить» leaves the disk behind the window, so the same save writes the part once more
-    ['the sheet', (stage) => stage.move(50), [...sheetSteps, ...sheetSteps], []],
-    ['the contracts', (stage) => stage.retitle('t1'), [...contractsSteps, ...contractsSteps], []],
-    ['a reversal', (stage) => stage.reverse(), [...contractsSteps, ...contractsSteps], []],
-  ])('%s, undone while it is written', async (_, edit, first, next) => {
+  it.each<[string, UndoneWrite]>([
+    // "Cancel" leaves the disk behind the window, so the same save writes the part once more
+    [
+      'the sheet',
+      { edit: (stage) => stage.move(50), first: [...sheetSteps, ...sheetSteps], next: [] },
+    ],
+    [
+      'the contracts',
+      {
+        edit: (stage) => stage.retitle('t1'),
+        first: [...contractsSteps, ...contractsSteps],
+        next: [],
+      },
+    ],
+    [
+      'a reversal',
+      { edit: (stage) => stage.reverse(), first: [...contractsSteps, ...contractsSteps], next: [] },
+    ],
+  ])('%s, undone while it is written', async (_, { edit, first, next }) => {
     const stage = await createRoom();
 
     edit(stage);

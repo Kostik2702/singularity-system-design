@@ -1,5 +1,5 @@
-// SSD-877 (tester): what the scenarios of a schema saved whole share: the mishap that leaves X without a file of its
-// own, the pair of files compared with the window, and the calls of one save that may fail.
+// What the scenarios of a schema saved whole share: the mishap that leaves X without a file of its own, the pair of
+// files compared with the window, and the calls of one save that may fail.
 import { expect } from 'vitest';
 import { StorageError } from '@/storage/errors';
 import { contractsFileOf } from '@/storage/projects';
@@ -77,12 +77,12 @@ export async function mishap(
 }
 
 /** "Saved" is true: the entry names `file`, both files say what the window holds, and nothing was copied. */
-export async function isWhole(stage: Stage, file = SCHEMA_X.file): Promise<void> {
+export async function expectSavedWhole(stage: Stage, file = SCHEMA_X.file): Promise<void> {
   expect(stage.status()).toBe('saved');
-  await liesWhole(stage, file);
+  await expectWholeOnDisk(stage, file);
 }
 
-export async function liesWhole(stage: Stage, file = SCHEMA_X.file): Promise<void> {
+export async function expectWholeOnDisk(stage: Stage, file = SCHEMA_X.file): Promise<void> {
   expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(file);
   const { schema } = stage.editor();
   const sheet = await jsonAt(stage, file);
@@ -104,7 +104,7 @@ export async function liesWhole(stage: Stage, file = SCHEMA_X.file): Promise<voi
 }
 
 /** The project opened by a new start: X and its contracts load. Asked last: the opening tidies the folder. */
-export async function opensAnew(stage: Stage): Promise<void> {
+export async function expectOpensAnew(stage: Stage): Promise<void> {
   const doc = docOf(stage);
   const again = await reopened(stage);
 

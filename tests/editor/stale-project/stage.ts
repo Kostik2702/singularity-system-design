@@ -1,5 +1,5 @@
-// SSD-798, stage A (tester): the screen of a project over a folder that another program changes. The schema X is open,
-// its contracts are loaded, and its edge `e_1` has one contract whose responsibility a reversal turns round.
+// The screen of a project over a folder that another program changes. The schema X is open, its contracts are loaded,
+// and its edge `e_1` has one contract whose responsibility a reversal turns round.
 import { expect, vi } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { contractsFileOf } from '@/storage/projects';
@@ -95,7 +95,9 @@ export async function createStage(
     reverse: () => dispatch({ type: 'reverseEdge', id: 'e_1' }),
     /** The title of the contract as it lies on the disk; null when it is not there. */
     async titleOnDisk(file = CONTRACTS_PATH_X): Promise<string | null> {
-      if (!(await world.has(file))) {
+      const isThere = await world.has(file);
+
+      if (!isThere) {
         return null;
       }
 
@@ -109,7 +111,15 @@ export async function createStage(
     },
     /** Both files of X: which way the edge goes, and which end the contract names. */
     async pair(): Promise<{ from: string; responsibility: string } | null> {
-      if (!(await world.has(SCHEMA_X.file)) || !(await world.has(CONTRACTS_PATH_X))) {
+      const isSheetThere = await world.has(SCHEMA_X.file);
+
+      if (!isSheetThere) {
+        return null;
+      }
+
+      const isContractsThere = await world.has(CONTRACTS_PATH_X);
+
+      if (!isContractsThere) {
         return null;
       }
 

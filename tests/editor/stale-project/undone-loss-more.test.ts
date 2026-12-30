@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-944 (tester): past the scenarios. A save found that X is gone and could not put it back; what the person or the
-// other program does next. Asked every time: what lies on the disk, whether there is a copy, what the window says and
-// whether the ways out ask.
+// Past the usual scenarios: a save found that X is gone and could not put it back. Asked every time: what lies on the
+// disk, whether there is a copy, what the window says and whether the ways out ask.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { part, schemaOf, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
 import {
@@ -347,7 +346,7 @@ describe('another action while the refusal stands', () => {
     await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
     await until(() => expect(stage.open().persistence.underWay()).toBeNull());
 
-    // «Сохранено» only over a whole X
+    // "Saved" only over a whole X
     if (stage.status() === 'saved') {
       await whole(stage);
     } else {

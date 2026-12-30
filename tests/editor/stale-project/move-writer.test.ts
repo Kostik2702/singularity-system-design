@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-798, stage B (tester): the table of K-2, every row at the level of the writer, and the places the plan names the
-// most dangerous (its section 5). The saves are scripted; the store, the history and the persistence are the real ones.
+// The table of cases at the level of the writer, and the most dangerous places of it. The saves are scripted; the
+// store, the history and the persistence are the real ones.
 import { describe, expect, it } from 'vitest';
 import '@/editor/core/contract-commands';
 import { createEditorStore } from '@/editor';
@@ -8,6 +8,20 @@ import { createPersistence } from '@/editor/persistence';
 import { SCHEMA_X, contractsOf, schemaOf } from '@tests/storage/stale-project/support';
 
 type Answer = { ok?: object; fail?: object; during?: () => void };
+
+/** The refusal of a scripted write: it carries only the marks the row gives it. */
+class ScriptedFailure extends Error {
+  declare isSchemaLost?: boolean;
+  declare isSchemaWritten?: boolean;
+  declare hasSchemaMoved?: boolean;
+  declare hasWrittenContracts?: boolean;
+
+  constructor(message: string, marks: object) {
+    super(message);
+    Object.assign(this, marks);
+  }
+}
+
 const LOST = { isSchemaLost: true };
 const WRITTEN = { isSchemaWritten: true };
 const MOVED = { hasSchemaMoved: true };
@@ -34,7 +48,7 @@ function setup(schema: Answer[], contracts: Answer[]) {
     next.during?.();
 
     if (next.fail) {
-      throw Object.assign(new Error(part), next.fail);
+      throw new ScriptedFailure(part, next.fail);
     }
 
     return next.ok;
@@ -43,7 +57,7 @@ function setup(schema: Answer[], contracts: Answer[]) {
   const persistence = createPersistence({
     store,
     isAutosaveOn: () => false,
-    // a write that puts the sheet only where there is none is told from the ordinary one (SSD-944, FR-5)
+    // a write that puts the sheet only where there is none is told from the ordinary one
     saveSchema: async (_schema, onlyGone?: true) =>
       answer(onlyGone ? 'schema, only if gone' : 'schema', schema, 'schema'),
     saveContracts: async (_doc, untouched?: true) =>
@@ -287,7 +301,7 @@ describe('the dangerous places of the plan', () => {
     stage.retitle();
     expect(await stage.save()).toEqual(['schema', 'contracts']);
     expect(stage.seen()).toMatchObject({ status: 'error', contracts: true, half: false });
-    // the sheet nobody edited since is looked for first, and never written over another one (G-13, G-14 of SSD-944)
+    // the sheet nobody edited since is looked for first, and never written over another one
     expect(await stage.save()).toEqual(['schema, only if gone', 'contracts']);
     expect(stage.seen()).toMatchObject({ status: 'saved', contracts: false });
   });

@@ -1,6 +1,5 @@
-// SSD-938 (tester), S-1 to S-7: the red bar names the part whose write was refused, not the part edited in the window.
-// The application itself over a project in memory: the real store, writer, persistence and screen; only the storage
-// refuses. The texts are typed by hand from docs/contracts/ux.md («Ошибка сохранения контрактов») and the ticket.
+// The red bar names the part whose write was refused, not the part edited in the window; only the storage refuses. The
+// texts are typed by hand from docs/contracts/ux.md, not taken from the code.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { toJsonText } from '@tests/storage/stale-project/support';
@@ -104,12 +103,12 @@ function wrote({ tap }: Room, from = 0): string[] {
     .flatMap(partOf);
 }
 
-/** «Сохранить» of the view on the screen: the sheet stays hidden under the contracts. */
+/** "Save" of the view on the screen: the sheet stays hidden under the contracts. */
 function press({ user }: Room) {
   return user.click(screen.getAllByTestId('btn-save').find((one) => !one.closest('[hidden]'))!);
 }
 
-/** «Сохранить» that is refused; gives the parts it asked to write. */
+/** "Save" that is refused; gives the parts it asked to write. */
 async function saveRefused(room: Room): Promise<string[]> {
   const from = room.tap.log.length;
 
@@ -123,7 +122,7 @@ function undo({ user }: Room) {
   return user.click(screen.getByTestId('btn-undo'));
 }
 
-/** «Развернуть связь» in the inspector. */
+/** "Reverse the edge" in the inspector. */
 async function reverse({ user }: Room) {
   act(() => store().select({ nodes: [], edges: ['e_1'] }));
   await user.click(await screen.findByTestId('inspector-reverse'));
@@ -144,7 +143,7 @@ async function bringBack({ world, user }: Room, to = 'Склады') {
 }
 
 /** One bar, all of its text: the part, the reason, the path. */
-function barIs(text: string, file: string) {
+function expectBar(text: string, file: string) {
   const all = alerts();
 
   expect(all).toHaveLength(1);
@@ -153,11 +152,11 @@ function barIs(text: string, file: string) {
 }
 
 function barOfContracts() {
-  barIs(OF_CONTRACTS, CONTRACTS_PATH_X);
+  expectBar(OF_CONTRACTS, CONTRACTS_PATH_X);
 }
 
 function barOfSchema(file: string = SCHEMA_X.file) {
-  barIs(OF_SCHEMA, file);
+  expectBar(OF_SCHEMA, file);
 }
 
 describe('S-1 the contracts alone were refused: the bar speaks of them', () => {

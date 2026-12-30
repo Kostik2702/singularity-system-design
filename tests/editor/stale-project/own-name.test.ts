@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-877 (tester), scenarios S-1, S-6 to S-10 and S-17 to S-19: Y took the file of X, and no free name could be looked
-// for. One save puts X with its contracts under the name of its id; the files of others stay byte for byte.
+// Y took the file of X, and no free name could be looked for. One save puts X with its contracts under the name of its
+// id; the files of others stay byte for byte.
 import { describe, expect, it } from 'vitest';
 import {
   SCHEMA_X,
@@ -23,36 +23,53 @@ import {
   failOnce,
   fileInWindow,
   filesOfY,
-  isWhole,
-  liesWhole,
+  expectSavedWhole,
+  expectWholeOnDisk,
   mishap,
-  opensAnew,
+  expectOpensAnew,
 } from './whole';
 
 const NEXT = 'schemas/x-sch-x-2.json';
 const NEXT_CONTRACTS_PATH = 'schemas/x-sch-x-2.contracts.json';
 const TWO = 'schemas/x-2.json';
 
+interface Saving {
+  isAutosaveOn: boolean;
+  edit: (stage: Stage) => unknown;
+  save: (stage: Stage) => Promise<unknown>;
+}
+
 describe('S-1 one save puts the lost schema with its contracts', () => {
-  it.each<[string, boolean, (stage: Stage) => unknown, (stage: Stage) => Promise<unknown>]>([
-    ['a field, "Save"', false, (stage) => stage.retitle('f'), (stage) => stage.save()],
-    ['a reversal, "Save"', false, (stage) => stage.reverse(), (stage) => stage.save()],
-    ['a sheet, "Save"', false, (stage) => stage.move(40), (stage) => stage.save()],
+  it.each<[string, Saving]>([
+    [
+      'a field, "Save"',
+      { isAutosaveOn: false, edit: (stage) => stage.retitle('f'), save: (stage) => stage.save() },
+    ],
+    [
+      'a reversal, "Save"',
+      { isAutosaveOn: false, edit: (stage) => stage.reverse(), save: (stage) => stage.save() },
+    ],
+    [
+      'a sheet, "Save"',
+      { isAutosaveOn: false, edit: (stage) => stage.move(40), save: (stage) => stage.save() },
+    ],
     [
       'a field, the autosave',
-      true,
-      (stage) => stage.retitle('f'),
-      (stage) => until(() => expect(stage.status()).toBe('saved')),
+      {
+        isAutosaveOn: true,
+        edit: (stage) => stage.retitle('f'),
+        save: (stage) => until(() => expect(stage.status()).toBe('saved')),
+      },
     ],
-  ])('%s', async (_label, autosave, edit, save) => {
-    const { stage, yours } = await mishap({ autosave });
+  ])('%s', async (_label, { isAutosaveOn, edit, save }) => {
+    const { stage, yours } = await mishap({ autosave: isAutosaveOn });
 
     edit(stage);
     expect(stage.status()).not.toBe('saved');
     await save(stage);
-    await isWhole(stage, OWN);
+    await expectSavedWhole(stage, OWN);
     expect(await filesOfY(stage)).toEqual(yours);
-    await opensAnew(stage);
+    await expectOpensAnew(stage);
   });
 
   it('the folder is read: the name is x-2.json, as before', async () => {
@@ -60,7 +77,7 @@ describe('S-1 one save puts the lost schema with its contracts', () => {
 
     stage.retitle('f');
     await stage.save();
-    await isWhole(stage, TWO);
+    await expectSavedWhole(stage, TWO);
     expect(await filesOfY(stage)).toEqual(yours);
   });
 });
@@ -76,9 +93,9 @@ it.each<[string, Record<string, string>]>([
 
   stage.retitle('f');
   await stage.save();
-  await isWhole(stage, NEXT);
+  await expectSavedWhole(stage, NEXT);
   expect(without(await stage.world.snap(), ...ours)).toEqual(before);
-  await opensAnew(stage);
+  await expectOpensAnew(stage);
 });
 
 it.each<[string, string, boolean]>([
@@ -103,7 +120,7 @@ it.each<[string, string, boolean]>([
   await stage.session.rename(SCHEMA_Z.id, 'New');
   stage.retitle('f');
   await stage.save();
-  await isWhole(stage, OWN);
+  await expectSavedWhole(stage, OWN);
   expect(await stage.world.get(TWO)).toBe(content);
   expect(await filesOfY(stage)).toEqual(yours);
 });
@@ -119,9 +136,9 @@ it('S-8 the folder is not read for several writes: the name does not grow, the s
 
   stage.retitle('f');
   await stage.save();
-  await isWhole(stage, OWN);
+  await expectSavedWhole(stage, OWN);
   expect(await filesOfY(stage)).toEqual(yours);
-  await opensAnew(stage);
+  await expectOpensAnew(stage);
 });
 
 it('S-9 X is brought back from outside under another name: the save goes there', async () => {
@@ -135,7 +152,7 @@ it('S-9 X is brought back from outside under another name: the save goes there',
   ]);
   stage.retitle('f');
   await stage.save();
-  await isWhole(stage, 'schemas/x-9.json');
+  await expectSavedWhole(stage, 'schemas/x-9.json');
   expect([await stage.world.has(OWN), await stage.world.has(OWN_CONTRACTS_PATH)]).toEqual([
     false,
     false,
@@ -149,13 +166,13 @@ it('S-10 project.json is erased while X is lost: the next rename makes a project
   // the window learnt of Y by the rename
   await stage.world.remove(MANIFEST);
   expect(await stage.session.rename(SCHEMA_Z.id, 'Newer')).toEqual({ ok: true });
-  await isWhole(stage, OWN);
+  await expectSavedWhole(stage, OWN);
   const files = (await stage.world.places()).map(([, file]) => file.toLowerCase());
 
   expect(files).toHaveLength(3);
   expect(new Set(files).size).toBe(3);
   expect(await filesOfY(stage)).toEqual(yours);
-  await opensAnew(stage);
+  await expectOpensAnew(stage);
   await stage.world.healthy();
 });
 
@@ -198,7 +215,7 @@ it('S-18 the file under the name of the id is not read at the save: refused, the
   expect(docOf(stage)!.edges.e_1![0]).toMatchObject({ title: 'f' });
   stage.storage.mend();
   await stage.save();
-  await isWhole(stage, NEXT);
+  await expectSavedWhole(stage, NEXT);
   expect(await stage.world.get(OWN)).toBe(THIRD);
   expect(await filesOfY(stage)).toEqual(yours);
 });
@@ -221,9 +238,9 @@ it.each(HANDS)(
     expect(fileInWindow(stage)).toBe(OWN);
     edit(stage);
     await stage.save();
-    await isWhole(stage, OWN);
+    await expectSavedWhole(stage, OWN);
     expect(await filesOfY(stage)).toEqual(yours);
-    await opensAnew(stage);
+    await expectOpensAnew(stage);
   },
 );
 
@@ -235,9 +252,9 @@ it.each(HANDS)(
     await stage.world.edit((all) => [...all, { id: SCHEMA_X.id, file: OWN, name: 'x' }]);
     edit(stage);
     await stage.save();
-    await isWhole(stage, OWN);
+    await expectSavedWhole(stage, OWN);
     expect(await filesOfY(stage)).toEqual(yours);
-    await opensAnew(stage);
+    await expectOpensAnew(stage);
   },
 );
 
@@ -258,11 +275,11 @@ describe('AC-10 a file of another, or of nobody known, lies under the name of th
 
   it.each(
     LYING.flatMap(([label, lying]) =>
-      HANDS.map(([hand, edit]) => [label, hand, lying, edit] as const),
+      HANDS.map(([hand, edit]) => [label, hand, { lying, edit }] as const),
     ),
   )(
     '%s, Z is renamed once more, then %s of X is saved: the next name, X opens',
-    async (_label, _labelUnused, lying, edit) => {
+    async (_label, _hand, { lying, edit }) => {
       const { stage, yours } = await mishap({ lying });
 
       expect(await stage.session.rename(SCHEMA_Z.id, 'Newer')).toEqual({ ok: true });
@@ -270,10 +287,10 @@ describe('AC-10 a file of another, or of nobody known, lies under the name of th
       expect(fileInWindow(stage)).toBe(NEXT);
       edit(stage);
       await stage.save();
-      await isWhole(stage, NEXT);
+      await expectSavedWhole(stage, NEXT);
       expect(part(await stage.world.snap(), [OWN, OWN_CONTRACTS_PATH])).toEqual(lying);
       expect(await filesOfY(stage)).toEqual(yours);
-      await opensAnew(stage);
+      await expectOpensAnew(stage);
     },
   );
 
@@ -293,10 +310,10 @@ describe('AC-10 a file of another, or of nobody known, lies under the name of th
       expect(part(await stage.world.snap(), [OWN, OWN_CONTRACTS_PATH])).toEqual(lying);
       stage.storage.mend();
       await stage.save();
-      await isWhole(stage, NEXT);
+      await expectSavedWhole(stage, NEXT);
       expect(part(await stage.world.snap(), [OWN, OWN_CONTRACTS_PATH])).toEqual(lying);
       expect(await filesOfY(stage)).toEqual(yours);
-      await opensAnew(stage);
+      await expectOpensAnew(stage);
     },
   );
 });
@@ -308,6 +325,6 @@ it('the ordinary loss, both ways to save, leaves Z alone', async () => {
   stage.reverse();
   stage.move(12);
   await stage.save();
-  await liesWhole(stage, OWN);
+  await expectWholeOnDisk(stage, OWN);
   expect(await stage.world.get(OF_SCHEMA_Z[1])).toBe(ofSchemaZ);
 });

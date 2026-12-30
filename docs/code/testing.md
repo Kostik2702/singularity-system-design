@@ -293,3 +293,11 @@ for; a counter under its threshold means the runs no longer reach that case. The
   schema is not to be deleted, X is open and takes the mouse; with no button the sheet is closed under an operation that
   X was not changed under; what the gesture has put into X is on the disk at the end; the new schema is open exactly
   when nothing changed X.
+
+## editor/stale-project: scripted losses of a schema
+
+The other suites of the folder script one loss each: another program moves, erases or replaces the files of the open schema X
+at a named call of the storage, and what lies on the disk is read past the application. The stages are shared: `stage.ts`
+(a project in memory), `move.ts` and `whole.ts` (both files of X wherever they lie), `loss.ts` and `undone.ts` (an edit
+undone while the loss is found), `orphan-room.ts` (a real folder whose contracts file has an edge the sheet lacks).
+A helper that only checks is named `expect…`.

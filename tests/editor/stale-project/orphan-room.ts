@@ -1,6 +1,5 @@
-// SSD-893 (tester): the screen of a project in a real folder whose contracts file has contracts of an edge that the open
-// sheet does not have ("lying edge" below). The files are put, read and compared past the application; what is expected
-// comes from the scenarios of the ticket, never from the code under test.
+// The screen of a project in a real folder whose contracts file has contracts of an edge that the open sheet does not
+// have ("lying edge"). The files are put, read and compared past the application.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,26 +40,40 @@ export function fileOf(edges: Edges, schemaId = SCHEMA_X.id, extra: object = {})
 
 const ENDS: Record<string, [string, string]> = { e1: ['n_1', 'n_2'], e2: ['n_2', 'n_3'] };
 
-/** A sheet with these edges; `note` leads to a note, which no edge may do. */
+export interface SheetOptions {
+  /** The edge that leads to a note, which no edge may do. */
+  note?: string;
+  count?: number;
+}
+
 export function sheetOf(
   edges: readonly string[],
   id = SCHEMA_X.id,
-  note?: string,
-  count = 1,
+  { note, count = 1 }: SheetOptions = {},
 ): string {
   const all = note === undefined ? edges : [...edges, note];
+  const nodes = [
+    { id: 'n_1', type: 'client', name: 'Web' },
+    { id: 'n_2', type: 'service', name: 'Ledger' },
+    { id: 'n_3', type: 'db', name: 'Books' },
+  ];
+  const places: Record<string, { x: number; y: number }> = {
+    n_1: { x: 0, y: 0 },
+    n_2: { x: 300, y: 0 },
+    n_3: { x: 600, y: 0 },
+  };
+
+  if (note !== undefined) {
+    nodes.push({ id: 'n_note', type: 'note', name: 'Remark' });
+    places.n_note = { x: 0, y: 300 };
+  }
 
   return toJsonText({
     formatVersion: 1,
     id,
     kind: 'architecture',
     name: id === SCHEMA_X.id ? SCHEMA_X.name : 'other',
-    nodes: [
-      { id: 'n_1', type: 'client', name: 'Web' },
-      { id: 'n_2', type: 'service', name: 'Ledger' },
-      { id: 'n_3', type: 'db', name: 'Books' },
-      ...(note === undefined ? [] : [{ id: 'n_note', type: 'note', name: 'Remark' }]),
-    ],
+    nodes,
     edges: all.map((edgeId) => {
       const [from, to] = edgeId === note ? ['n_1', 'n_note'] : (ENDS[edgeId] ?? ['n_1', 'n_3']);
       const counted = count > 0 ? { contractCount: count } : {};
@@ -68,12 +81,7 @@ export function sheetOf(
       return { id: edgeId, type: 'http', from: { node: from }, to: { node: to }, ...counted };
     }),
     layout: {
-      nodes: {
-        n_1: { x: 0, y: 0 },
-        n_2: { x: 300, y: 0 },
-        n_3: { x: 600, y: 0 },
-        ...(note === undefined ? {} : { n_note: { x: 0, y: 300 } }),
-      },
+      nodes: places,
       edges: Object.fromEntries(all.map((edgeId) => [edgeId, { waypoints: [] }])),
     },
   });
@@ -166,7 +174,10 @@ export async function createRoom(options: RoomOptions = {}) {
   const world = await makeWorld(disk, root, [SCHEMA_X, SCHEMA_Z]);
   const { sheet = ['e1'], note, file = BOTH, autosave = false } = options;
 
-  await world.put(SCHEMA_X.file, sheetOf(sheet, SCHEMA_X.id, note, file === null ? 0 : 1));
+  await world.put(
+    SCHEMA_X.file,
+    sheetOf(sheet, SCHEMA_X.id, { note, count: file === null ? 0 : 1 }),
+  );
 
   if (file === null) {
     await world.remove(CONTRACTS_PATH_X);
@@ -309,12 +320,16 @@ export function latin(content: string): string {
   return Buffer.from(content, 'utf8').toString('latin1');
 }
 
+export interface KeptCopy {
+  was: string;
+  titles: object;
+  relativePath?: string;
+}
+
 /** One copy with the bytes of `was`, one bar with its path that says why, the file is `titles` alone. */
-export async function keptOnce(
+export async function expectKeptOnce(
   room: Room,
-  was: string,
-  titles: object,
-  relativePath = CONTRACTS_PATH_X,
+  { was, titles, relativePath = CONTRACTS_PATH_X }: KeptCopy,
 ): Promise<void> {
   expect(await room.copies()).toEqual([was]);
   expect(room.bars()).toEqual([

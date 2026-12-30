@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-931 (tester), S-4, S-5, S-7 and G-3, G-4 as a table: what lies at the path of the contracts, what became of the
-// edit, the autosave, and how X came back. One rule: contracts without edits look at the file before they write, so
-// nothing of another program goes without a copy; edited ones are written as before, and a copy is not made of them.
+// What lies at the path of the contracts, what became of the edit, the autosave and how X came back. Contracts without
+// edits look at the file before they write; edited ones are written with no copy.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
@@ -23,36 +22,32 @@ afterEach(() => vi.useRealTimers());
 
 const EDITS = ['kept', 'undone', 'undone and redone', 'undone, redone, undone'] as const;
 /**
- * `once`: the file lies there before the action; the others: X came back, then it is taken out again and the file is laid.
- * Then the person moves a node, edits nothing more, or X has no sheet either and the bar offers to save it.
+ * `once`: the file lies there before the action. The others: X came back and is lost again; then a node is moved,
+ * nothing more is edited, or X has no sheet and the bar offers to save it.
  */
 const LOSSES = ['once', 'twice, a node moved', 'twice', 'twice, no sheet'] as const;
 
 interface Row {
   lie: string;
   edit: (typeof EDITS)[number];
-  autosave: boolean;
+  isAutosaveOn: boolean;
   loss: (typeof LOSSES)[number];
 }
 const rows = LOSSES.flatMap((loss) =>
   EDITS.flatMap((edit) =>
-    [false, true].flatMap((autosave) =>
-      Object.keys(LIES).map((lie): Row => ({ lie, edit, autosave, loss })),
+    [false, true].flatMap((isAutosaveOn) =>
+      Object.keys(LIES).map((lie): Row => ({ lie, edit, isAutosaveOn, loss })),
     ),
   ),
 );
 
-async function play({ lie, edit, autosave, loss }: Row) {
-  vi.useFakeTimers();
-  const stage: Stage = await three({ autosave });
-  const notices = told(stage);
-  const title = edit === 'kept' || edit === 'undone and redone' ? 't1' : 'loaded';
-  const content = LIES[lie]!(
-    (await stage.world.get(CONTRACTS_PATH_X)).replace('"loaded"', `"${title}"`),
-  );
+/** The title the contracts of X have after the edits of the row. */
+function titleAfter(edit: Row['edit']) {
+  return edit === 'kept' || edit === 'undone and redone' ? 't1' : 'loaded';
+}
 
-  await stage.dropEntry();
-  await lay(stage, loss === 'once' ? content : null);
+/** The edit, the rename that brings the record back, and what the person does with the edit after it. */
+async function editAndReturn(stage: Stage, edit: Row['edit']) {
   stage.retitle('t1');
   await ACTIONS['renames X']!(stage);
 
@@ -67,9 +62,10 @@ async function play({ lie, edit, autosave, loss }: Row) {
   if (edit === 'undone, redone, undone') {
     undo(stage);
   }
+}
 
-  const before = stage.status();
-
+/** Where X came back first, it is taken out again and the file is laid; then what the row says of the person. */
+async function loseAgain(stage: Stage, { loss }: Row, content: string | null) {
   if (loss !== 'once') {
     await stage.dropEntry();
     await lay(stage, content);
@@ -83,22 +79,32 @@ async function play({ lie, edit, autosave, loss }: Row) {
   if (loss === 'twice, a node moved') {
     stage.move(40);
   }
+}
 
-  const from = stage.storage.log.length;
-
-  if (isLostBarShown(stage.session.getSnapshot(), autosave)) {
+/** The bar saves what is lost; without it the person saves, unless the autosave does. */
+function startSave(stage: Stage, isAutosaveOn: boolean) {
+  if (isLostBarShown(stage.session.getSnapshot(), isAutosaveOn)) {
     stage.session.saveLost();
-  } else if (!autosave) {
+  } else if (!isAutosaveOn) {
     void stage.save();
   }
+}
 
-  await vi.advanceTimersByTimeAsync(3000);
-  const there = (await stage.world.has(CONTRACTS_PATH_X))
-    ? await stage.world.get(CONTRACTS_PATH_X)
-    : null;
+interface Saved {
+  before: string;
+  content: string | null;
+  notices: string[];
+  /** The length of the log when the save began. */
+  from: number;
+}
+
+async function resultOf(stage: Stage, { before, content, notices, from }: Saved) {
+  const isThere = await stage.world.has(CONTRACTS_PATH_X);
+  const there = isThere ? await stage.world.get(CONTRACTS_PATH_X) : null;
   const file = await stage.world.fileOf(SCHEMA_X.id);
   const own = contractsFileOf(file ?? SCHEMA_X.file);
-  const result = {
+
+  return {
     before,
     /** The file of X, if project.json names one, and its contracts; and what became of the text that was laid. */
     file: file ?? null,
@@ -110,6 +116,30 @@ async function play({ lie, edit, autosave, loss }: Row) {
     notices: notices.map((notice) => notice.replace(/^(contractsAside) .*\.bak\.json$/, '$1')),
     writes: stage.calls(from).filter((call) => call === `writeText ${own}`).length,
   };
+}
+
+async function play(row: Row) {
+  const { lie, edit, isAutosaveOn, loss } = row;
+
+  vi.useFakeTimers();
+  const stage: Stage = await three({ autosave: isAutosaveOn });
+  const notices = told(stage);
+  const title = titleAfter(edit);
+  const content = LIES[lie]!(
+    (await stage.world.get(CONTRACTS_PATH_X)).replace('"loaded"', `"${title}"`),
+  );
+
+  await stage.dropEntry();
+  await lay(stage, loss === 'once' ? content : null);
+  await editAndReturn(stage, edit);
+  const before = stage.status();
+
+  await loseAgain(stage, row, content);
+  const from = stage.storage.log.length;
+
+  startSave(stage, isAutosaveOn);
+  await vi.advanceTimersByTimeAsync(3000);
+  const result = await resultOf(stage, { before, content, notices, from });
   // nothing goes round: once it is saved, no call more
   const calm = stage.storage.log.length;
 
@@ -123,12 +153,20 @@ async function play({ lie, edit, autosave, loss }: Row) {
   return { result, title };
 }
 
-/** By G-3, G-4 and FR-2; where a file of another schema lies and X has no sheet, X gets a new name (SSD-798). */
-function due({ lie, edit, loss }: Row, title: string) {
-  const plain = {
+/** The lies that leave the path to X: nothing there, or contracts of X. */
+const OF_X = [
+  'nothing',
+  'the same',
+  'other contracts of X',
+  'contracts of X without one contract',
+  'a newer version',
+];
+
+function savedPlain({ lie }: Row, title: string) {
+  return {
     before: 'dirty',
-    file: SCHEMA_X.file,
-    disk: title,
+    file: SCHEMA_X.file as string | null,
+    disk: title as string | null,
     lies: lie === 'the same',
     copies: [] as string[],
     status: 'saved',
@@ -136,44 +174,19 @@ function due({ lie, edit, loss }: Row, title: string) {
     notices: [] as string[],
     writes: 1,
   };
-  const edited = edit === 'kept' || edit === 'undone and redone';
+}
+
+/** Contracts that were not edited look at the file first. */
+function dueUntouched(row: Row, title: string) {
+  const { lie, loss } = row;
+  const plain = savedPlain(row, title);
   const newer = lie === 'a newer version';
-  const noX = ![
-    'nothing',
-    'the same',
-    'other contracts of X',
-    'contracts of X without one contract',
-    'a newer version',
-  ].includes(lie);
-
-  if (loss === 'twice, no sheet') {
-    if (noX) {
-      return { ...plain, file: 'schemas/x-2.json', lies: true };
-    }
-
-    // the edited contracts go first, are refused, and the sheet after them is not reached
-    if (newer && edited) {
-      return {
-        ...plain,
-        file: null,
-        disk: 'theirs',
-        lies: true,
-        status: 'error',
-        error: 'newer_version',
-        writes: 0,
-      };
-    }
-  }
-
-  if (edited) {
-    return plain;
-  }
 
   if (lie === 'nothing') {
     return plain;
   }
 
-  // with no record in project.json the write of the contracts is what brings it back, the same bytes too (SSD-798)
+  // with no record in project.json the write of the contracts is what brings it back, the same bytes too
   if (lie === 'the same') {
     return { ...plain, writes: loss === 'twice' ? 1 : 0 };
   }
@@ -193,15 +206,43 @@ function due({ lie, edit, loss }: Row, title: string) {
   return { ...plain, copies: ['what lay there'], notices: ['contractsAside'] };
 }
 
+/** Where a file of another schema lies and X has no sheet, X gets a new name. */
+function due(row: Row, title: string) {
+  const { lie, edit, loss } = row;
+  const plain = savedPlain(row, title);
+  const edited = edit === 'kept' || edit === 'undone and redone';
+
+  if (loss === 'twice, no sheet') {
+    if (!OF_X.includes(lie)) {
+      return { ...plain, file: 'schemas/x-2.json', lies: true };
+    }
+
+    // the edited contracts go first, are refused, and the sheet after them is not reached
+    if (lie === 'a newer version' && edited) {
+      return {
+        ...plain,
+        file: null,
+        disk: 'theirs',
+        lies: true,
+        status: 'error',
+        error: 'newer_version',
+        writes: 0,
+      };
+    }
+  }
+
+  return edited ? plain : dueUntouched(row, title);
+}
+
 describe.each(LOSSES)('X is lost %s', (loss) => {
   it.each(rows.filter((row) => row.loss === loss))(
-    '$lie at the path, the edit is $edit, autosave $autosave',
+    '$lie at the path, the edit is $edit, autosave $isAutosaveOn',
     async (row) => {
       const { result, title } = await play(row);
 
       if (process.env.ACC_PRINT) {
         console.log(
-          `ROW ${loss} | ${row.edit} | ${row.autosave} | ${row.lie} => ${JSON.stringify(result)}`,
+          `ROW ${loss} | ${row.edit} | ${row.isAutosaveOn} | ${row.lie} => ${JSON.stringify(result)}`,
         );
       }
 

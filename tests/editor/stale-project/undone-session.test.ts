@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-931 (tester), S-1 to S-3, S-6 and S-8 to S-12: another program took the record of X out of project.json and erased
-// its contracts, the person edited a contract, an action that does not save X brought the record back, and the edit was
-// undone. The contracts of the window stay unsaved until a write of them passes; the disk alone says what lies there.
+// Another program took the record and the contracts of X, the person edited a contract, another action brought the
+// record back, and the edit was undone. The window stays unsaved until a write passes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
@@ -29,7 +28,7 @@ import {
   SCHEMA_Z,
   copied,
   lay,
-  lies,
+  expectSavedBeside,
   mine,
   ofContracts,
   redo,
@@ -41,14 +40,14 @@ import {
   told,
   undo,
   undone,
-  waits,
+  expectUndoneWaiting,
 } from './undone';
 import type { Options, Stage } from './undone';
 
 afterEach(() => vi.useRealTimers());
 
 /** The project opened anew shows these contracts. */
-async function opensWith(stage: Stage, title: string) {
+async function expectOpensWith(stage: Stage, title: string) {
   const { reopened } = await import('./move');
   const { contracts } = await reopened(stage);
 
@@ -65,6 +64,8 @@ async function during(stage: Stage, act: () => Promise<unknown>, meanwhile: () =
   gate.go();
   await done;
 }
+
+const AUTOSAVE = { off: false, on: true };
 
 describe('S-1 "Undo" after the record came back: unsaved, and the save puts the contracts there', () => {
   const WAYS: Record<string, (stage: Stage) => Promise<unknown>> = {
@@ -98,10 +99,10 @@ describe('S-1 "Undo" after the record came back: unsaved, and the save puts the 
     await WAYS[way]!(stage);
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
     undo(stage);
-    await waits(stage);
+    await expectUndoneWaiting(stage);
     await stage.save();
-    await lies(stage);
-    await opensWith(stage, 'loaded');
+    await expectSavedBeside(stage);
+    await expectOpensWith(stage, 'loaded');
   });
 });
 
@@ -113,7 +114,7 @@ describe('S-2 the edit is undone earlier, or redone', () => {
     stage.retitle('t1');
     undo(stage);
     await ACTIONS['renames X']!(stage);
-    await lies(stage);
+    await expectSavedBeside(stage);
   });
   it('undone before project.json is written: the same', async () => {
     const stage = await three();
@@ -125,7 +126,7 @@ describe('S-2 the edit is undone earlier, or redone', () => {
       () => ACTIONS['renames X']!(stage),
       () => undo(stage),
     );
-    await lies(stage);
+    await expectSavedBeside(stage);
   });
   it('undone, redone, undone after it: unsaved until the save', async () => {
     const stage = await undone();
@@ -133,9 +134,9 @@ describe('S-2 the edit is undone earlier, or redone', () => {
     redo(stage);
     expect(stage.status()).toBe('dirty');
     undo(stage);
-    await waits(stage);
+    await expectUndoneWaiting(stage);
     await stage.save();
-    await lies(stage);
+    await expectSavedBeside(stage);
   });
 });
 
@@ -151,7 +152,7 @@ describe('S-3 the autosave puts them there', () => {
 
     await sleep(2000);
     expect(stage.calls(from)).toEqual([]);
-    await lies(stage);
+    await expectSavedBeside(stage);
   });
   it('turned on a second later: with the next edit', async () => {
     vi.useFakeTimers();
@@ -168,50 +169,62 @@ describe('S-3 the autosave puts them there', () => {
 
     await sleep(2000);
     expect(stage.calls(from)).toEqual([]);
-    await lies(stage);
+    await expectSavedBeside(stage);
   });
 });
+
+interface Repeat {
+  lie: string;
+  order: string;
+  there: string;
+  copies: readonly string[];
+  go: (stage: Stage) => Promise<unknown>;
+}
 
 describe('S-6 a write is refused', () => {
   const refusedAt = (stage: Stage) => stage.storage.break('writeText', CONTRACTS_PATH_X);
 
-  it.each<[string, string, string, readonly string[], (stage: Stage) => Promise<unknown>]>([
-    [
-      'nothing',
-      'Ctrl+S, "Undo"',
-      'there',
-      [],
-      async (stage) => (refusedAt(stage), await stage.save(), undo(stage)),
-    ],
-    [
-      'theirs',
-      'Ctrl+S, "Undo"',
-      'there',
-      [mine('theirs')],
-      async (stage) => (refusedAt(stage), await stage.save(), undo(stage)),
-    ],
-    [
-      'theirs',
-      '"Undo", Ctrl+S, Ctrl+S',
-      'there',
-      [mine('theirs')],
-      async (stage) => (undo(stage), refusedAt(stage), await stage.save(), await stage.save()),
-    ],
-  ])('%s at the path, %s: the repeat puts them %s', async (lie, _order, _there, copies, go) => {
-    const stage = await returned();
+  const REPEATS: Repeat[] = [
+    {
+      lie: 'nothing',
+      order: 'Ctrl+S, "Undo"',
+      there: 'there',
+      copies: [],
+      go: async (stage) => (refusedAt(stage), await stage.save(), undo(stage)),
+    },
+    {
+      lie: 'theirs',
+      order: 'Ctrl+S, "Undo"',
+      there: 'there',
+      copies: [mine('theirs')],
+      go: async (stage) => (refusedAt(stage), await stage.save(), undo(stage)),
+    },
+    {
+      lie: 'theirs',
+      order: '"Undo", Ctrl+S, Ctrl+S',
+      there: 'there',
+      copies: [mine('theirs')],
+      go: async (stage) => (undo(stage), refusedAt(stage), await stage.save(), await stage.save()),
+    },
+  ];
 
-    await lay(stage, lie === 'theirs' ? mine('theirs') : null);
-    const notices = told(stage);
+  for (const { lie, order, there, copies, go } of REPEATS) {
+    it(`${lie} at the path, ${order}: the repeat puts them ${there}`, async () => {
+      const stage = await returned();
 
-    await go(stage);
-    expect(stage.status()).toBe('error');
-    expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
-    await cancelQuestion(stage);
-    stage.storage.mend();
-    await stage.save();
-    await lies(stage, 'loaded', copies);
-    expect(notices).toHaveLength(copies.length);
-  });
+      await lay(stage, lie === 'theirs' ? mine('theirs') : null);
+      const notices = told(stage);
+
+      await go(stage);
+      expect(stage.status()).toBe('error');
+      expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
+      await cancelQuestion(stage);
+      stage.storage.mend();
+      await stage.save();
+      await expectSavedBeside(stage, 'loaded', copies);
+      expect(notices).toHaveLength(copies.length);
+    });
+  }
 
   it.each(Object.keys(LIES).filter((lie) => ['nothing', 'other contracts of X'].includes(lie)))(
     'project.json alone is refused, %s at the path: the file is there once, the repeat makes no copy more',
@@ -226,7 +239,7 @@ describe('S-6 a write is refused', () => {
       expect(await stage.titleOnDisk()).toBe('loaded');
       stage.storage.mend();
       await stage.save();
-      await lies(stage, 'loaded', content === null ? [] : [content]);
+      await expectSavedBeside(stage, 'loaded', content === null ? [] : [content]);
     },
   );
 
@@ -241,7 +254,7 @@ describe('S-6 a write is refused', () => {
     await ACTIONS['renames Z']!(stage);
     expect(stage.status()).toBe('error');
     await stage.save();
-    await lies(stage, 'loaded', [mine('theirs')]);
+    await expectSavedBeside(stage, 'loaded', [mine('theirs')]);
   });
 });
 
@@ -262,7 +275,7 @@ describe('S-7 the edit stands: the action asks nothing of the contracts, the sav
     expect(ofContracts(stage, from)).toEqual([]);
     expect(stage.status()).toBe('dirty');
     await stage.save();
-    await lies(stage, 't1');
+    await expectSavedBeside(stage, 't1');
     expect(notices).toEqual([]);
   });
 });
@@ -289,9 +302,10 @@ describe('S-8 a document without contracts', () => {
       expect(stage.status()).toBe('dirty');
       await stage.save();
       expect(stage.status()).toBe('saved');
-      expect(
-        (await stage.world.has(CONTRACTS_PATH_X)) ? await stage.world.get(CONTRACTS_PATH_X) : null,
-      ).toBe(content);
+      const isThere = await stage.world.has(CONTRACTS_PATH_X);
+      const there = isThere ? await stage.world.get(CONTRACTS_PATH_X) : null;
+
+      expect(there).toBe(content);
       expect(await stage.copies()).toEqual([]);
     },
   );
@@ -368,7 +382,7 @@ describe('S-10 a way out instead of the save', () => {
     stage.session.answerLeave('save');
     await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     expect(await stage.titleOnDisk()).toBe('loaded');
-    await opensWith(stage, 'loaded');
+    await expectOpensWith(stage, 'loaded');
   });
   it('for the projects, "Don’t save": X stays, without contracts', async () => {
     const stage = await undone();
@@ -450,9 +464,9 @@ describe('S-11 the view of the contracts is left', () => {
 
     stage.open().contracts.leave();
     undo(stage);
-    await waits(stage);
+    await expectUndoneWaiting(stage);
     await stage.save();
-    await lies(stage);
+    await expectSavedBeside(stage);
     await stage.open().contracts.enter();
     expect(titleInWindow(stage)).toBe('loaded');
     expect(stage.status()).toBe('saved');
@@ -488,7 +502,7 @@ describe('S-12 no schema was lost', () => {
       'readText project.json',
       'writeText project.json',
     ]);
-    await lies(stage);
+    await expectSavedBeside(stage);
   });
   it('X came back over an unsaved edit: the action asks for no more than with the contracts not loaded', async () => {
     const calls = async (make: () => Promise<Stage>) => {
@@ -583,7 +597,7 @@ describe('the mark ends with the write, and moves with X', () => {
       stage.move(40);
       await stage.save();
       expect(titleInWindow(stage)).toBe('loaded');
-      await lies(stage);
+      await expectSavedBeside(stage);
     },
   );
 
@@ -591,17 +605,17 @@ describe('the mark ends with the write, and moves with X', () => {
     const stage = await undone();
 
     await stage.save();
-    await lies(stage);
+    await expectSavedBeside(stage);
     stage.retitle('t2');
     undo(stage);
     expect(stage.status()).toBe('saved');
     stage.retitle('t3');
     await stage.save();
-    await lies(stage, 't3');
+    await expectSavedBeside(stage, 't3');
     await stage.dropEntry();
     await stage.world.put(CONTRACTS_PATH_X, mine('theirs'));
     await ACTIONS['renames Z']!(stage);
-    await lies(stage, 't3', [mine('theirs')]);
+    await expectSavedBeside(stage, 't3', [mine('theirs')]);
   });
 
   it('X is deleted in the window: the contracts are not brought back', async () => {
@@ -625,20 +639,20 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     return stage;
   };
 
-  const whole = async (stage: Stage) => {
+  const expectWholeWithoutBar = async (stage: Stage) => {
     expect(stage.status()).toBe('saved');
-    expect(isLostBarShown(stage.session.getSnapshot(), false)).toBe(false);
-    await lies(stage);
+    expect(isLostBarShown(stage.session.getSnapshot(), AUTOSAVE.off)).toBe(false);
+    await expectSavedBeside(stage);
     await stage.world.healthy();
   };
 
   it('autosave off: the bar stands, its button brings both files, and no window tells of it', async () => {
     const stage = await again(false);
 
-    expect(isLostBarShown(stage.session.getSnapshot(), false)).toBe(true);
+    expect(isLostBarShown(stage.session.getSnapshot(), AUTOSAVE.off)).toBe(true);
     stage.session.saveLost();
     await sleep(50);
-    await whole(stage);
+    await expectWholeWithoutBar(stage);
     expect(stage.session.getSnapshot().returned).toEqual([]);
   });
   it('autosave off: a way out asks, and "Save" brings both files', async () => {
@@ -658,7 +672,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     const stage = await again(true);
 
     await sleep(1200);
-    await whole(stage);
+    await expectWholeWithoutBar(stage);
     expect(stage.session.getSnapshot().returned).toEqual([SCHEMA_X.id]);
   });
   it('autosave on, the write is refused: the button of the bar repeats it', async () => {
@@ -667,10 +681,10 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     stage.storage.break('writeText', SCHEMA_X.file);
     await sleep(1200);
     expect(stage.status()).toBe('error');
-    expect(isLostBarShown(stage.session.getSnapshot(), true)).toBe(true);
+    expect(isLostBarShown(stage.session.getSnapshot(), AUTOSAVE.on)).toBe(true);
     stage.storage.mend();
     stage.session.saveLost();
     await sleep(50);
-    await whole(stage);
+    await expectWholeWithoutBar(stage);
   });
 });

@@ -1,6 +1,5 @@
-// SSD-943 (tester), S-1 to S-6: the window of the way out, the window of the close and the red bar tell what was not
-// saved, with the reason and the path of that very refusal. The application itself over a project in memory, only the
-// storage refuses. The texts are typed by hand from the ticket (G-1) and from docs/contracts/ux.md.
+// The window of the way out, of the close and the red bar tell what was not saved, with the reason and the path of that
+// very refusal. The texts are typed by hand from docs/contracts/ux.md.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '@/i18n';
@@ -50,7 +49,7 @@ const WINDOW: Record<Language, Record<Part, string>> = {
     schema: 'Не вдалося зберегти схему. Зміни залишилися незбереженими.',
   },
 };
-/** The bar keeps the words of SSD-938 (G-7). */
+/** The bar has words of its own, others than those of the window. */
 const BAR: Record<Language, Record<Part, string>> = {
   ru: {
     contracts: 'Не удалось сохранить контракты схемы.',
@@ -207,33 +206,47 @@ function reasonsIn(at: Asked) {
   return [...at.dialog().querySelectorAll('[role=alert]')].map((one) => one.textContent!);
 }
 
+interface Told {
+  words: string;
+  reason: string;
+  file: string;
+}
+
 /** One text: the words, the reason, the file, and nothing else but the folder before the file. */
-function tells(all: string[], words: string, reason: string, file: string) {
+function expectTold(all: string[], { words, reason, file }: Told) {
   expect(all).toHaveLength(1);
   expect(all[0]!.slice(0, words.length + 1 + reason.length)).toBe(`${words} ${reason}`);
   expect(all[0]!.slice(words.length + 1 + reason.length)).toMatch(/^\/[^ ]*$/);
   expect(all[0]!.slice(-file.length - 1)).toBe(`/${file}`);
 }
 
-function windowTells(
+interface WindowText {
+  file: string;
+  language?: Language;
+  why?: string;
+}
+
+function expectWindowTells(
   at: Asked,
   part: Part,
-  file: string,
-  language: Language = 'ru',
-  why = REASON[language],
+  { file, language = 'ru', why = REASON[language] }: WindowText,
 ) {
-  tells(reasonsIn(at), WINDOW[language][part], why, file);
+  expectTold(reasonsIn(at), { words: WINDOW[language][part], reason: why, file });
+}
+
+interface BarText {
+  file: string;
+  language?: Language;
+  why?: string;
 }
 
 /** The bar of the sheet, not the text of the window. */
-function barTells(part: Part, file: string, language: Language = 'ru', why = REASON[language]) {
-  tells(
+function expectBarTells(part: Part, { file, language = 'ru', why = REASON[language] }: BarText) {
+  expectTold(
     alerts().filter(
       (one) => !Object.values(WINDOW[language]).some((words) => one.startsWith(words)),
     ),
-    BAR[language][part],
-    why,
-    file,
+    { words: BAR[language][part], reason: why, file },
   );
 }
 
@@ -250,10 +263,10 @@ describe('S-1 the contracts alone were refused: the window speaks of them', () =
     await is('error');
     const at = await go(room, way);
 
-    windowTells(at, 'contracts', CONTRACTS_PATH_X, language);
+    expectWindowTells(at, 'contracts', { file: CONTRACTS_PATH_X, language });
     expect(at.dialog().textContent).not.toContain(BAR[language].schema);
     expect(buttons(at)).toEqual(ANSWERS[language]);
-    barTells('contracts', CONTRACTS_PATH_X, language);
+    expectBarTells('contracts', { file: CONTRACTS_PATH_X, language });
     await at.cancel();
   });
   it.each(WAYS)('the file is written, its record is refused: the contracts, %s', async (way) => {
@@ -264,8 +277,8 @@ describe('S-1 the contracts alone were refused: the window speaks of them', () =
     await is('error');
     const at = await go(room, way);
 
-    windowTells(at, 'contracts', MANIFEST);
-    barTells('contracts', MANIFEST);
+    expectWindowTells(at, 'contracts', { file: MANIFEST });
+    expectBarTells('contracts', { file: MANIFEST });
     await at.cancel();
   });
 });
@@ -280,8 +293,8 @@ describe('S-2 the sheet was refused: its words, its path', () => {
     await is('error');
     const at = await go(room, way);
 
-    windowTells(at, 'schema', SCHEMA_X.file);
-    barTells('schema', SCHEMA_X.file);
+    expectWindowTells(at, 'schema', { file: SCHEMA_X.file });
+    expectBarTells('schema', { file: SCHEMA_X.file });
     expect(buttons(at)).toEqual(ANSWERS.ru);
     await at.cancel();
   });
@@ -294,8 +307,8 @@ describe('S-2 the sheet was refused: its words, its path', () => {
     await is('error');
     const at = await go(room, way);
 
-    windowTells(at, 'schema', MANIFEST);
-    barTells('schema', MANIFEST);
+    expectWindowTells(at, 'schema', { file: MANIFEST });
+    expectBarTells('schema', { file: MANIFEST });
     await at.cancel();
   });
   it.each(WAYS)('the sheet alone (as before), %s', async (way) => {
@@ -306,8 +319,8 @@ describe('S-2 the sheet was refused: its words, its path', () => {
     await is('error');
     const at = await go(room, way);
 
-    windowTells(at, 'schema', SCHEMA_X.file);
-    barTells('schema', SCHEMA_X.file);
+    expectWindowTells(at, 'schema', { file: SCHEMA_X.file });
+    expectBarTells('schema', { file: SCHEMA_X.file });
     expect(buttons(at)).toEqual(ANSWERS.ru);
     await at.cancel();
   });
@@ -333,13 +346,13 @@ describe('S-3 after the refusal of the sheet the contracts were written alone', 
     await waitFor(async () => expect(await room.world.has(CONTRACTS_PATH_X)).toBe(true));
     await is('error');
     expect(new Set(wrote(room, from))).toEqual(new Set(['contracts']));
-    barTells('schema', SCHEMA_X.file);
+    expectBarTells('schema', { file: SCHEMA_X.file });
     const at = await go(room, 'the close');
 
     expect(reasonsIn(at)).toEqual([]);
     await at.answer('save');
     await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
-    windowTells(at, 'schema', SCHEMA_X.file);
+    expectWindowTells(at, 'schema', { file: SCHEMA_X.file });
     await at.cancel();
   });
   it('a reversal with the sheet refused, then the contracts refused', async () => {
@@ -351,13 +364,13 @@ describe('S-3 after the refusal of the sheet the contracts were written alone', 
     await edit(room, 't1');
     refuse(room, CONTRACTS_PATH_X);
     expect(await refused(room, () => press(room))).toEqual(['contracts']);
-    barTells('schema', SCHEMA_X.file);
+    expectBarTells('schema', { file: SCHEMA_X.file });
     const at = await go(room, 'the close');
 
     await at.answer('save');
     await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
-    windowTells(at, 'schema', SCHEMA_X.file);
-    barTells('schema', SCHEMA_X.file);
+    expectWindowTells(at, 'schema', { file: SCHEMA_X.file });
+    expectBarTells('schema', { file: SCHEMA_X.file });
     expect(buttons(at)).toEqual(['Отмена', 'Сохранить']);
     await at.cancel();
   });
@@ -381,8 +394,8 @@ describe('S-4 a save under the open window changes its text', () => {
     await act(async () => {
       await setLanguage('en');
     });
-    windowTells(at, part, file, 'en');
-    barTells(part, file, 'en');
+    expectWindowTells(at, part, { file, language: 'en' });
+    expectBarTells(part, { file, language: 'en' });
   }
 
   it('the close: the contracts, then both', async () => {
@@ -395,13 +408,13 @@ describe('S-4 a save under the open window changes its text', () => {
     expect(reasonsIn(at)).toEqual([]);
     refuse(room, CONTRACTS_PATH_X);
     expect(await saveUnder(room, at, SCHEMA_X.file)).toEqual(['sheet', 'contracts']);
-    windowTells(at, 'contracts', CONTRACTS_PATH_X);
-    barTells('contracts', CONTRACTS_PATH_X);
+    expectWindowTells(at, 'contracts', { file: CONTRACTS_PATH_X });
+    expectBarTells('contracts', { file: CONTRACTS_PATH_X });
     move();
     refuse(room, SCHEMA_X.file, CONTRACTS_PATH_X);
     expect(await saveUnder(room, at, SCHEMA_X.file)).toEqual(['sheet', 'contracts']);
-    windowTells(at, 'schema', SCHEMA_X.file);
-    barTells('schema', SCHEMA_X.file);
+    expectWindowTells(at, 'schema', { file: SCHEMA_X.file });
+    expectBarTells('schema', { file: SCHEMA_X.file });
     await inEnglish(at, 'schema', SCHEMA_X.file);
     await at.cancel();
   });
@@ -415,12 +428,12 @@ describe('S-4 a save under the open window changes its text', () => {
     expect(reasonsIn(at)).toEqual([]);
     refuse(room, SCHEMA_X.file, CONTRACTS_PATH_X);
     expect(await saveUnder(room, at, SCHEMA_X.file)).toEqual(['sheet', 'contracts']);
-    windowTells(at, 'schema', SCHEMA_X.file);
-    barTells('schema', SCHEMA_X.file);
+    expectWindowTells(at, 'schema', { file: SCHEMA_X.file });
+    expectBarTells('schema', { file: SCHEMA_X.file });
     refuse(room, CONTRACTS_PATH_X);
     expect(await saveUnder(room, at, SCHEMA_X.file)).toEqual(['sheet', 'contracts']);
-    windowTells(at, 'contracts', CONTRACTS_PATH_X);
-    barTells('contracts', CONTRACTS_PATH_X);
+    expectWindowTells(at, 'contracts', { file: CONTRACTS_PATH_X });
+    expectBarTells('contracts', { file: CONTRACTS_PATH_X });
     await inEnglish(at, 'contracts', CONTRACTS_PATH_X);
     await at.cancel();
   });
@@ -451,14 +464,14 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
 
     await refused(room, () => ctrlS(room.user));
     await waitFor(() => expect(buttons(at)).toEqual(ANSWERS.ru));
-    windowTells(at, 'schema', MANIFEST, 'ru', FOREIGN);
-    barTells('schema', MANIFEST, 'ru', FOREIGN);
+    expectWindowTells(at, 'schema', { file: MANIFEST, language: 'ru', why: FOREIGN });
+    expectBarTells('schema', { file: MANIFEST, language: 'ru', why: FOREIGN });
     await back();
     refuse(room, CONTRACTS_PATH_X);
     expect(await refused(room, () => ctrlS(room.user))).toEqual(['contracts']);
     await waitFor(() => expect(buttons(at)).toEqual(['Отмена', 'Сохранить']));
-    windowTells(at, 'schema', SCHEMA_X.file);
-    barTells('schema', SCHEMA_X.file);
+    expectWindowTells(at, 'schema', { file: SCHEMA_X.file });
+    expectBarTells('schema', { file: SCHEMA_X.file });
     await at.cancel();
   });
   it('the sheet was refused for it, then the contracts for the write (G-4): the last reason', async () => {
@@ -472,18 +485,18 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
 
     // the contracts are on disk: the sheet alone is left, and it is the one refused
     await refused(room, () => press(room));
-    barTells('schema', MANIFEST, 'ru', FOREIGN);
+    expectBarTells('schema', { file: MANIFEST, language: 'ru', why: FOREIGN });
     await back();
     await edit(room, 't1');
     refuse(room, CONTRACTS_PATH_X);
     expect(await refused(room, () => press(room))).toEqual(['contracts']);
-    barTells('schema', CONTRACTS_PATH_X);
+    expectBarTells('schema', { file: CONTRACTS_PATH_X });
     const at = await go(room, 'the way out');
 
     expect(buttons(at)).toEqual(['Отмена', 'Сохранить']);
     await at.answer('save');
     await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
-    windowTells(at, 'schema', CONTRACTS_PATH_X);
+    expectWindowTells(at, 'schema', { file: CONTRACTS_PATH_X });
     await at.cancel();
   });
   it.each(WAYS)(
@@ -496,8 +509,8 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
       await is('error');
       const at = await go(room, way);
 
-      windowTells(at, 'contracts', MANIFEST, 'ru', FOREIGN);
-      barTells('contracts', MANIFEST, 'ru', FOREIGN);
+      expectWindowTells(at, 'contracts', { file: MANIFEST, language: 'ru', why: FOREIGN });
+      expectBarTells('contracts', { file: MANIFEST, language: 'ru', why: FOREIGN });
       expect(buttons(at)).toEqual(ANSWERS.ru);
       await at.cancel();
     },
@@ -515,12 +528,12 @@ describe('S-6 a reversal: the contracts are written, their record is not', () =>
 
     await at.answer('save');
     await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
-    windowTells(at, 'schema', MANIFEST);
+    expectWindowTells(at, 'schema', { file: MANIFEST });
     expect(at.dialog().textContent).toContain(HALF);
     expect(at.dialog().textContent).not.toContain(BAR.ru.contracts);
     expect(buttons(at)).toEqual(['Отмена', 'Сохранить']);
-    // the bar stays as SSD-938 made it (G-11)
-    barTells('contracts', MANIFEST);
+    // the bar stays the same whatever the window says
+    expectBarTells('contracts', { file: MANIFEST });
     await at.cancel();
   });
 });
@@ -550,7 +563,7 @@ describe('beyond the scenarios: the close waits for a write', () => {
     await waitFor(() => expect(saving().textContent).toBe('Сохранение…'));
     await gate.release();
     await waitFor(() => expect(reasonsIn(at)).toHaveLength(1));
-    windowTells(at, 'contracts', CONTRACTS_PATH_X);
+    expectWindowTells(at, 'contracts', { file: CONTRACTS_PATH_X });
     expect(buttons(at)).toEqual(ANSWERS.ru);
     await at.cancel();
   });
