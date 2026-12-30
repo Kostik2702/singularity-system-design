@@ -1,6 +1,4 @@
-// SSD-774: `addContractPart` judges the contents of a part by the rule `setContractValue` judges an item of that list by.
-// Every test goes through `dispatch` of the real store. The codes and the results are typed from the requirements and
-// the scenarios S-1…S-12 of SSD-774 by hand; what a form reads is asked of the strict schemas of the forms.
+// The codes and results are typed by hand; what a form reads is asked of the strict schemas of the forms.
 import { describe, expect, it } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorStore } from '@/common/types/editor/store';
@@ -95,34 +93,75 @@ const FIELD = { id: 'n1', name: 'n', type: 'string' };
 describe('S-1 a part the form does not read is refused', () => {
   const inR1 = { responses: [r1] };
 
-  it.each<[FormName, Raw, ContractPath, Raw]>([
-    ['http', {}, ['query'], { id: 'n1' }],
-    ['http', {}, ['query'], { id: 'n1', name: 'n' }],
-    ['http', {}, ['query'], { ...FIELD, required: 'yes' }],
-    ['http', {}, ['query'], { ...FIELD, description: null }],
-    ['http', inR1, ['responses', r1, 'headers'], { id: 'n1', name: 'n' }],
-    ['http', {}, ['responses'], { id: 'n1', status: '200' }],
-    ['http', {}, ['responses'], { id: 'n1', status: NaN }],
-    ['http', {}, ['responses'], { id: 'n1', headers: [{ id: 'h1', name: 'X' }] }],
-    ['http', {}, ['responses'], { id: 'n1', body: [{ name: 'b', type: 'string' }] }],
-    ['http', {}, ['responses'], { id: 'n1', body: [{ id: '', name: 'b', type: 'string' }] }],
-    ['http', {}, ['responses'], { id: 'n1', headers: 'x' }],
-    ['grpc', {}, ['errors'], { id: 'n1' }],
-    ['grpc', {}, ['request', 'fields'], { id: 'n1', type: 'string' }],
-    ['websocket', {}, ['replies'], { id: 'n1', name: 'R' }],
-    ['websocket', {}, ['replies'], { id: 'n1', direction: 'backward' }],
-    ['websocket', {}, ['replies'], { id: 'n1', name: 'R', direction: 'sideways' }],
-    ['websocket', {}, ['replies'], { ...REPLY, id: 'n1', fields: [{ id: 'f1' }] }],
-    ['async', {}, ['errors'], { id: 'n1', code: 404 }],
-    ['http', {}, ['responses', { id: 'zz' }, 'headers'], { id: 'n1' }],
-  ])('%s %j %j takes no %j', (form, extra, path, part) => {
-    const store = storeOf(rawOf(form, extra));
+  interface NoPartCase {
+    form: FormName;
+    extra: Raw;
+    path: ContractPath;
+    part: Raw;
+  }
 
-    expect(readContract(contractOf(store)).isKnown).toBe(true);
-    expectRefused(store, add(path, part), 'invalid_path');
-    expect(readContract(contractOf(store)).isKnown).toBe(true);
-    expect(store.getState().isDirty).toBe(false);
-  });
+  const NO_PART_CASES: NoPartCase[] = [
+    { form: 'http', extra: {}, path: ['query'], part: { id: 'n1' } },
+    { form: 'http', extra: {}, path: ['query'], part: { id: 'n1', name: 'n' } },
+    { form: 'http', extra: {}, path: ['query'], part: { ...FIELD, required: 'yes' } },
+    { form: 'http', extra: {}, path: ['query'], part: { ...FIELD, description: null } },
+    {
+      form: 'http',
+      extra: inR1,
+      path: ['responses', r1, 'headers'],
+      part: { id: 'n1', name: 'n' },
+    },
+    { form: 'http', extra: {}, path: ['responses'], part: { id: 'n1', status: '200' } },
+    { form: 'http', extra: {}, path: ['responses'], part: { id: 'n1', status: NaN } },
+    {
+      form: 'http',
+      extra: {},
+      path: ['responses'],
+      part: { id: 'n1', headers: [{ id: 'h1', name: 'X' }] },
+    },
+    {
+      form: 'http',
+      extra: {},
+      path: ['responses'],
+      part: { id: 'n1', body: [{ name: 'b', type: 'string' }] },
+    },
+    {
+      form: 'http',
+      extra: {},
+      path: ['responses'],
+      part: { id: 'n1', body: [{ id: '', name: 'b', type: 'string' }] },
+    },
+    { form: 'http', extra: {}, path: ['responses'], part: { id: 'n1', headers: 'x' } },
+    { form: 'grpc', extra: {}, path: ['errors'], part: { id: 'n1' } },
+    { form: 'grpc', extra: {}, path: ['request', 'fields'], part: { id: 'n1', type: 'string' } },
+    { form: 'websocket', extra: {}, path: ['replies'], part: { id: 'n1', name: 'R' } },
+    { form: 'websocket', extra: {}, path: ['replies'], part: { id: 'n1', direction: 'backward' } },
+    {
+      form: 'websocket',
+      extra: {},
+      path: ['replies'],
+      part: { id: 'n1', name: 'R', direction: 'sideways' },
+    },
+    {
+      form: 'websocket',
+      extra: {},
+      path: ['replies'],
+      part: { ...REPLY, id: 'n1', fields: [{ id: 'f1' }] },
+    },
+    { form: 'async', extra: {}, path: ['errors'], part: { id: 'n1', code: 404 } },
+    { form: 'http', extra: {}, path: ['responses', { id: 'zz' }, 'headers'], part: { id: 'n1' } },
+  ];
+
+  for (const { form, extra, path, part } of NO_PART_CASES) {
+    it(`${form} ${JSON.stringify(extra)} ${JSON.stringify(path)} takes no ${JSON.stringify(part)}`, () => {
+      const store = storeOf(rawOf(form, extra));
+
+      expect(readContract(contractOf(store)).isKnown).toBe(true);
+      expectRefused(store, add(path, part), 'invalid_path');
+      expect(readContract(contractOf(store)).isKnown).toBe(true);
+      expect(store.getState().isDirty).toBe(false);
+    });
+  }
 });
 
 // The keys of a part by the forms (architecture 3.1): the kind of each and whether the part must have it.
@@ -200,7 +239,10 @@ function withList(raw: Raw, path: ContractPath, list: unknown[]): Raw {
     if (typeof step === 'object') {
       current = (current as Raw[]).find((item) => item['id'] === step.id) as Raw;
     } else {
-      current = (current as Raw)[step as string] ??= {};
+      const record = current as Raw;
+
+      record[step as string] ??= {};
+      current = record[step as string];
     }
   }
 
@@ -243,28 +285,30 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
     expect(LISTS).toHaveLength(25);
   });
 
-  it.each(LISTS)('%s %j: the list at %j', (form, extra, path, least, keys) => {
-    const raw = rawOf(form, extra);
-    const count = { ok: 0, refused: 0 };
+  for (const [form, extra, path, least, keys] of LISTS) {
+    it(`${form} ${JSON.stringify(extra)}: the list at ${JSON.stringify(path)}`, () => {
+      const raw = rawOf(form, extra);
+      const count = { ok: 0, refused: 0 };
 
-    for (const part of variants(least, keys)) {
-      const reads = readContract(withList(raw, path, [part])).isKnown;
-      const expected = reads ? 'ok' : 'invalid_path';
-      const byPart = storeOf(raw);
-      const byValue = storeOf(raw);
-      const what = JSON.stringify(part);
+      for (const part of variants(least, keys)) {
+        const reads = readContract(withList(raw, path, [part])).isKnown;
+        const expected = reads ? 'ok' : 'invalid_path';
+        const byPart = storeOf(raw);
+        const byValue = storeOf(raw);
+        const what = JSON.stringify(part);
 
-      expect(answer(byPart, add(path, part)), `add ${what}`).toBe(expected);
-      expect(answer(byValue, set(path, [part])), `set ${what}`).toBe(expected);
-      expect(contractOf(byPart), what).toEqual(contractOf(byValue));
-      expect(readContract(contractOf(byPart)).isKnown, what).toBe(true);
-      count[reads ? 'ok' : 'refused'] += 1;
-    }
+        expect(answer(byPart, add(path, part)), `add ${what}`).toBe(expected);
+        expect(answer(byValue, set(path, [part])), `set ${what}`).toBe(expected);
+        expect(contractOf(byPart), what).toEqual(contractOf(byValue));
+        expect(readContract(contractOf(byPart)).isKnown, what).toBe(true);
+        count[reads ? 'ok' : 'refused'] += 1;
+      }
 
-    // the control: the set holds parts of both kinds
-    expect(count.ok).toBeGreaterThan(3);
-    expect(count.refused).toBeGreaterThan(3);
-  });
+      // the control: the set holds parts of both kinds
+      expect(count.ok).toBeGreaterThan(3);
+      expect(count.refused).toBeGreaterThan(3);
+    });
+  }
 });
 
 describe('S-3 the history, the mark of unsaved changes and the file', () => {
@@ -404,13 +448,24 @@ describe('S-8 a list outside the table', () => {
 });
 
 describe('S-9 a contract or an edge that is not there keeps its own code', () => {
-  it.each<[string, string, unknown, string]>([
-    ['web', 'none', { id: 'n1' }, 'contract_not_found'],
-    ['web', 'none', null, 'contract_not_found'],
-    ['ghost', 'c1', { id: 'n1' }, 'not_found'],
-  ])('%s, %s, %j: %s', (edgeId, contractId, part, code) => {
-    expectRefused(storeOf(rawOf('http')), add(['query'], part, { edgeId, contractId }), code);
-  });
+  interface NotFoundCase {
+    edgeId: string;
+    contractId: string;
+    part: unknown;
+    code: string;
+  }
+
+  const NOT_FOUND_CASES: NotFoundCase[] = [
+    { edgeId: 'web', contractId: 'none', part: { id: 'n1' }, code: 'contract_not_found' },
+    { edgeId: 'web', contractId: 'none', part: null, code: 'contract_not_found' },
+    { edgeId: 'ghost', contractId: 'c1', part: { id: 'n1' }, code: 'not_found' },
+  ];
+
+  for (const { edgeId, contractId, part, code } of NOT_FOUND_CASES) {
+    it(`${edgeId}, ${contractId}, ${JSON.stringify(part)}: ${code}`, () => {
+      expectRefused(storeOf(rawOf('http')), add(['query'], part, { edgeId, contractId }), code);
+    });
+  }
 
   it('a record whose edge is removed', () => {
     const store = storeOf(rawOf('http'));
@@ -493,47 +548,89 @@ describe('unusual objects: both commands answer and write the same', () => {
     body: Object.freeze([Object.freeze({ ...FIELD, id: 'b1' })]),
   });
 
-  it.each<[string, ContractPath, () => unknown, string, unknown]>([
+  interface PartWriteCase {
+    path: ContractPath;
+    make: () => unknown;
+    expected: string;
+    written: unknown;
+  }
+
+  it.each<[string, PartWriteCase]>([
     [
       'a getter',
-      ['query'],
-      () => ({
-        id: 'n1',
-        type: 'string',
-        get name() {
-          return 'n';
-        },
-      }),
-      // SSD-812 G-8: a property that is a getter is refused, whatever it returns
-      'invalid_path',
-      null,
+      {
+        path: ['query'],
+        make: () => ({
+          id: 'n1',
+          type: 'string',
+          get name() {
+            return 'n';
+          },
+        }),
+        expected: 'invalid_path',
+        written: null,
+      },
     ],
     [
       'a getter of a wrong type',
-      ['query'],
-      () => ({
-        id: 'n1',
-        type: 'string',
-        get name() {
-          return 5;
-        },
-      }),
-      'invalid_path',
-      null,
+      {
+        path: ['query'],
+        make: () => ({
+          id: 'n1',
+          type: 'string',
+          get name() {
+            return 5;
+          },
+        }),
+        expected: 'invalid_path',
+        written: null,
+      },
     ],
-    ['a symbol key', ['query'], () => ({ ...FIELD, [sym]: 1 }), 'ok', FIELD],
-    ['no prototype', ['query'], () => Object.assign(Object.create(null), FIELD), 'ok', FIELD],
-    ['a frozen part', ['responses'], () => deepFrozen, 'ok', deepFrozen],
+    [
+      'a symbol key',
+      { path: ['query'], make: () => ({ ...FIELD, [sym]: 1 }), expected: 'ok', written: FIELD },
+    ],
+    [
+      'no prototype',
+      {
+        path: ['query'],
+        make: () => Object.assign(Object.create(null), FIELD),
+        expected: 'ok',
+        written: FIELD,
+      },
+    ],
+    [
+      'a frozen part',
+      { path: ['responses'], make: () => deepFrozen, expected: 'ok', written: deepFrozen },
+    ],
     [
       'a nested list with a hole',
-      ['responses'],
-      () => ({ id: 'n1', body: HOLE }),
-      'invalid_path',
-      null,
+      {
+        path: ['responses'],
+        make: () => ({ id: 'n1', body: HOLE }),
+        expected: 'invalid_path',
+        written: null,
+      },
     ],
-    ['inherited keys', ['query'], () => Object.create(FIELD), 'invalid_path', null],
-    ['a class', ['query'], () => Object.assign(new (class Part {})(), FIELD), 'invalid_path', null],
-  ])('%s', (_name, path, make, expected, written) => {
+    [
+      'inherited keys',
+      {
+        path: ['query'],
+        make: () => Object.create(FIELD),
+        expected: 'invalid_path',
+        written: null,
+      },
+    ],
+    [
+      'a class',
+      {
+        path: ['query'],
+        make: () => Object.assign(new (class Part {})(), FIELD),
+        expected: 'invalid_path',
+        written: null,
+      },
+    ],
+  ])('%s', (_name, { path, make, expected, written }) => {
     const byPart = storeOf(rawOf('http'));
     const byValue = storeOf(rawOf('http'));
 

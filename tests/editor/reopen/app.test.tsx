@@ -1,6 +1,5 @@
-// SSD-805 (tester), S-4 and S-14: the application itself. The sheet falls while the last changes are not written yet and
-// the user goes straight back into the project. The first part of the final save is held while the project is opened
-// again: an open that waits only for the write it can see would get past the contracts.
+// The first part of the final save is held while the project opens again: an open that waits only for the write it can
+// see would get past the contracts.
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -262,8 +261,7 @@ it('the window asked to close meanwhile waits for the contracts and closes witho
   expect(disk.stolen).toEqual([]);
 });
 
-// SSD-843 (tester), S-1 and S-2. The texts are those of G-1, word for word, not `i18n.t` (G-4); the reason and the button
-// are what the window said before the change of the texts.
+// Typed word for word rather than taken from `i18n.t`, so a changed text is noticed.
 const LEFT = {
   ru: {
     title: 'Правки не сохранены',
@@ -317,7 +315,7 @@ describe('SSD-843 the window about the changes that were not saved', () => {
 
   it.each([
     ['the schema file', ['/x.json'], CONTRACTS_PATH_X.file],
-    // the reason and the path are those of the refused sheet (SSD-943, FR-2)
+    // the reason and the path are those of the refused sheet
     ['both files', ['/x.json', '/x.contracts.json'], CONTRACTS_PATH_X.file],
   ] as const)('S-2 ru: %s refused, the same text', async (_what, refused, named) => {
     const { disk, schema, fall, files } = await editing('ru');

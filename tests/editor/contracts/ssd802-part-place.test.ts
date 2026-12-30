@@ -1,5 +1,4 @@
-// SSD-802 (тестер, T-full): команды стора с местом части. Сценарии S-5, S-6, S-21 и соседство с SSD-791: место в пути
-// проходит проверку значения и пути так же, как id. Ожидания - из FR-6, FR-14 и правил SSD-791, посчитаны руками.
+// A place in a path passes the checks of value and path as an id does. The expectations are counted by hand.
 import { describe, expect, it } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorStore } from '@/common/types/editor/store';
@@ -43,8 +42,13 @@ function send(store: EditorStore, command: EditorCommand) {
   expect(result.ok ? 'ok' : result.error).toBe('ok');
 }
 
-/** Набор буквы в строке `place`: адрес берётся от нынешнего списка, как на экране. */
-function type(store: EditorStore, place: number, letter: string, key = 'name') {
+interface PartTarget {
+  place: number;
+  key?: string;
+}
+
+/** the address is taken from the current list, as the screen does */
+function type(store: EditorStore, { place, key = 'name' }: PartTarget, letter: string) {
   const list = query(store);
   const step = partStep(partAddresses(list.map((item) => item['id'] as string))[place]!);
   const value = `${(list[place]![key] as string | undefined) ?? ''}${letter}`;
@@ -52,7 +56,6 @@ function type(store: EditorStore, place: number, letter: string, key = 'name') {
   send(store, { type: 'setContractValue', ...web, path: ['query', step, key], value });
 }
 
-/** Отменяет всё: снимки после каждой отмены, от последнего; затем повторяет и сверяет обратный ход. */
 function unwind(store: EditorStore): unknown[] {
   const end = written(store).contracts;
   const states: unknown[] = [];
@@ -73,56 +76,70 @@ function unwind(store: EditorStore): unknown[] {
 }
 
 describe('SSD-802 S-5: набор в двух строках с одним id', () => {
-  it.each<[string, [number, string, string?][], number, string[]]>([
+  interface TypingCase {
+    keys: [number, string, string?][];
+    steps: number;
+    expected: string[];
+  }
+
+  it.each<[string, TypingCase]>([
     [
       'три буквы в A, три в B',
-      [
-        [0, 'x'],
-        [0, 'y'],
-        [0, 'z'],
-        [1, 'x'],
-        [1, 'y'],
-        [1, 'z'],
-      ],
-      2,
-      ['Axyz', 'Bxyz'],
+      {
+        keys: [
+          [0, 'x'],
+          [0, 'y'],
+          [0, 'z'],
+          [1, 'x'],
+          [1, 'y'],
+          [1, 'z'],
+        ],
+        steps: 2,
+        expected: ['Axyz', 'Bxyz'],
+      },
     ],
     [
       'три буквы в B',
-      [
-        [1, 'x'],
-        [1, 'y'],
-        [1, 'z'],
-      ],
-      1,
-      ['A', 'Bxyz'],
+      {
+        keys: [
+          [1, 'x'],
+          [1, 'y'],
+          [1, 'z'],
+        ],
+        steps: 1,
+        expected: ['A', 'Bxyz'],
+      },
     ],
     [
       'A, B, A',
-      [
-        [0, 'x'],
-        [1, 'y'],
-        [0, 'z'],
-      ],
-      3,
-      ['Axz', 'By'],
+      {
+        keys: [
+          [0, 'x'],
+          [1, 'y'],
+          [0, 'z'],
+        ],
+        steps: 3,
+        expected: ['Axz', 'By'],
+      },
     ],
     [
       'имя B, описание B',
-      [
-        [1, 'x'],
-        [1, 'y', 'description'],
-      ],
-      2,
-      ['A', 'Bx'],
+      {
+        keys: [
+          [1, 'x'],
+          [1, 'y', 'description'],
+        ],
+        steps: 2,
+        expected: ['A', 'Bx'],
+      },
     ],
-  ])('%s', (_name, keys, steps, expected) => {
+  ])('%s', (_name, { keys, steps, expected }) => {
     const start = [row('p', 'A'), row('p', 'B')];
     const { store } = webStore({ query: start });
     const text = written(store).contracts;
 
     for (const [place, letter, key] of keys) {
-      type(store, place, letter, key);
+      type(store, { place, key }, letter);
     }
 
     expect(names(store)).toEqual(expected);
@@ -143,8 +160,8 @@ it('SSD-802 S-5, сверх сценария: две строки-повтора
   const start = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
   const { store } = webStore({ query: start });
 
-  type(store, 1, 'x');
-  type(store, 2, 'y');
+  type(store, { place: 1 }, 'x');
+  type(store, { place: 2 }, 'y');
   expect(names(store)).toEqual(['A', 'Bx', 'Cy']);
   const [first, second, contract] = start;
 
@@ -155,31 +172,43 @@ describe('SSD-802 S-6: место занял сосед', () => {
   const [firstRow, secondRow, thirdRow] = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
   const typed = { ...secondRow, name: 'B1' };
 
-  it.each<[string, EditorCommand, Raw[], Raw[]]>([
+  interface ShiftCase {
+    shift: EditorCommand;
+    shifted: Raw[];
+    end: Raw[];
+  }
+
+  it.each<[string, ShiftCase]>([
     [
       'удаляют B',
-      { type: 'removeContractPart', ...web, path: ['query'], partId: 1 },
-      [firstRow, thirdRow],
-      [firstRow, { ...thirdRow, name: 'C2' }],
+      {
+        shift: { type: 'removeContractPart', ...web, path: ['query'], partId: 1 },
+        shifted: [firstRow, thirdRow],
+        end: [firstRow, { ...thirdRow, name: 'C2' }],
+      },
     ],
     [
       'удаляют A',
-      { type: 'removeContractPart', ...web, path: ['query'], partId: 'p' },
-      [typed, thirdRow],
-      [typed, { ...thirdRow, name: 'C2' }],
+      {
+        shift: { type: 'removeContractPart', ...web, path: ['query'], partId: 'p' },
+        shifted: [typed, thirdRow],
+        end: [typed, { ...thirdRow, name: 'C2' }],
+      },
     ],
     [
       '«Ниже» на B',
-      { type: 'moveContractPart', ...web, path: ['query'], partId: 1, to: 2 },
-      [firstRow, thirdRow, typed],
-      [firstRow, { ...thirdRow, name: 'C2' }, typed],
+      {
+        shift: { type: 'moveContractPart', ...web, path: ['query'], partId: 1, to: 2 },
+        shifted: [firstRow, thirdRow, typed],
+        end: [firstRow, { ...thirdRow, name: 'C2' }, typed],
+      },
     ],
-  ])('%s', (_name, shift, shifted, end) => {
+  ])('%s', (_name, { shift, shifted, end }) => {
     const { store } = webStore({ query: [firstRow, secondRow, thirdRow] });
 
-    type(store, 1, '1');
+    type(store, { place: 1 }, '1');
     send(store, shift);
-    type(store, 1, '2');
+    type(store, { place: 1 }, '2');
     expect(query(store)).toEqual(end);
     expect(unwind(store)).toEqual([
       shifted,
@@ -189,7 +218,6 @@ describe('SSD-802 S-6: место занял сосед', () => {
   });
 });
 
-/** Отказ с кодом: состояние стора - тот же объект. */
 function expectRefused(store: EditorStore, command: EditorCommand, code: string) {
   const state = store.getState();
   const doc = readyDoc(store);
@@ -238,7 +266,7 @@ describe('SSD-802 S-21: места нет в списке', () => {
       { type: 'removeContractPart', ...address, path: ['headers'], partId: 0 },
       'invalid_path',
     ],
-    // тип команды не пускает, но файл с такой командой мог бы прийти из кода без типов
+    // the type of a command does not allow it, but code without types could send it
     [
       'место null',
       { type: 'removeContractPart', ...address, path, partId: null as unknown as number },
@@ -282,60 +310,110 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       expect(result.error).toBeInstanceOf(ModelError);
     }
 
-    // контракт после любой команды читается своей формой
     expect(readContract(readyDoc(store).edges['web']![0]).isKnown).toBe(true);
 
     return result.ok ? 'ok' : (result.error as ModelError).code;
   };
 
-  it.each<[string, ContractPath, ContractPath, unknown, boolean]>([
-    ['код текстом', ['responses', item, 'status'], ['responses', 1, 'status'], '500', false],
-    ['код числом', ['responses', item, 'status'], ['responses', 1, 'status'], 503, true],
+  interface SetCase {
+    byId: ContractPath;
+    byPlace: ContractPath;
+    value: unknown;
+    isAccepted: boolean;
+  }
+
+  it.each<[string, SetCase]>([
+    [
+      'код текстом',
+      {
+        byId: ['responses', item, 'status'],
+        byPlace: ['responses', 1, 'status'],
+        value: '500',
+        isAccepted: false,
+      },
+    ],
+    [
+      'код числом',
+      {
+        byId: ['responses', item, 'status'],
+        byPlace: ['responses', 1, 'status'],
+        value: 503,
+        isAccepted: true,
+      },
+    ],
     [
       'описание числом',
-      ['responses', item, 'description'],
-      ['responses', 1, 'description'],
-      5,
-      false,
+      {
+        byId: ['responses', item, 'description'],
+        byPlace: ['responses', 1, 'description'],
+        value: 5,
+        isAccepted: false,
+      },
     ],
-    ['тело объектом', ['responses', item, 'body'], ['responses', 1, 'body'], {}, false],
+    [
+      'тело объектом',
+      {
+        byId: ['responses', item, 'body'],
+        byPlace: ['responses', 1, 'body'],
+        value: {},
+        isAccepted: false,
+      },
+    ],
     [
       'поле тела: обязательность текстом',
-      ['responses', item, 'body', field, 'required'],
-      ['responses', 1, 'body', 1, 'required'],
-      'yes',
-      false,
+      {
+        byId: ['responses', item, 'body', field, 'required'],
+        byPlace: ['responses', 1, 'body', 1, 'required'],
+        value: 'yes',
+        isAccepted: false,
+      },
     ],
     [
       'поле тела: имя списком',
-      ['responses', item, 'body', field, 'name'],
-      ['responses', 1, 'body', 1, 'name'],
-      [],
-      false,
+      {
+        byId: ['responses', item, 'body', field, 'name'],
+        byPlace: ['responses', 1, 'body', 1, 'name'],
+        value: [],
+        isAccepted: false,
+      },
     ],
     [
       'поле тела: имя',
-      ['responses', item, 'body', field, 'name'],
-      ['responses', 1, 'body', 1, 'name'],
-      'x',
-      true,
+      {
+        byId: ['responses', item, 'body', field, 'name'],
+        byPlace: ['responses', 1, 'body', 1, 'name'],
+        value: 'x',
+        isAccepted: true,
+      },
     ],
     [
       'путь сквозь текст',
-      ['responses', item, 'description', 'x'],
-      ['responses', 1, 'description', 'x'],
-      'v',
-      false,
+      {
+        byId: ['responses', item, 'description', 'x'],
+        byPlace: ['responses', 1, 'description', 'x'],
+        value: 'v',
+        isAccepted: false,
+      },
     ],
-    ['id части', ['responses', item, 'id'], ['responses', 1, 'id'], 'z', false],
+    [
+      'id части',
+      {
+        byId: ['responses', item, 'id'],
+        byPlace: ['responses', 1, 'id'],
+        value: 'z',
+        isAccepted: false,
+      },
+    ],
     [
       'список частей без id',
-      ['responses', item, 'body'],
-      ['responses', 1, 'body'],
-      [{ name: 'a', type: 'string' }],
-      false,
+      {
+        byId: ['responses', item, 'body'],
+        byPlace: ['responses', 1, 'body'],
+        value: [{ name: 'a', type: 'string' }],
+        isAccepted: false,
+      },
     ],
-  ])('%s', (_name, byId, byPlace, value, ok) => {
+  ])('%s', (_name, { byId, byPlace, value, isAccepted }) => {
     const set = (path: ContractPath): EditorCommand => ({
       type: 'setContractValue',
       ...web,
@@ -345,34 +423,63 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
     const answer = code(set(byPlace));
 
     expect(answer).toBe(code(set(byId)));
-    expect(answer === 'ok').toBe(ok);
+    expect(answer === 'ok').toBe(isAccepted);
   });
 
-  it.each<[string, ContractPath, ContractPath, Raw, boolean]>([
+  interface AddCase {
+    byId: ContractPath;
+    byPlace: ContractPath;
+    part: Raw;
+    isAccepted: boolean;
+  }
+
+  it.each<[string, AddCase]>([
     [
       'поле без типа',
-      ['responses', item, 'body'],
-      ['responses', 1, 'body'],
-      { id: 'n', name: 'a' },
-      false,
+      {
+        byId: ['responses', item, 'body'],
+        byPlace: ['responses', 1, 'body'],
+        part: { id: 'n', name: 'a' },
+        isAccepted: false,
+      },
     ],
-    ['поле', ['responses', item, 'body'], ['responses', 1, 'body'], row('n', 'N'), true],
+    [
+      'поле',
+      {
+        byId: ['responses', item, 'body'],
+        byPlace: ['responses', 1, 'body'],
+        part: row('n', 'N'),
+        isAccepted: true,
+      },
+    ],
     [
       'в описание',
-      ['responses', item, 'description'],
-      ['responses', 1, 'description'],
-      row('n', 'N'),
-      false,
+      {
+        byId: ['responses', item, 'description'],
+        byPlace: ['responses', 1, 'description'],
+        part: row('n', 'N'),
+        isAccepted: false,
+      },
     ],
-    ['занятый id', ['responses', item, 'body'], ['responses', 1, 'body'], row('f', 'N'), false],
+    [
+      'занятый id',
+      {
+        byId: ['responses', item, 'body'],
+        byPlace: ['responses', 1, 'body'],
+        part: row('f', 'N'),
+        isAccepted: false,
+      },
+    ],
     [
       'в список, которого ещё нет',
-      ['responses', item, 'headers'],
-      ['responses', 1, 'headers'],
-      row('n', 'N'),
-      true,
+      {
+        byId: ['responses', item, 'headers'],
+        byPlace: ['responses', 1, 'headers'],
+        part: row('n', 'N'),
+        isAccepted: true,
+      },
     ],
-  ])('добавить: %s', (_name, byId, byPlace, part, ok) => {
+  ])('добавить: %s', (_name, { byId, byPlace, part, isAccepted }) => {
     const add = (path: ContractPath): EditorCommand => ({
       type: 'addContractPart',
       ...web,
@@ -382,6 +489,6 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
     const answer = code(add(byPlace));
 
     expect(answer).toBe(code(add(byId)));
-    expect(answer === 'ok').toBe(ok);
+    expect(answer === 'ok').toBe(isAccepted);
   });
 });

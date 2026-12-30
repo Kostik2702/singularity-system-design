@@ -1,7 +1,5 @@
-// SSD-805 (tester): a project opened again while the screen that has just closed still writes. The disk of these suites
-// writes the way the desktop command does (src-tauri/src/atomic_write.rs): the text goes into `.<name>.<nonce>.tmp`
-// next to the file, then replaces the file, and the write fails when its temporary file is gone by then. Expectations
-// come from the scenarios S-1…S-14 and the rules FR-1…FR-7 of the ticket, never from the code under test.
+// The disk of these suites writes as src-tauri/src/atomic_write.rs does: into a temporary file that then replaces the
+// target, and the write fails when the temporary file is gone by then.
 import { expect, vi } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -167,7 +165,9 @@ export class TempDisk implements StorageAdapter {
         await put(temp);
         await this.pass(op, path, 'temp');
 
-        if (!(await this.inner.exists(temp))) {
+        const isTempThere = await this.inner.exists(temp);
+
+        if (!isTempThere) {
           throw new StorageError('io', `the temporary file is gone: ${temp}`, { path });
         }
 
@@ -237,10 +237,8 @@ async function spin(turns: number): Promise<void> {
 }
 
 /**
- * Everything that is not held has run: the disk is in memory, so a few turns of the event loop are enough. The turns
- * take less than 1 ms, and the application notices a release by `setTimeout(…, 0)`: a real timer of that length, set
- * after the action, runs after it; then what it has woken runs. A fake clock is not moved. With `turns` given, only
- * the turns are made: a walk stops the work half-way.
+ * The disk is in memory, so a few turns of the event loop are enough; a release is noticed by `setTimeout(…, 0)`, so a
+ * real timer set after the action runs after it. With `turns` only the turns run: a walk stops work half-way.
  */
 export async function calm(turns?: number): Promise<void> {
   await spin(turns ?? 60);
@@ -398,7 +396,9 @@ export async function openScreen({
   dir = DIR,
   enter = true,
 }: ScreenOptions) {
-  if (!(await disk.inner.exists(disk.inner.join(dir, 'project.json')))) {
+  const hasProject = await disk.inner.exists(disk.inner.join(dir, 'project.json'));
+
+  if (!hasProject) {
     await putProject(disk.inner, dir);
   }
 

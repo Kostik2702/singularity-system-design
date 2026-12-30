@@ -1,5 +1,4 @@
-// SSD-800: фокус списка контрактов под фильтром и удержание клавиши. Сценарии S-1…S-9, S-11, S-12 тикета (S-10 - в
-// tests/e2e/contracts/list-filter-focus.spec.ts). Ожидания - из правил FR-1…FR-6, порядок строк задан руками.
+// The part of the scenarios that needs a browser is in tests/e2e/contracts/list-filter-focus.spec.ts.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,7 +22,6 @@ afterEach(cleanup);
 type User = ReturnType<typeof userEvent.setup>;
 const E1 = { kind: 'edge', edgeId: 'e1' } as const;
 
-/** Рамка с путём из кнопок: звено пути - один из трёх возвратов к списку. */
 function frame({ trail, content, status }: ContractsFrameParts) {
   return (
     <div>
@@ -73,7 +71,7 @@ function web(records: Contract[]) {
   );
 }
 
-/** HTTP-контракты; id - само название, путь искомого текста не содержит. */
+/** the id is the title itself, so no path holds the searched text */
 function titled(...titles: string[]) {
   return web(titles.map((title, i) => http(title, { title, path: `/p${i}`, example: '{"a":1}' })));
 }
@@ -96,7 +94,6 @@ function rows() {
   return screen.queryAllByTestId('contract-row');
 }
 
-/** Видимые строки сверху вниз: начало доступного имени до запятой. */
 function shown() {
   return rows().map((row) => rowButton(row).getAttribute('aria-label')!.split(',')[0]);
 }
@@ -121,7 +118,7 @@ function button(name: string) {
   return screen.getByRole('button', { name });
 }
 
-/** Что под фокусом - словами, чтобы провал читался. */
+/** in words, so that a failure can be read */
 function focused(): string {
   const element = document.activeElement as HTMLElement;
 
@@ -211,11 +208,11 @@ describe('S-1 после удаления под фильтром фокус н�
 
 describe('S-2 видимых не осталось: фокус в поле фильтра и не уходит, пока фильтр стирают', () => {
   it.each([
-    ['Backspace', 'по знаку', '', ['Logout', 'Users']],
-    ['button', 'по знаку', '', ['Logout', 'Users']],
-    ['Delete', 'всё и Backspace', '', ['Logout', 'Users']],
-    ['Delete', 'всё и «u»', 'u', ['Logout', 'Users']],
-  ])('%s, %s', async (how, clear, text, visible) => {
+    ['Backspace', 'по знаку', { text: '', isVisible: ['Logout', 'Users'] }],
+    ['button', 'по знаку', { text: '', isVisible: ['Logout', 'Users'] }],
+    ['Delete', 'всё и Backspace', { text: '', isVisible: ['Logout', 'Users'] }],
+    ['Delete', 'всё и «u»', { text: 'u', isVisible: ['Logout', 'Users'] }],
+  ])('%s, %s', async (how, clear, { text, isVisible }) => {
     const store = titled('Login', 'Logout', 'Users');
     const user = await start(store, 'logi');
 
@@ -237,7 +234,7 @@ describe('S-2 видимых не осталось: фокус в поле фи�
     }
 
     expect(field().value).toBe(text);
-    expect(shown()).toEqual(visible);
+    expect(shown()).toEqual(isVisible);
     await press('{Backspace}');
     await press('{Backspace}');
     expect(field().value).toBe('');
@@ -302,28 +299,38 @@ describe('S-6 возврат к строке, которую скрыл филь
 
   const toList = (user: User) => user.click(button('Back to list'));
 
-  it.each<[string, (user: User) => Promise<void>, (user: User) => Promise<void>, number]>([
-    ['переименован, «К списку»', rename, toList, 3],
-    ['переименован, Esc', rename, (user) => user.keyboard('{Escape}'), 3],
+  interface ReturnCase {
+    act_: (user: User) => Promise<void>;
+    back: (user: User) => Promise<void>;
+    count: number;
+  }
+
+  it.each<[string, ReturnCase]>([
+    ['переименован, «К списку»', { act_: rename, back: toList, count: 3 }],
+    ['переименован, Esc', { act_: rename, back: (user) => user.keyboard('{Escape}'), count: 3 }],
     [
       '«Следующий контракт», звено пути',
-      async (user) => {
-        await user.click(target('Login'));
-        await user.click(button('Next contract'));
+      {
+        act_: async (user) => {
+          await user.click(target('Login'));
+          await user.click(button('Next contract'));
+        },
+        back: (user) => user.click(document.querySelector('[data-crumb="1"]')!),
+        count: 3,
       },
-      (user) => user.click(document.querySelector('[data-crumb="1"]')!),
-      3,
     ],
     [
       '«Добавить контракт», «К списку»',
-      async (user) => {
-        await user.click(button('Add contract'));
-        await user.click(button('Done'));
+      {
+        act_: async (user) => {
+          await user.click(button('Add contract'));
+          await user.click(button('Done'));
+        },
+        back: toList,
+        count: 4,
       },
-      toList,
-      4,
     ],
-  ])('%s', async (_name, act_, back, count) => {
+  ])('%s', async (_name, { act_, back, count }) => {
     const store = titled('Login', 'Logout', 'Users');
     const user = await start(store, 'login');
 
@@ -420,11 +427,11 @@ describe('S-8 удержание клавиши удаляет один конт
     await user.keyboard(`{${key}>6/}`);
     document.removeEventListener('keydown', watch, { capture: true });
     said.add(screen.getByTestId('contracts-announcement'));
-    // Образец: повторы действительно пришли с признаком автоповтора.
+    // control: the repeats did arrive marked as auto-repeat
     expect(repeats).toEqual([false, true, true, true, true, true]);
     expect(ids(store)).toEqual(['A', 'C', 'D']);
     expect(focused()).toBe('row C');
-    // На каждом повторе и после них - один и тот же элемент, а не новое объявление с тем же текстом.
+    // one and the same element: a new announcement with the same text would be read out again
     expect(said.size).toBe(1);
     act(() => store.getState().undo());
     expect(ids(store)).toEqual(['A', 'B', 'C', 'D']);
@@ -482,7 +489,7 @@ describe('S-11 обновление данных не уводит фокус и
     act(() => {
       store.getState().dispatch({ type: 'removeContract', ...edge, contractId: 'n' });
     });
-    // Образец: правка соседа дошла до файла.
+    // control: the neighbour's edit reached the file
     expect(records(store).map((record) => record.title)).toEqual(['Login', 'Logoff', 'Users']);
     expect(document.activeElement).toBe(input);
     expect([input.value, input.selectionStart]).toEqual([before, 2]);

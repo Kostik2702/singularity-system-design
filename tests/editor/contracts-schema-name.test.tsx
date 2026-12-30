@@ -1,6 +1,4 @@
-// SSD-872 (tester): the contracts view names the open schema by its record in the project, in the path and in the
-// "Start over" question. Expectations come from the scenarios S-1…S-7 of the ticket, never from the code under test.
-// S-2 and the first row of S-6 are held by src/features/contracts/schema-name.test.tsx and are not repeated here.
+// The rows of the view alone are held by src/features/contracts/schema-name.test.tsx and are not repeated here.
 import {
   act,
   cleanup,
@@ -137,13 +135,15 @@ async function openApplication({ autosave = true, record = OLD, contracts }: Giv
       ...schema,
       name: OLD,
       nodes: NODES.map(([id, type, name]) => ({ id, type, name })),
-      edges: EDGES.map(([id, type, from, to]) => ({
-        id,
-        type,
-        from: { node: from },
-        to: { node: to },
-        ...(id === 'e_1' ? { contractCount: 1 } : {}),
-      })),
+      edges: EDGES.map(([id, type, from, to]) => {
+        const edge = { id, type, from: { node: from }, to: { node: to } };
+
+        if (id === 'e_1') {
+          return { ...edge, contractCount: 1 };
+        }
+
+        return edge;
+      }),
       layout: {
         nodes: Object.fromEntries(NODES.map(([id], i) => [id, { x: i * 300, y: 0 }])),
         edges: {},
@@ -240,16 +240,19 @@ async function askStartOver() {
 
 describe('S-1 the path after a rename begins with the new name', () => {
   it.each([
-    ['the list of the link', ['e_1'], false, [LINK]],
-    ['an open contract of the link', ['e_1'], true, [LINK, CONTRACT]],
-    ['the chain through the queue', ['e_2', 'e_3'], false, ['API ⇄ Worker via Jobs']],
-  ])('%s', async (_place, edges, opened, rest) => {
+    ['the list of the link', { edges: ['e_1'], isOpened: false, rest: [LINK] }],
+    ['an open contract of the link', { edges: ['e_1'], isOpened: true, rest: [LINK, CONTRACT] }],
+    [
+      'the chain through the queue',
+      { edges: ['e_2', 'e_3'], isOpened: false, rest: ['API ⇄ Worker via Jobs'] },
+    ],
+  ])('%s', async (_place, { edges, isOpened, rest }) => {
     const disk = await openApplication();
 
     await rename(disk);
     await enter(edges);
 
-    if (opened) {
+    if (isOpened) {
       await openContract();
     }
 

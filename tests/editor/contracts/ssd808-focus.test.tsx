@@ -1,6 +1,4 @@
-// SSD-808: фокус вида контрактов, «Отменить» в объявлении, отмена и повтор для диктора. Сценарии S-1…S-16 тикета на
-// настоящей ветке редактора (верхняя панель, строка состояния, клавиши); части для браузера - в
-// tests/e2e/contracts/ssd808-focus.spec.ts. Ожидания - из правил FR-1…FR-6, тексты и порядок строк заданы руками.
+// The parts that need a browser are in tests/e2e/contracts/ssd808-focus.spec.ts.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useLayoutEffect } from 'react';
@@ -44,7 +42,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
-  // ни один сценарий не даёт предупреждений React (в том числе о flushSync и повторных ключах)
+  // no scenario may raise a React warning, flushSync and repeated keys included
   const said = errors.mock.calls.map((call) => String(call[0]));
 
   vi.restoreAllMocks();
@@ -58,7 +56,7 @@ interface Host {
   redraw(): void;
 }
 
-/** Вид контрактов в рамке редактора; `isBusy` и удержание меняются на месте, без отрисовки, пока не вызван `redraw`. */
+/** `isBusy` and the hold change in place, without a render until `redraw` is called */
 async function open(
   store: EditorStore,
   {
@@ -118,7 +116,7 @@ function web(records: unknown[]) {
   );
 }
 
-/** HTTP-контракты; id - само название. */
+/** the id is the title itself */
 function titled(...titles: string[]) {
   return web(
     titles.map((title, i) => http(title, { title, path: `/p${i}`, description: `d${title}` })),
@@ -177,7 +175,6 @@ function inRow(title: string, name: string) {
   return within(target(title).closest('li')!).getByRole('button', { name });
 }
 
-/** Что под фокусом - словами. */
 function focused(): string {
   const element = document.activeElement as HTMLElement;
 
@@ -199,7 +196,12 @@ function focused(): string {
   return `${element.tagName} ${element.getAttribute('aria-label') ?? element.textContent}`;
 }
 
-function rename(store: EditorStore, id: string, value: string, edgeId = 'e1') {
+interface ContractTarget {
+  id: string;
+  edgeId?: string;
+}
+
+function rename(store: EditorStore, { id, edgeId = 'e1' }: ContractTarget, value: string) {
   return store
     .getState()
     .dispatch({ type: 'setContractValue', edgeId, contractId: id, path: ['title'], value });
@@ -248,7 +250,6 @@ function queue(e1: unknown[], e2: unknown[]) {
   );
 }
 
-/** Имя сообщения набрано и совпало с сообщением другой связи: объявление о слиянии. */
 async function merge(store: EditorStore, user: User) {
   await edit(user, 'Old @ orders');
   await user.clear(screen.getByLabelText('Message name'));
@@ -294,44 +295,60 @@ describe('S-1 «Отменить» в объявлении возвращает 
 });
 
 describe('S-2 следующий шаг истории убирает объявление сразу', () => {
-  const STEPS: [
-    string,
-    (store: EditorStore, user: User) => unknown,
-    (store: EditorStore) => unknown,
-    unknown,
-  ][] = [
+  interface UndoStep {
+    step: (store: EditorStore, user: User) => unknown;
+    read: (store: EditorStore) => unknown;
+    after: unknown;
+  }
+
+  const STEPS: [string, UndoStep][] = [
     [
       'название соседа',
-      (store) => act(() => rename(store, 'A', 'A2')),
-      (store) => records(store)[0]!['title'],
-      'A2',
+      {
+        step: (store) => act(() => rename(store, { id: 'A' }, 'A2')),
+        read: (store) => records(store)[0]!['title'],
+        after: 'A2',
+      },
     ],
-    ['«Ниже» у строки', (_, user) => user.click(inRow('A', 'Move down')), ids, ['C', 'A']],
-    ['шаг листа', (store) => act(() => sheetStep(store)), nodeName, 'Moved'],
-    ['отмена', (_, user) => user.click(screen.getByTestId('btn-undo')), ids, ['A', 'B', 'C']],
+    [
+      '«Ниже» у строки',
+      { step: (_, user) => user.click(inRow('A', 'Move down')), read: ids, after: ['C', 'A'] },
+    ],
+    ['шаг листа', { step: (store) => act(() => sheetStep(store)), read: nodeName, after: 'Moved' }],
+    [
+      'отмена',
+      {
+        step: (_, user) => user.click(screen.getByTestId('btn-undo')),
+        read: ids,
+        after: ['A', 'B', 'C'],
+      },
+    ],
     [
       'отмена и повтор',
-      async (_, user) => {
-        await user.click(screen.getByTestId('btn-undo'));
-        await user.click(screen.getByTestId('btn-redo'));
+      {
+        step: async (_, user) => {
+          await user.click(screen.getByTestId('btn-undo'));
+          await user.click(screen.getByTestId('btn-redo'));
+        },
+        read: ids,
+        after: ['A', 'C'],
       },
-      ids,
-      ['A', 'C'],
     ],
     [
-      // между отменой и повтором отрисовки нет: отметки стора снова те же
       'отмена и повтор одним разом',
-      (store) =>
-        act(() => {
-          store.getState().undo();
-          store.getState().redo();
-        }),
-      ids,
-      ['A', 'C'],
+      {
+        step: (store) =>
+          act(() => {
+            store.getState().undo();
+            store.getState().redo();
+          }),
+        read: ids,
+        after: ['A', 'C'],
+      },
     ],
   ];
 
-  it.each(STEPS)('«Контракт удалён»: %s', async (_name, step, read, after) => {
+  it.each(STEPS)('«Контракт удалён»: %s', async (_name, { step, read, after }) => {
     const store = titled('A', 'B', 'C');
     const { user } = await open(store);
 
@@ -477,34 +494,65 @@ describe('S-4 опоздавшее нажатие чужого не отменя
 });
 
 describe('S-5 фокус после «Удалить контракт» в детали', () => {
-  it.each<[string[], string, string, string, string[]]>([
-    [['A', 'B', 'C'], '', 'B', 'row C', ['A']],
-    [['A', 'B', 'C'], '', 'C', 'row B', ['A']],
-    [['Login', 'Users', 'Logout'], 'log', 'Login', 'row Logout', ['Users']],
-    // скрытая строка выше удалённой не сдвигает место
-    [['Users', 'Login', 'Logout', 'Logs'], 'log', 'Login', 'row Logout', ['Users', 'Logs']],
-    [['Login', 'Users', 'Orders'], 'login', 'Login', 'field Filter = login', ['Users', 'Orders']],
-    [['A'], '', 'A', 'BUTTON Add contract', []],
-  ])('%j, фильтр «%s», %s -> %s', async (titles, filter, title, focus, left) => {
-    const store = titled(...titles);
-    const { user } = await open(store);
+  interface FocusCase {
+    titles: string[];
+    filter: string;
+    title: string;
+    focus: string;
+    left: string[];
+  }
 
-    if (filter !== '') {
-      await user.type(screen.getByRole('searchbox'), filter);
-    }
+  const UNDO_STEPS: FocusCase[] = [
+    { titles: ['A', 'B', 'C'], filter: '', title: 'B', focus: 'row C', left: ['A'] },
+    { titles: ['A', 'B', 'C'], filter: '', title: 'C', focus: 'row B', left: ['A'] },
+    {
+      titles: ['Login', 'Users', 'Logout'],
+      filter: 'log',
+      title: 'Login',
+      focus: 'row Logout',
+      left: ['Users'],
+    },
+    // a hidden row above the removed one does not move the place
+    {
+      titles: ['Users', 'Login', 'Logout', 'Logs'],
+      filter: 'log',
+      title: 'Login',
+      focus: 'row Logout',
+      left: ['Users', 'Logs'],
+    },
+    {
+      titles: ['Login', 'Users', 'Orders'],
+      filter: 'login',
+      title: 'Login',
+      focus: 'field Filter = login',
+      left: ['Users', 'Orders'],
+    },
+    { titles: ['A'], filter: '', title: 'A', focus: 'BUTTON Add contract', left: [] },
+  ];
 
-    await user.click(target(title));
-    await user.click(button('Delete contract'));
-    expect(focused()).toBe(focus);
-    expect(within(line()).getAllByTestId('contracts-announcement')).toHaveLength(1);
-    expect(line().textContent).toBe('Contract deletedUndo');
+  for (const { titles, filter, title, focus, left } of UNDO_STEPS) {
+    it(`${JSON.stringify(titles)}, фильтр «${filter}», ${title} -> ${focus}`, async () => {
+      const store = titled(...titles);
+      const { user } = await open(store);
 
-    if (focus.startsWith('row')) {
-      await user.keyboard('{Delete}');
-    }
+      if (filter !== '') {
+        await user.type(screen.getByRole('searchbox'), filter);
+      }
 
-    expect(ids(store)).toEqual(left);
-  });
+      await user.click(target(title));
+      await user.click(button('Delete contract'));
+      expect(focused()).toBe(focus);
+      expect(within(line()).getAllByTestId('contracts-announcement')).toHaveLength(1);
+      expect(line().textContent).toBe('Contract deletedUndo');
+
+      if (focus.startsWith('row')) {
+        await user.keyboard('{Delete}');
+      }
+
+      expect(ids(store)).toEqual(left);
+    });
+  }
+
   it('скрытый фильтром, открыт «›»: следующая видимая по полному списку', async () => {
     const store = titled('Login', 'Users', 'Logout', 'Orders');
     const { user } = await open(store);
@@ -655,7 +703,7 @@ describe('AC-9 повтор id контракта: удаление из дет�
     expect(titles(store)).toEqual(['One', 'Two']);
     expect(undoSaid()).toBeNull();
     act(() => store.setState({ dispatch: real }));
-    // отказ не оставил следа: возврат в список объявлен
+    // a refusal left no trace: the return to the list is announced
     await user.click(button('Back to list'));
     expect(line().textContent).toBe('List opened: 2 contracts');
     await removeFromDetail(user, 'One');
@@ -815,7 +863,6 @@ function names(list: unknown) {
   return (list as Raw[]).map((field) => field['name']);
 }
 
-/** Список частей по его адресу в файле (`body`, `responses`), вложенный - внутри карточки. */
 function block(path: string, scope: ParentNode = document) {
   return scope.querySelector<HTMLElement>(`[data-block="${path}"], [data-parts="${path}"]`)!;
 }
@@ -823,26 +870,29 @@ function block(path: string, scope: ParentNode = document) {
 describe('S-9 фокус после «Удалить» у части формы', () => {
   const level = () => screen.getByTestId('contracts-view').dataset['level'];
 
-  it.each([
-    [['x', 'y', 'z'], 'y', 'field Field = z', 'detail'],
-    [['x', 'y'], 'y', 'field Field = x', 'detail'],
-    [['x'], 'x', 'BUTTON Add field: Request body', 'list'],
-  ])('поля %j, удалено %s -> %s, Esc: %s', async (all, gone, focus, after) => {
-    const store = web([http('A', { title: 'A', body: all.map(fieldOf) })]);
-    const { user } = await open(store);
+  for (const { all, gone, focus, after } of [
+    { all: ['x', 'y', 'z'], gone: 'y', focus: 'field Field = z', after: 'detail' },
+    { all: ['x', 'y'], gone: 'y', focus: 'field Field = x', after: 'detail' },
+    { all: ['x'], gone: 'x', focus: 'BUTTON Add field: Request body', after: 'list' },
+  ]) {
+    it(`поля ${JSON.stringify(all)}, удалено ${gone} -> ${focus}, Esc: ${after}`, async () => {
+      const store = web([http('A', { title: 'A', body: all.map(fieldOf) })]);
+      const { user } = await open(store);
 
-    await edit(user, 'A');
-    await user.click(button(`Delete field ${gone}`));
-    expect(focused()).toBe(focus);
-    await user.keyboard('{Escape}');
-    expect(level()).toBe(after);
+      await edit(user, 'A');
+      await user.click(button(`Delete field ${gone}`));
+      expect(focused()).toBe(focus);
+      await user.keyboard('{Escape}');
+      expect(level()).toBe(after);
 
-    if (after === 'detail') {
-      await user.click(button('Done'));
-    }
+      if (after === 'detail') {
+        await user.click(button('Done'));
+      }
 
-    expect(names(records(store)[0]!['body'] ?? [])).toEqual(all.filter((name) => name !== gone));
-  });
+      expect(names(records(store)[0]!['body'] ?? [])).toEqual(all.filter((name) => name !== gone));
+    });
+  }
+
   it('ответы HTTP: код следующего', async () => {
     const responses = [
       { id: 'r1', status: 200 },
@@ -890,7 +940,7 @@ describe('S-9 фокус после «Удалить» у части формы'
     expect(records(store)[0]!['errors']).toHaveLength(1);
     await user.keyboard('{Escape}');
     expect(level()).toBe('detail');
-    // контроль: одиночный Enter список открывает
+    // control: a single Enter does open the list
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('listbox')).not.toBeNull();
   });
@@ -1030,7 +1080,6 @@ describe('S-10 край списка: aria-disabled, фокус на той же
 });
 
 describe('S-11 отмена и повтор слышны диктору', () => {
-  /** Все новые узлы области объявлений по порядку. */
   const listen = () => {
     const heard: string[] = [];
     const watch = new MutationObserver((list) => {
@@ -1052,8 +1101,8 @@ describe('S-11 отмена и повтор слышны диктору', () => 
   it.each(['кнопки', 'клавиши', 'клавиши в русской раскладке'])('связь: %s', async (how) => {
     const store = titled('A', 'B');
 
-    rename(store, 'A', 'A1');
-    rename(store, 'B', 'B1');
+    rename(store, { id: 'A' }, 'A1');
+    rename(store, { id: 'B' }, 'B1');
     const { user } = await open(store, { language: 'ru' });
 
     act(() => target('A1').focus());
@@ -1129,14 +1178,14 @@ describe('S-12 шаг не выполнен: объявления нет', () =>
     [
       'история удержана',
       (store, host) => {
-        rename(store, 'A', 'A2');
+        rename(store, { id: 'A' }, 'A2');
         host.hold.on = true;
       },
     ],
     [
       'busy',
       (store, host) => {
-        rename(store, 'A', 'A2');
+        rename(store, { id: 'A' }, 'A2');
         host.model.isBusy = true;
       },
     ],
@@ -1167,11 +1216,17 @@ describe('S-12 шаг не выполнен: объявления нет', () =>
 });
 
 describe('S-13 отмена убрала открытый контракт', () => {
-  it.each<[string, string[], string, string]>([
-    ['фильтра нет', ['A'], '', 'row A'],
-    ['фильтр скрывает остальных', ['A', 'B'], 'zz', 'field Filter = zz'],
-    ['контрактов не осталось', [], '', 'BUTTON Add contract'],
-  ])('%s', async (_name, titles, filter, focus) => {
+  interface FilterCase {
+    titles: string[];
+    filter: string;
+    focus: string;
+  }
+
+  it.each<[string, FilterCase]>([
+    ['фильтра нет', { titles: ['A'], filter: '', focus: 'row A' }],
+    ['фильтр скрывает остальных', { titles: ['A', 'B'], filter: 'zz', focus: 'field Filter = zz' }],
+    ['контрактов не осталось', { titles: [], filter: '', focus: 'BUTTON Add contract' }],
+  ])('%s', async (_name, { titles, filter, focus }) => {
     const store = titled(...titles);
     const { user } = await open(store);
 
@@ -1233,7 +1288,7 @@ describe('S-15 фокус не отнимается и не теряется', (
     await edit(user, 'A');
     await user.click(screen.getByLabelText('Behavior'));
     act(() => {
-      rename(store, 'B', 'B2');
+      rename(store, { id: 'B' }, 'B2');
     });
     act(() => {
       store.getState().dispatch({ type: 'addContract', edgeId: 'e1', contract: http('n') });
@@ -1306,7 +1361,7 @@ describe('S-15 фокус не отнимается и не теряется', (
 });
 
 describe('S-16 вход объявлен позже действия и не затирает его', () => {
-  /** Щелчок в той же фиксации, раньше отложенного эффекта входа. */
+  /** a click in the same commit, before the deferred effect of the entry */
   const early = (click: boolean) => {
     let done = false;
 
@@ -1364,6 +1419,19 @@ describe('S-16 вход объявлен позже действия и не з�
   });
 });
 
+type State = ReturnType<EditorStore['getState']>;
+
+function loadResult(hasDoc: boolean): Parameters<State['settleContractsLoad']>[1] {
+  if (hasDoc) {
+    return {
+      kind: 'doc',
+      doc: { formatVersion: 1, schemaId: 'sch_1', edges: { e1: [http('A')] } },
+    };
+  }
+
+  return { kind: 'blocked', block: { code: 'missing', expected: 1 } as never };
+}
+
 describe('объявление о входе не пропадает', () => {
   it.each([false, true])('деталь, список, деталь подряд (StrictMode: %s)', async (strict) => {
     const store = titled('A', 'B');
@@ -1378,7 +1446,6 @@ describe('объявление о входе не пропадает', () => {
       expect(line().textContent).toBe('List opened: 2 contracts');
     }
 
-    // без ожидания между щелчками
     fireEvent.click(target('B'));
     fireEvent.click(button('Back to list'));
     fireEvent.click(target('A'));
@@ -1408,18 +1475,10 @@ describe('объявление о входе не пропадает', () => {
     );
 
     initI18n('en');
-    const load = (doc: boolean) => {
+    const load = (hasDoc: boolean) => {
       const token = store.getState().beginContractsLoad();
 
-      store.getState().settleContractsLoad(
-        token,
-        doc
-          ? {
-              kind: 'doc',
-              doc: { formatVersion: 1, schemaId: 'sch_1', edges: { e1: [http('A')] } },
-            }
-          : { kind: 'blocked', block: { code: 'missing', expected: 1 } as never },
-      );
+      store.getState().settleContractsLoad(token, loadResult(hasDoc));
     };
 
     render(
@@ -1443,7 +1502,7 @@ describe('объявление о входе не пропадает', () => {
     await user.click(await screen.findByRole('button', { name: /try again|retry/i }));
     act(() => load(false));
     expect(line().textContent).toBe('The contracts file still could not be read');
-    // чтение кончилось раньше, чем показано ожидание
+    // the read ends before the wait is shown
     act(() => load(true));
     await waitFor(() => expect(line().textContent).toBe('List opened: 1 contract'));
   });

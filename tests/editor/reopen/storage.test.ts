@@ -1,5 +1,4 @@
 // @vitest-environment node
-// SSD-805 (tester): the cleanup of the temporary files at the open and the writes of the project (S-5, S-9, S-10).
 import { describe, expect, it } from 'vitest';
 import { loadSchema, openProject, renameSchema, saveSchema } from '@/storage/projects';
 import {
@@ -24,10 +23,10 @@ async function closed() {
 
 describe('S-5 the first of two opens is late, and the project is written already', () => {
   it.each([
-    ['the read of project.json', 'readText', `${DIR}/project.json`, 'x.json'],
-    ['the list of the project folder', 'list', DIR, 'project.json'],
-    ['the list of schemas/', 'list', `${DIR}/schemas`, 'x.json'],
-  ] as const)('it stands at %s', async (_where, op, path, file) => {
+    ['the read of project.json', { op: 'readText', path: `${DIR}/project.json`, file: 'x.json' }],
+    ['the list of the project folder', { op: 'list', path: DIR, file: 'project.json' }],
+    ['the list of schemas/', { op: 'list', path: `${DIR}/schemas`, file: 'x.json' }],
+  ] as const)('it stands at %s', async (_where, { op, path, file }) => {
     const { disk, files } = await closed();
     const project = ok(await openProject(disk, DIR));
     const parked = disk.hold(op, (filePath) => filePath === path);
@@ -118,10 +117,16 @@ describe('S-9 the leftovers go at the first open, what is not ours stays', () =>
 
 describe('S-10 a cleanup that is refused stops neither the open nor the next save', () => {
   it.each([
-    ['the removal of the leftover in P', 'remove', `${DIR}/.p.json.k1a.tmp`, '.p.json.k1a.tmp'],
-    ['the list of P', 'list', DIR, '.p.json.k1a.tmp'],
-    ['the list of schemas/ of the cleanup', 'list', `${DIR}/schemas`, '.x.json.k1b.tmp'],
-  ] as const)('%s', async (_what, op, path, stays) => {
+    [
+      'the removal of the leftover in P',
+      { op: 'remove', path: `${DIR}/.p.json.k1a.tmp`, stays: '.p.json.k1a.tmp' },
+    ],
+    ['the list of P', { op: 'list', path: DIR, stays: '.p.json.k1a.tmp' }],
+    [
+      'the list of schemas/ of the cleanup',
+      { op: 'list', path: `${DIR}/schemas`, stays: '.x.json.k1b.tmp' },
+    ],
+  ] as const)('%s', async (_what, { op, path, stays }) => {
     const { disk, files } = await closed();
 
     await disk.inner.writeText(`${DIR}/.p.json.k1a.tmp`, 'left');

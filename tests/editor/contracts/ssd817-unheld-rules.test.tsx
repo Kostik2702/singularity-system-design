@@ -1,4 +1,4 @@
-// SSD-817: requirements that no test held (SSD-794 F1). Expectations are typed from docs/contracts/requirements.md.
+// Requirements that no other test holds, typed from docs/contracts/requirements.md.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
@@ -47,7 +47,6 @@ afterEach(cleanup);
 
 describe('FR-10: the contracts view shows neither the diagram list nor the palette', () => {
   const now = () => new Date(2020, 0, 2, 12);
-  /** Что на листе называется списком схем и палитрой: сколько таких элементов в документе. */
   const leftPanel = () => ({
     diagramList: screen.queryAllByTestId('schema-list').length,
     diagramRows: screen.queryAllByTestId('schema-item').length,
@@ -217,7 +216,7 @@ describe('FR-41: a block without fields is not shown in read mode', () => {
   });
 });
 
-/** jsdom не считает шрифт: моноширинность видна только по утилите `font-mono` на элементе или выше. */
+/** jsdom computes no font: monospace shows only as the `font-mono` utility on the element or above */
 function isMonospace(element: Element): boolean {
   return element.closest('.font-mono') !== null;
 }

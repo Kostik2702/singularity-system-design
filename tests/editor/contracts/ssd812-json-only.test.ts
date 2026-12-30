@@ -1,6 +1,4 @@
-// SSD-812: the contract commands take only data of JSON and no key `__proto__`. Scenarios S-1…S-12 of the ticket, through
-// `dispatch` of the real store and the real writing and reading of the contracts file. Codes, outcomes and what
-// "data of JSON" is are typed from FR-1…FR-3 and G-1…G-12 by hand, not taken from the code under test.
+// Codes, outcomes and what counts as data of JSON are typed by hand, not taken from the code under test.
 import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
@@ -205,32 +203,42 @@ describe('S-1 an own key __proto__ is refused wherever it stands', () => {
 describe('S-2 keys and texts that only look like __proto__ are taken and read back', () => {
   const names = { constructor: 1, prototype: 2, toString: 'x' };
 
-  it.each<[string, EditorCommand, (store: EditorStore) => unknown, unknown]>([
+  interface DataCase {
+    command: EditorCommand;
+    at: (store: EditorStore) => unknown;
+    data: unknown;
+  }
+
+  it.each<[string, DataCase]>([
     [
       'x-note with the names of Object',
-      set(['x-note'], names),
-      (store) => getFirst(store)['x-note'],
-      names,
+      { command: set(['x-note'], names), at: (store) => getFirst(store)['x-note'], data: names },
     ],
     [
       'a contract with an unknown key constructor',
-      add({ ...http('n1'), constructor: 'c' }),
-      (store) => listOf(store)[1]!['constructor'],
-      'c',
+      {
+        command: add({ ...http('n1'), constructor: 'c' }),
+        at: (store) => listOf(store)[1]!['constructor'],
+        data: 'c',
+      },
     ],
     [
       'a field named __proto__',
-      addPartCommand({ id: 'f2', name: '__proto__', type: 't' }),
-      (store) => (getFirst(store)['body'] as Raw[])[1]!['name'],
-      '__proto__',
+      {
+        command: addPartCommand({ id: 'f2', name: '__proto__', type: 't' }),
+        at: (store) => (getFirst(store)['body'] as Raw[])[1]!['name'],
+        data: '__proto__',
+      },
     ],
     [
       'a description with the text of __proto__',
-      set(['description'], '{"__proto__": 1}'),
-      (store) => getFirst(store)['description'],
-      '{"__proto__": 1}',
+      {
+        command: set(['description'], '{"__proto__": 1}'),
+        at: (store) => getFirst(store)['description'],
+        data: '{"__proto__": 1}',
+      },
     ],
-  ])('%s', (_, command, at, data) => {
+  ])('%s', (_, { command, at, data }) => {
     const store = storeWith();
 
     expect(answer(store, command)).toBe('ok');
@@ -431,104 +439,146 @@ describe('S-9 a shared message of a queue lies on three edges', () => {
   });
 });
 
+type Random = (count: number) => number;
+type Bad = [string, () => unknown];
+
+interface Answered {
+  command: EditorCommand;
+  error: unknown;
+}
+
+interface Tally {
+  refusals: Map<string, number>;
+  accepted: Map<string, number>;
+  badTaken: string[];
+}
+
+const BAD: [string, () => unknown][] = [
+  ['__proto__', proto],
+  ['a function', () => () => 1],
+  ['a bigint', () => 1n],
+  ['a cycle', cycle],
+  ['a Date', () => new Date(0)],
+];
+
+function seededRandom(start: number): Random {
+  let seed = start;
+
+  return (count) => {
+    seed = (seed * 48271) % 2147483647;
+
+    return seed % count;
+  };
+}
+
+function pick<Item>(random: Random, list: readonly Item[]): Item {
+  return list[random(list.length)]!;
+}
+
+/** A random JSON value, with the names that are keys of every object among its strings and keys. */
+function goodValue(random: Random, depth: number): unknown {
+  const choice = random(depth > 2 ? 4 : 7);
+
+  if (choice === 0) {
+    return pick(random, ['', 'a', '__proto__', 'é']);
+  }
+
+  if (choice === 1) {
+    return pick(random, [0, -0, 7, -1.5]);
+  }
+
+  if (choice === 2) {
+    return pick(random, [true, null]);
+  }
+
+  if (choice === 3) {
+    return pick(random, ['x', 1]);
+  }
+
+  if (choice === 4) {
+    return [goodValue(random, depth + 1), goodValue(random, depth + 1)];
+  }
+
+  if (choice === 5) {
+    return { [pick(random, ['a', 'constructor', 'toString'])]: goodValue(random, depth + 1) };
+  }
+
+  return { a: goodValue(random, depth + 1), b: undefined };
+}
+
+/** The value as it is, or one or two levels down: a bad value is refused wherever it lies. */
+function wrapped(random: Random, inner: () => unknown): unknown {
+  const width = random(3);
+
+  if (width === 0) {
+    return inner();
+  }
+
+  if (width === 1) {
+    return { k: inner() };
+  }
+
+  return { k: [{ j: inner() }] };
+}
+
+function randomCommand(random: Random, parts: number, bad: Bad | null): EditorCommand {
+  const value = () => wrapped(random, () => (bad === null ? goodValue(random, 0) : bad[1]()));
+
+  return pick<() => EditorCommand>(random, [
+    () => set([pick(random, ['x-note', 'x-other'])], value()),
+    () => set([pick(random, ['x-block', 'x-new']), 'deep', 'leaf'], value()),
+    () => addPartCommand(field(`p${parts}`, { 'x-note': value() })),
+    () => addPartCommand({ id: `p${parts}`, v: value() }, [pick(random, ['x-list', 'x-more'])]),
+    () => add({ ...http(`n${parts}`), 'x-note': value() }),
+    () => add({ id: `n${parts}`, form: 'soap', 'x-note': value() }),
+  ])();
+}
+
+function countAnswer(tally: Tally, bad: Bad | null, { command, error }: Answered) {
+  if (error === null) {
+    tally.accepted.set(command.type, (tally.accepted.get(command.type) ?? 0) + 1);
+  } else if (bad !== null) {
+    tally.refusals.set(bad[0], tally.refusals.get(bad[0])! + 1);
+  }
+}
+
+function runSequence(
+  random: Random,
+  { sequence, length }: { sequence: number; length: number },
+  tally: Tally,
+) {
+  const store = storeWith();
+
+  for (let i = 0; i < length; i += 1) {
+    const bad = random(4) === 0 ? pick(random, BAD) : null;
+    const command = randomCommand(random, i + 1, bad);
+    const error = run(store, command);
+
+    countAnswer(tally, bad, { command, error });
+
+    if (error === null && bad !== null) {
+      tally.badTaken.push(`${sequence}.${i} ${command.type} ${bad[0]}`);
+    }
+  }
+
+  return store;
+}
+
 describe('S-10 random commands give a document that is read back', () => {
   const SEED = 812;
   const SEQUENCES = 500;
   const LENGTH = 20;
 
   it(`seed ${SEED}, ${SEQUENCES} sequences of ${LENGTH} commands`, { timeout: 120_000 }, () => {
-    let seed = SEED;
-    const random = (count: number) => {
-      seed = (seed * 48271) % 2147483647;
-
-      return seed % count;
-    };
-
-    const pick = <Item>(list: readonly Item[]): Item => list[random(list.length)]!;
-    const good = (depth: number): unknown => {
-      const choice = random(depth > 2 ? 4 : 7);
-
-      if (choice === 0) {
-        return pick(['', 'a', '__proto__', 'é']);
-      }
-
-      if (choice === 1) {
-        return pick([0, -0, 7, -1.5]);
-      }
-
-      if (choice === 2) {
-        return pick([true, null]);
-      }
-
-      if (choice === 3) {
-        return pick(['x', 1]);
-      }
-
-      if (choice === 4) {
-        return [good(depth + 1), good(depth + 1)];
-      }
-
-      if (choice === 5) {
-        return { [pick(['a', 'constructor', 'toString'])]: good(depth + 1) };
-      }
-
-      return { a: good(depth + 1), b: undefined };
-    };
-
-    const BAD: [string, () => unknown][] = [
-      ['__proto__', proto],
-      ['a function', () => () => 1],
-      ['a bigint', () => 1n],
-      ['a cycle', cycle],
-      ['a Date', () => new Date(0)],
-    ];
+    const random = seededRandom(SEED);
     const refusals = new Map(BAD.map(([name]) => [name, 0]));
     const accepted = new Map<string, number>();
     const badTaken: string[] = [];
+    const tally = { refusals, accepted, badTaken };
     let differ = 0;
 
     for (let sequence = 0; sequence < SEQUENCES; sequence += 1) {
-      const store = storeWith();
-      let parts = 0;
-
-      for (let i = 0; i < LENGTH; i += 1) {
-        const bad = random(4) === 0 ? pick(BAD) : null;
-        const inner = () => (bad === null ? good(0) : bad[1]());
-        const wrapped = () => {
-          const width = random(3);
-
-          if (width === 0) {
-            return inner();
-          }
-
-          if (width === 1) {
-            return { k: inner() };
-          }
-
-          return { k: [{ j: inner() }] };
-        };
-
-        parts += 1;
-        const command = pick<() => EditorCommand>([
-          () => set([pick(['x-note', 'x-other'])], wrapped()),
-          () => set([pick(['x-block', 'x-new']), 'deep', 'leaf'], wrapped()),
-          () => addPartCommand(field(`p${parts}`, { 'x-note': wrapped() })),
-          () => addPartCommand({ id: `p${parts}`, v: wrapped() }, [pick(['x-list', 'x-more'])]),
-          () => add({ ...http(`n${parts}`), 'x-note': wrapped() }),
-          () => add({ id: `n${parts}`, form: 'soap', 'x-note': wrapped() }),
-        ])();
-        const error = run(store, command);
-
-        if (error === null) {
-          accepted.set(command.type, (accepted.get(command.type) ?? 0) + 1);
-
-          if (bad !== null) {
-            badTaken.push(`${sequence}.${i} ${command.type} ${bad[0]}`);
-          }
-        } else if (bad !== null) {
-          refusals.set(bad[0], refusals.get(bad[0])! + 1);
-        }
-      }
+      const store = runSequence(random, { sequence, length: LENGTH }, tally);
 
       if (!isDeepStrictEqual(held(reread(store)), held(readyDoc(store)))) {
         differ += 1;
@@ -706,48 +756,74 @@ describe('a proxy that throws, as a whole part, contract or value', () => {
   ];
   const ghost = { edgeId: 'web', contractId: 'no' };
 
-  // [the role, the target of the proxy, the command, the code]: the content is judged for a target that is found;
-  // for a contract that is not found only the type of a key of the table is judged, before the search (SSD-812).
-  const ROLES: [string, () => object, (item: unknown) => EditorCommand, string][] = [
-    ['a part', createSecondField, (item) => addPartCommand(item), 'invalid_path'],
+  // The content is judged only for a target that is found; otherwise only the type of a table key, before the search.
+  interface RoleCase {
+    target: () => object;
+    command: (item: unknown) => EditorCommand;
+    code: string;
+  }
+
+  const ROLES: [string, RoleCase][] = [
+    [
+      'a part',
+      { target: createSecondField, command: (item) => addPartCommand(item), code: 'invalid_path' },
+    ],
     [
       'a part of a new list',
-      createSecondField,
-      (item) => addPartCommand(item, ['x-list']),
-      'invalid_path',
+      {
+        target: createSecondField,
+        command: (item) => addPartCommand(item, ['x-list']),
+        code: 'invalid_path',
+      },
     ],
-    ['a contract', createRawContract, (item) => add(item), 'invalid_path'],
+    [
+      'a contract',
+      { target: createRawContract, command: (item) => add(item), code: 'invalid_path' },
+    ],
     [
       'the value of an unknown key',
-      createSecondField,
-      (item) => set(['x-note'], item),
-      'invalid_path',
+      { target: createSecondField, command: (item) => set(['x-note'], item), code: 'invalid_path' },
     ],
-    ['the value of a text key', createSecondField, (item) => set(['title'], item), 'invalid_path'],
+    [
+      'the value of a text key',
+      { target: createSecondField, command: (item) => set(['title'], item), code: 'invalid_path' },
+    ],
     [
       'the value of an object key',
-      createSecondField,
-      (item) => set(['responsibility'], item),
-      'invalid_path',
+      {
+        target: createSecondField,
+        command: (item) => set(['responsibility'], item),
+        code: 'invalid_path',
+      },
     ],
-    ['the value of a list key', () => [field('f2')], (item) => set(['body'], item), 'invalid_path'],
+    [
+      'the value of a list key',
+      { target: () => [field('f2')], command: (item) => set(['body'], item), code: 'invalid_path' },
+    ],
     [
       'a part, no such contract',
-      createSecondField,
-      (item) => addPartCommand(item, ['body'], ghost),
-      'contract_not_found',
+      {
+        target: createSecondField,
+        command: (item) => addPartCommand(item, ['body'], ghost),
+        code: 'contract_not_found',
+      },
     ],
-    ['a contract, no such edge', createRawContract, (item) => add(item, 'no'), 'not_found'],
+    [
+      'a contract, no such edge',
+      { target: createRawContract, command: (item) => add(item, 'no'), code: 'not_found' },
+    ],
     [
       'the value of an unknown key, no such contract',
-      createSecondField,
-      (item) => set(['x-note'], item, ghost),
-      'contract_not_found',
+      {
+        target: createSecondField,
+        command: (item) => set(['x-note'], item, ghost),
+        code: 'contract_not_found',
+      },
     ],
   ];
 
   describe.each(PROXIES)('%s', (_name, make) => {
-    it.each(ROLES)('as %s', (_role, target, command, code) => {
+    it.each(ROLES)('as %s', (_role, { target, command, code }) => {
       const store = storeWith();
       const argument = command(make(target()));
 
@@ -866,7 +942,9 @@ describe('one more refusal each', () => {
   it('undefined as the value itself clears the key', () => {
     const store = storeWith([http('h1', { title: 't' })]);
 
-    expect(answer(store, set(['title'], undefined))).toBe('ok');
+    const cleared = { type: 'setContractValue', ...target, path: ['title'], value: undefined };
+
+    expect(answer(store, cleared as unknown as EditorCommand)).toBe('ok');
     expect(getFirst(store)).not.toHaveProperty('title');
   });
 });

@@ -1,5 +1,4 @@
-// SSD-195: серия стрелок на ручке излома это один шаг истории (FR-1…FR-3, сценарии S-2…S-10).
-// Настоящий лист и стор в jsdom, время даёт поддельный `now` стора. Ожидания посчитаны из тикета.
+// The real sheet and store in jsdom; time comes from a fake `now` of the store.
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -24,7 +23,6 @@ const POINT_A: Point = { x: 192, y: 72 };
 const POINT_B: Point = { x: 216, y: 72 };
 const OTHER: Point[] = [{ x: 96, y: 96 }];
 
-/** `e_1` с изломами A и B, вторая связь `e_2` с одним изломом. */
 function buildSchema(spot: Point = POINT_A): SchemaFile {
   const schema = sampleSchema();
 
@@ -78,7 +76,7 @@ function focus(index = 0) {
   act(() => handles()[index]!.focus());
 }
 
-/** Нажатие на том, что сейчас держит фокус: так стрелка приходит к ручке у человека. */
+/** on what holds the focus now: that is how an arrow reaches the handle for a person */
 function press(key: string, extra: { shiftKey?: boolean; repeat?: boolean } = {}) {
   const target = document.activeElement!;
 
@@ -112,7 +110,6 @@ function redo(store: EditorStore) {
 
 const RENAME: EditorCommand = { type: 'updateNode', id: 'n_ui', patch: { name: 'Renamed' } };
 
-/** Прежнее действие в истории, `e_1` выделена, фокус на ручке 1. */
 function withPrior(spot: Point = POINT_A) {
   const env = setup(spot);
 
@@ -124,7 +121,6 @@ function withPrior(spot: Point = POINT_A) {
   return env;
 }
 
-/** Пустая история, `e_1` выделена, фокус на ручке 1. */
 function fresh() {
   const env = setup();
 
@@ -349,10 +345,19 @@ describe('S-4: пауза и сохранение начинают новый ш
   });
 });
 
+function contractPath(store: EditorStore) {
+  const phase = store.getState().contracts;
+
+  if (phase.kind !== 'ready') {
+    throw new Error(phase.kind);
+  }
+
+  return (phase.doc.edges['e_1']![0] as unknown as { path: string }).path;
+}
+
 describe('S-5: другая правка между нажатиями начинает новый шаг (FR-2)', () => {
   const pointAt = (x: number, y = 72): Point => ({ x, y });
 
-  /** Отмены по одной проходят состояния `states`, последнее из них исходное. */
   function unwind(store: EditorStore, states: (() => void)[]) {
     for (const check of states) {
       undo(store);
@@ -494,15 +499,7 @@ describe('S-5: другая правка между нажатиями начи�
 
       editorStore.getState().settleContractsLoad(token, { kind: 'doc', doc });
     });
-    const path = () => {
-      const phase = store.getState().contracts;
-
-      if (phase.kind !== 'ready') {
-        throw new Error(phase.kind);
-      }
-
-      return (phase.doc.edges['e_1']![0] as unknown as { path: string }).path;
-    };
+    const path = () => contractPath(store);
 
     select(store, 'e_1');
     focus();
@@ -720,7 +717,6 @@ describe('S-9: договор о слиянии изломов не расшир
 });
 
 describe('S-10: добавление, удаление и сброс изломов остаются отдельными шагами (FR-3)', () => {
-  /** Две отмены: первая даёт `first`, вторая исходные два излома. */
   function twoSteps(store: EditorStore, first: (now: Point[]) => void) {
     undo(store);
     first(bends(store));

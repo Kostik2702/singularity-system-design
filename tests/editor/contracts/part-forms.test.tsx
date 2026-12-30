@@ -1,5 +1,4 @@
-// SSD-774, S-6: every «Add» button of the contract form still adds its part, and the part outlives a save and a new
-// session over the same storage. The keys and the lists are typed from ux.md §2.3 and the scenario by hand.
+// The keys and lists are typed by hand from docs/contracts/ux.md, and the part must outlive a new session.
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
@@ -19,43 +18,72 @@ const id = expect.stringMatching(/^p_/) as unknown;
 const FIELD = [{ id, name: '', type: 'string' }];
 const ERROR = [{ id }];
 
-const FORMS: [string, number, string[], Raw][] = [
+interface FormCase {
+  blocks: number;
+  cards: string[];
+  expected: Raw;
+}
+
+const FORMS: [string, FormCase][] = [
   [
     'http',
-    6,
-    ['Add response'],
     {
-      pathParams: FIELD,
-      query: FIELD,
-      headers: FIELD,
-      body: FIELD,
-      responses: [{ id, headers: FIELD, body: FIELD }],
+      blocks: 6,
+      cards: ['Add response'],
+      expected: {
+        pathParams: FIELD,
+        query: FIELD,
+        headers: FIELD,
+        body: FIELD,
+        responses: [{ id, headers: FIELD, body: FIELD }],
+      },
     },
   ],
   [
     'grpc',
-    3,
-    ['Add error'],
     {
-      metadata: FIELD,
-      request: { fields: FIELD },
-      response: { fields: FIELD },
-      errors: [{ id, status: 'UNKNOWN' }],
+      blocks: 3,
+      cards: ['Add error'],
+      expected: {
+        metadata: FIELD,
+        request: { fields: FIELD },
+        response: { fields: FIELD },
+        errors: [{ id, status: 'UNKNOWN' }],
+      },
     },
   ],
   [
     'websocket',
-    2,
-    ['Add reply', 'Add error'],
     {
-      message: { name: '', direction: 'forward', fields: FIELD },
-      replies: [{ id, name: '', direction: 'backward', fields: FIELD }],
-      errors: ERROR,
+      blocks: 2,
+      cards: ['Add reply', 'Add error'],
+      expected: {
+        message: { name: '', direction: 'forward', fields: FIELD },
+        replies: [{ id, name: '', direction: 'backward', fields: FIELD }],
+        errors: ERROR,
+      },
     },
   ],
-  ['async', 2, ['Add error'], { headers: FIELD, payload: FIELD, errors: ERROR }],
-  ['data', 3, ['Add error'], { condition: FIELD, data: FIELD, result: FIELD, errors: ERROR }],
-  ['generic', 2, ['Add error'], { input: FIELD, output: FIELD, errors: ERROR }],
+  [
+    'async',
+    {
+      blocks: 2,
+      cards: ['Add error'],
+      expected: { headers: FIELD, payload: FIELD, errors: ERROR },
+    },
+  ],
+  [
+    'data',
+    {
+      blocks: 3,
+      cards: ['Add error'],
+      expected: { condition: FIELD, data: FIELD, result: FIELD, errors: ERROR },
+    },
+  ],
+  [
+    'generic',
+    { blocks: 2, cards: ['Add error'], expected: { input: FIELD, output: FIELD, errors: ERROR } },
+  ],
 ];
 
 function contractOf(open: Open): Raw {
@@ -68,7 +96,22 @@ function contractOf(open: Open): Raw {
   return phase.doc.edges['e1']![0] as unknown as Raw;
 }
 
-it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards, expected) => {
+/** A second session over the same storage: what was saved is read from the disk. */
+async function openAgain(world: Awaited<ReturnType<typeof createWorld>>) {
+  const again = createProjectSession({
+    storage: world.storage,
+    initial: unwrap(await openProject(world.storage, world.project.dir)),
+    isAutosaveOn: () => false,
+    onLeave: () => undefined,
+  });
+
+  again.start();
+  await settleAll();
+
+  return again.getSnapshot().session!;
+}
+
+it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, { blocks, cards, expected }) => {
   const user = userEvent.setup();
   const world = await createWorld({ index: {}, contracts: ({ alpha }) => docOf(alpha, {}) });
   const { store } = world.open();
@@ -101,16 +144,7 @@ it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards
   expect(world.contractsWriteCalls()).toHaveLength(1);
   cleanup();
 
-  const again = createProjectSession({
-    storage: world.storage,
-    initial: unwrap(await openProject(world.storage, world.project.dir)),
-    isAutosaveOn: () => false,
-    onLeave: () => undefined,
-  });
-
-  again.start();
-  await settleAll();
-  const opened = again.getSnapshot().session!;
+  const opened = await openAgain(world);
 
   expect(opened.store).not.toBe(store);
   await opened.contracts.enter();

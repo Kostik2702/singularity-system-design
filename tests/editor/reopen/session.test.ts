@@ -1,5 +1,4 @@
 // @vitest-environment node
-// SSD-805 (tester): the screen has closed, the project is opened in the same task (scenarios S-1…S-3, S-6…S-8, S-11…S-13).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { loadSchema, openProject } from '@/storage/projects';
@@ -28,6 +27,38 @@ afterEach(() => {
 
 /** What the disk showed at the moment the open ended, and what was stolen from the writes by then. */
 const nothingYet = { opened: false, stolen: [] };
+
+function expectWrittenBeforeOpened(
+  order: string[],
+  { first, second }: { first: string; second: string },
+) {
+  expect(order.slice(0, order.indexOf('opened') + 1)).toEqual([
+    `written ${first}`,
+    'written project.json',
+    `written ${second}`,
+    'written project.json',
+    'opened',
+  ]);
+}
+
+/** Arranges the refusals the case is named after. */
+function failWrites(disk: Awaited<ReturnType<typeof openScreen>>['disk'], what: string) {
+  if (what.startsWith('the schema file')) {
+    disk.failOn('writeText', '/x.json', 1);
+  }
+
+  if (what.endsWith('the contracts file')) {
+    disk.failOn('writeText', '/x.contracts.json', 1);
+  }
+
+  if (what.startsWith('project.json')) {
+    disk.failOn('writeText', (path) => {
+      const last = disk.events.filter((event) => event !== 'written project.json').at(-1);
+
+      return path.endsWith('/project.json') && last === 'written x.contracts.json';
+    });
+  }
+}
 
 describe('S-1 the open waits for both parts of the final save', () => {
   it.each([
@@ -58,15 +89,8 @@ describe('S-1 the open waits for both parts of the final save', () => {
 
     two.release();
     const project = ok(await open.end());
-    const order = screen.disk.events;
 
-    expect(order.slice(0, order.indexOf('opened') + 1)).toEqual([
-      `written ${first}`,
-      'written project.json',
-      `written ${second}`,
-      'written project.json',
-      'opened',
-    ]);
+    expectWrittenBeforeOpened(screen.disk.events, { first, second });
     expect(screen.disk.stolen).toEqual([]);
     expect(project.manifest).toEqual(await screen.files.manifest());
     expect(await readBack(screen.disk, project)).toEqual(
@@ -139,21 +163,7 @@ describe('S-3 the parts of the final save fail apart', () => {
     screen.addNode('N');
     screen.addContract('C');
 
-    if (what.startsWith('the schema file')) {
-      screen.disk.failOn('writeText', '/x.json', 1);
-    }
-
-    if (what.endsWith('the contracts file')) {
-      screen.disk.failOn('writeText', '/x.contracts.json', 1);
-    }
-
-    if (what.startsWith('project.json')) {
-      screen.disk.failOn('writeText', (path) => {
-        const last = screen.disk.events.filter((event) => event !== 'written project.json').at(-1);
-
-        return path.endsWith('/project.json') && last === 'written x.contracts.json';
-      });
-    }
+    failWrites(screen.disk, what);
 
     const attempt = screen.disk.hold('writeText', '/x.contracts.json');
     const open = screen.closeAndOpen();

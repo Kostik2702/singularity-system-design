@@ -1,6 +1,5 @@
-// SSD-511 re-check, moved by SSD-473 (CT-T3): items 1-3 of return 1 of SSD-467. The W-Q3 witness of SSD-518
-// (fork 3: a list/object value the strict schema rejects passes the store) is red by design and is not carried over.
-// Expectations come from return1.md, 3.5/7.4, the Zod forms (second implementation) and contracts.schema.json.
+// The expectations come from the contracts schema file and the Zod forms, a second implementation. A list or object
+// value that the strict schema rejects is let through by the store, and is not tested here.
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
@@ -33,7 +32,16 @@ function ok(store: EditorStore, command: EditorCommand) {
   }
 }
 
-function set(edgeId: string, contractId: string, path: Step[], value: unknown): ContractCommand {
+interface ContractTarget {
+  edgeId: string;
+  contractId: string;
+}
+
+function set(
+  { edgeId, contractId }: ContractTarget,
+  path: Step[],
+  value: unknown,
+): ContractCommand {
   return {
     type: 'setContractValue',
     edgeId,
@@ -169,11 +177,7 @@ function pathsOf(node: Record<string, unknown>, prefix: Step[] = []): Step[][] {
   const out: Step[][] = [];
 
   for (const [key, value] of Object.entries(node)) {
-    if (prefix.length === 0 && (key === 'id' || key === 'form')) {
-      continue;
-    }
-
-    if (key === 'id') {
+    if (key === 'id' || (prefix.length === 0 && key === 'form')) {
       continue;
     }
 
@@ -310,10 +314,12 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
         const id = SAMPLES[testCase.form]!['id'] as string;
 
         // a real step before: the refusal must not add a phantom one on top of it
-        ok(store, set('plain', id, ['description'], 'before'));
+        ok(store, set({ edgeId: 'plain', contractId: id }, ['description'], 'before'));
         const before = store.getState();
         const p0 = positionOf(store);
-        const result = store.getState().dispatch(set('plain', id, testCase.path, value));
+        const result = store
+          .getState()
+          .dispatch(set({ edgeId: 'plain', contractId: id }, testCase.path, value));
 
         expect(result.ok).toBe(false);
         expect(result.ok ? null : result.error.code).toBe('invalid_path');
@@ -325,7 +331,7 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
         );
         expect(store.getState().canUndo).toBe(false);
         // the next right command works
-        ok(store, set('plain', id, ['description'], 'after'));
+        ok(store, set({ edgeId: 'plain', contractId: id }, ['description'], 'after'));
         expect(store.getState().canUndo).toBe(true);
       });
     }
@@ -415,7 +421,9 @@ describe('R2 return item 1: right values pass as before', () => {
       const store = loadedWith(sampleDoc(testCase.form));
       const id = SAMPLES[testCase.form]!['id'] as string;
       const d0 = docOf(store);
-      const result = store.getState().dispatch(set('plain', id, testCase.path, testCase.value));
+      const result = store
+        .getState()
+        .dispatch(set({ edgeId: 'plain', contractId: id }, testCase.path, testCase.value));
 
       expect(result.ok).toBe(true);
       let node: unknown = docOf(store).edges.plain![0];
@@ -441,6 +449,51 @@ describe('R2 return item 1: right values pass as before', () => {
   }
 });
 
+function idOf(form: string) {
+  return SAMPLES[form]!['id'] as string;
+}
+
+/** What the Zod form says about the contract after the write made by the model alone (no type check). */
+function judgeByForm(form: string, path: Step[], value: unknown) {
+  const id = idOf(form);
+  const doc = sampleDoc(form);
+
+  try {
+    const next = produce(doc, (draft) =>
+      setContractValue(draft as ContractsFile, buildSchema(), {
+        edgeId: 'plain',
+        contractId: id,
+        path,
+        value,
+      }),
+    );
+
+    return { isModelThrown: false, isFormAccepted: readContract(next.edges.plain![0]).isKnown };
+  } catch {
+    return { isModelThrown: true, isFormAccepted: false };
+  }
+}
+
+/** A leak: the store takes a value the form rejects; a false refusal: it refuses one the form takes. */
+function tryWrite(form: string, path: Step[], value: unknown) {
+  const id = idOf(form);
+  const { isModelThrown, isFormAccepted } = judgeByForm(form, path, value);
+  const store = loadedWith(sampleDoc(form));
+  const result = store.getState().dispatch(set({ edgeId: 'plain', contractId: id }, path, value));
+
+  if (result.ok) {
+    const isKnownAfter = readContract(docOf(store).edges.plain![0]).isKnown;
+
+    return { isAccepted: true, isLeak: !isKnownAfter, isFalseRefusal: false };
+  }
+
+  return { isAccepted: false, isLeak: false, isFalseRefusal: !isModelThrown && isFormAccepted };
+}
+
+function writesOf(form: string) {
+  return pathsOf(SAMPLES[form]!).flatMap((path) => PALETTE.map((value) => ({ path, value })));
+}
+
 describe('R3 return item 1 against the Zod forms (second implementation), every key x a palette', () => {
   it('no false refusal; every accepted value the form rejects is a list/object (fork 3)', () => {
     const falseRefusals: string[] = [];
@@ -450,48 +503,23 @@ describe('R3 return item 1 against the Zod forms (second implementation), every 
 
     for (const form of Object.keys(SAMPLES)) {
       expect(readContract(SAMPLES[form]).isKnown, form).toBe(true);
-      const id = SAMPLES[form]!['id'] as string;
 
-      for (const path of pathsOf(SAMPLES[form]!)) {
-        for (const value of PALETTE) {
-          const where = `${form} ${JSON.stringify(path)} <- ${JSON.stringify(value) ?? String(value)}`;
-          const doc = sampleDoc(form);
-          // the model alone (no type check): what the form would say after the write
-          let modelThrows = false;
-          let zodOk = false;
+      for (const { path, value } of writesOf(form)) {
+        const where = `${form} ${JSON.stringify(path)} <- ${JSON.stringify(value) ?? String(value)}`;
+        const write = tryWrite(form, path, value);
 
-          try {
-            const next = produce(doc, (draft) =>
-              setContractValue(draft as ContractsFile, buildSchema(), {
-                edgeId: 'plain',
-                contractId: id,
-                path,
-                value,
-              }),
-            );
+        if (write.isAccepted) {
+          accepted++;
+        } else {
+          refused++;
+        }
 
-            zodOk = readContract(next.edges.plain![0]).isKnown;
-          } catch {
-            modelThrows = true;
-          }
+        if (write.isLeak) {
+          leaks.push(where);
+        }
 
-          const store = loadedWith(sampleDoc(form));
-          const result = store.getState().dispatch(set('plain', id, path, value));
-
-          if (result.ok) {
-            accepted++;
-            const after = readContract(docOf(store).edges.plain![0]).isKnown;
-
-            if (!after) {
-              leaks.push(where);
-            }
-          } else {
-            refused++;
-
-            if (!modelThrows && zodOk) {
-              falseRefusals.push(where);
-            }
-          }
+        if (write.isFalseRefusal) {
+          falseRefusals.push(where);
         }
       }
     }
@@ -511,7 +539,7 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
     it(`undo of a contract step with the contracts ${phase} throws; nothing is published`, () => {
       const store = loadedWith(createDoc());
 
-      ok(store, set('web', 'h1', ['path'], '/z'));
+      ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
 
       const unready = {
         blocked: { kind: 'blocked' as const, block: { kind: 'corrupt' } as never },
@@ -534,7 +562,7 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
   it('redo of a contract step with the contracts unloaded throws', () => {
     const store = loadedWith(createDoc());
 
-    ok(store, set('web', 'h1', ['path'], '/z'));
+    ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
     store.getState().undo();
     store.setState({ contracts: { kind: 'unloaded' } });
     expect(() => store.getState().redo()).toThrow(/the contracts are unloaded/);
@@ -549,7 +577,7 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
   it('negative: a contract step undoes fine while ready (no throw)', () => {
     const store = loadedWith(createDoc());
 
-    ok(store, set('web', 'h1', ['path'], '/z'));
+    ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
     expect(() => store.getState().undo()).not.toThrow();
     expect((docOf(store).edges.web![0] as { path: string }).path).toBe('/x');
   });
@@ -665,7 +693,9 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
     for (const key of ['__proto__', 'constructor', 'prototype']) {
       const store = loadedWith(createDoc());
       const before = store.getState();
-      const result = store.getState().dispatch(set('web', 'h1', [key], { polluted: true }));
+      const result = store
+        .getState()
+        .dispatch(set({ edgeId: 'web', contractId: 'h1' }, [key], { polluted: true }));
 
       expect(result.ok, key).toBe(false);
       expect(store.getState()).toBe(before);
@@ -674,7 +704,9 @@ describe('E5 prototype keys at the store level (catalog 5)', () => {
   });
   it('toString as a key outside the table: written as an own key (looseObject), no crash', () => {
     const store = loadedWith(createDoc());
-    const result = store.getState().dispatch(set('web', 'h1', ['toString'], 'x'));
+    const result = store
+      .getState()
+      .dispatch(set({ edgeId: 'web', contractId: 'h1' }, ['toString'], 'x'));
 
     expect(result.ok).toBe(true);
     expect(Object.hasOwn(docOf(store).edges.web![0] as object, 'toString')).toBe(true);
@@ -731,7 +763,9 @@ describe("R2b '' on a key that takes no text goes to the model (clearing), not t
     it(testCase.name, () => {
       const store = loadedWith(sampleDoc(testCase.form));
       const id = SAMPLES[testCase.form]!['id'] as string;
-      const result = store.getState().dispatch(set('plain', id, testCase.path, ''));
+      const result = store
+        .getState()
+        .dispatch(set({ edgeId: 'plain', contractId: id }, testCase.path, ''));
 
       expect(result.ok).toBe(testCase.ok);
 

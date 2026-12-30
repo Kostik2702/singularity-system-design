@@ -1,6 +1,4 @@
-// SSD-841: after the last step of the history the undo or the redo button of the top bar keeps the focus and is
-// `aria-disabled`, never `disabled`. Scenarios S-2, S-4, S-5, S-7 of the ticket; the browser part (S-1, S-3, S-6) is
-// tests/e2e/editor/history-focus.spec.ts. The expectations come from FR-1…FR-4.
+// The part that needs a browser is in tests/e2e/editor/history-focus.spec.ts.
 import {
   act,
   cleanup,
@@ -166,20 +164,67 @@ function lengths(): [number, number] {
   return [back, ahead];
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+const WAYS = ['click', '{Enter}', ' '];
+
+async function press(user: User, id: (typeof IDS)[number], way: string) {
+  if (way === 'click') {
+    await user.click(button(id));
+  } else {
+    await user.keyboard(way);
+  }
+}
+
+// control: while there is a step, the same press makes it, and the focus stays
+async function expectEachWayMakesStep(user: User, id: (typeof IDS)[number]) {
+  for (const way of WAYS) {
+    const before = state().schema;
+
+    await press(user, id, way);
+    expect(state().schema, `${way} makes the step`).not.toBe(before);
+    expect(nameOfSchemaA()).toBe(id === 'btn-undo' ? 'A' : 'Z');
+    expect(off(id)).toBe('true');
+    expect(document.activeElement).toBe(button(id));
+
+    if (way !== WAYS.at(-1)) {
+      key(id === 'btn-undo' ? { key: 'y', code: 'KeyY' } : { key: 'z', code: 'KeyZ' });
+    }
+  }
+}
+
+function seenState(writes: () => unknown) {
+  return {
+    schema: state().schema,
+    unsaved: [state().isDirty, saveState()],
+    steps: [state().canUndo, state().canRedo],
+    rev: state().schemaRevision,
+    said: screen.getByTestId('frame-status').textContent,
+    alerts: screen.queryAllByRole('alert').length,
+    writes: writes(),
+  };
+}
+
+function watchAnnouncements() {
+  const said: string[] = [];
+  const observer = new MutationObserver(() =>
+    said.push(screen.getByTestId('frame-status').textContent),
+  );
+
+  observer.observe(screen.getByTestId('frame-status'), {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
+
+  return { said, observer };
+}
+
 describe('S-2: a press without a step does nothing', () => {
   it.each(IDS)(
     '%s: the document, the history, "unsaved", the announcement, the writes',
     async (id) => {
       const { user, writes } = await open(true);
-      const press = async (way: string) => {
-        if (way === 'click') {
-          await user.click(button(id));
-        } else {
-          await user.keyboard(way);
-        }
-      };
-
-      const WAYS = ['click', '{Enter}', ' '];
 
       rename('Z');
 
@@ -189,46 +234,15 @@ describe('S-2: a press without a step does nothing', () => {
 
       act(() => button(id).focus());
 
-      for (const way of WAYS) {
-        // control: while there is a step, the same press makes it, and the focus stays
-        const before = state().schema;
-
-        await press(way);
-        expect(state().schema, `${way} makes the step`).not.toBe(before);
-        expect(nameOfSchemaA()).toBe(id === 'btn-undo' ? 'A' : 'Z');
-        expect(off(id)).toBe('true');
-        expect(document.activeElement).toBe(button(id));
-
-        if (way !== WAYS.at(-1)) {
-          key(id === 'btn-undo' ? { key: 'y', code: 'KeyY' } : { key: 'z', code: 'KeyZ' });
-        }
-      }
+      await expectEachWayMakesStep(user, id);
 
       await waitFor(() => expect(saveState()).toBe('saved'));
-      const seen = () => ({
-        schema: state().schema,
-        unsaved: [state().isDirty, saveState()],
-        steps: [state().canUndo, state().canRedo],
-        rev: state().schemaRevision,
-        said: screen.getByTestId('frame-status').textContent,
-        alerts: screen.queryAllByRole('alert').length,
-        writes: writes(),
-      });
-      const said: string[] = [];
-      const observer = new MutationObserver(() =>
-        said.push(screen.getByTestId('frame-status').textContent),
-      );
-
-      observer.observe(screen.getByTestId('frame-status'), {
-        childList: true,
-        characterData: true,
-        subtree: true,
-      });
-      const before = seen();
+      const { said, observer } = watchAnnouncements();
+      const before = seenState(writes);
 
       for (const way of WAYS) {
-        await press(way);
-        expect(seen(), way).toEqual(before);
+        await press(user, id, way);
+        expect(seenState(writes), way).toEqual(before);
         expect(state().schema).toBe(before.schema);
         expect(document.activeElement).toBe(button(id));
       }
@@ -283,15 +297,59 @@ describe('S-4: a new step brings the button back without moving the focus', () =
   });
 });
 
+const HINT = 'Следующий шаг на схеме';
+
+interface Reasons {
+  isUndo: boolean;
+  step: boolean;
+  waits: boolean;
+  hint: boolean;
+}
+
+interface Presses {
+  onStep: () => void;
+  onOther: () => void;
+}
+
+function hintProps({ isUndo, hint }: Reasons) {
+  if (!hint) {
+    return {};
+  }
+
+  if (isUndo) {
+    return { undoHint: HINT };
+  }
+
+  return { redoHint: HINT };
+}
+
+function topBarProps(reasons: Reasons, { onStep, onOther }: Presses): TopBarProps {
+  const { isUndo, step, waits } = reasons;
+
+  return {
+    projectName: 'Chat',
+    schemaName: 'Alpha',
+    canUndo: isUndo ? step : true,
+    canRedo: isUndo ? true : step,
+    isHistoryHeld: waits,
+    ...hintProps(reasons),
+    onUndo: isUndo ? onStep : onOther,
+    onRedo: isUndo ? onOther : onStep,
+    onSave: vi.fn(),
+    onExport: vi.fn(),
+    onOpenSettings: vi.fn(),
+    onBack: vi.fn(),
+  };
+}
+
 describe('S-5: the reasons to be off do not cancel each other', () => {
-  const HINT = 'Следующий шаг на схеме';
   // step, waits, hint -> aria-disabled, aria-description, steps made by a click
   const ROWS = [
-    [true, false, false, null, null, 1],
-    [false, false, false, 'true', null, 0],
-    [false, true, false, 'true', null, 0],
-    [true, true, false, 'true', null, 0],
-    [false, false, true, 'true', HINT, 0],
+    { step: true, waits: false, hint: false, aria: null, said: null, made: 1 },
+    { step: false, waits: false, hint: false, aria: 'true', said: null, made: 0 },
+    { step: false, waits: true, hint: false, aria: 'true', said: null, made: 0 },
+    { step: true, waits: true, hint: false, aria: 'true', said: null, made: 0 },
+    { step: false, waits: false, hint: true, aria: 'true', said: HINT, made: 0 },
   ] as const;
   const NAMES = {
     'btn-undo': ['Отменить', 'Control+Z'],
@@ -299,67 +357,43 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
   };
 
   describe.each(IDS)('%s', (id) => {
-    it.each(ROWS)('step %s, waits %s, hint %s', async (step, waits, hint, aria, said, made) => {
-      const undo = id === 'btn-undo';
-      const onStep = vi.fn();
-      const onOther = vi.fn();
+    for (const { step, waits, hint, aria, said, made } of ROWS) {
+      it(`step ${step}, waits ${waits}, hint ${hint}`, async () => {
+        const isUndo = id === 'btn-undo';
+        const onStep = vi.fn();
+        const onOther = vi.fn();
 
-      const hintProps = () => {
-        if (!hint) {
-          return {};
-        }
+        const props = topBarProps({ isUndo, step, waits, hint }, { onStep, onOther });
 
-        if (undo) {
-          return { undoHint: HINT };
-        }
+        render(<TopBar {...props} />);
+        const element = button(id);
 
-        return { redoHint: HINT };
-      };
+        expect(element.getAttribute('aria-disabled')).toBe(aria);
+        expect(element.getAttribute('aria-description')).toBe(said);
+        expect(element.hasAttribute('disabled')).toBe(false);
+        expect([
+          element.getAttribute('aria-label'),
+          element.getAttribute('aria-keyshortcuts'),
+        ]).toEqual(NAMES[id]);
+        // each way of pressing on its own
+        const user = userEvent.setup();
 
-      const props: TopBarProps = {
-        projectName: 'Chat',
-        schemaName: 'Alpha',
-        canUndo: undo ? step : true,
-        canRedo: undo ? true : step,
-        isHistoryHeld: waits,
-        ...hintProps(),
-        onUndo: undo ? onStep : onOther,
-        onRedo: undo ? onOther : onStep,
-        onSave: vi.fn(),
-        onExport: vi.fn(),
-        onOpenSettings: vi.fn(),
-        onBack: vi.fn(),
-      };
-
-      render(<TopBar {...props} />);
-      const element = button(id);
-
-      expect(element.getAttribute('aria-disabled')).toBe(aria);
-      expect(element.getAttribute('aria-description')).toBe(said);
-      expect(element.hasAttribute('disabled')).toBe(false);
-      expect([
-        element.getAttribute('aria-label'),
-        element.getAttribute('aria-keyshortcuts'),
-      ]).toEqual(NAMES[id]);
-      // each way of pressing on its own
-      const user = userEvent.setup();
-
-      await user.click(element);
-      expect(onStep).toHaveBeenCalledTimes(made);
-      act(() => element.focus());
-      await user.keyboard('{Enter}');
-      expect(onStep).toHaveBeenCalledTimes(made * 2);
-      await user.keyboard(' ');
-      expect(onStep).toHaveBeenCalledTimes(made * 3);
-      expect(onOther).not.toHaveBeenCalled();
-      // the reason of one button is not said by the other
-      expect(button(other(id)).getAttribute('aria-description')).toBeNull();
-    });
+        await user.click(element);
+        expect(onStep).toHaveBeenCalledTimes(made);
+        act(() => element.focus());
+        await user.keyboard('{Enter}');
+        expect(onStep).toHaveBeenCalledTimes(made * 2);
+        await user.keyboard(' ');
+        expect(onStep).toHaveBeenCalledTimes(made * 3);
+        expect(onOther).not.toHaveBeenCalled();
+        // the reason of one button is not said by the other
+        expect(button(other(id)).getAttribute('aria-description')).toBeNull();
+      });
+    }
   });
 });
 
 describe('S-7: a neighbour action brings the person back to the same button', () => {
-  /** Saved with one step, the step undone by the button: undo has no step and is focused, there is something unsaved. */
   async function undone() {
     const world = await open(false);
 

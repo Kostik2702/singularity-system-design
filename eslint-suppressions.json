@@ -3944,346 +3944,86 @@
   "tests/editor/contracts-close/close-draft.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 14
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/editor/contracts-history/ct-t3.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 2
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 6
-    },
-    "max-params": {
-      "count": 3
-    },
-    "no-negated-condition": {
-      "count": 1
     }
   },
   "tests/editor/contracts-history/property.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-nested-ternary": {
-      "count": 1
-    },
-    "local/no-reduce": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 8
-    },
-    "no-negated-condition": {
-      "count": 2
     }
   },
   "tests/editor/contracts-history/return.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-depth": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/editor/contracts-history/store.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
-  "tests/editor/contracts-history/support.ts": {
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/editor/contracts-schema-name.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/editor/contracts-view-switch/switch.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/editor/contracts/add-contract-content.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/editor/contracts/list-filter-focus.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
-    },
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "tests/editor/contracts/part-content.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 4
-    },
-    "no-multi-assign": {
-      "count": 1
     }
   },
   "tests/editor/contracts/part-forms.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/editor/contracts/ssd802-part-place.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
       "count": 5
     }
   },
   "tests/editor/contracts/ssd808-focus.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 42
-    },
-    "local/max-ternary-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 15
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 5
     }
   },
   "tests/editor/contracts/ssd812-json-only.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "tests/editor/contracts/ssd813-join.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 13
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 12
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 3
     }
   },
   "tests/editor/contracts/ssd817-unheld-rules.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/editor/contracts/value-path.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 4
     }
   },
   "tests/editor/first-load/app.test.tsx": {
@@ -4537,21 +4277,6 @@
   "tests/editor/history-focus.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/editor/orphan-layout/scenarios.test.tsx": {
@@ -4574,125 +4299,36 @@
   "tests/editor/other-branch/session.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/editor/other-branch/switched.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
       "count": 1
     }
   },
   "tests/editor/persistence-parts/parts.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/editor/persistence-parts/refused-unexplained.test.tsx": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/editor/reopen/app.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    }
-  },
-  "tests/editor/reopen/disk.test.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/editor/reopen/neighbours.test.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/editor/reopen/random.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "complexity": {
-      "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/editor/reopen/session.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/editor/reopen/storage.test.ts": {
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "tests/editor/reopen/support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/max-comment-lines": {
-      "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/editor/reverse-edge/half-flag.test.ts": {
@@ -4849,12 +4485,6 @@
   "tests/editor/schema-name-duplicate.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/editor/session-contracts/nfr23-perf500.test.ts": {
@@ -5903,26 +5533,11 @@
   "tests/editor/unsaved-notice/session.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "no-negated-condition": {
-      "count": 1
     }
   },
   "tests/editor/waypoint-arrows.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 21
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 7
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/export/contracts/prototype-ids.test.ts": {

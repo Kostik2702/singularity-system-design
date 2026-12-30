@@ -1,5 +1,3 @@
-// SSD-882 (tester): the warning about a repeated name under the field of the schema list while the name is being
-// written. Expectations come from the scenarios S-1…S-6 and the rules FR-1…FR-4 and G-4 of the ticket.
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -250,38 +248,40 @@ describe('S-4 after a refusal the warning answers the list of now', () => {
 });
 
 describe('S-5 the second sending remembers its own moment', () => {
-  it.each([
-    ['Alpha', ['Alpha'], 'Платежи', false],
-    ['Платежи', ['Alpha', 'Платежи'], 'Платежи', true],
-  ])('first %s, then the list %j and %s: words %s', async (first, list, second, words) => {
-    const world = mount(['Alpha']);
+  for (const { first, list, second, words } of [
+    { first: 'Alpha', list: ['Alpha'], second: 'Платежи', words: false },
+    { first: 'Платежи', list: ['Alpha', 'Платежи'], second: 'Платежи', words: true },
+  ]) {
+    it(`first ${first}, then the list ${JSON.stringify(list)} and ${second}: words ${words}`, async () => {
+      const world = mount(['Alpha']);
 
-    await openCreation();
-    await typeAndEnter(first);
-    world.list(listOf(...list));
-    await world.answer(false);
-    await waitFor(() => expect(document.activeElement).toBe(field()));
+      await openCreation();
+      await typeAndEnter(first);
+      world.list(listOf(...list));
+      await world.answer(false);
+      await waitFor(() => expect(document.activeElement).toBe(field()));
 
-    if (second !== first) {
-      await userEvent.clear(field());
-      await userEvent.keyboard(second);
-    }
+      if (second !== first) {
+        await userEvent.clear(field());
+        await userEvent.keyboard(second);
+      }
 
-    const shown = screen.queryByRole('status');
+      const shown = screen.queryByRole('status');
 
-    expect(shown !== null).toBe(words);
-    const id = described();
-    const seen = watch();
+      expect(shown !== null).toBe(words);
+      const id = described();
+      const seen = watch();
 
-    await userEvent.keyboard('{Enter}');
-    expect(world.props.onCreate).toHaveBeenCalledTimes(2);
-    world.list(listOf(...list, second));
-    writing(list.length + 1);
-    expect(screen.queryByRole('status')).toBe(shown);
-    expect(screen.queryByText(WARNING) !== null).toBe(words);
-    expect(described()).toBe(id);
-    expect(seen()).toEqual({ inserted: [], removed: [], describedChanges: [] });
-  });
+      await userEvent.keyboard('{Enter}');
+      expect(world.props.onCreate).toHaveBeenCalledTimes(2);
+      world.list(listOf(...list, second));
+      writing(list.length + 1);
+      expect(screen.queryByRole('status')).toBe(shown);
+      expect(screen.queryByText(WARNING) !== null).toBe(words);
+      expect(described()).toBe(id);
+      expect(seen()).toEqual({ inserted: [], removed: [], describedChanges: [] });
+    });
+  }
 });
 
 describe('S-6 a renaming warns as before', () => {
@@ -338,7 +338,7 @@ describe('S-6 a renaming warns as before', () => {
   });
 });
 
-// The application itself: the real session, which holds a creation while a button of the mouse is down (SSD-876).
+// the real session holds a creation while a mouse button is down
 
 const DIR = `${DEFAULT_PROJECTS_ROOT}/p`;
 

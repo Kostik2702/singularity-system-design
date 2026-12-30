@@ -1,9 +1,5 @@
-// SSD-473 (CT-T3): history by parts at the store level — S-14.2, S-14.4, S-14.5, S-15.1/S-15.2 (С-11), the
-// ticket-level scenario "undo to the saved state makes the part clean", and the Р-14 extension of the review
-// SSD-512 F7: input merge (MERGE_WINDOW_MS) and eviction by HISTORY_LIMIT against an own model of the history.
-// Expectations: FR-31 (typing merges "by the same rules as the properties panel": the oracle of the boundary is a
-// differential against a node field of the panel, and v0.1.0 merges a gap of exactly the window), FR-83/FR-84
-// (scopeIn), 3.2.6 С-11, 7.4; own fixture, no coder test support.
+// Typing merges by the rules of the properties panel, so the edge of the window is compared with a node field. The
+// suite has its own fixture and model of history, apart from the test support of the code under test.
 import { describe, expect, it } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -13,14 +9,19 @@ import { blankSchema } from '@/model/fixtures';
 import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, isInScope } from '@/editor/core/store';
 import { serializeContracts } from '@/storage/serialization';
 
-function createEdge(id: string, from: string, to: string, count?: number) {
-  return {
-    id,
-    type: 'http',
-    from: { node: from },
-    to: { node: to },
-    ...(count === undefined ? {} : { contractCount: count }),
-  };
+interface Ends {
+  from: string;
+  to: string;
+}
+
+function createEdge(id: string, { from, to }: Ends, count?: number) {
+  const edge = { id, type: 'http', from: { node: from }, to: { node: to } };
+
+  if (count === undefined) {
+    return edge;
+  }
+
+  return { ...edge, contractCount: count };
 }
 
 function schema(): SchemaFile {
@@ -31,7 +32,10 @@ function schema(): SchemaFile {
       { id: 'auth', type: 'service', name: 'Auth Service' },
       { id: 'bill', type: 'service', name: 'Billing' },
     ],
-    edges: [createEdge('e_auth', 'web', 'auth', 1), createEdge('e_bill', 'auth', 'bill', 1)],
+    edges: [
+      createEdge('e_auth', { from: 'web', to: 'auth' }, 1),
+      createEdge('e_bill', { from: 'auth', to: 'bill' }, 1),
+    ],
     layout: {
       nodes: { web: { x: 0, y: 0 }, auth: { x: 100, y: 0 }, bill: { x: 200, y: 0 } },
       edges: {},
@@ -85,7 +89,12 @@ function docText(store: EditorStore): string {
   return serializeContracts(phase.doc);
 }
 
-function valueOf(store: EditorStore, edgeId: string, contractId: string, key: string): unknown {
+interface ContractTarget {
+  edgeId: string;
+  contractId: string;
+}
+
+function valueOf(store: EditorStore, { edgeId, contractId }: ContractTarget, key: string): unknown {
   const phase = store.getState().contracts;
 
   if (phase.kind !== 'ready') {
@@ -108,8 +117,7 @@ function ok(store: EditorStore, command: EditorCommand) {
 }
 
 function setDescription(
-  edgeId: string,
-  contractId: string,
+  { edgeId, contractId }: ContractTarget,
   value: string,
   key = 'description',
 ): EditorCommand {
@@ -162,11 +170,13 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
     ok(store, moveWeb(40));
     const afterMove = store.getState().schema;
 
-    ok(store, setDescription('e_auth', 'c_tok', 'выдаёт токен'));
+    ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'выдаёт токен'));
     // the view of e_auth gates its Undo by scopeIn: the first press is allowed
     expect(isInScope(store.getState().undoScope, ['e_auth'])).toBe(true);
     store.getState().undo();
-    expect(valueOf(store, 'e_auth', 'c_tok', 'description')).toBeUndefined();
+    expect(
+      valueOf(store, { edgeId: 'e_auth', contractId: 'c_tok' }, 'description'),
+    ).toBeUndefined();
     // the move is still applied and the next step is outside the view
     expect(store.getState().schema).toBe(afterMove);
     expect(store.getState().schema.layout.nodes.web).toMatchObject({ x: 40 });
@@ -198,7 +208,7 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
     const schemaBefore = store.getState();
     const text0 = docText(store);
 
-    ok(store, setDescription('e_auth', 'c_tok', 'новое описание'));
+    ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'новое описание'));
     expect(store.getState().hasUnsavedContracts).toBe(true);
     expect(store.getState().hasUnsavedSchema).toBe(false);
     store.getState().undo();
@@ -216,7 +226,7 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
   it('H2.2 negative: saved AFTER the edit, then undo -> the part is dirty (the disk holds the edit)', () => {
     const { store } = loaded();
 
-    ok(store, setDescription('e_auth', 'c_tok', 'новое описание'));
+    ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'новое описание'));
     store.getState().markSaved('contracts');
     expect(store.getState().hasUnsavedContracts).toBe(false);
     store.getState().undo();
@@ -249,17 +259,21 @@ describe('H3 С-11 / S-15.1 / S-15.2: removing an edge with contracts and undoin
   });
 });
 
+interface Edit {
+  isContract: boolean;
+}
+
 describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
   // How many undos a run of edits with these gaps takes: the contract field and the node name of the panel.
-  function entries(gaps: number[], contract: boolean): number {
+  function entries(gaps: number[], { isContract }: Edit): number {
     const { store, clock } = loaded();
 
     gaps.forEach((gap, i) => {
       clock.advance(gap);
       ok(
         store,
-        contract
-          ? setDescription('e_auth', 'c_tok', `v${i}`)
+        isContract
+          ? setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, `v${i}`)
           : { type: 'updateNode', id: 'web', patch: { name: `v${i}` } },
       );
     });
@@ -282,7 +296,10 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
       [0, 1, 1, WINDOW_MS + 1, 0],
       [0, WINDOW_MS, WINDOW_MS, WINDOW_MS],
     ];
-    const got = patterns.map((pattern) => [entries(pattern, true), entries(pattern, false)]);
+    const got = patterns.map((pattern) => [
+      entries(pattern, { isContract: true }),
+      entries(pattern, { isContract: false }),
+    ]);
 
     expect(got.map(([fromContract]) => fromContract)).toEqual(
       got.map(([, fromPanel]) => fromPanel),
@@ -294,15 +311,17 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
   it(`H4.1 a gap of ${MERGE_WINDOW_MS} ms merges (as in the panel), a gap of ${MERGE_WINDOW_MS + 1} ms is a new entry`, () => {
     const { store, clock } = loaded();
 
-    ok(store, setDescription('e_auth', 'c_tok', 'a'));
+    ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'a'));
     clock.advance(MERGE_WINDOW_MS);
-    ok(store, setDescription('e_auth', 'c_tok', 'ab'));
+    ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'ab'));
     clock.advance(MERGE_WINDOW_MS + 1);
-    ok(store, setDescription('e_auth', 'c_tok', 'abc'));
+    ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'abc'));
     store.getState().undo();
-    expect(valueOf(store, 'e_auth', 'c_tok', 'description')).toBe('ab');
+    expect(valueOf(store, { edgeId: 'e_auth', contractId: 'c_tok' }, 'description')).toBe('ab');
     store.getState().undo();
-    expect(valueOf(store, 'e_auth', 'c_tok', 'description')).toBeUndefined();
+    expect(
+      valueOf(store, { edgeId: 'e_auth', contractId: 'c_tok' }, 'description'),
+    ).toBeUndefined();
     expect(store.getState().canUndo).toBe(false);
   });
 
@@ -310,27 +329,33 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
     const { store, clock } = loaded();
 
     for (let i = 1; i <= 10; i += 1) {
-      ok(store, setDescription('e_auth', 'c_tok', 'x'.repeat(i)));
+      ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'x'.repeat(i)));
       clock.advance(900);
     }
 
     store.getState().undo();
-    expect(valueOf(store, 'e_auth', 'c_tok', 'description')).toBeUndefined();
+    expect(
+      valueOf(store, { edgeId: 'e_auth', contractId: 'c_tok' }, 'description'),
+    ).toBeUndefined();
     expect(store.getState().canUndo).toBe(false);
   });
 
   it('H4.3 another field, another contract, or an undo in between: a new entry inside the window', () => {
     const { store } = loaded();
 
-    ok(store, setDescription('e_auth', 'c_tok', 'a'));
-    ok(store, setDescription('e_auth', 'c_tok', 'T', 'title'));
-    ok(store, setDescription('e_bill', 'c_bill', 'b'));
+    ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'a'));
+    ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'T', 'title'));
+    ok(store, setDescription({ edgeId: 'e_bill', contractId: 'c_bill' }, 'b'));
     store.getState().undo();
-    expect(valueOf(store, 'e_bill', 'c_bill', 'description')).toBeUndefined();
-    expect(valueOf(store, 'e_auth', 'c_tok', 'title')).toBe('T');
+    expect(
+      valueOf(store, { edgeId: 'e_bill', contractId: 'c_bill' }, 'description'),
+    ).toBeUndefined();
+    expect(valueOf(store, { edgeId: 'e_auth', contractId: 'c_tok' }, 'title')).toBe('T');
     store.getState().undo();
-    expect(valueOf(store, 'e_auth', 'c_tok', 'title')).toBe('Выдача токена');
-    expect(valueOf(store, 'e_auth', 'c_tok', 'description')).toBe('a');
+    expect(valueOf(store, { edgeId: 'e_auth', contractId: 'c_tok' }, 'title')).toBe(
+      'Выдача токена',
+    );
+    expect(valueOf(store, { edgeId: 'e_auth', contractId: 'c_tok' }, 'description')).toBe('a');
   });
 });
 
@@ -339,7 +364,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
     const { store, clock } = loaded();
 
     for (let i = 0; i <= HISTORY_LIMIT; i += 1) {
-      ok(store, setDescription('e_auth', 'c_tok', `v${i}`));
+      ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, `v${i}`));
       clock.advance(MERGE_WINDOW_MS + 1); // never merges
     }
 
@@ -355,7 +380,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
     }
 
     expect(undos).toBe(HISTORY_LIMIT);
-    expect(valueOf(store, 'e_auth', 'c_tok', 'description')).toBe('v0');
+    expect(valueOf(store, { edgeId: 'e_auth', contractId: 'c_tok' }, 'description')).toBe('v0');
     expect(store.getState().hasUnsavedContracts).toBe(true);
     expect(store.getState().hasUnsavedSchema).toBe(false);
   });
@@ -365,7 +390,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
     const text0 = docText(store);
 
     for (let i = 0; i < HISTORY_LIMIT; i += 1) {
-      ok(store, setDescription('e_auth', 'c_tok', `v${i}`));
+      ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, `v${i}`));
       clock.advance(MERGE_WINDOW_MS + 1);
     }
 
@@ -378,7 +403,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
   });
 });
 
-// ---- Р-14 extension: random typing with gaps around the window, schema renames, undo/redo, long enough to evict.
+// Gaps around the merge window, in a run long enough to evict history entries.
 
 function seededRandom(seed: number) {
   let state = seed >>> 0;
@@ -418,10 +443,177 @@ function snapOf(store: EditorStore): Snap {
     out[keyName] =
       edgeId === 'schema'
         ? store.getState().schema.name
-        : (valueOf(store, edgeId, contractId, field) as string | undefined);
+        : (valueOf(store, { edgeId, contractId }, field) as string | undefined);
   }
 
   return out;
+}
+
+interface ModelRun {
+  random: () => number;
+  store: EditorStore;
+  clock: ReturnType<typeof loaded>['clock'];
+  current: ReturnType<typeof snapOf>;
+  undo: ModelEntry[];
+  redo: ModelEntry[];
+  isOpen: boolean; // the top entry may still take a merge
+  count: number;
+}
+
+interface Stats {
+  merged: number;
+  splitAtWindow: number;
+  evicted: number;
+  undos: number;
+  redos: number;
+  nonMergeable: number;
+}
+
+function startRun(seed: number): ModelRun {
+  const random = seededRandom(seed);
+  const { store, clock } = loaded();
+
+  return {
+    random,
+    store,
+    clock,
+    current: snapOf(store),
+    undo: [],
+    redo: [],
+    isOpen: false,
+    count: 0,
+  };
+}
+
+function undoStep(run: ModelRun, stats: Stats) {
+  run.store.getState().undo();
+  const entry = run.undo.pop();
+
+  if (entry) {
+    run.redo.push(entry);
+    run.current = entry.before;
+    stats.undos += 1;
+    run.isOpen = false;
+  }
+}
+
+function redoStep(run: ModelRun, stats: Stats) {
+  run.store.getState().redo();
+  const entry = run.redo.pop();
+
+  if (entry) {
+    run.undo.push(entry);
+    run.current = entry.after;
+    stats.redos += 1;
+    // a redo does not reopen the entry; a redo with nothing to redo leaves the merge as it was
+    run.isOpen = false;
+  }
+}
+
+/** Sends one edit and returns its merge key. */
+function sendEdit(run: ModelRun, stats: Stats, roll: number): string | null {
+  const isMergeable = roll >= 0.15;
+  const keyName = KEYS[Math.floor(run.random() * KEYS.length)] ?? KEYS[0]!;
+
+  run.count += 1;
+  const value = `t${run.count}`;
+
+  if (isMergeable) {
+    const [edgeId, contractId, field] = keyName.split('/') as [string, string, string];
+
+    ok(
+      run.store,
+      edgeId === 'schema'
+        ? { type: 'renameSchema', name: value }
+        : setDescription({ edgeId, contractId }, value, field),
+    );
+
+    return keyName;
+  }
+
+  // a multi-field node patch never merges (null key)
+  ok(run.store, { type: 'updateNode', id: 'web', patch: { name: value, description: value } });
+  stats.nonMergeable += 1;
+
+  return null;
+}
+
+/** The entry the next edit of the same key may still join, if there is one. */
+function findOpenTop(run: ModelRun, key: string | null): ModelEntry | null {
+  const top = run.undo.at(-1);
+
+  if (!run.isOpen || key === null || top?.key !== key) {
+    return null;
+  }
+
+  return top;
+}
+
+function recordEntry(run: ModelRun, stats: Stats, entry: ModelEntry) {
+  const top = findOpenTop(run, entry.key);
+
+  if (top && entry.time - top.time <= MERGE_WINDOW_MS) {
+    top.after = entry.after;
+    top.time = entry.time;
+    stats.merged += 1;
+
+    return;
+  }
+
+  if (top && entry.time - top.time === MERGE_WINDOW_MS + 1) {
+    stats.splitAtWindow += 1;
+  }
+
+  run.undo.push(entry);
+
+  if (run.undo.length > HISTORY_LIMIT) {
+    run.undo.shift();
+    stats.evicted += 1;
+  }
+}
+
+function editStep(run: ModelRun, stats: Stats, roll: number) {
+  const gap = GAPS[Math.floor(run.random() * GAPS.length)] ?? 0;
+
+  run.clock.advance(gap);
+  const now = run.clock.now();
+  const key = sendEdit(run, stats, roll);
+  const after = snapOf(run.store);
+
+  recordEntry(run, stats, { key, time: now, before: run.current, after });
+  run.redo = [];
+  run.isOpen = true;
+  run.current = after;
+}
+
+function runStep(run: ModelRun, stats: Stats) {
+  const roll = run.random();
+
+  if (roll < 0.08) {
+    undoStep(run, stats);
+  } else if (roll < 0.12) {
+    redoStep(run, stats);
+  } else {
+    editStep(run, stats, roll);
+  }
+}
+
+function expectSameAsModel({ store, current, undo, redo }: ModelRun, where: string) {
+  expect(snapOf(store), where).toEqual(current);
+  expect(store.getState().canUndo, where).toBe(undo.length > 0);
+  expect(store.getState().canRedo, where).toBe(redo.length > 0);
+}
+
+// the whole chain: every undo lands on the model's `before`, and no more undos than the model has
+function expectWholeChain({ store, undo }: ModelRun, seed: number) {
+  while (undo.length > 0) {
+    const entry = undo.pop()!;
+
+    store.getState().undo();
+    expect(snapOf(store), `seed ${seed} chain`).toEqual(entry.before);
+  }
+
+  expect(store.getState().canUndo, `seed ${seed} bottom`).toBe(false);
 }
 
 describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT against an own history model', () => {
@@ -429,118 +621,17 @@ describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT 
     const stats = { merged: 0, splitAtWindow: 0, evicted: 0, undos: 0, redos: 0, nonMergeable: 0 };
 
     for (let seed = 1; seed <= 60; seed += 1) {
-      const random = seededRandom(seed);
-      const { store, clock } = loaded();
-      let current = snapOf(store);
-      const undo: ModelEntry[] = [];
-      let redo: ModelEntry[] = [];
-      let open = false; // the top entry may still take a merge
-      let count = 0;
+      const run = startRun(seed);
 
       for (let op = 0; op < 320; op += 1) {
-        const roll = random();
-        const where = `seed ${seed} op ${op}`;
-
-        if (roll < 0.08) {
-          store.getState().undo();
-          const entry = undo.pop();
-
-          if (entry) {
-            redo.push(entry);
-            current = entry.before;
-            stats.undos += 1;
-            open = false;
-          }
-        } else if (roll < 0.12) {
-          store.getState().redo();
-          const entry = redo.pop();
-
-          if (entry) {
-            undo.push(entry);
-            current = entry.after;
-            stats.redos += 1;
-            // a redo does not reopen the entry; a redo with nothing to redo leaves the merge as it was
-            open = false;
-          }
-        } else {
-          const gap = GAPS[Math.floor(random() * GAPS.length)] ?? 0;
-
-          clock.advance(gap);
-          const now = clock.now();
-          const mergeable = roll >= 0.15;
-          const keyName = KEYS[Math.floor(random() * KEYS.length)] ?? KEYS[0]!;
-          const value = `t${(count += 1)}`;
-          let key: string | null;
-
-          if (!mergeable) {
-            // a multi-field node patch never merges (null key)
-            ok(store, {
-              type: 'updateNode',
-              id: 'web',
-              patch: { name: value, description: value },
-            });
-            key = null;
-            stats.nonMergeable += 1;
-          } else {
-            const [edgeId, contractId, field] = keyName.split('/') as [string, string, string];
-
-            ok(
-              store,
-              edgeId === 'schema'
-                ? { type: 'renameSchema', name: value }
-                : setDescription(edgeId, contractId, value, field),
-            );
-            key = keyName;
-          }
-
-          const after = snapOf(store);
-          const top = undo.at(-1);
-
-          if (open && top && key !== null && top.key === key && now - top.time <= MERGE_WINDOW_MS) {
-            top.after = after;
-            top.time = now;
-            stats.merged += 1;
-          } else {
-            if (
-              open &&
-              top &&
-              key !== null &&
-              top.key === key &&
-              now - top.time === MERGE_WINDOW_MS + 1
-            ) {
-              stats.splitAtWindow += 1;
-            }
-
-            undo.push({ key, time: now, before: current, after });
-
-            if (undo.length > HISTORY_LIMIT) {
-              undo.shift();
-              stats.evicted += 1;
-            }
-          }
-
-          redo = [];
-          open = true;
-          current = after;
-        }
-
-        expect(snapOf(store), where).toEqual(current);
-        expect(store.getState().canUndo, where).toBe(undo.length > 0);
-        expect(store.getState().canRedo, where).toBe(redo.length > 0);
+        runStep(run, stats);
+        expectSameAsModel(run, `seed ${seed} op ${op}`);
       }
 
-      // the whole chain: every undo lands on the model's `before`, and no more undos than the model has
-      while (undo.length > 0) {
-        const entry = undo.pop()!;
-
-        store.getState().undo();
-        expect(snapOf(store), `seed ${seed} chain`).toEqual(entry.before);
-      }
-
-      expect(store.getState().canUndo, `seed ${seed} bottom`).toBe(false);
+      expectWholeChain(run, seed);
     }
 
-    // §2 control: the population exercised the risks
+    // control: the population exercised the risks
     expect(stats.merged).toBeGreaterThan(500);
     expect(stats.splitAtWindow).toBeGreaterThan(20);
     expect(stats.evicted).toBeGreaterThan(100);

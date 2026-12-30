@@ -1,5 +1,4 @@
-// SSD-943 (tester), S-7: a refusal that has no description for the person. The real writer, guard and window; the two
-// save functions refuse with what the scenario says. The texts are typed by hand from the ticket (G-1, G-12).
+// A refusal with no description for the person; the texts are typed by hand, not taken from the code.
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { createCloseGuard } from '@/app/close-guard';
@@ -44,22 +43,25 @@ function storeOf(schemaDirty: boolean): PersistableStore {
 }
 
 it.each([
-  ['both, that of the sheet untold', untold(), told('/p/x.contracts.json'), OF_SCHEMA],
-  ['the contracts alone, untold', null, untold(), OF_CONTRACTS],
+  [
+    'both, that of the sheet untold',
+    { sheet: untold(), contracts: told('/p/x.contracts.json'), text: OF_SCHEMA },
+  ],
+  ['the contracts alone, untold', { sheet: null, contracts: untold(), text: OF_CONTRACTS }],
   // the control: the same window does show a reason and a path when there is a description
   [
     'both, that of the contracts untold',
-    told('/p/x.json'),
-    untold(),
-    `${OF_SCHEMA} ${REASON}/p/x.json`,
+    { sheet: told('/p/x.json'), contracts: untold(), text: `${OF_SCHEMA} ${REASON}/p/x.json` },
   ],
   [
     'the contracts alone, told',
-    null,
-    told('/p/x.contracts.json'),
-    `${OF_CONTRACTS} ${REASON}/p/x.contracts.json`,
+    {
+      sheet: null,
+      contracts: told('/p/x.contracts.json'),
+      text: `${OF_CONTRACTS} ${REASON}/p/x.contracts.json`,
+    },
   ],
-])('%s', async (_what, sheet, contracts, text) => {
+])('%s', async (_what, { sheet, contracts, text }) => {
   await initI18n('ru');
   const persistence = createPersistence({
     store: storeOf(sheet !== null),

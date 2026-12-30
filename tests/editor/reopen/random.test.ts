@@ -1,9 +1,6 @@
 // @vitest-environment node
-// SSD-805 (tester): who waits for whom. Random runs of a screen over a disk where any call may be parked or refused: edits
-// of the sheet and of the contracts, saves, operations with the schemas, the fall of the screen at any point, one or two
-// opens in a row. What must hold comes from FR-1…FR-6: everything ends once nothing is parked, an open gives nothing that
-// a final save is about to replace, no temporary file of a running write is deleted, a final save that succeeded is on
-// the disk by then and one that failed is told of.
+// Random runs where any disk call may be parked or refused: everything ends, no temporary file of a running write is
+// deleted, and a final save has landed before an open gives its result or has been told of.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { Session } from '@/common/types/features/editor/project-session';
@@ -59,6 +56,29 @@ interface Closed {
   closing: Promise<{ ok: boolean }> | null;
   done: boolean;
   result: { ok: boolean } | null;
+}
+
+type LiveSession = ReturnType<typeof createProjectSession>;
+type Snapshot = ReturnType<LiveSession['getSnapshot']>;
+
+interface Act {
+  session: LiveSession;
+  current: Snapshot['session'];
+  project: Snapshot['project'];
+  some: Snapshot['project']['manifest']['schemas'][number] | undefined;
+  isLoading: boolean;
+  dispatch: (command: unknown) => unknown;
+}
+
+/** Lets every parked operation go until nothing that was started is left. */
+async function drain(pending: Map<string, number>, parked: (() => void)[], letGo: () => void) {
+  for (let i = 0; i < 40 && (pending.size > 0 || parked.length > 0); i += 1) {
+    while (parked.length > 0) {
+      letGo();
+    }
+
+    await calm(20);
+  }
 }
 
 async function run(seed: number): Promise<void> {
@@ -185,12 +205,16 @@ async function run(seed: number): Promise<void> {
       return;
     }
 
-    const ids = idsOf(state.contracts.doc);
-    const file = contractsFileOf(entry.file);
-    // a schema without contracts has no file of them
-    const there = await disk.inner.exists(`${DIR}/${file}`);
+    await expectContracts(idsOf(state.contracts.doc), entry.file);
+  };
 
-    expect(there ? await files.contracts(file) : [], say('contracts')).toEqual(ids);
+  // a schema without contracts has no file of them
+  const expectContracts = async (ids: unknown, schemaFile: string) => {
+    const file = contractsFileOf(schemaFile);
+    const isThere = await disk.inner.exists(`${DIR}/${file}`);
+    const written = isThere ? await files.contracts(file) : [];
+
+    expect(written, say('contracts')).toEqual(ids);
   };
 
   const openNow = () => {
@@ -255,13 +279,94 @@ async function run(seed: number): Promise<void> {
     }
   };
 
+  /** What the person can do on the screen, by the number drawn; a number past the list closes the screen. */
+  const addNode = ({ dispatch }: Act) => {
+    dispatch({
+      type: 'addNode',
+      args: { id: `n${count}`, type: 'service', name: `n${count}`, position: { x: 0, y: 0 } },
+    });
+  };
+
+  const addContract = ({ dispatch, current }: Act) => {
+    if (current?.store.getState().contracts.kind === 'ready') {
+      dispatch({
+        type: 'addContract',
+        edgeId: 'e_1',
+        contract: { id: `c${count}`, form: 'http', method: 'GET', path: `/${count}` },
+      });
+    } else if (current !== null) {
+      void track('enter', current.contracts.enter());
+    }
+  };
+
+  const reverse = ({ dispatch, current }: Act) => {
+    if (current?.store.getState().contracts.kind === 'ready') {
+      dispatch({ type: 'reverseEdge', id: 'e_1' });
+    }
+  };
+
+  const saveNow = ({ current }: Act) => {
+    if (current !== null) {
+      void track('save', current.persistence.save());
+    }
+  };
+
+  const tick = () => {
+    vi.advanceTimersByTime(1000);
+  };
+
+  const create = ({ session, isLoading }: Act) => {
+    if (!isLoading) {
+      void track('create', session.create(`new ${count}`));
+    }
+  };
+
+  const rename = ({ session, some }: Act) => {
+    if (some !== undefined) {
+      void track('rename', session.rename(some.id, `name ${count}`));
+    }
+  };
+
+  const remove = ({ session, some, project }: Act) => {
+    if (some !== undefined && project.manifest.schemas.length > 1) {
+      void track('remove', session.remove(some.id));
+    }
+  };
+
+  const select = ({ session, some, isLoading }: Act) => {
+    if (some !== undefined && !isLoading) {
+      session.select(some.id);
+    }
+  };
+
+  const toggleAutosave = () => {
+    settings.autosave = !settings.autosave;
+  };
+
+  const flush = ({ session }: Act) => {
+    void track('flush', session.unsavedWork.flush());
+  };
+
+  const undo = ({ current }: Act) => {
+    current?.store.getState().undo();
+  };
+
+  const ACTIONS: ((screen: Act) => void)[] = [
+    ...[addNode, addNode, addContract, addContract, reverse, saveNow, tick],
+    ...[create, rename, remove, select, toggleAutosave, flush, undo],
+  ];
+
+  const actWithoutScreen = () => {
+    if (opened !== null && random() < 0.6) {
+      mount(opened);
+    } else if (!pending.has('open')) {
+      openNow();
+    }
+  };
+
   const act = () => {
     if (live === null) {
-      if (opened !== null && random() < 0.6) {
-        mount(opened);
-      } else if (!pending.has('open')) {
-        openNow();
-      }
+      actWithoutScreen();
 
       return;
     }
@@ -271,13 +376,12 @@ async function run(seed: number): Promise<void> {
       session: current,
       project,
       isBusy: busy,
-      isLoading: loading,
+      isLoading,
       leaveQuestion,
     } = session.getSnapshot();
     // the sheet is inert while an operation runs (`isBusy`), so nothing is edited then
     const dispatch = (command: unknown) =>
       busy ? undefined : current?.store.getState().dispatch(command as EditorCommand);
-    const ready = current?.store.getState().contracts.kind === 'ready';
     const some = project.manifest.schemas[pick(Math.max(1, project.manifest.schemas.length))];
 
     count += 1;
@@ -293,83 +397,9 @@ async function run(seed: number): Promise<void> {
 
     // no way out while the first schema is still being read: that read would then replace what was opened meanwhile,
     // on any disk and without a closed screen, which is not what this suite is about
-    switch (what) {
-      case 0:
-      case 1:
-        dispatch({
-          type: 'addNode',
-          args: { id: `n${count}`, type: 'service', name: `n${count}`, position: { x: 0, y: 0 } },
-        });
+    const action = ACTIONS[what] ?? fall;
 
-        return;
-      case 2:
-      case 3:
-        if (ready) {
-          dispatch({
-            type: 'addContract',
-            edgeId: 'e_1',
-            contract: { id: `c${count}`, form: 'http', method: 'GET', path: `/${count}` },
-          });
-        } else if (current !== null) {
-          void track('enter', current.contracts.enter());
-        }
-
-        return;
-      case 4:
-        if (ready) {
-          dispatch({ type: 'reverseEdge', id: 'e_1' });
-        }
-
-        return;
-      case 5:
-        if (current !== null) {
-          void track('save', current.persistence.save());
-        }
-
-        return;
-      case 6:
-        vi.advanceTimersByTime(1000);
-
-        return;
-      case 7:
-        if (!loading) {
-          void track('create', session.create(`new ${count}`));
-        }
-
-        return;
-      case 8:
-        if (some !== undefined) {
-          void track('rename', session.rename(some.id, `name ${count}`));
-        }
-
-        return;
-      case 9:
-        if (some !== undefined && project.manifest.schemas.length > 1) {
-          void track('remove', session.remove(some.id));
-        }
-
-        return;
-      case 10:
-        if (some !== undefined && !loading) {
-          session.select(some.id);
-        }
-
-        return;
-      case 11:
-        settings.autosave = !settings.autosave;
-
-        return;
-      case 12:
-        void track('flush', session.unsavedWork.flush());
-
-        return;
-      case 13:
-        current?.store.getState().undo();
-
-        return;
-      default:
-        fall();
-    }
+    action({ session, current, project, some, isLoading, dispatch });
   };
 
   await disk.inner.writeText(`${DIR}/schemas/.x.json.left.tmp`, 'left');
@@ -400,14 +430,7 @@ async function run(seed: number): Promise<void> {
   }
 
   chaos = false;
-
-  for (let i = 0; i < 40 && (pending.size > 0 || parked.length > 0); i += 1) {
-    while (parked.length > 0) {
-      letGo();
-    }
-
-    await calm(20);
-  }
+  await drain(pending, parked, letGo);
 
   expect([...pending.keys()], say('something never ended')).toEqual([]);
   await Promise.all(problems);

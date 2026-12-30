@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-805 (tester): the rules next to the reopening that must hold with it: a second screen of the project (FR-2),
-// another spelling of the folder, a stamp that never lands (SSD-828), a schema that another window deleted or replaced
-// (SSD-789, SSD-829), the root of project.json (SSD-860). Expectations come from those tickets and from FR-1…FR-5.
+// Rules next to reopening that must hold with it: a second screen, another spelling of the folder, a stamp that never
+// lands, a schema deleted or replaced by another window, the root of project.json.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openProject } from '@/storage/projects';
 import {

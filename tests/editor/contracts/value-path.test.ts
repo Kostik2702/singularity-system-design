@@ -1,6 +1,4 @@
-// SSD-776 (checks SSD-766): the store refuses `setContractValue` and `addContractPart` whose path steps through a
-// list or a single value, whether that key is there or not. Every test goes through `dispatch` of the real store.
-// The codes and the results are typed from the requirements and the scenarios S-1…S-16 of SSD-766 by hand.
+// The codes and results are typed by hand from the requirements, not taken from the code under test.
 import { describe, expect, it } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorStore } from '@/common/types/editor/store';
@@ -100,21 +98,32 @@ const r1 = { id: 'r1' };
 const f1 = { id: 'f1' };
 
 describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)', () => {
-  it.each<[FormName, string, ContractPath, unknown]>([
-    ['http', 'query', ['query', 'name'], 'x'],
-    ['http', 'responses', ['responses', 'status'], 200],
-    ['http', 'title', ['title', 'x'], 'v'],
-    ['grpc', 'errors', ['errors', 'status'], 'UNKNOWN'],
-    ['websocket', 'replies', ['replies', 'direction'], 'backward'],
-    ['async', 'payload', ['payload', 'required'], true],
-  ])('S-1 %s without %s: %j is refused', (form, key, path, value) => {
-    const store = storeWith(form);
+  interface MissingKeyCase {
+    form: FormName;
+    key: string;
+    path: ContractPath;
+    value: unknown;
+  }
 
-    expect(reads(store)).toBe(true);
-    expectRefused(store, set(path, value), 'invalid_path');
-    expect(contractOf(store)).not.toHaveProperty(key);
-    expect(reads(store)).toBe(true);
-  });
+  const MISSING_KEY_CASES: MissingKeyCase[] = [
+    { form: 'http', key: 'query', path: ['query', 'name'], value: 'x' },
+    { form: 'http', key: 'responses', path: ['responses', 'status'], value: 200 },
+    { form: 'http', key: 'title', path: ['title', 'x'], value: 'v' },
+    { form: 'grpc', key: 'errors', path: ['errors', 'status'], value: 'UNKNOWN' },
+    { form: 'websocket', key: 'replies', path: ['replies', 'direction'], value: 'backward' },
+    { form: 'async', key: 'payload', path: ['payload', 'required'], value: true },
+  ];
+
+  for (const { form, key, path, value } of MISSING_KEY_CASES) {
+    it(`S-1 ${form} without ${key}: ${JSON.stringify(path)} is refused`, () => {
+      const store = storeWith(form);
+
+      expect(reads(store)).toBe(true);
+      expectRefused(store, set(path, value), 'invalid_path');
+      expect(contractOf(store)).not.toHaveProperty(key);
+      expect(reads(store)).toBe(true);
+    });
+  }
 
   it.each<[FormName, Raw, ContractPath]>([
     ['http', { responses: [r1] }, ['responses', r1, 'headers', 'name']],
@@ -221,18 +230,59 @@ describe('S-5 the history, the mark of unsaved changes and the file (FR-3)', () 
 describe('setContractValue by a right path works as before (FR-4, FR-5)', () => {
   const fields = [part('f1', 'n')];
 
-  it.each<[FormName, string, ContractPath, unknown, unknown, boolean]>([
-    ['http', 'responsibility', ['responsibility', 'to'], 'billing', { to: 'billing' }, true],
-    ['grpc', 'request', ['request', 'message'], 'Req', { message: 'Req' }, true],
-    ['grpc', 'response', ['response', 'fields'], fields, { fields }, true],
-    ['websocket', 'message', ['message', 'name'], 'Ping', { name: 'Ping' }, false],
-  ])('S-7 %s: a missing %s is created by %j', (form, key, path, value, expected, known) => {
-    const store = storeWith(form, {}, [key]);
+  interface RemovedKeyCase {
+    form: FormName;
+    key: string;
+    path: ContractPath;
+    value: unknown;
+    expected: unknown;
+    known: boolean;
+  }
 
-    expect(answer(store, set(path, value))).toBe('ok');
-    expect(contractOf(store)[key]).toEqual(expected);
-    expect(reads(store)).toBe(known);
-  });
+  const REMOVED_KEY_CASES: RemovedKeyCase[] = [
+    {
+      form: 'http',
+      key: 'responsibility',
+      path: ['responsibility', 'to'],
+      value: 'billing',
+      expected: { to: 'billing' },
+      known: true,
+    },
+    {
+      form: 'grpc',
+      key: 'request',
+      path: ['request', 'message'],
+      value: 'Req',
+      expected: { message: 'Req' },
+      known: true,
+    },
+    {
+      form: 'grpc',
+      key: 'response',
+      path: ['response', 'fields'],
+      value: fields,
+      expected: { fields },
+      known: true,
+    },
+    {
+      form: 'websocket',
+      key: 'message',
+      path: ['message', 'name'],
+      value: 'Ping',
+      expected: { name: 'Ping' },
+      known: false,
+    },
+  ];
+
+  for (const { form, key, path, value, expected, known } of REMOVED_KEY_CASES) {
+    it(`S-7 ${form}: a missing ${key} is created by ${JSON.stringify(path)}`, () => {
+      const store = storeWith(form, {}, [key]);
+
+      expect(answer(store, set(path, value))).toBe('ok');
+      expect(contractOf(store)[key]).toEqual(expected);
+      expect(reads(store)).toBe(known);
+    });
+  }
 
   const listed = {
     title: 'T',
@@ -281,19 +331,39 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
     expect(reads(store)).toBe(true);
   });
 
-  // G-3 as the lead made it precise: a key whose name has a dot is one key outside the table, not two keys of it.
-  it.each<[string, EditorCommand, string, unknown]>([
+  // a key whose name has a dot is one key outside the table, not two keys of it
+  interface NamedKeyCase {
+    key: string;
+    expected: unknown;
+  }
+
+  it.each<[string, EditorCommand, NamedKeyCase]>([
     [
       'a value under it',
       set(['responses.headers', 'inner'], 'v'),
-      'responses.headers',
-      { inner: 'v' },
+      { key: 'responses.headers', expected: { inner: 'v' } },
     ],
-    ['a value under it', set(['request.message', 'inner'], 'v'), 'request.message', { inner: 'v' }],
-    ['a value of any type', set(['responses.headers'], 'x'), 'responses.headers', 'x'],
-    ['a part', add(['request.message'], { id: 'n1' }), 'request.message', [{ id: 'n1' }]],
-    ['a part under it', add(['title.x', 'y'], { id: 'n1' }), 'title.x', { y: [{ id: 'n1' }] }],
-  ])('a name with a dot takes %s: %j', (_name, command, key, expected) => {
+    [
+      'a value under it',
+      set(['request.message', 'inner'], 'v'),
+      { key: 'request.message', expected: { inner: 'v' } },
+    ],
+    [
+      'a value of any type',
+      set(['responses.headers'], 'x'),
+      { key: 'responses.headers', expected: 'x' },
+    ],
+    [
+      'a part',
+      add(['request.message'], { id: 'n1' }),
+      { key: 'request.message', expected: [{ id: 'n1' }] },
+    ],
+    [
+      'a part under it',
+      add(['title.x', 'y'], { id: 'n1' }),
+      { key: 'title.x', expected: { y: [{ id: 'n1' }] } },
+    ],
+  ])('a name with a dot takes %s: %j', (_name, command, { key, expected }) => {
     const store = storeWith('http');
 
     expect(answer(store, command)).toBe('ok');
@@ -339,31 +409,55 @@ describe('addContractPart (FR-7)', () => {
 
   const n1 = part('n1', 'n');
 
-  it.each<[FormName, Raw, ContractPath, Raw, Raw]>([
-    ['http', {}, ['query'], n1, { query: [n1] }],
-    ['http', {}, ['responses'], { id: 'n1' }, { responses: [{ id: 'n1' }] }],
-    [
-      'http',
-      { responses: [r1] },
-      ['responses', r1, 'headers'],
-      n1,
-      { responses: [{ id: 'r1', headers: [n1] }] },
-    ],
-    [
-      'websocket',
-      { replies: [{ id: 'p1', name: 'R', direction: 'backward' }] },
-      ['replies', { id: 'p1' }, 'fields'],
-      n1,
-      { replies: [{ id: 'p1', name: 'R', direction: 'backward', fields: [n1] }] },
-    ],
-    ['grpc', {}, ['request', 'fields'], n1, { request: { fields: [n1] } }],
-  ])('S-14 %s %j: the first part creates the list at %j', (form, extra, path, item, changed) => {
-    const store = storeWith(form, extra);
+  interface ListItemCase {
+    form: FormName;
+    extra: Raw;
+    path: ContractPath;
+    item: Raw;
+    changed: Raw;
+  }
 
-    expect(answer(store, add(path, item))).toBe('ok');
-    expect(contractOf(store)).toEqual({ id: 'c1', form, ...MINIMAL[form], ...extra, ...changed });
-    expect(reads(store)).toBe(true);
-  });
+  const LIST_ITEM_CASES: ListItemCase[] = [
+    { form: 'http', extra: {}, path: ['query'], item: n1, changed: { query: [n1] } },
+    {
+      form: 'http',
+      extra: {},
+      path: ['responses'],
+      item: { id: 'n1' },
+      changed: { responses: [{ id: 'n1' }] },
+    },
+    {
+      form: 'http',
+      extra: { responses: [r1] },
+      path: ['responses', r1, 'headers'],
+      item: n1,
+      changed: { responses: [{ id: 'r1', headers: [n1] }] },
+    },
+    {
+      form: 'websocket',
+      extra: { replies: [{ id: 'p1', name: 'R', direction: 'backward' }] },
+      path: ['replies', { id: 'p1' }, 'fields'],
+      item: n1,
+      changed: { replies: [{ id: 'p1', name: 'R', direction: 'backward', fields: [n1] }] },
+    },
+    {
+      form: 'grpc',
+      extra: {},
+      path: ['request', 'fields'],
+      item: n1,
+      changed: { request: { fields: [n1] } },
+    },
+  ];
+
+  for (const { form, extra, path, item, changed } of LIST_ITEM_CASES) {
+    it(`S-14 ${form} ${JSON.stringify(extra)}: the first part creates the list at ${JSON.stringify(path)}`, () => {
+      const store = storeWith(form, extra);
+
+      expect(answer(store, add(path, item))).toBe('ok');
+      expect(contractOf(store)).toEqual({ id: 'c1', form, ...MINIMAL[form], ...extra, ...changed });
+      expect(reads(store)).toBe(true);
+    });
+  }
 
   it.each<[ContractPath, string, unknown]>([
     [['x-newer'], 'x-newer', [{ id: 'n1' }]],

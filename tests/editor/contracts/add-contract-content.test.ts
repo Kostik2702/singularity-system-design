@@ -1,6 +1,4 @@
-// SSD-791: the store command `addContract` judges a ready contract before writing it. Every test goes through `dispatch`
-// of the real store. The codes and the outcomes are typed from the requirements and the scenarios S-1…S-13 by hand;
-// what a form reads is asked of `readContract` (FR-2 names it as the measure).
+// The codes are typed by hand; what a form reads is asked of `readContract`, the measure the requirement names.
 import { describe, expect, it } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorStore } from '@/common/types/editor/store';
@@ -388,10 +386,7 @@ function mutate(base: Raw, path: Path, how: 'delete' | { value: unknown }): Raw 
   return copy;
 }
 
-/**
- * The whole value is data of JSON (SSD-812 FR-2): null, a text, a flag, a finite number, a list without a hole and
- * without `undefined`, a plain object whose `undefined` keys are left out. Written here, not taken from the code.
- */
+/** What JSON data is, written here rather than taken from the code under test. */
 function isWholeJson(value: unknown): boolean {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return true;
@@ -412,50 +407,62 @@ function isWholeJson(value: unknown): boolean {
   return Object.values(value).every((item) => item === undefined || isWholeJson(item));
 }
 
+/** Every path of the contract, and the keys of the form that the minimal contract does not have. */
+function pathsToChange(form: keyof typeof FULL, base: ReturnType<typeof full>) {
+  const all = paths(base).filter((path) => path[0] !== 'id' && path[0] !== 'form');
+
+  for (const key of Object.keys(FULL[form])) {
+    if (!(key in base)) {
+      all.push([key]);
+    }
+  }
+
+  return all;
+}
+
+function changedContracts(form: keyof typeof FULL) {
+  return [full(form), min(form)].flatMap((base) =>
+    pathsToChange(form, base).flatMap((path) =>
+      [mutate(base, path, 'delete'), ...VALUES.map((value) => mutate(base, path, { value }))].map(
+        (contract) => ({ path, contract }),
+      ),
+    ),
+  );
+}
+
+/** Adds the contract: is it taken, and does the answer agree with what readContract says of it. */
+function addAndCompare({ path, contract }: ReturnType<typeof changedContracts>[number]) {
+  // a value that is not JSON is refused also where the form does not judge it
+  const known = readContract(structuredClone(contract)).isKnown && isWholeJson(contract);
+  const result = storeWith().getState().dispatch(add(contract));
+
+  if (result.ok) {
+    return { isWritten: true, known, isAgreed: known };
+  }
+
+  const error = result.error as ModelError;
+  const isNamedRefusal = error.code === 'invalid_path' && error.message.includes(`"${path[0]}"`);
+
+  return { isWritten: false, known, isAgreed: !known && isNamedRefusal };
+}
+
 describe('S-6 the answer equals what readContract reads (FR-2), nested parts too', () => {
   it.each(FORMS)('%s', (form) => {
     const differ: string[] = [];
     let written = 0;
     let refused = 0;
 
-    for (const base of [full(form), min(form)]) {
-      const all = paths(base).filter((path) => path[0] !== 'id' && path[0] !== 'form');
+    for (const change of changedContracts(form)) {
+      const { isWritten, known, isAgreed } = addAndCompare(change);
 
-      // keys of the form that the minimal contract does not have
-      for (const key of Object.keys(FULL[form])) {
-        if (!(key in base)) {
-          all.push([key]);
-        }
+      if (isWritten) {
+        written += 1;
+      } else {
+        refused += 1;
       }
 
-      for (const path of all) {
-        const cases = [
-          mutate(base, path, 'delete'),
-          ...VALUES.map((value) => mutate(base, path, { value })),
-        ];
-
-        for (const contract of cases) {
-          // SSD-812 FR-2: a value that is not JSON is refused also where the form does not judge it
-          const known = readContract(structuredClone(contract)).isKnown && isWholeJson(contract);
-          const store = storeWith();
-          const result = store.getState().dispatch(add(contract));
-
-          if (result.ok) {
-            written += 1;
-          } else {
-            refused += 1;
-          }
-
-          const error = result.ok ? null : (result.error as ModelError);
-          const agrees =
-            error === null
-              ? known
-              : !known && error.code === 'invalid_path' && error.message.includes(`"${path[0]}"`);
-
-          if (!agrees) {
-            differ.push(`${path.join('.')}: known ${known} ${JSON.stringify(contract)}`);
-          }
-        }
+      if (!isAgreed) {
+        differ.push(`${change.path.join('.')}: known ${known} ${JSON.stringify(change.contract)}`);
       }
     }
 
@@ -519,41 +526,69 @@ describe('S-10 the order of the refusals', () => {
   const good = { form: 'http', method: 'GET', path: '/x' };
   const future = { form: 'x-future' };
 
-  it.each<[string, Raw | null, object, string | undefined, string]>([
-    ['ghost', null, {}, undefined, 'not_found'],
-    ['ghost', noPath, { id: 'n1' }, undefined, 'not_found'],
-    ['elsewhere', noPath, { id: 'n1' }, undefined, 'not_found'],
-    ['web', noPath, { id: '' }, undefined, 'invalid_path'],
-    ['web', noPath, { id: 'h1' }, undefined, 'invalid_path'],
-    ['web', noPath, { id: 'n1' }, 'zz', 'invalid_path'],
-    ['web', { method: 'GET', path: '' }, { id: 'h1' }, undefined, 'invalid_path'],
-    ['web', good, { id: '' }, undefined, 'invalid_id'],
-    ['web', good, {}, undefined, 'invalid_id'],
-    ['web', good, { id: 5 }, undefined, 'invalid_id'],
-    ['web', good, { id: 'constructor' }, undefined, 'invalid_id'],
-    ['web', good, { id: 'h1' }, 'zz', 'duplicate_id'],
-    ['web', good, { id: 'n1' }, 'zz', 'contract_not_found'],
-    ['web', future, { id: 'h1' }, undefined, 'duplicate_id'],
-    ['web', future, { id: '' }, undefined, 'invalid_id'],
-  ])('%s %j %j after %s: %s', (edgeId, contract, id, after, code) => {
-    const { store } = readyStore({
-      ...emptyContractsFile('sch_1'),
-      edges: {
-        web: [httpOf('h1'), httpOf('h2')],
-        // the record that stays after its edge is removed
-        elsewhere: [messageContract({ id: 'x', name: 'N', direction: 'forward' })],
-      },
-    });
+  interface AfterEdgeCase {
+    edgeId: string;
+    contract: Raw | null;
+    id: object;
+    after: string | undefined;
+    code: string;
+  }
 
-    expect(answer(store, { type: 'removeEdges', ids: ['elsewhere'] })).toBe('ok');
-    expect(listOf(store, 'elsewhere')).toHaveLength(1);
-    const command = add(contract === null ? null : { ...contract, ...id }, {
-      edgeId,
-      ...(after === undefined ? {} : { after }),
-    });
+  const AFTER_EDGE_CASES: AfterEdgeCase[] = [
+    { edgeId: 'ghost', contract: null, id: {}, after: undefined, code: 'not_found' },
+    { edgeId: 'ghost', contract: noPath, id: { id: 'n1' }, after: undefined, code: 'not_found' },
+    {
+      edgeId: 'elsewhere',
+      contract: noPath,
+      id: { id: 'n1' },
+      after: undefined,
+      code: 'not_found',
+    },
+    { edgeId: 'web', contract: noPath, id: { id: '' }, after: undefined, code: 'invalid_path' },
+    { edgeId: 'web', contract: noPath, id: { id: 'h1' }, after: undefined, code: 'invalid_path' },
+    { edgeId: 'web', contract: noPath, id: { id: 'n1' }, after: 'zz', code: 'invalid_path' },
+    {
+      edgeId: 'web',
+      contract: { method: 'GET', path: '' },
+      id: { id: 'h1' },
+      after: undefined,
+      code: 'invalid_path',
+    },
+    { edgeId: 'web', contract: good, id: { id: '' }, after: undefined, code: 'invalid_id' },
+    { edgeId: 'web', contract: good, id: {}, after: undefined, code: 'invalid_id' },
+    { edgeId: 'web', contract: good, id: { id: 5 }, after: undefined, code: 'invalid_id' },
+    {
+      edgeId: 'web',
+      contract: good,
+      id: { id: 'constructor' },
+      after: undefined,
+      code: 'invalid_id',
+    },
+    { edgeId: 'web', contract: good, id: { id: 'h1' }, after: 'zz', code: 'duplicate_id' },
+    { edgeId: 'web', contract: good, id: { id: 'n1' }, after: 'zz', code: 'contract_not_found' },
+    { edgeId: 'web', contract: future, id: { id: 'h1' }, after: undefined, code: 'duplicate_id' },
+    { edgeId: 'web', contract: future, id: { id: '' }, after: undefined, code: 'invalid_id' },
+  ];
 
-    expectRefused(store, command, code);
-  });
+  for (const { edgeId, contract, id, after, code } of AFTER_EDGE_CASES) {
+    it(`${edgeId} ${JSON.stringify(contract)} ${JSON.stringify(id)} after ${after}: ${code}`, () => {
+      const { store } = readyStore({
+        ...emptyContractsFile('sch_1'),
+        edges: {
+          web: [httpOf('h1'), httpOf('h2')],
+          // the record that stays after its edge is removed
+          elsewhere: [messageContract({ id: 'x', name: 'N', direction: 'forward' })],
+        },
+      });
+
+      expect(answer(store, { type: 'removeEdges', ids: ['elsewhere'] })).toBe('ok');
+      expect(listOf(store, 'elsewhere')).toHaveLength(1);
+      const target = after === undefined ? { edgeId } : { edgeId, after };
+      const command = add(contract === null ? null : { ...contract, ...id }, target);
+
+      expectRefused(store, command, code);
+    });
+  }
 });
 
 describe('S-11 a refusal leaves no trace in the store or on the disk', () => {

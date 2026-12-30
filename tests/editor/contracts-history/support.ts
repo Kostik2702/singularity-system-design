@@ -1,4 +1,4 @@
-// SSD-511 (moved by SSD-473 CT-T3) tester fixture (independent of the coder's test-support.ts).
+// A fixture of this suite's own, so it cannot share a mistake with the test support of the code under test.
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { blankSchema } from '@/model/fixtures';
@@ -27,15 +27,22 @@ export function message(id: string, name: string, extra: Record<string, unknown>
   };
 }
 
+interface Ends {
+  from: string;
+  to: string;
+}
+
 /** out: order→orders, in: orders→billing, pay: pay→orders (a queue `orders`), plain/web: order→billing. */
 export function buildSchema(counts: Record<string, number> = DEFAULT_COUNTS): SchemaFile {
-  const edge = (id: string, type: string, from: string, to: string) => ({
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-    ...(counts[id] ? { contractCount: counts[id] } : {}),
-  });
+  const edge = (id: string, type: string, { from, to }: Ends) => {
+    const bare = { id, type, from: { node: from }, to: { node: to } };
+
+    if (counts[id]) {
+      return { ...bare, contractCount: counts[id] };
+    }
+
+    return bare;
+  };
 
   return blankSchema({
     nodes: [
@@ -45,11 +52,11 @@ export function buildSchema(counts: Record<string, number> = DEFAULT_COUNTS): Sc
       { id: 'orders', type: 'queue', name: 'orders' },
     ],
     edges: [
-      edge('out', 'async', 'order', 'orders'),
-      edge('in', 'async', 'orders', 'billing'),
-      edge('pay', 'async', 'pay', 'orders'),
-      edge('plain', 'async', 'order', 'billing'),
-      edge('web', 'http', 'order', 'billing'),
+      edge('out', 'async', { from: 'order', to: 'orders' }),
+      edge('in', 'async', { from: 'orders', to: 'billing' }),
+      edge('pay', 'async', { from: 'pay', to: 'orders' }),
+      edge('plain', 'async', { from: 'order', to: 'billing' }),
+      edge('web', 'http', { from: 'order', to: 'billing' }),
     ],
     layout: {
       nodes: {
@@ -79,7 +86,7 @@ export function createDoc(): ContractsFile {
     edges: {
       out: [message('a', 'OrderCreated', shared)],
       in: [message('b', 'OrderCreated', shared)],
-      // same queue and name, no content of its own (FR-71 join target)
+      // same queue and name, no content of its own: a target to join
       pay: [message('c', 'OrderCreated', { channel: 'orders' })],
       plain: [message('p', 'Plain', { payload: [createField('f0'), createField('f9')] })],
       web: [http('h1'), http('h2', { path: '/y' })],
@@ -87,7 +94,7 @@ export function createDoc(): ContractsFile {
   } as unknown as ContractsFile;
 }
 
-/** Equality of documents regardless of the order of `edges` keys (lead decision CT-05). */
+/** the order of the keys of `edges` means nothing */
 export function canon(value: unknown) {
   const contractsFile = value as ContractsFile;
 

@@ -1,7 +1,5 @@
 // @vitest-environment node
-// SSD-903 (tester): the notice "Unsaved changes could not be saved" lives only while the open schema has unsaved
-// changes. S-1 and S-3 to S-8 through the public Session API on a scripted storage; S-2 (the switch of autosave)
-// is in tests/e2e/save/unsaved-notice.spec.ts. Expectations are typed from the scenarios by hand.
+// The switch of autosave is in tests/e2e/save/unsaved-notice.spec.ts.
 import { describe, expect, it, vi } from 'vitest';
 import { blankSchema } from '@/model/fixtures';
 import { serializeContracts, serializeSchema } from '@/storage/serialization';
@@ -230,12 +228,12 @@ describe('S-4: not everything is written, the notice stays', () => {
     expect(status(world)).toBe('saved');
     expect(notice(world)).toBeNull();
 
-    if (action !== 'undo') {
-      expect(nodeX(await world.onDisk(world.schemaPath))).toBe(40);
-      expect(await titleOnDisk(world)).toBe('New title');
-    } else {
+    if (action === 'undo') {
       expect(nodeX(await world.onDisk(world.schemaPath))).toBe(0);
       expect(await titleOnDisk(world)).toBeUndefined();
+    } else {
+      expect(nodeX(await world.onDisk(world.schemaPath))).toBe(40);
+      expect(await titleOnDisk(world)).toBe('New title');
     }
   });
 });

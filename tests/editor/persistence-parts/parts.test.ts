@@ -1,7 +1,4 @@
-// SSD-473 (CT-T3): saving by parts on the real editor store — order S then C, one part failing (С-04, С-05,
-// S-16.16), the part a command writes (NFR-06, S-16.8, S-16.9), revisions (К-08), contractsSettled, autosave
-// (S-16.1) and a document outside `ready`. Expectations: 7.6, 3.2.6 С-04/С-05, the S-16 scenarios; the disk is
-// a fake that records every write, so "written / not written" is observed, not inferred.
+// The disk is a fake that records every write, so "written" and "not written" are observed, not inferred.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -202,8 +199,7 @@ describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a r
     stage.log.length = 0;
     await stage.persistence.save();
     expect(stage.log).toEqual(['schema']);
-    expect(stage.persistence.status).toBe('saved');
-    expect(stage.persistence.lastError).toBeNull();
+    expect([stage.persistence.status, stage.persistence.lastError]).toEqual(['saved', null]);
   });
 
   it('PP2.2 С-05 / S-16.16: the contracts write fails -> schema written, edits kept unsaved, retry writes contracts only', async () => {
@@ -225,8 +221,10 @@ describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a r
     await stage.persistence.save();
     expect(stage.log).toEqual(['contracts']);
     expect(stage.disk.contracts).toBe(stage.memText());
-    expect(stage.persistence.status).toBe('saved');
-    expect(stage.persistence.hasSettledContracts()).toBe(true);
+    expect([stage.persistence.status, stage.persistence.hasSettledContracts()]).toEqual([
+      'saved',
+      true,
+    ]);
   });
 
   it('PP2.3 S-16.6: a failed write keeps the edit in the store (nothing rolled back)', async () => {

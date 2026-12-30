@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-805 (tester), S-1 and S-9 on the REAL disk: tests/storage/node-fs-adapter.ts below, the temporary files named and
-// put in place (rename) as the desktop command does it. That adapter names its own ones `.<hex>.tmp`, which the cleanup
-// does not take for ours, so the writes go through `TempDisk`.
+// The real disk adapter names its temporary files `.<hex>.tmp`, which the cleanup does not take for ours, so the writes
+// go through `TempDisk`.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

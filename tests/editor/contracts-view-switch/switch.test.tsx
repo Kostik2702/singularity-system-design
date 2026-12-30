@@ -1,7 +1,4 @@
-// SSD-549 (CT-T5/CT-T6): the switch between the schema view and the contracts view, through the whole EditorScreen.
-// Witnesses carried over from the check of SSD-545 (M10, M12, M13) and the test of the tone of the "!" pill (M6).
-// Expectations are typed by hand: the tone from docs/contracts/ux.md 2.5 / 3.x ("danger"; "warning" for a file of a newer
-// version), the viewport, the focus and Ctrl+S from FR-119, FR-06 and FR-101 - never read from the code under test.
+// Tones, viewport, focus and Ctrl+S are typed by hand from docs/contracts, never read from the code under test.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';

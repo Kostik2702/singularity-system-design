@@ -1,6 +1,5 @@
 // @vitest-environment node
-// SSD-804 (tester), S-20: the branch is changed under the open window. F with unsaved edits of the schema and of its
-// contracts moves to a free name; the contracts of others on its way stay whole, at their place or in a copy.
+// The branch changes under the open window: the contracts of others on the way of a moved schema must stay whole.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import {
@@ -31,16 +30,14 @@ const PLACE_2 = 'schemas/billing-2.contracts.json';
 const OTHERS = theirs('sch_g', 'third-branch');
 
 describe.each(KINDS)('%s', (kind) => {
-  it.each<[string, Record<string, string | Uint8Array>, string, string[]]>([
-    ['no file of billing-2', {}, 'billing-2', []],
-    ['the contracts of G alone', { [PLACE_2]: OTHERS }, 'billing-3', []],
-    [
-      'the schema file of F and the contracts of G',
-      { [SHEET_2]: toJsonText(schemaOf(SCHEMA_F.id, SCHEMA_F.name)), [PLACE_2]: OTHERS },
-      'billing-2',
-      [latin(OTHERS)],
-    ],
-  ])('S-20 beside lies: %s', async (_, beside, name, expected) => {
+  interface SwitchCase {
+    beside: Record<string, string | Uint8Array>;
+    name: string;
+    expected: string[];
+  }
+
+  /** A session on the schema of F with an unsaved move and an unsaved contract title. */
+  async function openEditedSchema() {
     const world = await shop(kind, [SCHEMA_F, SCHEMA_O]);
 
     await putBytes(world, PLACE, FILE_F);
@@ -73,8 +70,14 @@ describe.each(KINDS)('%s', (kind) => {
       value: 'edited',
     });
 
-    const sheetM = toJsonText(schemaOf(SCHEMA_M.id, SCHEMA_M.name));
+    return { session, world, open };
+  }
 
+  /** The index now names M in the place of F, with `beside` already on the disk; then the session saves. */
+  async function replaceFoundationAndSave(
+    { world, open }: Awaited<ReturnType<typeof openEditedSchema>>,
+    { beside, sheetM }: { beside: SwitchCase['beside']; sheetM: string },
+  ) {
     await world.put(SHEET, sheetM);
 
     for (const [relativePath, content] of Object.entries(beside)) {
@@ -92,6 +95,28 @@ describe.each(KINDS)('%s', (kind) => {
     if (open().persistence.status !== 'saved') {
       await open().persistence.save();
     }
+  }
+
+  it.each<[string, SwitchCase]>([
+    ['no file of billing-2', { beside: {}, name: 'billing-2', expected: [] }],
+    [
+      'the contracts of G alone',
+      { beside: { [PLACE_2]: OTHERS }, name: 'billing-3', expected: [] },
+    ],
+    [
+      'the schema file of F and the contracts of G',
+      {
+        beside: { [SHEET_2]: toJsonText(schemaOf(SCHEMA_F.id, SCHEMA_F.name)), [PLACE_2]: OTHERS },
+        name: 'billing-2',
+        expected: [latin(OTHERS)],
+      },
+    ],
+  ])('S-20 beside lies: %s', async (_, { beside, name, expected }) => {
+    const edited = await openEditedSchema();
+    const { session, world, open } = edited;
+    const sheetM = toJsonText(schemaOf(SCHEMA_M.id, SCHEMA_M.name));
+
+    await replaceFoundationAndSave(edited, { beside, sheetM });
 
     expect(open().persistence.status).toBe('saved');
 
