@@ -9,7 +9,7 @@ export function AlertBar({ message, onDismiss }: AlertBarProps) {
     <Notice
       view="bar"
       tone="danger"
-      showIcon={false}
+      hasIcon={false}
       onDismiss={onDismiss}
       dismissLabel={t('editor.screen.dismiss')}
     >

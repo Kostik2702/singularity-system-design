@@ -7,7 +7,7 @@ without React.
 
 ## One operation at a time (`attempt`)
 
-Select, create, rename, delete and leave run one at a time. `attempt` takes the `busy` flag before its
+Select, create, rename, delete and leave run one at a time. `attempt` takes the `isBusy` flag before its
 first wait, so a call in the same task already meets it.
 
 An operation that began with a pointer button down (a creation, a renaming) does not end before the

@@ -80,7 +80,7 @@ async function followEntry(
 ): Promise<ProjectResult<Project>> {
   const { adapter, project, schemaId } = rename;
   const disk = readable.ok ? readable.value : null;
-  const entry = disk?.schemas.find((e) => e.id === schemaId);
+  const entry = disk?.schemas.find((candidate) => candidate.id === schemaId);
   const isRemoved = disk !== null && entry === undefined;
   // a refusal for a schema that was removed from the project says so
   const lost = isRemoved
@@ -107,11 +107,11 @@ async function followEntry(
 
 // gone or another's by now, though `lostSchemas` saw it in place: lost all the same
 function noteIfAway(lost: string[], schemaId: string, read: ProjectResult<Uint8Array>): void {
-  const away = read.ok
+  const isAway = read.ok
     ? schemaOwnerOf(read.value, schemaId).kind === SCHEMA_OWNER.foreign
     : read.error.code === PROJECT_ERROR.notFound;
 
-  if (away && !lost.includes(schemaId)) {
+  if (isAway && !lost.includes(schemaId)) {
     lost.push(schemaId);
   }
 }
@@ -160,7 +160,7 @@ async function checkRenamed(
     return fail({ code: PROJECT_ERROR.schemaMismatch, path, schemaId: owner.id });
   }
 
-  return writeName(rename, run, { data: parsed.data, before, seen: entry !== undefined });
+  return writeName(rename, run, { data: parsed.data, before, hasSeenEntry: entry !== undefined });
 }
 
 function schemaNotFound({ project, schemaId }: SchemaRename): ProjectResult<never> {
@@ -174,18 +174,18 @@ function isNoLongerOwn(
   schemaId: string,
 ): boolean {
   const held = heldBySchema(disk.schemas);
-  const another = parsed.ok
+  const isAnother = parsed.ok
     ? parsed.data.id !== schemaId
     : schemaOwnerOf(before, schemaId).kind === SCHEMA_OWNER.foreign;
 
-  return another || held(file);
+  return isAnother || held(file);
 }
 
 /** The schema file first, `project.json` second; the file is put back when the second fails. */
 async function writeName(
   rename: SchemaRename,
   { title, index, file, path, moved }: RenameRun,
-  { data, before, seen }: RenameChecked,
+  { data, before, hasSeenEntry }: RenameChecked,
 ): Promise<ProjectResult<Project>> {
   const { adapter, project, schemaId } = rename;
   const written = await writeSchema(adapter, path, { ...data, name: title });
@@ -195,15 +195,15 @@ async function writeName(
   }
 
   const now = timestamp(rename.options);
-  const schemas = project.manifest.schemas.map((e, i) =>
-    i === index ? { ...e, file, name: title, updatedAt: now } : e,
+  const schemas = project.manifest.schemas.map((entry, i) =>
+    i === index ? { ...entry, file, name: title, updatedAt: now } : entry,
   );
-  let taken = false;
+  let isTaken = false;
   const next = touched(project, { schemas }, now);
   const saved = await writeChangedManifest({ adapter, dir: project.dir }, next, {
-    own: { id: schemaId, sets: ['name', 'updatedAt'], fileAlone: true, moved, seen },
+    own: { id: schemaId, sets: ['name', 'updatedAt'], isFileAlone: true, moved, hasSeenEntry },
     onTaken: async () => {
-      taken = true;
+      isTaken = true;
       await removeIfOwnedBy(adapter, path, { key: 'id', schemaId });
 
       return withLost(schemaNotFound(rename), [schemaId], schemaId);
@@ -212,7 +212,7 @@ async function writeName(
 
   // a file whose path was given away is not put back: it would replace the schema that has it now; nor is one
   // in a folder that holds another project by now
-  if (!saved.ok && !taken && saved.error.code !== PROJECT_ERROR.projectMismatch) {
+  if (!saved.ok && !isTaken && saved.error.code !== PROJECT_ERROR.projectMismatch) {
     // the file may have changed hands since it was written: only one that still is this one's
     const owner = await schemaFileOwner(adapter, path, schemaId);
 

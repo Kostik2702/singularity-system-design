@@ -184,7 +184,7 @@ describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () =
           { id: 'e2', type: 'grpc', from: 'a', to: 'b' },
         ]),
       ),
-      { handles: false },
+      { shouldShowHandles: false },
     );
     expect(pathOf('e1')).not.toBe(pathOf('e2'));
     expect(overlaps(labelAt('e1'), labelAt('e2'))).toBe(false);
@@ -298,7 +298,7 @@ describe('the names of a pair that wrap to several lines do not overlap (SSD-355
           0,
         ),
       ),
-      { handles: false },
+      { shouldShowHandles: false },
     );
     expectNamesApart(['e1', 'e2']);
   });

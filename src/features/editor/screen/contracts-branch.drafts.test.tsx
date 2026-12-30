@@ -31,7 +31,7 @@ function mountBranch() {
   const props = {
     model: {
       unsavedWork,
-      busy: false,
+      isBusy: false,
       leave: vi.fn(),
       project: { manifest: { name: 'P', schemas: [] } },
     },

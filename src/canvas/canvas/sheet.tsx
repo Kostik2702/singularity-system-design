@@ -58,14 +58,14 @@ function logRejected(error: ModelError): void {
 
 export function Sheet({
   onCommandRejected = logRejected,
-  handles = true,
+  shouldShowHandles = true,
   onSettled,
   keepClearOf,
   initialViewport,
 }: CanvasProps) {
   const { t } = useTranslation();
   const {
-    fitOnOpen,
+    shouldFitOnOpen,
     nodes,
     edges,
     labelLayer,
@@ -84,11 +84,15 @@ export function Sheet({
   useEffect(() => releaseLaneCache, []);
 
   return (
-    <SheetContextProvider handles={handles} sendWaypoints={sendWaypoints} labelLayer={labelLayer}>
+    <SheetContextProvider
+      shouldShowHandles={shouldShowHandles}
+      sendWaypoints={sendWaypoints}
+      labelLayer={labelLayer}
+    >
       <ReactFlow
         data-testid="canvas"
         // a picture of the sheet keeps the colours of the theme
-        className={handles ? FORCED_COLORS : undefined}
+        className={shouldShowHandles ? FORCED_COLORS : undefined}
         aria-label={t('editor.canvas.label')}
         nodes={nodes}
         edges={edges}
@@ -116,13 +120,13 @@ export function Sheet({
         onSelectionStart={panHint.onBoxSelect}
         snapGrid={SNAP_GRID}
         defaultViewport={initialViewport}
-        fitView={fitOnOpen}
+        fitView={shouldFitOnOpen}
         fitViewOptions={FIT_VIEW_OPTIONS}
       >
         <SheetBackground />
-        {panHint.visible && <PanHint />}
+        {panHint.isVisible && <PanHint />}
         <ViewportMark />
-        {onSettled && <SettledSignal empty={nodes.length === 0} onSettled={onSettled} />}
+        {onSettled && <SettledSignal isEmpty={nodes.length === 0} onSettled={onSettled} />}
       </ReactFlow>
     </SheetContextProvider>
   );

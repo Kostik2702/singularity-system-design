@@ -99,11 +99,11 @@ function flushMessages(records: EdgeRecords): void {
 
 function contract(read: ContractRead, edge: SchemaEdge, ctx: MarkdownPartsContext): MarkdownBlocks {
   const { labels } = ctx;
-  const d = describeContract(read, edge.type);
-  const form = read.known ? read.contract.form : '';
-  const heading = `#### ${inline(d.title ?? labels.untitled)}${marks(labels, d, form)}`;
+  const description = describeContract(read, edge.type);
+  const form = read.isKnown ? read.contract.form : '';
+  const heading = `#### ${inline(description.title ?? labels.untitled)}${marks(labels, description, form)}`;
 
-  if (!read.known) {
+  if (!read.isKnown) {
     const parts = rawCommonParts(read.raw);
 
     return [
@@ -113,51 +113,56 @@ function contract(read: ContractRead, edge: SchemaEdge, ctx: MarkdownPartsContex
     ];
   }
 
-  const c = read.contract;
+  const contractData = read.contract;
 
   return [
     [heading],
-    ...signatureBlocks(labels, d),
-    ...partyBlocks(ctx, c, d),
-    ...text(labels.description, c.description),
-    ...responsibility(ctx, c, (end) => endRole(labels, c, end)),
-    ...formParts(ctx, c),
+    ...signatureBlocks(labels, description),
+    ...partyBlocks(ctx, contractData, description),
+    ...text(labels.description, contractData.description),
+    ...responsibility(ctx, contractData, (end) => endRole(labels, contractData, end)),
+    ...formParts(ctx, contractData),
   ];
 }
 
-function signatureBlocks(labels: ContractsMarkdownLabels, d: ContractDescription): MarkdownBlocks {
-  return d.signature !== '' && d.signature !== d.title
-    ? [[`**${labels.signature}:** ${codeSpan(d.signature)}`]]
+function signatureBlocks(
+  labels: ContractsMarkdownLabels,
+  description: ContractDescription,
+): MarkdownBlocks {
+  return description.signature !== '' && description.signature !== description.title
+    ? [[`**${labels.signature}:** ${codeSpan(description.signature)}`]]
     : [];
 }
 
 function partyBlocks(
   ctx: MarkdownPartsContext,
-  c: Contract,
-  d: ContractDescription,
+  contractData: Contract,
+  description: ContractDescription,
 ): MarkdownBlocks {
   const { labels } = ctx;
   // Only gRPC has stream marks: the request goes from `from`, the stream of responses comes back from `to`.
   const side = (end: EdgeEndKey): string => {
-    const streams =
+    const isStreaming =
       end === EDGE_END.from
-        ? d.flow?.request.stream
-        : d.flow?.arrows.some((a) => a.dir === MESSAGE_DIRECTION.backward && a.stream);
+        ? description.flow?.request.isStream
+        : description.flow?.arrows.some(
+            (arrow) => arrow.dir === MESSAGE_DIRECTION.backward && arrow.isStream,
+          );
     const stream = end === EDGE_END.from ? labels.streamRequests : labels.streamResponses;
 
-    return `- ${ctx.endNames[end]} (${endRole(labels, c, end)}${streams ? `, ${stream}` : ''})`;
+    return `- ${ctx.endNames[end]} (${endRole(labels, contractData, end)}${isStreaming ? `, ${stream}` : ''})`;
   };
 
   return [caption(labels.parties), [side(EDGE_END.from), side(EDGE_END.to)]];
 }
 
-function endRole(labels: ContractsMarkdownLabels, c: Contract, end: EdgeEndKey): string {
-  if (c.form === EDGE_TYPE.websocket) {
+function endRole(labels: ContractsMarkdownLabels, contractData: Contract, end: EdgeEndKey): string {
+  if (contractData.form === EDGE_TYPE.websocket) {
     return end === EDGE_END.from ? labels.opensConnection : labels.acceptsConnection;
   }
 
-  if (c.form === EDGE_TYPE.async) {
-    return (c.direction === MESSAGE_DIRECTION.forward) === (end === EDGE_END.from)
+  if (contractData.form === EDGE_TYPE.async) {
+    return (contractData.direction === MESSAGE_DIRECTION.forward) === (end === EDGE_END.from)
       ? labels.sender
       : labels.receiver;
   }
@@ -166,7 +171,7 @@ function endRole(labels: ContractsMarkdownLabels, c: Contract, end: EdgeEndKey):
     return labels.initiator;
   }
 
-  return c.form === EDGE_TYPE.data ? labels.storage : labels.provider;
+  return contractData.form === EDGE_TYPE.data ? labels.storage : labels.provider;
 }
 
 /** The role and a link to the description in the queue subsection. */
@@ -176,17 +181,17 @@ function messageLine(
   member: MarkdownQueueMember,
 ): string {
   const { labels } = ctx;
-  const d = describeContract(read, edge.type);
+  const description = describeContract(read, edge.type);
   const shown = shownMessage(labels, read);
   const role = queueRoleLabel(labels, member.copy.role);
 
-  return `- ${role} [${shown}](#${member.anchor})${marks(labels, d, read.known ? read.contract.form : '')}`;
+  return `- ${role} [${shown}](#${member.anchor})${marks(labels, description, read.isKnown ? read.contract.form : '')}`;
 }
 
 function shownMessage(labels: ContractsMarkdownLabels, read: ContractRead): string {
   const unnamed = inline(labels.unnamedMessage);
 
-  if (!read.known || read.contract.form !== EDGE_TYPE.async) {
+  if (!read.isKnown || read.contract.form !== EDGE_TYPE.async) {
     return unnamed;
   }
 

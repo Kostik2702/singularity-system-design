@@ -36,19 +36,19 @@ export interface ProjectError {
    * From `saveSchema`, with any code: the failure came after this save wrote the file of the schema, so the disk may
    * hold what was given; mostly only the record in `project.json` is missing.
    */
-  schemaWritten?: true;
-  /** `saveSchema` with `onlyGone` left the schema file as it lay. */
-  sheetKept?: true;
+  isSchemaWritten?: true;
+  /** `saveSchema` with `shouldWriteOnlyMissing` left the schema file as it lay. */
+  isSheetKept?: true;
   /**
-   * With `schemaWritten`: `project.json` names another file for this schema than the one written, or has lost the
+   * With `isSchemaWritten`: `project.json` names another file for this schema than the one written, or has lost the
    * entry together with that file, so what the project will open is not known.
    */
-  schemaMoved?: true;
+  hasSchemaMoved?: true;
   /**
    * The failed call was for a schema that is gone: `project.json` has no entry of it and its file is not
    * its own, or the file alone is missing. When each call says so: docs/code/core-types.md.
    */
-  schemaLost?: true;
+  isSchemaLost?: true;
   /**
    * Schemas of the caller's copy that this call found lost: `project.json` reads without their entry and
    * their file is gone or another's. Absent when none was found, also when nothing was judged.
@@ -58,10 +58,10 @@ export interface ProjectError {
    * From `loadSchema` and `renameSchema`: the schema asked for is one of `gone`, it was removed from the project
    * outside this window. Not so for one whose file alone is erased while `project.json` keeps the entry.
    */
-  removed?: true;
+  isRemoved?: true;
   /**
    * For `corrupt` of a schema file that holds something else than this schema. `name`: the schema it is,
-   * empty when there is none to name; `listed`: the project has that schema.
+   * empty when there is none to name; `isListed`: the project has that schema.
    */
   holds?: MisplacedSchema;
   /** For `io`: the code of the underlying `StorageError`. */
@@ -70,7 +70,7 @@ export interface ProjectError {
    * For `io` from `setAsideContracts`: a read before the first write failed (`path` is the unread file). Without it
    * the failure is of a write, or of an operation that does not tell the two apart.
    */
-  reading?: true;
+  isReading?: true;
   /** For `schema_not_found`; for `schema_mismatch` the id found in the document or in the file at `path`. */
   schemaId?: string;
   /** For `contracts_path_conflict`: the name of the schema whose file the contracts path is. */
@@ -85,7 +85,7 @@ export interface ProjectError {
 
 export interface MisplacedSchema {
   name: string;
-  listed: boolean;
+  isListed: boolean;
 }
 
 /** What a write that passed tells beside its value: it speaks of this one call, so it is no part of `Project`. */
@@ -94,15 +94,15 @@ export interface WriteSigns {
    * From `saveSchema`: the schema had no entry in `project.json`, and its file was not its own. From `saveContracts`:
    * the schema file is not there; the contracts are written, `project.json` is not, and the schema is to be saved next.
    */
-  lost?: true;
+  isLost?: true;
   /**
    * The ids of the schemas whose entries this write of `project.json` brought back, all of them when
    * there was no `project.json`. `saveSchema` names its schema also when it put the file where there
    * was none. Absent when there is none.
    */
   restored?: readonly string[];
-  /** `saveSchema` with `onlyGone` left the schema file as it lay. */
-  sheetKept?: true;
+  /** `saveSchema` with `shouldWriteOnlyMissing` left the schema file as it lay. */
+  isSheetKept?: true;
   /**
    * The ids of the schemas of the caller's copy that are lost: this write of `project.json` left them
    * out, and the project returned keeps them in memory only. A write of `project.json` without it
@@ -111,11 +111,11 @@ export interface WriteSigns {
   gone?: readonly string[];
 }
 
-export type ProjectResult<T> = ProjectSuccess<T> | ProjectFailure;
+export type ProjectResult<Value> = ProjectSuccess<Value> | ProjectFailure;
 
-export interface ProjectSuccess<T> extends WriteSigns {
+export interface ProjectSuccess<Value> extends WriteSigns {
   ok: true;
-  value: T;
+  value: Value;
 }
 
 export interface ProjectFailure {
@@ -127,7 +127,7 @@ export interface ProjectFailure {
  * `orphanLayout`: how many entries of `layout` without a node or an edge were left out of the schema;
  * absent when none.
  */
-export type FileReadResult<T> = ProjectResult<T> & OrphanLayoutNote;
+export type FileReadResult<Value> = ProjectResult<Value> & OrphanLayoutNote;
 
 export interface OrphanLayoutNote {
   orphanLayout?: number;
@@ -193,5 +193,5 @@ export interface SaveSchemaOptions extends ClockOptions {
    * The save of an unedited schema that the window holds as removed: only what the disk lacks is
    * written. Each case: docs/code/core-types.md.
    */
-  onlyGone?: boolean;
+  shouldWriteOnlyMissing?: boolean;
 }

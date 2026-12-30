@@ -10,5 +10,5 @@ export interface TooltipProps {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** Gallery only: drawn in place, without a portal. */
-  inline?: boolean;
+  isInline?: boolean;
 }

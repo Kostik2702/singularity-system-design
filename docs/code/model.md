@@ -147,7 +147,7 @@ list is not a missing block, a text is exact.
 
 `queueMessages` gives groups sorted by name, then channel (code points), then first copy. A group is
 the copies of one name and channel with equal shared content; a key with several contents gives
-several groups, all marked `conflict`.
+several groups, all marked `hasConflict`.
 
 `duplicateMessageIds` marks the messages of one edge that share name, channel and direction. It is a
 warning of the edge, so the warnings of one contract cannot raise it. The answer is the places of

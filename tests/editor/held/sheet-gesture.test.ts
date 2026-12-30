@@ -27,10 +27,10 @@ const onSheet = (w: World) =>
 const readsOfY = (w: World) => w.calls().filter((c) => /^read/.test(c) && c.endsWith('y.json'));
 /** The sheet takes the end of the gesture: it is open and not shown as unavailable. */
 const live = (w: World): boolean =>
-  w.open() === 'X' && (!w.now().busy || w.now().unlocked === true);
+  w.open() === 'X' && (!w.now().isBusy || w.now().isUnlocked === true);
 /** Nothing is left behind by the wait: the operation is over and the sheet is as usual. */
 const free = (w: World) => {
-  expect([w.now().busy, w.now().unlocked === true]).toEqual([false, false]);
+  expect([w.now().isBusy, w.now().isUnlocked === true]).toEqual([false, false]);
 };
 
 /** The end of the gesture; a sheet that is not there takes nothing. */
@@ -359,7 +359,7 @@ describe('beside the scenarios', () => {
     await m.up(drop(w));
     await calm();
     expect(gate.reached()).toBe(true);
-    expect([w.open(), w.now().busy, w.now().unlocked === true]).toEqual(['X', true, false]);
+    expect([w.open(), w.now().isBusy, w.now().isUnlocked === true]).toEqual(['X', true, false]);
     gate.release();
     await calm();
     expect(w.open()).toBe('Y');
@@ -531,7 +531,7 @@ describe('NFR-2: a name is confirmed, the button is held on the node and never l
       expect(await w.files.json(entry!.file)).toMatchObject({ name });
 
       if (how === 'the press itself') {
-        expect(w.now().busy).toBe(true);
+        expect(w.now().isBusy).toBe(true);
       }
 
       await vi.advanceTimersByTimeAsync(600);
@@ -541,7 +541,7 @@ describe('NFR-2: a name is confirmed, the button is held on the node and never l
       if (what === 'a creation' && how === 'Enter') {
         await vi.advanceTimersByTimeAsync(600_000);
         expect(end).not.toHaveBeenCalled();
-        expect([w.open(), w.now().busy, w.now().unlocked === true]).toEqual(['X', true, true]);
+        expect([w.open(), w.now().isBusy, w.now().isUnlocked === true]).toEqual(['X', true, true]);
         void m.up();
         await vi.advanceTimersByTimeAsync(50);
       }

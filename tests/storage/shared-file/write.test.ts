@@ -90,10 +90,10 @@ describe.each(KINDS)('%s', (kind: Kind) => {
     expect(answer).toMatchObject({ ok: false, error: { code } });
 
     if (changes.length > 0) {
-      expect(answer).toMatchObject({ error: { schemaWritten: true, reason: 'corrupt' } });
+      expect(answer).toMatchObject({ error: { isSchemaWritten: true, reason: 'corrupt' } });
       expect(markOf(JSON.parse(await w.get(Z.file)) as never)).toBe('edit');
     } else {
-      expect(answer.error).not.toHaveProperty('schemaWritten');
+      expect(answer.error).not.toHaveProperty('isSchemaWritten');
     }
 
     expect(changedOf(before, await w.snap())).toEqual(changes);

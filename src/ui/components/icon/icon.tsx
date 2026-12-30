@@ -75,7 +75,7 @@ const sizeClass = { xs: 'size-3', sm: 'size-4', md: 'size-5' } as const;
 
 /** Decorative (`aria-hidden`) unless it has an `aria-label`: then it is `role="img"`. */
 export function Icon({ name, size = 'sm', className, ...rest }: IconProps) {
-  const labelled = rest['aria-label'] !== undefined;
+  const isLabelled = rest['aria-label'] !== undefined;
 
   return (
     <svg
@@ -85,14 +85,18 @@ export function Icon({ name, size = 'sm', className, ...rest }: IconProps) {
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
-      aria-hidden={labelled ? undefined : true}
-      role={labelled ? 'img' : undefined}
+      aria-hidden={isLabelled ? undefined : true}
+      role={isLabelled ? 'img' : undefined}
       data-icon={name}
       {...rest}
       className={cx(sizeClass[size], 'shrink-0', className)}
     >
-      {paths[name].map((d) => (
-        <path key={d} d={d} strokeDasharray={name === 'incomplete' ? '2.2 2.2' : undefined} />
+      {paths[name].map((outline) => (
+        <path
+          key={outline}
+          d={outline}
+          strokeDasharray={name === 'incomplete' ? '2.2 2.2' : undefined}
+        />
       ))}
     </svg>
   );

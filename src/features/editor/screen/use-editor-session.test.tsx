@@ -44,7 +44,7 @@ async function setup(autosave = false) {
   const onLeave = vi.fn();
   const getAutosave = () => autosave;
   const hook = renderHook(() =>
-    useEditorSession({ storage, initial: project, getAutosave, onLeave }),
+    useEditorSession({ storage, initial: project, isAutosaveOn: getAutosave, onLeave }),
   );
 
   await waitFor(() => expect(hook.result.current.session).not.toBeNull());

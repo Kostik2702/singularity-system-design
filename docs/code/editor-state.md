@@ -13,7 +13,7 @@ drop the open schema.
 ## `ProjectSession.holdOpen`
 
 The open schema stays after a creation while this is held: something begun over it would be lost.
-`newer` is told that something else was chosen since: another holder, or a way out. `closing` means
+`newer` is told that something else was chosen since: another holder, or a way out. `isClosing` means
 the close of the window, where what already holds goes on holding. The call returns the release.
 
 ## `ProjectSession.dispose`

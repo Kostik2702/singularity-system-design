@@ -8,18 +8,18 @@ import type { Session } from './project-session';
 
 /**
  * One per session, above the views, so it outlasts the sheet that started the wait. `isHeld` is
- * current at the call; `pending` is what the screen draws.
+ * current at the call; `isPending` is what the screen draws.
  */
 export interface ReversalGate {
-  pending: boolean;
+  isPending: boolean;
   isHeld(): boolean;
-  hold(next: boolean): void;
+  hold(isNextOpen: boolean): void;
 }
 
 export interface SessionCommandsInput {
   session: Session;
   /** A switch of the sheet is under way: no history moves and no node is added. */
-  busy: boolean;
+  isBusy: boolean;
   report: EditorSession['report'];
   canvas: Pick<CanvasApi, 'screenToSheet'>;
   /** A new node goes to the middle of this element. */
@@ -47,7 +47,7 @@ export type CommandSender = (command: EditorCommand) => boolean;
 
 export interface AddNodeContext extends Pick<
   SessionCommandsInput,
-  'busy' | 'canvas' | 'sheetRef' | 'measureCorner'
+  'isBusy' | 'canvas' | 'sheetRef' | 'measureCorner'
 > {
   store: EditorStore;
   send: CommandSender;

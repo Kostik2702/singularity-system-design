@@ -7,8 +7,8 @@ export const DY = [0, 1, 0, -1] as const;
 export const HEADING_COUNT = DX.length;
 export const OUT: Record<PathAnchor['side'], number> = { right: 0, bottom: 1, left: 2, top: 3 };
 
-export function heads(a: Point, b: Point, d: number) {
-  return Math.sign(b.x - a.x) === DX[d] && Math.sign(b.y - a.y) === DY[d];
+export function isHeading(from: Point, to: Point, direction: number) {
+  return Math.sign(to.x - from.x) === DX[direction] && Math.sign(to.y - from.y) === DY[direction];
 }
 
 export function isOnLeg(from: Point, to: Point, point: Point): boolean {
@@ -20,10 +20,10 @@ function isInRange(value: number, one: number, other: number): boolean {
   return value >= Math.min(one, other) && value <= Math.max(one, other);
 }
 
-export function runsOverItself(points: readonly Point[]): boolean {
+export function isRunningOverItself(points: readonly Point[]): boolean {
   for (let i = 1; i < points.length; i++) {
-    for (let j = i + 1; j < points.length; j++) {
-      if (isDrawnTwice(points, i, j)) {
+    for (let other = i + 1; other < points.length; other++) {
+      if (isDrawnTwice(points, i, other)) {
         return true;
       }
     }
@@ -37,15 +37,15 @@ function isDrawnTwice(points: readonly Point[], end: number, otherEnd: number): 
   const to = points[end]!;
   const otherFrom = points[otherEnd - 1]!;
   const otherTo = points[otherEnd]!;
-  const horizontal = from.y === to.y && otherFrom.y === otherTo.y && from.y === otherFrom.y;
+  const isHorizontal = from.y === to.y && otherFrom.y === otherTo.y && from.y === otherFrom.y;
 
-  if (horizontal && hasCommonWidth(points, end, otherEnd)) {
+  if (isHorizontal && hasCommonWidth(points, end, otherEnd)) {
     return true;
   }
 
-  const vertical = from.x === to.x && otherFrom.x === otherTo.x && from.x === otherFrom.x;
+  const isVertical = from.x === to.x && otherFrom.x === otherTo.x && from.x === otherFrom.x;
 
-  return vertical && hasCommonHeight(points, end, otherEnd);
+  return isVertical && hasCommonHeight(points, end, otherEnd);
 }
 
 function hasCommonWidth(points: readonly Point[], end: number, otherEnd: number): boolean {
@@ -87,10 +87,10 @@ export function simplify(raw: readonly Point[]): Point[] {
     const next = distinct[i + 1];
     // on a straight run in the same direction; a point where the line turns back on itself stays,
     // so that the line still passes through a bend the user put there
-    const straight =
+    const isStraight =
       previous !== undefined && next !== undefined && isStraightThrough(previous, point, next);
 
-    if (!straight) {
+    if (!isStraight) {
       out.push(point);
     }
   }
@@ -113,12 +113,12 @@ function withoutRepeats(raw: readonly Point[]): Point[] {
 }
 
 function isStraightThrough(prev: Point, point: Point, next: Point): boolean {
-  const upright =
+  const isUpright =
     prev.x === point.x && point.x === next.x && (point.y - prev.y) * (next.y - point.y) > 0;
-  const level =
+  const isLevel =
     prev.y === point.y && point.y === next.y && (point.x - prev.x) * (next.x - point.x) > 0;
 
-  return upright || level;
+  return isUpright || isLevel;
 }
 
 /** Halfway by length. */
@@ -126,19 +126,19 @@ export function middle(points: readonly Point[]): Pick<OrthogonalPath, 'labelX' 
   let rest = polylineLength(points) / 2;
 
   for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
+    const start = points[i - 1];
+    const end = points[i];
 
-    if (a === undefined || b === undefined) {
+    if (start === undefined || end === undefined) {
       continue;
     }
 
-    const length = legLength(a, b);
+    const length = legLength(start, end);
 
     if (rest <= length && length > 0) {
       const t = rest / length;
 
-      return { labelX: a.x + (b.x - a.x) * t, labelY: a.y + (b.y - a.y) * t };
+      return { labelX: start.x + (end.x - start.x) * t, labelY: start.y + (end.y - start.y) * t };
     }
 
     rest -= length;
@@ -157,6 +157,8 @@ export function polylineLength(points: readonly Point[]): number {
   return total;
 }
 
-export function legLength(a: Point | undefined, b: Point | undefined): number {
-  return a === undefined || b === undefined ? 0 : Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+export function legLength(start: Point | undefined, end: Point | undefined): number {
+  return start === undefined || end === undefined
+    ? 0
+    : Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
 }

@@ -23,11 +23,11 @@ export function keysOf(bytes: Uint8Array): FileOwnerKeys {
     return {
       id: text(json?.id),
       schemaId: text(json?.schemaId),
-      newer: Number.isInteger(version) && (version as number) > SCHEMA_FORMAT_VERSION,
+      isNewer: Number.isInteger(version) && (version as number) > SCHEMA_FORMAT_VERSION,
       name: Array.isArray(json?.nodes) ? text(json.name) : '',
     };
   } catch {
-    return { id: '', schemaId: '', newer: false, name: '' };
+    return { id: '', schemaId: '', isNewer: false, name: '' };
   }
 }
 
@@ -44,7 +44,7 @@ export async function ownerKeysIn(
 }
 
 /** The key names an owner. U+FFFD stands for bytes that could not be decoded: such an id does not tell the owner. */
-export function namesOwner(key: string): boolean {
+export function canNameOwner(key: string): boolean {
   return key !== '' && !key.includes('\uFFFD');
 }
 
@@ -58,21 +58,21 @@ export function otherFileIn(
 ): Pick<ProjectSchemaEntry, 'id' | 'name'> | null {
   const { id, schemaId: contractsOf, name } = keysOf(bytes);
 
-  if (namesOwner(id)) {
+  if (canNameOwner(id)) {
     return id === schemaId ? null : { id, name };
   }
 
-  return id === '' && namesOwner(contractsOf) ? { id: '', name: '' } : null;
+  return id === '' && canNameOwner(contractsOf) ? { id: '', name: '' } : null;
 }
 
 export function schemaOwnerOf(bytes: Uint8Array, schemaId: string): SchemaOwner {
-  const { id, newer } = keysOf(bytes);
+  const { id, isNewer } = keysOf(bytes);
 
   if (id === schemaId) {
-    return { kind: newer ? SCHEMA_OWNER.newer : SCHEMA_OWNER.own };
+    return { kind: isNewer ? SCHEMA_OWNER.newer : SCHEMA_OWNER.own };
   }
 
-  return namesOwner(id) ? { kind: SCHEMA_OWNER.foreign, id } : { kind: SCHEMA_OWNER.unknown };
+  return canNameOwner(id) ? { kind: SCHEMA_OWNER.foreign, id } : { kind: SCHEMA_OWNER.unknown };
 }
 
 /** `SchemaOwner` of the file at `path`; any failure to read it, but for a file that is not there, is the error. */
@@ -148,7 +148,7 @@ export async function ownerOfCandidate(
 }
 
 /** Whether the contracts file of these bytes names the schema, readable as a document or not. */
-export function namesSchema(contracts: Uint8Array, schemaId: string): boolean {
+export function hasSchemaId(contracts: Uint8Array, schemaId: string): boolean {
   return keysOf(contracts).schemaId === schemaId;
 }
 

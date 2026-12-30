@@ -28,8 +28,8 @@ describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
       edge('e3', 'a', 'c'),
     ]);
 
-    expect(lanes.get('e1')).toEqual({ index: 0, count: 2, reversed: false });
-    expect(lanes.get('e2')).toEqual({ index: 1, count: 2, reversed: false });
+    expect(lanes.get('e1')).toEqual({ index: 0, count: 2, isReversed: false });
+    expect(lanes.get('e2')).toEqual({ index: 1, count: 2, isReversed: false });
     expect(lanes.has('e3')).toBe(false);
   });
 
@@ -41,9 +41,9 @@ describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
     ]);
 
     expect([...lanes.values()].map((lane) => lane.count)).toEqual([3, 3, 3]);
-    expect(lanes.get('e1')?.reversed).toBe(false);
-    expect(lanes.get('e2')?.reversed).toBe(true);
-    expect(lanes.get('e3')?.reversed).toBe(false);
+    expect(lanes.get('e1')?.isReversed).toBe(false);
+    expect(lanes.get('e2')?.isReversed).toBe(true);
+    expect(lanes.get('e3')?.isReversed).toBe(false);
     expect(new Set([...lanes.values()].map((lane) => lane.index))).toEqual(new Set([0, 1, 2]));
   });
 
@@ -99,7 +99,7 @@ const PLACES: Point[] = [
 const lane = (index: number, count: number, reversed = false): EdgeLane => ({
   index,
   count,
-  reversed,
+  isReversed: reversed,
 });
 
 /** The lines of a group, each as its own edge draws it: the edges that run b→a are drawn from b. */
@@ -109,7 +109,7 @@ function groupLines(b: Point, count: number, reversedAt: number[] = []) {
     const { source, target } = reversed ? anchors(b, A) : anchors(A, b);
     const drawn = lanePath(source, target, lane(index, count, reversed), EDGE_CORNER_RADIUS);
 
-    return { reversed, drawn, source, target };
+    return { isReversed: reversed, drawn, source, target };
   });
 }
 
@@ -402,7 +402,7 @@ describe('laneWatch: readers hear of the lanes, not of every change of the edges
     let told = 0;
 
     laneWatch(source)(() => told++);
-    source.set(pair().map((e) => ({ ...e, data: { ...e.data, moving: true } })));
+    source.set(pair().map((e) => ({ ...e, data: { ...e.data, isMoving: true } })));
     source.set(pair());
     expect(told).toBe(0);
     source.set([...pair(), edge('e4', 'c', 'd')]);

@@ -224,7 +224,7 @@ describe('S-6 the screen closed in the middle of an operation: nobody waits for 
     const project = ok(await open.end());
 
     await watch(s.session.unsavedWork.flush(), 'the way to Y').end();
-    expect(s.session.getSnapshot()).toMatchObject({ busy: false, session: { schemaId: Y.id } });
+    expect(s.session.getSnapshot()).toMatchObject({ isBusy: false, session: { schemaId: Y.id } });
     expect((await readBack(s.disk, project)).nodes).toContain('N');
   });
 });
@@ -293,7 +293,7 @@ describe('S-8 the screen closes twice, or before the schema is loaded', () => {
     const session = createProjectSession({
       storage: disk,
       initial,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
       onLeave: () => undefined,
     });
 

@@ -38,7 +38,7 @@ function setup(busy = false) {
     () =>
       useSessionCommands({
         session,
-        busy,
+        isBusy: busy,
         report,
         canvas: { screenToSheet: (p) => p },
         sheetRef: { current: null },

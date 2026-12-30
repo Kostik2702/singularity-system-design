@@ -20,12 +20,12 @@ const gallery: GalleryDefinition = {
     },
     {
       name: 'hideLabel',
-      render: () => <Input label="Field name" hideLabel defaultValue="username" />,
+      render: () => <Input label="Field name" isLabelHidden defaultValue="username" />,
     },
     {
       name: 'hideLabel / focus',
       render: () => (
-        <Input label="Field name" hideLabel defaultValue="username" data-preview-focus />
+        <Input label="Field name" isLabelHidden defaultValue="username" data-preview-focus />
       ),
     },
   ],

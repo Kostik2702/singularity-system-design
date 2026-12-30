@@ -3,7 +3,11 @@ import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { DialogClose } from '@/ui/components/dialog';
 
-export function CreateProjectActions({ disabled, creating, onCreate }: CreateProjectActionsProps) {
+export function CreateProjectActions({
+  disabled,
+  isCreating,
+  onCreate,
+}: CreateProjectActionsProps) {
   const { t } = useTranslation();
 
   return (
@@ -14,7 +18,7 @@ export function CreateProjectActions({ disabled, creating, onCreate }: CreatePro
       <Button
         variant="primary"
         disabled={disabled}
-        aria-busy={creating || undefined}
+        aria-busy={isCreating || undefined}
         onClick={onCreate}
       >
         {t('common.create')}

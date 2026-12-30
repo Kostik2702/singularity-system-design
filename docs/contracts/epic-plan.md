@@ -217,7 +217,7 @@
 3. `contractCount` — последний элемент `EDGE_KEYS`; файл схемы без индекса разбирается в объект, глубоко равный разбору до правки; значения `0`, `-1`, `1.5`, `"3"` читаются как отсутствующие, схема открывается без ошибки.
 4. Всё, что проходит `ContractDocSchema`, проходит `ContractsFileSchema` (свойство на не менее чем 200 случайных документах всех форм).
 5. `readContract` даёт ожидаемый исход для каждой формы, для незнакомой формы и для повреждённого контракта; незнакомый и повреждённый контракт возвращается тем же объектом (байт в байт при записи, FR-95).
-6. `describeContract` на каждую строку таблицы FR-12 даёт подпись и исходы; отметки `incomplete`, `formMismatch`, `exampleNotJson`, `unknownForm` выставляются по FR-15, FR-16, FR-91.
+6. `describeContract` на каждую строку таблицы FR-12 даёт подпись и исходы; отметки `incomplete`, `formMismatch`, `hasBrokenExample`, `unknownForm` выставляются по FR-15, FR-16, FR-91.
 7. `flow` каждой формы совпадает с таблицей «Шаги схемы» `ux.md` §2.2: стрелки слиты по направлению (не больше одной на направление, вместе с запросом не больше трёх), тона тегов `success`/`neutral`/`danger`, теги по возрастанию кода, у Async нет исходов, gRPC-поток помечен.
 8. `npm run gen:schema && git diff --exit-code -- schema` проходит; `schema/contracts.schema.json` существует; `schema.schema.json` изменился только описанием `contractCount`.
 9. `npm run lint:deps` — 0 нарушений; `src/model/contracts/index.ts` не импортирует `forms/**` (проверка графа импортов в юнит-тесте или `depcruise`).
@@ -410,7 +410,7 @@
 **Как делать.**
 
 1. Новые: `src/ui/components/tag/` (тоны `neutral`/`success`/`danger`/`accent`/`warning`), `data-table/` (4 колонки, прокрутка по горизонтали, отступ вложенности), `code-block/` (`pre` с подписью, меткой, «Копировать» через проп-подпись, ограничение высоты, фокус для прокрутки), `sequence/` (CSS-сетка без SVG и без React Flow; `full` и `compact`). Тексты — только пропсами: `ui` не импортирует `i18n`.
-2. Расширения: `hideLabel` у `Input` и `Select` (`label` остаётся, `sr-only`), семь контуров `Icon` (`contracts`, `chevron-right`, `chevron-left`, `copy`, `warning`, `info`, `incomplete`), `size: 'md' | 'auto'` у `ListItem`.
+2. Расширения: `isLabelHidden` у `Input` и `Select` (`label` остаётся, `sr-only`), семь контуров `Icon` (`contracts`, `chevron-right`, `chevron-left`, `copy`, `warning`, `info`, `incomplete`), `size: 'md' | 'auto'` у `ListItem`.
 3. `Notice` в `src/ui/components/notice/` из `src/features/editor/screen/alert-bar.tsx:5`: тоны `danger`/`warning`/`info`/`neutral`, виды `bar`/`inline`/`panel`; `role="alert"` у `danger`, `role="status"` у остальных в виде `bar`; `AlertBar` остаётся обёрткой `Notice view="bar" tone="danger"` с прежним видом (`session-view.tsx:155-156`).
 4. `src/ui/tokens/tokens.css` — `--color-warning` в обеих темах с контрастом по NFR-13.
 5. `src/ui/gallery/**` — все новые компоненты и новые состояния расширенных рядом с прежними, обе темы.
@@ -430,11 +430,11 @@
 
 **Критерии приёмки.**
 
-1. В галерее `?gallery` есть `Tag` (5 тонов), `DataTable`, `CodeBlock`, `Sequence` (`full` и `compact`), `Notice` (4 тона × 3 вида), новые состояния `Input`/`Select` с `hideLabel`, 7 новых значков, `ListItem size="auto"` — в светлой и тёмной теме.
+1. В галерее `?gallery` есть `Tag` (5 тонов), `DataTable`, `CodeBlock`, `Sequence` (`full` и `compact`), `Notice` (4 тона × 3 вида), новые состояния `Input`/`Select` с `isLabelHidden`, 7 новых значков, `ListItem size="auto"` — в светлой и тёмной теме.
 2. Прежние состояния компонентов не изменились: `npm run test:e2e -- tests/e2e/design-system` зелёный без обновления снимков (на darwin).
 3. Юнит-тест контраста токенов: `--color-warning` как текст на фонах `panel` и `canvas` ≥ 4,5:1, как значок и граница ≥ 3:1 в обеих темах; новых цветов вне токенов нет (поиск `#`/`rgb(` в новых файлах пуст).
 4. `AlertBar` рендерит тот же DOM с `role="alert"`: `npm test -- src/features/editor` зелёный без правок тестов.
-5. С `hideLabel` поле находится по доступному имени (`getByLabelText`) и подпись не видна.
+5. С `isLabelHidden` поле находится по доступному имени (`getByLabelText`) и подпись не видна.
 6. `Sequence` не содержит `svg` и классов `react-flow`; B зелёный.
 
 **Gherkin для приёмки и тестирования.**
@@ -448,7 +448,7 @@
     Тогда полоса имеет role="alert" и тот же текст и вид, что до правки
 
   Сценарий: Скрытая подпись поля остаётся доступной
-    Дано Input с подписью "Имя поля" и hideLabel
+    Дано Input с подписью "Имя поля" и isLabelHidden
     Тогда подпись не видна на экране
     И поле находится по доступному имени "Имя поля"
 ```
@@ -708,7 +708,7 @@
 
 1. `src/editor/core/commands.ts` — `ContractCommand` и `EditorCommand = SchemaCommand | ContractCommand` (7.4); команда контрактов — рецепт Immer над C (операции CT-05) плюс `syncContractCounts` над черновиком схемы для связей области; при фазе не `ready` — `ModelError('contracts_unavailable')`. Слияние ввода — ключ `['contract', edgeId, contractId, путь]` в окне `MERGE_WINDOW_MS` (`store.ts:23`), по образцу `mergePolicy` (`commands.ts:115-141`).
 2. `src/editor/core/history.ts` — `PartPatches`, `HistoryScope`, `DocPart`, штампы по частям, `markSaved(part)`, `isDirtyPart(part)`, `steps(part)`, `peekUndo`/`peekRedo`; слияние записей объединяет части и области (`history.ts:78-111`); запись истории сейчас — `history.ts:54-61`.
-3. `src/editor/core/store.ts` — поля 7.4 (`contracts`, `schemaDirty`, `contractsDirty`, `undoScope`, `redoScope`, `schemaRev`, `contractsRev`), `beginContractsLoad`, `cancelContractsLoad`, `settleContractsLoad` (сироты по `knownEdgeIds`, сверка индекса без шага и без смены ревизий; `absent` при сумме индекса > 0 — `blocked: missing`, С-07; чужой жетон — пропуск, С-22), `releaseContracts` (отказ при `steps('contracts') > 0` или грязной части — инвариант в сторе, Р-14), `markSaved(part)`, `scopeOf`, `scopeIn`. `knownEdgeIds` пополняется только при смене ссылки на массив связей.
+3. `src/editor/core/store.ts` — поля 7.4 (`contracts`, `hasUnsavedSchema`, `hasUnsavedContracts`, `undoScope`, `redoScope`, `schemaRev`, `contractsRev`), `beginContractsLoad`, `cancelContractsLoad`, `settleContractsLoad` (сироты по `knownEdgeIds`, сверка индекса без шага и без смены ревизий; `absent` при сумме индекса > 0 — `blocked: missing`, С-07; чужой жетон — пропуск, С-22), `releaseContracts` (отказ при `steps('contracts') > 0` или грязной части — инвариант в сторе, Р-14), `markSaved(part)`, `scopeOf`, `scopeIn`. `knownEdgeIds` пополняется только при смене ссылки на массив связей.
 4. Исчерпывающий разбор команд — `switch` с `never` (Р-04); область шага — из путей патчей C `['edges', edgeId, …]`.
 5. `src/editor/index.ts` — одна строка реэкспорта, если нужна.
 
@@ -741,7 +741,7 @@
 
   Сценарий: Отмена в виде контрактов не трогает шаги схемы
     Дано последний шаг истории — перемещение узла
-    Когда вид контрактов спрашивает scopeIn(undoScope, ["e_auth"])
+    Когда вид контрактов спрашивает isInScope(undoScope, ["e_auth"])
     Тогда ответ — нет
 
   Сценарий: Поздняя загрузка не попадает в память
@@ -770,22 +770,22 @@
 
 **Паспорт.** вид `feature` · роль кодер · приоритет `P0` · размер `M` · уровень `T-full` · волна `W3`
 
-**Суть.** Переделать сохранение редактора так, чтобы оно писало только грязные части — сначала схему, затем контракты, — с общим статусом и общей ошибкой и с решением «сохранено» по ревизии части, а не по ссылке. Интерфейсы `Persistence` и `UnsavedWork` не меняются; добавляется `contractsSettled()`.
+**Суть.** Переделать сохранение редактора так, чтобы оно писало только грязные части — сначала схему, затем контракты, — с общим статусом и общей ошибкой и с решением «сохранено» по ревизии части, а не по ссылке. Интерфейсы `Persistence` и `UnsavedWork` не меняются; добавляется `hasSettledContracts()`.
 
 **Бизнес-ценность.** Правка листа не пишет 14 МБ контрактов, правка контракта не пишет схему (NFR-21, S-16.8, S-16.9); сбой записи одного файла не теряет правки другого, а «Сохранено» показывается только когда сохранено всё.
 
 **Как делать.**
 
-1. `src/editor/persistence/persistable-store.ts` (`:4-16`) — `PersistableState` по 7.6: `contracts`, `schemaDirty`, `contractsDirty`, `schemaRev`, `contractsRev`, `markSaved(part)` — своя литеральная запись части, без импорта типов ядра (CT-07 в той же волне).
-2. `src/editor/persistence/writer.ts` (`:37-59`) — в цикле снимки грязных частей с ревизиями, запись S, затем C; `diskStale` и `markSaved` у каждой части; «сохранено», если ревизия части не изменилась за запись (К-08, сейчас сравнение ссылки `writer.ts:53-54`); сбой части — в `lastError`, другая часть пишется.
-3. `src/editor/persistence/persistence.ts` — `PersistenceOptions` с `saveSchema` и `saveContracts`; `isDirty` по сумме частей (`:66`); подписка перезапускает тишину при смене схемы или документа контрактов (`:88-94`), пишет только при `isDirty`; задержка 1 с (`:10`); `save`, `flush`, `saveAll`, `close` (`:118-145`) — по обеим частям; `contractsSettled()`.
+1. `src/editor/persistence/persistable-store.ts` (`:4-16`) — `PersistableState` по 7.6: `contracts`, `hasUnsavedSchema`, `hasUnsavedContracts`, `schemaRev`, `contractsRev`, `markSaved(part)` — своя литеральная запись части, без импорта типов ядра (CT-07 в той же волне).
+2. `src/editor/persistence/writer.ts` (`:37-59`) — в цикле снимки грязных частей с ревизиями, запись S, затем C; `isDiskStale` и `markSaved` у каждой части; «сохранено», если ревизия части не изменилась за запись (К-08, сейчас сравнение ссылки `writer.ts:53-54`); сбой части — в `lastError`, другая часть пишется.
+3. `src/editor/persistence/persistence.ts` — `PersistenceOptions` с `saveSchema` и `saveContracts`; `isDirty` по сумме частей (`:66`); подписка перезапускает тишину при смене схемы или документа контрактов (`:88-94`), пишет только при `isDirty`; задержка 1 с (`:10`); `save`, `flush`, `saveAll`, `close` (`:118-145`) — по обеим частям; `hasSettledContracts()`.
 4. `src/editor/persistence/index.ts` — экспорт новых имён.
 
 **owns.**
 
 - `src/editor/persistence/**`
 
-**Контракты.** Предоставляет `PersistableState`, `PersistenceOptions`, `Persistence.contractsSettled` (7.6); потребитель — CT-14. Опирается только на тип `ContractsFile` (CT-01) и на интерфейс стора 7.6; тесты — на поддельном сторе.
+**Контракты.** Предоставляет `PersistableState`, `PersistenceOptions`, `Persistence.hasSettledContracts` (7.6); потребитель — CT-14. Опирается только на тип `ContractsFile` (CT-01) и на интерфейс стора 7.6; тесты — на поддельном сторе.
 
 **ФТ/НФТ.** Реализует FR-97 (автосохранение и задержка), FR-98 (нет ложного «Не сохранено»), FR-100 (ошибка записи, правки в памяти). НФТ: NFR-17, NFR-21 (а, б). Строки: С-03, С-04, С-05 (запись), К-08. Проверяет CT-T3 (`tests/editor/persistence-parts/**`).
 
@@ -794,9 +794,9 @@
 1. Автосохранение при грязной только схеме вызывает только `saveSchema`; при грязных только контрактах — только `saveContracts`; при обеих — `saveSchema`, затем `saveContracts` (юнит-тест на порядок вызовов).
 2. Сбой `saveContracts` при удачной `saveSchema`: схема отмечена сохранённой, контракты остаются грязными, `status` — ошибка, `lastError` содержит ошибку C; следующий цикл пишет только C (С-04). Симметрично для сбоя S (С-05).
 3. Правка вне истории во время записи (ссылка на схему сменилась, ревизия — нет) не даёт «Не сохранено» и не запускает новую запись (К-08).
-4. Правка части во время её записи оставляет часть грязной (`diskStale`) и запускает следующий цикл.
+4. Правка части во время её записи оставляет часть грязной (`isDiskStale`) и запускает следующий цикл.
 5. Документ фазы не `ready` никогда не передаётся в `saveContracts`.
-6. `contractsSettled()` ложно, пока контракты грязны или пишутся, и истинно после удачной записи.
+6. `hasSettledContracts()` ложно, пока контракты грязны или пишутся, и истинно после удачной записи.
 7. `save`, `flush`, `saveAll`, `close` охватывают обе части; существующие тесты `src/editor/persistence` зелёные без ослабления; B×3 зелёный.
 
 **Gherkin для приёмки и тестирования.**
@@ -1012,7 +1012,7 @@
 
 **Как делать.**
 
-1. `src/features/editor/screen/session-contracts.ts` (новый) — `SessionContracts` по 7.6: `enter` (`beginContractsLoad` → `loadContracts` → `settleContractsLoad`; при `loading` — та же загрузка), `leave` (при `loading` — `cancelContractsLoad`, С-22; при `ready` — `releaseContracts`, если `persistence.contractsSettled()`), `retry`, `startOver` (`setAsideContracts` через очередь проекта, затем `ready` с пустым документом и сверкой индекса, не шаг истории), `readForExport` (документ стора при `ready`, иначе чтение мимо стора).
+1. `src/features/editor/screen/session-contracts.ts` (новый) — `SessionContracts` по 7.6: `enter` (`beginContractsLoad` → `loadContracts` → `settleContractsLoad`; при `loading` — та же загрузка), `leave` (при `loading` — `cancelContractsLoad`, С-22; при `ready` — `releaseContracts`, если `persistence.hasSettledContracts()`), `retry`, `startOver` (`setAsideContracts` через очередь проекта, затем `ready` с пустым документом и сверкой индекса, не шаг истории), `readForExport` (документ стора при `ready`, иначе чтение мимо стора).
 2. `src/features/editor/screen/errors.ts` — сведение ошибок `loadContracts` к `ContractsBlock` (3.2.9, К-17): `contracts_path_conflict` → `conflict`; `schema_not_found`, `unsafe_path` → `io` с кодом в `detail`; `foreign` → `foreign`.
 3. `src/features/editor/screen/project-session.ts` — `Session.contracts`; две функции записи: `writeSchema` как сейчас (`:235-248`) и `writeContracts` через `project-write-queue.ts` (`:33-58`) в `saveContracts` с основой записи; после удачной записи основа — `ours`, путь копии (С-21) отдаётся рамке разовым сообщением; поздний результат отбрасывается по ключу сессии (С-16); `unsavedWork`, `saveAll`, `close` (`:327-329`, `468-504`, `546-552`) и «Не сохранять» (`:257-262`) — по обеим частям.
 4. `src/features/editor/screen/project-write-queue.ts` — запись C в той же очереди, что S и `project.json`.
@@ -1144,7 +1144,7 @@
 **Как делать.**
 
 1. `tests/editor/contracts-history/**` — стор с командами контрактов и схемы: одна запись на команду, области, `scopeIn`, слияние ввода, фазы и жетон (С-22 на сторе), правило отпускания, удаление связи и отмена (С-11).
-2. `tests/editor/persistence-parts/**` — сохранение на поддельном сторе и `ScriptedStorage`: порядок S → C, отказ одной части (С-04, С-05), ревизии (К-08), `contractsSettled`.
+2. `tests/editor/persistence-parts/**` — сохранение на поддельном сторе и `ScriptedStorage`: порядок S → C, отказ одной части (С-04, С-05), ревизии (К-08), `hasSettledContracts`.
 3. `tests/export/contracts/**` — эталонные спеки руками по FR-102…FR-110 и `ux.md`; побайтное сравнение; без контрактов — байты 0.1.0.
 4. `tests/storage/contracts-sliced/**` — только если создан CT-15: побайтное равенство и уступки.
 5. Аудит юнит-тестов CT-07, CT-08, CT-13 (и CT-15).
@@ -1204,7 +1204,7 @@
 2. Вход: `CanvasApi.getViewport()`, `session.contracts.enter()` параллельно с размонтированием листа, переключение; если S0 записал размонтирование > 120 мс — показ вида и размонтирование листа в разных задачах (Р-01). Возврат: `session.contracts.leave()`, затем переключение, выделение из `selectionEdges`, `initialViewport`, фокус на кнопку «Контракты» (FR-119).
 3. Инспектор: кнопка «Контракты (N)» в `edge-panel.tsx:31-99` и кнопка цепочки и подсказка FR-04 в `inspector.tsx:88-120`; решение входа — `contractEntry` (срез `inspector-view.ts:49`, `65-71`); при фазе `blocked` — пилюля «!».
 4. Верхняя панель: проп `trail` (`top-bar.tsx:65-90`); строка состояния (`status-bar.tsx`): состояние сохранения по обеим частям, число контрактов, подсказка Esc, область `role="status"` выводит `ContractsFrameParts.status`.
-5. `shortcuts.ts`: отмена и повтор в виде контрактов — только при `scopeIn(undoScope, связи выборки)`, иначе неактивны с подсказкой (`aria-disabled`); масштаб и «выделить всё» не перехватываются; сообщение FR-85 при отмене шага контрактов в виде схемы.
+5. `shortcuts.ts`: отмена и повтор в виде контрактов — только при `isInScope(undoScope, связи выборки)`, иначе неактивны с подсказкой (`aria-disabled`); масштаб и «выделить всё» не перехватываются; сообщение FR-85 при отмене шага контрактов в виде схемы.
 6. Сообщения рамки — `AlertBar`/`Notice`: ошибка сохранения в обоих видах, разовое сообщение о копии C (С-21). Диалог смены типа узла на Note называет число удаляемых контрактов по индексу (FR-92, Should).
 7. Вопрос при уходе, охрана окна и автосохранение — по сумме частей (`depart`, `project-session.ts:419-466` через `Session`); «Сохранить» в виде контрактов не меняет уровень, режим правки и фокус (FR-101).
 8. `src/i18n/locales/{en,ru,uk}.json` — строки, которые рисует `features/editor` (вход, подсказки, пилюля, сообщения рамки, строка состояния, FR-85, FR-92, С-21), из `ux.md` §5 под префиксом `contracts.*` (З-01).
@@ -1267,7 +1267,7 @@
 
 **Как делать.**
 
-1. Режим правки детали («Изменить»/«Готово», FR-22): поля формы по `ux.md` §2.3 на `Input`, `Textarea`, `Select`, `SegmentedControl`, `Switch`, `DataTable` с `hideLabel`; умолчания — `CONTRACT_FORMS[form].create`; идентификаторы — `src/model/ids.ts`.
+1. Режим правки детали («Изменить»/«Готово», FR-22): поля формы по `ux.md` §2.3 на `Input`, `Textarea`, `Select`, `SegmentedControl`, `Switch`, `DataTable` с `isLabelHidden`; умолчания — `CONTRACT_FORMS[form].create`; идентификаторы — `src/model/ids.ts`.
 2. Команды: `addContract`, `setContractValue` (по мере ввода, слияние — CT-07; кроме имени и канала сообщения очереди — они фиксируются при уходе с поля, при группе больше 1 с подтверждением, `ux.md` 2.3, Н-2 вариант B), `removeContract` (кнопка, Delete/Backspace в строке, объявление «Контракт удалён» с «Отменить»), `duplicateContract` (суффиксы из переводов), `moveContract` и `moveContractPart` (Should/Could), части — `addContractPart`/`removeContractPart`.
 3. Очередь: роль «публикует/читает», проверка совпадения при уходе из поля имени или канала и отложенная проверка перед любым переходом (2.3, Р-09), `joinQueueMessage`, выбор существующего сообщения в диалоге на `RadioCard` без имён участников (FR-72).
 4. Фильтр списка (FR-129, Could) — не шаг истории.

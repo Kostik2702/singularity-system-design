@@ -7,21 +7,21 @@ import { Button } from '@/ui/components/button';
  * mounted only by a button.
  */
 export function ExampleBody({ example, label }: GalleryExampleBodyProps) {
-  const [shown, setShown] = useState(false);
+  const [isShown, setShown] = useState(false);
 
   function handleToggle() {
-    setShown((value) => !value);
+    setShown((isPreviouslyShown) => !isPreviouslyShown);
   }
 
-  if (!example.overlay) {
+  if (!example.isOverlay) {
     return <>{example.render()}</>;
   }
 
   return (
     <>
-      {shown ? example.render() : null}
+      {isShown ? example.render() : null}
       <Button data-gallery-show={label} onClick={handleToggle}>
-        {shown ? 'Hide' : 'Show'}
+        {isShown ? 'Hide' : 'Show'}
       </Button>
     </>
   );

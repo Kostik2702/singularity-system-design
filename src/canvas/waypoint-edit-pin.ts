@@ -5,7 +5,7 @@ import type {
   LineSpot,
   NearestLegPoint,
 } from '@/common/types/canvas/waypoint-edit';
-import { samePoints } from '@/model';
+import { hasSamePoints } from '@/model';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { isOnLeg } from './edge-path-legs';
 
@@ -34,7 +34,7 @@ export function pinned(line: DrawnBentLine, spot: NearestLegPoint): Point[] | nu
     const bends = inOrderAlong(spots);
     const drawn = orthogonalPath(source, target, bends).points;
 
-    if (samePoints(drawn, points)) {
+    if (hasSamePoints(drawn, points)) {
       return bends;
     }
 

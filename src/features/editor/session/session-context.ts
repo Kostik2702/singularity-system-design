@@ -11,7 +11,7 @@ import { createProjectWriteQueue } from '@/features/editor/screen/project-write-
 
 export function createSessionContext(
   options: ProjectSessionOptions,
-  learn: (context: SessionContext, result: ProjectResult<unknown>, wrote: boolean) => void,
+  learn: (context: SessionContext, result: ProjectResult<unknown>, hasWritten: boolean) => void,
 ): SessionContext {
   const { storage, initial } = options;
   // the arrows read `context` when they are called, and the queue calls neither of them while it is
@@ -23,7 +23,7 @@ export function createSessionContext(
       storage,
       initial,
       onProject: (project) => setState(context, { project }),
-      onAnswer: (result, wrote) => learn(context, result, wrote),
+      onAnswer: (result, hasWritten) => learn(context, result, hasWritten),
     }),
     callbacks: options,
     state: createInitialState(initial),
@@ -37,15 +37,15 @@ export function createSessionContext(
       deleted: new Set(),
     },
     reversal: { pending: null, refusal: null, notice: null, drop: () => {} },
-    later: { takesNodes: false, waiting: [], handed: null },
+    later: { canTakeNodes: false, waiting: [], handed: null },
     firstHold: { holds: 0, unheld: null, lift: () => {} },
     operations: createOperations(),
     sessions: {
       keyCounter: 0,
-      departed: false,
-      frozen: false,
+      hasDeparted: false,
+      isFrozen: false,
       discarded: new Set(),
-      departing: false,
+      isDeparting: false,
     },
     question: { onAnswer: null, unwatchSaves: () => {} },
     unsaved: { flushDrafts: null },
@@ -84,13 +84,13 @@ export function addListener(context: SessionContext, listener: () => void): () =
 
 export function isCountedOpen(context: SessionContext, id: string): boolean {
   return (
-    context.state.session?.schemaId === id || (context.state.loading && id === context.firstId)
+    context.state.session?.schemaId === id || (context.state.isLoading && id === context.firstId)
   );
 }
 
 /** Counted since the running operation was asked for. */
 export function hasWorked(context: SessionContext): boolean {
-  return context.operations.pressedControl || context.operations.editedSince();
+  return context.operations.hasPressedControl || context.operations.hasEditedSince();
 }
 
 /** The open one stays in the list while it is open, though lost. */
@@ -109,14 +109,14 @@ function createInitialState(initial: Project): ProjectSessionState {
   return {
     project: initial,
     session: null,
-    loading: initial.manifest.schemas.length > 0,
-    busy: false,
+    isLoading: initial.manifest.schemas.length > 0,
+    isBusy: false,
     notice: null,
     leaveQuestion: null,
     removed: new Set(),
     returned: [],
     hushed: null,
-    closing: false,
+    isClosing: false,
   };
 }
 
@@ -128,14 +128,14 @@ function createOperations(): OperationsContext {
     postponed: null,
     begunByPress: null,
     answeredLater: null,
-    postponing: false,
+    isPostponing: false,
     pointerHeld: Promise.resolve(),
-    editedSince: () => false,
-    pressedControl: false,
+    hasEditedSince: () => false,
+    hasPressedControl: false,
     openHolders: new Set(),
     confirmed: [],
-    following: false,
-    unasked: false,
+    isFollowing: false,
+    isUnasked: false,
     pressesAtCreate: 0,
   };
 }

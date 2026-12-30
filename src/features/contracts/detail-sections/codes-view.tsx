@@ -11,8 +11,8 @@ export function CodesView({ item, t }: DetailCodesViewProps) {
     <DataTable
       label={t('field.code')}
       columns={[
-        { key: 'code', header: t('field.code'), mono: true, width: '160px' },
-        { key: 'description', header: t('field.description'), muted: true },
+        { key: 'code', header: t('field.code'), isMono: true, width: '160px' },
+        { key: 'description', header: t('field.description'), isMuted: true },
       ]}
       rows={item.rows.map((row, i) => ({
         key: requireAt(keys, i),

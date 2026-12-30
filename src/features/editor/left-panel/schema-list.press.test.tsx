@@ -26,7 +26,7 @@ beforeAll(async () => {
     throw new Error('setup');
   }
 
-  createProjectSession({ storage, initial: created.value, getAutosave: () => true, onLeave() {} });
+  createProjectSession({ storage, initial: created.value, isAutosaveOn: () => true, onLeave() {} });
 });
 afterEach(async () => {
   cleanup();

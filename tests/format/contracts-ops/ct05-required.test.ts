@@ -143,7 +143,7 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
 
   it('control: the full sample is valid for the schema and readable; walk found parts', () => {
     expect(schema.safeParse(contract).success).toBe(true);
-    expect((readContract(contract as never) as { known: boolean }).known).toBe(true);
+    expect((readContract(contract as never) as { isKnown: boolean }).isKnown).toBe(true);
     expect(all.filter((s) => s.parent.length > 0).length).toBeGreaterThan(3);
   });
 
@@ -217,7 +217,7 @@ describe.each(Object.keys(SCHEMAS))('form %s: every key × "" / undefined', (for
 
         expect(after).toEqual(expected);
         expect(Object.hasOwn(at(after, slot.parent), slot.key)).toBe(required);
-        expect((readContract(after as never) as { known: boolean }).known).toBe(true);
+        expect((readContract(after as never) as { isKnown: boolean }).isKnown).toBe(true);
       });
     }
   }
@@ -354,7 +354,7 @@ describe('neighbours of the rule', () => {
     const after = run(c, ['path'], undefined);
 
     expect(after['path']).toBe('');
-    expect((readContract(after as never) as { known: boolean }).known).toBe(true);
+    expect((readContract(after as never) as { isKnown: boolean }).isKnown).toBe(true);
   });
   it('index steps are parts too: ["body", 0, "name"] = "" keeps "", ["body", 0, "description"] = "" removes', () => {
     const c = { ...http(), body: [{ id: 'f', name: 'n', type: 't', description: 'd' }] };

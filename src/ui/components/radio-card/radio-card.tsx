@@ -3,12 +3,12 @@ import type { RadioCardProps } from '@/common/types/ui/radio-card';
 import { cx } from '@/ui/components/styles';
 import { RadioCardItem } from './radio-card-item';
 
-export function RadioCard<V extends string = string>({
+export function RadioCard<Value extends string = string>({
   options,
   onValueChange,
   className,
   ...rest
-}: RadioCardProps<V>) {
+}: RadioCardProps<Value>) {
   function handleValueChange(value: string) {
     // Radix gives a plain string; the option with that value carries the narrowed type
     const chosen = options.find((option) => option.value === value);

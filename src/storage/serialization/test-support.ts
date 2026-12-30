@@ -6,11 +6,11 @@ import { CONTRACT_FORM_WRITE_KEYS } from '@/model';
 
 /** mulberry32: a small seeded generator, the same numbers on every run. */
 export function seeded(seed: number): () => number {
-  let a = seed >>> 0;
+  let state = seed >>> 0;
 
   return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
 
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -42,23 +42,23 @@ const METHODS = [
  */
 export function perf500C(): ContractsFile {
   const rand = seeded(0x5eed0490);
-  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
+  const pick = <Item>(xs: readonly Item[]): Item => xs[Math.floor(rand() * xs.length)]!;
   const token = (): string => Math.floor(rand() * 0x7fffffff).toString(36);
   const edges: Record<string, unknown[]> = {};
 
-  for (let e = 1; e <= 700; e++) {
-    edges[`e_${e}`] = Array.from({ length: 5 }, (_, k) => {
+  for (let edgeNumber = 1; edgeNumber <= 700; edgeNumber++) {
+    edges[`e_${edgeNumber}`] = Array.from({ length: 5 }, (_, contractIndex) => {
       const resource = pick(WORDS);
 
       return {
-        id: `c_${e}_${k}`,
+        id: `c_${edgeNumber}_${contractIndex}`,
         form: EDGE_TYPE.http,
         title: `${pick(METHODS)} ${resource} ${token()}`,
         method: pick(METHODS),
         path: `/api/v1/${resource}/{id}/${pick(WORDS)}`,
-        body: Array.from({ length: 10 }, (_, f) => ({
-          id: `p_${e}_${k}_${f}`,
-          name: `${pick(WORDS)}_${f}`,
+        body: Array.from({ length: 10 }, (_, fieldIndex) => ({
+          id: `p_${edgeNumber}_${contractIndex}_${fieldIndex}`,
+          name: `${pick(WORDS)}_${fieldIndex}`,
           type: 'string',
           required: rand() < 0.6,
           description: `The ${pick(WORDS)} of the ${pick(WORDS)} ${token()}, as the caller sends it`,
@@ -69,7 +69,8 @@ export function perf500C(): ContractsFile {
             description: `The ${resource} was accepted`,
             example: Array.from(
               { length: 20 },
-              (_, l) => `  "${pick(WORDS)}_${l}": "${token()}-${token()}-${token()}-${token()}",`,
+              (_, lineIndex) =>
+                `  "${pick(WORDS)}_${lineIndex}": "${token()}-${token()}-${token()}-${token()}",`,
             ).join('\n'),
           },
           { status: 422, description: 'The request body was rejected', example: '' },
@@ -86,39 +87,39 @@ const STRINGS = ['', 'a', 'Привіт', 'tab\tquote"back\\slash', 'line\nbreak
 
 /** A random JSON value: scalars, nested arrays and objects with keys in no good order, integer-like ones too. */
 function jsonValue(rand: () => number, depth: number): unknown {
-  const r = rand();
+  const roll = rand();
 
-  if (depth <= 0 || r < 0.45) {
-    const s = rand();
+  if (depth <= 0 || roll < 0.45) {
+    const pickedScalar = rand();
 
-    if (s < 0.3) {
+    if (pickedScalar < 0.3) {
       return STRINGS[Math.floor(rand() * STRINGS.length)];
     }
 
-    if (s < 0.5) {
+    if (pickedScalar < 0.5) {
       return Math.floor(rand() * 2000) - 1000;
     }
 
-    if (s < 0.6) {
+    if (pickedScalar < 0.6) {
       return rand() * 1e6;
     }
 
-    if (s < 0.7) {
+    if (pickedScalar < 0.7) {
       return rand() < 0.5;
     }
 
-    if (s < 0.8) {
+    if (pickedScalar < 0.8) {
       return null;
     }
 
-    if (s < 0.9) {
+    if (pickedScalar < 0.9) {
       return undefined;
     }
 
     return -0;
   }
 
-  if (r < 0.7) {
+  if (roll < 0.7) {
     return Array.from({ length: Math.floor(rand() * 4) }, () => jsonValue(rand, depth - 1));
   }
 
@@ -133,14 +134,14 @@ function jsonValue(rand: () => number, depth: number): unknown {
 }
 
 function randomContract(rand: () => number, id: string): unknown {
-  const r = rand();
+  const roll = rand();
 
-  if (r < 0.04) {
+  if (roll < 0.04) {
     // not a contract at all: kept as it came
     return jsonValue(rand, 2);
   }
 
-  if (r < 0.1) {
+  if (roll < 0.1) {
     return { id, form: 'unknown-form', extra: jsonValue(rand, 2) };
   }
 
@@ -167,14 +168,14 @@ export function randomContractsFile(seed: number): ContractsFile {
   const rand = seeded(seed);
   const edges: Record<string, unknown> = {};
 
-  for (let e = Math.floor(rand() * 40); e > 0; e--) {
+  for (let edgeNumber = Math.floor(rand() * 40); edgeNumber > 0; edgeNumber--) {
     const edgeId = `e_${Math.floor(rand() * 1000)}${rand() < 0.1 ? 'Ё' : ''}`;
 
     edges[edgeId] =
       rand() < 0.05
         ? jsonValue(rand, 2)
         : Array.from({ length: Math.floor(rand() * 5) }, (_, i) =>
-            randomContract(rand, `c_${e}_${i}`),
+            randomContract(rand, `c_${edgeNumber}_${i}`),
           );
   }
 

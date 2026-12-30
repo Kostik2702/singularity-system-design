@@ -6,10 +6,10 @@ import { joinOrBeginLoad } from './load';
 export function enterView(context: SessionContractsContext): Promise<void> {
   const { isCurrent } = context;
 
-  context.inView = true;
+  context.isInView = true;
   disarmRelease(context);
 
-  if (!isCurrent() || context.starting) {
+  if (!isCurrent() || context.isStartingOver) {
     return Promise.resolve();
   }
 
@@ -19,7 +19,7 @@ export function enterView(context: SessionContractsContext): Promise<void> {
 export function leaveView(context: SessionContractsContext): void {
   const { store, isCurrent } = context;
 
-  context.inView = false;
+  context.isInView = false;
 
   if (!isCurrent()) {
     return;
@@ -42,13 +42,13 @@ export function leaveView(context: SessionContractsContext): void {
   }
 }
 
-export async function runWithContracts<T>(
+export async function runWithContracts<Value>(
   context: SessionContractsContext,
-  run: (phase: ContractsPhase) => T,
-): Promise<T | null> {
+  run: (phase: ContractsPhase) => Value,
+): Promise<Value | null> {
   const { store, isCurrent } = context;
 
-  if (!isCurrent() || context.starting) {
+  if (!isCurrent() || context.isStartingOver) {
     return null;
   }
 
@@ -85,7 +85,7 @@ export async function runWithContracts<T>(
 function isDocumentUnused(context: SessionContractsContext): boolean {
   const { store, isCurrent } = context;
 
-  if (context.loaders !== 0 || context.inView) {
+  if (context.loaders !== 0 || context.isInView) {
     return false;
   }
 
@@ -93,9 +93,9 @@ function isDocumentUnused(context: SessionContractsContext): boolean {
 }
 
 function releaseOrArm(context: SessionContractsContext): void {
-  const { store, contractsSettled } = context;
+  const { store, hasSettledContracts } = context;
 
-  if (contractsSettled()) {
+  if (hasSettledContracts()) {
     store.getState().releaseContracts();
   } else {
     armRelease(context);
@@ -103,7 +103,7 @@ function releaseOrArm(context: SessionContractsContext): void {
 }
 
 function armRelease(context: SessionContractsContext): void {
-  context.releaseWhenSettled = true;
+  context.shouldReleaseWhenSettled = true;
   // Released from a microtask: the writer marks the part saved in that very `set`, and a release
   // nested in it would hand later listeners an old state.
   context.unwatch ??= context.store.subscribe(() =>
@@ -114,18 +114,18 @@ function armRelease(context: SessionContractsContext): void {
 function disarmRelease(context: SessionContractsContext): void {
   const { unwatch } = context;
 
-  context.releaseWhenSettled = false;
+  context.shouldReleaseWhenSettled = false;
   unwatch?.();
   context.unwatch = null;
 }
 
 /** Asked after the writer finished its own bookkeeping of the write. */
 function releaseIfSettled(context: SessionContractsContext): void {
-  if (!context.releaseWhenSettled) {
+  if (!context.shouldReleaseWhenSettled) {
     return;
   }
 
-  const { store, isCurrent, contractsSettled } = context;
+  const { store, isCurrent, hasSettledContracts } = context;
   const { kind } = store.getState().contracts;
 
   if (!isCurrent() || kind !== CONTRACTS_PHASE.ready) {
@@ -134,7 +134,7 @@ function releaseIfSettled(context: SessionContractsContext): void {
     return;
   }
 
-  if (!contractsSettled()) {
+  if (!hasSettledContracts()) {
     return;
   }
 

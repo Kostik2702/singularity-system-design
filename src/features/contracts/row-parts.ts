@@ -20,7 +20,7 @@ export const MAX_TAGS = 6;
 
 /** Commands by `contractId` hit the first such record: a repeated or missing id gets none. */
 export function isAddressable(row: ContractListRow): boolean {
-  return !row.duplicateId && hasOwnId(row.read);
+  return !row.hasDuplicateId && hasOwnId(row.read);
 }
 
 /** Built from `flow` alone, so that the view needs no `switch` over contract forms. */
@@ -38,8 +38,8 @@ export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
       from: rf,
       to: rt,
       label: flow.request.label,
-      dashed: flow.request.dashed,
-      stream: flow.request.stream,
+      isDashed: flow.request.isDashed,
+      isStream: flow.request.isStream,
       role: null,
       tags: [],
     },
@@ -53,8 +53,8 @@ export function flowSteps(flow: ContractFlow | null): ContractRowStep[] {
       from,
       to,
       label: '',
-      dashed: false,
-      stream: arrow.stream,
+      isDashed: false,
+      isStream: arrow.isStream,
       role: null,
       tags: arrow.tags,
     });
@@ -80,7 +80,7 @@ export function rowSides(row: ContractListRow): EdgeEndNames | null {
 }
 
 function hasSidesForm(read: ContractRead): boolean {
-  return read.known && SIDES_FORMS.has(read.contract.form);
+  return read.isKnown && SIDES_FORMS.has(read.contract.form);
 }
 
 export function trimTags(tags: readonly ContractFlowTag[]): TrimmedTags {
@@ -102,8 +102,8 @@ export function edgeRow(
     edgeId: edge.id,
     read,
     description,
-    duplicateId: isDuplicateIdRead(read),
-    duplicateMessage: duplicatesOf(edge).has(index),
+    hasDuplicateId: isDuplicateIdRead(read),
+    isDuplicateMessage: duplicatesOf(edge).has(index),
     lanes: [edge.from, edge.to],
     steps: flowSteps(description.flow),
     role,

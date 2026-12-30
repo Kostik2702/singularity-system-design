@@ -25,7 +25,7 @@ export interface ConnectionEnd {
   /** The node the drag started at; null when React Flow reports no connection. */
   from: string | null;
   /** The drag ended on a connection point or inside its pull radius: `onConnect` has handled it (or refused it). */
-  onHandle: boolean;
+  isOnHandle: boolean;
   /** The node under the pointer, null over the empty sheet. */
   over: string | null;
 }

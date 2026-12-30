@@ -11,7 +11,7 @@ The types live in `src/common/types/features/editor/session-contracts.ts` and
 ## `SessionContracts.leave`
 
 Back to the schema. While the document is loading, the load is cancelled. When it is ready, it is
-released only if `persistence.contractsSettled()`: the store does not see a write that has not
+released only if `persistence.hasSettledContracts()`: the store does not see a write that has not
 finished, and a release over it would leave the disk with a state that was undone since.
 
 A `leave` that finds the part unsettled arms the release for the moment it settles (the write ended
@@ -60,9 +60,9 @@ call of `run` and the release after it are described in the architecture. In add
 
 The persistence writes the contracts through the queue of the project, with the base of the write.
 
-- `untouched`: the document has no edits of its own. An empty one is then not written at all.
+- `isUntouched`: the document has no edits of its own. An empty one is then not written at all.
   Another one leaves a file that says the same as it is, and copies one that says otherwise.
-- `keep`: nothing at all is edited, and the sheet on the disk was left as it lay. Any file of this
+- `shouldKeep`: nothing at all is edited, and the sheet on the disk was left as it lay. Any file of this
   schema is left as it is, and an empty document is not written either.
-- The write resolves with `schemaLost` when the file was written for a schema that has no record in
-  `project.json`. A refusal may carry `schemaLost` as well.
+- The write resolves with `isSchemaLost` when the file was written for a schema that has no record in
+  `project.json`. A refusal may carry `isSchemaLost` as well.

@@ -22,8 +22,8 @@ function lookOf(typeKey: string): NodeLook {
 }
 
 /** The model owns the rule: a note takes none. */
-export function takesEdges(typeKey: string): boolean {
-  return getNodeType(typeKey).takesEdges;
+export function canTakeEdges(typeKey: string): boolean {
+  return getNodeType(typeKey).canTakeEdges;
 }
 
 export function nodeHeight(typeKey: string): number {

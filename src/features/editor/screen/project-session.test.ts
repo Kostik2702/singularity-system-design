@@ -46,7 +46,7 @@ async function setup({ autosave = false, schemas = ['Alpha', 'Beta'], started = 
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
     onLeave,
   });
 
@@ -127,9 +127,9 @@ describe('state and subscription', () => {
     const { session } = await setup({ started: false });
 
     expect(state(session)).toMatchObject({
-      loading: true,
+      isLoading: true,
       session: null,
-      busy: false,
+      isBusy: false,
       notice: null,
     });
   });
@@ -137,7 +137,7 @@ describe('state and subscription', () => {
   it('start opens the first schema and ends loading', async () => {
     const { session, ids } = await setup();
 
-    expect(state(session).loading).toBe(false);
+    expect(state(session).isLoading).toBe(false);
     expect(opened(session).schemaId).toBe(ids[0]);
   });
 
@@ -146,7 +146,7 @@ describe('state and subscription', () => {
     const listener = vi.fn();
 
     session.subscribe(listener);
-    expect(state(session).loading).toBe(false);
+    expect(state(session).isLoading).toBe(false);
 
     session.start();
     await settleAll();
@@ -200,7 +200,7 @@ describe('state and subscription', () => {
     session.start();
     await settleAll();
 
-    expect(state(session)).toMatchObject({ loading: false, session: null });
+    expect(state(session)).toMatchObject({ isLoading: false, session: null });
     expect(state(session).notice).toMatchObject({ kind: 'load', name: 'Alpha' });
   });
 });
@@ -223,7 +223,7 @@ describe('select', () => {
     expect(second.schemaId).toBe(ids[1]);
     expect(second.key).not.toBe(first.key);
     expect(dispose).toHaveBeenCalledTimes(1);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     // the rename went around the manifest: the entry keeps the name of `project.json`
     expect((await onDisk())[0]).toMatchObject({ id: ids[0], inFile: 'Alpha' });
   });
@@ -235,7 +235,7 @@ describe('select', () => {
     session.select(ids[0]!);
     await settleAll();
     expect(opened(session)).toBe(before.session);
-    expect(state(session)).toMatchObject({ busy: false, notice: null, project: before.project });
+    expect(state(session)).toMatchObject({ isBusy: false, notice: null, project: before.project });
   });
 
   it('a save that fails keeps the schema open, with the unsaved notice', async () => {
@@ -252,7 +252,7 @@ describe('select', () => {
     expect(opened(session)).toBe(first);
     expect(state(session).leaveQuestion).toBeNull();
     expect(state(session).notice).toEqual({ kind: 'unsaved' });
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('a switch that cannot read the other schema keeps the open one and reports the load', async () => {
@@ -280,7 +280,7 @@ describe('the exclusive operation', () => {
     session.select(ids[1]!);
     session.answerLeave('save'); // saves the open schema first: held on the disk
     await file.reached;
-    expect(state(session)).toMatchObject({ busy: true, notice: null });
+    expect(state(session)).toMatchObject({ isBusy: true, notice: null });
 
     session.leave();
     session.create('Gamma');
@@ -288,7 +288,7 @@ describe('the exclusive operation', () => {
     file.release();
     await settleAll();
 
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(state(session).project.manifest.schemas.map((e) => e.name)).toEqual([
       'Alpha',
       'Renamed',
@@ -321,7 +321,7 @@ describe('the exclusive operation', () => {
     session.select(ids[1]!);
     session.answerLeave('save'); // saves the open schema first: held on the disk
     await file.reached;
-    expect(state(session).busy).toBe(true);
+    expect(state(session).isBusy).toBe(true);
     session.create('Gamma');
     file.release();
     await settleAll();
@@ -377,7 +377,7 @@ describe('a way out asked while a name is being written', () => {
 
     expect(opened(session).schemaId).toBe(ids[1]);
     expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('select of the schema that is open while create runs: after the create it is opened again (Q1)', async () => {
@@ -394,7 +394,7 @@ describe('a way out asked while a name is being written', () => {
 
     expect(opened(session).schemaId).toBe(ids[0]);
     expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('control: select of the open schema while a rename runs changes nothing, the session stays', async () => {
@@ -411,7 +411,7 @@ describe('a way out asked while a name is being written', () => {
     await settleAll();
 
     expect(opened(session)).toBe(first);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('leave after create: onLeave comes once, only after the schema is made', async () => {
@@ -497,7 +497,7 @@ describe('a way out asked while a name is being written', () => {
     expect(opened(session).schemaId).toBe(ids[0]);
     expect(state(session).notice?.kind).toBe('create');
     expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     edit(session, 'Still editing');
     expect(opened(session).store.getState().schema.name).toBe('Still editing');
   });
@@ -674,7 +674,7 @@ describe('a write started by a pressed pointer', () => {
 
     await settleAll();
     // the write is done, the pointer is still down: nothing changed on screen
-    expect(state(session)).toMatchObject({ busy: true });
+    expect(state(session)).toMatchObject({ isBusy: true });
     expect(opened(session).schemaId).toBe(ids[0]);
 
     lift();
@@ -684,7 +684,7 @@ describe('a write started by a pressed pointer', () => {
       await Promise.resolve();
     }
 
-    expect(state(session)).toMatchObject({ busy: true });
+    expect(state(session)).toMatchObject({ isBusy: true });
     expect(opened(session).schemaId).toBe(ids[0]); // the screen under the pointer is still the same
     session.select(ids[1]!);
     expect(await creating).toEqual({ ok: true });
@@ -692,7 +692,7 @@ describe('a write started by a pressed pointer', () => {
 
     expect(opened(session).schemaId).toBe(ids[1]);
     expect((await onDisk()).map((e) => e.entry)).toEqual(['Alpha', 'Beta', 'Gamma']);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('leave: onLeave comes after the release and the write, not before', async () => {
@@ -720,14 +720,14 @@ describe('a write started by a pressed pointer', () => {
     const renaming = session.rename(ids[1]!, 'Gamma');
 
     await settleAll();
-    expect(state(session).busy).toBe(true);
+    expect(state(session).isBusy).toBe(true);
     session.select(ids[1]!);
     lift();
     await renaming;
     await settleAll();
 
     expect(opened(session).schemaId).toBe(ids[1]);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('a write that failed before the release: the click that comes after it is dropped, the error stays', async () => {
@@ -740,7 +740,7 @@ describe('a write started by a pressed pointer', () => {
     await file.reached;
     file.fail();
     await settleAll();
-    expect(state(session).busy).toBe(true); // the failure is told when the pointer is up
+    expect(state(session).isBusy).toBe(true); // the failure is told when the pointer is up
 
     session.leave();
     session.select(ids[1]!);
@@ -791,7 +791,7 @@ describe('a write started by a pressed pointer', () => {
     session.select(ids[1]!); // too late: the create has ended; this one is taken at once
     await expect(creating).rejects.toThrow('listener broke');
     await settleAll();
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
 
     const again = await requestClose().result.then(() => 'closed');
 
@@ -819,7 +819,7 @@ describe('a write started by a pressed pointer', () => {
     await expect(creating).rejects.toThrow('listener broke');
     await settleAll();
 
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(opened(session).schemaId).not.toBe(ids[1]);
   });
 
@@ -831,18 +831,18 @@ describe('a write started by a pressed pointer', () => {
     const creating = session.create('Gamma');
 
     await vi.advanceTimersByTimeAsync(900);
-    expect(state(session).busy).toBe(true);
+    expect(state(session).isBusy).toBe(true);
 
     await vi.advanceTimersByTimeAsync(200);
     expect(await creating).toEqual({ ok: true });
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
 
     // a press that was never lifted does not hold the next write
     const next = session.rename(ids[1]!, 'Delta');
 
     await vi.advanceTimersByTimeAsync(0);
     expect(await next).toEqual({ ok: true });
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('pointercancel releases at once, not at the limit', async () => {
@@ -853,11 +853,11 @@ describe('a write started by a pressed pointer', () => {
     const creating = session.create('Gamma');
 
     await vi.advanceTimersByTimeAsync(100);
-    expect(state(session).busy).toBe(true);
+    expect(state(session).isBusy).toBe(true);
 
     document.dispatchEvent(new Event('pointercancel'));
     await vi.advanceTimersByTimeAsync(0); // the limit (1000 ms) is far away: only the event can end it now
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
   });
 
@@ -871,14 +871,14 @@ describe('a write started by a pressed pointer', () => {
 
     await vi.advanceTimersByTimeAsync(0); // the old timer fires now
     await vi.advanceTimersByTimeAsync(50);
-    expect(state(session).busy).toBe(true);
+    expect(state(session).isBusy).toBe(true);
     expect(opened(session).schemaId).toBe(ids[0]); // not replaced under the pressed button
 
     lift();
     await vi.advanceTimersByTimeAsync(0);
     expect(await creating).toEqual({ ok: true });
     expect(opened(session).schemaId).not.toBe(ids[0]);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('no pointer down (Enter, Tab): nothing is waited for', async () => {
@@ -887,7 +887,7 @@ describe('a write started by a pressed pointer', () => {
 
     await settleAll();
 
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
   });
 
@@ -900,13 +900,13 @@ describe('a write started by a pressed pointer', () => {
     const creating = session.create('Gamma');
 
     await settleAll();
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
 
     const renaming = session.rename(ids[1]!, 'Delta');
 
     await settleAll();
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(await renaming).toEqual({ ok: true });
   });
 
@@ -919,7 +919,7 @@ describe('a write started by a pressed pointer', () => {
     const creating = session.create('Gamma');
 
     await settleAll();
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
 
     press();
@@ -927,7 +927,7 @@ describe('a write started by a pressed pointer', () => {
     const renaming = session.rename(ids[1]!, 'Delta');
 
     await settleAll();
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(await renaming).toEqual({ ok: true });
   });
 
@@ -964,7 +964,7 @@ describe('a write started by a pressed pointer', () => {
     await renaming;
     await closing.result;
 
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(opened(session).schemaId).toBe(ids[1]);
     session.unsavedWork.freeze();
   });
@@ -983,7 +983,7 @@ describe('a write started by a pressed pointer', () => {
     await closing.result;
 
     // the flush ended after the postponed select was done, not while it was still running
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(opened(session).schemaId).toBe(ids[1]);
     expect(onLeave).not.toHaveBeenCalled();
     session.unsavedWork.freeze();
@@ -1168,7 +1168,7 @@ describe('the result of create, rename and remove', () => {
     expect(result.error).not.toBeNull();
     expect(state(session).notice).toEqual({ kind: 'create', error: result.error });
     expect(session.unsavedWork.operationError()).toBeInstanceOf(ProjectOpError);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('rename that fails: resolves the error, and the notice and the close-guard error stay', async () => {
@@ -1340,7 +1340,7 @@ describe('leave', () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(opened(session).persistence.hasUnsavedChanges()).toBe(false);
     expect((await onDisk()).length).toBe(2);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('nothing unsaved: leaves without a write', async () => {
@@ -1366,14 +1366,14 @@ describe('leave', () => {
 
     expect(onLeave).not.toHaveBeenCalled();
     expect(state(session).notice).toEqual({ kind: 'unsaved' });
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
   });
 
   it('calls the onLeave given last by setCallbacks', async () => {
     const { session, onLeave } = await setup();
     const later = vi.fn();
 
-    session.setCallbacks({ getAutosave: () => false, onLeave: later });
+    session.setCallbacks({ isAutosaveOn: () => false, onLeave: later });
     session.leave();
     await settleAll();
     expect(later).toHaveBeenCalledTimes(1);
@@ -1390,7 +1390,7 @@ describe('getAutosave', () => {
     await persistence.flush();
     expect(persistence.hasUnsavedChanges()).toBe(true); // autosave is off
 
-    session.setCallbacks({ getAutosave: () => true, onLeave: vi.fn() });
+    session.setCallbacks({ isAutosaveOn: () => true, onLeave: vi.fn() });
     await persistence.flush();
 
     expect(persistence.hasUnsavedChanges()).toBe(false);
@@ -1821,7 +1821,7 @@ describe('the question before the open schema is left', () => {
       await settleAll();
 
       expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
-      expect(state(session)).toMatchObject({ busy: false, notice: null });
+      expect(state(session)).toMatchObject({ isBusy: false, notice: null });
       expect(writes(storage)).toBe(before);
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
       expect(opened(session)).toBe(first);
@@ -1893,7 +1893,7 @@ describe('the question before the open schema is left', () => {
       session.answerLeave('cancel');
       await settleAll();
 
-      expect(state(session)).toMatchObject({ leaveQuestion: null, busy: false, notice: null });
+      expect(state(session)).toMatchObject({ leaveQuestion: null, isBusy: false, notice: null });
       expect(opened(session)).toBe(first);
       expect(first.persistence.hasUnsavedChanges()).toBe(true);
       expect(writes(storage)).toBe(before);
@@ -1977,7 +1977,7 @@ describe('the question before the open schema is left', () => {
 
       expect(state(session).leaveQuestion?.name).toBe('Alpha');
       expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
-      expect(state(session)).toMatchObject({ busy: false, notice: null });
+      expect(state(session)).toMatchObject({ isBusy: false, notice: null });
       expect(opened(session)).toBe(first);
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
     });
@@ -1994,7 +1994,7 @@ describe('the question before the open schema is left', () => {
       session.answerLeave('cancel');
       await settleAll();
 
-      expect(state(session)).toMatchObject({ leaveQuestion: null, notice: null, busy: false });
+      expect(state(session)).toMatchObject({ leaveQuestion: null, notice: null, isBusy: false });
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
     });
 
@@ -2060,7 +2060,7 @@ describe('the question before the open schema is left', () => {
 
     edit(session, 'Edited');
     session.leave();
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(onLeave).not.toHaveBeenCalled();
   });
 
@@ -2089,7 +2089,7 @@ describe('the question before the open schema is left', () => {
       expect(state(session).leaveQuestion).toBeNull();
       expect(onLeave).not.toHaveBeenCalled();
       expect(session.unsavedWork.hasUnsavedChanges()).toBe(true);
-      expect(state(session).busy).toBe(false);
+      expect(state(session).isBusy).toBe(false);
     });
 
     it('a late answer to the closed question is ignored: no way taken, no write', async () => {
@@ -2123,7 +2123,7 @@ describe('the question before the open schema is left', () => {
       await settleAll();
 
       expect(state(session).leaveQuestion).toBeNull();
-      expect(state(session).busy).toBe(false);
+      expect(state(session).isBusy).toBe(false);
       expect(onLeave.mock.calls.length).toBeLessThanOrEqual(1);
     });
 
@@ -2276,7 +2276,7 @@ describe('a way out and a save under way (SSD-801)', () => {
   };
 
   const half = (session: ProjectSession) =>
-    opened(session).store.setState({ linkedHalfSaved: true });
+    opened(session).store.setState({ hasHalfSavedLink: true });
 
   it('leave waits for the save, asks nothing and starts no second write', async () => {
     const { session, storage, onLeave } = await setup();
@@ -2286,7 +2286,7 @@ describe('a way out and a save under way (SSD-801)', () => {
 
     session.leave();
     await settleAll();
-    expect(state(session)).toMatchObject({ leaveQuestion: null, busy: true });
+    expect(state(session)).toMatchObject({ leaveQuestion: null, isBusy: true });
     expect(onLeave).not.toHaveBeenCalled();
     held.release();
     await settleAll();
@@ -2329,7 +2329,7 @@ describe('a way out and a save under way (SSD-801)', () => {
     held.fail();
     await settleAll();
     expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(onLeave).not.toHaveBeenCalled();
   });
 
@@ -2337,7 +2337,7 @@ describe('a way out and a save under way (SSD-801)', () => {
     const { session, storage, onLeave } = await setup();
     let autosave = true;
 
-    session.setCallbacks({ getAutosave: () => autosave, onLeave });
+    session.setCallbacks({ isAutosaveOn: () => autosave, onLeave });
     edit(session, 'Written');
     const held = holdSchemaFile(storage);
 
@@ -2367,7 +2367,7 @@ describe('a way out and a save under way (SSD-801)', () => {
     session.answerLeave('discard');
     await settleAll();
     expect(onLeave).not.toHaveBeenCalled();
-    expect(state(session)).toMatchObject({ leaveQuestion: null, busy: true });
+    expect(state(session)).toMatchObject({ leaveQuestion: null, isBusy: true });
     held.release();
     await settleAll();
     expect(onLeave).toHaveBeenCalledTimes(1);
@@ -2385,7 +2385,7 @@ describe('a way out and a save under way (SSD-801)', () => {
     held.fail();
     await settleAll();
     expect(onLeave).not.toHaveBeenCalled();
-    expect(state(session).leaveQuestion).toMatchObject({ name: 'Alpha', linkedHalfSaved: true });
+    expect(state(session).leaveQuestion).toMatchObject({ name: 'Alpha', hasHalfSavedLink: true });
     expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
   });
 
@@ -2399,7 +2399,7 @@ describe('a way out and a save under way (SSD-801)', () => {
     half(session);
     held.fail();
     await settleAll();
-    expect(state(session).leaveQuestion?.linkedHalfSaved).toBe(true);
+    expect(state(session).leaveQuestion?.hasHalfSavedLink).toBe(true);
     expect(state(session).leaveQuestion?.error).toBeInstanceOf(Error);
     void opened(session).persistence.save();
     await settleAll();
@@ -2555,7 +2555,7 @@ describe('the first schema is still being read (SSD-868)', () => {
     await readEnds();
 
     expect(state(session).session).toBe(chosen);
-    expect(state(session).loading).toBe(false);
+    expect(state(session).isLoading).toBe(false);
     expect(chosen.store.getState().schema.name).toBe('Edited');
     chosen.store.getState().undo();
     expect(chosen.store.getState().schema.name).toBe('Beta');
@@ -2569,13 +2569,13 @@ describe('the first schema is still being read (SSD-868)', () => {
     await manifest.reached;
 
     await readEnds();
-    expect(state(session)).toMatchObject({ session: null, loading: true, busy: true });
+    expect(state(session)).toMatchObject({ session: null, isLoading: true, isBusy: true });
 
     manifest.fail();
     await creating;
     await settleAll();
     expect(state(session).session?.schemaId).toBe(ids[0]);
-    expect(state(session).loading).toBe(false);
+    expect(state(session).isLoading).toBe(false);
     expect(state(session).notice).toMatchObject({ kind: 'create' });
   });
 
@@ -2602,7 +2602,7 @@ describe('the first schema is still being read (SSD-868)', () => {
     await readEnds();
 
     expect(state(session).session).toBe(neighbour);
-    expect(state(session)).toMatchObject({ loading: false, notice: null });
+    expect(state(session)).toMatchObject({ isLoading: false, notice: null });
   });
 
   it('its failed read is not reported over a schema opened meanwhile', async () => {
@@ -2737,12 +2737,12 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
 
     move();
     await vi.advanceTimersByTimeAsync(5000);
-    expect(state(session).busy).toBe(true);
+    expect(state(session).isBusy).toBe(true);
 
     addNode(session);
     lift();
     await vi.advanceTimersByTimeAsync(0);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(await creating).toEqual({ ok: true });
     expect(opened(session).schemaId).toBe(ids[0]);
   });
@@ -2758,7 +2758,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
     pointerEvent('mousedown', 3);
     pointerEvent('mouseup', 1);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(state(session).busy).toBe(true);
+    expect(state(session).isBusy).toBe(true);
     expect(opened(session).schemaId).toBe(ids[0]);
 
     lift();
@@ -2779,11 +2779,11 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
 
     move();
     await vi.advanceTimersByTimeAsync(5000);
-    expect(state(session).busy).toBe(true);
+    expect(state(session).isBusy).toBe(true);
 
     end();
     await vi.advanceTimersByTimeAsync(0);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(await renaming).toEqual({ ok: true });
   });
 });
@@ -2818,12 +2818,12 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
     const { storage, session, ids, release, readEnds } = await held();
 
     await readEnds();
-    expect(state(session)).toMatchObject({ session: null, loading: true, busy: false });
+    expect(state(session)).toMatchObject({ session: null, isLoading: true, isBusy: false });
 
     release();
     await settleAll();
     expect(opened(session).schemaId).toBe(ids[0]);
-    expect(state(session).loading).toBe(false);
+    expect(state(session).isLoading).toBe(false);
     expect(storage.log.filter((call) => call.op === 'readText')).toEqual([]);
   });
 
@@ -2848,7 +2848,7 @@ describe('the first schema is held by a name field or a question (SSD-870)', () 
 
     read.fail();
     await settleAll();
-    expect(state(session)).toMatchObject({ session: null, loading: false });
+    expect(state(session)).toMatchObject({ session: null, isLoading: false });
     expect(state(session).notice).toMatchObject({ kind: 'load', name: 'Alpha' });
 
     release();
@@ -2987,7 +2987,7 @@ describe('the unsaved notice once nothing is unsaved', () => {
     const { session, onLeave, repair } = await refused();
 
     repair();
-    session.setCallbacks({ getAutosave: () => true, onLeave });
+    session.setCallbacks({ isAutosaveOn: () => true, onLeave });
 
     await opened(session).persistence.flush();
 

@@ -78,7 +78,7 @@ async function reopen(w: World) {
   const session = createProjectSession({
     storage: a,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: vi.fn(),
   });
 
@@ -114,8 +114,8 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
       expect(reverseId(w, edge)).toEqual({ ok: true });
       await save(w);
       expect(flags(w)).toMatchObject({
-        linkedUnsaved: false,
-        linkedHalfSaved: false,
+        hasUnsavedLink: false,
+        hasHalfSavedLink: false,
       });
       expect(await disk(w, edge, nodeId)).toEqual({
         from: 'billing',
@@ -156,7 +156,7 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
       w.a.failWrite = null;
       await save(w);
       expect(half(w)).toBe(false);
-      expect(flags(w).linkedUnsaved).toBe(false);
+      expect(flags(w).hasUnsavedLink).toBe(false);
       expect(await disk(w, edge, nodeId)).toEqual({
         from: 'billing',
         dir: 'backward',
@@ -177,8 +177,8 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
       expect(reverseId(w, id)).toEqual({ ok: true });
       await save(w);
       expect(flags(w)).toMatchObject({
-        linkedUnsaved: false,
-        linkedHalfSaved: false,
+        hasUnsavedLink: false,
+        hasHalfSavedLink: false,
       });
       const s = JSON.parse(await fs.readFile(w.sAbs, 'utf8')) as SchemaFile;
       const c = JSON.parse(await fs.readFile(w.cAbs, 'utf8')) as ContractsFile;
@@ -229,13 +229,13 @@ describe('№5: reserved ids are refused — a command with one changes nothing,
     const session = createProjectSession({
       storage: a,
       initial: ok(await openProject(a, w.dir)),
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: vi.fn(),
     });
 
     session.start();
     await settle();
-    await until(() => expect(session.getSnapshot().loading).toBe(false));
+    await until(() => expect(session.getSnapshot().isLoading).toBe(false));
     await settle();
 
     return session.getSnapshot();

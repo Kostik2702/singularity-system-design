@@ -43,7 +43,7 @@ export function useAnnouncer(): Announcer {
     },
     [show],
   );
-  const announceQuietly = useCallback((text: string) => show({ text, quiet: true }), [show]);
+  const announceQuietly = useCallback((text: string) => show({ text, isQuiet: true }), [show]);
   const dismiss = useCallback(() => setAnnouncement(null), []);
   const spoken = useCallback(() => count.current, []);
   const timed = announcement?.action === undefined ? null : announcement.id;

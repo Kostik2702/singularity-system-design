@@ -104,12 +104,12 @@ it.each([
   const first = await one.contracts(X.id, '/edit');
 
   if (gone.length === 1) {
-    expect(first).toMatchObject({ ok: true, lost: true });
+    expect(first).toMatchObject({ ok: true, isLost: true });
   } else {
     expect(first).toMatchObject({
       ok: false,
-      written: false,
-      error: { code: 'schema_not_found', schemaLost: true },
+      isWritten: false,
+      error: { code: 'schema_not_found', isSchemaLost: true },
     });
   }
 

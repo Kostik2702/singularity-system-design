@@ -46,8 +46,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     }
   };
 
-  function handleOpenChange(next: boolean) {
-    if (!next) {
+  function handleOpenChange(isNextOpen: boolean) {
+    if (!isNextOpen) {
       onClose();
     }
   }
@@ -62,8 +62,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     void apply({ theme }, 'settings.saveFailed');
   }
 
-  function handleAutosaveChange(autosave: boolean) {
-    void apply({ autosave }, 'settings.saveFailed');
+  function handleAutosaveChange(isAutosaveOn: boolean) {
+    void apply({ autosave: isAutosaveOn }, 'settings.saveFailed');
   }
 
   function handleChangeFolder() {

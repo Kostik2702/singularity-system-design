@@ -38,8 +38,8 @@ function blockedPanelOf(input: ContractsBodyInput, block: ContractsBlock): React
       block={block}
       schemaName={schemaName}
       ownerName={ownerNameOf(block, schemaNameOf)}
-      retrying={retry.isRetrying}
-      startFailed={retry.isStartFailed}
+      isTrying={retry.isRetrying}
+      hasStartFailed={retry.isStartFailed}
       startRefusal={retry.startRefusal}
       t={screen.t}
       onRetry={() => retryRead(retryContext)}

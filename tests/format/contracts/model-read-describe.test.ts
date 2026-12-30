@@ -333,9 +333,9 @@ describe('R: readContract', () => {
     const raw = deepFreeze(structuredClone(FULL[form]!));
     const r = readContract(raw);
 
-    expect(r.known).toBe(true);
+    expect(r.isKnown).toBe(true);
 
-    if (r.known) {
+    if (r.isKnown) {
       expect(r.contract).toStrictEqual(raw);
     }
   });
@@ -347,9 +347,9 @@ describe('R: readContract', () => {
       const text = JSON.stringify(raw);
       const r = readContract(raw);
 
-      expect(r).toEqual({ known: false, raw, reason: 'unknown_form' });
+      expect(r).toEqual({ isKnown: false, raw, reason: 'unknown_form' });
 
-      if (!r.known) {
+      if (!r.isKnown) {
         expect(r.raw).toBe(raw);
       }
 
@@ -377,9 +377,9 @@ describe('R: readContract', () => {
     deepFreeze(raw);
     const r = readContract(raw);
 
-    expect(r.known).toBe(false);
+    expect(r.isKnown).toBe(false);
 
-    if (!r.known) {
+    if (!r.isKnown) {
       expect(r.reason).toBe('invalid');
       expect(r.raw).toBe(raw);
     }
@@ -390,9 +390,9 @@ describe('R: readContract', () => {
     (raw) => {
       const r = readContract(raw);
 
-      expect(r.known).toBe(false);
+      expect(r.isKnown).toBe(false);
 
-      if (!r.known) {
+      if (!r.isKnown) {
         expect(r.reason).toBe('invalid');
         expect(r.raw).toBe(raw);
       }
@@ -431,9 +431,9 @@ describe('R: readContract', () => {
     for (const raw of cases) {
       const r = readContract(deepFreeze(raw));
 
-      expect(r.known, JSON.stringify(raw)).toBe(true);
+      expect(r.isKnown, JSON.stringify(raw)).toBe(true);
 
-      if (r.known) {
+      if (r.isKnown) {
         expect(r.contract).toStrictEqual(raw);
       }
     }
@@ -446,7 +446,7 @@ describe('R: readContract', () => {
       { id: 'c', form: 'data', operation: 'merge', object: 'o' },
       { id: 'c', form: 'generic', operation: 'o', input: [{ id: 'p', name: 'n', type: 'uuid' }] },
     ]) {
-      expect(readContract(raw).known, JSON.stringify(raw)).toBe(true);
+      expect(readContract(raw).isKnown, JSON.stringify(raw)).toBe(true);
     }
   });
 
@@ -457,11 +457,11 @@ describe('R: readContract', () => {
     const doc = { formatVersion: 1 as const, schemaId: 's', edges: { e: [a, b, c] } };
     const reads = readEdgeContracts(doc, 'e');
 
-    expect(reads[0]!.known).toBe(true);
-    expect(reads[1]).toEqual({ known: false, raw: b, reason: 'duplicate_id' });
-    expect(reads[2]).toEqual({ known: false, raw: c, reason: 'duplicate_id' });
+    expect(reads[0]!.isKnown).toBe(true);
+    expect(reads[1]).toEqual({ isKnown: false, raw: b, reason: 'duplicate_id' });
+    expect(reads[2]).toEqual({ isKnown: false, raw: c, reason: 'duplicate_id' });
 
-    if (!reads[1]!.known) {
+    if (!reads[1]!.isKnown) {
       expect(reads[1]!.raw).toBe(b);
     }
   });
@@ -472,7 +472,7 @@ const read = (raw: Record<string, unknown>) => readContract(raw);
 const known = (raw: Record<string, unknown>) => {
   const r = read(raw);
 
-  if (!r.known) {
+  if (!r.isKnown) {
     throw new Error(`not known: ${JSON.stringify(raw)}`);
   }
 
@@ -593,7 +593,7 @@ describe('D / FL: describeContract', () => {
       );
 
       expect(d.flow!.arrows).toEqual([]);
-      expect(d.flow!.request.dashed).toBe(true);
+      expect(d.flow!.request.isDashed).toBe(true);
       expect(d.flow!.request.dir).toBe(direction);
       expect(d.outcomes).toEqual({ ok: [], errors: [] });
       expect(d.signature).toContain('OrderCreated');
@@ -604,14 +604,14 @@ describe('D / FL: describeContract', () => {
   it('FL4 gRPC stream marks by call kind (FR-52)', () => {
     const f = (call: string) => describeContract(known({ ...FULL.grpc, call }), 'grpc').flow!;
 
-    expect(f('unary').request.stream).toBe(false);
-    expect(f('unary').arrows[0]!.stream).toBe(false);
-    expect(f('client-streaming').request.stream).toBe(true);
-    expect(f('client-streaming').arrows[0]!.stream).toBe(false);
-    expect(f('server-streaming').request.stream).toBe(false);
-    expect(f('server-streaming').arrows[0]!.stream).toBe(true);
-    expect(f('bidi-streaming').request.stream).toBe(true);
-    expect(f('bidi-streaming').arrows[0]!.stream).toBe(true);
+    expect(f('unary').request.isStream).toBe(false);
+    expect(f('unary').arrows[0]!.isStream).toBe(false);
+    expect(f('client-streaming').request.isStream).toBe(true);
+    expect(f('client-streaming').arrows[0]!.isStream).toBe(false);
+    expect(f('server-streaming').request.isStream).toBe(false);
+    expect(f('server-streaming').arrows[0]!.isStream).toBe(true);
+    expect(f('bidi-streaming').request.isStream).toBe(true);
+    expect(f('bidi-streaming').arrows[0]!.isStream).toBe(true);
     const d = describeContract(known(FULL.grpc!), 'grpc');
 
     expect(d.flow!.request.label).toBe('Login(LoginRequest)');
@@ -646,37 +646,37 @@ describe('D / FL: describeContract', () => {
   it('D2 flags: incomplete (FR-15), formMismatch (FR-91), exampleNotJson (FR-16), unknownForm (FR-95)', () => {
     const inc = describeContract(known({ id: 'c', form: 'http', method: 'GET', path: '' }), 'http');
 
-    expect(inc.flags.incomplete).toBe(true);
+    expect(inc.flags.isIncomplete).toBe(true);
     expect(inc.missing).toEqual(['path']);
     expect(describeContract(known(FULL.http!), 'http').flags).toEqual({
-      incomplete: false,
-      formMismatch: false,
-      exampleNotJson: false,
-      unknownForm: false,
+      isIncomplete: false,
+      hasFormMismatch: false,
+      hasBrokenExample: false,
+      isUnknownForm: false,
     });
-    expect(describeContract(known(FULL.http!), 'grpc').flags.formMismatch).toBe(true);
-    expect(describeContract(known(FULL.http!), 'soap').flags.formMismatch).toBe(true);
-    expect(describeContract(known(FULL.generic!), 'soap').flags.formMismatch).toBe(false);
-    expect(describeContract(known(FULL.generic!), 'constructor').flags.formMismatch).toBe(false);
+    expect(describeContract(known(FULL.http!), 'grpc').flags.hasFormMismatch).toBe(true);
+    expect(describeContract(known(FULL.http!), 'soap').flags.hasFormMismatch).toBe(true);
+    expect(describeContract(known(FULL.generic!), 'soap').flags.hasFormMismatch).toBe(false);
+    expect(describeContract(known(FULL.generic!), 'constructor').flags.hasFormMismatch).toBe(false);
     expect(
-      describeContract(known({ ...FULL.http, example: 'не JSON' }), 'http').flags.exampleNotJson,
+      describeContract(known({ ...FULL.http, example: 'не JSON' }), 'http').flags.hasBrokenExample,
     ).toBe(true);
     expect(
       describeContract(
         known({ ...FULL.http, responses: [{ id: 'r', status: 200, example: '{"a":' }] }),
         'http',
-      ).flags.exampleNotJson,
+      ).flags.hasBrokenExample,
     ).toBe(true);
     expect(
-      describeContract(known({ ...FULL.http, example: '' }), 'http').flags.exampleNotJson,
+      describeContract(known({ ...FULL.http, example: '' }), 'http').flags.hasBrokenExample,
     ).toBe(false);
     expect(
       describeContract(known({ ...FULL.grpc, response: { message: 'R', example: 'x' } }), 'grpc')
-        .flags.exampleNotJson,
+        .flags.hasBrokenExample,
     ).toBe(true);
     expect(
       describeContract(known({ ...FULL.generic, outputExample: 'x' }), 'generic').flags
-        .exampleNotJson,
+        .hasBrokenExample,
     ).toBe(true);
     expect(
       describeContract(
@@ -685,16 +685,16 @@ describe('D / FL: describeContract', () => {
           replies: [{ id: 'w', name: 'r', direction: 'backward', example: 'x' }],
         }),
         'websocket',
-      ).flags.exampleNotJson,
+      ).flags.hasBrokenExample,
     ).toBe(true);
     const unk = describeContract(read({ id: 'c', form: 'soap', title: 'Old' }), 'http');
 
-    expect(unk.flags.unknownForm).toBe(true);
+    expect(unk.flags.isUnknownForm).toBe(true);
     expect(unk.flow).toBeNull();
     expect(unk.title).toBe('Old');
     const dmg = describeContract(read({ id: 'c', form: 'http', method: 3 }), 'http');
 
-    expect(dmg.flags.unknownForm).toBe(true);
+    expect(dmg.flags.isUnknownForm).toBe(true);
     expect(dmg.flow).toBeNull();
   });
 

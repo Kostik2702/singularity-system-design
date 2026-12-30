@@ -398,7 +398,7 @@ it('S-16 the reversal is undone between the writes and x.json is written no more
     JSON.stringify(pair) !== JSON.stringify(FORWARD) &&
     JSON.stringify(pair) !== JSON.stringify(REVERSED);
 
-  expect(question.linkedHalfSaved ?? false).toBe(apart);
+  expect(question.hasHalfSavedLink ?? false).toBe(apart);
   // the case is the one it is meant to be: the undone contracts beside the turned schema
   expect(apart).toBe(true);
   s.st.mend();
@@ -449,7 +449,7 @@ it('S-17 X is taken out again and again: one pass a save', async () => {
   expect(s.error()).toMatchObject({ code: 'schema_not_found' });
   expect(writesOf(s, X.file)).toBe(1);
   expect(writesOf(s, XC)).toBe(0);
-  expect(s.open().persistence.contractsSettled()).toBe(false);
+  expect(s.open().persistence.hasSettledContracts()).toBe(false);
   s.st.forget();
   await s.save();
   saved(s);

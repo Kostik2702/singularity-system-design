@@ -1,6 +1,6 @@
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import type { DeleteSchemaOptions, Project, ProjectResult } from '@/common/types/storage/project';
-import { nameToRestore, namedByOwnId, ownerTitle, removeFilesOfDeleted } from './contracts-sweep';
+import { nameToRestore, isNamedByOwnId, ownerTitle, removeFilesOfDeleted } from './contracts-sweep';
 import { timestamp, touched, writeChangedManifest } from './manifest';
 import { locate } from './schema-path';
 import { enqueueWrite } from './write-queue';
@@ -27,7 +27,7 @@ export function deleteSchema(
     const schemas = project.manifest.schemas.filter((_, i) => i !== index);
     let { file } = entry;
     // another writer deleted it first: what lies under its names by now may be all there is of another schema
-    let gone = false;
+    let isGone = false;
     const saved = await writeChangedManifest(
       { adapter, dir: project.dir },
       touched(project, { schemas }, timestamp(options)),
@@ -36,7 +36,7 @@ export function deleteSchema(
         // the files to remove are those `project.json` names now
         onRemoved: (now) => {
           if (now === null) {
-            gone = true;
+            isGone = true;
           } else {
             file = now;
           }
@@ -48,15 +48,15 @@ export function deleteSchema(
       return saved;
     }
 
-    const ownOnly = gone || namedByOwnId({ id: schemaId, file });
+    const isOwnOnly = isGone || isNamedByOwnId({ id: schemaId, file });
     const inside = await removeFilesOfDeleted(
       { adapter, project: saved.value },
-      { file, schemaId, isOwnOnly: ownOnly },
+      { file, schemaId, isOwnOnly },
     );
     // one that stays in memory only has no record to give a name back to
     const owner = saved.gone?.includes(inside ?? '')
       ? undefined
-      : saved.value.manifest.schemas.find((e) => e.id === inside);
+      : saved.value.manifest.schemas.find((candidate) => candidate.id === inside);
 
     if (owner !== undefined) {
       options?.onKept?.({

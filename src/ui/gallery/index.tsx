@@ -13,7 +13,7 @@ const modules = import.meta.glob<GalleryModule>('../components/*/*.gallery.tsx',
 // a stable order: by `title`, not by the order the files are walked in
 const galleries = Object.values(modules)
   .map((mod) => mod.default)
-  .sort((a, b) => a.title.localeCompare(b.title));
+  .sort((left, right) => left.title.localeCompare(right.title));
 
 const themeOptions = [
   { value: 'dark', label: 'dark' },

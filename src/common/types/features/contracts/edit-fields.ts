@@ -15,7 +15,7 @@ import type { Translate } from './translate';
 export interface TextDraft {
   draft: string;
   value: string;
-  deferred: boolean;
+  isDeferred: boolean;
   commit: (text: string) => void;
 }
 
@@ -23,7 +23,7 @@ export interface FieldViewProps {
   path: ContractPath;
   label: string;
   value: string;
-  first: boolean;
+  isFirst: boolean;
   warnings: readonly ContractWarning[];
   commands: ContractEditCommandsContext;
 }
@@ -58,51 +58,51 @@ export interface WarningNoticesProps {
 
 export interface DraftInputProps extends Omit<InputProps, 'value' | 'onChange' | 'onBlur'> {
   value: string;
-  deferred: boolean;
+  isDeferred: boolean;
   onCommit: (text: string) => void;
 }
 
 export interface TextFieldViewProps extends FieldViewProps {
-  mono: boolean | undefined;
-  hideLabel: boolean | undefined;
-  numeric: boolean | undefined;
-  deferred: boolean;
+  isMono: boolean | undefined;
+  isLabelHidden: boolean | undefined;
+  isNumeric: boolean | undefined;
+  isDeferred: boolean;
   placeholder: string | undefined;
 }
 
 export interface TextFieldProps {
   path: ContractPath;
   label: string;
-  mono?: boolean;
-  hideLabel?: boolean;
-  numeric?: boolean;
+  isMono?: boolean;
+  isLabelHidden?: boolean;
+  isNumeric?: boolean;
   /** A sample in an empty field; it never becomes the value. */
   placeholder?: string;
 }
 
 export interface AreaFieldViewProps extends FieldViewProps {
-  mono: boolean | undefined;
+  isMono: boolean | undefined;
   rows: number | undefined;
-  deferred: boolean;
+  isDeferred: boolean;
 }
 
 export interface AreaFieldProps {
   path: ContractPath;
   label: string;
-  mono?: boolean;
+  isMono?: boolean;
   rows?: number;
 }
 
 export interface PickFieldViewProps extends FieldViewProps {
   options: SelectOptions;
-  hideLabel: boolean | undefined;
+  isLabelHidden: boolean | undefined;
 }
 
 export interface PickFieldProps {
   path: ContractPath;
   label: string;
   options: SelectOptions;
-  hideLabel?: boolean;
+  isLabelHidden?: boolean;
 }
 
 export interface SegFieldViewProps extends Omit<FieldViewProps, 'warnings'> {
@@ -121,7 +121,7 @@ export interface MoveButtonsProps extends ListPosition {
 }
 
 export interface NameCellProps extends FieldCellProps, Pick<FieldRowData, 'name'> {
-  deferred: boolean;
+  isDeferred: boolean;
   warnings: readonly ContractWarning[];
 }
 
@@ -130,7 +130,7 @@ export type TypeCellProps = FieldCellProps & Pick<FieldRowData, 'type'>;
 export type RequiredCellProps = FieldCellProps & Pick<FieldRowData, 'required'>;
 
 export interface DescriptionCellProps extends FieldCellProps, Pick<FieldRowData, 'description'> {
-  deferred: boolean;
+  isDeferred: boolean;
 }
 
 export interface ActionsCellProps
@@ -141,7 +141,7 @@ export interface FieldBlockViewProps extends Pick<
   'path' | 'label' | 'warnings' | 'commands'
 > {
   fields: readonly FieldRowData[];
-  deferred: boolean;
+  isDeferred: boolean;
 }
 
 export interface FieldRowCache {
@@ -151,14 +151,14 @@ export interface FieldRowCache {
 
 export type FieldRowsInput = Pick<
   FieldBlockViewProps,
-  'path' | 'fields' | 'deferred' | 'warnings' | 'commands'
+  'path' | 'fields' | 'isDeferred' | 'warnings' | 'commands'
 >;
 
 export interface FieldCellsInput extends Pick<FieldCellProps, 'path' | 'commands'> {
   field: FieldRowData;
   index: number;
   total: number;
-  deferred: boolean;
+  isDeferred: boolean;
   nameWarnings: readonly ContractWarning[];
 }
 

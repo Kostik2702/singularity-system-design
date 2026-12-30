@@ -40,13 +40,13 @@ async function sit(kind: Kind = 'memory', seeds: Seed[] = [X, Y, Z]) {
   const session = createProjectSession({
     storage: st,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: () => undefined,
   });
 
   session.start();
   const snap = () => session.getSnapshot();
-  const idle = () => until(() => expect([snap().busy, snap().loading]).toEqual([false, false]));
+  const idle = () => until(() => expect([snap().isBusy, snap().isLoading]).toEqual([false, false]));
 
   await idle();
   let place = 40;
@@ -271,7 +271,7 @@ describe('a walk of two programs: after every write the list is that of project.
       const listed = s.list();
       const wrote = await inside();
 
-      await until(() => expect(s.snap().busy).toBe(false));
+      await until(() => expect(s.snap().isBusy).toBe(false));
       const why = steps.join(' | ');
       const disk = await idsOnDisk(w);
       const open = s.open();

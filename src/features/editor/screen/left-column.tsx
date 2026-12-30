@@ -4,7 +4,7 @@ import type { SchemaOperationResult } from '@/common/types/features/editor/proje
 import { useTranslation } from '@/i18n';
 import { Palette, SchemaList } from '@/features/editor/left-panel';
 
-function done(result: SchemaOperationResult) {
+function isDone(result: SchemaOperationResult) {
   return result.ok;
 }
 
@@ -26,9 +26,9 @@ export function LeftColumn({
     >
       <SchemaList
         {...list}
-        onCreate={async (name) => done(await onCreate(name))}
-        onRename={async (id, name) => done(await onRename(id, name))}
-        onDelete={async (id) => done(await onDelete(id))}
+        onCreate={async (name) => isDone(await onCreate(name))}
+        onRename={async (id, name) => isDone(await onRename(id, name))}
+        onDelete={async (id) => isDone(await onDelete(id))}
       />
       {onAdd ? <Palette onAdd={onAdd} /> : null}
     </aside>

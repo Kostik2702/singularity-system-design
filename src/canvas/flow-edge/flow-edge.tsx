@@ -46,7 +46,7 @@ export function FlowEdge(props: EdgeProps<SchemaFlowEdge>) {
         y={labelY}
         color={edgeColor(selected)}
         onSize={onLabelSize}
-        watch={selected || members !== undefined}
+        shouldWatch={selected || members !== undefined}
         onDoubleClick={handleDoubleClick}
       />
       {isEditable && selected && (

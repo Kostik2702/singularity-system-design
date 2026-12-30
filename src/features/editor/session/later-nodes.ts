@@ -2,12 +2,12 @@ import type { SessionContext } from '@/common/types/features/editor/session-cont
 import type { LaterNode } from '@/common/types/features/editor/project-session';
 import { hasWorked } from './session-context';
 
-export function takesLater(context: SessionContext): boolean {
-  return context.state.busy && context.later.takesNodes && !hasWorked(context);
+export function canTakeLater(context: SessionContext): boolean {
+  return context.state.isBusy && context.later.canTakeNodes && !hasWorked(context);
 }
 
 export function addLater(context: SessionContext, node: LaterNode): boolean {
-  if (!takesLater(context)) {
+  if (!canTakeLater(context)) {
     return false;
   }
 

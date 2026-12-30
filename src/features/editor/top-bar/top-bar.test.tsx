@@ -463,7 +463,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
     const names = ['aria-label', 'aria-keyshortcuts'].map((a) => undo.getAttribute(a));
 
     undo.focus();
-    view.rerender(bar({ onUndo, onRedo, historyHeld: true }));
+    view.rerender(bar({ onUndo, onRedo, isHistoryHeld: true }));
 
     for (const id of ['btn-undo', 'btn-redo']) {
       const button = screen.getByTestId(id) as HTMLButtonElement;
@@ -481,7 +481,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
     expect(onRedo).not.toHaveBeenCalled();
     expect(['aria-label', 'aria-keyshortcuts'].map((a) => undo.getAttribute(a))).toEqual(names);
     expect(document.activeElement).toBe(undo);
-    view.rerender(bar({ onUndo, onRedo, historyHeld: false }));
+    view.rerender(bar({ onUndo, onRedo, isHistoryHeld: false }));
     expect(undo.getAttribute('aria-disabled')).toBeNull();
     expect(document.activeElement).toBe(undo);
     fireEvent.click(undo);
@@ -491,7 +491,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
   it('кнопка без шага при ожидании - aria-disabled без disabled и без вызова шага', () => {
     const { onUndo, onRedo } = fns();
 
-    render(bar({ canUndo: false, canRedo: false, historyHeld: true, onUndo, onRedo }));
+    render(bar({ canUndo: false, canRedo: false, isHistoryHeld: true, onUndo, onRedo }));
 
     for (const id of ['btn-undo', 'btn-redo']) {
       const button = screen.getByTestId(id) as HTMLButtonElement;
@@ -514,7 +514,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
     const base = markup();
 
     cleanup();
-    render(bar({ ...extra, historyHeld: false }));
+    render(bar({ ...extra, isHistoryHeld: false }));
     expect(markup()).toBe(base);
   });
 
@@ -525,7 +525,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
     const base = markup();
 
     cleanup();
-    render(bar({ ...extra, historyHeld: true }));
+    render(bar({ ...extra, isHistoryHeld: true }));
     expect(markup()).toBe(base);
   });
 });

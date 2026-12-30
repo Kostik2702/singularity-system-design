@@ -21,17 +21,17 @@ export async function writeContractsPart(
 ): ReturnType<SessionContractsParts['write']> {
   const { storage, queue, schemaId } = context;
 
-  if ((isUntouched || isKept) && isBlank(doc)) {
+  if ((isUntouched || isKept) && isEmptyDocument(doc)) {
     return;
   }
 
   if (isUntouched) {
-    context.base = { kind: CONTRACTS_OWNERSHIP.unsure, untouched: isUntouched };
+    context.base = { kind: CONTRACTS_OWNERSHIP.unsure, isUntouched };
   }
 
-  // of this call only: left in `base`, `keep` would keep a later edit off the disk
+  // of this call only: left in `base`, `shouldKeep` would keep a later edit off the disk
   const from: ContractsBase = isKept
-    ? { kind: CONTRACTS_OWNERSHIP.unsure, keep: isKept }
+    ? { kind: CONTRACTS_OWNERSHIP.unsure, shouldKeep: isKept }
     : context.base;
   const seen: SeenWriteFailure = {};
   const result = await queueContractsWrite(context, seen, (current) =>
@@ -51,8 +51,8 @@ export async function writeContractsPart(
   context.base = oursAt(context, queue.project());
   tellAside(context, result.value);
 
-  if (result.lost) {
-    return { schemaLost: true };
+  if (result.isLost) {
+    return { isSchemaLost: true };
   }
 }
 
@@ -60,7 +60,7 @@ export async function writeContractsPart(
  * Such a document is not worth a file of its own. A key this format does not know counts as
  * content.
  */
-function isBlank(doc: ContractsFile): boolean {
+function isEmptyDocument(doc: ContractsFile): boolean {
   return (
     Object.values(doc.edges).every((list) => list.length === 0) &&
     Object.keys(doc).every((key) => (CONTRACTS_FILE_KEYS as readonly string[]).includes(key))
@@ -74,8 +74,8 @@ function noteFailedWrite(
 ): void {
   // Written, only the stamp in `project.json` failed: the file is ours and a repeat must not copy
   // it. The copy made earlier is told now, the repeat makes none.
-  if (failure?.written) {
-    context.base = failure.repeated
+  if (failure?.isWritten) {
+    context.base = failure.isRepeated
       ? { kind: CONTRACTS_OWNERSHIP.unsure }
       : oursAt(context, context.queue.project());
     tellAside(context, failure);
@@ -83,22 +83,22 @@ function noteFailedWrite(
     return;
   }
 
-  reviseBaseAfterRefusal(context, error, failure?.repeated);
+  reviseBaseAfterRefusal(context, error, failure?.isRepeated);
   keepForLater(context, failure);
 }
 
 function reviseBaseAfterRefusal(
   context: SessionContractsContext,
   error: ProjectError,
-  repeated: true | undefined,
+  isRepeated: true | undefined,
 ): void {
   // Another writer had a hand in the files (another owner of the schema file, its contracts path
   // given away, or a repeat refused): read before every write until one passes.
   const { code } = error;
-  const meddled =
+  const isFileForeign =
     code === PROJECT_ERROR.schemaMismatch || code === PROJECT_ERROR.contractsPathConflict;
 
-  if ((meddled || repeated) && context.base.kind !== CONTRACTS_OWNERSHIP.unsure) {
+  if ((isFileForeign || isRepeated) && context.base.kind !== CONTRACTS_OWNERSHIP.unsure) {
     context.base = { kind: CONTRACTS_OWNERSHIP.unsure };
   }
 

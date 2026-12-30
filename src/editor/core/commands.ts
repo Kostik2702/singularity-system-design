@@ -21,7 +21,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { SchemaGraph } from '@/common/types/model/contracts/selection';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
-import { edgeWaypoints, samePoints } from '@/model';
+import { edgeWaypoints, hasSamePoints } from '@/model';
 import {
   addEdge,
   addNode,
@@ -141,7 +141,7 @@ function replaceWaypoints(draft: SchemaFile, command: SetEdgeWaypointsCommand): 
 function hasSameWaypoints(draft: SchemaFile, command: SetEdgeWaypointsCommand): boolean {
   return (
     draft.edges.some((edge) => edge.id === command.id) &&
-    samePoints(edgeWaypoints(draft, command.id), command.waypoints)
+    hasSamePoints(edgeWaypoints(draft, command.id), command.waypoints)
   );
 }
 

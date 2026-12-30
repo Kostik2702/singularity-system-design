@@ -14,7 +14,7 @@ export interface EdgeLabelProps {
    * Keep watching the size after it is told at the draw and at a change of the text (default). A name
    * nobody reads the size of is not watched: a watch on each of hundreds of names costs every frame.
    */
-  watch?: boolean;
+  shouldWatch?: boolean;
   /** A double click on the name: the edge takes a bend where it fell, as on the line. */
   onDoubleClick?: (event: MouseEvent) => void;
 }

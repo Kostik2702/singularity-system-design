@@ -7,7 +7,7 @@ import type {
 import type { Point } from '@/common/types/canvas/point';
 import type { RouteGrid } from '@/common/types/canvas/route-grid';
 import type { RouteAttempt, RouteRun } from '@/common/types/canvas/route-search';
-import { bodiesOf, boxBehind, inside } from './edge-path-boxes';
+import { bodiesOf, boxBehind, isInsideBox } from './edge-path-boxes';
 import { pointAt, routeGrid } from './edge-path-grid';
 import { separated } from './edge-path-hairpins';
 import { HEADING_COUNT, simplify } from './edge-path-legs';
@@ -44,7 +44,7 @@ export function routed(
     : ([boxBehind(source), boxBehind(target)] as const);
 
   // a bend inside a node cannot be reached from outside it
-  if (isSolid && bends.some((bend) => boxes.some((box) => inside(box, bend)))) {
+  if (isSolid && bends.some((bend) => boxes.some((box) => isInsideBox(box, bend)))) {
     return null;
   }
 
@@ -61,7 +61,7 @@ export function routed(
     // after more than `MOST_STEPS` (a search that stopped at its limit, here or on the grid without
     // lanes) it is not shown that there is no line: the other grids have no more steps to give
     if (isSolid && run.steps > MOST_STEPS) {
-      spent.exhausted = true;
+      spent.isExhausted = true;
     }
 
     return null;
@@ -82,9 +82,9 @@ function bendsToPass(source: PathAnchor, target: PathAnchor, waypoints: readonly
 
   for (const bend of waypoints) {
     const previous = bends[bends.length - 1] ?? source;
-    const same = (other: Point) => other.x === bend.x && other.y === bend.y;
+    const isSamePoint = (other: Point) => other.x === bend.x && other.y === bend.y;
 
-    if (!same(previous) && !same(target) && !same(source)) {
+    if (!isSamePoint(previous) && !isSamePoint(target) && !isSamePoint(source)) {
       bends.push(bend);
     }
   }
@@ -100,7 +100,7 @@ function untangled(run: RouteRun, closed: ReadonlySet<number>): number[] | null 
 
   if (run.searches > (hasLanes ? MOST_SEARCHES : FIRST_SEARCHES)) {
     if (isSolid && hasLanes) {
-      run.spent.exhausted = true;
+      run.spent.isExhausted = true;
     }
 
     return null;

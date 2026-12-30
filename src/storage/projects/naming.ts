@@ -74,8 +74,8 @@ const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
  * `taken` holds lowercase names; the comparison ignores case. The base (with its suffix) stays within 60 characters.
  */
 export function uniqueName(base: string, extension: string, taken: ReadonlySet<string>): string {
-  for (let n = 1; ; n += 1) {
-    const suffix = n === 1 ? '' : `-${n}`;
+  for (let ordinal = 1; ; ordinal += 1) {
+    const suffix = ordinal === 1 ? '' : `-${ordinal}`;
     const stem = trimHyphens(base.slice(0, NAME_LIMIT_CHARS - suffix.length));
     const candidate = `${stem}${suffix}`;
 

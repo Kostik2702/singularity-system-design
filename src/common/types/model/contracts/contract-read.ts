@@ -5,12 +5,12 @@ import type { Contract } from './contract';
 export type ContractRead = KnownContractRead | UnknownContractRead;
 
 export interface KnownContractRead {
-  known: true;
+  isKnown: true;
   contract: Contract;
 }
 
 export interface UnknownContractRead {
-  known: false;
+  isKnown: false;
   raw: unknown;
   reason: ValueOf<typeof CONTRACT_READ_ERROR>;
 }

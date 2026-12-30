@@ -2,7 +2,7 @@
 // SSD-944 (tester), S-3, S-4 and S-9 through the session: X is open and is renamed, its entry is gone, and another program
 // gives x.json away between two readings of it. What the person sees: the refusal, the bar, and what «Сохранить схему» does.
 import { describe, expect, it } from 'vitest';
-import { barStands } from '@/features/editor/screen/project-session';
+import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsOf, part, schemaOf, text } from '@tests/storage/stale-project/support';
 import { D, X, XC, Z, afterRead, room, undo, whole } from './loss';
 import type { Stage } from './loss';
@@ -11,7 +11,7 @@ import { until } from './stage';
 
 const yOf = (more: object = {}) => text({ ...schemaOf('sch_y', 'y'), ...more });
 const listY = (s: Stage) => s.w.edit((all) => [...all, { id: 'sch_y', file: X.file, name: 'y' }]);
-const bar = (s: Stage) => barStands(s.session.getSnapshot(), false);
+const bar = (s: Stage) => isLostBarShown(s.session.getSnapshot(), false);
 const list = (s: Stage) => s.session.getSnapshot().project.manifest.schemas.map((e) => e.id);
 
 type Row = [nth: number, what: string, content: string | null, code: string, stands: boolean];

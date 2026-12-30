@@ -13,23 +13,23 @@ import { enterView, leaveView, runWithContracts } from '@/features/editor/sessio
 import { writeContractsPart } from '@/features/editor/session-contracts/write';
 
 export function createSessionContracts(options: SessionContractsOptions): SessionContractsParts {
-  const { storage, queue, store, schemaId, contractsSettled, isCurrent, onAside } = options;
+  const { storage, queue, store, schemaId, hasSettledContracts, isCurrent, onAside } = options;
   const context: SessionContractsContext = {
     storage,
     queue,
     store,
     schemaId,
-    contractsSettled,
+    hasSettledContracts,
     isCurrent,
     onAside,
     base: { kind: CONTRACTS_OWNERSHIP.ours },
     told: undefined,
     active: null,
     loading: null,
-    starting: false,
-    inView: false,
+    isStartingOver: false,
+    isInView: false,
     loaders: 0,
-    releaseWhenSettled: false,
+    shouldReleaseWhenSettled: false,
     unwatch: null,
     pendingAside: null,
     watched: null,
@@ -45,7 +45,7 @@ export function createSessionContracts(options: SessionContractsOptions): Sessio
       readForExport: () => readForExport(context),
       withContracts: (run) => runWithContracts(context, run),
     },
-    write: (doc, untouched, keep) =>
-      writeContractsPart(context, { doc, isUntouched: untouched, isKept: keep }),
+    write: (doc, isUntouched, shouldKeep) =>
+      writeContractsPart(context, { doc, isUntouched, isKept: shouldKeep }),
   };
 }

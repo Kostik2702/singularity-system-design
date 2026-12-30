@@ -138,7 +138,7 @@ async function world(
     const session = createProjectSession({
       storage,
       initial: from,
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: vi.fn(),
     });
 
@@ -181,7 +181,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const baks = await w.baks();
 
       expect(baks).toHaveLength(1);
-      expect(result).toMatchObject({ ok: false, written: true, aside: baks[0] });
+      expect(result).toMatchObject({ ok: false, isWritten: true, aside: baks[0] });
       expect(await w.raw(baks[0]!)).toBe(appeared);
       expect(JSON.parse(await w.raw(w.cPath))).toEqual(ours);
       expect(await w.raw(w.manifest)).toBe(before);
@@ -196,7 +196,7 @@ for (const kind of ['memory', 'disk'] as const) {
         kind: 'ours',
       });
 
-      expect(result).toMatchObject({ ok: false, written: true, aside: null });
+      expect(result).toMatchObject({ ok: false, isWritten: true, aside: null });
       expect(await w.baks()).toEqual([]);
     });
 
@@ -211,7 +211,7 @@ for (const kind of ['memory', 'disk'] as const) {
       });
       const baks = await w.baks();
 
-      expect(result).toMatchObject({ ok: false, written: false, aside: baks[0] });
+      expect(result).toMatchObject({ ok: false, isWritten: false, aside: baks[0] });
       expect(await w.raw(w.cPath)).toBe(appeared);
     });
 
@@ -223,7 +223,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const baks = await w.baks();
 
       expect(baks).toHaveLength(1);
-      expect(result).toMatchObject({ ok: false, written: true, aside: baks[0] });
+      expect(result).toMatchObject({ ok: false, isWritten: true, aside: baks[0] });
       expect(await w.raw(baks[0]!)).toBe('not json');
       expect(JSON.parse(await w.raw(w.cPath))).toEqual({
         formatVersion: 1,
@@ -238,7 +238,7 @@ for (const kind of ['memory', 'disk'] as const) {
       w.failStamp();
       const result = await setAsideContracts(w.storage, w.project, w.alphaId);
 
-      expect(result).toMatchObject({ ok: false, written: true, aside: null });
+      expect(result).toMatchObject({ ok: false, isWritten: true, aside: null });
       expect(await w.baks()).toEqual([]);
       expect(JSON.parse(await w.raw(w.cPath)).edges).toEqual({});
     });
@@ -250,7 +250,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const result = await setAsideContracts(w.storage, w.project, w.alphaId);
       const baks = await w.baks();
 
-      expect(result).toMatchObject({ ok: false, written: false, aside: baks[0] });
+      expect(result).toMatchObject({ ok: false, isWritten: false, aside: baks[0] });
       expect(await w.raw(w.cPath)).toBe('not json');
     });
 

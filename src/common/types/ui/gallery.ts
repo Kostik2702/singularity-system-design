@@ -4,7 +4,7 @@ export interface GalleryExample {
   name: string;
   render: () => ReactNode;
   /** The example covers the page (a modal of Radix), so the page shows it on a button press. */
-  overlay?: boolean;
+  isOverlay?: boolean;
 }
 
 export interface GalleryDefinition {

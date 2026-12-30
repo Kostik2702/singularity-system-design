@@ -4,7 +4,7 @@ import type { ProjectListState } from './project-list';
 export interface ProjectsScreenProps {
   onOpen(project: Project): void;
   /** A window is open above the screen: the focus is its own. */
-  covered?: boolean;
+  isCovered?: boolean;
 }
 
 export interface ProjectsEmptyProps {
@@ -23,7 +23,7 @@ export interface ProjectsListProps {
 export interface ProjectsFooterProps {
   /** Nothing is drawn while the list is being read; a failed reading is told of here. */
   listStatus: ProjectListState['status'];
-  folderFailed: boolean;
+  hasFolderFailed: boolean;
   projectsRoot: string;
   onChangeFolder(): void;
 }

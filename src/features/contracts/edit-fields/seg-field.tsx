@@ -8,7 +8,7 @@ export function SegField({ path, label, options }: SegFieldProps) {
   const commands = useEditCommands();
   const view = useEditSelect((data) => ({
     value: str(getAt(data.raw, path)),
-    first: key === data.firstKey,
+    isFirst: key === data.firstKey,
   }));
 
   return <SegFieldView path={path} label={label} options={options} commands={commands} {...view} />;

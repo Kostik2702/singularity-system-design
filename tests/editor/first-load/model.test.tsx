@@ -144,7 +144,7 @@ async function run(seed: number): Promise<void> {
     const again = what.endsWith('/x.json');
 
     if (again) {
-      check(!now().loading, 'X is read again while it is awaited');
+      check(!now().isLoading, 'X is read again while it is awaited');
     }
 
     if (!chaos) {
@@ -185,7 +185,7 @@ async function run(seed: number): Promise<void> {
   const session = createProjectSession({
     storage: disk,
     initial,
-    getAutosave: () => settings.autosave,
+    isAutosaveOn: () => settings.autosave,
     onLeave: () => {
       left += 1;
       met.left += 1;
@@ -224,14 +224,14 @@ async function run(seed: number): Promise<void> {
     const before = previous;
 
     previous = state;
-    check(before.loading || !state.loading, 'the wait came back');
+    check(before.isLoading || !state.isLoading, 'the wait came back');
 
     // the question about the open schema stays in front of the user, the click goes
     if (state.leaveQuestion !== null) {
       waiting = null;
     }
 
-    if (state.notice?.kind === 'load' && state.notice !== before.notice && !state.busy) {
+    if (state.notice?.kind === 'load' && state.notice !== before.notice && !state.isBusy) {
       // only the first read reports without an action of the user
       check(state.session === null, 'the failed read of X is told over an open schema');
       check(before.notice === null, 'the failed read of X took away the notice of an action');
@@ -249,7 +249,7 @@ async function run(seed: number): Promise<void> {
 
     const id = state.session?.schemaId ?? null;
 
-    trace.push(`OPEN ${id}${state.busy ? ' busy' : ''}`);
+    trace.push(`OPEN ${id}${state.isBusy ? ' busy' : ''}`);
 
     if (id !== null) {
       check(
@@ -260,7 +260,7 @@ async function run(seed: number): Promise<void> {
       openedOnce.add(state.session!);
     }
 
-    if (!state.busy) {
+    if (!state.isBusy) {
       check(
         before.session === null && !everOpened && id === X.id && xRead.well,
         `${id} was opened without an action of the user over ${before.session?.schemaId ?? null}`,
@@ -325,7 +325,7 @@ async function run(seed: number): Promise<void> {
       }
 
       met.clickWaited += 1;
-      const { busy, session: open, loading, leaveQuestion, notice } = now();
+      const { isBusy: busy, session: open, isLoading: loading, leaveQuestion, notice } = now();
       const carried =
         busy ||
         leaveQuestion !== null ||
@@ -345,7 +345,7 @@ async function run(seed: number): Promise<void> {
     return schemas[pick(schemas.length)]?.id;
   };
 
-  const idle = () => !now().busy && behind === 0 && now().leaveQuestion === null;
+  const idle = () => !now().isBusy && behind === 0 && now().leaveQuestion === null;
   const begin = () => {
     if (idle()) {
       asked = { chosen: new Set(), created: false, removed: new Set() };
@@ -355,7 +355,7 @@ async function run(seed: number): Promise<void> {
   // SSD-905, SSD-949: a renaming or a deletion confirmed while any action, or what was confirmed behind it, runs is
   // carried out in its turn, the question about the open schema standing or not (SSD-949, FR-3, G-24).
   let behind = 0;
-  const inTurn = () => now().busy || behind > 0;
+  const inTurn = () => now().isBusy || behind > 0;
   const takesItsTurn = (what: string, done: Promise<SchemaOperationResult>) => {
     behind += 1;
     void done.then((result) => {
@@ -375,7 +375,7 @@ async function run(seed: number): Promise<void> {
       return void track(session.remove(id));
     }
 
-    if (id === X.id && now().loading) {
+    if (id === X.id && now().isLoading) {
       met.deletedWhileAwaited += 1;
     }
 
@@ -417,7 +417,7 @@ async function run(seed: number): Promise<void> {
       xRead[well ? 'well' : 'failed'] = true;
       const open = state.session;
 
-      if (state.busy) {
+      if (state.isBusy) {
         met.readInAnAction += 1;
       }
 
@@ -445,7 +445,7 @@ async function run(seed: number): Promise<void> {
         met.readOverAnEdit += 1;
       }
 
-      if (state.loading && !state.busy && !well) {
+      if (state.isLoading && !state.isBusy && !well) {
         met.failedAlone += 1;
       }
     } else if (!well && kept!.what === `read ${DIR}/${X.file}`) {
@@ -456,7 +456,7 @@ async function run(seed: number): Promise<void> {
   };
 
   const act = async () => {
-    const { session: current, busy, loading, leaveQuestion } = now();
+    const { session: current, isBusy: busy, isLoading: loading, leaveQuestion } = now();
 
     if (leaveQuestion !== null && rand() < 0.6) {
       const answer = (['save', 'discard', 'cancel'] as const)[pick(3)]!;
@@ -494,12 +494,12 @@ async function run(seed: number): Promise<void> {
           met.clickedWhileAwaited += 1;
         }
 
-        if (now().busy && now().leaveQuestion === null) {
+        if (now().isBusy && now().leaveQuestion === null) {
           waiting = id;
         }
 
         // a row pressed while the way out still writes keeps the user in the project
-        if (now().busy && now().leaveQuestion === null && !removed.has(id)) {
+        if (now().isBusy && now().leaveQuestion === null && !removed.has(id)) {
           if (leaving) {
             met.wayOutCalledOff += 1;
           }
@@ -519,7 +519,7 @@ async function run(seed: number): Promise<void> {
         begin();
 
         // the end of the last confirmed one may be told a few turns after the queue is free again
-        if (!now().busy && now().leaveQuestion === null) {
+        if (!now().isBusy && now().leaveQuestion === null) {
           asked.created = true;
         }
 
@@ -546,7 +546,7 @@ async function run(seed: number): Promise<void> {
 
         trace.push(`rename ${id}${down ? ' pressed' : ''}`);
         const queued = inTurn();
-        const runs = !now().busy && behind === 0;
+        const runs = !now().isBusy && behind === 0;
 
         begin();
         const done = track(session.rename(id, `R${count}`));
@@ -715,7 +715,7 @@ async function run(seed: number): Promise<void> {
 
     await calm(8);
 
-    if (parked.length === 0 && pending.size === 0 && !now().busy) {
+    if (parked.length === 0 && pending.size === 0 && !now().isBusy) {
       break;
     }
   }
@@ -724,7 +724,7 @@ async function run(seed: number): Promise<void> {
 
   expect(problems[0], problems[0]).toBeUndefined();
   expect(
-    { pending: pending.size, busy: now().busy, loading: now().loading, parked: parked.length },
+    { pending: pending.size, busy: now().isBusy, loading: now().isLoading, parked: parked.length },
     say('something never ended'),
   ).toEqual({ pending: 0, busy: false, loading: false, parked: 0 });
   // a deletion that was carried out stays carried out

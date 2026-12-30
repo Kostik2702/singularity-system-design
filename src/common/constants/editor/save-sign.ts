@@ -1,9 +1,9 @@
 export const SAVE_SIGN = {
-  schemaWritten: 'schemaWritten',
-  schemaMoved: 'schemaMoved',
-  contractsWritten: 'contractsWritten',
-  sheetKept: 'sheetKept',
-  schemaLost: 'schemaLost',
-  foreignProject: 'foreignProject',
-  schemaReturned: 'schemaReturned',
+  isSchemaWritten: 'isSchemaWritten',
+  hasSchemaMoved: 'hasSchemaMoved',
+  hasWrittenContracts: 'hasWrittenContracts',
+  isSheetKept: 'isSheetKept',
+  isSchemaLost: 'isSchemaLost',
+  isForeignProject: 'isForeignProject',
+  hasSchemaReturned: 'hasSchemaReturned',
 } as const;

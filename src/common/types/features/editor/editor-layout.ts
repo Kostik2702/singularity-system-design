@@ -8,7 +8,7 @@ export interface EditorLayoutProps {
   center: ReactNode;
   right?: ReactNode;
   /** The right column ignores pointer and keys while the sheet is being switched. */
-  rightInert?: boolean;
+  isRightInert?: boolean;
   /** The status bar and what hangs on the whole screen, such as dialogs. */
   bottom?: ReactNode;
 }
@@ -17,6 +17,6 @@ export interface EditorFrameProps extends Pick<EditorLayoutProps, 'left'> {
   children: ReactNode;
 }
 
-export interface EditorRightColumnProps extends Pick<EditorLayoutProps, 'rightInert'> {
+export interface EditorRightColumnProps extends Pick<EditorLayoutProps, 'isRightInert'> {
   children: ReactNode;
 }

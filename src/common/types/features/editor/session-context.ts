@@ -19,7 +19,7 @@ import type {
 /** What the parts of a project session (`features/editor/session`) keep between their calls. */
 export interface SessionContext {
   readonly storage: StorageAdapter;
-  /** The schema that `start` opens by itself; `loading` says whether it is still awaited. */
+  /** The schema that `start` opens by itself; `isLoading` says whether it is still awaited. */
   readonly firstId: string | undefined;
   readonly queue: ProjectWriteQueue;
   callbacks: ProjectSessionCallbacks;
@@ -84,7 +84,7 @@ export interface PendingReversalContext {
 
 export interface LaterNodesContext {
   /** Only a create, or a renaming begun by a press, keeps a palette type for later. */
-  takesNodes: boolean;
+  canTakeNodes: boolean;
   waiting: LaterNode[];
   /** The kept types, given to the session open once it is decided which one that is. */
   handed: HandedNodes | null;
@@ -127,26 +127,26 @@ export interface OperationsContext {
    * The running operation is a create or rename, so it may hold its end for a release of the
    * pointer.
    */
-  postponing: boolean;
+  isPostponing: boolean;
   /** Settles when the pointer down at the start of the running create or rename is released. */
   pointerHeld: Promise<void>;
   /**
    * Whether the open schema changed since the operation was asked for, at the press or the answer.
    */
-  editedSince: () => boolean;
+  hasEditedSince: () => boolean;
   /** The press that began the running create or rename was on a control of the right column. */
-  pressedControl: boolean;
+  hasPressedControl: boolean;
   /** The holders of `holdOpen`. */
   openHolders: Set<OpenHold>;
   /**
-   * Renames and deletions confirmed during an operation, run one by one after it. `drop`: never
+   * Renames and deletions confirmed during an operation, run one by one after it. `shouldDrop`: never
    * run.
    */
-  confirmed: ((drop?: true) => void)[];
+  confirmed: ((shouldDrop?: true) => void)[];
   /** From an operation to the end of the last confirmed one, the ticks between them included. */
-  following: boolean;
+  isFollowing: boolean;
   /** The running creation asked nothing about unsaved changes: the open schema stayed. */
-  unasked: boolean;
+  isUnasked: boolean;
   /**
    * Presses seen when the latest creation was asked for: a later one is waited for before the
    * schema changes.
@@ -158,19 +158,19 @@ export interface OpenSessionsContext {
   /** The key of the latest session made. */
   keyCounter: number;
   /** The way out went through: a first schema read after it is not opened. */
-  departed: boolean;
+  hasDeparted: boolean;
   /**
    * Set once the way out is decided: a late event of the mounted screen (a bend drag, a key) must
    * not change the document after its last write. Earlier moves stay.
    */
-  frozen: boolean;
+  isFrozen: boolean;
   /**
    * Sessions given up by "Don't save": nothing of them reaches the disk, by autosave or the final
    * flush of `close`, and the window guard counts them as saved.
    */
   discarded: Set<number>;
   /** A way out is under way: Delete must not take anything off a sheet shown as unavailable. */
-  departing: boolean;
+  isDeparting: boolean;
 }
 
 export interface LeaveQuestionContext {

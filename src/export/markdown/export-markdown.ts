@@ -49,8 +49,11 @@ function propSentences(
     return [];
   }
 
-  const known = new Set(fields.map((f) => f.key));
-  const keys = [...fields.map((f) => f.key), ...Object.keys(props).filter((k) => !known.has(k))];
+  const known = new Set(fields.map((field) => field.key));
+  const keys = [
+    ...fields.map((field) => field.key),
+    ...Object.keys(props).filter((key) => !known.has(key)),
+  ];
   const out: string[] = [];
 
   for (const key of keys) {
@@ -130,8 +133,8 @@ function section(heading: string, lines: readonly string[]): string[] {
 /** Blocks separated by a blank line, one trailing newline, no trailing spaces. */
 function join(blocks: readonly (readonly string[])[]): string {
   return `${blocks
-    .filter((b) => b.length > 0)
-    .map((b) => b.join('\n'))
+    .filter((block) => block.length > 0)
+    .map((block) => block.join('\n'))
     .join('\n\n')}\n`;
 }
 
@@ -148,10 +151,12 @@ export function exportSchemaMarkdown(
     throw new Error('exportSchemaMarkdown: contracts need both the document and the renderer');
   }
 
-  const names = new Map(schema.nodes.map((n) => [n.id, displayName(n.name, n.id)] as const));
-  const isNote = (n: SchemaNode): boolean => !getNodeType(n.type).semantic;
+  const names = new Map(
+    schema.nodes.map((node) => [node.id, displayName(node.name, node.id)] as const),
+  );
+  const isNote = (node: SchemaNode): boolean => !getNodeType(node.type).isSemantic;
   const nodes = schema.nodes.filter((node) => !isNote(node)).map((node) => nodeLine(node, labels));
-  const edges = schema.edges.map((e) => edgeLine(e, names, labels));
+  const edges = schema.edges.map((edge) => edgeLine(edge, names, labels));
   const notes = schema.nodes.filter(isNote).map((node) => noteLine(node, labels));
 
   return join([

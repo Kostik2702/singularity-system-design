@@ -40,7 +40,7 @@ async function opened() {
     const session = createProjectSession({
       storage: st,
       initial: project,
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: vi.fn(),
     });
 

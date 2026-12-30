@@ -1,4 +1,4 @@
-import * as z from 'zod/mini';
+import * as zod from 'zod/mini';
 import type { DataContract } from '@/common/types/model/contracts/contract';
 import type { ContractFormDef } from '@/common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
@@ -17,21 +17,21 @@ import {
   tag,
 } from './shared';
 
-export const DataContractSchema = z.looseObject({
+export const DataContractSchema = zod.looseObject({
   ...commonShape(EDGE_TYPE.data),
-  operation: z.string(),
-  object: z.string(),
+  operation: zod.string(),
+  object: zod.string(),
   condition: OptionalFields,
   conditionText: OptionalText,
   data: OptionalFields,
   result: OptionalFields,
   example: OptionalText,
-  errors: z.optional(z.array(CodeItemSchema)),
+  errors: zod.optional(zod.array(CodeItemSchema)),
   consistency: OptionalText,
 });
 
-function signature(c: DataContract): string {
-  return nonBlank([c.operation.trim(), c.object.trim()]).join(' ');
+function signature(contract: DataContract): string {
+  return nonBlank([contract.operation.trim(), contract.object.trim()]).join(' ');
 }
 
 export const dataForm: ContractFormDef<DataContract> = {
@@ -44,30 +44,38 @@ export const dataForm: ContractFormDef<DataContract> = {
     object: '',
   }),
   signature,
-  outcomes: (c) => ({ ok: fieldNames(c.result), errors: errorCodes(c.errors) }),
-  flow: (c) => ({
-    request: { label: signature(c), dir: MESSAGE_DIRECTION.forward, dashed: false, stream: false },
+  outcomes: (contract) => ({
+    ok: fieldNames(contract.result),
+    errors: errorCodes(contract.errors),
+  }),
+  flow: (contract) => ({
+    request: {
+      label: signature(contract),
+      dir: MESSAGE_DIRECTION.forward,
+      isDashed: false,
+      isStream: false,
+    },
     arrows: mergeArrows([
       {
         dir: MESSAGE_DIRECTION.backward,
-        stream: false,
+        isStream: false,
         tags: [
-          ...firstFieldName(c.result).map((name) => tag(name, CONTRACT_FLOW_TONE.success)),
-          ...errorCodes(c.errors).map((code) => tag(code, CONTRACT_FLOW_TONE.danger)),
+          ...firstFieldName(contract.result).map((name) => tag(name, CONTRACT_FLOW_TONE.success)),
+          ...errorCodes(contract.errors).map((code) => tag(code, CONTRACT_FLOW_TONE.danger)),
         ],
       },
     ]),
   }),
-  missing: (c) =>
+  missing: (contract) =>
     missingOf([
-      ['operation', c.operation],
-      ['object', c.object],
+      ['operation', contract.operation],
+      ['object', contract.object],
     ]),
-  warnings: (c) =>
+  warnings: (contract) =>
     blocksWarnings([
-      [['condition'], c.condition],
-      [['data'], c.data],
-      [['result'], c.result],
+      [['condition'], contract.condition],
+      [['data'], contract.data],
+      [['result'], contract.result],
     ]),
-  examples: (c) => nonBlank([c.example]),
+  examples: (contract) => nonBlank([contract.example]),
 };

@@ -8,7 +8,7 @@ const LIGHT_QUERY = '(prefers-color-scheme: light)';
 
 let stopWatchingSystem: (() => void) | null = null;
 
-function systemPrefersLight(): boolean {
+function isSystemLight(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia(LIGHT_QUERY).matches;
 }
 
@@ -27,7 +27,7 @@ export function applyTheme(mode: ThemeMode): void {
     return;
   }
 
-  const apply = () => setAttribute(systemPrefersLight() ? THEME_MODE.light : THEME_MODE.dark);
+  const apply = () => setAttribute(isSystemLight() ? THEME_MODE.light : THEME_MODE.dark);
 
   apply();
 

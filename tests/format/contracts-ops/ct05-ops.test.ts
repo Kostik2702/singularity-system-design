@@ -438,8 +438,8 @@ describe('C queue (FR-68..FR-74, Р-03)', () => {
       ['e2', 'm2', 'bill', 'reads'],
       ['e3', 'm3', 'aud', 'publishes'],
     ]);
-    expect(main.conflict).toBe(true);
-    expect(groups.every((g) => g.conflict)).toBe(true);
+    expect(main.hasConflict).toBe(true);
+    expect(groups.every((g) => g.hasConflict)).toBe(true);
     expect(usageCount(qg, doc, 'e2', 'm2')).toBe(3);
     expect(usageCount(qg, doc, 'e4', 'm4')).toBe(1);
     expect(usageCount(qg, doc, 'e2', 'h0')).toBe(0);

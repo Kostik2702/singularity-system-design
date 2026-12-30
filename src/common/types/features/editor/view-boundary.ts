@@ -7,5 +7,5 @@ export interface ViewBoundaryProps {
 }
 
 export interface ViewBoundaryState {
-  failed: boolean;
+  hasFailed: boolean;
 }

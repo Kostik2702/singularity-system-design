@@ -1,6 +1,7 @@
 // @vitest-environment node
-// SSD-798, stage A (tester): what the storage says of a schema that is gone from project.json. S-1 and S-2 of the ticket
-// (`lost`, `schemaLost`), and `restored`: the ids an operation brought back, compared with project.json before and after.
+// SSD-798, stage A (tester): what the storage says of a schema that is gone from project.json. S-1 and S-2 of
+// the ticket (`isLost`, `isSchemaLost`), and `restored`: the ids an operation brought back,
+// compared with project.json before and after.
 import { describe, expect, it } from 'vitest';
 import { D, X, Z, memoryWorld, namesake, ok, schemaOf, text } from './support';
 import type { Window, World } from './support';
@@ -18,10 +19,10 @@ const third = async (w: World) => {
 interface Said {
   ok: boolean;
   value?: unknown;
-  lost?: unknown;
+  isLost?: unknown;
   restored?: unknown;
-  written?: unknown;
-  error?: { code: string; schemaLost?: unknown; schemaWritten?: unknown; schemaId?: string };
+  isWritten?: unknown;
+  error?: { code: string; isSchemaLost?: unknown; isSchemaWritten?: unknown; schemaId?: string };
 }
 const save = (one: Window) => one.save(X.id, 'edit') as Promise<Said>;
 const contracts = (one: Window) => one.contracts(X.id, '/edit') as Promise<Said>;
@@ -92,23 +93,23 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
     const r = await act(one);
 
     if (code === OK) {
-      expect(r).toMatchObject({ ok: true, lost: true, restored: [X.id] });
+      expect(r).toMatchObject({ ok: true, isLost: true, restored: [X.id] });
       expect(await w.fileOf(X.id)).toBeDefined();
     } else {
-      expect(r).toMatchObject({ ok: false, error: { code, schemaLost: true } });
+      expect(r).toMatchObject({ ok: false, error: { code, isSchemaLost: true } });
 
       if (more.schemaWritten !== undefined) {
-        expect((r.error as { schemaWritten?: true }).schemaWritten ?? false).toBe(
+        expect((r.error as { isSchemaWritten?: true }).isSchemaWritten ?? false).toBe(
           more.schemaWritten,
         );
       }
 
-      expect(r).not.toHaveProperty('lost');
+      expect(r).not.toHaveProperty('isLost');
       expect(r).not.toHaveProperty('restored');
       expect(await w.fileOf(X.id)).toBeUndefined();
 
       if (act !== save) {
-        expect(r.written).toBe(false);
+        expect(r.isWritten).toBe(false);
 
         // the namesake that came in the middle made its files after `before`
         if (!label.includes('between')) {
@@ -206,8 +207,8 @@ describe('S-2 the same answer without the sign when X is not lost', () => {
       expect(r.error!.code).toBe(code);
     }
 
-    expect(r).not.toHaveProperty('lost');
-    expect(r.error ?? {}).not.toHaveProperty('schemaLost');
+    expect(r).not.toHaveProperty('isLost');
+    expect(r.error ?? {}).not.toHaveProperty('isSchemaLost');
 
     if (!r.ok) {
       expect(r).not.toHaveProperty('restored');
@@ -226,7 +227,7 @@ describe('S-2 the same answer without the sign when X is not lost', () => {
     const r = await act(one);
 
     expect(r).toMatchObject({ ok: false, error: { code: 'schema_not_found' } });
-    expect(r.error).not.toHaveProperty('schemaLost');
+    expect(r.error).not.toHaveProperty('isSchemaLost');
     expect(await w.fileOf(X.id)).toBeUndefined();
   });
 });
@@ -240,7 +241,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
       await drop(w, X.id);
       await w.remove(X.file);
     });
-    expect(await save(one)).toMatchObject({ ok: true, lost: true, restored: [X.id] });
+    expect(await save(one)).toMatchObject({ ok: true, isLost: true, restored: [X.id] });
   });
 
   it('lost at the first pass, by the second read the entry is back at another path: the repeat does not', async () => {
@@ -255,7 +256,7 @@ describe('`lost` is what the last pass found, not the first one', () => {
     const r = await save(one);
 
     expect(r.ok).toBe(true);
-    expect(r).not.toHaveProperty('lost');
+    expect(r).not.toHaveProperty('isLost');
     expect(r).not.toHaveProperty('restored');
     expect(await w.fileOf(X.id)).toBe('schemas/back.json');
   });
@@ -271,8 +272,11 @@ describe('`lost` is what the last pass found, not the first one', () => {
     });
     const r = await save(one);
 
-    expect(r).toMatchObject({ ok: false, error: { code: 'schema_mismatch', schemaWritten: true } });
-    expect(r.error).not.toHaveProperty('schemaLost');
+    expect(r).toMatchObject({
+      ok: false,
+      error: { code: 'schema_mismatch', isSchemaWritten: true },
+    });
+    expect(r.error).not.toHaveProperty('isSchemaLost');
   });
 });
 
@@ -326,7 +330,7 @@ describe('`restored`: every operation that writes project.json names the entries
 
     expect(r.ok).toBe(true);
     expect(r).not.toHaveProperty('restored');
-    expect(r).not.toHaveProperty('lost');
+    expect(r).not.toHaveProperty('isLost');
     expect(await idsOf(w)).not.toContain(X.id);
   });
 
@@ -348,7 +352,7 @@ describe('`restored`: every operation that writes project.json names the entries
     if (label.startsWith('creates')) {
       // a new schema is not made in a folder that is no project any more
       expect(r).toMatchObject({ ok: false, error: { code: 'not_found' } });
-      expect(r.error).not.toHaveProperty('schemaLost');
+      expect(r.error).not.toHaveProperty('isSchemaLost');
 
       return;
     }

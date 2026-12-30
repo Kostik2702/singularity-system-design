@@ -46,7 +46,7 @@ describe('useChangeProjectsFolder', () => {
     });
     expect(updateSettings).toHaveBeenCalledExactlyOnceWith({ projectsRoot: '/other' });
     expect(failed).toBe(false);
-    expect(result.current.failed).toBe(false);
+    expect(result.current.hasFailed).toBe(false);
   });
 
   it('does nothing when the picker is cancelled', async () => {
@@ -57,7 +57,7 @@ describe('useChangeProjectsFolder', () => {
     });
     expect(pickDirectory).toHaveBeenCalledOnce();
     expect(updateSettings).not.toHaveBeenCalled();
-    expect(result.current.failed).toBe(false);
+    expect(result.current.hasFailed).toBe(false);
   });
 
   it('does nothing when the same folder is picked', async () => {
@@ -67,7 +67,7 @@ describe('useChangeProjectsFolder', () => {
       expect(await result.current.change()).toBe(false);
     });
     expect(updateSettings).not.toHaveBeenCalled();
-    expect(result.current.failed).toBe(false);
+    expect(result.current.hasFailed).toBe(false);
   });
 
   it('reports a failed write and raises the flag', async () => {
@@ -77,7 +77,7 @@ describe('useChangeProjectsFolder', () => {
       expect(await result.current.change()).toBe(true);
     });
     expect(updateSettings).toHaveBeenCalledOnce();
-    expect(result.current.failed).toBe(true);
+    expect(result.current.hasFailed).toBe(true);
   });
 
   it('clears the flag when the next change starts', async () => {
@@ -86,11 +86,11 @@ describe('useChangeProjectsFolder', () => {
     await act(async () => {
       await result.current.change();
     });
-    expect(result.current.failed).toBe(true);
+    expect(result.current.hasFailed).toBe(true);
     pickDirectory.mockResolvedValueOnce(null);
     await act(async () => {
       await result.current.change();
     });
-    expect(result.current.failed).toBe(false);
+    expect(result.current.hasFailed).toBe(false);
   });
 });

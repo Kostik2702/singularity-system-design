@@ -402,7 +402,7 @@ describe('a click on the palette', () => {
       () =>
         useSessionCommands({
           session,
-          busy: false,
+          isBusy: false,
           report: vi.fn(),
           canvas: { screenToSheet: (p) => p },
           sheetRef: { current: null },

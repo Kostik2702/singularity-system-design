@@ -16,7 +16,7 @@ export function Inspector({
   onSelect,
   onResetBends,
   onReverseEdge,
-  reversePending,
+  isReversePending,
   entry,
   contractsBlocked,
   onOpenContracts,
@@ -58,7 +58,7 @@ export function Inspector({
             onSelect={onSelect}
             onResetBends={onResetBends}
             onReverseEdge={onReverseEdge}
-            reversePending={reversePending}
+            isReversePending={isReversePending}
             entry={entry}
             blocked={contractsBlocked}
             onOpenContracts={onOpenContracts}

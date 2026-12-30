@@ -16,11 +16,11 @@ export interface QueueInfo {
    */
   groupSize: number;
   /** Another group has the same channel and name but another content. */
-  conflict: boolean;
+  hasConflict: boolean;
   /** The participant of the connection, not the queue: the label of the role. */
   participant: string;
   /** True right after it was joined to an existing message. */
-  joined: boolean;
+  isJoined: boolean;
 }
 
 /** The commands reach the store through `run` of the screen. */
@@ -51,7 +51,7 @@ export interface ContractEditData {
   firstKey: string;
   queue: QueueInfo | null;
   /** The connection already has a message with the same name, channel and direction. */
-  duplicateMessage: boolean;
+  isDuplicateMessage: boolean;
 }
 
 /** The read side: fields subscribe to their own slice, not to the whole object. */
@@ -71,8 +71,8 @@ export interface ContractEditDataSource extends ContractEditDataStore {
 
 export type ContractEditContext = ContractEditCommandsContext & ContractEditData;
 
-export interface ContractEditSliceCache<S> {
+export interface ContractEditSliceCache<Slice> {
   data: ContractEditData;
-  select: (data: ContractEditData) => S;
-  value: S;
+  select: (data: ContractEditData) => Slice;
+  value: Slice;
 }

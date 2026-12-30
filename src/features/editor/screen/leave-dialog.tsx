@@ -12,7 +12,7 @@ function failureText(t: TFunction, question: LeaveQuestion): string {
   // Made at render time so a language switch applies; the technical `message` is never shown
   const reason = errorReason(t, question.error);
   // Beside that half the contracts are said to be written: the words stay those of the diagram
-  const isOfContracts = question.contractsRefused && question.linkedHalfSaved !== true;
+  const isOfContracts = question.hasRefusedContracts && question.hasHalfSavedLink !== true;
   const failed = t(isOfContracts ? 'closing.failedContracts' : 'closing.failed');
 
   return reason ? `${failed} ${reason}` : failed;
@@ -22,7 +22,7 @@ function failureText(t: TFunction, question: LeaveQuestion): string {
 export function LeaveDialog({ question, onAnswer }: LeaveDialogProps) {
   const { t } = useTranslation();
   // Half of a linked step is on disk: leaving without saving would keep the halves apart
-  const isHalfSaved = question?.linkedHalfSaved === true;
+  const isHalfSaved = question?.hasHalfSavedLink === true;
 
   // Esc and a click outside mean "Cancel"
   function handleOpenChange(isOpen: boolean) {

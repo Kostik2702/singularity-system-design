@@ -10,7 +10,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { blankSchema } from '@/model/fixtures';
-import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, scopeIn } from '@/editor/core/store';
+import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, isInScope } from '@/editor/core/store';
 import { serializeContracts } from '@/storage/serialization';
 
 const edge = (id: string, from: string, to: string, count?: number) => ({
@@ -117,8 +117,8 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
 
     expect(s.canUndo).toBe(true);
     expect(s.undoScope).toEqual({ kind: 'schema' });
-    expect(scopeIn(s.undoScope, ['e_auth'])).toBe(false);
-    expect(scopeIn(s.undoScope, ['e_auth', 'e_bill'])).toBe(false);
+    expect(isInScope(s.undoScope, ['e_auth'])).toBe(false);
+    expect(isInScope(s.undoScope, ['e_auth', 'e_bill'])).toBe(false);
   });
 
   it('H1.2 S-14.4: a contract step of another edge is not undoable from this one; from its own edge it is', () => {
@@ -131,8 +131,8 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
     });
     const s = store.getState();
 
-    expect(scopeIn(s.undoScope, ['e_auth'])).toBe(false);
-    expect(scopeIn(s.undoScope, ['e_bill'])).toBe(true);
+    expect(isInScope(s.undoScope, ['e_auth'])).toBe(false);
+    expect(isInScope(s.undoScope, ['e_bill'])).toBe(true);
   });
 
   it('H1.3 "the schema step is not undone": schema step, then a contract step; the view undoes one, then stops', () => {
@@ -143,13 +143,13 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
 
     ok(store, setDesc('e_auth', 'c_tok', 'выдаёт токен'));
     // the view of e_auth gates its Undo by scopeIn: the first press is allowed
-    expect(scopeIn(store.getState().undoScope, ['e_auth'])).toBe(true);
+    expect(isInScope(store.getState().undoScope, ['e_auth'])).toBe(true);
     store.getState().undo();
     expect(valueOf(store, 'e_auth', 'c_tok', 'description')).toBeUndefined();
     // the move is still applied and the next step is outside the view
     expect(store.getState().schema).toBe(afterMove);
     expect(store.getState().schema.layout.nodes.web).toMatchObject({ x: 40 });
-    expect(scopeIn(store.getState().undoScope, ['e_auth'])).toBe(false);
+    expect(isInScope(store.getState().undoScope, ['e_auth'])).toBe(false);
     expect(store.getState().undoScope).toEqual({ kind: 'schema' });
   });
 
@@ -173,15 +173,15 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
     const text0 = docText(store);
 
     ok(store, setDesc('e_auth', 'c_tok', 'новое описание'));
-    expect(store.getState().contractsDirty).toBe(true);
-    expect(store.getState().schemaDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(true);
+    expect(store.getState().hasUnsavedSchema).toBe(false);
     store.getState().undo();
     const s2 = store.getState();
 
     expect(docText(store)).toBe(text0);
-    expect(s2.contractsDirty).toBe(false);
+    expect(s2.hasUnsavedContracts).toBe(false);
     expect(s2.isDirty).toBe(false);
-    expect(s2.schemaDirty).toBe(false);
+    expect(s2.hasUnsavedSchema).toBe(false);
     expect(s2.schema).toBe(s0.schema);
     expect(s2.schemaRev).toBe(s0.schemaRev);
     expect(s2.contractsRev).toBe(s0.contractsRev);
@@ -192,10 +192,10 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
 
     ok(store, setDesc('e_auth', 'c_tok', 'новое описание'));
     store.getState().markSaved('contracts');
-    expect(store.getState().contractsDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(false);
     store.getState().undo();
-    expect(store.getState().contractsDirty).toBe(true);
-    expect(store.getState().schemaDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(true);
+    expect(store.getState().hasUnsavedSchema).toBe(false);
   });
 });
 
@@ -211,7 +211,7 @@ describe('H3 С-11 / S-15.1 / S-15.2: removing an edge with contracts and undoin
     expect(s.schema.edges.map((e) => e.id)).toEqual(['e_bill']);
     expect(docText(store)).toBe(text0);
     expect(s.contractsRev).toBe(c0);
-    expect(s.contractsDirty).toBe(false);
+    expect(s.hasUnsavedContracts).toBe(false);
     expect(s.undoScope).toEqual({ kind: 'schema' });
     store.getState().undo();
     s = store.getState();
@@ -328,8 +328,8 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
 
     expect(undos).toBe(HISTORY_LIMIT);
     expect(valueOf(store, 'e_auth', 'c_tok', 'description')).toBe('v0');
-    expect(store.getState().contractsDirty).toBe(true);
-    expect(store.getState().schemaDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(true);
+    expect(store.getState().hasUnsavedSchema).toBe(false);
   });
 
   it(`H5.2 control: exactly LIMIT steps undo back to the loaded document and a clean part`, () => {
@@ -346,7 +346,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
     }
 
     expect(docText(store)).toBe(text0);
-    expect(store.getState().contractsDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(false);
   });
 });
 

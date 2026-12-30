@@ -22,7 +22,7 @@ import { clampPoint } from './sheet-limit';
 export const NODE_TYPE_MIME = 'application/x-ssd-node-type';
 
 /** Other drags are not accepted. */
-export function acceptsNodeDrag(event: Pick<DragEventLike, 'dataTransfer'>): boolean {
+export function canAcceptNodeDrag(event: Pick<DragEventLike, 'dataTransfer'>): boolean {
   return event.dataTransfer?.types.includes(NODE_TYPE_MIME) ?? false;
 }
 
@@ -219,12 +219,12 @@ export function handleDrop(event: DragEventLike, deps: DropDeps): void {
     clearCorner(key, cornerAt),
   );
   const id = deps.newId();
-  const added = createCommandRunner(
+  const isAdded = createCommandRunner(
     deps.dispatch,
     deps.onRejected,
   )(newNodeCommand(id, key, corner));
 
-  if (added) {
+  if (isAdded) {
     deps.select({ nodes: [id], edges: [] });
   }
 }

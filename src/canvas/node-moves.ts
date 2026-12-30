@@ -40,7 +40,7 @@ function isElsewhere(place: Point | undefined, from: Point): boolean {
 
 /**
  * A drag is a stream of `dragging: true` changes, then one final batch: one `moveNodes`. An arrow key sends
- * that batch with no stream before it; it is marked `keyboard`, so a held key makes one history entry.
+ * that batch with no stream before it; it is marked `isFromKeyboard`, so a held key makes one history entry.
  */
 export function handleNodeChanges(changes: readonly NodeChange[], deps: NodeChangeDeps): void {
   applyToSelection(changes, deps);
@@ -133,6 +133,6 @@ function movesOf(schema: SchemaFile, settled: ReadonlyMap<string, Point>): NodeM
 function sendMoves(moves: NodeMove[], isKeyPress: boolean, deps: CommandDeps): void {
   createCommandRunner(deps.dispatch, deps.onRejected)(
     { type: SCHEMA_COMMAND.moveNodes, moves },
-    isKeyPress ? { keyboard: true } : undefined,
+    isKeyPress ? { isFromKeyboard: true } : undefined,
   );
 }

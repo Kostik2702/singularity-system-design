@@ -48,7 +48,7 @@ function reverseNow(context: ReverseEdgeContext, phase: ContractsPhase, id: stri
   const isGone =
     refusal?.kind === NOTICE_KIND.rejected && refusal.error.code === MODEL_OP_ERROR.notFound;
 
-  return { notice, refused: refusal !== null && !isGone, untold: false };
+  return { notice, isRefused: refusal !== null && !isGone, isUntold: false };
 }
 
 function reverseAfterRead(context: ReverseEdgeContext, id: string): Promise<void> {
@@ -72,12 +72,12 @@ function reverseAfterRead(context: ReverseEdgeContext, id: string): Promise<void
         report(lost);
       }
 
-      return { notice: lost, refused: true, untold: !isMounted.current };
+      return { notice: lost, isRefused: true, isUntold: !isMounted.current };
     })
     .finally(() => hold(false));
 
   // a thrown read is a refusal that nothing has told
-  session.trackReversal?.(read.catch(() => ({ notice: lost, refused: true, untold: true })));
+  session.trackReversal?.(read.catch(() => ({ notice: lost, isRefused: true, isUntold: true })));
 
   return read.then(() => undefined);
 }

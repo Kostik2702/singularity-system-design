@@ -7,7 +7,7 @@ import { cx, labelledRowClass } from '@/ui/components/styles';
 /** The other attributes, `ref` and `className` go to the trigger button. */
 export function Select({
   label,
-  hideLabel = false,
+  isLabelHidden = false,
   options,
   value,
   defaultValue,
@@ -28,12 +28,12 @@ export function Select({
   return (
     <div
       className={
-        labelPlacement === 'start' && !hideLabel
+        labelPlacement === 'start' && !isLabelHidden
           ? cx(labelledRowClass, 'items-center')
           : 'flex flex-col gap-1'
       }
     >
-      <label htmlFor={triggerId} className={hideLabel ? 'sr-only' : 'text-caption text-muted'}>
+      <label htmlFor={triggerId} className={isLabelHidden ? 'sr-only' : 'text-caption text-muted'}>
         {label}
       </label>
       <RadixSelect.Root

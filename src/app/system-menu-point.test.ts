@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
-import { allowsSystemMenu } from './system-menu';
+import { canShowSystemMenu } from './system-menu';
 
 // jsdom has no layout: the element at the point and the rectangle of the selected text are set by hand.
 afterEach(() => {
@@ -28,5 +28,5 @@ it.each([
 ])('the menu $where ($x, $y): allowed $isAllowed', ({ x, y, isAllowed }) => {
   const word = selectedWord();
 
-  expect(allowsSystemMenu(word, x, y)).toBe(isAllowed);
+  expect(canShowSystemMenu(word, x, y)).toBe(isAllowed);
 });

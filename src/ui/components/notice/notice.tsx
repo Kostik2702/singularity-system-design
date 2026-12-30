@@ -50,8 +50,8 @@ const panelTone: Record<NoticeTone, NoticePanelClasses> = {
 };
 
 export function Notice(props: NoticeProps) {
-  const { tone = 'neutral', view = 'inline', showIcon = true } = props;
-  const iconName = showIcon ? toneIcon[tone] : null;
+  const { tone = 'neutral', view = 'inline', hasIcon = true } = props;
+  const iconName = hasIcon ? toneIcon[tone] : null;
 
   // views are drawn by functions, not components: React keeps the node when the view changes
   if (view === 'bar') {
@@ -71,8 +71,8 @@ function barNotice(
   iconName: IconName | null,
 ) {
   const t = barTone[tone];
-  const failed = tone === 'danger';
-  const iconClass = failed ? 'forced-colors:hidden' : undefined;
+  const hasFailed = tone === 'danger';
+  const iconClass = hasFailed ? 'forced-colors:hidden' : undefined;
   const dismissName = dismissLabel ?? '';
 
   return (
@@ -81,14 +81,14 @@ function barNotice(
       className={cx(
         `flex items-center gap-2 border-b ${t.border} bg-panel px-3 py-1.5 text-body [overflow-wrap:anywhere] ${t.text}`,
         actions ? 'flex-wrap' : undefined,
-        failed ? 'forced-colors:border-l-6' : undefined,
+        hasFailed ? 'forced-colors:border-l-6' : undefined,
         className,
       )}
     >
       {iconName ? <Icon name={iconName} size="xs" className={iconClass} /> : null}
       {/* In forced colours red and yellow look the same, so the red bar always gets its own mark:
           `info` upside down reads as "!" in a circle. */}
-      {failed ? (
+      {hasFailed ? (
         <Icon name="info" size="xs" className="hidden rotate-180 forced-colors:block" />
       ) : null}
       <span className={cx('min-w-0 flex-1', actions ? 'basis-50' : undefined)}>{children}</span>

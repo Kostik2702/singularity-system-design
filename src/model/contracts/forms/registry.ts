@@ -21,8 +21,8 @@ export const CONTRACT_FORMS: ContractFormTable = {
 };
 
 /** A union cannot index the table itself. */
-export function formDefOf(c: Contract): ContractFormDef<Contract> {
-  return CONTRACT_FORMS[c.form] as ContractFormDef<Contract>;
+export function formDefOf(contract: Contract): ContractFormDef<Contract> {
+  return CONTRACT_FORMS[contract.form] as ContractFormDef<Contract>;
 }
 
 export function isFormKey(form: string): form is ContractFormKey {

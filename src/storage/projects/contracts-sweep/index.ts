@@ -5,7 +5,7 @@
 
 export { removeFilesOfDeleted } from './deletion';
 export { freeFileFor, nextFreeFile } from './free-file';
-export { fileByOwnId, freeSchemaStem, heldBySchema, namedByOwnId } from './held-names';
+export { fileByOwnId, freeSchemaStem, heldBySchema, isNamedByOwnId } from './held-names';
 export {
   CONTRACTS_SUFFIX,
   SCHEMA_EXTENSION,
@@ -19,7 +19,7 @@ export {
 } from './names';
 export {
   keysOf,
-  namesSchema,
+  hasSchemaId,
   otherFileIn,
   ownerOfCandidate,
   removeIfOwnedBy,

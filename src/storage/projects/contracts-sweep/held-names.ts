@@ -80,13 +80,13 @@ function ownPart(id: string): string {
 }
 
 /** Whether `file` is named by the id of its schema (`fileByOwnId`): the name alone says nothing about what lies there. */
-export function namedByOwnId({ id, file }: Pick<ProjectSchemaEntry, 'id' | 'file'>): boolean {
+export function isNamedByOwnId({ id, file }: Pick<ProjectSchemaEntry, 'id' | 'file'>): boolean {
   return new RegExp(`-${ownPart(id)}(-\\d+)?$`, 'i').test(stemOf(file));
 }
 
 /**
  * A name from the id, taken without a look at the disk, so such an entry comes back only with its
- * own file (`namedByOwnId`). See docs/code/storage.md
+ * own file (`isNamedByOwnId`). See docs/code/storage.md
  */
 export function fileByOwnId(
   { id, file }: Pick<ProjectSchemaEntry, 'id' | 'file'>,
@@ -95,8 +95,8 @@ export function fileByOwnId(
   const own = ownPart(id);
   const base = stemOf(file).replace(/^-+/, '') || 'schema';
 
-  for (let n = 1; ; n += 1) {
-    const tail = `-${own}${n === 1 ? '' : `-${n}`}`;
+  for (let ordinal = 1; ; ordinal += 1) {
+    const tail = `-${own}${ordinal === 1 ? '' : `-${ordinal}`}`;
     const name = `${base.slice(0, NAME_LIMIT_CHARS - tail.length)}${tail}`;
     const stem = uniqueName(name, SCHEMA_EXTENSION, new Set());
 

@@ -5,7 +5,7 @@
 // X is saved, and the write of its contracts stands or is refused. Scenarios S-1…S-8 and S-11; the hand is S-9 in
 // tests/e2e/save/bring-wait.spec.ts, the pointer in the header is bring-wait-pointer.test.ts.
 import { describe, expect, it } from 'vitest';
-import { barStands } from '@/features/editor/screen/project-session';
+import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
 import { D, X, XC, Z as Y, comesBack, lose, room } from './loss';
 import type { Stage } from './loss';
@@ -31,7 +31,7 @@ async function lost(autosave = false): Promise<Stage> {
   await lose(s, 'whole');
   await s.session.rename(Y.id, 'Y1');
   expect(s.session.getSnapshot().removed.has(X.id)).toBe(true);
-  expect(barStands(s.session.getSnapshot(), autosave)).toBe(true);
+  expect(isLostBarShown(s.session.getSnapshot(), autosave)).toBe(true);
   expect(s.open().persistence.hasUnsavedChanges()).toBe(false);
   s.st.log = [];
 
@@ -83,7 +83,7 @@ async function standing(s: Stage, way: Way, save: () => void = () => void s.save
   return { write, old, done: way_.done };
 }
 
-const idle = (s: Stage) => until(() => expect(s.session.getSnapshot().busy).toBe(false));
+const idle = (s: Stage) => until(() => expect(s.session.getSnapshot().isBusy).toBe(false));
 const names = (s: Stage) => s.session.getSnapshot().project.manifest.schemas.map((e) => e.name);
 const files = async (s: Stage) => (await s.w.entries()).map((e) => e.file);
 /** Which schema is open: X is the very session the test began with. */
@@ -113,7 +113,7 @@ function kept(s: Stage, old: ReturnType<Stage['open']>, title = 'loaded') {
   expect(old.persistence.failure).not.toBeNull();
   expect(old.persistence.hasUnsavedChanges()).toBe(true);
   expect(docOf(s)!.edges.e_1![0]).toMatchObject({ title });
-  expect(s.session.getSnapshot().switching ?? false).toBe(false);
+  expect(s.session.getSnapshot().isSwitching ?? false).toBe(false);
 }
 
 describe('S-1 the way waits for the return and then ends', () => {
@@ -274,7 +274,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
 describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
   const answered = async (s: Stage) => {
     await until(() => expect(s.question()).not.toBeNull());
-    expect(s.question()!.linkedHalfSaved ?? false).toBe(false);
+    expect(s.question()!.hasHalfSavedLink ?? false).toBe(false);
     s.session.answerLeave('discard');
   };
 
@@ -551,7 +551,7 @@ describe('S-11 the return hangs and the next thing is chosen during the choice o
   const kept2 = (s: Stage, old: ReturnType<Stage['open']>) => {
     expect(openIs(s, old)).toBe('X');
     expect(old.persistence.status).toBe('error');
-    expect(old.persistence.failure).toMatchObject({ contracts: true });
+    expect(old.persistence.failure).toMatchObject({ isContractsOnly: true });
   };
 });
 

@@ -28,8 +28,8 @@ import {
 } from '@/model/contracts/forms';
 import { cell, codeBlock, codeSpan, paragraphs } from './text';
 
-function isBlank(s: string | undefined): boolean {
-  return s === undefined || s.trim() === '';
+function isBlank(content: string | undefined): boolean {
+  return content === undefined || content.trim() === '';
 }
 
 export function caption(text: string): string[] {
@@ -52,15 +52,15 @@ function table(
     return [];
   }
 
-  const l = ctx.labels;
+  const labels = ctx.labels;
 
   return [
     [
-      `| ${l.fieldName} | ${l.fieldType} | ${l.fieldRequired} | ${l.fieldDescription} |`,
+      `| ${labels.fieldName} | ${labels.fieldType} | ${labels.fieldRequired} | ${labels.fieldDescription} |`,
       '| --- | --- | --- | --- |',
       ...fields.map(
-        (f) =>
-          `| ${cell(f.name)} | ${cell(f.type)} | ${f.required === true ? l.yes : l.no} | ${cell(f.description ?? '')} |`,
+        (field) =>
+          `| ${cell(field.name)} | ${cell(field.type)} | ${field.required === true ? labels.yes : labels.no} | ${cell(field.description ?? '')} |`,
       ),
     ],
   ];
@@ -86,20 +86,20 @@ function errors(
   items: readonly MarkdownErrorRow[] | undefined,
   key: 'code' | 'status',
 ): MarkdownBlocks {
-  const rows = (items ?? []).filter((e) => isFilledError(e, key));
+  const rows = (items ?? []).filter((row) => isFilledError(row, key));
 
   if (rows.length === 0) {
     return [];
   }
 
-  const l = ctx.labels;
+  const labels = ctx.labels;
 
   return [
-    caption(l.errors),
+    caption(labels.errors),
     [
-      `| ${l[key]} | ${l.fieldDescription} |`,
+      `| ${labels[key]} | ${labels.fieldDescription} |`,
       '| --- | --- |',
-      ...rows.map((e) => `| ${cell(e[key] ?? '')} | ${cell(e.description ?? '')} |`),
+      ...rows.map((row) => `| ${cell(row[key] ?? '')} | ${cell(row.description ?? '')} |`),
     ],
   ];
 }
@@ -111,37 +111,38 @@ function codeItems(
   return errors(ctx, items, 'code');
 }
 
-function http(ctx: MarkdownPartsContext, c: HttpContract): MarkdownBlocks {
-  const l = ctx.labels;
-  const response = (r: HttpResponse): MarkdownBlocks => {
-    const status = r.status === undefined ? '' : ` ${r.status}`;
-    const description = r.description === undefined ? [] : paragraphs(r.description);
+function http(ctx: MarkdownPartsContext, contract: HttpContract): MarkdownBlocks {
+  const labels = ctx.labels;
+  const response = (httpResponse: HttpResponse): MarkdownBlocks => {
+    const status = httpResponse.status === undefined ? '' : ` ${httpResponse.status}`;
+    const description =
+      httpResponse.description === undefined ? [] : paragraphs(httpResponse.description);
 
     return [
-      caption(`${l.response}${status}`),
+      caption(`${labels.response}${status}`),
       ...description,
-      ...fields(ctx, l.headers, r.headers),
-      ...fields(ctx, l.responseBody, r.body),
-      ...example(l.example, r.example),
+      ...fields(ctx, labels.headers, httpResponse.headers),
+      ...fields(ctx, labels.responseBody, httpResponse.body),
+      ...example(labels.example, httpResponse.example),
     ];
   };
 
-  const shown = byStatus(c.responses ?? []).filter(isFilledResponse);
+  const shown = byStatus(contract.responses ?? []).filter(isFilledResponse);
   const part = (heading: string, list: readonly HttpResponse[]): MarkdownBlocks =>
     list.length === 0 ? [] : [caption(heading), ...list.flatMap(response)];
 
   return [
-    ...fields(ctx, l.pathParams, c.pathParams),
-    ...fields(ctx, l.query, c.query),
-    ...fields(ctx, l.headers, c.headers),
-    ...code(l.contentType, c.contentType),
-    ...fields(ctx, l.body, c.body),
-    ...example(l.example, c.example),
+    ...fields(ctx, labels.pathParams, contract.pathParams),
+    ...fields(ctx, labels.query, contract.query),
+    ...fields(ctx, labels.headers, contract.headers),
+    ...code(labels.contentType, contract.contentType),
+    ...fields(ctx, labels.body, contract.body),
+    ...example(labels.example, contract.example),
     ...part(
-      l.responses,
-      shown.filter((r) => !isErrorResponse(r)),
+      labels.responses,
+      shown.filter((httpResponse) => !isErrorResponse(httpResponse)),
     ),
-    ...part(l.errors, shown.filter(isErrorResponse)),
+    ...part(labels.errors, shown.filter(isErrorResponse)),
   ];
 }
 
@@ -167,14 +168,14 @@ function exampleOnly(value: string | undefined): MarkdownBlocks {
   return block === null ? [] : [block];
 }
 
-function grpc(ctx: MarkdownPartsContext, c: GrpcContract): MarkdownBlocks {
-  const l = ctx.labels;
+function grpc(ctx: MarkdownPartsContext, contract: GrpcContract): MarkdownBlocks {
+  const labels = ctx.labels;
 
   return [
-    ...fields(ctx, l.metadata, c.metadata),
-    ...grpcPart(ctx, l.request, c.request),
-    ...grpcPart(ctx, l.response, c.response),
-    ...errors(ctx, c.errors, 'status'),
+    ...fields(ctx, labels.metadata, contract.metadata),
+    ...grpcPart(ctx, labels.request, contract.request),
+    ...grpcPart(ctx, labels.response, contract.response),
+    ...errors(ctx, contract.errors, 'status'),
   ];
 }
 
@@ -204,70 +205,70 @@ function wsMessage(
   ];
 }
 
-function websocket(ctx: MarkdownPartsContext, c: WebSocketContract): MarkdownBlocks {
-  const l = ctx.labels;
+function websocket(ctx: MarkdownPartsContext, contract: WebSocketContract): MarkdownBlocks {
+  const labels = ctx.labels;
 
   return [
-    ...code(l.path, c.path),
-    ...wsMessage(ctx, { heading: l.message, message: c.message }),
-    ...(c.replies ?? []).flatMap((reply) =>
-      wsMessage(ctx, { heading: l.reply, message: reply, when: reply.when }),
+    ...code(labels.path, contract.path),
+    ...wsMessage(ctx, { heading: labels.message, message: contract.message }),
+    ...(contract.replies ?? []).flatMap((reply) =>
+      wsMessage(ctx, { heading: labels.reply, message: reply, when: reply.when }),
     ),
-    ...codeItems(ctx, c.errors),
+    ...codeItems(ctx, contract.errors),
   ];
 }
 
-function asyncForm(ctx: MarkdownPartsContext, c: AsyncContract): MarkdownBlocks {
-  const l = ctx.labels;
+function asyncForm(ctx: MarkdownPartsContext, contract: AsyncContract): MarkdownBlocks {
+  const labels = ctx.labels;
 
   return [
-    ...fields(ctx, l.headers, c.headers),
-    ...fields(ctx, l.payload, c.payload),
-    ...example(l.example, c.example),
-    ...codeItems(ctx, c.errors),
+    ...fields(ctx, labels.headers, contract.headers),
+    ...fields(ctx, labels.payload, contract.payload),
+    ...example(labels.example, contract.example),
+    ...codeItems(ctx, contract.errors),
   ];
 }
 
-function data(ctx: MarkdownPartsContext, c: DataContract): MarkdownBlocks {
-  const l = ctx.labels;
+function data(ctx: MarkdownPartsContext, contract: DataContract): MarkdownBlocks {
+  const labels = ctx.labels;
 
   return [
-    ...fields(ctx, l.condition, c.condition),
-    ...text(l.conditionText, c.conditionText),
-    ...fields(ctx, l.dataIn, c.data),
-    ...fields(ctx, l.result, c.result),
-    ...example(l.example, c.example),
-    ...codeItems(ctx, c.errors),
-    ...text(l.consistency, c.consistency),
+    ...fields(ctx, labels.condition, contract.condition),
+    ...text(labels.conditionText, contract.conditionText),
+    ...fields(ctx, labels.dataIn, contract.data),
+    ...fields(ctx, labels.result, contract.result),
+    ...example(labels.example, contract.example),
+    ...codeItems(ctx, contract.errors),
+    ...text(labels.consistency, contract.consistency),
   ];
 }
 
-function generic(ctx: MarkdownPartsContext, c: GenericContract): MarkdownBlocks {
-  const l = ctx.labels;
+function generic(ctx: MarkdownPartsContext, contract: GenericContract): MarkdownBlocks {
+  const labels = ctx.labels;
 
   return [
-    ...fields(ctx, l.input, c.input),
-    ...example(l.inputExample, c.inputExample),
-    ...fields(ctx, l.output, c.output),
-    ...example(l.outputExample, c.outputExample),
-    ...codeItems(ctx, c.errors),
+    ...fields(ctx, labels.input, contract.input),
+    ...example(labels.inputExample, contract.inputExample),
+    ...fields(ctx, labels.output, contract.output),
+    ...example(labels.outputExample, contract.outputExample),
+    ...codeItems(ctx, contract.errors),
   ];
 }
 
 /** In the order of the form; empty parts are skipped. */
-export function formParts(ctx: MarkdownPartsContext, c: Contract): MarkdownBlocks {
-  switch (c.form) {
+export function formParts(ctx: MarkdownPartsContext, contract: Contract): MarkdownBlocks {
+  switch (contract.form) {
     case EDGE_TYPE.http:
-      return http(ctx, c);
+      return http(ctx, contract);
     case EDGE_TYPE.grpc:
-      return grpc(ctx, c);
+      return grpc(ctx, contract);
     case EDGE_TYPE.websocket:
-      return websocket(ctx, c);
+      return websocket(ctx, contract);
     case EDGE_TYPE.async:
-      return asyncForm(ctx, c);
+      return asyncForm(ctx, contract);
     case EDGE_TYPE.data:
-      return data(ctx, c);
+      return data(ctx, contract);
     case EDGE_TYPE.generic:
-      return generic(ctx, c);
+      return generic(ctx, contract);
   }
 }

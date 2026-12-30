@@ -8,7 +8,7 @@ export function markSaved(state: HistoryState, part: DocPart): void {
   state.unrecorded[part] = false;
   const target = state.mergeTarget;
 
-  if (target !== null && !target.gesture && target.patches[part] !== undefined) {
+  if (target !== null && !target.isGesture && target.patches[part] !== undefined) {
     state.mergeTarget = null;
   }
 }

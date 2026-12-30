@@ -149,7 +149,7 @@ async function swapped() {
 const refused = (contracts: boolean) => ({
   ok: false,
   error: { code: 'project_mismatch', path: MANIFEST },
-  ...(contracts ? { written: false, aside: null } : {}),
+  ...(contracts ? { isWritten: false, aside: null } : {}),
 });
 
 describe('another project in the folder (SSD-799)', () => {
@@ -246,7 +246,7 @@ describe('the folder is swapped between two reads of project.json (SSD-799)', ()
     expect(result).not.toHaveProperty('error.schemaLost');
 
     if (/contracts|start/.test(name)) {
-      expect(result).toMatchObject({ written: false });
+      expect(result).toMatchObject({ isWritten: false });
     }
 
     if (name === 'start over X') {

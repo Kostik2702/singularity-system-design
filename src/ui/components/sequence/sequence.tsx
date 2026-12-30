@@ -49,23 +49,23 @@ function fullLanes(lanes: SequenceLane[]) {
  * A CSS grid, no SVG and no React Flow. It knows no domain: merging and "+N" are the caller's job.
  */
 export function Sequence({ lanes, steps, mode = 'full', label, className }: SequenceProps) {
-  const full = mode === 'full';
+  const isFull = mode === 'full';
   const style = {
     '--cols': columns(lanes.length),
-    '--lw': full ? '160px' : '0px',
+    '--lw': isFull ? '160px' : '0px',
   } as CSSProperties;
 
   return (
     <div data-mode={mode} style={style} className={cx('relative', className)}>
-      {full ? fullLanes(lanes) : null}
+      {isFull ? fullLanes(lanes) : null}
       <ol
         aria-label={label}
-        className={cx(GRID_CLASS, 'relative m-0 list-none p-0', full ? 'gap-y-2.5' : 'gap-y-0.5')}
+        className={cx(GRID_CLASS, 'relative m-0 list-none p-0', isFull ? 'gap-y-2.5' : 'gap-y-0.5')}
       >
         {steps.map((step, row) => {
           const lo = Math.min(step.from, step.to);
           const hi = Math.max(step.from, step.to);
-          const rtl = step.from > step.to;
+          const isRightToLeft = step.from > step.to;
 
           return (
             <li
@@ -74,14 +74,14 @@ export function Sequence({ lanes, steps, mode = 'full', label, className }: Sequ
               style={{ gridColumn: `${2 * lo + 1} / ${2 * hi + 2}`, gridRow: row + 1 }}
               className={cx(
                 'flex flex-col items-center px-[calc(var(--lw)/2)]',
-                full ? 'gap-0.75' : 'gap-0',
+                isFull ? 'gap-0.75' : 'gap-0',
               )}
             >
               {step.srLabel ? <span className="sr-only">{step.srLabel} </span> : null}
               <span
-                title={full ? undefined : step.title || undefined}
+                title={isFull ? undefined : step.title || undefined}
                 className={
-                  full
+                  isFull
                     ? 'flex max-w-full flex-wrap items-center justify-center gap-1.5 bg-panel px-1.5 text-center font-mono text-mono leading-4.5'
                     : 'block max-w-full self-center truncate font-mono text-mono leading-4.5 whitespace-nowrap'
                 }
@@ -90,9 +90,13 @@ export function Sequence({ lanes, steps, mode = 'full', label, className }: Sequ
               </span>
               <span
                 aria-hidden="true"
-                className={cx(lineBase, rtl ? lineLeft : lineRight, step.dashed && 'border-dashed')}
+                className={cx(
+                  lineBase,
+                  isRightToLeft ? lineLeft : lineRight,
+                  step.isDashed && 'border-dashed',
+                )}
               />
-              {full && step.caption ? (
+              {isFull && step.caption ? (
                 <span className="text-center text-caption text-faint">{step.caption}</span>
               ) : null}
             </li>

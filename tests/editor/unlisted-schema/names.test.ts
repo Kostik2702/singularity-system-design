@@ -95,7 +95,7 @@ describe('an unlisted schema that was the only one', () => {
       }),
     );
 
-    await until(() => expect(room.session.getSnapshot().loading).toBe(false));
+    await until(() => expect(room.session.getSnapshot().isLoading).toBe(false));
     expect(listedIds(room)).toEqual([]);
     const { id, file, name } = PAYMENTS;
     const otherShop = await shop();

@@ -47,7 +47,7 @@ describe('the draft hook of the contracts view when the chunk fails (SSD-570)', 
     const props = {
       model: {
         unsavedWork: { setDraftFlusher },
-        busy: false,
+        isBusy: false,
         leave: vi.fn(),
         project: { manifest: { name: 'P', schemas: [] } },
       },

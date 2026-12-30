@@ -6,7 +6,7 @@ import { registerDraftFlusher } from './draft-flush';
 function flushTextDraft(ref: RefObject<TextDraft>): void {
   const now = ref.current;
 
-  if (!now.deferred || now.draft === now.value) {
+  if (!now.isDeferred || now.draft === now.value) {
     return;
   }
 
@@ -16,7 +16,7 @@ function flushTextDraft(ref: RefObject<TextDraft>): void {
 function settleTextDraft(ref: RefObject<TextDraft>, setDraft: (value: string) => void): void {
   const now = ref.current;
 
-  if (!now.deferred || now.draft === now.value) {
+  if (!now.isDeferred || now.draft === now.value) {
     return;
   }
 
@@ -39,10 +39,10 @@ export function settleDrafts(): void {
 }
 
 /**
- * A queue message (`deferred`) is written once, on leaving the field: a merge with another message
+ * A queue message (`isDeferred`) is written once, on leaving the field: a merge with another message
  * is checked then, not on every keystroke. See docs/code/contracts-editing.md.
  */
-export function useFieldText(value: string, deferred: boolean, commit: (text: string) => void) {
+export function useFieldText(value: string, isDeferred: boolean, commit: (text: string) => void) {
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
 
@@ -52,10 +52,10 @@ export function useFieldText(value: string, deferred: boolean, commit: (text: st
     setDraft(value);
   }
 
-  const latest = useRef<TextDraft>({ draft, value, deferred, commit });
+  const latest = useRef<TextDraft>({ draft, value, isDeferred, commit });
 
   useEffect(() => {
-    latest.current = { draft, value, deferred, commit };
+    latest.current = { draft, value, isDeferred, commit };
   });
   useEffect(() => {
     const flush = () => flushTextDraft(latest);
@@ -73,14 +73,14 @@ export function useFieldText(value: string, deferred: boolean, commit: (text: st
   }, []);
 
   return {
-    value: deferred ? draft : value,
-    onChange: (text: string) => (deferred ? setDraft(text) : commit(text)),
+    value: isDeferred ? draft : value,
+    onChange: (text: string) => (isDeferred ? setDraft(text) : commit(text)),
     onBlur: () => flushTextDraft(latest),
   };
 }
 
-export function DraftInput({ value, deferred, onCommit, ...rest }: DraftInputProps) {
-  const text = useFieldText(value, deferred, onCommit);
+export function DraftInput({ value, isDeferred, onCommit, ...rest }: DraftInputProps) {
+  const text = useFieldText(value, isDeferred, onCommit);
 
   return (
     <Input

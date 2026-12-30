@@ -33,18 +33,18 @@ export function migrateToCurrent(
 
   let data = raw;
 
-  for (let v = version; v < target; v += 1) {
-    const step = Object.hasOwn(table, v) ? table[v] : undefined;
+  for (let from = version; from < target; from += 1) {
+    const step = Object.hasOwn(table, from) ? table[from] : undefined;
 
     if (step === undefined) {
       return {
         ok: false,
         code: MIGRATION_ERROR.missingStep,
-        message: `No migration from format version ${v} to ${v + 1}`,
+        message: `No migration from format version ${from} to ${from + 1}`,
       };
     }
 
-    data = { ...step(structuredClone(data)), formatVersion: v + 1 };
+    data = { ...step(structuredClone(data)), formatVersion: from + 1 };
   }
 
   return { ok: true, data };

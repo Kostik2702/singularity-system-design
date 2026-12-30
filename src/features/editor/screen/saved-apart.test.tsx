@@ -203,8 +203,8 @@ describe('a write holds the window only when its own schema is open (SSD-835, G-
     const model = {
       returned: ['x'],
       session: { schemaId: open, persistence: { status: 'error' } },
-      busy: false,
-      closing: false,
+      isBusy: false,
+      isClosing: false,
       project: { manifest: { schemas: [{ id: 'x', name: 'X' }] } },
     } as unknown as EditorSession;
 

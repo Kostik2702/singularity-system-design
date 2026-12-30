@@ -19,18 +19,18 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
   let state: PersistableState = {
     schema: first,
     contracts: phase === 'ready' ? { kind: 'ready', doc: firstDoc } : { kind: phase },
-    schemaDirty: false,
-    contractsDirty: false,
+    hasUnsavedSchema: false,
+    hasUnsavedContracts: false,
     schemaEpoch: 0,
     schemaRev: 0,
     contractsRev: 0,
-    linkedUnsaved: false,
-    linkedHalfSaved: false,
+    hasUnsavedLink: false,
+    hasHalfSavedLink: false,
     markSaved: (part) => {
       if (part === 'schema') {
-        set({ schemaDirty: false });
+        set({ hasUnsavedSchema: false });
       } else {
-        set({ contractsDirty: false });
+        set({ hasUnsavedContracts: false });
       }
 
       marked.push(part);
@@ -72,14 +72,14 @@ function partsStore(phase: PersistableState['contracts']['kind'] = 'ready') {
     editSchema: (name = `v${state.schemaRev + 1}`) =>
       set({
         schema: { ...state.schema, name },
-        schemaDirty: true,
+        hasUnsavedSchema: true,
         schemaRev: state.schemaRev + 1,
       }),
     sweepSchema: () => set({ schema: { ...state.schema } }),
     editContracts: () =>
       set({
         contracts: { kind: 'ready', doc: { ...doc() } },
-        contractsDirty: true,
+        hasUnsavedContracts: true,
         contractsRev: state.contractsRev + 1,
       }),
     sweepContracts: () => set({ contracts: { kind: 'ready', doc: { ...doc() } } }),
@@ -155,7 +155,7 @@ function setup(autosave = true, phase: PersistableState['contracts']['kind'] = '
     store: s.store,
     saveSchema: fn.saveSchema,
     saveContracts: fn.saveContracts,
-    getAutosave: () => flag.autosave,
+    isAutosaveOn: () => flag.autosave,
   });
 
   return { ...s, fn, flag, p };
@@ -264,12 +264,12 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
     fn.fail('disk full: C');
     await tick(0);
 
-    expect(get().schemaDirty).toBe(false);
-    expect(get().contractsDirty).toBe(true);
+    expect(get().hasUnsavedSchema).toBe(false);
+    expect(get().hasUnsavedContracts).toBe(true);
     expect(p.status).toBe('error');
     expect(p.lastError?.message).toBe('disk full: C');
     expect(p.hasUnsavedChanges()).toBe(true);
-    expect(p.contractsSettled()).toBe(false);
+    expect(p.hasSettledContracts()).toBe(false);
 
     // the next cycle writes the contracts only
     const pending = p.save();
@@ -295,11 +295,11 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
     fn.finish();
     await tick(0);
 
-    expect(get().schemaDirty).toBe(true);
-    expect(get().contractsDirty).toBe(false);
+    expect(get().hasUnsavedSchema).toBe(true);
+    expect(get().hasUnsavedContracts).toBe(false);
     expect(p.status).toBe('error');
     expect(p.lastError?.message).toBe('disk full: S');
-    expect(p.contractsSettled()).toBe(true);
+    expect(p.hasSettledContracts()).toBe(true);
 
     const pending = p.save();
 
@@ -337,14 +337,14 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
       store: s.store,
       saveSchema,
       saveContracts,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
     });
 
     s.editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     expect(p.status).toBe('error');
     expect(p.lastError?.message).toBe('sync C');
-    expect(s.get().contractsDirty).toBe(true);
+    expect(s.get().hasUnsavedContracts).toBe(true);
   });
 });
 
@@ -358,7 +358,7 @@ describe('the part is saved by revision, not by reference (К-08)', () => {
     fn.finish();
     await tick(0);
     expect(marked).toEqual(['schema']);
-    expect(get().schemaDirty).toBe(false);
+    expect(get().hasUnsavedSchema).toBe(false);
     expect(p.status).toBe('saved');
     expect(p.hasUnsavedChanges()).toBe(false);
     await tick(10 * AUTOSAVE_DELAY_MS);
@@ -375,7 +375,7 @@ describe('the part is saved by revision, not by reference (К-08)', () => {
     await tick(0);
     expect(marked).toEqual(['contracts']);
     expect(p.status).toBe('saved');
-    expect(p.contractsSettled()).toBe(true);
+    expect(p.hasSettledContracts()).toBe(true);
     await tick(10 * AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['contracts']);
   });
@@ -400,7 +400,7 @@ describe('an edit during the write of a part (diskStale)', () => {
     editSchema('second');
     fn.finish();
     await tick(0);
-    expect(get().schemaDirty).toBe(true);
+    expect(get().hasUnsavedSchema).toBe(true);
     expect(p.hasUnsavedChanges()).toBe(true);
     await tick(AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['schema', 'schema']);
@@ -418,14 +418,14 @@ describe('an edit during the write of a part (diskStale)', () => {
     editContracts();
     fn.finish();
     await tick(0);
-    expect(get().contractsDirty).toBe(true);
-    expect(p.contractsSettled()).toBe(false);
+    expect(get().hasUnsavedContracts).toBe(true);
+    expect(p.hasSettledContracts()).toBe(false);
     await tick(AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['contracts', 'contracts']);
     fn.finish();
     await tick(0);
     expect(p.status).toBe('saved');
-    expect(p.contractsSettled()).toBe(true);
+    expect(p.hasSettledContracts()).toBe(true);
   });
 
   it('an undo to the state before the written one: the store looks clean, the disk is stale and is written', async () => {
@@ -434,11 +434,11 @@ describe('an edit during the write of a part (diskStale)', () => {
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     // the history position is back at the saved one: clean, with an older revision
-    set({ contractsDirty: false, contractsRev: 0 });
+    set({ hasUnsavedContracts: false, contractsRev: 0 });
     fn.finish();
     await tick(0);
     expect(p.hasUnsavedChanges()).toBe(true);
-    expect(p.contractsSettled()).toBe(false);
+    expect(p.hasSettledContracts()).toBe(false);
     await tick(AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['contracts', 'contracts']);
   });
@@ -466,7 +466,7 @@ describe('an edit during the write of a part (diskStale)', () => {
     await tick(AUTOSAVE_DELAY_MS);
     set({
       schema: blankSchema({ name: 'loaded' }),
-      schemaDirty: false,
+      hasUnsavedSchema: false,
       schemaRev: 0,
       schemaEpoch: 1,
     });
@@ -483,7 +483,7 @@ describe('a document that is not ready is never written', () => {
     async (kind) => {
       const { set, fn, p } = setup(true, kind);
 
-      set({ contractsDirty: true, contractsRev: 1 });
+      set({ hasUnsavedContracts: true, contractsRev: 1 });
       await tick(10 * AUTOSAVE_DELAY_MS);
       await p.save();
       await p.flush();
@@ -492,14 +492,14 @@ describe('a document that is not ready is never written', () => {
       expect(fn.saveContracts).not.toHaveBeenCalled();
       expect(fn.saveSchema).not.toHaveBeenCalled();
       expect(p.hasUnsavedChanges()).toBe(false);
-      expect(p.contractsSettled()).toBe(true);
+      expect(p.hasSettledContracts()).toBe(true);
     },
   );
 
   it('the schema is still written when the contracts are not ready', async () => {
     const { editSchema, set, fn } = setup(true, 'loading');
 
-    set({ contractsDirty: true });
+    set({ hasUnsavedContracts: true });
     editSchema();
     await tick(AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['schema']);
@@ -540,15 +540,15 @@ describe('contractsSettled', () => {
   it('is true on a clean start, false while dirty, false while writing, true after a successful write', async () => {
     const { editContracts, fn, p } = setup();
 
-    expect(p.contractsSettled()).toBe(true);
+    expect(p.hasSettledContracts()).toBe(true);
     editContracts();
-    expect(p.contractsSettled()).toBe(false);
+    expect(p.hasSettledContracts()).toBe(false);
     await tick(AUTOSAVE_DELAY_MS);
     expect(p.status).toBe('saving');
-    expect(p.contractsSettled()).toBe(false);
+    expect(p.hasSettledContracts()).toBe(false);
     fn.finish();
     await tick(0);
-    expect(p.contractsSettled()).toBe(true);
+    expect(p.hasSettledContracts()).toBe(true);
   });
 
   it('stays false while the contracts are written even when the store looks clean (an undo to the saved state)', async () => {
@@ -556,23 +556,23 @@ describe('contractsSettled', () => {
 
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
-    set({ contractsDirty: false, contractsRev: 0 });
-    expect(p.contractsSettled()).toBe(false);
+    set({ hasUnsavedContracts: false, contractsRev: 0 });
+    expect(p.hasSettledContracts()).toBe(false);
     fn.finish();
     await tick(0);
     // the written document is not the one the store holds now: written again, settled after that
-    expect(p.contractsSettled()).toBe(false);
+    expect(p.hasSettledContracts()).toBe(false);
     await tick(AUTOSAVE_DELAY_MS);
     fn.finish();
     await tick(0);
-    expect(p.contractsSettled()).toBe(true);
+    expect(p.hasSettledContracts()).toBe(true);
   });
 
   it('a dirty schema does not unsettle the contracts', async () => {
     const { editSchema, p } = setup();
 
     editSchema();
-    expect(p.contractsSettled()).toBe(true);
+    expect(p.hasSettledContracts()).toBe(true);
   });
 
   it('is false while the schema is written and the contracts wait for their turn', async () => {
@@ -582,7 +582,7 @@ describe('contractsSettled', () => {
     editContracts();
     await tick(AUTOSAVE_DELAY_MS);
     expect(fn.log).toEqual(['schema']);
-    expect(p.contractsSettled()).toBe(false);
+    expect(p.hasSettledContracts()).toBe(false);
   });
 
   it('is false after a failed write of the contracts', async () => {
@@ -592,7 +592,7 @@ describe('contractsSettled', () => {
     await tick(AUTOSAVE_DELAY_MS);
     fn.fail('x');
     await tick(0);
-    expect(p.contractsSettled()).toBe(false);
+    expect(p.hasSettledContracts()).toBe(false);
   });
 });
 
@@ -782,7 +782,7 @@ describe('writer cycle', () => {
     await expect(writer.inFlight).resolves.toBe(false);
     expect(afterWrite).toHaveBeenCalledTimes(1);
     expect(afterWrite).toHaveBeenCalledWith(false);
-    expect(writer.unsaved).toBe(true);
+    expect(writer.hasUnsavedChanges).toBe(true);
   });
 
   it('forgetStale takes one part or both', async () => {
@@ -803,11 +803,11 @@ describe('writer cycle', () => {
     s.editContracts();
     fn.finish();
     await writer.inFlight;
-    expect(writer.diskStale).toBe(true);
+    expect(writer.isDiskStale).toBe(true);
     writer.forgetStale('schema');
-    expect(writer.diskStale).toBe(true);
+    expect(writer.isDiskStale).toBe(true);
     writer.forgetStale('contracts');
-    expect(writer.diskStale).toBe(false);
+    expect(writer.isDiskStale).toBe(false);
   });
 });
 
@@ -851,7 +851,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
   async function reversalRefused() {
     const s = setup(false);
 
-    s.set({ linkedUnsaved: true });
+    s.set({ hasUnsavedLink: true });
     s.editSchema();
     s.editContracts();
     await saveRefused(s);
@@ -860,13 +860,13 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     return s;
   }
 
-  const undoSchema = (s: Setup) => s.set({ schemaDirty: false });
-  const undoContracts = (s: Setup) => s.set({ contractsDirty: false });
+  const undoSchema = (s: Setup) => s.set({ hasUnsavedSchema: false });
+  const undoContracts = (s: Setup) => s.set({ hasUnsavedContracts: false });
 
   it('a reversal whose contracts were refused: the contracts', async () => {
     const s = await reversalRefused();
 
-    expect(s.p.contractsRefused).toBe(true);
+    expect(s.p.hasRefusedContracts).toBe(true);
   });
 
   it('contracts unsaved although their edit is undone: the contracts', async () => {
@@ -877,11 +877,11 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     undoContracts(s);
     await saveRefused(s);
     expect(s.p.status).toBe('error');
-    expect(s.p.contractsRefused).toBe(true);
+    expect(s.p.hasRefusedContracts).toBe(true);
   });
 
   it('nothing failed: not the contracts', () => {
-    expect(setup().p.contractsRefused).toBe(false);
+    expect(setup().p.hasRefusedContracts).toBe(false);
   });
 
   it('the sheet refused, alone or with the contracts: the sheet, whatever is edited after', async () => {
@@ -890,9 +890,9 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     s.editSchema();
     s.editContracts();
     await saveRefused(s);
-    expect(s.p.contractsRefused).toBe(false);
+    expect(s.p.hasRefusedContracts).toBe(false);
     undoSchema(s);
-    expect(s.p.contractsRefused).toBe(false);
+    expect(s.p.hasRefusedContracts).toBe(false);
   });
 
   it('the sheet refused without an edit of it: the sheet', async () => {
@@ -902,14 +902,14 @@ describe('which write the standing error speaks of (SSD-938)', () => {
       store: s.store,
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
-      getAutosave: () => false,
-      gone: () => true,
+      isAutosaveOn: () => false,
+      isGone: () => true,
     });
 
     await saveRefused({ ...s, fn, flag: { autosave: false }, p });
     expect(fn.log).toEqual(['schema']);
     expect(p.status).toBe('error');
-    expect(p.contractsRefused).toBe(false);
+    expect(p.hasRefusedContracts).toBe(false);
   });
 
   it('a sheet edited after the contracts were refused: still the contracts', async () => {
@@ -918,7 +918,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     s.editContracts();
     await saveRefused(s);
     s.editSchema();
-    expect(s.p.contractsRefused).toBe(true);
+    expect(s.p.hasRefusedContracts).toBe(true);
   });
 
   it('the sheet refused and still unsaved, then the contracts alone refused: the sheet', async () => {
@@ -928,7 +928,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     await saveRefused(s);
     await alone(s, false);
     expect(s.p.status).toBe('error');
-    expect(s.p.contractsRefused).toBe(false);
+    expect(s.p.hasRefusedContracts).toBe(false);
   });
 
   it('both refused, the sheet edit undone, the contracts refused again: the contracts', async () => {
@@ -939,7 +939,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     await saveRefused(s);
     undoSchema(s);
     await saveRefused(s);
-    expect(s.p.contractsRefused).toBe(true);
+    expect(s.p.hasRefusedContracts).toBe(true);
   });
 
   it('the bar left with the undone sheet edit: a later refusal of the contracts is theirs', async () => {
@@ -951,7 +951,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     expect(s.p.lastError).toBeNull();
     s.editSchema();
     await alone(s, false);
-    expect(s.p.contractsRefused).toBe(true);
+    expect(s.p.hasRefusedContracts).toBe(true);
   });
 
   it('an edit of the sheet during the write does not revive its earlier refusal', async () => {
@@ -969,7 +969,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     s.editSchema();
     s.fn.fail('no space');
     await saving;
-    expect(s.p.contractsRefused).toBe(true);
+    expect(s.p.hasRefusedContracts).toBe(true);
   });
 
   it('a retry that passes ends it; the next refusal is judged anew', async () => {
@@ -983,10 +983,10 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     s.fn.finish();
     await saving;
     expect(s.p.lastError).toBeNull();
-    expect(s.p.contractsRefused).toBe(false);
+    expect(s.p.hasRefusedContracts).toBe(false);
     s.editSchema();
     await saveRefused(s);
-    expect(s.p.contractsRefused).toBe(false);
+    expect(s.p.hasRefusedContracts).toBe(false);
   });
 
   it('the contracts alone written: their refusal is gone although the sheet is unsaved', async () => {
@@ -1006,11 +1006,11 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     await alone(s, true);
     expect(s.p.status).toBe('error');
     expect(s.p.lastError?.message).toBe('no space');
-    expect(s.p.contractsRefused).toBe(false);
+    expect(s.p.hasRefusedContracts).toBe(false);
   });
 
   // SSD-943: what the leave and close windows and the bar say, as one value
-  const elsewhere = () => Object.assign(new Error('other project'), { foreignProject: true });
+  const elsewhere = () => Object.assign(new Error('other project'), { isForeignProject: true });
 
   /** Saves and refuses the sheet with the first error, the contracts with the second. */
   async function bothRefused({ p, fn }: Setup, sheet: string | Error, contracts: string | Error) {
@@ -1023,7 +1023,7 @@ describe('which write the standing error speaks of (SSD-938)', () => {
     await saving;
   }
 
-  const said = ({ p }: Setup) => [p.failure?.error.message, p.failure?.contracts];
+  const said = ({ p }: Setup) => [p.failure?.error.message, p.failure?.isContractsOnly];
 
   it('both refused: the error of the sheet, the same object until it changes', async () => {
     const s = setup(false);

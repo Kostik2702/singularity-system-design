@@ -1,5 +1,11 @@
 /** The checks that one selector describes: each is a rule of its own, so old code is counted apart. */
-const YES_NO = '/^(is|has|can|should)($|[A-Z])/';
+
+/** An action that answers whether it worked keeps its verb: a question would hide what it does. */
+const ACTION_VERBS = ['add', 'dispatch', 'finish', 'release', 'remove', 'run', 'skip', 'tell'];
+const QUESTION = '(is|has|can|should)($|[A-Z])';
+/** A hook starts with `use`, so its question comes second. */
+const HOOK_QUESTION = 'use(Is|Has|Can|Should)[A-Z]';
+const YES_NO = `/^(${QUESTION}|${HOOK_QUESTION}|(${ACTION_VERBS.join('|')})($|[A-Z]))/`;
 const RETURNS_BOOLEAN = 'returnType.typeAnnotation.type="TSBooleanKeyword"';
 
 const CHECKS = {

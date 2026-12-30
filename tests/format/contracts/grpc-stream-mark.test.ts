@@ -14,9 +14,9 @@ it.each(['server-streaming', 'bidi-streaming'])(
       call,
     });
 
-    expect(r.known).toBe(true);
+    expect(r.isKnown).toBe(true);
     const d = describeContract(r, 'grpc');
-    const serverStream = d.flow!.arrows.some((a) => a.dir === 'backward' && a.stream);
+    const serverStream = d.flow!.arrows.some((a) => a.dir === 'backward' && a.isStream);
 
     expect(serverStream, JSON.stringify(d)).toBe(true);
   },

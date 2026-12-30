@@ -72,7 +72,7 @@ describe('Tooltip', () => {
 
   it('inline и open показывают подсказку сразу', () => {
     render(
-      <Tooltip inline open content="Hint">
+      <Tooltip isInline open content="Hint">
         <Button>Go</Button>
       </Tooltip>,
     );

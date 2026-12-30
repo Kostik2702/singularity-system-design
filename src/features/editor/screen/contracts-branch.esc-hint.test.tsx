@@ -39,7 +39,7 @@ async function hintFor(next: ContractsFrameParts['level'], trail: number): Promi
   const props = {
     model: {
       unsavedWork: { setDraftFlusher: vi.fn() },
-      busy: false,
+      isBusy: false,
       leave: vi.fn(),
       project: { manifest: { name: 'P', schemas: [] } },
     },

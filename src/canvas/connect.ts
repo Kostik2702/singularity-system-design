@@ -15,7 +15,7 @@ import { createCommandRunner } from '@/editor';
 import { ModelError } from '@/model/ops';
 import { getEdgeType } from '@/model/registry';
 import { NODE_WIDTH } from './metrics';
-import { nodeHeight, takesEdges } from './node-look';
+import { nodeHeight, canTakeEdges } from './node-look';
 
 /** The type is changed later, in the properties panel. */
 const NEW_EDGE_TYPE = EDGE_TYPE.generic;
@@ -23,9 +23,9 @@ const NEW_EDGE_TYPE = EDGE_TYPE.generic;
 /** A node may connect to itself; a note takes no edges. */
 export function canConnect(schema: SchemaFile, connection: ConnectionLike): boolean {
   return [connection.source, connection.target].every((id) => {
-    const node = schema.nodes.find((n) => n.id === id);
+    const node = schema.nodes.find((candidate) => candidate.id === id);
 
-    return node !== undefined && takesEdges(node.type);
+    return node !== undefined && canTakeEdges(node.type);
   });
 }
 
@@ -47,7 +47,7 @@ export class DuplicateEdgeError extends ModelError {
 }
 
 function nameOf(schema: SchemaFile, id: string) {
-  return schema.nodes.find((n) => n.id === id)?.name ?? id;
+  return schema.nodes.find((node) => node.id === id)?.name ?? id;
 }
 
 function describeDuplicate(schema: SchemaFile, edge: Pick<SchemaEdge, 'from' | 'to' | 'type'>) {
@@ -58,25 +58,27 @@ function describeDuplicate(schema: SchemaFile, edge: Pick<SchemaEdge, 'from' | '
   };
 }
 
-function sameEdge(a: Pick<SchemaEdge, 'from' | 'to' | 'type'>, b: typeof a) {
-  return a.from.node === b.from.node && a.to.node === b.to.node && a.type === b.type;
+function isDuplicateEdge(left: Pick<SchemaEdge, 'from' | 'to' | 'type'>, right: typeof left) {
+  return (
+    left.from.node === right.from.node && left.to.node === right.to.node && left.type === right.type
+  );
 }
 
 /** Null when the edge has no exact copy among the others. */
 export function duplicateOfEdge(schema: SchemaFile, id: string): DuplicateEdge | null {
-  const edge = schema.edges.find((e) => e.id === id);
+  const edge = schema.edges.find((candidate) => candidate.id === id);
 
   if (edge === undefined) {
     return null;
   }
 
-  return schema.edges.some((e) => e.id !== id && sameEdge(e, edge))
+  return schema.edges.some((other) => other.id !== id && isDuplicateEdge(other, edge))
     ? describeDuplicate(schema, edge)
     : null;
 }
 
 export function isConnectTarget(node: ConnectTargetNode, drag: ConnectDrag): boolean {
-  if (!takesEdges(node.typeKey)) {
+  if (!canTakeEdges(node.typeKey)) {
     return false;
   }
 
@@ -111,7 +113,7 @@ export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): vo
     to: { node: connection.target },
   };
 
-  if (schema.edges.some((edge) => sameEdge(edge, wanted))) {
+  if (schema.edges.some((edge) => isDuplicateEdge(edge, wanted))) {
     deps.onRejected(new DuplicateEdgeError(describeDuplicate(schema, wanted)));
 
     return;
@@ -136,7 +138,7 @@ export function handleConnect(connection: ConnectionLike, deps: ConnectDeps): vo
  * its own body.
  */
 export function handleConnectionEnd(end: ConnectionEnd, deps: ConnectDeps): void {
-  if (end.onHandle || end.from === null) {
+  if (end.isOnHandle || end.from === null) {
     return;
   }
 

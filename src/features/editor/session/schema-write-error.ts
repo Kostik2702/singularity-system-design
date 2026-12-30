@@ -4,18 +4,18 @@ import { ProjectOpError } from '@/features/editor/screen/errors';
 
 /** The writer of the persistence reads the flags by name. */
 export class SchemaWriteError extends ProjectOpError {
-  readonly schemaWritten: boolean;
-  readonly schemaMoved: boolean;
-  readonly schemaLost: boolean;
-  readonly foreignProject: boolean;
-  readonly sheetKept: boolean;
+  readonly isSchemaWritten: boolean;
+  readonly hasSchemaMoved: boolean;
+  readonly isSchemaLost: boolean;
+  readonly isForeignProject: boolean;
+  readonly isSheetKept: boolean;
 
   constructor(error: ProjectError) {
     super(error);
-    this.schemaWritten = error.schemaWritten === true;
-    this.schemaMoved = error.schemaMoved === true;
-    this.schemaLost = error.schemaLost === true;
-    this.foreignProject = error.code === PROJECT_ERROR.projectMismatch;
-    this.sheetKept = error.sheetKept === true;
+    this.isSchemaWritten = error.isSchemaWritten === true;
+    this.hasSchemaMoved = error.hasSchemaMoved === true;
+    this.isSchemaLost = error.isSchemaLost === true;
+    this.isForeignProject = error.code === PROJECT_ERROR.projectMismatch;
+    this.isSheetKept = error.isSheetKept === true;
   }
 }

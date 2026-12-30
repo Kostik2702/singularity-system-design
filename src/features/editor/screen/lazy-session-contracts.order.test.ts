@@ -58,7 +58,7 @@ async function world(options: { c?: ContractsFile | string } = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: vi.fn(),
   });
 

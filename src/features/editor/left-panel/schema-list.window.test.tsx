@@ -24,7 +24,7 @@ beforeAll(async () => {
     throw new Error('setup');
   }
 
-  createProjectSession({ storage, initial: created.value, getAutosave: () => true, onLeave() {} });
+  createProjectSession({ storage, initial: created.value, isAutosaveOn: () => true, onLeave() {} });
   // what Radix Select asks of an element and jsdom has not
   Element.prototype.scrollIntoView ??= () => {};
   Element.prototype.hasPointerCapture ??= () => false;

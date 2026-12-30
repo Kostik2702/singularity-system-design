@@ -19,35 +19,35 @@ export class Frontier {
   /** The state the way came from, -1 at the start. */
   from = new Int32Array(INITIAL_CAPACITY);
 
-  get empty(): boolean {
+  get isEmpty(): boolean {
     return this.size === 0;
   }
 
-  private cheaper(a: number, b: number): boolean {
+  private isCheaper(left: number, right: number): boolean {
     const { ahead, corners, off, late } = this;
 
-    if (Math.abs(ahead[a]! - ahead[b]!) > EPSILON) {
-      return ahead[a]! < ahead[b]!;
+    if (Math.abs(ahead[left]! - ahead[right]!) > EPSILON) {
+      return ahead[left]! < ahead[right]!;
     }
 
-    if (corners[a] !== corners[b]) {
-      return corners[a]! < corners[b]!;
+    if (corners[left] !== corners[right]) {
+      return corners[left]! < corners[right]!;
     }
 
-    if (Math.abs(off[a]! - off[b]!) > EPSILON) {
-      return off[a]! < off[b]!;
+    if (Math.abs(off[left]! - off[right]!) > EPSILON) {
+      return off[left]! < off[right]!;
     }
 
-    return late[a]! < late[b]! - EPSILON;
+    return late[left]! < late[right]! - EPSILON;
   }
 
   private grow(): void {
-    const more = <T extends Float64Array | Int32Array>(a: T): T => {
-      const b = new (a.constructor as new (n: number) => T)(a.length * 2);
+    const more = <Numbers extends Float64Array | Int32Array>(array: Numbers): Numbers => {
+      const grown = new (array.constructor as new (n: number) => Numbers)(array.length * 2);
 
-      b.set(a);
+      grown.set(array);
 
-      return b;
+      return grown;
     };
 
     this.ahead = more(this.ahead);
@@ -91,7 +91,7 @@ export class Frontier {
     while (i > 0) {
       const parent = (i - 1) >> 1;
 
-      if (!this.cheaper(id, heap[parent]!)) {
+      if (!this.isCheaper(id, heap[parent]!)) {
         break;
       }
 
@@ -111,16 +111,19 @@ export class Frontier {
     let i = 0;
 
     for (;;) {
-      const l = 2 * i + 1;
+      const leftChild = 2 * i + 1;
 
-      if (l >= this.size) {
+      if (leftChild >= this.size) {
         break;
       }
 
-      const r = l + 1;
-      const least = r < this.size && this.cheaper(heap[r]!, heap[l]!) ? r : l;
+      const rightChild = leftChild + 1;
+      const least =
+        rightChild < this.size && this.isCheaper(heap[rightChild]!, heap[leftChild]!)
+          ? rightChild
+          : leftChild;
 
-      if (!this.cheaper(heap[least]!, last)) {
+      if (!this.isCheaper(heap[least]!, last)) {
         break;
       }
 

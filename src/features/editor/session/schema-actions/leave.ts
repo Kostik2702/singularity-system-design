@@ -7,12 +7,12 @@ import { countBegun } from '@/features/editor/session/pointer';
 export function leaveAt(context: SessionContext, at: number): void {
   const { sessions } = context;
   /** Something begun since then keeps the user here. */
-  const off = () => countBegun() !== at;
+  const isCalledOff = () => countBegun() !== at;
 
   void depart(
     context,
     (isDiscarding) => {
-      if (off()) {
+      if (isCalledOff()) {
         return;
       }
 
@@ -23,11 +23,11 @@ export function leaveAt(context: SessionContext, at: number): void {
       }
 
       // The way out is decided. A failed save returned before and left the screen editable.
-      sessions.frozen = true;
-      sessions.departed = true;
+      sessions.isFrozen = true;
+      sessions.hasDeparted = true;
       context.callbacks.onLeave();
     },
-    { again: () => leaveAt(context, at), off },
+    { again: () => leaveAt(context, at), isCalledOff },
   );
 }
 

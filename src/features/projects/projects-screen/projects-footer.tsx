@@ -6,7 +6,7 @@ import { alertClass } from '@/features/projects/styles';
 
 export function ProjectsFooter({
   listStatus,
-  folderFailed,
+  hasFolderFailed,
   projectsRoot,
   onChangeFolder,
 }: ProjectsFooterProps) {
@@ -39,7 +39,7 @@ export function ProjectsFooter({
       <p className="text-caption text-muted" data-testid="projects-folder-note">
         {t('projects.folderNote')}
       </p>
-      {folderFailed ? (
+      {hasFolderFailed ? (
         <p role="alert" className={alertClass}>
           {t('common.changeFolderFailed')}
         </p>

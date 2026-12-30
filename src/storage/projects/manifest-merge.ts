@@ -107,7 +107,7 @@ async function settleOwnEntry(
     // without it
     let isGone = false;
 
-    if (own.seen) {
+    if (own.hasSeenEntry) {
       const state = await missingEntry(run.adapter, run.dir, mine);
 
       isGone = state !== MANIFEST_ENTRY_STATE.back;
@@ -169,7 +169,7 @@ function isOwnPathTaken(
   mine: ProjectSchemaEntry,
   own: ManifestChange['own'],
 ): boolean {
-  return run.isHeld(mine.file) || (!own?.fileAlone && isContractsHeld(run, mine.file));
+  return run.isHeld(mine.file) || (!own?.isFileAlone && isContractsHeld(run, mine.file));
 }
 
 function isContractsHeld(run: EntryMerge, file: string): boolean {

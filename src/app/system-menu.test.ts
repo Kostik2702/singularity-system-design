@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '@/i18n';
 import { ScreenBoundary } from './screen-boundary';
-import { allowsSystemMenu, installSystemMenuGuard } from './system-menu';
+import { canShowSystemMenu, installSystemMenuGuard } from './system-menu';
 
 // SSD-840. The real right click, real text rectangles and the built page are in tests/e2e/platform/system-menu.spec.ts.
 // Here: the rule on elements that need no layout, the listener next to what may get in its way, and where main.tsx
@@ -94,17 +94,17 @@ describe('allowsSystemMenu: fields', () => {
     const box = put(html);
     const on = box.querySelector('input, textarea, b') ?? box.firstElementChild!;
 
-    expect(allowsSystemMenu(on, 5, 5)).toBe(allowed);
+    expect(canShowSystemMenu(on, 5, 5)).toBe(allowed);
   });
 
   it('asks the field at the moment of the click: read-only under a window opened later, and back', () => {
     const field = put('<input>').querySelector('input')!;
 
-    expect(allowsSystemMenu(field, 5, 5)).toBe(true);
+    expect(canShowSystemMenu(field, 5, 5)).toBe(true);
     field.readOnly = true;
-    expect(allowsSystemMenu(field, 5, 5)).toBe(false);
+    expect(canShowSystemMenu(field, 5, 5)).toBe(false);
     field.readOnly = false;
-    expect(allowsSystemMenu(field, 5, 5)).toBe(true);
+    expect(canShowSystemMenu(field, 5, 5)).toBe(true);
   });
 
   it('a read-only field under a selection of the whole page stays without the menu', () => {
@@ -114,8 +114,8 @@ describe('allowsSystemMenu: fields', () => {
     document.getSelection()!.selectAllChildren(box);
     document.elementFromPoint = () => box.querySelector('p');
     Range.prototype.getClientRects = () => [new DOMRect(0, 0, 50, 50)] as unknown as DOMRectList;
-    expect(allowsSystemMenu(box.querySelector('p'), 5, 5)).toBe(true); // specimen: here the text would allow it
-    expect(allowsSystemMenu(field, 5, 5)).toBe(false);
+    expect(canShowSystemMenu(box.querySelector('p'), 5, 5)).toBe(true); // specimen: here the text would allow it
+    expect(canShowSystemMenu(field, 5, 5)).toBe(false);
   });
 });
 
@@ -135,7 +135,7 @@ describe('allowsSystemMenu: selected text that cannot be selected by hand', () =
       userSelect: plain,
       getPropertyValue: (name: string) => (name === '-webkit-user-select' ? prefixed : ''),
     } as unknown as CSSStyleDeclaration);
-    expect(allowsSystemMenu(text, 5, 5)).toBe(allowed);
+    expect(canShowSystemMenu(text, 5, 5)).toBe(allowed);
   });
 });
 

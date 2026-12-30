@@ -322,7 +322,7 @@ describe('ContractDocSchema and ContractsFileSchema', () => {
           const read = readContract(raw);
 
           if (ContractDocSchema.safeParse({ ...doc, edges: { e: [raw] } }).success) {
-            expect(read.known, JSON.stringify(raw)).toBe(true);
+            expect(read.isKnown, JSON.stringify(raw)).toBe(true);
             forms.add((raw as Json).form as string);
           }
         }

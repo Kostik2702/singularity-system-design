@@ -160,8 +160,8 @@ async function setup() {
   const model = {
     project,
     session,
-    loading: false,
-    busy: false,
+    isLoading: false,
+    isBusy: false,
     notice: null,
     report: () => {},
     select: () => {},
@@ -173,7 +173,7 @@ async function setup() {
 
   render(
     <AppContextProvider value={appContext}>
-      <SessionView model={model} session={session} autosave onToggleAutosave={() => {}} />
+      <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={() => {}} />
     </AppContextProvider>,
   );
 

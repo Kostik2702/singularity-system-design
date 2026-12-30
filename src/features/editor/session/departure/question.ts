@@ -10,9 +10,9 @@ import type { Persistence } from '@/common/types/editor/persistence';
 import { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
 import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
 import { callOff, stopAwaiting } from '@/features/editor/session/awaited-schema';
-import { askLeave, halfSaved } from '@/features/editor/session/leave-question';
+import { askLeave, hasHalfSaved } from '@/features/editor/session/leave-question';
 import { attempt } from '@/features/editor/session/operations';
-import { refusedSince } from '@/features/editor/session/pending-reversal';
+import { tellRefusalSince } from '@/features/editor/session/pending-reversal';
 import { setState } from '@/features/editor/session/session-context';
 import {
   discardThen,
@@ -48,7 +48,7 @@ function takeReply<Result>(context: SessionContext, reply: LeaveReply<Result>): 
     return;
   }
 
-  if (operations.following) {
+  if (operations.isFollowing) {
     operations.answeredLater = () => carryOut(context, reply);
   } else {
     carryOut(context, reply);
@@ -61,7 +61,7 @@ function carryOut<Result>(context: SessionContext, reply: LeaveReply<Result>): v
   const { postpones } = departure;
   const way = takeWayOut(context, departure, reply.failureCount);
   const isStopped =
-    !postpones && (operations.failureCount !== way.failureCount || way.off?.() === true);
+    !postpones && (operations.failureCount !== way.failureCount || way.isCalledOff?.() === true);
 
   // the changes are given up only for the way out they were given up for
   if (isStopped && answer === LEAVE_ANSWER.discard) {
@@ -100,16 +100,16 @@ function carryOut<Result>(context: SessionContext, reply: LeaveReply<Result>): v
 /** The one asked about, or the one chosen since. */
 function takeWayOut<Result>(
   context: SessionContext,
-  { go, to, off, postpones }: SessionDeparture<Result>,
+  { go, to, isCalledOff, postpones }: SessionDeparture<Result>,
   failureCount: number,
 ): ChosenWayOut {
   const { operations } = context;
-  let way: ChosenWayOut = { go, to, off, failureCount };
+  let way: ChosenWayOut = { go, to, isCalledOff, failureCount };
 
   // a creation is confirmed itself: no way out takes its place, and no failure stops it
   if (!postpones) {
     // one that was called off does not take the place of the one asked about
-    if (!operations.postponed?.off?.()) {
+    if (!operations.postponed?.isCalledOff?.()) {
       way = operations.postponed ?? way;
     }
 
@@ -136,7 +136,7 @@ async function runAnswer<Result>(
   }
 
   if (hasWaited) {
-    if (refusedSince(context, chosenAt)) {
+    if (tellRefusalSince(context, chosenAt)) {
       return stopDeparting(context, way.to);
     }
 
@@ -160,7 +160,7 @@ function keepUnsaved(context: SessionContext, askAgain: () => null): null {
   context.awaited.beingOpened = null;
   callOff(context);
 
-  if (halfSaved(context)) {
+  if (hasHalfSaved(context)) {
     return askAgain();
   }
 

@@ -14,8 +14,8 @@ function stage(gone: boolean) {
     store,
     saveSchema,
     saveContracts: () => Promise.resolve(),
-    getAutosave: () => false,
-    gone: () => gone,
+    isAutosaveOn: () => false,
+    isGone: () => gone,
   });
 
   return { store, saveSchema, persistence };
@@ -61,10 +61,10 @@ describe('the save of a schema that is gone (SSD-835, FR-20)', () => {
     const saveContracts = vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve());
     const persistence = createPersistence({
       store,
-      saveSchema: () => Promise.resolve({ sheetKept: true }),
+      saveSchema: () => Promise.resolve({ isSheetKept: true }),
       saveContracts,
-      getAutosave: () => false,
-      gone: () => true,
+      isAutosaveOn: () => false,
+      isGone: () => true,
     });
 
     // saved while the contracts are not loaded

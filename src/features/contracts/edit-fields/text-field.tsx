@@ -12,16 +12,23 @@ function inputText(raw: unknown, isNumeric: boolean | undefined): string {
   return typeof raw === 'number' ? String(raw) : '';
 }
 
-export function TextField({ path, label, mono, hideLabel, numeric, placeholder }: TextFieldProps) {
+export function TextField({
+  path,
+  label,
+  isMono,
+  isLabelHidden,
+  isNumeric,
+  placeholder,
+}: TextFieldProps) {
   const key = pathKey(path);
   const commands = useEditCommands();
   const view = useEditSelect((data) => {
     const at = getAt(data.raw, path);
 
     return {
-      deferred: !numeric && data.queue !== null,
-      value: inputText(at, numeric),
-      first: key === data.firstKey,
+      isDeferred: !isNumeric && data.queue !== null,
+      value: inputText(at, isNumeric),
+      isFirst: key === data.firstKey,
       warnings: warningsAt(data.warnings, path),
     };
   });
@@ -30,9 +37,9 @@ export function TextField({ path, label, mono, hideLabel, numeric, placeholder }
     <TextFieldView
       path={path}
       label={label}
-      mono={mono}
-      hideLabel={hideLabel}
-      numeric={numeric}
+      isMono={isMono}
+      isLabelHidden={isLabelHidden}
+      isNumeric={isNumeric}
       placeholder={placeholder}
       commands={commands}
       {...view}

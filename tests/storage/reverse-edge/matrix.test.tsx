@@ -97,7 +97,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     expect({
       plain: ends(w, 'plain'),
       refusals: refusals(report),
-      c: st(w).contractsDirty,
+      c: st(w).hasUnsavedContracts,
     }).toEqual({ plain: 'billing>order', refusals: [], c: false });
     await w.open().persistence.save();
     expect(rel(w, w.a.writes)).not.toContain('C');

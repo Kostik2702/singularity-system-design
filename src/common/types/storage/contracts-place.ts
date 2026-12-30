@@ -3,8 +3,8 @@ import type { ProjectFailure, ProjectResult } from './project';
 import type { SchemaInStorage } from './project-place';
 
 export interface PlaceQuery extends SchemaInStorage {
-  /** A schema without its file, whose contracts lie at the path, is answered `unrecorded`. */
-  readonly besideOwn: boolean;
+  /** A schema without its file, whose contracts lie at the path, is answered `isUnrecorded`. */
+  readonly isBesideOwn: boolean;
 }
 
 /** A refused path of a schema that is gone, and what its file said. */

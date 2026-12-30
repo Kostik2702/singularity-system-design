@@ -23,10 +23,10 @@ function sheetRectOf(canvas: SessionCommandsInput['canvas'], rect: DOMRect | und
 
 /** Without `at`, the node goes to the middle of the visible part of the sheet. */
 export function addNodeAt(context: AddNodeContext, type: string, at?: Point) {
-  const { busy, sheetRef, canvas, measureCorner, store, send } = context;
+  const { isBusy, sheetRef, canvas, measureCorner, store, send } = context;
 
   // the palette is not under the `inert` of the sheet: nothing is added while the screen is busy
-  if (busy) {
+  if (isBusy) {
     return;
   }
 

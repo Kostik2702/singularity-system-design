@@ -20,7 +20,7 @@ async function rename(
 ): Promise<SchemaOperationResult> {
   const { storage, queue } = context;
 
-  if (!context.state.busy) {
+  if (!context.state.isBusy) {
     context.later.waiting = [];
   }
 

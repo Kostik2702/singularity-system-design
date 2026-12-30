@@ -9,13 +9,13 @@ import { LOAD_STATUS } from '@/common/constants/features/load-status';
  */
 export function useListFocus(
   status: ProjectListState['status'],
-  windowOpen: boolean,
+  isWindowOpen: boolean,
 ): RefObject<HTMLElement | null> {
   const mainRef = useRef<HTMLElement>(null);
   const focused = useRef(false);
 
   useEffect(() => {
-    if (windowOpen) {
+    if (isWindowOpen) {
       focused.current = false;
 
       return;
@@ -43,7 +43,7 @@ export function useListFocus(
     });
 
     return () => clearTimeout(timer);
-  }, [status, windowOpen]);
+  }, [status, isWindowOpen]);
 
   return mainRef;
 }

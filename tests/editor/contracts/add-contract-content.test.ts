@@ -171,7 +171,7 @@ describe('S-1 the blank of every form is added', () => {
 
     expect(answer(store, add(blank))).toBe('ok');
     expect(listOf(store)).toEqual([{ id: 'n1', form, ...values }]);
-    expect(readContract(listOf(store)[0]).known).toBe(true);
+    expect(readContract(listOf(store)[0]).isKnown).toBe(true);
     expect(countOf(store)).toBe(1);
   });
 });
@@ -192,7 +192,7 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
     const again = createProjectSession({
       storage: w.storage,
       initial: unwrap(await openProject(w.storage, w.project.dir)),
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: () => undefined,
     });
 
@@ -213,7 +213,7 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
   }
 
   it.each(FORMS)('S-2 %s with every key and part', async (form) => {
-    expect((await roundTrip(full(form))).known).toBe(true);
+    expect((await roundTrip(full(form))).isKnown).toBe(true);
   });
 
   it.each(['x-future', 'HTTP', '', 'constructor', 'toString'])(
@@ -221,7 +221,7 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
     async (form) => {
       const read = await roundTrip({ id: 'n1', form, title: 5, query: '', errors: [{}] });
 
-      expect(read).toMatchObject({ known: false, reason: 'unknown_form' });
+      expect(read).toMatchObject({ isKnown: false, reason: 'unknown_form' });
     },
   );
 });
@@ -416,7 +416,7 @@ describe('S-6 the answer equals what readContract reads (FR-2), nested parts too
 
         for (const contract of cases) {
           // SSD-812 FR-2: a value that is not JSON is refused also where the form does not judge it
-          const known = readContract(structuredClone(contract)).known && wholeJson(contract);
+          const known = readContract(structuredClone(contract)).isKnown && wholeJson(contract);
           const store = storeWith();
           const result = store.getState().dispatch(add(contract));
 
@@ -460,7 +460,7 @@ describe('S-7 a key the form does not know', () => {
 
     expect(answer(store, add(contract))).toBe('ok');
     expect(listOf(store)).toEqual([contract]);
-    expect(readContract(listOf(store)[0]).known).toBe(true);
+    expect(readContract(listOf(store)[0]).isKnown).toBe(true);
   });
 });
 
@@ -554,7 +554,7 @@ describe('S-11 a refusal leaves no trace in the store or on the disk', () => {
     expect(store.getState()).toMatchObject({
       canRedo: true,
       isDirty: false,
-      contractsDirty: false,
+      hasUnsavedContracts: false,
     });
     const disk = await w.onDisk();
     const state = store.getState();
@@ -616,7 +616,7 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
 
     expect(answer(store, dup)).toBe('ok');
     expect(listOf(store)).toEqual([contract, { ...contract, id: 'n2' }]);
-    expect(readContract(listOf(store)[1]).known).toBe(false);
+    expect(readContract(listOf(store)[1]).isKnown).toBe(false);
   });
 
   const broken = { id: 'm1', name: 'N', type: undefined };
@@ -638,7 +638,7 @@ describe('S-13 the neighbour commands with a damaged and a newer contract', () =
     const copy = listOf(store, 'in')[0]!;
 
     expect(copy['payload']).toEqual(badField);
-    expect(readContract(copy).known).toBe(false);
+    expect(readContract(copy).isKnown).toBe(false);
   });
 
   it('reverseEdge turns a damaged async message', () => {

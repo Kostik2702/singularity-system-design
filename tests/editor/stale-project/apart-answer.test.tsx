@@ -98,7 +98,7 @@ describe('S-28: «Удалить схему» asks and deletes X itself, not its
     if (open === 'Y') {
       expect(store().schema.id).toBe(Y.id);
       expect(store().schema.layout.nodes['n_1']!.x).toBe(y);
-      expect(store().schemaDirty).toBe(true);
+      expect(store().hasUnsavedSchema).toBe(true);
       expect(screen.queryAllByRole('button', { name: 'К схеме' }).length > 0).toBe(contracts);
     } else {
       expect(store().schema.id).not.toBe(X.id);

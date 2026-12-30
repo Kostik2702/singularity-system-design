@@ -6,7 +6,7 @@ import { readState } from './read';
 
 function hasSomethingHeld(note: SettingsLoadNote): boolean {
   return (
-    note.failed || Object.keys(note.held).length > 0 || Object.keys(note.badFolders).length > 0
+    note.hasFailed || Object.keys(note.held).length > 0 || Object.keys(note.badFolders).length > 0
   );
 }
 

@@ -21,7 +21,7 @@ export interface InspectorProps {
    */
   onReverseEdge?(id: string): Promise<void> | undefined;
   /** A reversal waits for the contracts: the button of every edge is busy. */
-  reversePending?: boolean;
+  isReversePending?: boolean;
   /** Without it or without `onOpenContracts` there is no contracts entry. */
   entry?: InspectorEntry;
   contractsBlocked?: ContractsEntryBlocked;

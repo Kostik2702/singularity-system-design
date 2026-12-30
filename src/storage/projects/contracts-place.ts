@@ -22,7 +22,7 @@ import { DOC_PART } from '@/common/constants/model/doc-part';
 import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { parseContractsFile } from '@/storage/serialization';
 import { newerVersion, readFileIfPresent } from './contracts-read';
-import { contractsFileOf, namesSchema, ownerOfCandidate, pathKey } from './contracts-sweep';
+import { contractsFileOf, hasSchemaId, ownerOfCandidate, pathKey } from './contracts-sweep';
 import { lostSchemas, readManifestOnDisk, withLost } from './manifest';
 import { fail, ok } from './result';
 import { locate, requireEntry } from './schema-path';
@@ -95,7 +95,7 @@ export async function placeWithDiskEntries(
 
   if (disk === null) {
     const { schemas } = project.manifest;
-    const found = { ...inMemory, schemaFile: mine.file, live: schemas, seen: false };
+    const found = { ...inMemory, schemaFile: mine.file, live: schemas, hasSeenEntry: false };
 
     return askSheet(query, found, { isGone: false });
   }
@@ -110,12 +110,12 @@ async function placeByDisk(
   mine: ProjectSchemaEntry,
 ): Promise<ProjectResult<UnrecordedWritePlace>> {
   const { adapter, project, schemaId } = query;
-  const entry = disk.schemas.find((e) => e.id === schemaId);
+  const entry = disk.schemas.find((candidate) => candidate.id === schemaId);
   const live = entry ? disk.schemas : [...disk.schemas, mine];
   const { file: schemaFile } = entry ?? mine;
-  const gone = entry === undefined;
+  const isGone = entry === undefined;
   // a schema that is gone is asked of its file before its path, so that a refused path can say the loss too
-  const owner = gone
+  const owner = isGone
     ? await ownerOfCandidate({ adapter, dir: project.dir }, schemaFile, schemaId)
     : undefined;
   const place = placeOf(
@@ -132,10 +132,10 @@ async function placeByDisk(
     ...place.value,
     schemaFile,
     live,
-    seen: entry !== undefined,
+    hasSeenEntry: entry !== undefined,
   };
 
-  return toldOfLoss(query, disk, await askSheet(query, found, { isGone: gone, read: owner }));
+  return toldOfLoss(query, disk, await askSheet(query, found, { isGone, read: owner }));
 }
 
 // a path refused for a schema that is gone says the loss too, unless its file is still its own
@@ -144,20 +144,20 @@ function refusedPlace(
   disk: Project['manifest'],
   { refusal, owner }: RefusedPlace,
 ): ProjectFailure | Promise<ProjectResult<never>> {
-  const lost = owner?.ok === true && owner.value.kind !== SCHEMA_OWNER.own;
+  const isLost = owner?.ok === true && owner.value.kind !== SCHEMA_OWNER.own;
 
-  return lost && refusal.error.code === PROJECT_ERROR.contractsPathConflict
+  return isLost && refusal.error.code === PROJECT_ERROR.contractsPathConflict
     ? toldOfLoss(query, disk, fail(lostBy(refusal.error)))
     : refusal;
 }
 
 // a refusal the loss led to names every schema that is lost
-async function toldOfLoss<R extends ProjectResult<unknown>>(
+async function toldOfLoss<Result extends ProjectResult<unknown>>(
   { adapter, project }: PlaceQuery,
   disk: Project['manifest'],
-  result: R,
+  result: Result,
 ) {
-  return !result.ok && result.error.schemaLost
+  return !result.ok && result.error.isSchemaLost
     ? withLost(result, await lostSchemas({ adapter, dir: project.dir }, project.manifest, disk))
     : result;
 }
@@ -168,11 +168,11 @@ async function askSheet(
   found: ContractsWritePlace,
   { isGone, read }: SheetQuestion,
 ): Promise<ProjectResult<UnrecordedWritePlace>> {
-  const { adapter, project, schemaId, besideOwn } = query;
+  const { adapter, project, schemaId, isBesideOwn } = query;
   const owner =
     read ?? (await ownerOfCandidate({ adapter, dir: project.dir }, found.schemaFile, schemaId));
 
-  if (besideOwn && owner.ok && owner.value.kind === SCHEMA_OWNER.absent) {
+  if (isBesideOwn && owner.ok && owner.value.kind === SCHEMA_OWNER.absent) {
     const beside = await holdsOwnContracts(adapter, found.path, schemaId);
 
     if (!beside.ok) {
@@ -180,7 +180,7 @@ async function askSheet(
     }
 
     if (beside.value) {
-      return ok({ ...found, unrecorded: true as const });
+      return ok({ ...found, isUnrecorded: true as const });
     }
   }
 
@@ -252,7 +252,7 @@ async function holdsOwnContracts(
 
   const newer = newerVersion(parsed, path);
 
-  return newer !== null && namesSchema(read.value.bytes, schemaId) ? fail(newer) : ok(false);
+  return newer !== null && hasSchemaId(read.value.bytes, schemaId) ? fail(newer) : ok(false);
 }
 
 function ownerOfPath(
@@ -277,7 +277,7 @@ function twinOfContracts(
   );
 }
 
-/** A refusal that the loss of the schema led to: it says so (`ProjectError.schemaLost`). */
+/** A refusal that the loss of the schema led to: it says so (`ProjectError.isSchemaLost`). */
 export function lostBy(error: ProjectError): ProjectError {
-  return { ...error, schemaLost: true };
+  return { ...error, isSchemaLost: true };
 }

@@ -127,10 +127,10 @@ export function readRaw(text: string, format: RawFormat): RawReadResult {
   }
 
   // after the version: a file of a newer one is told as such, whatever keys it has
-  const own = body.includes('\\u0000') ? ownMarkPath(root) : null;
+  const reservedPath = body.includes('\\u0000') ? ownMarkPath(root) : null;
 
-  if (own !== null) {
-    return failure({ code: MODEL_ERROR.reservedKey, path: own, message: 'Reserved key' });
+  if (reservedPath !== null) {
+    return failure({ code: MODEL_ERROR.reservedKey, path: reservedPath, message: 'Reserved key' });
   }
 
   return { ok: true, raw: migrated.data, body, version };

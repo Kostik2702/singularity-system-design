@@ -53,7 +53,7 @@ export interface SettingsLoadNote {
   /** `exportFolders` entries that were not strings; they stay in the file until the user sets that folder. */
   badFolders: Record<string, unknown>;
   /** The file could not be read at load; the next save looks at it again. */
-  failed: boolean;
+  hasFailed: boolean;
   owned: Set<string>;
 }
 

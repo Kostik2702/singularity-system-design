@@ -15,7 +15,7 @@ export function EdgeLabel({
   y,
   color,
   onSize,
-  watch = true,
+  shouldWatch = true,
   onDoubleClick,
 }: EdgeLabelProps) {
   const layer = useContext(LabelLayerContext);
@@ -33,7 +33,7 @@ export function EdgeLabel({
 
     measure();
 
-    if (!watch || typeof ResizeObserver === 'undefined') {
+    if (!shouldWatch || typeof ResizeObserver === 'undefined') {
       return;
     }
 
@@ -42,7 +42,7 @@ export function EdgeLabel({
     observer.observe(el);
 
     return () => observer.disconnect();
-  }, [text, onSize, watch]);
+  }, [text, onSize, shouldWatch]);
 
   if (text === '') {
     return null;

@@ -11,7 +11,7 @@ export type WaypointCommandSender = (
 ) => void;
 
 export interface SheetContextProps {
-  handles: boolean;
+  shouldShowHandles: boolean;
   sendWaypoints: WaypointCommandSender;
   labelLayer: number;
   children: ReactNode;

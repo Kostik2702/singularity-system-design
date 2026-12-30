@@ -38,12 +38,12 @@ function join(...classes: (string | false)[]) {
 }
 
 /** Selected wins over the end a dragged connection may take. */
-function borderColour(selected: boolean | undefined, target: boolean): string {
+function borderColour(selected: boolean | undefined, isDropTarget: boolean): string {
   if (selected) {
     return SELECTED;
   }
 
-  return target ? CONNECT_TARGET : 'border-border';
+  return isDropTarget ? CONNECT_TARGET : 'border-border';
 }
 
 export function SchemaNode({
@@ -53,8 +53,8 @@ export function SchemaNode({
   positionAbsoluteX,
   positionAbsoluteY,
 }: NodeProps<SchemaFlowNode>) {
-  const showHandles = useContext(HandlesContext);
-  const target = useConnection(
+  const shouldShowHandles = useContext(HandlesContext);
+  const isDropTarget = useConnection(
     (connection) =>
       connection.inProgress &&
       isConnectTarget(
@@ -64,7 +64,7 @@ export function SchemaNode({
   );
   const attributes = {
     // first, so that the attributes keep their order in the markup; React writes none for `undefined`
-    'data-connect-target': target ? 'true' : undefined,
+    'data-connect-target': isDropTarget ? 'true' : undefined,
     'data-testid': 'canvas-node',
     'data-node-id': id,
     'data-node-type': data.typeKey,
@@ -98,10 +98,10 @@ export function SchemaNode({
       title={data.name}
       className={join(
         BOX,
-        borderColour(selected, target),
+        borderColour(selected, isDropTarget),
         border,
         'gap-2.5 rounded-lg',
-        !target && 'bg-node',
+        !isDropTarget && 'bg-node',
       )}
     >
       <TypeTile colorToken={data.colorToken} icon={data.icon} size="sm" />
@@ -120,7 +120,7 @@ export function SchemaNode({
           type="source"
           position={side}
           className={HANDLE}
-          style={showHandles ? undefined : HIDDEN}
+          style={shouldShowHandles ? undefined : HIDDEN}
         />
       ))}
     </div>

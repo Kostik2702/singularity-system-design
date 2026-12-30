@@ -36,7 +36,7 @@ export function updateNode(draft: SchemaFile, id: string, patch: NodePatch): voi
   if (patch.type !== undefined) {
     node.type = patch.type;
 
-    if (!getNodeType(patch.type).takesEdges) {
+    if (!getNodeType(patch.type).canTakeEdges) {
       const attached = draft.edges.filter((edge) => edge.from.node === id || edge.to.node === id);
 
       // no edges: nothing is assigned, so Immer records no patch for the edge lists

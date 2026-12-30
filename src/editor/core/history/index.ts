@@ -29,8 +29,8 @@ export function createHistory(options: HistoryOptions): History {
     rev: (part) => state.current[part],
     isDirtyPart: (part) => isDirtyPart(state, part),
     steps: (part) => countSteps(state, part),
-    linkedSince: (part) => hasDifferentSteps(state.applied, state.savedApplied[part]),
-    linkedHalfSaved: () =>
+    hasLinkedStep: (part) => hasDifferentSteps(state.applied, state.savedApplied[part]),
+    hasHalfSavedLink: () =>
       hasDifferentSteps(
         state.savedApplied[DOC_PART.contracts],
         state.savedApplied[DOC_PART.schema],

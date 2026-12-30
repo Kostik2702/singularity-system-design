@@ -23,16 +23,16 @@ describe('mergePolicy: moveNodes', () => {
   it('is null without the keyboard mark, so a mouse move never merges', () => {
     expect(mergePolicy(move('a'))).toBeNull();
     expect(mergePolicy(move('a'), {})).toBeNull();
-    expect(mergePolicy(move('a'), { keyboard: false })).toBeNull();
+    expect(mergePolicy(move('a'), { isFromKeyboard: false })).toBeNull();
   });
 
   it('is a key with the keyboard mark, equal for the same set of nodes whatever the order and the positions', () => {
-    const policy = mergePolicy(move('a', 'b'), { keyboard: true });
+    const policy = mergePolicy(move('a', 'b'), { isFromKeyboard: true });
 
     expect(policy).not.toBeNull();
     const key = policy?.key;
 
-    expect(mergePolicy(move('b', 'a'), { keyboard: true })?.key).toBe(key);
+    expect(mergePolicy(move('b', 'a'), { isFromKeyboard: true })?.key).toBe(key);
     const moved: SchemaCommand = {
       type: 'moveNodes',
       moves: [
@@ -42,21 +42,21 @@ describe('mergePolicy: moveNodes', () => {
       ],
     };
 
-    expect(mergePolicy(moved, { keyboard: true })?.key).toBe(key);
+    expect(mergePolicy(moved, { isFromKeyboard: true })?.key).toBe(key);
   });
 
   it('differs for another set of nodes, a subset, and an empty set', () => {
-    const key = mergePolicy(move('a', 'b'), { keyboard: true })?.key;
+    const key = mergePolicy(move('a', 'b'), { isFromKeyboard: true })?.key;
 
-    expect(mergePolicy(move('a', 'c'), { keyboard: true })?.key).not.toBe(key);
-    expect(mergePolicy(move('a'), { keyboard: true })?.key).not.toBe(key);
-    expect(mergePolicy(move(), { keyboard: true })?.key).not.toBe(key);
+    expect(mergePolicy(move('a', 'c'), { isFromKeyboard: true })?.key).not.toBe(key);
+    expect(mergePolicy(move('a'), { isFromKeyboard: true })?.key).not.toBe(key);
+    expect(mergePolicy(move(), { isFromKeyboard: true })?.key).not.toBe(key);
   });
 
   it('differs from the keys of the text edits, even for a node with the same id', () => {
     const edit = mergePolicy({ type: 'updateNode', id: 'a', patch: { name: 'x' } })?.key;
 
-    expect(mergePolicy(move('a'), { keyboard: true })?.key).not.toBe(edit);
+    expect(mergePolicy(move('a'), { isFromKeyboard: true })?.key).not.toBe(edit);
   });
 
   it('is ignored by the other commands', () => {
@@ -66,8 +66,8 @@ describe('mergePolicy: moveNodes', () => {
       args: { id: 'z', type: 'service', name: 'Z', position: { x: 0, y: 0 } },
     };
 
-    expect(mergePolicy(rename, { keyboard: true })).toEqual(mergePolicy(rename));
-    expect(mergePolicy(add, { keyboard: true })).toBeNull();
+    expect(mergePolicy(rename, { isFromKeyboard: true })).toEqual(mergePolicy(rename));
+    expect(mergePolicy(add, { isFromKeyboard: true })).toBeNull();
   });
 });
 
@@ -81,7 +81,7 @@ describe('mergePolicy: setEdgeWaypoints', () => {
   it('is null without a gesture, so a click on a bend point never merges', () => {
     expect(mergePolicy(waypoints('e1', 1))).toBeNull();
     expect(mergePolicy(waypoints('e1', 1), {})).toBeNull();
-    expect(mergePolicy(waypoints('e1', 1), { keyboard: true })).toBeNull();
+    expect(mergePolicy(waypoints('e1', 1), { isFromKeyboard: true })).toBeNull();
   });
 
   it('is one key for the same edge and gesture, whatever the points', () => {
@@ -109,7 +109,7 @@ describe('mergePolicy: setEdgeWaypoints', () => {
       mergePolicy({ type: 'updateEdge', id: 'e1', patch: { description: 'x' } })?.key,
       mergePolicy({ type: 'updateNode', id: 'e1', patch: { name: 'x' } })?.key,
       mergePolicy({ type: 'renameSchema', name: 'x' })?.key,
-      mergePolicy(move('e1'), { keyboard: true })?.key,
+      mergePolicy(move('e1'), { isFromKeyboard: true })?.key,
     ];
 
     for (const gesture of ['name', 'description', 'keyboard-move', 'waypoints', 'schema', '']) {
@@ -138,7 +138,7 @@ describe('mergePolicy: setEdgeWaypoints from the arrow keys', () => {
     const policy = arrow('e1', 0, 1);
 
     expect(policy).not.toBeNull();
-    expect(policy?.gesture).toBe(false);
+    expect(policy?.isGesture).toBe(false);
     expect(arrow('e1', 0, 5, 6, 7)?.key).toBe(policy?.key);
   });
 
@@ -158,7 +158,7 @@ describe('mergePolicy: setEdgeWaypoints from the arrow keys', () => {
       mergePolicy({ type: 'updateEdge', id: 'e1', patch: { name: 'x' } })?.key,
       mergePolicy({ type: 'updateNode', id: 'e1', patch: { name: 'x' } })?.key,
       mergePolicy({ type: 'renameSchema', name: 'x' })?.key,
-      mergePolicy(move('e1'), { keyboard: true })?.key,
+      mergePolicy(move('e1'), { isFromKeyboard: true })?.key,
     ];
 
     for (const other of others) {
@@ -182,11 +182,13 @@ describe('mergePolicy: setEdgeWaypoints from the arrow keys', () => {
 
 describe('mergePolicy: gesture flag', () => {
   it('is true only for setEdgeWaypoints with a gesture', () => {
-    expect(mergePolicy(waypoints('e1', 1), { gesture: 'g' })?.gesture).toBe(true);
+    expect(mergePolicy(waypoints('e1', 1), { gesture: 'g' })?.isGesture).toBe(true);
     expect(mergePolicy(waypoints('e1', 1))).toBeNull();
-    expect(mergePolicy(waypoints('e1', 1), { keyboard: true })).toBeNull();
+    expect(mergePolicy(waypoints('e1', 1), { isFromKeyboard: true })).toBeNull();
     expect(mergePolicy(move('a'), { gesture: 'g' })).toBeNull();
-    expect(mergePolicy({ type: 'renameSchema', name: 'R' }, { gesture: 'g' })?.gesture).toBe(false);
+    expect(mergePolicy({ type: 'renameSchema', name: 'R' }, { gesture: 'g' })?.isGesture).toBe(
+      false,
+    );
   });
 });
 

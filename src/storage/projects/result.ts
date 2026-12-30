@@ -12,7 +12,7 @@ import { FORMAT_ERROR } from '@/common/constants/storage/format-error';
 import { MODEL_WARNING } from '@/common/constants/model/model-warning';
 import { StorageError } from '@/storage/errors';
 
-export function ok<T>(value: T): ProjectResult<T> {
+export function ok<Value>(value: Value): ProjectResult<Value> {
   return { ok: true, value };
 }
 
@@ -43,17 +43,20 @@ function fromStorage(error: unknown, path: string): ProjectError {
 }
 
 export function fromFormat(result: FormatFailure, path: string): ProjectError {
-  const newer = result.errors.some((error) => error.code === FORMAT_ERROR.newerVersion);
+  const isNewer = result.errors.some((error) => error.code === FORMAT_ERROR.newerVersion);
 
   return {
-    code: newer ? PROJECT_ERROR.newerVersion : PROJECT_ERROR.corrupt,
+    code: isNewer ? PROJECT_ERROR.newerVersion : PROJECT_ERROR.corrupt,
     path,
     formatErrors: result.errors,
   };
 }
 
 /** Runs one storage step; a StorageError becomes a `ProjectError`. */
-export async function attempt<T>(path: string, step: () => Promise<T>): Promise<ProjectResult<T>> {
+export async function attempt<Value>(
+  path: string,
+  step: () => Promise<Value>,
+): Promise<ProjectResult<Value>> {
   try {
     return ok(await step());
   } catch (error) {
@@ -61,11 +64,11 @@ export async function attempt<T>(path: string, step: () => Promise<T>): Promise<
   }
 }
 
-export async function readParsed<T>(
+export async function readParsed<Value>(
   adapter: StorageAdapter,
   path: string,
-  parse: (text: string) => FormatResult<T>,
-): Promise<FileReadResult<T>> {
+  parse: (text: string) => FormatResult<Value>,
+): Promise<FileReadResult<Value>> {
   const read = await attempt(path, () => adapter.readText(path));
 
   if (!read.ok) {

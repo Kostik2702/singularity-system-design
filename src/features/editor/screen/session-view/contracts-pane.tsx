@@ -19,8 +19,8 @@ export function ContractsPane(props: ContractsPaneProps) {
           selection={view.selection}
           onSelectionChange={onSelectionChange}
           onExit={onExit}
-          reversalHeld={reversal.isHeld}
-          reversalPending={reversal.pending}
+          isReversalHeld={reversal.isHeld}
+          isReversalPending={reversal.isPending}
         />
       </Suspense>
     </ViewBoundary>

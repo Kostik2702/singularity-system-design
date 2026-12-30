@@ -12,7 +12,7 @@ export interface CanvasProps {
    * Whether the connection points can show. False is for a picture of the sheet: they are out of
    * sight even under the pointer. Defaults to true.
    */
-  handles?: boolean;
+  shouldShowHandles?: boolean;
   /**
    * Called once, when the nodes are in place and the fit of the view to them has stopped moving: the
    * sheet is ready to be drawn into a picture. Not called when the sheet never gets there.
@@ -28,6 +28,6 @@ export interface CanvasProps {
 }
 
 export interface SettledSignalProps {
-  empty: boolean;
+  isEmpty: boolean;
   onSettled: () => void;
 }

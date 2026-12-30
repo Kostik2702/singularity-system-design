@@ -49,6 +49,6 @@ Typing must stay fast on large contracts, so a keystroke re-renders only what sh
 - `EditorHost` puts the new data into the source during render, so an input gets its value in the
   same pass and keeps the caret. It notifies subscribers after commit.
 - A field wrapper takes its part of the data with `useEditSelect`, which keeps the previous value
-  while `sameValue` says the content is the same.
+  while `isSameValue` says the content is the same.
 - Field views are memoised by value (`memoByValue`). `fieldRows` keeps the cells of unchanged rows,
   so the table skips them.

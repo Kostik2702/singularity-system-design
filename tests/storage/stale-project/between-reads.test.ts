@@ -181,8 +181,8 @@ describe('S-42 the path of X is taken in the middle of a write of its contracts'
         expect(await w.inner.readText(r.aside!)).toBe(previous);
       }
 
-      // nothing of the write lies on disk: `written: true` would lock the screen after a reversal (G-49)
-      expect(r).toMatchObject({ written: false });
+      // nothing of the write lies on disk: `isWritten: true` would lock the screen after a reversal (G-49)
+      expect(r).toMatchObject({ isWritten: false });
       await w.healthy();
     },
   );
@@ -196,7 +196,7 @@ describe('S-42 the path of X is taken in the middle of a write of its contracts'
     expect(await one.contracts(X.id, '/edit')).toMatchObject({
       ok: false,
       error: { code: 'contracts_path_conflict' },
-      written: true,
+      isWritten: true,
     });
     expect(await w.has(XC)).toBe(true);
   });
@@ -277,7 +277,7 @@ describe('beyond the ticket: the other writer changes the entry of X itself', ()
     } else {
       expect(r).toMatchObject({
         ok: false,
-        error: { code: 'manifest_unreadable', reason: 'corrupt', schemaWritten: true },
+        error: { code: 'manifest_unreadable', reason: 'corrupt', isSchemaWritten: true },
       });
       expect(await w.get('project.json')).toBe('{oops');
     }

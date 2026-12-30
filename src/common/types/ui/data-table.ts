@@ -4,11 +4,11 @@ export interface DataTableColumn {
   key: string;
   header: ReactNode;
   /** Hidden on screen, still read by assistive technology (the actions column). */
-  headerHidden?: boolean;
+  isHeaderHidden?: boolean;
   /** A CSS width such as `120px`; without it the column shares the rest. */
   width?: string;
-  mono?: boolean;
-  muted?: boolean;
+  isMono?: boolean;
+  isMuted?: boolean;
 }
 
 export interface DataTableRow {

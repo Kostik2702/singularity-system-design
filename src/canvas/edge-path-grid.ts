@@ -9,7 +9,7 @@ import type {
 } from '@/common/types/canvas/route-grid';
 import type { RouteAttempt } from '@/common/types/canvas/route-search';
 import { SIDE } from '@/common/constants/canvas/side';
-import { crosses } from './edge-path-boxes';
+import { isCrossingBox } from './edge-path-boxes';
 import { DX, DY, HEADING_COUNT, OUT } from './edge-path-legs';
 import { HANDLE_SIZE, SNAP_STEP } from './metrics';
 
@@ -91,18 +91,18 @@ export function apart({ xs, ys, ny }: RouteGridLines, from: number, to: number):
  * `off` is how far a line is from those the route takes when only the nodes ask: a turn off them is worse,
  * so a bend put on a straight run does not move the corners. See docs/code/canvas-lines.md.
  */
-function gridAxis(axis: RouteAxisSource, lanes: boolean, bodiesOnly: boolean): RouteGridAxis {
-  const own = ownLines(axis, bodiesOnly);
-  const beside = lanes ? laneLines(axis) : [];
+function gridAxis(axis: RouteAxisSource, hasLanes: boolean, isBodiesOnly: boolean): RouteGridAxis {
+  const own = ownLines(axis, isBodiesOnly);
+  const beside = hasLanes ? laneLines(axis) : [];
   const lines = sortedUnique([...own, ...beside, ...axis.bends]);
   const off = lines.map((line) => Math.min(...own.map((ownLine) => Math.abs(ownLine - line))));
 
   return { lines, off };
 }
 
-function ownLines(axis: RouteAxisSource, bodiesOnly: boolean): number[] {
+function ownLines(axis: RouteAxisSource, isBodiesOnly: boolean): number[] {
   const { ends, boxes, low, high } = axis;
-  const narrow = bodiesOnly
+  const narrow = isBodiesOnly
     ? narrowGapLines([...ends, ...boxes.flatMap((box) => [box[low], box[high]])])
     : [];
 
@@ -175,7 +175,7 @@ function openMoves(
 
       if (
         walls?.some((box) =>
-          crosses(box, pointAt(grid, vertex), pointAt(grid, vertex + step[heading]!)),
+          isCrossingBox(box, pointAt(grid, vertex), pointAt(grid, vertex + step[heading]!)),
         )
       ) {
         continue;

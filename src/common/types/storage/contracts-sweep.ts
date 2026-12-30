@@ -8,7 +8,7 @@ import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-fil
 export interface FileOwnerKeys {
   readonly id: string;
   readonly schemaId: string;
-  readonly newer: boolean;
+  readonly isNewer: boolean;
   /** `name`, of a file of a schema only (it has `nodes`): that of `project.json` is no name of a schema. */
   readonly name: string;
 }
@@ -35,7 +35,7 @@ export interface ForeignSchemaOwner {
 
 export interface FreeSchemaFile {
   file: string;
-  own: boolean;
+  isOwn: boolean;
 }
 
 /** The key of a file that names its owner: `id` of a schema file, `schemaId` of a contracts file. */

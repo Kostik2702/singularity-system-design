@@ -38,7 +38,7 @@ export function ContractsBranch(props: ContractsBranchProps) {
 
   // one condition for the buttons of the top bar and "Undo" of an announcement
   function isHistoryHeld() {
-    return model.busy || (props.reversalHeld?.() ?? false);
+    return model.isBusy || (props.isReversalHeld?.() ?? false);
   }
 
   function retry() {
@@ -55,7 +55,7 @@ export function ContractsBranch(props: ContractsBranchProps) {
         onRetry={retry}
         onStartOver={contracts.startOver}
         schemaNameOf={schemaNameOf}
-        historyHeld={isHistoryHeld}
+        isHistoryHeld={isHistoryHeld}
         step={step}
         onStep={onStep}
         renderFrame={renderFrame}

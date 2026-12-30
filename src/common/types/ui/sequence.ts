@@ -16,7 +16,7 @@ export interface SequenceStep {
   title?: string;
   /** Under the arrow; `full` mode only. */
   caption?: ReactNode;
-  dashed?: boolean;
+  isDashed?: boolean;
   /** Read by screen readers before the label, e.g. `A → B:`. */
   srLabel?: string;
 }

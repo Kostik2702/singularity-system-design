@@ -6,7 +6,7 @@ export function StatusLine({ announcement, onRun, onFocusLost }: StatusLineProps
     <span
       data-testid="contracts-announcement"
       // The text holds a contract name: a long one with no spaces must wrap, not stretch the view.
-      className={announcement.quiet ? 'sr-only' : 'min-w-0 wrap-anywhere'}
+      className={announcement.isQuiet ? 'sr-only' : 'min-w-0 wrap-anywhere'}
     >
       {announcement.text}
       {announcement.action === undefined ? null : (

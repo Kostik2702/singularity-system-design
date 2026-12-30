@@ -51,7 +51,7 @@ async function screen(autosave = false) {
   const session = createProjectSession({
     storage: st,
     initial: project,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
     onLeave,
   });
 

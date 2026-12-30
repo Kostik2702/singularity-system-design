@@ -5,7 +5,7 @@ import { CONTRACT_VALUE_KIND } from '@/common/constants/editor/contract-value-ki
 import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';
 import { ModelError } from '@/model/ops';
 import { CONTRACT_FORM_WRITE_KEYS } from '@/model/contracts/light';
-import { contentAt, fits } from './contract-value-forms';
+import { contentAt, isOfKind } from './contract-value-forms';
 import { assertJson, isPlainObject } from './contract-value-json';
 import { valueKindOf } from './contract-value-kinds';
 
@@ -118,7 +118,7 @@ function assertContractKey(
 
   const kind = valueKindOf([key]);
 
-  if (kind !== null && (!fits(kind, value) || contentAt([key], form)?.(value) === false)) {
+  if (kind !== null && (!isOfKind(kind, value) || contentAt([key], form)?.(value) === false)) {
     throw new ModelError(
       MODEL_OP_ERROR.invalidPath,
       `The key "${key}" takes a value of the kind "${kind}" that the form reads`,
@@ -138,7 +138,7 @@ export function assertContractValue(path: ContractPath, value: unknown, form?: s
   const kind = valueKindOf(path);
   const hasContents = kind === CONTRACT_VALUE_KIND.list || kind === CONTRACT_VALUE_KIND.object;
 
-  if (isBlank(value) || !hasContents) {
+  if (isUnset(value) || !hasContents) {
     return;
   }
 
@@ -152,13 +152,13 @@ export function assertContractValue(path: ContractPath, value: unknown, form?: s
 
 /** For a contract that is not found: the contents are the form's to judge. */
 export function assertContractValueType(path: ContractPath, value: unknown): void {
-  if (isBlank(value)) {
+  if (isUnset(value)) {
     return;
   }
 
   const kind = valueKindOf(path);
 
-  if (kind !== null && !fits(kind, value)) {
+  if (kind !== null && !isOfKind(kind, value)) {
     throw new ModelError(
       MODEL_OP_ERROR.invalidPath,
       `The key "${String(path[path.length - 1])}" takes a value of the kind "${kind}"`,
@@ -166,6 +166,6 @@ export function assertContractValueType(path: ContractPath, value: unknown): voi
   }
 }
 
-function isBlank(value: unknown): boolean {
+function isUnset(value: unknown): boolean {
   return value === undefined || value === '';
 }

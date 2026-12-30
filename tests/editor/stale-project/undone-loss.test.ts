@@ -170,7 +170,7 @@ describe('S-5: X could not be put back, the edit is undone', () => {
 
     await refused(s, loss, when);
     owes(s);
-    expect(s.open().persistence.contractsRefused).toBe(false);
+    expect(s.open().persistence.hasRefusedContracts).toBe(false);
     await s.leave();
     await cancelQuestion(s);
 
@@ -178,7 +178,7 @@ describe('S-5: X could not be put back, the edit is undone', () => {
       const { guard, close } = guardOf(s, autosave);
       const closing = close();
 
-      await until(() => expect(guard.getState()).toMatchObject({ open: true, busy: false }));
+      await until(() => expect(guard.getState()).toMatchObject({ open: true, isBusy: false }));
       guard.answer('cancel');
       await closing.done;
       expect(closing.stopped()).toBe(true);

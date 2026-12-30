@@ -17,7 +17,7 @@ export interface CommitFieldContext {
   readonly current: string;
   readonly draft: string;
   /** The rename question is open. */
-  readonly asking: boolean;
+  readonly isAsking: boolean;
   readonly groupSize: number;
   readonly setDraft: Dispatch<SetStateAction<string>>;
   readonly setAsking: Dispatch<SetStateAction<boolean>>;
@@ -34,7 +34,7 @@ export interface PendingCommit {
   draft: string;
   current: string;
   groupSize: number;
-  asking: boolean;
+  isAsking: boolean;
   fix: ContractEditCommands['fixMessage'];
   setAsking: Dispatch<SetStateAction<boolean>>;
 }

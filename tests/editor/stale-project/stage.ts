@@ -47,7 +47,7 @@ export async function stage(
   const session = createProjectSession({
     storage: options.wrap?.(st, w) ?? st,
     initial: project,
-    getAutosave: () => options.autosave ?? false,
+    isAutosaveOn: () => options.autosave ?? false,
     onLeave,
   });
 

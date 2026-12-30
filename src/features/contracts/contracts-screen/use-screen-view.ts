@@ -18,7 +18,7 @@ import { buildDetailModel, buildListModel } from '@/features/contracts/rows';
 import { selectionKey } from '@/features/contracts/slice';
 
 export function listNav(selectedKey: string): ContractsNav {
-  return { key: selectedKey, level: CONTRACTS_LEVEL.list, rowKey: null, editing: false };
+  return { key: selectedKey, level: CONTRACTS_LEVEL.list, rowKey: null, isEditing: false };
 }
 
 function totalOf(listing: ContractListModel | null, detail: ContractDetailModel | null): number {

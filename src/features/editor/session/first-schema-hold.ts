@@ -11,14 +11,14 @@ export function holdFirst(context: SessionContext): () => void {
   }
 
   firstHold.holds += 1;
-  let held = true;
+  let isHeld = true;
 
   return () => {
-    if (!held) {
+    if (!isHeld) {
       return;
     }
 
-    held = false;
+    isHeld = false;
     firstHold.holds -= 1;
 
     if (firstHold.holds === 0) {

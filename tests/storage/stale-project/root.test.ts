@@ -199,7 +199,7 @@ describe('S-5 the file of another project does not become the one that is open',
   const refused = (w: World, label: string) => ({
     ok: false,
     error: { code: 'project_mismatch', path: w.path('project.json') },
-    ...(label.includes('contracts') ? { written: false, aside: null } : {}),
+    ...(label.includes('contracts') ? { isWritten: false, aside: null } : {}),
   });
 
   it.each(SIX)('another id: %s', async (label, act, entries) => {

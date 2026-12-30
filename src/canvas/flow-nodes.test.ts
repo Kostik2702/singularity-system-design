@@ -4,7 +4,7 @@ import { NODE_TYPE_KEYS } from '@/model/registry';
 import { sampleSchema } from './fixtures';
 import { FLOW_NODE_TYPE, createFlowNodes, toFlowNodes } from './flow-nodes';
 import { layoutPosition } from './geometry';
-import { nodeData, nodeHeight, takesEdges } from './node-look';
+import { nodeData, nodeHeight, canTakeEdges } from './node-look';
 
 const none = new Set<string>();
 
@@ -145,10 +145,10 @@ describe('toFlowNodes', () => {
 
 describe('takesEdges', () => {
   it('is false only for the note', () => {
-    expect(['client', 'external', 'database', 'teleporter', 'constructor'].map(takesEdges)).toEqual(
-      [true, true, true, true, true],
-    );
-    expect(takesEdges('note')).toBe(false);
+    expect(
+      ['client', 'external', 'database', 'teleporter', 'constructor'].map(canTakeEdges),
+    ).toEqual([true, true, true, true, true]);
+    expect(canTakeEdges('note')).toBe(false);
   });
 });
 

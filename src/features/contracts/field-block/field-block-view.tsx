@@ -17,7 +17,7 @@ export const FieldBlockView = memoByValue(function FieldBlockView({
   path: blockPath,
   label,
   fields,
-  deferred,
+  isDeferred,
   warnings,
   commands,
 }: FieldBlockViewProps) {
@@ -28,7 +28,7 @@ export const FieldBlockView = memoByValue(function FieldBlockView({
   const root = useRef<HTMLDivElement>(null);
   const focusWhenShown = useNewFieldFocus(root);
   const kept = useRef(new Map<string, FieldRowCache>());
-  const rows = fieldRows({ fields, deferred, warnings, path, commands }, kept);
+  const rows = fieldRows({ fields, isDeferred, warnings, path, commands }, kept);
 
   function handleAddClick() {
     const id = newId(ID_PREFIX.part);

@@ -20,9 +20,9 @@ export interface CreateProjectButtonProps {
 }
 
 export interface NameFieldNotes {
-  nameMissing: boolean;
+  isNameMissing: boolean;
   errorId: string;
-  duplicate: boolean;
+  isDuplicate: boolean;
   duplicateId: string;
 }
 
@@ -37,6 +37,6 @@ export interface CreateProjectMessagesProps extends NameFieldNotes {
 
 export interface CreateProjectActionsProps {
   disabled: boolean;
-  creating: boolean;
+  isCreating: boolean;
   onCreate(): void;
 }

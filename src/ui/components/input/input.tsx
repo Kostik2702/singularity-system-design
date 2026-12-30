@@ -2,13 +2,13 @@ import { useId } from 'react';
 import type { InputProps } from '@/common/types/ui/input';
 import { cx, fieldClass } from '@/ui/components/styles';
 
-export function Input({ label, hideLabel = false, id, className, ...rest }: InputProps) {
+export function Input({ label, isLabelHidden = false, id, className, ...rest }: InputProps) {
   const autoId = useId();
   const inputId = id ?? autoId;
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={inputId} className={hideLabel ? 'sr-only' : 'text-caption text-muted'}>
+      <label htmlFor={inputId} className={isLabelHidden ? 'sr-only' : 'text-caption text-muted'}>
         {label}
       </label>
       <input {...rest} id={inputId} className={cx('h-control-md', fieldClass, className)} />

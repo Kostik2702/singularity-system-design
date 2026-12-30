@@ -38,7 +38,7 @@ describe('the registry of the contract commands is empty (the chunk of the contr
     expect(s.getState().contracts).toBe(before.contracts);
     expect(s.getState().schema).toBe(before.schema);
     expect(s.getState().canUndo).toBe(false);
-    expect(s.getState().contractsDirty).toBe(false);
+    expect(s.getState().hasUnsavedContracts).toBe(false);
   });
 
   it('outside ready the answer is the same as before: contracts_unavailable', () => {

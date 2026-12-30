@@ -134,7 +134,7 @@ describe('галереи компонентов', () => {
 
 describe('страница галереи', () => {
   const overlayLabels = entries.flatMap(([, mod]) =>
-    mod.default.examples.filter((e) => e.overlay).map((e) => `${mod.default.title} / ${e.name}`),
+    mod.default.examples.filter((e) => e.isOverlay).map((e) => `${mod.default.title} / ${e.name}`),
   );
 
   it('показывает data-gallery-item для каждого примера каждого компонента', () => {

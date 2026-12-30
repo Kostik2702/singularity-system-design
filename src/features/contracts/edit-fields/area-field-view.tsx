@@ -7,24 +7,24 @@ import { WarningNotices, focusMarkOf, memoByValue } from '@/features/contracts/f
 export const AreaFieldView = memoByValue(function AreaFieldView({
   path,
   label,
-  mono,
+  isMono,
   rows,
-  deferred,
+  isDeferred,
   value,
-  first,
+  isFirst,
   warnings,
   commands,
 }: AreaFieldViewProps) {
-  const field = useFieldText(value, deferred, (text) => commands.set(path, text));
+  const field = useFieldText(value, isDeferred, (text) => commands.set(path, text));
 
   return (
     <div className="flex flex-col gap-1">
       <Textarea
         label={label}
         value={field.value}
-        className={mono ? 'font-mono' : undefined}
+        className={isMono ? 'font-mono' : undefined}
         {...rowsAttribute(rows)}
-        {...focusMarkOf(first)}
+        {...focusMarkOf(isFirst)}
         onChange={(event) => field.onChange(event.target.value)}
         onBlur={field.onBlur}
       />

@@ -3,7 +3,7 @@ import type { ProjectResult } from '@/common/types/storage/project';
 import { StorageError } from '@/storage/errors';
 
 /** The value of an `ok` result; anything else fails the test with the error in the message. */
-export function unwrap<T>(result: ProjectResult<T>): T {
+export function unwrap<Value>(result: ProjectResult<Value>): Value {
   if (!result.ok) {
     throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
   }

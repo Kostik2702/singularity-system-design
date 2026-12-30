@@ -188,7 +188,7 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
       const { lastError } = s.open().persistence;
 
       // the contracts landed and project.json did not: the file is its own again
-      if ((lastError as { contractsWritten?: boolean }).contractsWritten) {
+      if ((lastError as { hasWrittenContracts?: boolean }).hasWrittenContracts) {
         doubted = false;
       } else if (hit) {
         doubted = true;

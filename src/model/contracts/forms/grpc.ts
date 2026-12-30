@@ -1,4 +1,4 @@
-import * as z from 'zod/mini';
+import * as zod from 'zod/mini';
 import type { GrpcContract } from '@/common/types/model/contracts/contract';
 import type {
   ContractFormDef,
@@ -14,46 +14,48 @@ import { partsWithSteps } from '@/model/contracts/part-step';
 import { commonShape, GrpcErrorSchema, GrpcPartSchema, OptionalFields } from './parts';
 import { blocksWarnings, mergeArrows, missingOf, nonBlank, repeatedValues, tag } from './shared';
 
-export const GrpcContractSchema = z.looseObject({
+export const GrpcContractSchema = zod.looseObject({
   ...commonShape(EDGE_TYPE.grpc),
-  service: z.string(),
-  method: z.string(),
-  call: z.string(),
+  service: zod.string(),
+  method: zod.string(),
+  call: zod.string(),
   metadata: OptionalFields,
-  request: z.optional(GrpcPartSchema),
-  response: z.optional(GrpcPartSchema),
-  errors: z.optional(z.array(GrpcErrorSchema)),
+  request: zod.optional(GrpcPartSchema),
+  response: zod.optional(GrpcPartSchema),
+  errors: zod.optional(zod.array(GrpcErrorSchema)),
 });
 
 /** A call kind other than unary follows the name, unless there is nothing to name yet. */
-function signature(c: GrpcContract): string {
-  const name = nonBlank([c.service.trim(), c.method.trim()]).join('.');
-  const call = c.call.trim();
+function signature(contract: GrpcContract): string {
+  const name = nonBlank([contract.service.trim(), contract.method.trim()]).join('.');
+  const call = contract.call.trim();
 
   return name === '' || call === '' || call === GRPC_CALL.unary ? name : `${name} · ${call}`;
 }
 
-function clientStreams(c: GrpcContract) {
-  return c.call === GRPC_CALL.clientStreaming || c.call === GRPC_CALL.bidiStreaming;
+function isClientStreaming(contract: GrpcContract) {
+  return contract.call === GRPC_CALL.clientStreaming || contract.call === GRPC_CALL.bidiStreaming;
 }
 
-function serverStreams(c: GrpcContract) {
-  return c.call === GRPC_CALL.serverStreaming || c.call === GRPC_CALL.bidiStreaming;
+function isServerStreaming(contract: GrpcContract) {
+  return contract.call === GRPC_CALL.serverStreaming || contract.call === GRPC_CALL.bidiStreaming;
 }
 
 /** A status outside the known list goes after them. */
-function statuses(c: GrpcContract): string[] {
-  const rank = (s: string) => {
-    const i = GRPC_STATUSES.indexOf(s);
+function statuses(contract: GrpcContract): string[] {
+  const rank = (code: string) => {
+    const i = GRPC_STATUSES.indexOf(code);
 
     return i === -1 ? GRPC_STATUSES.length : i;
   };
 
-  return nonBlank((c.errors ?? []).map((e) => e.status.trim())).sort((a, b) => rank(a) - rank(b));
+  return nonBlank((contract.errors ?? []).map((error) => error.status.trim())).sort(
+    (left, right) => rank(left) - rank(right),
+  );
 }
 
-function responseName(c: GrpcContract): string[] {
-  return nonBlank([c.response?.message?.trim()]);
+function responseName(contract: GrpcContract): string[] {
+  return nonBlank([contract.response?.message?.trim()]);
 }
 
 export const grpcForm: ContractFormDef<GrpcContract> = {
@@ -67,32 +69,37 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
     call: GRPC_CALL.unary,
   }),
   signature,
-  outcomes: (c) => ({ ok: responseName(c), errors: statuses(c) }),
-  flow(c) {
-    const method = c.method.trim();
-    const label = method === '' ? '' : `${method}(${c.request?.message?.trim() ?? ''})`;
+  outcomes: (contract) => ({ ok: responseName(contract), errors: statuses(contract) }),
+  flow(contract) {
+    const method = contract.method.trim();
+    const label = method === '' ? '' : `${method}(${contract.request?.message?.trim() ?? ''})`;
 
     return {
-      request: { label, dir: MESSAGE_DIRECTION.forward, dashed: false, stream: clientStreams(c) },
+      request: {
+        label,
+        dir: MESSAGE_DIRECTION.forward,
+        isDashed: false,
+        isStream: isClientStreaming(contract),
+      },
       arrows: mergeArrows([
         {
           dir: MESSAGE_DIRECTION.backward,
-          stream: serverStreams(c),
+          isStream: isServerStreaming(contract),
           tags: [
-            ...responseName(c).map((name) => tag(name, CONTRACT_FLOW_TONE.success)),
-            ...statuses(c).map((status) => tag(status, CONTRACT_FLOW_TONE.danger)),
+            ...responseName(contract).map((name) => tag(name, CONTRACT_FLOW_TONE.success)),
+            ...statuses(contract).map((status) => tag(status, CONTRACT_FLOW_TONE.danger)),
           ],
         },
       ]),
     };
   },
-  missing: (c) =>
+  missing: (contract) =>
     missingOf([
-      ['service', c.service],
-      ['method', c.method],
+      ['service', contract.service],
+      ['method', contract.method],
     ]),
-  warnings(c) {
-    const errors = c.errors ?? [];
+  warnings(contract) {
+    const errors = contract.errors ?? [];
     const repeated = repeatedValues(nonBlank(errors.map((error) => error.status.trim())));
     const out: ContractWarning[] = [];
 
@@ -111,11 +118,11 @@ export const grpcForm: ContractFormDef<GrpcContract> = {
     return [
       ...out,
       ...blocksWarnings([
-        [['metadata'], c.metadata],
-        [['request', 'fields'], c.request?.fields],
-        [['response', 'fields'], c.response?.fields],
+        [['metadata'], contract.metadata],
+        [['request', 'fields'], contract.request?.fields],
+        [['response', 'fields'], contract.response?.fields],
       ]),
     ];
   },
-  examples: (c) => nonBlank([c.request?.example, c.response?.example]),
+  examples: (contract) => nonBlank([contract.request?.example, contract.response?.example]),
 };

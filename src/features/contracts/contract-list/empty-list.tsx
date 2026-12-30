@@ -42,7 +42,7 @@ export function emptyListOf({ model, edges, first, t, onOpenEdge, edit }: Contra
     <Empty
       title={t('empty.title')}
       text={t(`empty.${formOfEdgeType(first.type)}`)}
-      focusOnTitle={edit === undefined}
+      shouldFocusTitle={edit === undefined}
     >
       <AddFirstButton edit={edit} />
     </Empty>

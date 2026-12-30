@@ -21,7 +21,7 @@ async function enterPart(options: WorldOptions) {
     }),
     store: createEditorStore(alpha.open().store.getState().schema),
     schemaId: alpha.alphaId,
-    contractsSettled: () => true,
+    hasSettledContracts: () => true,
     isCurrent: () => true,
     onAside,
   });

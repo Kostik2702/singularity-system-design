@@ -45,7 +45,7 @@ async function setup({ autosave = false } = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
     onLeave,
   });
 
@@ -63,7 +63,7 @@ const editHalfSaved = (session: ProjectSession) => {
   const { store } = opened(session);
 
   store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
-  store.setState({ linkedHalfSaved: true });
+  store.setState({ hasHalfSavedLink: true });
 };
 
 const editPlain = (session: ProjectSession) =>
@@ -105,9 +105,9 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       expect(state(session).leaveQuestion).toEqual({
         name: 'Alpha',
         error: null,
-        linkedHalfSaved: true,
+        hasHalfSavedLink: true,
       });
-      expect(session.unsavedWork.linkedHalfSaved?.()).toBe(true);
+      expect(session.unsavedWork.hasHalfSavedLink?.()).toBe(true);
       expect(writes(storage)).toBe(before);
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
     });
@@ -130,7 +130,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       expect(opened(session)).toBe(first);
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
       expect(writes(storage)).toBe(before);
-      expect(first.store.getState().linkedHalfSaved).toBe(true);
+      expect(first.store.getState().hasHalfSavedLink).toBe(true);
     });
 
     it('"cancel" stays: nothing written, the flag held', async () => {
@@ -146,11 +146,11 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
       session.answerLeave('cancel');
       await settleAll();
 
-      expect(state(session)).toMatchObject({ leaveQuestion: null, notice: null, busy: false });
+      expect(state(session)).toMatchObject({ leaveQuestion: null, notice: null, isBusy: false });
       expect(opened(session)).toBe(first);
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
       expect(writes(storage)).toBe(before);
-      expect(first.store.getState().linkedHalfSaved).toBe(true);
+      expect(first.store.getState().hasHalfSavedLink).toBe(true);
     });
 
     it('"save" that works takes the way, the flag is gone', async () => {
@@ -167,7 +167,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
 
       expect(state(session).leaveQuestion).toBeNull();
       expect(ways[way].taken(ctx, session, ids)).toBe(true);
-      expect(first.store.getState().linkedHalfSaved).toBe(false);
+      expect(first.store.getState().hasHalfSavedLink).toBe(false);
     });
 
     it('"save" that fails: the same question again, with the error and the flag, no notice, no way out', async () => {
@@ -185,9 +185,9 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
 
       const question = state(session).leaveQuestion;
 
-      expect(question).toMatchObject({ name: 'Alpha', linkedHalfSaved: true });
+      expect(question).toMatchObject({ name: 'Alpha', hasHalfSavedLink: true });
       expect(question?.error).toBeInstanceOf(Error);
-      expect(state(session)).toMatchObject({ busy: false, notice: null });
+      expect(state(session)).toMatchObject({ isBusy: false, notice: null });
       expect(opened(session)).toBe(first);
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
     });
@@ -208,7 +208,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
 
       session.answerLeave('save');
       await settleAll();
-      expect(state(session).leaveQuestion?.linkedHalfSaved).toBe(true);
+      expect(state(session).leaveQuestion?.hasHalfSavedLink).toBe(true);
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
       // `create` keeps waiting for the answer to the second question
       let settled = false;
@@ -243,7 +243,7 @@ describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) =
 
       const question = state(session).leaveQuestion;
 
-      expect(question).toMatchObject({ name: 'Alpha', linkedHalfSaved: true });
+      expect(question).toMatchObject({ name: 'Alpha', hasHalfSavedLink: true });
       expect(question?.error).toBeInstanceOf(Error);
       expect(opened(session)).toBe(first);
       expect(ways[way].taken(ctx, session, ids)).toBe(false);
@@ -279,7 +279,7 @@ describe.each(wayNames)('%s without the flag', (way) => {
     await settleAll();
 
     expect(state(session).leaveQuestion).toEqual({ name: 'Alpha', error: null });
-    expect(session.unsavedWork.linkedHalfSaved?.()).toBe(false);
+    expect(session.unsavedWork.hasHalfSavedLink?.()).toBe(false);
 
     session.answerLeave('discard');
     await settleAll();
@@ -298,6 +298,6 @@ describe.each(wayNames)('%s without the flag', (way) => {
     const question = state(session).leaveQuestion;
 
     expect(question?.error).toBeInstanceOf(Error);
-    expect(question).not.toHaveProperty('linkedHalfSaved');
+    expect(question).not.toHaveProperty('hasHalfSavedLink');
   });
 });

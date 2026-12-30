@@ -34,7 +34,7 @@ async function setup({ autosave = true } = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
     onLeave,
   });
 
@@ -113,7 +113,7 @@ describe('what is begun over the open schema keeps it after a creation (SSD-905)
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, buttons: 0 }));
     await settle();
 
-    expect(state(session)).toMatchObject({ busy: true, unlocked: false });
+    expect(state(session)).toMatchObject({ isBusy: true, isUnlocked: false });
     write.release();
     await settle();
   });
@@ -203,7 +203,7 @@ describe('what is confirmed during a creation runs after it (SSD-905)', () => {
     session.addLater!({ type: 'queue' });
     const asked: Promise<unknown>[] = [];
     const stop = session.subscribe(() => {
-      if (state(session).busy) {
+      if (state(session).isBusy) {
         return;
       }
 

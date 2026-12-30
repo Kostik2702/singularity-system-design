@@ -3,7 +3,7 @@ import type { ContractsWrite, WriterContext } from '@/common/types/editor/persis
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { SAVE_SIGN } from '@/common/constants/editor/save-sign';
 import { DOC_PART } from '@/common/constants/model/doc-part';
-import { asError, isContractsUnsaved, isUnedited, says } from './writer-checks';
+import { asError, isContractsUnsaved, isUnedited, hasSign } from './writer-checks';
 
 const UNTOUCHED_NOT_PASSED = undefined;
 /** The file is on disk, its record is not. */
@@ -19,14 +19,14 @@ export async function writeContracts(context: WriterContext): Promise<Error | nu
 
   let answer: unknown;
 
-  context.contractsWriting = true;
+  context.isWritingContracts = true;
 
   try {
     answer = await callSaveContracts(context, write);
   } catch (error) {
     return noteContractsFailure(context, error, write);
   } finally {
-    context.contractsWriting = false;
+    context.isWritingContracts = false;
   }
 
   noteContractsSuccess(context, answer, write);
@@ -45,47 +45,47 @@ function prepareContractsWrite(context: WriterContext): ContractsWrite | null {
   const rev = before.contractsRev;
   const epoch = before.schemaEpoch;
   const mark = before.linkedMark?.();
-  const bare = isUnedited(context, before);
-  const keep = bare && context.demanded?.sheetKept === true;
+  const isUneditedSinceDemand = isUnedited(context, before);
+  const shouldKeep = isUneditedSinceDemand && context.demanded?.isSheetKept === true;
 
-  if (context.held && !before.contractsDirty) {
+  if (context.isHeld && !before.hasUnsavedContracts) {
     context.untouchedRev = rev;
   }
 
-  const untouched = context.untouchedRev === rev;
+  const isUntouched = context.untouchedRev === rev;
 
-  return { doc, rev, epoch, mark, bare, keep, untouched };
+  return { doc, rev, epoch, mark, isUneditedSinceDemand, shouldKeep, isUntouched };
 }
 
 async function callSaveContracts(context: WriterContext, write: ContractsWrite): Promise<unknown> {
   const { saveContracts } = context;
 
-  if (write.keep) {
-    return saveContracts(write.doc, UNTOUCHED_NOT_PASSED, write.keep);
+  if (write.shouldKeep) {
+    return saveContracts(write.doc, UNTOUCHED_NOT_PASSED, write.shouldKeep);
   }
 
-  return write.untouched ? saveContracts(write.doc, write.untouched) : saveContracts(write.doc);
+  return write.isUntouched ? saveContracts(write.doc, write.isUntouched) : saveContracts(write.doc);
 }
 
 function noteContractsFailure(
   context: WriterContext,
   error: unknown,
-  { mark, epoch, bare }: ContractsWrite,
+  { mark, epoch, isUneditedSinceDemand }: ContractsWrite,
 ): Error {
   // Only the stamp failed: the part stays unsaved for the next cycle, but the store must know what
   // the disk holds (reversal steps) and write it back. Not for a schema replaced meanwhile.
-  if (says(error, SAVE_SIGN.contractsWritten) && mark !== undefined) {
+  if (hasSign(error, SAVE_SIGN.hasWrittenContracts) && mark !== undefined) {
     markContractsAfterFailure(context, epoch, mark);
   }
 
-  if (!bare && says(error, SAVE_SIGN.contractsWritten)) {
+  if (!isUneditedSinceDemand && hasSign(error, SAVE_SIGN.hasWrittenContracts)) {
     context.demanded = null;
   }
 
   // the sheet is unsaved also when the edit that found the loss is undone
-  if (says(error, SAVE_SIGN.schemaLost) && context.store.getState().schemaEpoch === epoch) {
-    context.owed = true;
-    context.staleSchema = true;
+  if (hasSign(error, SAVE_SIGN.isSchemaLost) && context.store.getState().schemaEpoch === epoch) {
+    context.isSheetOwed = true;
+    context.hasStaleSchema = true;
   }
 
   return asError(error);
@@ -109,25 +109,25 @@ function noteContractsSuccess(
   write: ContractsWrite,
 ): void {
   context.untouchedRev = null;
-  context.held = false;
+  context.isHeld = false;
   const after = context.store.getState();
 
   // Written beside a schema that has no record. Set before anything is marked: nothing may look
   // saved in between.
-  if (says(answer, SAVE_SIGN.schemaLost) && after.schemaEpoch === write.epoch) {
-    context.staleSchema = true;
+  if (hasSign(answer, SAVE_SIGN.isSchemaLost) && after.schemaEpoch === write.epoch) {
+    context.hasStaleSchema = true;
   }
 
   // the document left `ready` during the write: nothing of it is unsaved any more
-  const loaded = after.contracts.kind === CONTRACTS_PHASE.ready;
+  const isLoaded = after.contracts.kind === CONTRACTS_PHASE.ready;
 
-  context.staleContracts = loaded && after.contractsRev !== write.rev;
+  context.hasStaleContracts = isLoaded && after.contractsRev !== write.rev;
 
-  if (loaded) {
+  if (isLoaded) {
     markContractsAfterSuccess(after, write);
   }
 
-  if (!write.bare) {
+  if (!write.isUneditedSinceDemand) {
     context.demanded = null;
   }
 }
@@ -154,14 +154,14 @@ export function markContractsUnsaved(
     return;
   }
 
-  context.brought = true;
+  context.hasBroughtContracts = true;
 
   if (!isContractsUnsaved(context)) {
     context.untouchedRev = state.contractsRev;
   }
 
-  // held ones are unsaved already, and `recordFailed` would make them read as edited after an undo
+  // held ones are unsaved already, and `hasRecordFailed` would make them read as edited after an undo
   if (mark !== undefined) {
-    state.markLinkedWritten?.(DOC_PART.contracts, mark, !context.held);
+    state.markLinkedWritten?.(DOC_PART.contracts, mark, !context.isHeld);
   }
 }

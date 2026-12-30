@@ -11,8 +11,8 @@ export type ModelErrorCode = ValueOf<typeof MODEL_ERROR>;
 export type ModelWarningCode = typeof MODEL_WARNING.orphanLayout;
 
 /** A problem at a place in the file. `path` is human-readable, e.g. `nodes[1].name`, `edges[0].to.node`. */
-export interface ModelIssue<C extends ModelIssueCode = ModelIssueCode> {
-  code: C;
+export interface ModelIssue<Code extends ModelIssueCode = ModelIssueCode> {
+  code: Code;
   path: string;
   message: string;
   /** A reserved word in a section of a schema file; only `parseSchemaFile` sets it. */
@@ -36,11 +36,11 @@ export interface PendingKeyWalk {
   path: PropertyKey[];
 }
 
-export type ParseResult<T> = ParseSuccess<T> | ParseFailure;
+export type ParseResult<Value> = ParseSuccess<Value> | ParseFailure;
 
-export interface ParseSuccess<T> {
+export interface ParseSuccess<Value> {
   ok: true;
-  data: T;
+  data: Value;
   warnings: ModelIssue<ModelWarningCode>[];
 }
 

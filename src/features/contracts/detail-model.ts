@@ -31,7 +31,7 @@ import {
   toneOf,
 } from '@/model/contracts/forms';
 
-function filled(text: string | undefined): text is string {
+function hasText(text: string | undefined): text is string {
   return text !== undefined && text.trim() !== '';
 }
 
@@ -42,21 +42,21 @@ function fields(label: string, list: readonly ContractField[] | undefined): Deta
 }
 
 function example(caption: string, text: string | undefined): DetailItem[] {
-  return filled(text) ? [{ kind: DETAIL_ITEM_KIND.example, caption, text }] : [];
+  return hasText(text) ? [{ kind: DETAIL_ITEM_KIND.example, caption, text }] : [];
 }
 
 function text(label: string, value: string | undefined): DetailItem[] {
-  return filled(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono: false }] : [];
+  return hasText(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, isMono: false }] : [];
 }
 
 function monoText(label: string, value: string | undefined): DetailItem[] {
-  return filled(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono: true }] : [];
+  return hasText(value) ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, isMono: true }] : [];
 }
 
 /** An address in a tag: it has no spaces to break at, so a long one breaks inside the tag. */
 function address(label: string, value: string | undefined): DetailItem[] {
-  return filled(value)
-    ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, mono: true, wrap: true }]
+  return hasText(value)
+    ? [{ kind: DETAIL_ITEM_KIND.text, label, text: value, isMono: true, shouldWrap: true }]
     : [];
 }
 
@@ -92,111 +92,111 @@ function section(key: string, title: string, items: readonly DetailItem[]): Deta
 }
 
 const BUILDERS: DetailBuilders = {
-  http: (c) => {
-    const responses = byStatus(c.responses ?? []).filter(isFilledResponse);
-    const outcome = (r: (typeof responses)[number]): DetailItem => ({
+  http: (contract) => {
+    const responses = byStatus(contract.responses ?? []).filter(isFilledResponse);
+    const outcome = (response: (typeof responses)[number]): DetailItem => ({
       kind: DETAIL_ITEM_KIND.outcome,
-      key: r.id,
-      code: r.status === undefined ? '' : String(r.status),
-      tone: r.status === undefined ? CONTRACT_FLOW_TONE.neutral : toneOf(r.status),
-      description: r.description ?? '',
+      key: response.id,
+      code: response.status === undefined ? '' : String(response.status),
+      tone: response.status === undefined ? CONTRACT_FLOW_TONE.neutral : toneOf(response.status),
+      description: response.description ?? '',
       items: [
-        ...fields('block.headers', r.headers),
-        ...fields('block.responseBody', r.body),
-        ...example('example.response', r.example),
+        ...fields('block.headers', response.headers),
+        ...fields('block.responseBody', response.body),
+        ...example('example.response', response.example),
       ],
     });
 
     return [
       ...section('request', 'section.request', [
-        ...monoText('form.contentType', c.contentType),
-        ...fields('block.pathParams', c.pathParams),
-        ...fields('block.query', c.query),
-        ...fields('block.headers', c.headers),
-        ...fields('block.requestBody', c.body),
-        ...example('example.request', c.example),
+        ...monoText('form.contentType', contract.contentType),
+        ...fields('block.pathParams', contract.pathParams),
+        ...fields('block.query', contract.query),
+        ...fields('block.headers', contract.headers),
+        ...fields('block.requestBody', contract.body),
+        ...example('example.request', contract.example),
       ]),
       ...section(
         'responses',
         'section.responses',
-        responses.filter((r) => !isErrorResponse(r)).map(outcome),
+        responses.filter((response) => !isErrorResponse(response)).map(outcome),
       ),
       ...section('errors', 'section.errors', responses.filter(isErrorResponse).map(outcome)),
     ];
   },
-  grpc: (c) => [
+  grpc: (contract) => [
     ...section('request', 'section.request', [
-      ...address('form.service', c.service),
-      ...monoText('form.message', c.request?.message),
-      ...fields('block.metadata', c.metadata),
-      ...fields('block.fields', c.request?.fields),
-      ...example('example.request', c.request?.example),
+      ...address('form.service', contract.service),
+      ...monoText('form.message', contract.request?.message),
+      ...fields('block.metadata', contract.metadata),
+      ...fields('block.fields', contract.request?.fields),
+      ...example('example.request', contract.request?.example),
     ]),
     ...section('result', 'section.result', [
-      ...monoText('form.message', c.response?.message),
-      ...fields('block.fields', c.response?.fields),
-      ...example('example.response', c.response?.example),
+      ...monoText('form.message', contract.response?.message),
+      ...fields('block.fields', contract.response?.fields),
+      ...example('example.response', contract.response?.example),
     ]),
-    ...section('errors', 'section.errors', codes(c)),
+    ...section('errors', 'section.errors', codes(contract)),
   ],
-  websocket: (c) => {
-    const message = (key: string, m: WsMessage, when?: string): DetailItem => ({
+  websocket: (contract) => {
+    const message = (key: string, sent: WsMessage, when?: string): DetailItem => ({
       kind: DETAIL_ITEM_KIND.outcome,
       key,
-      code: m.name,
+      code: sent.name,
       tone: CONTRACT_FLOW_TONE.neutral,
-      direction: m.direction,
+      direction: sent.direction,
       description: when ?? '',
-      items: [...fields('block.fields', m.fields), ...example('example.message', m.example)],
+      items: [...fields('block.fields', sent.fields), ...example('example.message', sent.example)],
     });
 
     return [
       ...section('messages', 'section.messages', [
-        ...address('form.wsPath', c.path),
-        message('message', c.message),
-        ...(c.replies ?? []).map((r) => message(r.id, r, r.when)),
+        ...address('form.wsPath', contract.path),
+        message('message', contract.message),
+        ...(contract.replies ?? []).map((reply) => message(reply.id, reply, reply.when)),
       ]),
-      ...section('errors', 'section.errors', codes(c)),
+      ...section('errors', 'section.errors', codes(contract)),
     ];
   },
-  async: (c) => [
+  async: (contract) => [
     ...section('message', 'section.message', [
-      ...fields('block.headersAndKey', c.headers),
-      ...fields('block.payload', c.payload),
-      ...example('example.message', c.example),
+      ...fields('block.headersAndKey', contract.headers),
+      ...fields('block.payload', contract.payload),
+      ...example('example.message', contract.example),
     ]),
-    ...section('errors', 'section.processingErrors', codes(c)),
+    ...section('errors', 'section.processingErrors', codes(contract)),
   ],
-  data: (c) => [
+  data: (data) => [
     ...section('operation', 'section.operation', [
-      ...fields('block.condition', c.condition),
-      ...text('form.conditionText', c.conditionText),
-      ...fields('block.data', c.data),
+      ...fields('block.condition', data.condition),
+      ...text('form.conditionText', data.conditionText),
+      ...fields('block.data', data.data),
     ]),
     ...section('result', 'section.result', [
-      ...fields('block.result', c.result),
-      ...example('example.generic', c.example),
+      ...fields('block.result', data.result),
+      ...example('example.generic', data.example),
     ]),
-    ...section('errors', 'section.errors', codes(c)),
-    ...section('consistency', 'section.consistency', text('section.consistency', c.consistency)),
+    ...section('errors', 'section.errors', codes(data)),
+    ...section('consistency', 'section.consistency', text('section.consistency', data.consistency)),
   ],
-  generic: (c) => [
+  generic: (contract) => [
     ...section('input', 'section.input', [
-      ...fields('block.input', c.input),
-      ...example('example.input', c.inputExample),
+      ...fields('block.input', contract.input),
+      ...example('example.input', contract.inputExample),
     ]),
     ...section('result', 'section.result', [
-      ...fields('block.output', c.output),
-      ...example('example.output', c.outputExample),
+      ...fields('block.output', contract.output),
+      ...example('example.output', contract.outputExample),
     ]),
-    ...section('errors', 'section.errors', codes(c)),
+    ...section('errors', 'section.errors', codes(contract)),
   ],
 };
 
 const MAX_NAMES = 6;
 
 function namesOf(list: readonly ContractField[] | undefined): string {
-  const names = (list ?? []).map((f) => f.name.trim()).filter((n) => n !== '');
+  const names = (list ?? []).map((field) => field.name.trim()).filter((label) => label !== '');
   const shown = names.slice(0, MAX_NAMES).join(', ');
 
   return names.length > MAX_NAMES ? `${shown} +${names.length - MAX_NAMES}` : shown;
@@ -215,26 +215,26 @@ function replyCaption(
   const notes = (replies ?? [])
     .filter((reply) => reply.direction === direction)
     .map((reply) => reply.when)
-    .filter(filled);
+    .filter(hasText);
 
   return plain(notes.map((note) => note.trim()).join('; '));
 }
 
 const CAPTIONS: StepCaptionBuilders = {
-  http: (c) => ({ ...NONE, request: plain(namesOf(c.body)) }),
+  http: (contract) => ({ ...NONE, request: plain(namesOf(contract.body)) }),
   grpc: () => NONE,
-  websocket: (c) => ({
+  websocket: (contract) => ({
     request: null,
-    forward: replyCaption(c.replies, MESSAGE_DIRECTION.forward),
-    backward: replyCaption(c.replies, MESSAGE_DIRECTION.backward),
+    forward: replyCaption(contract.replies, MESSAGE_DIRECTION.forward),
+    backward: replyCaption(contract.replies, MESSAGE_DIRECTION.backward),
   }),
   async: () => NONE,
-  data: (c) => {
-    const names = namesOf(c.condition);
+  data: (contract) => {
+    const names = namesOf(contract.condition);
 
     return { ...NONE, request: names === '' ? null : { key: 'flow.where', text: names } };
   },
-  generic: (c) => ({ ...NONE, request: plain(namesOf(c.input)) }),
+  generic: (contract) => ({ ...NONE, request: plain(namesOf(contract.input)) }),
 };
 
 export function stepCaptions(contract: Contract): StepCaptions {
@@ -268,27 +268,27 @@ const WARN_KEYS: Readonly<Record<string, string>> = {
 };
 
 /** The same words as under the field in edit mode; an unknown code is shown as it is. */
-export function warningText(w: ContractWarning, t: Translate): string {
+export function warningText(warning: ContractWarning, t: Translate): string {
   // A repeated code is "Code" in HTTP responses and "Status" in gRPC errors: the path tells which.
   const base =
-    w.code === CONTRACT_WARNING.duplicateStatus && w.path[0] === 'responses'
+    warning.code === CONTRACT_WARNING.duplicateStatus && warning.path[0] === 'responses'
       ? 'warn.duplicateCode'
-      : WARN_KEYS[w.code];
+      : WARN_KEYS[warning.code];
 
   if (base === undefined) {
-    return w.code;
+    return warning.code;
   }
 
-  const name = typeof w.params?.['name'] === 'string' ? w.params['name'] : null;
+  const name = typeof warning.params?.['name'] === 'string' ? warning.params['name'] : null;
 
-  return w.code === CONTRACT_WARNING.duplicateField && name !== null
+  return warning.code === CONTRACT_WARNING.duplicateField && name !== null
     ? `${t(base)}: ${name}`
-    : t(base, w.params);
+    : t(base, warning.params);
 }
 
 /** `queue_conflict` is not among these texts. */
 export function rowWarningTexts(row: ContractListRow, t: Translate): string[] {
-  const texts = row.description.warnings.map((w) => warningText(w, t));
+  const texts = row.description.warnings.map((warning) => warningText(warning, t));
 
-  return row.duplicateMessage ? [...texts, t('warn.duplicateMessage')] : texts;
+  return row.isDuplicateMessage ? [...texts, t('warn.duplicateMessage')] : texts;
 }

@@ -11,12 +11,12 @@ const ASIDE_TAIL = new RegExp(
 const CONTRACTS_INFIX = '.contracts.';
 
 /**
- * The one rule of the name of a copy of a contracts file, `<stem>.<stamp>[-n].bak.json` (the copy "Start over" and the
- * first write of an unseen file leave): this builds it (`n` = 1 is the first try, no number; a clash counts from 2),
- * `isAsideTailKey` recognises it for `isAsideOf` and `isReservedContractsName`. `stamp` is `YYYYMMDDTHHmmssZ`.
+ * The one naming rule of a contracts copy, `<stem>.<stamp>[-n].bak.json` ("Start over" and the first write of an unseen
+ * file leave it): built here (`ordinal` = 1 is the first try, no number; a clash counts from 2), recognised by
+ * `isAsideTailKey` for `isAsideOf` and `isReservedContractsName`. `stamp` is `YYYYMMDDTHHmmssZ`.
  */
-export function asideName(stem: string, stamp: string, n: number): string {
-  return `${stem}.${stamp}${n === 1 ? '' : `-${n}`}${ASIDE_EXTENSION}`;
+export function asideName(stem: string, stamp: string, ordinal: number): string {
+  return `${stem}.${stamp}${ordinal === 1 ? '' : `-${ordinal}`}${ASIDE_EXTENSION}`;
 }
 
 /** `tailKey` is the part of `pathKey(name)` after `<stem>.`. */

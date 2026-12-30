@@ -35,14 +35,14 @@ export function createCloseGuard(options: CloseGuardOptions): CloseGuard {
 }
 
 function createCloseGuardContext(options: CloseGuardOptions): CloseGuardContext {
-  const { getWork, getAutosave, whenIdle } = options;
+  const { getWork, isAutosaveOn, whenIdle } = options;
 
   return {
     getWork,
-    getAutosave,
+    isAutosaveOn,
     whenIdle,
     state: CLOSED,
-    deciding: false,
+    isDeciding: false,
     waiting: null,
     frozenWork: new Set(),
     releases: new Set(),
@@ -60,7 +60,7 @@ async function handleCloseRequest(
   context: CloseGuardContext,
   request: CloseRequest,
 ): Promise<void> {
-  if (context.deciding) {
+  if (context.isDeciding) {
     // The first request is still being decided: this one must neither ask again nor close.
     request.preventDefault();
 
@@ -76,7 +76,7 @@ async function handleCloseRequest(
     return;
   }
 
-  context.deciding = true;
+  context.isDeciding = true;
 
   try {
     await decide(context, request);
@@ -85,7 +85,7 @@ async function handleCloseRequest(
     request.preventDefault();
     console.error('Close guard failed', error);
   } finally {
-    context.deciding = false;
+    context.isDeciding = false;
     setState(context, CLOSED);
   }
 }
@@ -98,7 +98,7 @@ function handleBeforeUnload(context: CloseGuardContext, event: BeforeUnloadEvent
   }
 
   // Cannot wait here: start the write and warn while anything is unsaved.
-  if (context.getAutosave()) {
+  if (context.isAutosaveOn()) {
     void work.flush();
   }
 
@@ -150,7 +150,7 @@ async function decideHeld(
   // The screen may change during the wait, so the work is asked for after it.
   const waited = await patiently(context, flushAfterQueued(context), CLOSED);
 
-  if (!waited.done) {
+  if (!waited.isDone) {
     freezeForClose(context, context.getWork());
 
     return;
@@ -181,7 +181,7 @@ async function decideHeld(
     return;
   }
 
-  const failure = context.getAutosave() ? failureOf(work) : null;
+  const failure = context.isAutosaveOn() ? failureOf(work) : null;
 
   return askAboutUnsaved(context, { request, work }, failure);
 }

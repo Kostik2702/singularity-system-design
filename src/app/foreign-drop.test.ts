@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { initI18n } from '@/i18n';
 import { installForeignDropGuard } from './foreign-drop';
 import { ScreenBoundary } from './screen-boundary';
-import { allowsSystemMenu } from './system-menu';
+import { canShowSystemMenu } from './system-menu';
 
 // SSD-845. Real drops, which the browser answers by opening a file or a link, are in
 // tests/e2e/platform/foreign-drop.spec.ts. Here: which drag over which element is let through, both events of it
@@ -206,7 +206,7 @@ describe('S-8 what is dropped and where decides', () => {
 
       const box = put(html);
       const on = box.querySelector('[data-on]')!;
-      const allowed = allowsSystemMenu(on, 5, 5);
+      const allowed = canShowSystemMenu(on, 5, 5);
 
       answers[allowed ? 'allowed' : 'refused'] += 1;
       expect(refusals(on, TEXT), html).toEqual(allowed ? LET_THROUGH : REFUSED);

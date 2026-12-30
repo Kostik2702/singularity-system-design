@@ -34,7 +34,7 @@ export async function setup(o: WorldOptions) {
     () =>
       useSessionCommands({
         session,
-        busy: false,
+        isBusy: false,
         report,
         canvas: { screenToSheet: (p) => p },
         sheetRef: { current: null },

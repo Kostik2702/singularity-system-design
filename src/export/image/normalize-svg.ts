@@ -29,9 +29,9 @@ function propertyName(declaration: string): string {
   return (colon === -1 ? declaration : declaration.slice(0, colon)).trim();
 }
 
-function compareNames(a: string, b: string): number {
-  const nameA = propertyName(a);
-  const nameB = propertyName(b);
+function compareNames(left: string, right: string): number {
+  const nameA = propertyName(left);
+  const nameB = propertyName(right);
 
   if (nameA < nameB) {
     return -1;

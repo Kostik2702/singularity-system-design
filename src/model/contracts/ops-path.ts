@@ -72,7 +72,7 @@ export function walk(root: RawRecord, rootLink: ParentLink, steps: ContractPath)
     }
   }
 
-  return { found: true, node, link };
+  return { isFound: true, node, link };
 }
 
 /** The copies of a group have equal lists apart from the ids, so the indexes lead to the same part in each. */
@@ -89,7 +89,7 @@ export function indexPath(own: FoundPart, path: ContractPath): (string | number)
 function findOwnPlace(own: FoundPart, before: ContractPath, partId: string): number {
   const walked = walk(own.raw, own.link, before);
 
-  if (!walked.found) {
+  if (!walked.isFound) {
     throw partNotFound(partId);
   }
 
@@ -117,7 +117,7 @@ function stopAtMissingKey(holder: RawRecord, key: string, rest: ContractPath): M
     }
   }
 
-  return { found: false, holder, creates: [key, ...(rest as string[])] };
+  return { isFound: false, holder, creates: [key, ...(rest as string[])] };
 }
 
 function assertItemList(node: unknown, index: number): unknown[] {

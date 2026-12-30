@@ -57,7 +57,7 @@ async function screen(options: { autosave: boolean; seeds?: Seed[] }) {
   const session = createProjectSession({
     storage: st,
     initial: project,
-    getAutosave: () => options.autosave,
+    isAutosaveOn: () => options.autosave,
     onLeave,
   });
 
@@ -66,7 +66,7 @@ async function screen(options: { autosave: boolean; seeds?: Seed[] }) {
   const open = () => session.getSnapshot().session!;
   const guard = createCloseGuard({
     getWork: () => session.unsavedWork,
-    getAutosave: () => options.autosave,
+    isAutosaveOn: () => options.autosave,
   });
 
   return {
@@ -242,7 +242,7 @@ async function reversed(s: Screen, arrange: (s: Screen) => Promise<unknown>) {
   expect(s.open().store.getState().contracts.kind).toBe('ready');
   await arrange(s);
   expect(s.dispatch({ type: 'reverseEdge', id: 'e_1' })).toMatchObject({ ok: true });
-  expect(s.open().persistence.contractsSettled()).toBe(false);
+  expect(s.open().persistence.hasSettledContracts()).toBe(false);
 
   return s.w.snap();
 }
@@ -251,7 +251,7 @@ const out = {
   async leave(s: Screen): Promise<void> {
     s.session.leave();
     await until(() => expect(s.question()).not.toBeNull());
-    expect(s.question()!.linkedHalfSaved ?? false).toBe(false);
+    expect(s.question()!.hasHalfSavedLink ?? false).toBe(false);
     s.session.answerLeave('discard');
     await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
   },
@@ -259,7 +259,7 @@ const out = {
     const closing = s.close();
 
     await until(() => expect(s.guard.getState().open).toBe(true));
-    expect(s.guard.getState().linkedHalfSaved ?? false).toBe(false);
+    expect(s.guard.getState().hasHalfSavedLink ?? false).toBe(false);
     s.guard.answer('discard');
     await closing.done;
     expect(closing.stopped()).toBe(false);
@@ -657,7 +657,7 @@ describe('S-52 through the session: the path of X is corrected in the middle of 
     inTheMiddle(s, side, XC, () => moveX(s.w));
     await s.open().persistence.save();
     expect(s.status()).toBe('saved');
-    expect(s.open().persistence.contractsSettled()).toBe(true);
+    expect(s.open().persistence.hasSettledContracts()).toBe(true);
     // both halves are in the files the entry names
     expect(JSON.parse(await s.w.get(MX)).edges[0]).toMatchObject({
       from: { node: 'n_2' },
@@ -790,7 +790,7 @@ describe('S-58 through the session: window 2 deletes X with its files when the f
       inTheMiddle(s, 'after', XC, () => dropX(s));
       await s.open().persistence.save();
       expect(s.status()).toBe('saved');
-      expect(s.open().persistence.contractsSettled()).toBe(true);
+      expect(s.open().persistence.hasSettledContracts()).toBe(true);
       expect((await s.w.places()).sort()).toEqual([
         [X.id, X.file],
         [Z.id, Z.file],
@@ -831,7 +831,7 @@ describe('S-58 through the session: window 2 deletes X with its files when the f
       inTheMiddle(s, 'after', XC, () => dropX(s));
       await s.open().persistence.save();
       expect(s.status()).toBe('saved');
-      expect(s.open().persistence.contractsSettled()).toBe(true);
+      expect(s.open().persistence.hasSettledContracts()).toBe(true);
       expect(await s.w.names()).toEqual([
         'x.contracts.json',
         'x.json',

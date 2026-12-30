@@ -196,7 +196,7 @@ async function openWorld(textOf: (id: string) => string = (id) => pretty(docOf(i
     const session = createProjectSession({
       storage,
       initial: await open(),
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: () => {},
     });
 

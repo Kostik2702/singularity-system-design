@@ -1,4 +1,4 @@
-import * as z from 'zod/mini';
+import * as zod from 'zod/mini';
 import { CONTRACTS_FORMAT_VERSION } from '@/model/contracts/file';
 import { AsyncContractSchema } from './async';
 import { DataContractSchema } from './data';
@@ -7,7 +7,7 @@ import { GrpcContractSchema } from './grpc';
 import { HttpContractSchema } from './http';
 import { WebSocketContractSchema } from './websocket';
 
-const ContractUnionSchema = z.discriminatedUnion('form', [
+const ContractUnionSchema = zod.discriminatedUnion('form', [
   HttpContractSchema,
   WebSocketContractSchema,
   GrpcContractSchema,
@@ -17,8 +17,8 @@ const ContractUnionSchema = z.discriminatedUnion('form', [
 ]);
 
 /** The document variant for JSON Schema: the envelope is replaced by the full union of the forms. */
-export const ContractDocSchema: z.ZodMiniType = z.looseObject({
-  formatVersion: z.literal(CONTRACTS_FORMAT_VERSION),
-  schemaId: z.string().check(z.minLength(1)),
-  edges: z.record(z.string(), z.array(ContractUnionSchema)),
+export const ContractDocSchema: zod.ZodMiniType = zod.looseObject({
+  formatVersion: zod.literal(CONTRACTS_FORMAT_VERSION),
+  schemaId: zod.string().check(zod.minLength(1)),
+  edges: zod.record(zod.string(), zod.array(ContractUnionSchema)),
 });

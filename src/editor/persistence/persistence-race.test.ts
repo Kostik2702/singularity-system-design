@@ -40,7 +40,7 @@ function setup() {
     store,
     saveSchema: stub.save,
     saveContracts: noContracts,
-    getAutosave: () => true,
+    isAutosaveOn: () => true,
   });
 
   return { store, stub, p };

@@ -16,9 +16,9 @@ const LOADERS: Record<Language, () => Promise<TranslationModule>> = {
 };
 
 const loading = new Map<Language, Promise<boolean>>();
-let followingLanguage = false;
+let isFollowingLanguage = false;
 // Set while `setLanguage` switches: it has waited for the file or seen it fail, so the listener skips it.
-let settled = false;
+let isSettled = false;
 
 /** `true` when this call added the bundle. */
 function load(lng: Language): Promise<boolean> {
@@ -55,7 +55,7 @@ function refused(lng: Language, reason: unknown): void {
  * loaded. The promise never rejects: a refusal is one record in the console.
  */
 export function contractsWait(lng: Language): Promise<void> | null {
-  if (!followingLanguage || i18next.hasResourceBundle(lng, CONTRACTS_NS)) {
+  if (!isFollowingLanguage || i18next.hasResourceBundle(lng, CONTRACTS_NS)) {
     return null;
   }
 
@@ -67,31 +67,31 @@ export function contractsWait(lng: Language): Promise<void> | null {
 
 /** Only for a language whose strings `contractsWait` has already awaited. */
 export function changeSettled(lng: Language): ReturnType<typeof i18next.changeLanguage> {
-  settled = true;
+  isSettled = true;
 
   try {
     return i18next.changeLanguage(lng);
   } finally {
-    settled = false;
+    isSettled = false;
   }
 }
 
 function followLanguage(): void {
-  if (followingLanguage) {
+  if (isFollowingLanguage) {
     return;
   }
 
-  followingLanguage = true;
+  isFollowingLanguage = true;
   i18next.on('languageChanged', (lng: string) => {
-    if (settled || !isLanguage(lng)) {
+    if (isSettled || !isLanguage(lng)) {
       return;
     }
 
     void load(lng).then(
-      (added) => {
+      (isAdded) => {
         // A loaded bundle does not redraw the screen, a change to the same language does.
         // Only for an added bundle: otherwise that change would call this handler again.
-        if (added && i18next.language === lng) {
+        if (isAdded && i18next.language === lng) {
           void i18next.changeLanguage(lng);
         }
       },

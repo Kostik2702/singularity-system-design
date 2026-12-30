@@ -83,7 +83,7 @@ async function open(autosave: boolean) {
   });
   const project = unwrap(await saveSchema(storage, made.project, schema));
   const work: { current: UnsavedWork | null } = { current: null };
-  const guard = createCloseGuard({ getWork: () => work.current, getAutosave: () => autosave });
+  const guard = createCloseGuard({ getWork: () => work.current, isAutosaveOn: () => autosave });
   const context = fakeAppContext({
     storage,
     settings: { ...DEFAULT_SETTINGS, autosave },
@@ -282,7 +282,7 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
         schemaName: 'Alpha',
         canUndo: undo ? step : true,
         canRedo: undo ? true : step,
-        historyHeld: waits,
+        isHistoryHeld: waits,
         ...hintProps(),
         onUndo: undo ? onStep : onOther,
         onRedo: undo ? onOther : onStep,

@@ -7,7 +7,7 @@ export const SegFieldView = memoByValue(function SegFieldView({
   label,
   options,
   value,
-  first,
+  isFirst,
   commands,
 }: SegFieldViewProps) {
   return (
@@ -19,7 +19,7 @@ export const SegFieldView = memoByValue(function SegFieldView({
         aria-label={label}
         options={[...options]}
         value={value}
-        {...focusMarkOf(first)}
+        {...focusMarkOf(isFirst)}
         onValueChange={(next) => commands.set(path, next)}
       />
     </div>

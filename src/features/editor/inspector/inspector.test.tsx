@@ -478,7 +478,7 @@ describe('Inspector: «Сбросить изломы»', () => {
   it('у связи с изломами кнопка есть и отдаёт id связи', async () => {
     const onResetBends = vi.fn();
 
-    setup(edge('e_in'), { schema: { ...schema, bends: true }, onResetBends });
+    setup(edge('e_in'), { schema: { ...schema, hasBends: true }, onResetBends });
     await userEvent.click(resetButton()!);
     expect(onResetBends).toHaveBeenCalledTimes(1);
     expect(onResetBends).toHaveBeenCalledWith('e_in');
@@ -490,7 +490,7 @@ describe('Inspector: «Сбросить изломы»', () => {
 
     expect(screen.queryByTestId('inspector-reset-bends')).toBeNull();
     unmount();
-    const bent = { ...schema, bends: true };
+    const bent = { ...schema, hasBends: true };
     const second = setup(node('n_ui'), { schema: bent, onResetBends });
 
     expect(screen.queryByTestId('inspector-reset-bends')).toBeNull();
@@ -501,7 +501,7 @@ describe('Inspector: «Сбросить изломы»', () => {
 
   it('доступное имя на en и uk', () => {
     const onResetBends = vi.fn();
-    const bent = { ...schema, bends: true };
+    const bent = { ...schema, hasBends: true };
 
     initI18n('en');
     const first = setup(edge('e_in'), { schema: bent, onResetBends });

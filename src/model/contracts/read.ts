@@ -16,7 +16,7 @@ const readCache = new WeakMap<object, ContractRead>();
 /** An unknown or damaged contract comes back as the very object passed in, so it is written back unchanged. */
 export function readContract(raw: unknown): ContractRead {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return { known: false, raw, reason: CONTRACT_READ_ERROR.invalid };
+    return { isKnown: false, raw, reason: CONTRACT_READ_ERROR.invalid };
   }
 
   const cached = readCache.get(raw);
@@ -48,18 +48,18 @@ function readUncached(raw: object): ContractRead {
   const form = (raw as Pick<UncheckedContract, 'form'>).form;
 
   if (typeof form !== 'string') {
-    return { known: false, raw, reason: CONTRACT_READ_ERROR.invalid };
+    return { isKnown: false, raw, reason: CONTRACT_READ_ERROR.invalid };
   }
 
   if (!isFormKey(form)) {
-    return { known: false, raw, reason: CONTRACT_READ_ERROR.unknownForm };
+    return { isKnown: false, raw, reason: CONTRACT_READ_ERROR.unknownForm };
   }
 
   const parsed = CONTRACT_FORMS[form].schema.safeParse(raw);
 
   return parsed.success && !hasNumberAsPart(raw as Record<string, unknown>)
-    ? { known: true, contract: parsed.data as Contract }
-    : { known: false, raw, reason: CONTRACT_READ_ERROR.invalid };
+    ? { isKnown: true, contract: parsed.data as Contract }
+    : { isKnown: false, raw, reason: CONTRACT_READ_ERROR.invalid };
 }
 
 /** A second and further repeat of an id inside the edge is `duplicate_id`. */
@@ -68,7 +68,7 @@ export function readEdgeContracts(doc: ContractsFile, edgeId: string): readonly 
 
   return contractsOf(doc, edgeId).map((raw) => {
     const read = readContract(raw);
-    const id = (read.known ? read.contract : (read.raw as Pick<UncheckedContract, 'id'> | null))
+    const id = (read.isKnown ? read.contract : (read.raw as Pick<UncheckedContract, 'id'> | null))
       ?.id;
 
     if (typeof id !== 'string' || id === '') {
@@ -76,7 +76,7 @@ export function readEdgeContracts(doc: ContractsFile, edgeId: string): readonly 
     }
 
     if (seen.has(id)) {
-      return { known: false, raw, reason: CONTRACT_READ_ERROR.duplicateId };
+      return { isKnown: false, raw, reason: CONTRACT_READ_ERROR.duplicateId };
     }
 
     seen.add(id);

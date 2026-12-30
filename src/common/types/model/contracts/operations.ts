@@ -24,13 +24,13 @@ export interface FoundPart {
 export type PathWalk = FoundPathWalk | MissingPathWalk;
 
 export interface FoundPathWalk {
-  found: true;
+  isFound: true;
   node: unknown;
   link: ParentLink;
 }
 
 export interface MissingPathWalk {
-  found: false;
+  isFound: false;
   holder: RawRecord;
   creates: [string, ...string[]];
 }

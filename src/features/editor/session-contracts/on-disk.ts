@@ -13,7 +13,7 @@ import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-owners
 import { contractsFileOf } from '@/storage/projects';
 
 export function fileOf(context: SessionContractsContext, project: Project): string {
-  const entry = project.manifest.schemas.find((e) => e.id === context.schemaId);
+  const entry = project.manifest.schemas.find((candidate) => candidate.id === context.schemaId);
 
   return contractsFileOf(entry?.file ?? '');
 }
@@ -31,17 +31,17 @@ export function oursAt(context: SessionContractsContext, project: Project): Cont
     : { kind: CONTRACTS_OWNERSHIP.unsure, seen: watched };
 }
 
-/** `dropped`: the file holds contracts of edges the session never had. */
+/** `hasDropped`: the file holds contracts of edges the session never had. */
 export function noteFileText(
   context: SessionContractsContext,
   text: string | undefined,
-  dropped: boolean,
+  hasDropped: boolean,
 ): void {
-  if (!dropped && context.watched === null) {
+  if (!hasDropped && context.watched === null) {
     return;
   }
 
-  context.watched = { text, dropped };
+  context.watched = { text, hasDropped };
   // The written text is in pieces (`serializeContractsSliced`): joined here in a task of its own,
   // not in that of the next read, where a large file makes a long task.
   setTimeout(() => text?.charCodeAt(0));
@@ -50,7 +50,7 @@ export function noteFileText(
 export function watchOptionsOf(context: SessionContractsContext): ContractsWriteWatch {
   return {
     known: context.store.getState().knownEdges(),
-    onFile: (text, dropped) => noteFileText(context, text, dropped),
+    onFile: (text, hasDropped) => noteFileText(context, text, hasDropped),
   };
 }
 
@@ -58,11 +58,11 @@ export function watchOptionsOf(context: SessionContractsContext): ContractsWrite
  * The queue hands back a plain `ProjectResult`: what the write knows beyond the error is kept in
  * `seen`.
  */
-export function queueContractsWrite<T extends ContractsWriteValue>(
+export function queueContractsWrite<Value extends ContractsWriteValue>(
   context: SessionContractsContext,
   seen: SeenWriteFailure,
-  write: (current: Project) => Promise<ContractsWriteResult<T>>,
-): Promise<ProjectResult<T>> {
+  write: (current: Project) => Promise<ContractsWriteResult<Value>>,
+): Promise<ProjectResult<Value>> {
   return context.queue.change(
     async (current) => {
       const outcome = await write(current);

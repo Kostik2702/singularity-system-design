@@ -39,7 +39,7 @@ function storeWith(form: FormName, extra: Raw = {}, drop: string[] = []) {
 
 const contractOf = (store: EditorStore, edgeId = 'web', index = 0) =>
   readyDoc(store).edges[edgeId]![index] as unknown as Raw;
-const reads = (store: EditorStore) => readContract(contractOf(store)).known;
+const reads = (store: EditorStore) => readContract(contractOf(store)).isKnown;
 
 const at = { edgeId: 'web', contractId: 'c1' };
 const set = (path: ContractPath, value: unknown, where = at): EditorCommand => ({

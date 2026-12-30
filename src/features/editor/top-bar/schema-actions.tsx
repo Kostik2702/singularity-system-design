@@ -18,13 +18,13 @@ export function SchemaActions(props: TopBarSchemaProps | TopBarSchemaAbsent) {
   const undoButton = historyButton({
     canStep: props.canUndo,
     hint: props.undoHint,
-    isHeld: props.historyHeld,
+    isHeld: props.isHistoryHeld,
     onStep: props.onUndo,
   });
   const redoButton = historyButton({
     canStep: props.canRedo,
     hint: props.redoHint,
-    isHeld: props.historyHeld,
+    isHeld: props.isHistoryHeld,
     onStep: props.onRedo,
   });
 

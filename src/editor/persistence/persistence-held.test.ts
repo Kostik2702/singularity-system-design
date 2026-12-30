@@ -59,8 +59,8 @@ function setup({ doc = contractsDoc() as ContractsFile, autosave = false } = {})
       answer(onlyGone ? 'schema onlyGone' : 'schema', schema),
     saveContracts: async (_doc, untouched, keep) =>
       answer(contractsWrite(untouched, keep), contracts),
-    getAutosave: () => autosave,
-    gone: () => gone,
+    isAutosaveOn: () => autosave,
+    isGone: () => gone,
   });
   const save = async () => {
     log.length = 0;
@@ -102,7 +102,7 @@ describe('contracts that did not go beside the returned record', () => {
 
     expect(s.log).toEqual([]);
     expect(s.persistence.hasUnsavedChanges()).toBe(true);
-    expect(s.persistence.contractsSettled()).toBe(false);
+    expect(s.persistence.hasSettledContracts()).toBe(false);
     expect(s.persistence.status).toBe('dirty');
   });
 
@@ -153,14 +153,22 @@ describe('contracts that did not go beside the returned record', () => {
     const writer = createWriter({ store, saveSchema: vi.fn(), saveContracts: vi.fn() });
 
     writer.holdContracts();
-    expect(writer).toMatchObject({ unsaved: true, diskStale: true, contractsSettled: false });
+    expect(writer).toMatchObject({
+      hasUnsavedChanges: true,
+      isDiskStale: true,
+      hasSettledContracts: false,
+    });
     writer.forgetStale('contracts');
-    expect(writer).toMatchObject({ unsaved: false, diskStale: false, contractsSettled: true });
+    expect(writer).toMatchObject({
+      hasUnsavedChanges: false,
+      isDiskStale: false,
+      hasSettledContracts: true,
+    });
   });
 
   it.each([
     ['a refusal', {}],
-    ['a refused stamp of a written file', { contractsWritten: true }],
+    ['a refused stamp of a written file', { hasWrittenContracts: true }],
   ])('%s: every repeat of the unedited write is the same', async (_name, fail) => {
     const s = await held();
 
@@ -188,7 +196,7 @@ describe('contracts that did not go beside the returned record', () => {
     const s = await held();
 
     editSheet(s.store);
-    s.schema.push({ ok: { schemaReturned: true } });
+    s.schema.push({ ok: { hasSchemaReturned: true } });
     expect(await s.save()).toEqual(['schema', 'contracts untouched']);
     expect(s.persistence.status).toBe('saved');
   });
@@ -197,7 +205,7 @@ describe('contracts that did not go beside the returned record', () => {
     const s = await held();
 
     s.setGone();
-    s.schema.push({ ok: { schemaReturned: true } });
+    s.schema.push({ ok: { hasSchemaReturned: true } });
     expect(await s.save()).toEqual(['schema onlyGone', 'contracts untouched']);
     expect(s.persistence.status).toBe('saved');
   });
@@ -206,7 +214,7 @@ describe('contracts that did not go beside the returned record', () => {
     const s = await held();
 
     s.setGone();
-    s.schema.push({ ok: { sheetKept: true } });
+    s.schema.push({ ok: { isSheetKept: true } });
     expect(await s.save()).toEqual(['schema onlyGone', 'contracts keep']);
   });
 
@@ -216,7 +224,7 @@ describe('contracts that did not go beside the returned record', () => {
     editSheet(s.store);
     editContracts(s.store);
     await s.persistence.bringContracts();
-    s.schema.push({ ok: { schemaReturned: true } });
+    s.schema.push({ ok: { hasSchemaReturned: true } });
     s.contracts.push({ fail: {} });
     expect(await s.save()).toEqual(['schema', 'contracts']);
     s.state().undo();
@@ -253,7 +261,7 @@ describe('contracts that did not go beside the returned record', () => {
 
     s.state().dispatch({ type: 'reverseEdge', id: 'in' });
     await s.persistence.bringContracts();
-    expect(s.state()).toMatchObject({ linkedUnsaved: true, linkedHalfSaved: false });
+    expect(s.state()).toMatchObject({ hasUnsavedLink: true, hasHalfSavedLink: false });
     expect(await s.save()).toEqual(['contracts', 'schema']);
   });
 

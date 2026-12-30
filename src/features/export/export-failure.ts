@@ -44,5 +44,5 @@ function hasOwnReason({ cause }: Error): boolean {
     return true;
   }
 
-  return refused?.formatErrors?.every((e) => e.reserved) === true;
+  return refused?.formatErrors?.every((formatError) => formatError.reserved) === true;
 }

@@ -34,7 +34,7 @@ export interface SessionContracts {
    * The load of `enter` without entering the view, for an edge reversal; null is no result.
    * See docs/code/contracts-state.md.
    */
-  withContracts<T>(run: (phase: ContractsPhase) => T): Promise<T | null>;
+  withContracts<Value>(run: (phase: ContractsPhase) => Value): Promise<Value | null>;
 }
 
 export interface AsideCopy extends AsideMarks {
@@ -51,13 +51,13 @@ export interface SessionContractsOptions {
   store: EditorStore;
   schemaId: string;
   /**
-   * `persistence.contractsSettled()` of the persistence that is built with `write` of this object.
+   * `persistence.hasSettledContracts()` of the persistence that is built with `write` of this object.
    */
-  contractsSettled: () => boolean;
+  hasSettledContracts: () => boolean;
   /** False once the session is gone: a late result is dropped. */
   isCurrent: () => boolean;
   /**
-   * `appeared`: by a write; `startedOver`: by "Start over". `dropped`: the file held contracts of
+   * `appeared`: by a write; `startedOver`: by "Start over". `hasDropped`: the file held contracts of
    * edges the schema never had here; `other`: it was not a file of this schema.
    */
   onAside: (copy: AsideCopy, cause: ValueOf<typeof CONTRACTS_ASIDE_CAUSE>) => void;
@@ -67,13 +67,13 @@ export interface SessionContractsParts {
   contracts: SessionContracts;
   /**
    * Writes through the project queue with the base of the write.
-   * See docs/code/contracts-state.md for `untouched`, `keep` and `schemaLost`.
+   * See docs/code/contracts-state.md for `isUntouched`, `shouldKeep` and `isSchemaLost`.
    */
   write: (
     doc: ContractsFile,
-    untouched?: true,
-    keep?: true,
-  ) => Promise<Pick<ProjectError, 'schemaLost'> | void>;
+    isUntouched?: true,
+    shouldKeep?: true,
+  ) => Promise<Pick<ProjectError, 'isSchemaLost'> | void>;
 }
 
 export interface ContractsPartWrite {

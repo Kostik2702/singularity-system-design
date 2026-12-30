@@ -32,7 +32,7 @@ it('does not ask about an old failed operation of a project opened during the wa
   let current = asked;
   const guard = createCloseGuard({
     getWork: () => current,
-    getAutosave: () => true,
+    isAutosaveOn: () => true,
     whenIdle: () => gate.promise,
   });
   const event = { preventDefault: vi.fn() };

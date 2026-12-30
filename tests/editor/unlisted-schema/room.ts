@@ -36,7 +36,7 @@ export async function begin(
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave,
   });
 

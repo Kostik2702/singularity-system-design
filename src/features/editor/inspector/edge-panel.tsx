@@ -19,7 +19,7 @@ export function EdgePanel({
   onSelect,
   onResetBends,
   onReverseEdge,
-  reversePending,
+  isReversePending,
   entry,
   blocked,
   onOpenContracts,
@@ -88,9 +88,9 @@ export function EdgePanel({
         edge={edge}
         hintId={loopHintId}
         onReverseEdge={onReverseEdge}
-        reversePending={reversePending}
+        isReversePending={isReversePending}
       />
-      {schema.bends === true && onResetBends ? (
+      {schema.hasBends === true && onResetBends ? (
         <Button data-testid="inspector-reset-bends" onClick={() => onResetBends(edge.id)}>
           {t('editor.inspector.resetBends')}
         </Button>

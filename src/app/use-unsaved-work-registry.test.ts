@@ -124,7 +124,7 @@ describe('useUnsavedWorkRegistry', () => {
     act(() =>
       result.current.setUnsavedWork({
         ...failed,
-        failure: () => ({ error: sheet, contracts: false }),
+        failure: () => ({ error: sheet, isContractsOnly: false }),
       }),
     );
     act(() => result.current.setUnsavedWork(null));

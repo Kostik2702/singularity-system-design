@@ -4,8 +4,8 @@ import { ProjectFileSchema, SchemaFileSchema } from './format';
 
 /** Single source for the generator script and its freshness test. */
 export function renderJsonSchemas(): Record<string, string> {
-  const render = (s: ZodMiniType) =>
-    `${JSON.stringify(toJSONSchema(s, { io: 'input' }), null, 2)}\n`;
+  const render = (schema: ZodMiniType) =>
+    `${JSON.stringify(toJSONSchema(schema, { io: 'input' }), null, 2)}\n`;
 
   return {
     'schema.schema.json': render(SchemaFileSchema),

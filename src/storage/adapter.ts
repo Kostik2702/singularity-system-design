@@ -1,10 +1,10 @@
-/** Orders names by UTF-16 code units (`a < b`), the order `StorageAdapter.list` promises. */
-export function compareCodeUnits(a: string, b: string): number {
-  if (a < b) {
+/** Orders names by UTF-16 code units (`left < right`), the order `StorageAdapter.list` promises. */
+export function compareCodeUnits(left: string, right: string): number {
+  if (left < right) {
     return -1;
   }
 
-  return a > b ? 1 : 0;
+  return left > right ? 1 : 0;
 }
 
 /**
@@ -29,7 +29,7 @@ export function joinPath(...parts: string[]): string {
     return body;
   }
 
-  const network = first.startsWith('//') && !first.startsWith('///');
+  const isNetworkPath = first.startsWith('//') && !first.startsWith('///');
 
-  return `${network && body !== '' ? '//' : '/'}${body}`;
+  return `${isNetworkPath && body !== '' ? '//' : '/'}${body}`;
 }

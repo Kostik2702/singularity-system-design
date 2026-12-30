@@ -37,7 +37,7 @@ export function leaveContracts(context: ViewExitContext) {
   setState((previous) => ({
     ...previous,
     view: { kind: DOC_PART.schema },
-    holdSheet: false,
+    shouldHoldSheet: false,
     returns: previous.returns + 1,
   }));
   onContracts(null);
@@ -55,7 +55,7 @@ function showContracts(
   setState((previous) => ({
     ...previous,
     view: { kind: DOC_PART.contracts, selection },
-    holdSheet: true,
+    shouldHoldSheet: true,
     returnViewport: viewport,
   }));
   onContracts(session.key);

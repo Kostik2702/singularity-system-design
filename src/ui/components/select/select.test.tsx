@@ -164,7 +164,7 @@ describe('Select layout', () => {
   });
 
   it('hideLabel: триггер находится по подписи, подпись скрыта, раскладка «слева» не ломается', () => {
-    render(<Select label="Тип" options={options} labelPlacement="start" hideLabel />);
+    render(<Select label="Тип" options={options} labelPlacement="start" isLabelHidden />);
     expect(screen.getByLabelText('Тип').getAttribute('role')).toBe('combobox');
     const label = screen.getByText('Тип');
 

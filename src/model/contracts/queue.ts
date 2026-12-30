@@ -26,7 +26,7 @@ export {
   QUEUE_OWN_KEYS,
   isOwnKey,
   sharedContent,
-  sameContent,
+  hasSameContent,
   isNamed,
   memberOf,
   queueMembers,
@@ -59,7 +59,7 @@ export function compareCodePoints(left: string, right: string): number {
 
 /** Two records of one edge are one connection. */
 function linkCount(copies: readonly QueueCopy[]): number {
-  return new Set(copies.map((c) => c.edgeId)).size;
+  return new Set(copies.map((copy) => copy.edgeId)).size;
 }
 
 /** Content is compared only inside a repeated key. A member without a name is a group of one copy. */
@@ -69,14 +69,16 @@ export function groupMembers(
 ): QueueMessageGroup[] {
   const byKey = new Map<string, QueueBucket>();
 
-  for (const [i, m] of members.entries()) {
-    const k = isNamed(m.name) ? JSON.stringify([m.channel, m.name]) : JSON.stringify(['', i]);
-    const bucket = byKey.get(k);
+  for (const [i, member] of members.entries()) {
+    const key = isNamed(member.name)
+      ? JSON.stringify([member.channel, member.name])
+      : JSON.stringify(['', i]);
+    const bucket = byKey.get(key);
 
     if (bucket === undefined) {
-      byKey.set(k, [m]);
+      byKey.set(key, [member]);
     } else {
-      bucket.push(m);
+      bucket.push(member);
     }
   }
 
@@ -85,14 +87,14 @@ export function groupMembers(
   for (const bucket of byKey.values()) {
     const parts = new Map<string, QueueBucket>();
 
-    for (const m of bucket) {
-      const c = bucket.length === 1 ? '' : canonical(sharedContent(m.raw));
-      const part = parts.get(c);
+    for (const member of bucket) {
+      const content = bucket.length === 1 ? '' : canonical(sharedContent(member.raw));
+      const part = parts.get(content);
 
       if (part === undefined) {
-        parts.set(c, [m]);
+        parts.set(content, [member]);
       } else {
-        part.push(m);
+        part.push(member);
       }
     }
 
@@ -101,9 +103,9 @@ export function groupMembers(
 
       groups.push({
         key: { queueId, channel: first.channel, name: first.name },
-        copies: part.map((m) => m.copy),
+        copies: part.map((member) => member.copy),
         sample: { edgeId: first.copy.edgeId, contractId: first.copy.contractId },
-        conflict: parts.size > 1,
+        hasConflict: parts.size > 1,
       });
     }
   }
@@ -117,7 +119,7 @@ export function groupMembers(
 }
 
 /**
- * A key with several contents gives several groups, all marked `conflict`. A message without a name keeps a
+ * A key with several contents gives several groups, all marked `hasConflict`. A message without a name keeps a
  * group of its own, so it is not lost from the slice of its edge.
  */
 export function queueMessages(
@@ -134,9 +136,10 @@ export function groupOfRecord(
   edgeId: string,
   contractId: string,
 ): QueueMessageGroup | undefined {
-  return groups.find((g) =>
-    g.copies.some(
-      (c) => c.edgeId === edgeId && c.contractId === contractId && c.index === undefined,
+  return groups.find((group) =>
+    group.copies.some(
+      (copy) =>
+        copy.edgeId === edgeId && copy.contractId === contractId && copy.index === undefined,
     ),
   );
 }
@@ -148,7 +151,7 @@ export function queueGroupOf(
   edgeId: string,
   contractId: string,
 ): QueueMessageGroup | null {
-  const edge = schema.edges.find((e) => e.id === edgeId);
+  const edge = schema.edges.find((candidate) => candidate.id === edgeId);
 
   if (edge === undefined) {
     return null;
@@ -171,7 +174,9 @@ export function queueGroupOf(
     return null;
   }
 
-  const sameKey = members.filter((m) => m.channel === mine.channel && m.name === mine.name);
+  const sameKey = members.filter(
+    (member) => member.channel === mine.channel && member.name === mine.name,
+  );
 
   return groupOfRecord(groupMembers(queueId, sameKey), edgeId, contractId) ?? null;
 }
@@ -206,11 +211,11 @@ export function duplicateMessageIds(contracts: ContractsFile, edgeId: string): R
       continue;
     }
 
-    const k = JSON.stringify([textOf(raw['name']), textOf(raw['channel']), raw['direction']]);
-    const places = byKey.get(k);
+    const key = JSON.stringify([textOf(raw['name']), textOf(raw['channel']), raw['direction']]);
+    const places = byKey.get(key);
 
     if (places === undefined) {
-      byKey.set(k, [index]);
+      byKey.set(key, [index]);
     } else {
       places.push(index);
     }

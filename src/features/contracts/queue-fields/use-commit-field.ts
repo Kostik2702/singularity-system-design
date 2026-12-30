@@ -11,7 +11,7 @@ import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-req
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { isComposingKey } from '@/ui/components/input';
-import { draftsHeld, registerDraftFlusher } from '@/features/contracts/draft-flush';
+import { hasHeldDrafts, registerDraftFlusher } from '@/features/contracts/draft-flush';
 import { useEdit } from '@/features/contracts/edit-context';
 import { getAt, str } from '@/features/contracts/edit-support';
 
@@ -20,7 +20,7 @@ export function useCommitField(path: ContractPath) {
   const current = str(getAt(ctx.raw, path));
   const [draft, setDraft] = useState(current);
   const [seen, setSeen] = useState(current);
-  const [asking, setAsking] = useState(false);
+  const [isAsking, setAsking] = useState(false);
 
   if (current !== seen) {
     // The model value changed elsewhere (undo, group edit): the draft follows, the question closes.
@@ -43,7 +43,7 @@ export function useCommitField(path: ContractPath) {
     path,
     current,
     draft,
-    asking,
+    isAsking,
     groupSize,
     setDraft,
     setAsking,
@@ -56,15 +56,15 @@ export function useCommitField(path: ContractPath) {
   // Runs after every render: the field already holds the value that stays in it.
   useEffect(() => returnFocus(field));
   useEffect(() => {
-    if (asking && byKeyboardRef.current) {
+    if (isAsking && byKeyboardRef.current) {
       renameRef.current?.focus();
     }
-  }, [asking]);
-  useFlushOnLeave({ path, draft, current, groupSize, asking, fix: ctx.fixMessage, setAsking });
+  }, [isAsking]);
+  useFlushOnLeave({ path, draft, current, groupSize, isAsking, fix: ctx.fixMessage, setAsking });
   // A click or focus outside the question means Revert and still lands where it was aimed.
   // `watchOutside` ignores the window close question.
   useEffect(() => {
-    if (!asking) {
+    if (!isAsking) {
       return;
     }
 
@@ -73,16 +73,17 @@ export function useCommitField(path: ContractPath) {
       setDraft(current);
       setAsking(false);
     });
-  }, [asking, current]);
+  }, [isAsking, current]);
 
   return { field, boxRef, inputRef, renameRef };
 }
 
-function returnFocus({ asking, inputRef, inQuestionRef, refocusRef }: CommitFieldContext): void {
+function returnFocus({ isAsking, inputRef, inQuestionRef, refocusRef }: CommitFieldContext): void {
   // A value change removed the question while its button had focus: focus the field, as after an answer.
-  const how = refocusRef.current ?? (!asking && inQuestionRef.current ? COMMIT_REFOCUS.end : null);
+  const how =
+    refocusRef.current ?? (!isAsking && inQuestionRef.current ? COMMIT_REFOCUS.end : null);
 
-  if (!asking) {
+  if (!isAsking) {
     inQuestionRef.current = false;
   }
 
@@ -122,7 +123,7 @@ function useFlushOnLeave(pending: PendingCommit): void {
 }
 
 function flushPending(pending: PendingCommit, reason: DraftFlushReason): void {
-  if (pending.asking || pending.draft === pending.current) {
+  if (pending.isAsking || pending.draft === pending.current) {
     return;
   }
 
@@ -135,7 +136,7 @@ function flushPending(pending: PendingCommit, reason: DraftFlushReason): void {
 
 function watchOutside(box: RefObject<HTMLDivElement | null>, dismiss: () => void): () => void {
   const outside = (event: Event) => {
-    if (draftsHeld()) {
+    if (hasHeldDrafts()) {
       return;
     }
 
@@ -188,7 +189,7 @@ function commitDraft(field: CommitFieldContext): void {
 }
 
 export function handleFieldBlur(field: CommitFieldContext): void {
-  if (!field.asking && !(field.groupSize > 1 && draftsHeld())) {
+  if (!field.isAsking && !(field.groupSize > 1 && hasHeldDrafts())) {
     commitDraft(field);
   }
 }
@@ -206,7 +207,10 @@ export function handleFieldKeyDown(
 
   if (event.key === KEYBOARD_KEY.enter) {
     handleEnterKey(field, event);
-  } else if (event.key === KEYBOARD_KEY.escape && (field.asking || field.draft !== field.current)) {
+  } else if (
+    event.key === KEYBOARD_KEY.escape &&
+    (field.isAsking || field.draft !== field.current)
+  ) {
     event.preventDefault();
     revertDraft(field);
   }
@@ -220,7 +224,7 @@ function handleEnterKey(field: CommitFieldContext, event: KeyboardEvent<HTMLInpu
     return;
   }
 
-  if (field.asking) {
+  if (field.isAsking) {
     applyDraft(field);
   } else {
     commitDraft(field);

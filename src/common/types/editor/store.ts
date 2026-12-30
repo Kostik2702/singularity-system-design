@@ -122,16 +122,16 @@ export interface EditorState {
   canUndo: boolean;
   canRedo: boolean;
   isDirty: boolean;
-  schemaDirty: boolean;
-  contractsDirty: boolean;
+  hasUnsavedSchema: boolean;
+  hasUnsavedContracts: boolean;
   /**
    * A reversal step lies between the saved and current state of a part: the writer writes the contracts
    * first, the schema only after that succeeds. Read from the history, so an undo to the saved state
    * clears it.
    */
-  linkedUnsaved: boolean;
+  hasUnsavedLink: boolean;
   /** The saved states of the contracts and of the schema lie on different sides of a reversal step. */
-  linkedHalfSaved: boolean;
+  hasHalfSavedLink: boolean;
   /** What the last step of the history touches (what `undo` would undo); null when there is none. */
   undoScope: HistoryScope | null;
   redoScope: HistoryScope | null;
@@ -165,7 +165,7 @@ export interface EditorState {
   settleContractsLoad: (token: number, result: ContractsLoadResult) => void;
   /**
    * ready → unloaded when no history step touches the contracts and the part is saved. Call it only
-   * after `persistence.contractsSettled()`: the store does not see an unfinished write.
+   * after `persistence.hasSettledContracts()`: the store does not see an unfinished write.
    * See docs/code/core-types.md.
    */
   releaseContracts: () => boolean;
@@ -175,10 +175,10 @@ export interface EditorState {
   linkedMark: () => ReadonlySet<number>;
   /**
    * The file of `part` holds the reversal steps of `mark` while the part is not marked saved: moves
-   * `linkedUnsaved` and `linkedHalfSaved` to what the disk holds, not the dirty flags.
+   * `hasUnsavedLink` and `hasHalfSavedLink` to what the disk holds, not the dirty flags.
    * See docs/code/core-types.md.
    */
-  markLinkedWritten: (part: DocPart, mark: ReadonlySet<number>, recordFailed?: boolean) => void;
+  markLinkedWritten: (part: DocPart, mark: ReadonlySet<number>, hasRecordFailed?: boolean) => void;
   /**
    * The schema must be JUST READ FROM DISK: persistence takes the disk as equal to it and will not
    * write it back when `schemaEpoch` grows. Resets history, selection, dirty flags and contracts.

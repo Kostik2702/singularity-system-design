@@ -26,7 +26,7 @@ function endOf(graph: SchemaGraph, id: string): EdgeEndInfo {
   return { id, name: node?.name ?? '', type: node?.type ?? '' };
 }
 
-function sameEnd(left: EdgeEndInfo, right: EdgeEndInfo): boolean {
+function isSameEnd(left: EdgeEndInfo, right: EdgeEndInfo): boolean {
   return left.id === right.id && left.name === right.name && left.type === right.type;
 }
 
@@ -46,7 +46,7 @@ function isSameList<Item>(
   });
 }
 
-function sameGroups(
+function hasSameGroups(
   left: readonly QueueMessageGroup[] | null,
   right: readonly QueueMessageGroup[] | null,
 ): boolean {
@@ -54,36 +54,38 @@ function sameGroups(
     return left === right;
   }
 
-  return isSameList(left, right, sameGroup);
+  return isSameList(left, right, isSameGroup);
 }
 
-function sameGroup(left: QueueMessageGroup, right: QueueMessageGroup): boolean {
-  if (left.conflict !== right.conflict || !sameChannelAndName(left.key, right.key)) {
+function isSameGroup(left: QueueMessageGroup, right: QueueMessageGroup): boolean {
+  if (left.hasConflict !== right.hasConflict || !hasSameChannelAndName(left.key, right.key)) {
     return false;
   }
 
-  return isSameList(left.copies, right.copies, sameCopy);
+  return isSameList(left.copies, right.copies, isSameCopy);
 }
 
-function sameChannelAndName(left: QueueKey, right: QueueKey): boolean {
+function hasSameChannelAndName(left: QueueKey, right: QueueKey): boolean {
   return left.channel === right.channel && left.name === right.name;
 }
 
-function sameCopy(left: QueueCopy, right: QueueCopy): boolean {
+function isSameCopy(left: QueueCopy, right: QueueCopy): boolean {
   return (
     left.edgeId === right.edgeId && left.contractId === right.contractId && left.role === right.role
   );
 }
 
-function sameSlice(left: ContractsSlice, right: ContractsSlice): boolean {
+function isSameSlice(left: ContractsSlice, right: ContractsSlice): boolean {
   if (left.graph.nodes !== right.graph.nodes || left.graph.edges !== right.graph.edges) {
     return false;
   }
 
-  return isSameList(left.edges, right.edges, sameSliceEdge) && sameQueue(left.queue, right.queue);
+  return (
+    isSameList(left.edges, right.edges, isSameSliceEdge) && isSameQueue(left.queue, right.queue)
+  );
 }
 
-function sameSliceEdge(left: SliceEdge, right: SliceEdge): boolean {
+function isSameSliceEdge(left: SliceEdge, right: SliceEdge): boolean {
   if (left.id !== right.id || left.type !== right.type || left.name !== right.name) {
     return false;
   }
@@ -92,15 +94,17 @@ function sameSliceEdge(left: SliceEdge, right: SliceEdge): boolean {
     return false;
   }
 
-  return sameEnd(left.from, right.from) && sameEnd(left.to, right.to);
+  return isSameEnd(left.from, right.from) && isSameEnd(left.to, right.to);
 }
 
-function sameQueue(left: SliceQueue | null, right: SliceQueue | null): boolean {
+function isSameQueue(left: SliceQueue | null, right: SliceQueue | null): boolean {
   if (left === null || right === null) {
     return left === right;
   }
 
-  return left.id === right.id && left.name === right.name && sameGroups(left.groups, right.groups);
+  return (
+    left.id === right.id && left.name === right.name && hasSameGroups(left.groups, right.groups)
+  );
 }
 
 function sliceEdgesOf(
@@ -196,7 +200,7 @@ export function createContractsSliceSnapshot(
     }
 
     const next = buildSlice(selection, schema, phase);
-    const slice = last !== null && sameSlice(last.slice, next) ? last.slice : next;
+    const slice = last !== null && isSameSlice(last.slice, next) ? last.slice : next;
 
     last = { nodes, edges, phase, slice };
 

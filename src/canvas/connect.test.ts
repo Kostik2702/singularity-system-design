@@ -160,7 +160,7 @@ describe('handleConnect', () => {
       const schema = withGeneric('n_ui', 'n_ext');
       const ctx = connectDeps({ getSchema: () => schema });
 
-      handleConnectionEnd({ from: 'n_ui', onHandle: false, over: 'n_ext' }, ctx.deps);
+      handleConnectionEnd({ from: 'n_ui', isOnHandle: false, over: 'n_ext' }, ctx.deps);
       expect(ctx.commands).toEqual([]);
       expect(ctx.onRejected).toHaveBeenCalledOnce();
     });
@@ -224,7 +224,7 @@ describe('handleConnectionEnd', () => {
     extra: Partial<Parameters<typeof handleConnectionEnd>[0]> = {},
   ) => ({
     from: 'n_ui',
-    onHandle: false,
+    isOnHandle: false,
     over,
     ...extra,
   });
@@ -256,7 +256,7 @@ describe('handleConnectionEnd', () => {
   it('leaves a drop on a point to onConnect, so one drag is not two edges', () => {
     const ctx = connectDeps();
 
-    handleConnectionEnd(end('n_ext', { onHandle: true }), ctx.deps);
+    handleConnectionEnd(end('n_ext', { isOnHandle: true }), ctx.deps);
     expect(ctx.commands).toEqual([]);
   });
 });

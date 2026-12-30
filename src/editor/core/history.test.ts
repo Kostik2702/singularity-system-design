@@ -14,9 +14,9 @@ const patch = (value: number): HistoryPatch => ({ op: 'replace', path: ['v'], va
 const change = (n: number): ChangePatches => ({ undo: [patch(-n)], redo: [patch(n)] });
 const field = (name: string): MergePolicy => ({
   key: JSON.stringify(['node', 'a', name]),
-  gesture: false,
+  isGesture: false,
 });
-const drag = (id: string): MergePolicy => ({ key: JSON.stringify(['drag', id]), gesture: true });
+const drag = (id: string): MergePolicy => ({ key: JSON.stringify(['drag', id]), isGesture: true });
 
 /** These tests predate the parts: they speak to the history through its schema part. */
 function setup(limit = 200) {
@@ -424,22 +424,20 @@ describe('history: linked (reversal) entries', () => {
     const { h, edit } = linked();
 
     edit();
-    expect([h.linkedSince('schema'), h.linkedSince('contracts'), h.linkedHalfSaved()]).toEqual([
-      false,
-      false,
-      false,
-    ]);
+    expect([h.hasLinkedStep('schema'), h.hasLinkedStep('contracts'), h.hasHalfSavedLink()]).toEqual(
+      [false, false, false],
+    );
   });
 
   it('a reversal is linked for both parts until each part is saved', () => {
     const { h, reverse } = linked();
 
     reverse();
-    expect([h.linkedSince('schema'), h.linkedSince('contracts')]).toEqual([true, true]);
+    expect([h.hasLinkedStep('schema'), h.hasLinkedStep('contracts')]).toEqual([true, true]);
     h.markSaved('schema');
-    expect([h.linkedSince('schema'), h.linkedSince('contracts')]).toEqual([false, true]);
+    expect([h.hasLinkedStep('schema'), h.hasLinkedStep('contracts')]).toEqual([false, true]);
     h.markSaved('contracts');
-    expect(h.linkedSince('contracts')).toBe(false);
+    expect(h.hasLinkedStep('contracts')).toBe(false);
   });
 
   it('an undo to the saved state clears it, an undo past the saved one raises it, a redo returns', () => {
@@ -447,13 +445,13 @@ describe('history: linked (reversal) entries', () => {
 
     reverse();
     h.undo();
-    expect(h.linkedSince('schema')).toBe(false);
+    expect(h.hasLinkedStep('schema')).toBe(false);
     h.redo();
-    expect(h.linkedSince('schema')).toBe(true);
+    expect(h.hasLinkedStep('schema')).toBe(true);
     saveBoth();
-    expect(h.linkedSince('schema')).toBe(false);
+    expect(h.hasLinkedStep('schema')).toBe(false);
     h.undo();
-    expect([h.linkedSince('schema'), h.linkedSince('contracts')]).toEqual([true, true]);
+    expect([h.hasLinkedStep('schema'), h.hasLinkedStep('contracts')]).toEqual([true, true]);
   });
 
   it('a step after the saved reversal is not linked', () => {
@@ -462,7 +460,7 @@ describe('history: linked (reversal) entries', () => {
     reverse();
     saveBoth();
     edit();
-    expect(h.linkedSince('schema')).toBe(false);
+    expect(h.hasLinkedStep('schema')).toBe(false);
   });
 
   it('is told by the entry, not by the stack: an evicted reversal still counts until the part is saved', () => {
@@ -472,9 +470,9 @@ describe('history: linked (reversal) entries', () => {
     edit();
     edit();
     edit();
-    expect(h.linkedSince('schema')).toBe(true);
+    expect(h.hasLinkedStep('schema')).toBe(true);
     saveBoth();
-    expect(h.linkedSince('schema')).toBe(false);
+    expect(h.hasLinkedStep('schema')).toBe(false);
   });
 
   it('is told by the entry, not by the stack: a reversal cut off by a new change still counts', () => {
@@ -484,10 +482,10 @@ describe('history: linked (reversal) entries', () => {
     h.markSaved('contracts');
     h.undo();
     edit();
-    expect(h.linkedSince('contracts')).toBe(true);
-    expect(h.linkedHalfSaved()).toBe(true);
+    expect(h.hasLinkedStep('contracts')).toBe(true);
+    expect(h.hasHalfSavedLink()).toBe(true);
     h.markSaved('contracts');
-    expect([h.linkedSince('contracts'), h.linkedHalfSaved()]).toEqual([false, false]);
+    expect([h.hasLinkedStep('contracts'), h.hasHalfSavedLink()]).toEqual([false, false]);
   });
 
   it('half saved: the contracts after the step, the schema before it; both saved or undone is not', () => {
@@ -495,9 +493,9 @@ describe('history: linked (reversal) entries', () => {
 
     reverse();
     h.markSaved('contracts');
-    expect(h.linkedHalfSaved()).toBe(true);
+    expect(h.hasHalfSavedLink()).toBe(true);
     h.markSaved('schema');
-    expect(h.linkedHalfSaved()).toBe(false);
+    expect(h.hasHalfSavedLink()).toBe(false);
   });
 
   it('half saved: the schema after the step, the contracts before it, is it too (either side)', () => {
@@ -505,9 +503,9 @@ describe('history: linked (reversal) entries', () => {
 
     reverse();
     h.markSaved('schema');
-    expect(h.linkedHalfSaved()).toBe(true);
+    expect(h.hasHalfSavedLink()).toBe(true);
     h.markSaved('contracts');
-    expect(h.linkedHalfSaved()).toBe(false);
+    expect(h.hasHalfSavedLink()).toBe(false);
   });
 
   it('half saved: a saved reversal undone, then one part saved, the other not, is it; both saved is not', () => {
@@ -516,11 +514,11 @@ describe('history: linked (reversal) entries', () => {
     reverse();
     saveBoth();
     h.undo();
-    expect(h.linkedHalfSaved()).toBe(false);
+    expect(h.hasHalfSavedLink()).toBe(false);
     h.markSaved('contracts');
-    expect(h.linkedHalfSaved()).toBe(true);
+    expect(h.hasHalfSavedLink()).toBe(true);
     h.markSaved('schema');
-    expect(h.linkedHalfSaved()).toBe(false);
+    expect(h.hasHalfSavedLink()).toBe(false);
   });
 
   it('half saved: a reversal, save, undo, save is not it at any point where both parts are saved', () => {
@@ -528,10 +526,10 @@ describe('history: linked (reversal) entries', () => {
 
     reverse();
     saveBoth();
-    expect(h.linkedHalfSaved()).toBe(false);
+    expect(h.hasHalfSavedLink()).toBe(false);
     h.undo();
     saveBoth();
-    expect(h.linkedHalfSaved()).toBe(false);
+    expect(h.hasHalfSavedLink()).toBe(false);
   });
 
   it('half saved: a step of the schema alone (no contracts records) is never it', () => {
@@ -539,11 +537,11 @@ describe('history: linked (reversal) entries', () => {
 
     h.record({ schema: change(1) }, null, 0, plain);
     h.markSaved('schema');
-    expect(h.linkedHalfSaved()).toBe(false);
+    expect(h.hasHalfSavedLink()).toBe(false);
     edit();
     h.undo();
     h.markSaved('schema');
-    expect(h.linkedHalfSaved()).toBe(false);
+    expect(h.hasHalfSavedLink()).toBe(false);
   });
 
   it('half saved: the disk moved by markLinkedWritten counts in either direction', () => {
@@ -553,9 +551,9 @@ describe('history: linked (reversal) entries', () => {
     saveBoth();
     h.undo();
     h.markLinkedWritten('contracts', h.linkedMark());
-    expect(h.linkedHalfSaved()).toBe(true);
+    expect(h.hasHalfSavedLink()).toBe(true);
     h.markLinkedWritten('schema', h.linkedMark());
-    expect(h.linkedHalfSaved()).toBe(false);
+    expect(h.hasHalfSavedLink()).toBe(false);
   });
 
   it('reset forgets both', () => {
@@ -564,11 +562,9 @@ describe('history: linked (reversal) entries', () => {
     reverse();
     h.markSaved('contracts');
     h.reset();
-    expect([h.linkedSince('schema'), h.linkedSince('contracts'), h.linkedHalfSaved()]).toEqual([
-      false,
-      false,
-      false,
-    ]);
+    expect([h.hasLinkedStep('schema'), h.hasLinkedStep('contracts'), h.hasHalfSavedLink()]).toEqual(
+      [false, false, false],
+    );
   });
 
   it('a reversal (no merge policy) neither takes the entry before it nor is taken by the one after it', () => {

@@ -409,7 +409,7 @@ describe('S-5: "the schema file is written" says what is on disk', () => {
     }
 
     expect(result.error.code).toBe(code);
-    expect(result.error.schemaWritten).toBe(flag ? true : undefined);
+    expect(result.error.isSchemaWritten).toBe(flag ? true : undefined);
     const after = (await bytes(w)).s;
 
     if (flag) {
@@ -488,7 +488,7 @@ describe('S-7: the repeat after the undo fails once more', () => {
     expect(status(w)).toBe('error');
     w.session.leave();
     expect(leaveQ(w)).not.toBeNull();
-    expect(leaveQ(w)!.linkedHalfSaved !== true).toBe(offered);
+    expect(leaveQ(w)!.hasHalfSavedLink !== true).toBe(offered);
 
     disk.failing.clear();
     w.session.answerLeave('save');
@@ -544,7 +544,7 @@ describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4
       const closing = closeWindow(w);
 
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
-      expect(closing.guard.getState().linkedHalfSaved).toBeUndefined();
+      expect(closing.guard.getState().hasHalfSavedLink).toBeUndefined();
       closing.guard.answer('discard');
       await closing.done;
       expect(closing.closed()).toBe(true);
@@ -591,12 +591,12 @@ describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4
         w.session.leave();
         await untilReal(() => expect(leaveQ(w)).not.toBeNull());
         // the quiet save wrote the straight pair and failed at the last stamp again
-        expect(leaveQ(w)!.linkedHalfSaved).toBeUndefined();
+        expect(leaveQ(w)!.hasHalfSavedLink).toBeUndefined();
         expect(fileOf(w, leaveQ(w)!.error)).toBe('project.json');
       } else {
         closing = closeWindow(w);
         await untilReal(() => expect(closing!.kinds).toEqual(['unsaved']));
-        expect(closing.guard.getState().linkedHalfSaved).toBeUndefined();
+        expect(closing.guard.getState().hasHalfSavedLink).toBeUndefined();
       }
 
       await calm();
@@ -640,13 +640,13 @@ describe('S-11: the awaited save fails at the last stamp', () => {
     expect(timesDone(w, way)).toBe(0);
     expect(questions.asked).toBe(1);
     expect(fileOf(w, leaveQ(w)!.error)).toBe('project.json');
-    expect(leaveQ(w)!.linkedHalfSaved).toBeUndefined();
+    expect(leaveQ(w)!.hasHalfSavedLink).toBeUndefined();
     expect(await direction(w)).toEqual(REVERSED);
 
     w.session.answerLeave('cancel');
     await calm();
     expect(leaveQ(w)).toBeNull();
-    expect(w.session.getSnapshot().busy).toBe(false);
+    expect(w.session.getSnapshot().isBusy).toBe(false);
     expect(timesDone(w, way)).toBe(0);
     expect(editor(w).schema.edges.find((e) => e.id === 'in')!.from.node).toBe('billing');
     renameNode(w, 'After cancel');
@@ -691,13 +691,13 @@ describe('S-21: project.json is never written again (G-20)', () => {
     await save(w);
     expect(await direction(w)).toEqual(HALF);
     w.session.leave();
-    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, linkedHalfSaved: true });
+    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
 
     for (let i = 0; i < 3; i += 1) {
       w.session.answerLeave('save');
       expect(leaveQ(w)).toBeNull();
       await untilReal(() => expect(leaveQ(w)).not.toBeNull());
-      expect(leaveQ(w)!.linkedHalfSaved).toBe(true);
+      expect(leaveQ(w)!.hasHalfSavedLink).toBe(true);
       expect(fileOf(w, leaveQ(w)!.error)).toBe('project.json');
       expect(w.onLeave).not.toHaveBeenCalled();
     }
@@ -731,11 +731,11 @@ describe('the window closes after the last stamp failed and the reversal was und
       const closing = closeWindow(w);
 
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
-      expect(closing.guard.getState()).toEqual({ open: true, busy: false, error: null });
-      // `busy` lasts one write: every change is taken from the subscription, a poll can come too late
+      expect(closing.guard.getState()).toEqual({ open: true, isBusy: false, error: null });
+      // `isBusy` lasts one write: every change is taken from the subscription, a poll can come too late
       const busy: boolean[] = [];
       const unwatch = closing.guard.subscribe(() => {
-        const now = closing.guard.getState().busy;
+        const now = closing.guard.getState().isBusy;
 
         if (busy.at(-1) !== now) {
           busy.push(now);
@@ -747,12 +747,12 @@ describe('the window closes after the last stamp failed and the reversal was und
       unwatch();
       const asked = closing.guard.getState();
 
-      expect(asked.busy).toBe(false);
+      expect(asked.isBusy).toBe(false);
       expect(asked.open).toBe(true);
       expect(fileOf(w, asked.error)).toBe(
         point === 'S' ? path.relative(w.dir, w.sAbs) : 'project.json',
       );
-      expect(asked.linkedHalfSaved === true).toBe(!pair.agree);
+      expect(asked.hasHalfSavedLink === true).toBe(!pair.agree);
       expect(await direction(w)).toEqual(pair);
       expect(drafts).toContain('hold');
       expect(drafts).not.toContain('release');
@@ -1012,7 +1012,7 @@ describe('the first pass wrote the schema file and the repeat fails, whatever pr
     expect(status(w)).toBe('error');
     const error = w.open().persistence.lastError as ProjectOpError;
 
-    expect(error.projectError.schemaWritten).toBe(true);
+    expect(error.projectError.isSchemaWritten).toBe(true);
 
     editor(w).undo();
     expect(status(w)).toBe('error');
@@ -1119,7 +1119,7 @@ describe('the pair is moved between the contracts and the schema of a reversal (
       expect(await pair()).toEqual(halfway);
 
       w.session.leave();
-      expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, linkedHalfSaved: true });
+      expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
       w.session.answerLeave('discard');
       await calm();
       expect(w.onLeave).not.toHaveBeenCalled();
@@ -1128,7 +1128,7 @@ describe('the pair is moved between the contracts and the schema of a reversal (
       const closing = closeWindow(w);
 
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
-      expect(closing.guard.getState().linkedHalfSaved).toBe(true);
+      expect(closing.guard.getState().hasHalfSavedLink).toBe(true);
       closing.guard.answer('discard');
       await calm();
       expect(closing.decided()).toBe(false);
@@ -1223,7 +1223,7 @@ describe('the text of the error stays as it was (G-19)', () => {
       return expect.fail('no project error');
     }
 
-    expect(error.projectError.schemaWritten).toBe(true);
+    expect(error.projectError.isSchemaWritten).toBe(true);
 
     return error.projectError;
   };

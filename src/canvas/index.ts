@@ -5,7 +5,7 @@ export { layoutPosition, nodeCornerAt, sheetBounds } from './geometry';
 export { nodeHeight } from './node-look';
 export { duplicateOfEdge, DuplicateEdgeError } from './connect';
 export {
-  acceptsNodeDrag,
+  canAcceptNodeDrag,
   clearCorner,
   freeCorner,
   newNodeCommand,

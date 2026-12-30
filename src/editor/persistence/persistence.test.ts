@@ -63,7 +63,7 @@ function setup(autosave = true) {
     store,
     saveSchema: stub.save,
     saveContracts: noContracts,
-    getAutosave: () => flag.autosave,
+    isAutosaveOn: () => flag.autosave,
   });
 
   return { store, flag, stub, p };
@@ -152,7 +152,7 @@ describe('autosave on', () => {
       store,
       saveSchema: stub.save,
       saveContracts: noContracts,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
     });
 
     expect(p.status).toBe('dirty');
@@ -425,7 +425,7 @@ describe('write errors', () => {
       store,
       saveSchema: save,
       saveContracts: noContracts,
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
     });
 
     edit(store, 'v1');
@@ -770,13 +770,13 @@ describe('undo to the saved state', () => {
     let state: PersistableState = {
       schema: base(),
       contracts: { kind: 'unloaded' },
-      schemaDirty: false,
-      contractsDirty: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: false,
       schemaEpoch: 0,
       schemaRev: 0,
       contractsRev: 0,
-      linkedUnsaved: false,
-      linkedHalfSaved: false,
+      hasUnsavedLink: false,
+      hasHalfSavedLink: false,
       markSaved: () => {},
     };
     const listeners = new Set<(s: PersistableState, prev: PersistableState) => void>();
@@ -804,9 +804,9 @@ describe('undo to the saved state', () => {
       store,
       saveSchema: stub.save,
       saveContracts: noContracts,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
     });
-    set({ schema: { ...state.schema, name: 'v1' }, schemaRev: 1, schemaDirty: true });
+    set({ schema: { ...state.schema, name: 'v1' }, schemaRev: 1, hasUnsavedSchema: true });
     await tick(600);
     // the same reference, the next revision: the quiet period starts over at 600 ms
     set({ schemaRev: 2 });
@@ -1058,7 +1058,7 @@ describe('close()', () => {
       store,
       saveSchema: stub.save,
       saveContracts: noContracts,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
     });
 
     edit(store, 'A');

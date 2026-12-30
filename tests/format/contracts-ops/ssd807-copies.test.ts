@@ -301,7 +301,7 @@ describe('S-7 дубли двух разных описаний одного и�
     });
     const conflicts = () =>
       queueMessages(schema(), s.doc(), 'q')
-        .filter((g) => g.conflict)
+        .filter((g) => g.hasConflict)
         .map((g) => g.key.name);
 
     expect(conflicts()).toEqual(['Order', 'Order']);

@@ -13,14 +13,14 @@ export interface DialogProps {
    * For a long list: only the body scrolls and the window stays off the screen edges; a low window
    * scrolls as a whole. Not for a body under 80px: it would leave empty space.
    */
-  scrollBody?: boolean;
+  isBodyScrollable?: boolean;
   /** A closing button is wrapped in `DialogClose`. */
   actions?: ReactNode;
   /**
    * Gallery only: drawn in place, without portal, overlay or focus trap. Shown while `open` (or
    * `defaultOpen`) is true; Radix does not handle Esc or focus.
    */
-  inline?: boolean;
+  isInline?: boolean;
   /** `md` is 384px wide (default), `lg` 600px; a narrow screen shrinks the window to fit. */
   size?: 'md' | 'lg';
   /** Put on the panel itself. */

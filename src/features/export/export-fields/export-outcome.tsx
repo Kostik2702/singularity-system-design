@@ -3,12 +3,12 @@ import { useTranslation } from '@/i18n';
 import { exportFailureText } from '@/features/export/export-failure';
 import { ExportSuccess } from './export-success';
 
-export function ExportOutcome({ unsaved, files, folder, error }: ExportOutcomeProps) {
+export function ExportOutcome({ hasUnsavedChanges, files, folder, error }: ExportOutcomeProps) {
   const { t } = useTranslation();
 
   return (
     <>
-      {unsaved ? (
+      {hasUnsavedChanges ? (
         <p data-testid="export-folder-warning" className="m-0 text-caption text-muted break-words">
           {t('export.folderNotSaved')}
         </p>

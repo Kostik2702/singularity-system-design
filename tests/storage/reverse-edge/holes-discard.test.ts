@@ -18,7 +18,7 @@ async function discard(w: World) {
   w.session.leave();
   await until(() => expect(leaveQ(w)).not.toBeNull());
   // no half of the step is on disk, so "Don't save" is offered (no flag in the question)
-  expect(leaveQ(w)?.linkedHalfSaved ?? false).toBe(false);
+  expect(leaveQ(w)?.hasHalfSavedLink ?? false).toBe(false);
   w.session.answerLeave('discard');
   await until(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
 }
@@ -33,7 +33,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
     await w.open().persistence.save();
     expect(rel(w, w.a.writes)).toEqual(['FAIL C']);
     expect(w.open().persistence.lastError).not.toBeNull();
-    expect({ dirty: w.open().store.getState().isDirty, half: flags(w).linkedHalfSaved }).toEqual({
+    expect({ dirty: w.open().store.getState().isDirty, half: flags(w).hasHalfSavedLink }).toEqual({
       dirty: true,
       half: false,
     });
@@ -51,7 +51,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
     w.session.leave();
     await until(() => expect(leaveQ(w)).not.toBeNull());
     expect(leaveQ(w)?.error).not.toBeNull();
-    expect(leaveQ(w)?.linkedHalfSaved ?? false).toBe(false);
+    expect(leaveQ(w)?.hasHalfSavedLink ?? false).toBe(false);
     expect(rel(w, w.a.writes).filter((x) => x === 'S')).toEqual([]);
     w.session.answerLeave('discard');
     await until(() => expect(w.onLeave).toHaveBeenCalledTimes(1));

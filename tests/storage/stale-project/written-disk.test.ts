@@ -46,5 +46,5 @@ it.each([
   expect(await fs.readFile(path.join(w.dir, contractsFileOf(file)), 'utf8')).toBe(
     text(contractsOf(X.id, '/edit')),
   );
-  expect(r).toMatchObject({ ok: false, written: opens, repeated: true });
+  expect(r).toMatchObject({ ok: false, isWritten: opens, isRepeated: true });
 });

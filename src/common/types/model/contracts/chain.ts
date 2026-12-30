@@ -15,5 +15,5 @@ export interface SortableChainItem {
   item: ChainItem;
   name: string;
   channel: string;
-  publisherOnFirst: boolean;
+  isPublisherOnFirst: boolean;
 }

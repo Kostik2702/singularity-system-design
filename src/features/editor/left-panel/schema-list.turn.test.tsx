@@ -63,7 +63,7 @@ describe('"to the projects" is called off by what the list begins', () => {
     const session = createProjectSession({
       storage,
       initial: project,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
       onLeave,
     });
 

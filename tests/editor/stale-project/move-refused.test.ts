@@ -459,7 +459,7 @@ describe('S-24 the contracts of X stayed: no half after any refusal (G-26)', () 
       expect((await jsonAt(s, XC)).edges.e_1[0]!.responsibility).toEqual({ to: 'A' });
     }
 
-    expect((await s.leave()).linkedHalfSaved ?? false).toBe(half);
+    expect((await s.leave()).hasHalfSavedLink ?? false).toBe(half);
     await cancelQuestion(s);
     s.st.mend();
     await s.save();
@@ -663,7 +663,7 @@ it('S-34 the contracts are erased once and x.json is refused: a half, as in С-2
   expect(s.status()).toBe('error');
   expect(await s.w.get(X.file)).toBe(sheet);
   expect((await jsonAt(s, XC)).edges.e_1[0]!.responsibility).toEqual({ to: 'A' });
-  expect((await s.leave()).linkedHalfSaved).toBe(true);
+  expect((await s.leave()).hasHalfSavedLink).toBe(true);
   await cancelQuestion(s);
   s.st.mend();
   await s.save();
@@ -680,7 +680,7 @@ it('S-38 the record came back and the contracts are refused: the next save write
   await s.save();
   refused(s, 'io', XC);
   expect(await s.w.fileOf(X.id)).toBe(X.file);
-  expect((await s.leave()).linkedHalfSaved ?? false).toBe(false);
+  expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
   await cancelQuestion(s);
   s.st.mend();
   const from = s.st.log.length;

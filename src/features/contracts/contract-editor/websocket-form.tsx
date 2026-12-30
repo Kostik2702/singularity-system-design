@@ -10,8 +10,8 @@ import {
 } from '@/features/contracts/edit-fields';
 import { getAt } from '@/features/contracts/edit-support';
 import { CodeCards } from './code-cards';
-import { Direction } from './direction-field';
-import { Section } from './form-section';
+import { DirectionField } from './direction-field';
+import { FormSection } from './form-section';
 
 export function WebSocketForm({ common }: ContractEditorSlots) {
   const first = useEditSelect((data) =>
@@ -23,11 +23,11 @@ export function WebSocketForm({ common }: ContractEditorSlots) {
 
   return (
     <>
-      <TextField path={['path']} label={t('form.wsPath')} mono />
-      <TextField path={['message', 'name']} label={t('form.firstMessage')} mono />
-      <Direction path={['message', 'direction']} />
+      <TextField path={['path']} label={t('form.wsPath')} isMono />
+      <TextField path={['message', 'name']} label={t('form.firstMessage')} isMono />
+      <DirectionField path={['message', 'direction']} />
       {common}
-      <Section title={t('section.messages')}>
+      <FormSection title={t('section.messages')}>
         <FieldBlock path={['message', 'fields']} label={t('block.fields')} />
         <ExampleField path={['message', 'example']} label={t('example.message')} />
         <PartCards
@@ -39,18 +39,18 @@ export function WebSocketForm({ common }: ContractEditorSlots) {
         >
           {(at) => (
             <>
-              <TextField path={at('name')} label={t('form.messageName')} mono />
-              <Direction path={at('direction')} />
+              <TextField path={at('name')} label={t('form.messageName')} isMono />
+              <DirectionField path={at('direction')} />
               <TextField path={at('when')} label={t('form.when')} />
               <FieldBlock path={at('fields')} label={t('block.fields')} />
               <ExampleField path={at('example')} label={t('example.message')} />
             </>
           )}
         </PartCards>
-      </Section>
-      <Section title={t('section.errors')}>
+      </FormSection>
+      <FormSection title={t('section.errors')}>
         <CodeCards path={['errors']} />
-      </Section>
+      </FormSection>
     </>
   );
 }

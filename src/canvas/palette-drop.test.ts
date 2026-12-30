@@ -11,7 +11,7 @@ import { keepClear } from './keep-clear';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT } from './metrics';
 import {
   NODE_TYPE_MIME,
-  acceptsNodeDrag,
+  canAcceptNodeDrag,
   freeCorner,
   handleDrop,
   placedNodes,
@@ -359,13 +359,13 @@ describe('placedNodes', () => {
 
 describe('acceptsNodeDrag', () => {
   it('accepts only a drag that carries the palette type', () => {
-    expect(acceptsNodeDrag({ dataTransfer: { getData: () => '', types: [NODE_TYPE_MIME] } })).toBe(
-      true,
-    );
-    expect(acceptsNodeDrag({ dataTransfer: { getData: () => '', types: ['text/plain'] } })).toBe(
+    expect(
+      canAcceptNodeDrag({ dataTransfer: { getData: () => '', types: [NODE_TYPE_MIME] } }),
+    ).toBe(true);
+    expect(canAcceptNodeDrag({ dataTransfer: { getData: () => '', types: ['text/plain'] } })).toBe(
       false,
     );
-    expect(acceptsNodeDrag({ dataTransfer: null })).toBe(false);
+    expect(canAcceptNodeDrag({ dataTransfer: null })).toBe(false);
   });
 });
 

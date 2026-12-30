@@ -4,7 +4,7 @@
 // ticket; the files are read past the application.
 import { describe, expect, it } from 'vitest';
 import { StorageError } from '@/storage/errors';
-import { fileByOwnId, namedByOwnId } from '@/storage/projects/contracts-sweep';
+import { fileByOwnId, isNamedByOwnId } from '@/storage/projects/contracts-sweep';
 import {
   Q,
   Window,
@@ -362,7 +362,7 @@ describe('every run of a save answers for itself (G-18)', () => {
     const r = await one.save(X.id, 'edit');
 
     expect(r.ok, JSON.stringify(r)).toBe(true);
-    expect(r).not.toHaveProperty('lost');
+    expect(r).not.toHaveProperty('isLost');
 
     // the file of the second run was there: the first run's word is not repeated
     if (there) {
@@ -385,7 +385,7 @@ describe('every run of a save answers for itself (G-18)', () => {
 
     expect(r).toMatchObject({ ok: false, error: { code: 'io' } });
 
-    for (const sign of ['schemaLost', 'schemaWritten', 'schemaMoved']) {
+    for (const sign of ['isSchemaLost', 'isSchemaWritten', 'hasSchemaMoved']) {
       expect(r).not.toHaveProperty(`error.${sign}`);
     }
 
@@ -393,7 +393,7 @@ describe('every run of a save answers for itself (G-18)', () => {
     const next = await one.save(X.id, 'edit');
 
     expect(next).toMatchObject({ ok: true, restored: [X.id] });
-    expect(next).not.toHaveProperty('lost');
+    expect(next).not.toHaveProperty('isLost');
     const last = await one.save(X.id, 'more');
 
     expect(Object.keys(last).sort()).toEqual(['ok', 'value']);
@@ -668,7 +668,7 @@ describe('every name made from the id is known for one', () => {
           const label = `${JSON.stringify(entry.file)} -> ${JSON.stringify(file)}`;
           const name = file.slice('schemas/'.length, -'.json'.length);
 
-          expect(namedByOwnId({ id, file }), label).toBe(true);
+          expect(isNamedByOwnId({ id, file }), label).toBe(true);
           expect(name.endsWith(`-${part}${end}`), label).toBe(true);
           expect(name.length, label).toBeLessThanOrEqual(60);
           expect(name, label).not.toMatch(/^-/);
@@ -687,7 +687,7 @@ describe('every name made from the id is known for one', () => {
     ['sch_x', 'schemas/x-sch-xy.json'],
     ['sch_x', 'schemas/x-sch-x-a.json'],
   ])('id %s, %s: an ordinary name', (id, file) => {
-    expect(namedByOwnId({ id, file })).toBe(false);
+    expect(isNamedByOwnId({ id, file })).toBe(false);
   });
 });
 

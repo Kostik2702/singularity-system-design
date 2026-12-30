@@ -3,7 +3,7 @@ import { isOverlayOpen } from '@/canvas';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import type { NameEditorContext } from '@/common/types/features/editor/name-editor';
 import { isComposingKey } from '@/ui/components/input';
-import { pointerPressed, whenReleased } from '@/features/editor/screen/project-session';
+import { isPointerPressed, whenReleased } from '@/features/editor/screen/project-session';
 
 export function handleNameKeyDown(
   editor: NameEditorContext,
@@ -54,7 +54,7 @@ function isWritingOrClosed(editor: NameEditorContext): boolean {
 }
 
 function isCoveredWithoutPress(hasPressedPast: RefObject<boolean>): boolean {
-  return isOverlayOpen() && !(hasPressedPast.current && pointerPressed());
+  return isOverlayOpen() && !(hasPressedPast.current && isPointerPressed());
 }
 
 function confirmName(editor: NameEditorContext) {

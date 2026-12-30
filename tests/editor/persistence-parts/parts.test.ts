@@ -88,7 +88,7 @@ function setup(opts: { load?: boolean; autosave?: boolean } = {}) {
     store,
     saveSchema: (s) => write('schema', serializeSchema(s))(),
     saveContracts: (d) => write('contracts', serializeContracts(d))(),
-    getAutosave: () => opts.autosave === true,
+    isAutosaveOn: () => opts.autosave === true,
   });
   const ok = (cmd: EditorCommand) => {
     const r = store.getState().dispatch(cmd);
@@ -126,7 +126,7 @@ describe('PP1 which part a command writes and in which order', () => {
     const t = setup();
 
     t.ok(addOn('e1', 'c_new'));
-    expect([t.store.getState().schemaDirty, t.store.getState().contractsDirty]).toEqual([
+    expect([t.store.getState().hasUnsavedSchema, t.store.getState().hasUnsavedContracts]).toEqual([
       true,
       true,
     ]);
@@ -163,7 +163,7 @@ describe('PP1 which part a command writes and in which order', () => {
     t.ok(move);
     await t.p.save();
     expect(t.log).toEqual(['schema']);
-    expect(t.p.contractsSettled()).toBe(true);
+    expect(t.p.hasSettledContracts()).toBe(true);
   });
 
   it('PP1.5 nothing unsaved: save writes nothing', async () => {
@@ -186,9 +186,9 @@ describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a r
     expect(t.disk.schema).toBeNull();
     expect(t.p.status).toBe('error');
     expect(t.p.lastError).not.toBeNull();
-    expect(t.store.getState().schemaDirty).toBe(true);
-    expect(t.store.getState().contractsDirty).toBe(false);
-    expect(t.p.contractsSettled()).toBe(true);
+    expect(t.store.getState().hasUnsavedSchema).toBe(true);
+    expect(t.store.getState().hasUnsavedContracts).toBe(false);
+    expect(t.p.hasSettledContracts()).toBe(true);
     t.fail.schema = false;
     t.log.length = 0;
     await t.p.save();
@@ -208,16 +208,16 @@ describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a r
     expect(t.disk.schema).toBe(serializeSchema(t.store.getState().schema));
     expect(t.disk.contracts).toBeNull();
     expect(t.p.status).toBe('error');
-    expect(t.store.getState().schemaDirty).toBe(false);
-    expect(t.store.getState().contractsDirty).toBe(true);
-    expect(t.p.contractsSettled()).toBe(false);
+    expect(t.store.getState().hasUnsavedSchema).toBe(false);
+    expect(t.store.getState().hasUnsavedContracts).toBe(true);
+    expect(t.p.hasSettledContracts()).toBe(false);
     t.fail.contracts = false;
     t.log.length = 0;
     await t.p.save();
     expect(t.log).toEqual(['contracts']);
     expect(t.disk.contracts).toBe(t.memText());
     expect(t.p.status).toBe('saved');
-    expect(t.p.contractsSettled()).toBe(true);
+    expect(t.p.hasSettledContracts()).toBe(true);
   });
 
   it('PP2.3 S-16.6: a failed write keeps the edit in the store (nothing rolled back)', async () => {
@@ -243,7 +243,7 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     const saving = t.p.save();
 
     await Promise.resolve();
-    expect(t.p.contractsSettled()).toBe(false);
+    expect(t.p.hasSettledContracts()).toBe(false);
     t.ok(setDesc('y', 'c2', 'e2'));
     t.gate.contracts = null;
     g.resolve();
@@ -251,8 +251,8 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     expect(t.log).toEqual(['contracts', 'contracts']);
     expect(t.disk.contracts).toBe(t.memText());
     expect(t.disk.contracts).toContain('"y"');
-    expect(t.store.getState().contractsDirty).toBe(false);
-    expect(t.p.contractsSettled()).toBe(true);
+    expect(t.store.getState().hasUnsavedContracts).toBe(false);
+    expect(t.p.hasSettledContracts()).toBe(true);
   });
 
   it('PP3.5 between the first write (old revision) and the second: the part stays dirty, no "saved"', async () => {
@@ -274,13 +274,13 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     await vi.waitFor(() => expect(t.log).toEqual(['contracts']));
     // the disk holds 'x' only; the store holds 'y' as well
     expect(t.disk.contracts).not.toContain('"y"');
-    expect(t.store.getState().contractsDirty).toBe(true);
-    expect(t.p.contractsSettled()).toBe(false);
+    expect(t.store.getState().hasUnsavedContracts).toBe(true);
+    expect(t.p.hasSettledContracts()).toBe(false);
     expect(statuses).not.toContain('saved');
     g2.resolve();
     await saving;
     expect(t.log).toEqual(['contracts', 'contracts']);
-    expect(t.store.getState().contractsDirty).toBe(false);
+    expect(t.store.getState().hasUnsavedContracts).toBe(false);
   });
 
   it('PP3.2 edit and undo back while the write runs: same revision as the written one -> saved after ONE write', async () => {
@@ -300,7 +300,7 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     await saving;
     expect(t.log).toEqual(['contracts']);
     expect(t.disk.contracts).toBe(written);
-    expect(t.store.getState().contractsDirty).toBe(false);
+    expect(t.store.getState().hasUnsavedContracts).toBe(false);
     expect(t.p.status).toBe('saved');
   });
 
@@ -332,7 +332,7 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     const saving = t.p.save();
 
     await Promise.resolve();
-    expect(t.p.contractsSettled()).toBe(true);
+    expect(t.p.hasSettledContracts()).toBe(true);
     g.resolve();
     await saving;
     expect(t.log).toEqual(['schema']);

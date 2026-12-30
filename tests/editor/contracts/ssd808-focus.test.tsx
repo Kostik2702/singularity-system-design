@@ -47,12 +47,12 @@ afterEach(() => {
 
 interface Host {
   user: User;
-  model: { busy: boolean };
+  model: { isBusy: boolean };
   hold: { on: boolean };
   redraw(): void;
 }
 
-/** Вид контрактов в рамке редактора; `busy` и удержание меняются на месте, без отрисовки, пока не вызван `redraw`. */
+/** Вид контрактов в рамке редактора; `isBusy` и удержание меняются на месте, без отрисовки, пока не вызван `redraw`. */
 async function open(
   store: EditorStore,
   {
@@ -64,7 +64,7 @@ async function open(
   initI18n(lang);
   const model = {
     unsavedWork: { setDraftFlusher: vi.fn() },
-    busy: false,
+    isBusy: false,
     leave: vi.fn(),
     project: { manifest: { name: 'P', schemas: [] } },
   };
@@ -78,12 +78,12 @@ async function open(
         schemaId: 'sch_1',
         persistence: { subscribe: () => () => undefined, status: 'saved', save: vi.fn() },
       },
-      autosave: true,
+      isAutosaveOn: true,
       onToggleAutosave: vi.fn(),
       selection,
       onSelectionChange: vi.fn(),
       onExit: vi.fn(),
-      reversalHeld: () => hold.on,
+      isReversalHeld: () => hold.on,
     } as unknown as ContractsBranchProps;
     const tree = (
       <AppContextProvider value={fakeAppContext()}>
@@ -326,7 +326,7 @@ describe('S-4 опоздавшее нажатие чужого не отменя
   it.each<[string, (s: EditorStore, h: Host) => void, string]>([
     ['шаг листа', (s) => void sheetStep(s), 'Moved'],
     ['история удержана', (_s, h) => void (h.hold.on = true), 'Web App'],
-    ['busy', (_s, h) => void (h.model.busy = true), 'Web App'],
+    ['busy', (_s, h) => void (h.model.isBusy = true), 'Web App'],
   ])('%s: контракт', async (_name, event, name) => {
     const store = titled('A', 'B', 'C');
     const host = await open(store);
@@ -345,7 +345,7 @@ describe('S-4 опоздавшее нажатие чужого не отменя
   it.each<[string, (s: EditorStore, h: Host) => void, string]>([
     ['шаг листа', (s) => void sheetStep(s), 'Moved'],
     ['история удержана', (_s, h) => void (h.hold.on = true), 'Shop'],
-    ['busy', (_s, h) => void (h.model.busy = true), 'Shop'],
+    ['busy', (_s, h) => void (h.model.isBusy = true), 'Shop'],
   ])('%s: слияние', async (_name, event, _node) => {
     const store = queue([message('m1', 'Old')], [message('m2', 'Paid')]);
 
@@ -373,12 +373,12 @@ describe('S-4 опоздавшее нажатие чужого не отменя
     const { user, model, redraw } = await open(store);
 
     await removeInList(user, 'B');
-    model.busy = true;
+    model.isBusy = true;
     redraw();
     await user.click(undoSaid()!);
     expect(ids(store)).toEqual(['A', 'C']);
     expect(line().textContent).toBe('');
-    model.busy = false;
+    model.isBusy = false;
     redraw();
     await user.click(screen.getByTestId('btn-undo'));
     expect(ids(store)).toEqual(['A', 'B', 'C']);
@@ -1030,7 +1030,7 @@ describe('S-12 шаг не выполнен: объявления нет', () =>
       'busy',
       (s, h) => {
         rename(s, 'A', 'A2');
-        h.model.busy = true;
+        h.model.isBusy = true;
       },
     ],
   ])('%s', async (_name, prepare) => {

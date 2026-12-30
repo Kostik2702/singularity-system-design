@@ -1,7 +1,10 @@
 import type { ChangeEvent } from 'react';
 import type { InspectorTextFieldProps } from '@/common/types/features/editor/inspector-fields';
 import { Input } from '@/ui/components/input';
-import { useBlurOnOverlayOpen, useOverlayOpen } from '@/features/editor/inspector/use-overlay-open';
+import {
+  useBlurOnOverlayOpen,
+  useIsOverlayOpen,
+} from '@/features/editor/inspector/use-overlay-open';
 import { useDraft } from './use-draft';
 
 export function TextField({
@@ -9,16 +12,16 @@ export function TextField({
   value,
   onCommit,
   testId,
-  allowEmpty = true,
+  canBeEmpty = true,
 }: InspectorTextFieldProps) {
   const draft = useDraft(value);
-  const isUnderOverlay = useOverlayOpen();
+  const isUnderOverlay = useIsOverlayOpen();
   const ref = useBlurOnOverlayOpen<HTMLInputElement>();
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     draft.onChange(event.target.value);
 
-    if (allowEmpty || event.target.value.trim() !== '') {
+    if (canBeEmpty || event.target.value.trim() !== '') {
       onCommit(event.target.value);
     }
   }

@@ -50,5 +50,5 @@ export function DetailScheme({
 }
 
 function rawJson(read: ContractRead): string {
-  return unmarkExactNumbers(JSON.stringify(read.known ? read.contract : read.raw, null, 2) ?? '');
+  return unmarkExactNumbers(JSON.stringify(read.isKnown ? read.contract : read.raw, null, 2) ?? '');
 }

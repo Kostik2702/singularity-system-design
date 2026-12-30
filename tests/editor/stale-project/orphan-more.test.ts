@@ -117,7 +117,7 @@ describe('"Start over" in a session that saw the lying edge', () => {
     expect(await r.lost()).toEqual([]);
     expect((await r.copies()).toSorted()).toEqual([OLD, '{"broken'].toSorted());
     expect(await r.titles()).toEqual({ e1: ['new'] });
-    expect(r.bars()).toMatchObject([{ dropped: true }]);
+    expect(r.bars()).toMatchObject([{ hasDropped: true }]);
   });
   it('the file is sound and has e2 by the moment of "Start over": it is copied, and once more when put back', async () => {
     const r = await room({ file: '{"broken' });
@@ -202,7 +202,7 @@ describe('the schema is gone and comes back, the contracts with e2', () => {
 
       expect(await r.copies()).toEqual(Array(Number(edited) + Number(lay)).fill(OLD));
       expect(r.bars()).toHaveLength(Number(edited) + Number(lay));
-      expect(r.bars().every((bar) => bar.dropped)).toBe(true);
+      expect(r.bars().every((bar) => bar.hasDropped)).toBe(true);
     },
   );
 });
@@ -354,7 +354,7 @@ describe('the reason goes with the copy that is named', () => {
     expect(r.bars()).toHaveLength(1);
     expect(snap[last!.path!.slice(r.dir.length + 1)]).toBe(latin(was));
 
-    return last!.dropped === true;
+    return last!.hasDropped === true;
   };
 
   const start = async () => {

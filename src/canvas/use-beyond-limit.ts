@@ -1,13 +1,13 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { EditorStore } from '@/common/types/editor/store';
-import { bendDragged, subscribeBendDrag } from './bend-drag';
+import { isBendDragged, subscribeBendDrag } from './bend-drag';
 import { countBeyondLimit } from './sheet-limit';
 
 /** The number of each store as of its last finished edit. */
 const settled = new WeakMap<EditorStore, number>();
 
 function settledCount(store: EditorStore): number {
-  if (!bendDragged()) {
+  if (!isBendDragged()) {
     settled.set(store, countBeyondLimit(store.getState().schema));
   }
 

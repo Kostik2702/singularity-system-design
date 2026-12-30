@@ -242,7 +242,7 @@ describe('handleNodeChanges: arrow keys', () => {
     t.press('n_ui', 12);
     expect(t.dispatch).toHaveBeenLastCalledWith(
       { type: 'moveNodes', moves: [{ id: 'n_ui', x: 12, y: 0 }] },
-      { keyboard: true },
+      { isFromKeyboard: true },
     );
     t.drag('n_ext', 252);
     expect(t.dispatch).toHaveBeenLastCalledWith({
@@ -268,7 +268,7 @@ describe('handleNodeChanges: arrow keys', () => {
 
     t.drag('n_ui', 24);
     t.press('n_ui', 36);
-    expect(t.dispatch).toHaveBeenLastCalledWith(expect.anything(), { keyboard: true });
+    expect(t.dispatch).toHaveBeenLastCalledWith(expect.anything(), { isFromKeyboard: true });
   });
 
   it('keeps two mouse drags in a row as two entries, however fast', () => {

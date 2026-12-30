@@ -121,7 +121,7 @@ async function openWorld(textOf: ((schemaId: string) => string) | null) {
     const session = createProjectSession({
       storage,
       initial: unwrap(await openProject(storage, project.dir)),
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: () => {},
     });
 
@@ -226,7 +226,7 @@ describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', 
     }
 
     await w.enter();
-    expect(w.open().persistence.contractsSettled()).toBe(true);
+    expect(w.open().persistence.hasSettledContracts()).toBe(true);
     await w.save();
     expect(await w.disk()).toBe(w.text);
     w.set('e1', 'cn', 'description', 'new');
@@ -255,7 +255,7 @@ describe('S-1, S-8: an edit of the neighbour changes nothing else in the file', 
     const before = await w.disk();
 
     await w.enter();
-    expect(w.doc().edges['e2']!.map((c) => readContract(c).known)).toEqual(list.map(() => true));
+    expect(w.doc().edges['e2']!.map((c) => readContract(c).isKnown)).toEqual(list.map(() => true));
     await w.save();
     expect(await w.disk()).toBe(before);
     w.set('e1', 'cn', 'description', 'new');
@@ -426,7 +426,7 @@ describe('S-2: a number in the place of a known part', () => {
       const places = placesOf(FULL[form]);
 
       expect(places.length).toBeGreaterThan(15);
-      expect(readContract(round(FULL[form]).contract).known).toBe(true);
+      expect(readContract(round(FULL[form]).contract).isKnown).toBe(true);
 
       for (const place of places) {
         for (const d of ['1e400', '-0', '12345678901234567890']) {
@@ -434,8 +434,8 @@ describe('S-2: a number in the place of a known part', () => {
           const where = `${place.join('.')} = ${d}`;
           const read = readContract(contract);
 
-          expect(read.known, where).toBe(false);
-          expect(describeContract(read, 'http').flags.unknownForm, where).toBe(true);
+          expect(read.isKnown, where).toBe(false);
+          expect(describeContract(read, 'http').flags.isUnknownForm, where).toBe(true);
 
           // a contract whose `form` is the number has no form: all its keys are written by code units
           if (place[0] !== 'form') {
@@ -461,7 +461,7 @@ describe('S-2: a number in the place of a known part', () => {
     const w = await openWorld(withNeighbour(list));
 
     await w.enter();
-    expect(w.doc().edges['e2']!.map((c) => readContract(c).known)).toEqual(list.map(() => false));
+    expect(w.doc().edges['e2']!.map((c) => readContract(c).isKnown)).toEqual(list.map(() => false));
     w.set('e1', 'cn', 'description', 'new');
     await w.save();
     expect(await w.disk()).toBe(editNeighbour(w.text!));
@@ -811,7 +811,7 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
     );
     const group = queueGroupOf(schema, w.doc(), 'q3', 'm3')!;
 
-    expect([group.copies.length, group.conflict]).toEqual([3, false]);
+    expect([group.copies.length, group.hasConflict]).toEqual([3, false]);
     const names = new Map(schema.nodes.map((node) => [node.id, node.name] as const));
     const spec = createContractsMarkdown(RU_LABELS)
       .render(schema, w.doc(), names)
@@ -831,7 +831,7 @@ describe('S-4, S-5, S-6: the operations carry the numbers', () => {
     await w.enter();
     const group = queueGroupOf(w.store().schema, w.doc(), 'q1', 'm1')!;
 
-    expect([group.copies.length, group.conflict]).toEqual([1, true]);
+    expect([group.copies.length, group.hasConflict]).toEqual([1, true]);
   });
 
   it('a reversed edge, a removed node with its edges, undo, another schema and back', async () => {
@@ -1060,7 +1060,7 @@ describe('S-13, S-14, S-15: what is written elsewhere', () => {
 
     const d = describeContract(readContract(w.doc().edges['e2']![0]), 'http');
 
-    expect([d.title, d.flags.unknownForm]).toEqual([null, true]);
+    expect([d.title, d.flags.isUnknownForm]).toEqual([null, true]);
   });
 
   it('S-14: the schema file and project.json keep their numbers too, an object with the key of the mark is refused (SSD-844)', () => {

@@ -8,8 +8,8 @@ export interface PersistableState {
   schema: SchemaFile;
   /** Only the document of the `ready` phase is written. */
   contracts: ReadyContractsPhase | UnwrittenContractsPhase;
-  schemaDirty: boolean;
-  contractsDirty: boolean;
+  hasUnsavedSchema: boolean;
+  hasUnsavedContracts: boolean;
   /** Grows only when the schema is replaced (loaded): unequal reads mean a replacement in between. */
   schemaEpoch: number;
   /**
@@ -22,19 +22,19 @@ export interface PersistableState {
    * A linked step (a reversal) lies between the saved and the current state of a part: the writer goes
    * contracts first and writes the schema only after the contracts were written.
    */
-  linkedUnsaved: boolean;
+  hasUnsavedLink: boolean;
   /**
    * The saved reversal steps of the schema and of the contracts differ, in either direction. The session
    * reads it, the writer does not.
    */
-  linkedHalfSaved: boolean;
+  hasHalfSavedLink: boolean;
   /**
    * The writer takes the mark before a write and gives it back when the file is on disk but the part
    * cannot be marked saved, so the store still knows what the disk holds. Absent: nothing is linked.
    * See docs/code/core-types.md.
    */
   linkedMark?: () => ReadonlySet<number>;
-  markLinkedWritten?: (part: DocPart, mark: ReadonlySet<number>, recordFailed?: boolean) => void;
+  markLinkedWritten?: (part: DocPart, mark: ReadonlySet<number>, hasRecordFailed?: boolean) => void;
   /** `DocPart` has a file of its own, so that saving does not depend on the types of the editor core. */
   markSaved: (part: DocPart) => void;
 }

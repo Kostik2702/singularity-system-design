@@ -95,7 +95,7 @@ export function projectErrorText(
   }
 
   // whatever the storage said of the file: there is nothing to check, the schema was removed
-  if (error.removed) {
+  if (error.isRemoved) {
     return t('errors.schemaRemoved');
   }
 
@@ -129,14 +129,14 @@ function corruptText(t: TFunction, error: ProjectError): string {
     return t('errors.schemaFileNotThis', { path });
   }
 
-  const key = holds.listed ? 'errors.schemaFileForeign' : 'errors.schemaFileOutsider';
+  const key = holds.isListed ? 'errors.schemaFileForeign' : 'errors.schemaFileOutsider';
 
   return t(key, { path, owner: holds.name });
 }
 
-function manifestText(t: TFunction, { schemaWritten, reason, path }: ProjectError): string {
+function manifestText(t: TFunction, { isSchemaWritten, reason, path }: ProjectError): string {
   // the file is named by the key, so a text that says "the file was not overwritten" never says "damaged"
-  if (schemaWritten) {
+  if (isSchemaWritten) {
     return t('errors.manifestSchemaSaved', { path });
   }
 

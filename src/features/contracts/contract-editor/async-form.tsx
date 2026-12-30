@@ -5,11 +5,11 @@ import { ExampleField, FieldBlock } from '@/features/contracts/edit-fields';
 import { QueueNotices } from '@/features/contracts/queue-fields';
 import { AsyncAddress } from './async-address';
 import { CodeCards } from './code-cards';
-import { Section } from './form-section';
+import { FormSection } from './form-section';
 
 export function AsyncForm({ common }: ContractEditorSlots) {
   const isQueued = useEditSelect((data) => data.queue !== null);
-  const isDuplicate = useEditSelect((data) => data.duplicateMessage);
+  const isDuplicate = useEditSelect((data) => data.isDuplicateMessage);
   const { t } = useEditCommands();
 
   return (
@@ -22,14 +22,14 @@ export function AsyncForm({ common }: ContractEditorSlots) {
       ) : null}
       <AsyncAddress isQueued={isQueued} />
       {common}
-      <Section title={t('section.message')}>
+      <FormSection title={t('section.message')}>
         <FieldBlock path={['headers']} label={t('block.headersAndKey')} />
         <FieldBlock path={['payload']} label={t('block.payload')} />
         <ExampleField path={['example']} label={t('example.message')} />
-      </Section>
-      <Section title={t('section.processingErrors')}>
+      </FormSection>
+      <FormSection title={t('section.processingErrors')}>
         <CodeCards path={['errors']} />
-      </Section>
+      </FormSection>
     </>
   );
 }

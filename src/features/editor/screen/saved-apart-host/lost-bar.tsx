@@ -4,7 +4,7 @@ import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { useAppContext } from '@/features/app-context';
 import { WarningBar } from '@/features/editor/screen/frame-alerts';
-import { barStands } from '@/features/editor/screen/project-session';
+import { isLostBarShown } from '@/features/editor/screen/project-session';
 
 export function LostBar({ model, session }: SavedApartLostBarProps) {
   const { t } = useTranslation();
@@ -12,12 +12,12 @@ export function LostBar({ model, session }: SavedApartLostBarProps) {
 
   // the bar depends on whether something is edited
   useSyncExternalStore(session.store.subscribe, () => {
-    const { schemaDirty, contractsDirty } = session.store.getState();
+    const { hasUnsavedSchema, hasUnsavedContracts } = session.store.getState();
 
-    return schemaDirty || contractsDirty;
+    return hasUnsavedSchema || hasUnsavedContracts;
   });
 
-  if (!barStands(model, settings.autosave)) {
+  if (!isLostBarShown(model, settings.autosave)) {
     return null;
   }
 

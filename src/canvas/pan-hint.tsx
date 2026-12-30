@@ -9,7 +9,7 @@ export const PAN_HINT_MS = 4000;
  * found the box needs no hint. The state lives with the open sheet.
  */
 export function usePanHint() {
-  const [visible, setVisible] = useState(false);
+  const [isVisible, setVisible] = useState(false);
   const spent = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -32,7 +32,7 @@ export function usePanHint() {
     setVisible(false);
   }, []);
 
-  return { visible, onMove, onBoxSelect };
+  return { isVisible, onMove, onBoxSelect };
 }
 
 /** Over the top of the sheet, out of the way of the pointer. */

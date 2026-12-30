@@ -19,18 +19,18 @@ const saveTextKey = {
  * With autosave on, a change waiting for its write is "saving", not "unsaved": the write starts by
  * itself.
  */
-function saveKey(saveState: PersistenceStatus, autosave: boolean) {
+function saveKey(saveState: PersistenceStatus, isAutosaveOn: boolean) {
   return saveTextKey[
-    saveState === PERSISTENCE_STATUS.dirty && autosave ? PERSISTENCE_STATUS.saving : saveState
+    saveState === PERSISTENCE_STATUS.dirty && isAutosaveOn ? PERSISTENCE_STATUS.saving : saveState
   ];
 }
 
 export function StatusBar(props: StatusBarProps) {
-  const { saveState, autosave, onToggleAutosave, announcement } = props;
+  const { saveState, isAutosaveOn, onToggleAutosave, announcement } = props;
   const { t } = useTranslation();
   const autosaveId = useId();
   // "Unsaved" is the one state that waits for the person: it gets a mark besides the colour
-  const needsSave = saveState === PERSISTENCE_STATUS.dirty && !autosave;
+  const shouldSave = saveState === PERSISTENCE_STATUS.dirty && !isAutosaveOn;
 
   return (
     <footer className="flex min-h-7 flex-wrap items-center gap-4 border-t border-border bg-panel px-3 text-caption text-muted">
@@ -38,13 +38,13 @@ export function StatusBar(props: StatusBarProps) {
         role="status"
         data-testid="save-status"
         data-state={saveState}
-        className={`inline-flex items-center gap-2${saveState === PERSISTENCE_STATUS.error ? ' text-danger' : ''}${needsSave ? ' text-accent' : ''}`}
+        className={`inline-flex items-center gap-2${saveState === PERSISTENCE_STATUS.error ? ' text-danger' : ''}${shouldSave ? ' text-accent' : ''}`}
       >
         {saveState === PERSISTENCE_STATUS.saved && (
           <Icon name="check" size="xs" className="text-success" />
         )}
-        {needsSave && <Icon name="edit" size="xs" />}
-        {t(saveKey(saveState, autosave))}
+        {shouldSave && <Icon name="edit" size="xs" />}
+        {t(saveKey(saveState, isAutosaveOn))}
       </span>
       <span className="inline-flex items-center gap-2">
         <label htmlFor={autosaveId}>{t('editor.status.autosave')}</label>
@@ -52,7 +52,7 @@ export function StatusBar(props: StatusBarProps) {
           id={autosaveId}
           size="sm"
           data-testid="autosave-switch"
-          checked={autosave}
+          checked={isAutosaveOn}
           onCheckedChange={() => onToggleAutosave()}
         />
       </span>

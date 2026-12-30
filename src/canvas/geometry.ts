@@ -138,17 +138,17 @@ export function nearestSides(from: Point, to: Point): FacingSides {
 
 /** Out of the right side of the node (`start`), up over it and down into the top (`end`). */
 export function selfLoopGeometry(start: Point, end: Point): SelfLoopGeometry {
-  const r = SELF_LOOP_RADIUS;
+  const radius = SELF_LOOP_RADIUS;
   const right = start.x + SELF_LOOP_REACH;
   const top = Math.min(start.y, end.y) - SELF_LOOP_REACH;
   const path = [
     `M ${start.x} ${start.y}`,
-    `L ${right - r} ${start.y}`,
-    `Q ${right} ${start.y} ${right} ${start.y - r}`,
-    `L ${right} ${top + r}`,
-    `Q ${right} ${top} ${right - r} ${top}`,
-    `L ${end.x + r} ${top}`,
-    `Q ${end.x} ${top} ${end.x} ${top + r}`,
+    `L ${right - radius} ${start.y}`,
+    `Q ${right} ${start.y} ${right} ${start.y - radius}`,
+    `L ${right} ${top + radius}`,
+    `Q ${right} ${top} ${right - radius} ${top}`,
+    `L ${end.x + radius} ${top}`,
+    `Q ${end.x} ${top} ${end.x} ${top + radius}`,
     `L ${end.x} ${end.y}`,
   ].join(' ');
 

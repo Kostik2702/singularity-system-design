@@ -51,14 +51,14 @@ function keepingAnswer(kind: CloseQuestion | undefined): CloseAnswer {
 // focus on them, while one question replaces another.
 function usualActions(t: TFunction, guard: CloseGuard, state: CloseGuardState) {
   // half of a linked step is on disk: only "Cancel" and "Save", no "Don't save"
-  const hasHalfSaved = state.linkedHalfSaved === true;
+  const hasHalfSaved = state.hasHalfSavedLink === true;
 
   return (
     <>
       <Button
         variant="quiet"
         data-testid="close-guard-cancel"
-        disabled={state.busy}
+        disabled={state.isBusy}
         onClick={() => guard.answer(CLOSE_ANSWER.cancel)}
       >
         {t('closing.cancel')}
@@ -67,7 +67,7 @@ function usualActions(t: TFunction, guard: CloseGuard, state: CloseGuardState) {
         <Button
           variant="danger"
           data-testid="close-guard-discard"
-          disabled={state.busy}
+          disabled={state.isBusy}
           onClick={() => guard.answer(CLOSE_ANSWER.discard)}
         >
           {t('closing.discard')}
@@ -77,10 +77,10 @@ function usualActions(t: TFunction, guard: CloseGuard, state: CloseGuardState) {
         variant="primary"
         data-testid="close-guard-save"
         autoFocus={hasHalfSaved}
-        disabled={state.busy}
+        disabled={state.isBusy}
         onClick={() => guard.answer(CLOSE_ANSWER.save)}
       >
-        {state.busy ? t('closing.saving') : t('closing.save')}
+        {state.isBusy ? t('closing.saving') : t('closing.save')}
       </Button>
     </>
   );
@@ -116,11 +116,11 @@ export function CloseGuardDialog({ guard }: CloseGuardDialogProps) {
   const reason = reasonOf(t, state.error);
   const kind = state.kind;
   const description = closingDescription(t, kind);
-  const hasHalfSaved = state.linkedHalfSaved === true;
+  const hasHalfSaved = state.hasHalfSavedLink === true;
   // with half of a reversal the next line speaks of the contracts file, so this one keeps the
   // diagram
   const failed = t(
-    state.contractsRefused && !hasHalfSaved ? 'closing.failedContracts' : 'closing.failed',
+    state.hasRefusedContracts && !hasHalfSaved ? 'closing.failedContracts' : 'closing.failed',
   );
 
   // Esc and a click outside never close the window: they answer "Cancel" or "Keep waiting"

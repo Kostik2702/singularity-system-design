@@ -5,5 +5,5 @@ export interface ChangeProjectsFolder {
    */
   change(): Promise<boolean>;
   /** Of the last `change()`; cleared when the next one starts. */
-  failed: boolean;
+  hasFailed: boolean;
 }

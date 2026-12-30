@@ -578,7 +578,7 @@ describe('SchemaList: клик, на котором поле потеряло ф
     const session: ProjectSession = createProjectSession({
       storage,
       initial: project,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
       onLeave,
     });
 

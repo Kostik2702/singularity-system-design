@@ -15,7 +15,7 @@ export function ExampleField({ path, label }: Pick<FieldViewProps, 'path' | 'lab
 
   return (
     <div className="flex flex-col gap-1">
-      <AreaField path={path} label={label} mono rows={EXAMPLE_ROWS} />
+      <AreaField path={path} label={label} isMono rows={EXAMPLE_ROWS} />
       {isNotJson ? (
         <Notice view="inline" tone="warning">
           {t('warn.notJson')}

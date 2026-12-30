@@ -22,7 +22,7 @@ export async function loadContracts(
   adapter: StorageAdapter,
   project: Project,
   schemaId: string,
-  withText?: true,
+  shouldIncludeText?: true,
 ): Promise<ProjectResult<ContractsLoad>> {
   // taken before the first await: a write queued after this call is not this read's business
   const pending = writesInProgress(adapter, project.dir);
@@ -54,17 +54,17 @@ export async function loadContracts(
   if (doc.schemaId === schemaId) {
     const ours: OwnContractsLoad = { kind: CONTRACTS_OWNERSHIP.ours, doc };
 
-    if (withText) {
+    if (shouldIncludeText) {
       ours.text = text.value;
     }
 
     return ok(ours);
   }
 
-  const live = project.manifest.schemas.some((entry) => entry.id === doc.schemaId);
+  const isLive = project.manifest.schemas.some((entry) => entry.id === doc.schemaId);
 
   return ok({
-    kind: live ? CONTRACTS_OWNERSHIP.foreign : CONTRACTS_OWNERSHIP.leftover,
+    kind: isLive ? CONTRACTS_OWNERSHIP.foreign : CONTRACTS_OWNERSHIP.leftover,
     ownerId: doc.schemaId,
   });
 }

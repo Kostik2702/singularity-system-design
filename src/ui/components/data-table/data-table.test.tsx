@@ -6,9 +6,9 @@ import { DataTable } from './data-table';
 afterEach(cleanup);
 
 const columns: DataTableColumn[] = [
-  { key: 'a', header: 'Field', mono: true },
-  { key: 'b', header: 'Type', muted: true, width: '120px' },
-  { key: 'c', header: 'Actions', headerHidden: true },
+  { key: 'a', header: 'Field', isMono: true },
+  { key: 'b', header: 'Type', isMuted: true, width: '120px' },
+  { key: 'c', header: 'Actions', isHeaderHidden: true },
   { key: 'd', header: 'Description' },
 ];
 const rows: DataTableRow[] = [

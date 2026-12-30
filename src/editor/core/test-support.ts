@@ -116,13 +116,13 @@ export function contractsDoc(): ContractsFile {
 
 /** The store with the contracts of `doc` loaded (phase `ready`) and nothing unsaved. */
 export function readyStore(doc: ContractsFile = contractsDoc(), schema = contractsSchema()) {
-  const c = clock();
-  const store = createEditorStore(schema, { now: c.now });
+  const fakeClock = clock();
+  const store = createEditorStore(schema, { now: fakeClock.now });
   const token = store.getState().beginContractsLoad();
 
   store.getState().settleContractsLoad(token, { kind: CONTRACTS_LOAD_RESULT.doc, doc });
 
-  return { store, c };
+  return { store, c: fakeClock };
 }
 
 /** The documents as the writer would write them: tests compare the store in this form. */

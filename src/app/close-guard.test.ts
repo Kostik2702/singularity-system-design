@@ -59,7 +59,7 @@ function setup(
 
   const guard = createCloseGuard({
     getWork: () => work,
-    getAutosave: () => autosave.on,
+    isAutosaveOn: () => autosave.on,
     whenIdle,
   });
   const request = () => {
@@ -136,7 +136,7 @@ describe('close guard: window close requests', () => {
     const { event, done } = request();
 
     await tick();
-    expect(guard.getState()).toMatchObject({ open: true, busy: false });
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
     expect(guard.getState().error?.message).toBe('disk full');
     guard.answer('cancel');
     await done;
@@ -193,7 +193,7 @@ describe('close guard: window close requests', () => {
     await tick();
     guard.answer('save');
     await tick();
-    expect(guard.getState()).toMatchObject({ open: true, busy: false });
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
     expect(guard.getState().error?.message).toBe('disk full');
     expect(event.preventDefault).not.toHaveBeenCalled(); // still undecided, not closed
     work.fail = false;
@@ -237,12 +237,12 @@ describe('close guard: window close requests', () => {
     await tick();
     guard.answer('save');
     await tick();
-    expect(guard.getState().busy).toBe(true);
+    expect(guard.getState().isBusy).toBe(true);
     guard.answer('discard');
     release();
     await tick();
     // the write "finished" but changes remain: the question is open again, not closed by the stray answer
-    expect(guard.getState()).toMatchObject({ open: true, busy: false });
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
     guard.answer('cancel');
     await done;
     expect(event.preventDefault).toHaveBeenCalled();
@@ -307,7 +307,7 @@ describe('close guard: window close requests', () => {
       await done;
       expect(event.preventDefault).toHaveBeenCalledTimes(1);
       expect(logged).toHaveBeenCalledTimes(1);
-      expect(guard.getState()).toEqual({ open: false, busy: false, error: null });
+      expect(guard.getState()).toEqual({ open: false, isBusy: false, error: null });
       // the failure does not wedge the guard: the next request is decided as the first one
       work.flush.mockResolvedValue(undefined);
       const next = request();
@@ -333,7 +333,7 @@ describe('close guard: waits for the queued writes', () => {
     expect(work.written).toBe(0);
     expect(work.save).not.toHaveBeenCalled();
     expect(event.preventDefault).not.toHaveBeenCalled();
-    expect(guard.getState()).toEqual({ open: false, busy: false, error: null });
+    expect(guard.getState()).toEqual({ open: false, isBusy: false, error: null });
   });
 
   it('a write of the app is queued (no screen with work): the window stays until it is done', async () => {
@@ -417,7 +417,7 @@ describe('close guard: waits for the queued writes', () => {
     await done;
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(logged).toHaveBeenCalledTimes(1);
-    expect(guard.getState()).toEqual({ open: false, busy: false, error: null });
+    expect(guard.getState()).toEqual({ open: false, isBusy: false, error: null });
     logged.mockRestore();
   });
 });
@@ -503,7 +503,12 @@ describe('close guard: the wait for the writes has a limit', () => {
     await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS - 1);
     expect(guard.getState().open).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
-    expect(guard.getState()).toMatchObject({ open: true, busy: false, kind: 'slow', error: null });
+    expect(guard.getState()).toMatchObject({
+      open: true,
+      isBusy: false,
+      kind: 'slow',
+      error: null,
+    });
   });
 
   it('the limit is five seconds: no question at 4999 ms, the question at 5000 ms', async () => {
@@ -551,7 +556,7 @@ describe('close guard: the wait for the writes has a limit', () => {
     gate.release();
     await done;
     expect(event.preventDefault).not.toHaveBeenCalled();
-    expect(guard.getState()).toEqual({ open: false, busy: false, error: null });
+    expect(guard.getState()).toEqual({ open: false, isBusy: false, error: null });
   });
 
   it('the write ends while the question is open: the question goes away and the window closes', async () => {
@@ -618,12 +623,12 @@ describe('close guard: the wait for the writes has a limit', () => {
     await vi.advanceTimersByTimeAsync(0);
     guard.answer('save');
     await vi.advanceTimersByTimeAsync(0);
-    expect(guard.getState()).toMatchObject({ open: true, busy: true });
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: true });
     await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
-    expect(guard.getState()).toMatchObject({ open: true, busy: false, kind: 'slow' });
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: false, kind: 'slow' });
     guard.answer('wait');
     await vi.advanceTimersByTimeAsync(0);
-    expect(guard.getState()).toMatchObject({ open: true, busy: true });
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: true });
     await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS);
     guard.answer('discard');
     await done;
@@ -890,7 +895,7 @@ describe('close guard: the work is frozen when the close is decided', () => {
     expect(work.freeze).toHaveBeenCalledTimes(1);
   });
 
-  // SSD-324: the long SAVE has its own "close anyway" (the `!done` half of the condition after `save`).
+  // SSD-324: the long SAVE has its own "close anyway" (the `!isDone` half of the condition after `save`).
   it('"close anyway" in a long save: frozen, the window is not kept', async () => {
     vi.useFakeTimers();
     const work = freezable();
@@ -1038,7 +1043,7 @@ describe('close guard: a request after the decision to close', () => {
 
       await tick();
 
-      expect(guard.getState()).toEqual({ open: false, busy: false, error: null });
+      expect(guard.getState()).toEqual({ open: false, isBusy: false, error: null });
       await second.done;
       expect(second.event.preventDefault).not.toHaveBeenCalled();
       expect(whenIdle).toHaveBeenCalledTimes(1);
@@ -1071,7 +1076,7 @@ describe('close guard: a request after the decision to close', () => {
 
   it('the work of another screen, opened since the decision, is asked about', async () => {
     let current = makeWork();
-    const guard = createCloseGuard({ getWork: () => current, getAutosave: () => false });
+    const guard = createCloseGuard({ getWork: () => current, isAutosaveOn: () => false });
     const first = guard.onCloseRequest({ preventDefault: vi.fn() });
 
     await tick();
@@ -1179,7 +1184,7 @@ describe('close guard: a write under the open question (SSD-801)', () => {
     const base = makeWork();
     const work = Object.assign(base, {
       lastError: () => disk.error,
-      linkedHalfSaved: () => disk.half,
+      hasHalfSavedLink: () => disk.half,
       holdWrites: vi.fn(() => ({ done: disk.running ? write.promise : null, release })),
       onWritesEnd: (listener: () => void) => {
         ended.add(listener);
@@ -1211,7 +1216,7 @@ describe('close guard: a write under the open question (SSD-801)', () => {
     await drain();
     guard.answer('discard');
     await drain();
-    expect(guard.getState()).toEqual({ open: true, busy: true, error: null });
+    expect(guard.getState()).toEqual({ open: true, isBusy: true, error: null });
     expect(work.freeze).not.toHaveBeenCalled();
     await end();
     await done;
@@ -1234,9 +1239,9 @@ describe('close guard: a write under the open question (SSD-801)', () => {
     await end({ half: true, error: failure });
     expect(guard.getState()).toEqual({
       open: true,
-      busy: false,
+      isBusy: false,
       error: failure,
-      linkedHalfSaved: true,
+      hasHalfSavedLink: true,
     });
     expect(release).toHaveBeenCalledTimes(1);
     expect(work.freeze).not.toHaveBeenCalled();
@@ -1256,12 +1261,12 @@ describe('close guard: a write under the open question (SSD-801)', () => {
     await end({ half: true, error: failure });
     expect(guard.getState()).toEqual({
       open: true,
-      busy: false,
+      isBusy: false,
       error: failure,
-      linkedHalfSaved: true,
+      hasHalfSavedLink: true,
     });
     await end();
-    expect(guard.getState()).toEqual({ open: true, busy: false, error: null });
+    expect(guard.getState()).toEqual({ open: true, isBusy: false, error: null });
     guard.answer('cancel');
     await done;
     expect(ended.size).toBe(0);
@@ -1276,7 +1281,7 @@ describe('close guard: a write under the open question (SSD-801)', () => {
     await vi.advanceTimersByTimeAsync(0);
     guard.answer('discard');
     await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS - 1);
-    expect(guard.getState()).toMatchObject({ open: true, busy: true });
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: true });
     await vi.advanceTimersByTimeAsync(1);
     expect(guard.getState().kind).toBe('slow');
     guard.answer('discard');

@@ -49,18 +49,18 @@ async function setup() {
   let state: PersistableState = {
     schema: blankSchema({ name: 'v0' }),
     contracts: { kind: 'ready', doc: docOf(schema.id, 'v0') },
-    schemaDirty: false,
-    contractsDirty: true,
+    hasUnsavedSchema: false,
+    hasUnsavedContracts: true,
     schemaEpoch: 0,
     schemaRev: 0,
     contractsRev: 1,
-    linkedUnsaved: false,
-    linkedHalfSaved: false,
+    hasUnsavedLink: false,
+    hasHalfSavedLink: false,
     markSaved: (part) => {
       marked.push({ part, rev: state.contractsRev });
 
       if (part === 'contracts') {
-        set({ contractsDirty: false });
+        set({ hasUnsavedContracts: false });
       }
     },
   };
@@ -81,7 +81,7 @@ async function setup() {
   const edit = (tag: string) =>
     set({
       contracts: { kind: 'ready', doc: docOf(schema.id, tag) },
-      contractsDirty: true,
+      hasUnsavedContracts: true,
       contractsRev: state.contractsRev + 1,
     });
   const written: string[] = [];
@@ -97,13 +97,13 @@ async function setup() {
 
       written.push(await storage.readText(cPath));
     },
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
   });
   // every status the UI would see, with the revision and the disk text at that moment
   const seen: { status: string; rev: number; dirty: boolean }[] = [];
 
   p.subscribe(() =>
-    seen.push({ status: p.status, rev: state.contractsRev, dirty: state.contractsDirty }),
+    seen.push({ status: p.status, rev: state.contractsRev, dirty: state.hasUnsavedContracts }),
   );
 
   return {
@@ -199,7 +199,7 @@ describe('T517-P edit during a sliced write', () => {
     expect(p.status).toBe('error');
     expect(p.lastError).not.toBeNull();
     expect(await read()).toBe(before);
-    expect(p.contractsSettled()).toBe(false);
+    expect(p.hasSettledContracts()).toBe(false);
   });
 
   it('T517-P4 undo back to the saved content during the write (a new revision): not marked for the old one', async () => {

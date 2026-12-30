@@ -3,7 +3,7 @@ import type {
   ProjectSessionOptions,
 } from '@/common/types/features/editor/project-session';
 import { holdFirst } from '@/features/editor/session/first-schema-hold';
-import { addLater, takeLater, takesLater } from '@/features/editor/session/later-nodes';
+import { addLater, takeLater, canTakeLater } from '@/features/editor/session/later-nodes';
 import { answerLeave } from '@/features/editor/session/leave-question';
 import { hush, learn, saveLost, takeReturned } from '@/features/editor/session/lost-schemas';
 import { openFirst } from '@/features/editor/session/open-session';
@@ -24,10 +24,10 @@ import {
 } from '@/features/editor/session/session-context';
 import { createUnsavedWork } from '@/features/editor/session/unsaved-work';
 
-export { barStands } from '@/features/editor/session/lost-schemas';
+export { isLostBarShown } from '@/features/editor/session/lost-schemas';
 export {
-  pointerIdle,
-  pointerPressed,
+  isPointerIdle,
+  isPointerPressed,
   somethingBegun,
   whenReleased,
 } from '@/features/editor/session/pointer';
@@ -56,7 +56,7 @@ export function createProjectSession(options: ProjectSessionOptions): ProjectSes
     leave: () => leaveAt(context, countBegun()),
     holdFirst: () => holdFirst(context),
     holdOpen: (newer) => holdOpen(context, newer),
-    takesLater: () => takesLater(context),
+    canTakeLater: () => canTakeLater(context),
     addLater: (node) => addLater(context, node),
     takeLater: (key) => takeLater(context, key),
     takeReturned: (id) => takeReturned(context, id),

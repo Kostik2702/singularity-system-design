@@ -17,12 +17,12 @@ import { CreateProjectButton } from './create-project-button';
 import { CreateProjectMessages } from './create-project-messages';
 
 /** The id of the text that describes the name field: the error wins over the hint. */
-function describingId({ nameMissing, errorId, duplicate, duplicateId }: NameFieldNotes) {
-  if (nameMissing) {
+function describingId({ isNameMissing, errorId, isDuplicate, duplicateId }: NameFieldNotes) {
+  if (isNameMissing) {
     return errorId;
   }
 
-  if (duplicate) {
+  if (isDuplicate) {
     return duplicateId;
   }
 
@@ -40,15 +40,15 @@ export function CreateProjectDialog({
   const [opener, setOpener] = useOpener(openedBy, onOpenedByChange);
   const [name, setName] = useState('');
   const [createError, setCreateError] = useState<ProjectError | null>(null);
-  const [nameMissing, setNameMissing] = useState(false);
-  const [creating, setCreating] = useState(false);
-  // A ref, not only state: two triggers in one tick both see the same stale `creating`.
+  const [isNameMissing, setNameMissing] = useState(false);
+  const [isCreating, setCreating] = useState(false);
+  // A ref, not only state: two triggers in one tick both see the same stale `isCreating`.
   const inFlight = useRef(false);
   const errorId = useId();
   const duplicateId = useId();
 
   const canCreate = name.trim() !== '';
-  const duplicate =
+  const isDuplicate =
     canCreate && existingNames.some((existing) => nameKey(existing) === nameKey(name));
 
   const close = () => {
@@ -116,8 +116,8 @@ export function CreateProjectDialog({
         title={t('projects.createProject')}
         actions={
           <CreateProjectActions
-            disabled={!canCreate || creating}
-            creating={creating}
+            disabled={!canCreate || isCreating}
+            isCreating={isCreating}
             onCreate={handleCreate}
           />
         }
@@ -126,15 +126,15 @@ export function CreateProjectDialog({
           label={t('projects.create.name')}
           value={name}
           autoFocus
-          aria-invalid={nameMissing || undefined}
-          aria-describedby={describingId({ nameMissing, errorId, duplicate, duplicateId })}
+          aria-invalid={isNameMissing || undefined}
+          aria-describedby={describingId({ isNameMissing, errorId, isDuplicate, duplicateId })}
           onChange={handleNameChange}
           onKeyDown={(event) => submitOnEnter(event, submit)}
         />
         <CreateProjectMessages
-          nameMissing={nameMissing}
+          isNameMissing={isNameMissing}
           errorId={errorId}
-          duplicate={duplicate}
+          isDuplicate={isDuplicate}
           duplicateId={duplicateId}
           createError={createError}
           projectsRoot={projectsRoot}

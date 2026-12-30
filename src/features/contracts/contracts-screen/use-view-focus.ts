@@ -13,12 +13,7 @@ import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
 import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
-import {
-  backTarget,
-  escapeBelongsElsewhere,
-  findTarget,
-  returnToList,
-} from '@/features/contracts/focus';
+import { backTarget, isEscapeTaken, findTarget, returnToList } from '@/features/contracts/focus';
 import { useLostFocus } from '@/features/contracts/status-line';
 
 function initialFocus(phase: ContractsPhaseKind): FocusTarget {
@@ -54,7 +49,7 @@ export function useEscapeBack(back: () => void): void {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key !== KEYBOARD_KEY.escape || escapeBelongsElsewhere(event)) {
+      if (event.key !== KEYBOARD_KEY.escape || isEscapeTaken(event)) {
         return;
       }
 
@@ -118,7 +113,7 @@ export function useRequestedFocus(focus: ContractsViewFocus, selectedKey: string
   const runRequest = useEffectEvent(() => {
     const root = rootRef.current;
 
-    if (focusRequest.returns !== true || root === null) {
+    if (focusRequest.isReturn !== true || root === null) {
       return focusTarget(root, focusRequest);
     }
 

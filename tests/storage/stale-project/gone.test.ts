@@ -32,7 +32,7 @@ interface Said {
   ok: boolean;
   gone?: readonly string[];
   restored?: readonly string[];
-  error?: { code: string; gone?: readonly string[]; removed?: true; schemaLost?: true };
+  error?: { code: string; gone?: readonly string[]; isRemoved?: true; isSchemaLost?: true };
 }
 const said = (answer: unknown): Said => answer as Said;
 const goneIn = (answer: unknown): string[] | undefined => {
@@ -111,7 +111,7 @@ describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
 
     expect(answer.ok).toBe(false);
     expect(goneIn(answer)).toEqual([Y.id]);
-    expect(answer.error!.removed).toBeUndefined();
+    expect(answer.error!.isRemoved).toBeUndefined();
   });
 });
 
@@ -164,7 +164,7 @@ describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: 
     // the refusal to open, where there is one, does not say it either
     const opened = said(await one.load(Y.id));
 
-    expect(opened.error?.removed).toBeUndefined();
+    expect(opened.error?.isRemoved).toBeUndefined();
     expect(goneIn(opened)).toBeUndefined();
     const answer = said(await one.rename(Z.id, 'Новая'));
 
@@ -203,7 +203,7 @@ describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: 
 
         expect(answer.ok).toBe(false);
         expect(goneIn(answer)).toBeUndefined();
-        expect(answer.error!.removed).toBeUndefined();
+        expect(answer.error!.isRemoved).toBeUndefined();
       }
 
       const after = await w.snap();
@@ -249,17 +249,17 @@ describe.each(KINDS)('S-20 the refusal says that the schema was removed: %s', (k
     one.st.log = [];
     const opened = said(await one.load(Y.id));
 
-    expect(opened).toMatchObject({ ok: false, error: { removed: true } });
+    expect(opened).toMatchObject({ ok: false, error: { isRemoved: true } });
     expect(goneIn(opened)).toEqual(idsOf(Y, V));
     // FR-9: one reading, the one SSD-799 brought
     expect(manifestReads(one)).toBe(1);
     const renamed = said(await one.rename(Y.id, 'Новая'));
 
-    expect(renamed).toMatchObject({ ok: false, error: { removed: true } });
+    expect(renamed).toMatchObject({ ok: false, error: { isRemoved: true } });
     expect(goneIn(renamed)).toEqual(idsOf(Y, V));
     const restarted = said(await one.startOver(Y.id));
 
-    expect(restarted).toMatchObject({ ok: false, error: { schemaLost: true } });
+    expect(restarted).toMatchObject({ ok: false, error: { isSchemaLost: true } });
     expect(goneIn(restarted)).toEqual(idsOf(Y, V));
     expect(await w.snap()).toEqual(before);
   });
@@ -278,7 +278,7 @@ describe.each(KINDS)('S-21 another refusal is not told as a removal: %s', (kind)
 
     for (const answer of [await one.load(Y.id), await one.rename(Y.id, 'Новая')].map(said)) {
       expect(answer.error).toMatchObject({ code, path: w.path(Y.file) });
-      expect(answer.error!.removed).toBeUndefined();
+      expect(answer.error!.isRemoved).toBeUndefined();
       expect(answer.error!.gone ?? []).not.toContain(Y.id);
     }
 
@@ -296,7 +296,7 @@ describe.each(KINDS)('S-21 another refusal is not told as a removal: %s', (kind)
     const before = await w.snap();
     const answer = said(await one.startOver(X.id));
 
-    expect(answer).toMatchObject({ ok: false, error: { schemaLost: true } });
+    expect(answer).toMatchObject({ ok: false, error: { isSchemaLost: true } });
     expect(goneIn(answer) ?? []).not.toContain(X.id);
     expect(await w.snap()).toEqual(before);
   });
@@ -313,8 +313,8 @@ describe.each(KINDS)('S-23 the folder holds another project: nobody is lost: %s'
     expect(answer.ok).toBe(false);
     expect(answer.error!.code).toBe('project_mismatch');
     expect(goneIn(answer)).toBeUndefined();
-    expect(answer.error!.removed).toBeUndefined();
-    expect(answer.error!.schemaLost).toBeUndefined();
+    expect(answer.error!.isRemoved).toBeUndefined();
+    expect(answer.error!.isSchemaLost).toBeUndefined();
     await s.intact();
   });
 });
@@ -353,7 +353,9 @@ describe.each(KINDS)(
     it('y.json is not there: Y is lost, X is not, and the file of X is whole', async () => {
       const { w, one, x } = await pointed(false);
 
-      expect(said(await one.load(Y.id))).toMatchObject({ error: { removed: true, gone: [Y.id] } });
+      expect(said(await one.load(Y.id))).toMatchObject({
+        error: { isRemoved: true, gone: [Y.id] },
+      });
       expect(goneIn(await one.rename(Z.id, 'Новая'))).toEqual([Y.id]);
       expect(await idsOnDisk(w)).toEqual([X.id, Z.id]);
       expect(await w.get(X.file)).toBe(x);
@@ -396,7 +398,7 @@ describe('ids that are names of Object or have a quote in them', () => {
     expect(goneIn(await one.rename(Z.id, 'Раз'))).toBeUndefined();
     await take(w, odd);
     expect(goneIn(await one.rename(Z.id, 'Два'))).toEqual([id]);
-    expect(said(await one.load(id))).toMatchObject({ error: { removed: true, gone: [id] } });
+    expect(said(await one.load(id))).toMatchObject({ error: { isRemoved: true, gone: [id] } });
     expect(({} as Record<string, unknown>)['gone']).toBeUndefined();
   });
 });

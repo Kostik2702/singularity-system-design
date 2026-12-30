@@ -83,7 +83,7 @@ function planValueChange(
 function planWrite(root: FoundPart, at: ContractPath, change: ContractValueChange): () => void {
   const walked = walk(root.raw, root.link, at);
 
-  if (walked.found) {
+  if (walked.isFound) {
     return planWriteInObject(walked, change);
   }
 

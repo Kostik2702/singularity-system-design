@@ -24,8 +24,8 @@ export interface OwnContractsBase {
 
 export interface UnsureContractsBase {
   kind: typeof CONTRACTS_OWNERSHIP.unsure;
-  untouched?: true;
-  keep?: true;
+  isUntouched?: true;
+  shouldKeep?: true;
   seen?: ContractsSeen;
 }
 
@@ -35,7 +35,7 @@ export interface UnsureContractsBase {
  */
 export interface ContractsSeen {
   text?: string;
-  dropped: boolean;
+  hasDropped: boolean;
 }
 
 export type ContractsLoad =
@@ -77,22 +77,22 @@ export type NamedFileOwner = Pick<KeptFile, 'owner' | 'file'>;
 
 /** What is said of a copy besides its path: both are of the very bytes that were copied. */
 export interface AsideMarks {
-  dropped?: true;
+  hasDropped?: true;
   other?: ForeignFileOwner;
 }
 
-export type ContractsWriteResult<T> = ProjectSuccess<T> | ContractsWriteFailure;
+export type ContractsWriteResult<Value> = ProjectSuccess<Value> | ContractsWriteFailure;
 
 /**
- * A write of the contracts that did not finish. `written`: the file is on disk, so the base of the
+ * A write of the contracts that did not finish. `isWritten`: the file is on disk, so the base of the
  * caller is `ours` and it is not copied again. The other fields: docs/code/core-types.md.
  */
 export interface ContractsWriteFailure extends AsideMarks {
   ok: false;
   error: ProjectError;
-  written: boolean;
+  isWritten: boolean;
   aside: string | null;
-  repeated?: true;
+  isRepeated?: true;
 }
 
 /**
@@ -103,7 +103,7 @@ export interface ContractsWriteFailure extends AsideMarks {
 export interface ContractsWriteOptions extends ClockOptions {
   reuseAside?: string | null;
   known?: ReadonlySet<string>;
-  onFile?: (text: string, dropped: boolean) => void;
+  onFile?: (text: string, hasDropped: boolean) => void;
 }
 
 /**
@@ -139,13 +139,13 @@ export interface ContractsWritePlace extends ContractsPlace {
   schemaFile: string;
   /** The schemas of the project now: those of `project.json` and the one the call is for. */
   live: Project['manifest']['schemas'];
-  /** `project.json` had an entry of the schema at this read (`ManifestChange.own.seen`). */
-  seen: boolean;
+  /** `project.json` had an entry of the schema at this read (`ManifestChange.own.hasSeenEntry`). */
+  hasSeenEntry: boolean;
 }
 
-/** `unrecorded`: `project.json` has no entry of the schema. */
+/** `isUnrecorded`: `project.json` has no entry of the schema. */
 export interface UnrecordedWritePlace extends ContractsWritePlace {
-  unrecorded?: true;
+  isUnrecorded?: true;
 }
 
 export interface AsideSource {
@@ -160,7 +160,7 @@ export interface AsideTarget {
 
 export interface SchemaStamp {
   stamped: ProjectResult<Project>;
-  written: boolean;
+  isWritten: boolean;
 }
 
 /** What lay on disk: the bytes (what a copy is made of) and the text the adapters would give for them. */

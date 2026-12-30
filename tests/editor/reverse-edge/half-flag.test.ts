@@ -30,7 +30,7 @@ function setup() {
       }
     }),
   });
-  const half = () => store.getState().linkedHalfSaved;
+  const half = () => store.getState().hasHalfSavedLink;
   const save = async () => {
     calls.length = 0;
     writer.start(() => {});
@@ -68,7 +68,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     expect({
       half: t.half(),
       dirty: t.store.getState().isDirty,
-      linked: t.store.getState().linkedUnsaved,
+      linked: t.store.getState().hasUnsavedLink,
     }).toEqual({
       half: false,
       dirty: false,
@@ -125,7 +125,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     t.store.getState().undo();
     t.failS(true);
     await t.save();
-    expect({ half: t.half(), linked: t.store.getState().linkedUnsaved }).toEqual({
+    expect({ half: t.half(), linked: t.store.getState().hasUnsavedLink }).toEqual({
       half: false,
       linked: false,
     });

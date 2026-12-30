@@ -43,7 +43,7 @@ describe('describeContract: a row of the table of FR-12', () => {
     expect(d.signature).toBe('AuthService.Login · server-streaming');
     expect(d.title).toBe('AuthService.Login · server-streaming');
     expect(d.outcomes).toEqual({ ok: ['LoginReply'], errors: ['UNAUTHENTICATED'] });
-    expect(d.flow!.arrows[0]!.stream).toBe(true);
+    expect(d.flow!.arrows[0]!.isStream).toBe(true);
   });
 
   it.each(['server-streaming', 'bidi-streaming'])(
@@ -55,7 +55,7 @@ describe('describeContract: a row of the table of FR-12', () => {
       );
 
       expect(d.signature).toBe(`feed.v1.Feed.Watch · ${call}`);
-      expect(d.flow!.arrows).toEqual([{ dir: 'backward', stream: true, tags: [] }]);
+      expect(d.flow!.arrows).toEqual([{ dir: 'backward', isStream: true, tags: [] }]);
     },
   );
 
@@ -137,26 +137,26 @@ describe('describeContract: flags', () => {
   it('incomplete: set by an empty required part and tells which (FR-15)', () => {
     const empty = describeRaw(http({ path: '' }));
 
-    expect(empty.flags.incomplete).toBe(true);
+    expect(empty.flags.isIncomplete).toBe(true);
     expect(empty.missing).toEqual(['path']);
     const full = describeRaw(http());
 
-    expect(full.flags.incomplete).toBe(false);
+    expect(full.flags.isIncomplete).toBe(false);
     expect(full.missing).toEqual([]);
   });
 
   it('exampleNotJson: any example that does not parse; text that is not JSON does not stop anything (FR-16, FR-29)', () => {
-    expect(describeRaw(http({ example: '{"a": 1}' })).flags.exampleNotJson).toBe(false);
-    expect(describeRaw(http({ example: 'login=a&password=b' })).flags.exampleNotJson).toBe(true);
-    expect(describeRaw(http({ example: '{"a": 1,}' })).flags.exampleNotJson).toBe(true);
+    expect(describeRaw(http({ example: '{"a": 1}' })).flags.hasBrokenExample).toBe(false);
+    expect(describeRaw(http({ example: 'login=a&password=b' })).flags.hasBrokenExample).toBe(true);
+    expect(describeRaw(http({ example: '{"a": 1,}' })).flags.hasBrokenExample).toBe(true);
     expect(
-      describeRaw(http({ responses: [res(200, { example: '[1, 2' })] })).flags.exampleNotJson,
+      describeRaw(http({ responses: [res(200, { example: '[1, 2' })] })).flags.hasBrokenExample,
     ).toBe(true);
     // JSON scalars are JSON; an empty or blank example is not an example
-    expect(describeRaw(http({ example: '42' })).flags.exampleNotJson).toBe(false);
-    expect(describeRaw(http({ example: 'null' })).flags.exampleNotJson).toBe(false);
-    expect(describeRaw(http({ example: '' })).flags.exampleNotJson).toBe(false);
-    expect(describeRaw(http({ example: '  \n ' })).flags.exampleNotJson).toBe(false);
+    expect(describeRaw(http({ example: '42' })).flags.hasBrokenExample).toBe(false);
+    expect(describeRaw(http({ example: 'null' })).flags.hasBrokenExample).toBe(false);
+    expect(describeRaw(http({ example: '' })).flags.hasBrokenExample).toBe(false);
+    expect(describeRaw(http({ example: '  \n ' })).flags.hasBrokenExample).toBe(false);
   });
 
   it('exampleNotJson: looks at the examples of every part of every form', () => {
@@ -173,39 +173,39 @@ describe('describeContract: flags', () => {
           response: { example: bad },
         },
         'grpc',
-      ).flags.exampleNotJson,
+      ).flags.hasBrokenExample,
     ).toBe(true);
     expect(
       describeRaw({ id: 'c', form: 'generic', operation: 'o', outputExample: bad }, 'generic').flags
-        .exampleNotJson,
+        .hasBrokenExample,
     ).toBe(true);
     expect(
       describeRaw(
         { id: 'c', form: 'websocket', message: { name: 'm', direction: 'forward', example: bad } },
         'websocket',
-      ).flags.exampleNotJson,
+      ).flags.hasBrokenExample,
     ).toBe(true);
   });
 
   it('formMismatch: the form against the type of the edge (FR-91); an unknown edge type means generic', () => {
-    expect(describeRaw(http(), 'http').flags.formMismatch).toBe(false);
-    expect(describeRaw(http(), 'grpc').flags.formMismatch).toBe(true);
-    expect(describeRaw(http(), 'soap').flags.formMismatch).toBe(true);
+    expect(describeRaw(http(), 'http').flags.hasFormMismatch).toBe(false);
+    expect(describeRaw(http(), 'grpc').flags.hasFormMismatch).toBe(true);
+    expect(describeRaw(http(), 'soap').flags.hasFormMismatch).toBe(true);
     const generic = { id: 'c', form: 'generic', operation: 'op' };
 
-    expect(describeRaw(generic, 'soap').flags.formMismatch).toBe(false);
-    expect(describeRaw(generic, 'http').flags.formMismatch).toBe(true);
+    expect(describeRaw(generic, 'soap').flags.hasFormMismatch).toBe(false);
+    expect(describeRaw(generic, 'http').flags.hasFormMismatch).toBe(true);
   });
 
   it('formMismatch goes away when the type comes back (a derived mark, nothing stored)', () => {
     const read = readContract(http());
 
-    expect(describeContract(read, 'grpc').flags.formMismatch).toBe(true);
-    expect(describeContract(read, 'http').flags.formMismatch).toBe(false);
+    expect(describeContract(read, 'grpc').flags.hasFormMismatch).toBe(true);
+    expect(describeContract(read, 'http').flags.hasFormMismatch).toBe(false);
   });
 
   it('unknownForm is false for a known form', () => {
-    expect(describeRaw(http()).flags.unknownForm).toBe(false);
+    expect(describeRaw(http()).flags.isUnknownForm).toBe(false);
   });
 });
 
@@ -221,10 +221,10 @@ describe('describeContract: a contract that cannot be read (FR-95)', () => {
     expect(d.title).toBe(title);
     expect(d.signature).toBe(signature);
     expect(d.flags).toEqual({
-      incomplete: false,
-      formMismatch: false,
-      exampleNotJson: false,
-      unknownForm: true,
+      isIncomplete: false,
+      hasFormMismatch: false,
+      hasBrokenExample: false,
+      isUnknownForm: true,
     });
     expect(d.outcomes).toEqual({ ok: [], errors: [] });
     expect(d.missing).toEqual([]);
@@ -232,19 +232,19 @@ describe('describeContract: a contract that cannot be read (FR-95)', () => {
   });
 
   it('a duplicate id is read-only as well', () => {
-    const d = describeContract({ known: false, raw: http(), reason: 'duplicate_id' }, 'http');
+    const d = describeContract({ isKnown: false, raw: http(), reason: 'duplicate_id' }, 'http');
 
-    expect(d.flags.unknownForm).toBe(true);
+    expect(d.flags.isUnknownForm).toBe(true);
     expect(d.flow).toBeNull();
   });
 
   it('does not stumble over what is not an object', () => {
     for (const raw of [null, 'x', 5, []]) {
-      const d = describeContract({ known: false, raw, reason: 'invalid' }, 'http');
+      const d = describeContract({ isKnown: false, raw, reason: 'invalid' }, 'http');
 
       expect(d.title).toBeNull();
       expect(d.signature).toBe('');
-      expect(d.flags.unknownForm).toBe(true);
+      expect(d.flags.isUnknownForm).toBe(true);
     }
   });
 });
@@ -283,7 +283,7 @@ describe('describeContract: the verdict on a long example is kept (NFR-06)', () 
     const equalCopy = describeRaw(http({ example: `${text}`.slice(0) }));
 
     expect(parsesOf(spy, text)).toBe(1);
-    expect(first.flags.exampleNotJson).toBe(false);
+    expect(first.flags.hasBrokenExample).toBe(false);
     expect(again).toEqual(first);
     expect(equalCopy).toEqual(first);
   });
@@ -293,10 +293,10 @@ describe('describeContract: the verdict on a long example is kept (NFR-06)', () 
     const broken = `${text.slice(0, -1)},`;
     const spy = vi.spyOn(JSON, 'parse');
 
-    expect(describeRaw(http({ example: text })).flags.exampleNotJson).toBe(false);
-    expect(describeRaw(http({ example: broken })).flags.exampleNotJson).toBe(true);
-    expect(describeRaw(http({ example: broken })).flags.exampleNotJson).toBe(true);
-    expect(describeRaw(http({ example: text })).flags.exampleNotJson).toBe(false);
+    expect(describeRaw(http({ example: text })).flags.hasBrokenExample).toBe(false);
+    expect(describeRaw(http({ example: broken })).flags.hasBrokenExample).toBe(true);
+    expect(describeRaw(http({ example: broken })).flags.hasBrokenExample).toBe(true);
+    expect(describeRaw(http({ example: text })).flags.hasBrokenExample).toBe(false);
     expect(parsesOf(spy, text)).toBe(1);
     expect(parsesOf(spy, broken)).toBe(1);
   });

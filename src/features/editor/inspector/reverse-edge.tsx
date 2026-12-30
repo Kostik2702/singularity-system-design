@@ -2,10 +2,10 @@ import type { ReverseEdgeProps } from '@/common/types/features/editor/edge-panel
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 
-export function ReverseEdge({ edge, hintId, onReverseEdge, reversePending }: ReverseEdgeProps) {
+export function ReverseEdge({ edge, hintId, onReverseEdge, isReversePending }: ReverseEdgeProps) {
   const { t } = useTranslation();
   const isLoop = edge.from.node === edge.to.node;
-  const isInert = isLoop || reversePending === true;
+  const isInert = isLoop || isReversePending === true;
 
   function reverse() {
     if (isInert) {
@@ -28,7 +28,7 @@ export function ReverseEdge({ edge, hintId, onReverseEdge, reversePending }: Rev
       <Button
         data-testid="inspector-reverse"
         aria-disabled={isInert ? true : undefined}
-        aria-busy={reversePending ? true : undefined}
+        aria-busy={isReversePending ? true : undefined}
         aria-describedby={isLoop ? hintId : undefined}
         onClick={reverse}
       >

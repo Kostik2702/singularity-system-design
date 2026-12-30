@@ -3,7 +3,7 @@ import { Button } from '@/ui/components/button';
 import { Dialog } from './dialog';
 
 const props = {
-  inline: true,
+  isInline: true,
   open: true,
   title: 'Delete sheet',
   description: 'The sheet and all its nodes will be removed.',

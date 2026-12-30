@@ -68,7 +68,7 @@ describe('the order of what is confirmed', () => {
     expect((await Promise.all(results)).map((r) => r.ok)).toEqual([true, false, true]);
     await calm();
     expect(await w.onDisk()).toEqual(['X', 'A2', 'Beta', 'Zulu']);
-    expect([w.open(), w.now().notice?.kind, w.now().busy]).toEqual(['X', 'rename', false]);
+    expect([w.open(), w.now().notice?.kind, w.now().isBusy]).toEqual(['X', 'rename', false]);
     // the next way out is not held up by that failure
     w.session.select(A.id);
     await calm();
@@ -131,7 +131,7 @@ describe('G-32 the creation is over, the queue is not', () => {
     gate.release();
     expect(await created).toEqual(done);
     await arrive(second, 'the removal of B');
-    expect(w.now().busy).toBe(true);
+    expect(w.now().isBusy).toBe(true);
 
     return { removed, second };
   }
@@ -175,7 +175,7 @@ describe('G-32 the creation is over, the queue is not', () => {
       const asked: Promise<{ ok: boolean }>[] = [];
       let free = 0;
       const stop = w.session.subscribe(() => {
-        if (w.now().busy || free > 0) {
+        if (w.now().isBusy || free > 0) {
           return;
         }
 

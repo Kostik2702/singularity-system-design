@@ -8,8 +8,8 @@ export function useExportState(savedFolder: string | undefined): ExportState {
   const [scope, setScope] = useState<ExportScope>(EXPORT_SCOPE.currentDiagram);
   const [format, setFormat] = useState<ExportFormat>(EXPORT_FORMAT.markdown);
   const [chosen, setChosen] = useState(savedFolder);
-  const [unsaved, setUnsaved] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [hasUnsavedChanges, setUnsaved] = useState(false);
+  const [isBusy, setBusy] = useState(false);
   const [files, setFiles] = useState<string[] | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -20,9 +20,9 @@ export function useExportState(savedFolder: string | undefined): ExportState {
     setFormat,
     chosen,
     setChosen,
-    unsaved,
+    hasUnsavedChanges,
     setUnsaved,
-    busy,
+    isBusy,
     setBusy,
     files,
     setFiles,

@@ -15,7 +15,7 @@ export function QueueNotices() {
           {t('queue.sharedUsage', { count: queue.groupSize })}
         </Notice>
       ) : null}
-      {queue.joined ? (
+      {queue.isJoined ? (
         <Notice view="inline" tone="info">
           {t('queue.joined')}
         </Notice>

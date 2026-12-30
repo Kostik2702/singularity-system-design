@@ -32,5 +32,5 @@ export interface EdgeBendsProps {
   send: WaypointCommandSender;
   onAdd: (at: Point) => void;
   onDoubleClick: (event: MouseEvent) => void;
-  onMoving: (moving: boolean) => void;
+  onMoving: (isMoving: boolean) => void;
 }

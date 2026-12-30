@@ -19,7 +19,7 @@ export {
   emptyContractsFile,
   parseContractsFile,
 } from './file';
-export { dropOrphans, holdsOrphans } from './orphans';
+export { dropOrphans, hasOrphans } from './orphans';
 export { contractEntry, selectionEdges } from './selection';
 export {
   CONTRACT_COMMON_KEYS,

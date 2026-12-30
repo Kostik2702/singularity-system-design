@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import { edgeLayout, edgeWaypoints, nodePosition, samePoints } from './layout';
+import { edgeLayout, edgeWaypoints, nodePosition, hasSamePoints } from './layout';
 
 function schemaWith(layout: Record<string, unknown>): Pick<SchemaFile, 'layout'> {
   return { layout: { nodes: {}, edges: {}, ...layout } as SchemaFile['layout'] };
@@ -64,8 +64,8 @@ describe('edgeWaypoints and edgeLayout', () => {
 
 describe('samePoints', () => {
   it('is true for equal lists, including two empty ones', () => {
-    expect(samePoints([], [])).toBe(true);
-    expect(samePoints([{ x: 1, y: 2 }], [{ x: 1, y: 2 }])).toBe(true);
+    expect(hasSamePoints([], [])).toBe(true);
+    expect(hasSamePoints([{ x: 1, y: 2 }], [{ x: 1, y: 2 }])).toBe(true);
   });
 
   // A shorter first list has no point that differs, so `every` alone would call it equal: only the length check rejects it.
@@ -73,24 +73,24 @@ describe('samePoints', () => {
     const p = { x: 1, y: 2 };
     const q = { x: 3, y: 4 };
 
-    expect(samePoints([], [p])).toBe(false);
-    expect(samePoints([p], [p, q])).toBe(false);
+    expect(hasSamePoints([], [p])).toBe(false);
+    expect(hasSamePoints([p], [p, q])).toBe(false);
   });
 
   it('is false when the first list is longer', () => {
     const p = { x: 1, y: 2 };
     const q = { x: 3, y: 4 };
 
-    expect(samePoints([p, q], [p])).toBe(false);
-    expect(samePoints([p], [])).toBe(false);
+    expect(hasSamePoints([p, q], [p])).toBe(false);
+    expect(hasSamePoints([p], [])).toBe(false);
   });
 
   it('is false for another coordinate or another order', () => {
-    expect(samePoints([{ x: 1, y: 2 }], [{ x: 1, y: 3 }])).toBe(false);
-    expect(samePoints([{ x: 1, y: 2 }], [{ x: 2, y: 2 }])).toBe(false);
+    expect(hasSamePoints([{ x: 1, y: 2 }], [{ x: 1, y: 3 }])).toBe(false);
+    expect(hasSamePoints([{ x: 1, y: 2 }], [{ x: 2, y: 2 }])).toBe(false);
     const a = { x: 1, y: 1 };
     const b = { x: 2, y: 2 };
 
-    expect(samePoints([a, b], [b, a])).toBe(false);
+    expect(hasSamePoints([a, b], [b, a])).toBe(false);
   });
 });

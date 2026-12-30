@@ -416,7 +416,7 @@ describe('вид контрактов: загрузка и блокировка'
   it.each([
     [
       'a lost schema',
-      { code: 'schema_not_found', schemaLost: true },
+      { code: 'schema_not_found', isSchemaLost: true },
       'It is no longer in the project: the diagram was removed outside this window.',
     ],
     [

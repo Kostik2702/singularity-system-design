@@ -7,22 +7,22 @@ import { WarningNotices, focusMarkOf, memoByValue } from '@/features/contracts/f
 export const TextFieldView = memoByValue(function TextFieldView({
   path,
   label,
-  mono,
-  hideLabel,
-  numeric,
-  deferred,
+  isMono,
+  isLabelHidden,
+  isNumeric,
+  isDeferred,
   placeholder,
   value,
-  first,
+  isFirst,
   warnings,
   commands,
 }: TextFieldViewProps) {
-  const field = useFieldText(value, deferred, (text) => commands.set(path, text));
+  const field = useFieldText(value, isDeferred, (text) => commands.set(path, text));
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const text = event.target.value;
 
-    if (!numeric) {
+    if (!isNumeric) {
       field.onChange(text);
 
       return;
@@ -37,12 +37,12 @@ export const TextFieldView = memoByValue(function TextFieldView({
     <div className="flex flex-col gap-1">
       <Input
         label={label}
-        hideLabel={hideLabel}
+        isLabelHidden={isLabelHidden}
         value={field.value}
         placeholder={placeholder}
-        className={mono ? 'font-mono' : undefined}
-        inputMode={numeric ? 'numeric' : undefined}
-        {...focusMarkOf(first)}
+        className={isMono ? 'font-mono' : undefined}
+        inputMode={isNumeric ? 'numeric' : undefined}
+        {...focusMarkOf(isFirst)}
         onChange={handleChange}
         onBlur={field.onBlur}
       />

@@ -6,7 +6,7 @@ import {
   isStillHeading,
   stopAwaiting,
 } from '@/features/editor/session/awaited-schema';
-import { halfSaved } from '@/features/editor/session/leave-question';
+import { hasHalfSaved } from '@/features/editor/session/leave-question';
 import { watchEdits } from '@/features/editor/session/operations';
 import { sayIfUntold } from '@/features/editor/session/pending-reversal';
 import { isHeldOnSheet, pointerReleased } from '@/features/editor/session/pointer';
@@ -14,7 +14,7 @@ import { setState } from '@/features/editor/session/session-context';
 
 export function isWorkAtStake(context: SessionContext, current: Session | null): boolean {
   return (
-    current !== null && !context.callbacks.getAutosave() && current.persistence.hasUnsavedChanges()
+    current !== null && !context.callbacks.isAutosaveOn() && current.persistence.hasUnsavedChanges()
   );
 }
 
@@ -42,13 +42,13 @@ export function stopDeparting(context: SessionContext, target: string | undefine
  * with the sheet live. `true`: it waited, so a write or a reversal may have started.
  */
 export async function waitForGesture(context: SessionContext): Promise<boolean> {
-  if (context.operations.postponing || !isHeldOnSheet()) {
+  if (context.operations.isPostponing || !isHeldOnSheet()) {
     return false;
   }
 
-  setState(context, { unlocked: true });
+  setState(context, { isUnlocked: true });
   await pointerReleased({ isAny: true, isEndless: true });
-  setState(context, { unlocked: false });
+  setState(context, { isUnlocked: false });
 
   return true;
 }
@@ -57,12 +57,12 @@ export async function whileDeparting<Result>(
   context: SessionContext,
   task: () => Promise<Result>,
 ): Promise<Result> {
-  context.sessions.departing = true;
+  context.sessions.isDeparting = true;
 
   try {
     return await task();
   } finally {
-    context.sessions.departing = false;
+    context.sessions.isDeparting = false;
     context.awaited.beingOpened = null;
   }
 }
@@ -78,14 +78,14 @@ export async function waitUntilSettled(
     if (context.reversal.pending !== null) {
       const end = await context.reversal.pending;
 
-      if (end.refused) {
+      if (end.isRefused) {
         sayIfUntold(context, end);
 
         return false;
       }
 
       // the reversal that was waited for is not an edit made during the creation
-      context.operations.editedSince = watchEdits(context);
+      context.operations.hasEditedSince = watchEdits(context);
     } else if (underWay === null) {
       return true;
     } else {
@@ -118,7 +118,7 @@ export async function discardThen<Result>(
       await underWay;
     }
 
-    return halfSaved(context) ? halfway() : await go(true);
+    return hasHalfSaved(context) ? halfway() : await go(true);
   } finally {
     if (context.state.session === current && !context.sessions.discarded.has(current.key)) {
       release();

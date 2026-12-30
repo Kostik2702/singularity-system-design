@@ -24,7 +24,7 @@ import type { ReversalGate } from './session-commands';
 export interface SessionViewProps {
   model: EditorSession;
   session: Session;
-  autosave: boolean;
+  isAutosaveOn: boolean;
   onToggleAutosave(): void;
 }
 
@@ -32,7 +32,7 @@ export interface SessionViewProps {
 export interface SessionHost {
   /** How the palette of the column adds a type to the open sheet. */
   addRef: RefObject<((type: string) => void) | null>;
-  exportOpen: boolean;
+  isExportOpen: boolean;
   onExportOpen(open: boolean): void;
   /** The session `key` shows its contracts, so there is no left column; null: back on the sheet. */
   onContracts(key: number | null): void;
@@ -56,7 +56,7 @@ export interface ViewSwitchState {
    * The hidden sheet stays mounted right after the view opens: taking it down is a long task that
    * would delay the entry, so it gets a task of its own.
    */
-  holdSheet: boolean;
+  shouldHoldSheet: boolean;
   /** Taken at the entry; `Canvas` gets it back when the sheet is drawn again. */
   returnViewport: Viewport | null;
   /** Counts the returns to the schema: each one puts the focus on the contracts button. */
@@ -72,7 +72,7 @@ export interface InspectorPaneProps extends Omit<
 
 export interface SchemaBranchProps extends SessionViewProps, SessionHost {
   /** False while the branch is only kept for one more task under the contracts view: its keys are not its own then. */
-  active: boolean;
+  isActive: boolean;
   initialViewport: Viewport | undefined;
   returns: number;
   onEnterContracts(selection: ContractSelection, viewport: Viewport): void;
@@ -149,7 +149,7 @@ export interface SheetLinksInput {
   onEnterContracts: SchemaBranchProps['onEnterContracts'];
   addNode(type: string, at?: Point): void;
   addRef: SessionHost['addRef'];
-  isModelBusy: EditorSession['busy'];
+  isModelBusy: EditorSession['isBusy'];
   takeLater: EditorSession['takeLater'];
   sessionKey: number;
 }

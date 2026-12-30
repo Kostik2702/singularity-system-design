@@ -31,8 +31,8 @@ const inFile = async (w: World) => {
 const onSheet = (w: World) =>
   Object.values(w.now().session!.store.getState().schema.nodes).map((n) => n.name);
 /** The sheet takes the mouse: it is not shown as unavailable. */
-const live = (w: World) => !w.now().busy || w.now().unlocked === true;
-const sheet = (w: World) => [w.open(), w.now().busy, w.now().unlocked === true];
+const live = (w: World) => !w.now().isBusy || w.now().isUnlocked === true;
+const sheet = (w: World) => [w.open(), w.now().isBusy, w.now().isUnlocked === true];
 const fake = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
 
 describe('S-3: the gesture changes nothing, the new schema is opened after the release', () => {

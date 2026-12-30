@@ -81,7 +81,7 @@ describe('S-16 the question of a way out names the reason', () => {
     const question = await s.asked();
 
     expect(s.codeOf(question.error)).toBe(MISMATCH);
-    expect(question.linkedHalfSaved ?? false).toBe(false);
+    expect(question.hasHalfSavedLink ?? false).toBe(false);
     await r.intact();
   });
 
@@ -102,7 +102,7 @@ describe('S-16 the question of a way out names the reason', () => {
     }
 
     expect(s.codeOf(state.error)).toBe(MISMATCH);
-    expect(state.linkedHalfSaved ?? false).toBe(false);
+    expect(state.hasHalfSavedLink ?? false).toBe(false);
     await r.intact();
     s.guard.answer('cancel');
     await closing.done;
@@ -259,7 +259,7 @@ describe('a reversal and the folder of another project', () => {
     ]);
     expect(s.status()).toBe('error');
     expect(s.failure()).toBe(MISMATCH);
-    expect(s.editor().linkedHalfSaved).toBe(true);
+    expect(s.editor().hasHalfSavedLink).toBe(true);
     await r.intact();
 
     return { r, s };
@@ -272,13 +272,13 @@ describe('a reversal and the folder of another project', () => {
     await r.swap();
     await s.save();
     expect(s.status()).toBe('error');
-    expect(s.editor().linkedHalfSaved).toBe(false);
+    expect(s.editor().hasHalfSavedLink).toBe(false);
     expect(s.editor().schema.edges[0]!.from).toEqual({ node: 'n_2' });
     await r.intact();
     s.session.leave();
     const question = await s.asked();
 
-    expect(question.linkedHalfSaved ?? false).toBe(false);
+    expect(question.hasHalfSavedLink ?? false).toBe(false);
     s.session.answerLeave('cancel');
     await until(() => expect(s.question()).toBeNull());
     await r.back();
@@ -322,7 +322,7 @@ describe('a reversal and the folder of another project', () => {
     await s.save();
     expect(s.failure()).toBe('io');
     s.session.leave();
-    expect((await s.asked()).linkedHalfSaved).toBe(true);
+    expect((await s.asked()).hasHalfSavedLink).toBe(true);
     s.session.answerLeave('discard');
     expect(s.onLeave).not.toHaveBeenCalled();
     expect(s.question()).not.toBeNull();
@@ -337,12 +337,12 @@ describe('a reversal and the folder of another project', () => {
         const closing = s.close();
         const state = await s.closing();
 
-        expect(state.linkedHalfSaved ?? false).toBe(false);
+        expect(state.hasHalfSavedLink ?? false).toBe(false);
         // the reason is told once "Save" was tried under the question: a decision of the lead (27.12)
         s.guard.answer('save');
         await until(() => expect(s.guard.getState().error).not.toBeNull());
         expect(s.codeOf((await s.closing()).error)).toBe(MISMATCH);
-        expect(s.guard.getState().linkedHalfSaved ?? false).toBe(false);
+        expect(s.guard.getState().hasHalfSavedLink ?? false).toBe(false);
         s.guard.answer('discard');
         await closing.done;
         expect(closing.stopped()).toBe(false);
@@ -355,7 +355,7 @@ describe('a reversal and the folder of another project', () => {
 
         const question = await s.asked();
 
-        expect(question.linkedHalfSaved ?? false).toBe(false);
+        expect(question.hasHalfSavedLink ?? false).toBe(false);
         s.session.answerLeave('discard');
 
         if (way === 'to Z') {
@@ -377,7 +377,7 @@ describe('a reversal and the folder of another project', () => {
     const question = await s.asked();
 
     expect(s.codeOf(question.error)).toBe(MISMATCH);
-    expect(question.linkedHalfSaved ?? false).toBe(false);
+    expect(question.hasHalfSavedLink ?? false).toBe(false);
     s.session.answerLeave('discard');
     await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
     await twoAutosaves();

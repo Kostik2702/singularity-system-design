@@ -6,17 +6,17 @@ export const RESERVED_IDS: readonly string[] = ['__proto__', 'constructor', 'pro
 
 /** Every key of Object.prototype that is a legal id: all but the reserved ones. */
 export const PROTO_KEYS: readonly string[] = Object.getOwnPropertyNames(Object.prototype).filter(
-  (k) => !RESERVED_IDS.includes(k),
+  (key) => !RESERVED_IDS.includes(key),
 );
 
 function targets(): object[] {
   const list: object[] = [Object, Object.prototype, Function.prototype, Array.prototype];
 
-  for (const k of PROTO_KEYS) {
-    const v = Object.getOwnPropertyDescriptor(Object.prototype, k)?.value;
+  for (const key of PROTO_KEYS) {
+    const value = Object.getOwnPropertyDescriptor(Object.prototype, key)?.value;
 
-    if (typeof v === 'function') {
-      list.push(v as object);
+    if (typeof value === 'function') {
+      list.push(value as object);
     }
   }
 

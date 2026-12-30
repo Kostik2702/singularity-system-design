@@ -163,7 +163,9 @@ describe('another schema is opened while the refusal stands', () => {
       s.session.select(Z.id);
       await until(() => expect(s.question()).not.toBeNull());
       s.session.answerLeave('save');
-      await until(() => expect(s.session.getSnapshot().busy && s.question() === null).toBe(false));
+      await until(() =>
+        expect(s.session.getSnapshot().isBusy && s.question() === null).toBe(false),
+      );
 
       if (s.question() !== null) {
         await cancelQuestion(s);
@@ -187,7 +189,7 @@ describe('another schema is opened while the refusal stands', () => {
 
     s.session.select(X.id);
     await until(() =>
-      expect(s.session.getSnapshot()).toMatchObject({ busy: false, loading: false }),
+      expect(s.session.getSnapshot()).toMatchObject({ isBusy: false, isLoading: false }),
     );
     expect(allWrites(s, from)).toEqual([]);
     expect(s.session.getSnapshot().notice).not.toBeNull();
@@ -219,7 +221,7 @@ describe('a reversal: the contracts are first, the return of the sheet is refuse
     expect([await s.w.has(X.file), await s.w.has(XC)]).toEqual([false, false]);
     const question = await s.leave();
 
-    expect(question.linkedHalfSaved ?? false).toBe(false);
+    expect(question.hasHalfSavedLink ?? false).toBe(false);
     await cancelQuestion(s);
     s.st.mend();
     await s.save();
@@ -336,7 +338,7 @@ describe('another action while the refusal stands', () => {
     }
 
     await ACTIONS[what]!(s);
-    await until(() => expect(s.session.getSnapshot().busy).toBe(false));
+    await until(() => expect(s.session.getSnapshot().isBusy).toBe(false));
     await until(() => expect(s.open().persistence.underWay()).toBeNull());
 
     // «Сохранено» only over a whole X

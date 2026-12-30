@@ -25,7 +25,7 @@ describe('Notice bar', () => {
 
   it('danger с showIcon=false: вне режима только span с текстом, значок ошибки скрыт', () => {
     render(
-      <Notice view="bar" tone="danger" showIcon={false}>
+      <Notice view="bar" tone="danger" hasIcon={false}>
         msg
       </Notice>,
     );
@@ -76,7 +76,7 @@ describe('Notice bar', () => {
       expect(icon?.getAttribute('data-icon') ?? null, `${view}/${tone}`).toBe(expected[tone]);
       unmount();
       const off = render(
-        <Notice view={view} tone={tone} showIcon={false}>
+        <Notice view={view} tone={tone} hasIcon={false}>
           m
         </Notice>,
       );

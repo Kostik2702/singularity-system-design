@@ -56,7 +56,7 @@ async function reopen(w: World) {
   const session = createProjectSession({
     storage: a,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: vi.fn(),
   });
 

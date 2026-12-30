@@ -6,13 +6,13 @@ export interface SaveSchedulerOptions {
   delayMs: number;
   isDirty: () => boolean;
   /** Read at the moment of every decision, not once. */
-  getAutosave: () => boolean;
+  isAutosaveOn: () => boolean;
   /** Called after a write started or ended: the status may have changed. */
   onChange: () => void;
 }
 
 export interface SaveScheduler {
-  readonly disposed: boolean;
+  readonly isDisposed: boolean;
   /** Arms the timer at the start of the session when something is already unsaved. */
   begin(): void;
   /** The schema changed: restarts the quiet period. */
@@ -21,9 +21,9 @@ export interface SaveScheduler {
   writeContracts(): void;
   /**
    * Waits for the running write and keeps writing while `mayStart()` allows; stops at the first
-   * failure. After `detach()` nothing is started, unless `afterDetach` (the final flush of `close()`).
+   * failure. After `detach()` nothing is started, unless `isAfterDetach` (the final flush of `close()`).
    */
-  settle(mayStart: () => boolean, afterDetach?: boolean): Promise<void>;
+  settle(mayStart: () => boolean, isAfterDetach?: boolean): Promise<void>;
   /** No write starts from the timer any more. */
   detach(): void;
 }
@@ -33,10 +33,10 @@ export interface ScheduledWriteEnd {
 }
 
 export interface SaveSchedulerContext extends Readonly<SaveSchedulerOptions> {
-  disposed: boolean;
+  isDisposed: boolean;
   timer: ReturnType<typeof setTimeout> | null;
   // the autosave timer fired while a write was running: write again right after it
-  rerun: boolean;
+  shouldRerun: boolean;
   // the last cycle of the contracts alone: its failure says nothing of the sheet, so `settle` goes on after it
   contractsRun: Promise<boolean> | null;
 }

@@ -308,7 +308,7 @@ describe('S-5: one loss is one copy and one bar', () => {
     await until(() => expect(r.open().schemaId).toBe(Z.id));
     expect(await r.copies()).toEqual([OLD]);
     await until(() => expect(r.bars()).toHaveLength(1));
-    expect(r.notice()).toMatchObject({ kind: 'contractsAside', dropped: true });
+    expect(r.notice()).toMatchObject({ kind: 'contractsAside', hasDropped: true });
     await keptOnce(r, OLD, { e1: ['mine'] });
     r.session.select(X.id);
     await until(() => expect(r.open().schemaId).toBe(X.id));
@@ -419,7 +419,7 @@ describe('S-13: the copy was put back in its place while the window was open', (
     expect(r.notice()).toEqual({
       kind: 'contractsAside',
       path: r.w.path((await r.copyNames())[0]!),
-      dropped: true,
+      hasDropped: true,
     });
     expect((await r.titles()).e1).toEqual(['last']);
     expect(Object.keys(await r.titles())).not.toContain('e2');

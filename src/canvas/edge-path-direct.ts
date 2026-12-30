@@ -15,8 +15,8 @@ export function directRoute(
   const stops: Point[] = [source, ...waypoints, target];
   const raw: Point[] = [{ x: source.x, y: source.y }];
   // whether the leg that has just been drawn was horizontal; the source side stands in for the first
-  let horizontal = isHorizontalSide(source.side);
-  let first = true;
+  let isHorizontal = isHorizontalSide(source.side);
+  let isFirst = true;
 
   for (let i = 1; i < stops.length; i++) {
     const from = stops[i - 1];
@@ -26,28 +26,28 @@ export function directRoute(
       continue;
     }
 
-    const last = i === stops.length - 1;
+    const isLast = i === stops.length - 1;
 
     if (from.x !== to.x && from.y !== to.y) {
       // true: the first leg is horizontal, to (b.x, a.y)
-      let horizontalFirst: boolean;
+      let isHorizontalFirst: boolean;
 
-      if (last) {
-        horizontalFirst = !isHorizontalSide(target.side);
-      } else if (first) {
-        horizontalFirst = isHorizontalSide(source.side);
+      if (isLast) {
+        isHorizontalFirst = !isHorizontalSide(target.side);
+      } else if (isFirst) {
+        isHorizontalFirst = isHorizontalSide(source.side);
       } else {
-        horizontalFirst = !horizontal;
+        isHorizontalFirst = !isHorizontal;
       }
 
-      raw.push(horizontalFirst ? { x: to.x, y: from.y } : { x: from.x, y: to.y });
-      horizontal = !horizontalFirst;
+      raw.push(isHorizontalFirst ? { x: to.x, y: from.y } : { x: from.x, y: to.y });
+      isHorizontal = !isHorizontalFirst;
     } else {
-      horizontal = isLegHorizontal(from, to, horizontal);
+      isHorizontal = isLegHorizontal(from, to, isHorizontal);
     }
 
     raw.push({ x: to.x, y: to.y });
-    first = false;
+    isFirst = false;
   }
 
   return simplify(raw);
@@ -57,8 +57,8 @@ function isHorizontalSide(side: PathAnchor['side']): boolean {
   return side === SIDE.left || side === SIDE.right;
 }
 
-/** A leg of no length leaves it `wasHorizontal`. */
-function isLegHorizontal(from: Point, to: Point, wasHorizontal: boolean): boolean {
+/** A leg of no length leaves it `isPreviousHorizontal`. */
+function isLegHorizontal(from: Point, to: Point, isPreviousHorizontal: boolean): boolean {
   if (from.y === to.y && from.x !== to.x) {
     return true;
   }
@@ -67,5 +67,5 @@ function isLegHorizontal(from: Point, to: Point, wasHorizontal: boolean): boolea
     return false;
   }
 
-  return wasHorizontal;
+  return isPreviousHorizontal;
 }

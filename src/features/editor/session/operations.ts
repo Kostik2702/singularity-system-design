@@ -31,7 +31,7 @@ async function exclusive(
   task: () => Promise<void>,
   options: AttemptOptions,
 ): Promise<void> {
-  if (context.state.busy) {
+  if (context.state.isBusy) {
     return;
   }
 
@@ -47,7 +47,7 @@ async function exclusive(
   }
 }
 
-/** `null` when another operation was running. `busy` is taken in the same tick. */
+/** `null` when another operation was running. `isBusy` is taken in the same tick. */
 export async function attempt<Result>(
   context: SessionContext,
   task: () => Promise<Result>,
@@ -69,30 +69,30 @@ export async function attempt<Result>(
 function beginOperation(context: SessionContext, options: AttemptOptions): OperationRun {
   const { operations, later } = context;
   const { postpones, isSchemaKept = postpones !== undefined } = options;
-  const notice = operations.following ? context.state.notice : null;
+  const notice = operations.isFollowing ? context.state.notice : null;
 
-  operations.following = true;
-  operations.unasked = false;
-  operations.postponing = postpones !== undefined;
-  operations.pointerHeld = operations.postponing ? pointerReleased() : Promise.resolve();
+  operations.isFollowing = true;
+  operations.isUnasked = false;
+  operations.isPostponing = postpones !== undefined;
+  operations.pointerHeld = operations.isPostponing ? pointerReleased() : Promise.resolve();
   const held = operations.pointerHeld;
   // what the press that began it started goes on on a live screen
-  const isPressed = operations.postponing && pointer.pressed && pointer.fresh;
+  const isPressed = operations.isPostponing && pointer.isPressed && pointer.isFresh;
 
   notePress(context, isPressed);
-  later.takesNodes = isPressed || postpones === NOTICE_KIND.create;
-  operations.editedSince = watchEdits(context);
+  later.canTakeNodes = isPressed || postpones === NOTICE_KIND.create;
+  operations.hasEditedSince = watchEdits(context);
   const isInHand = isSchemaKept && !isPressed && isHeldOnSheet();
   const run: OperationRun = { postpones, held, isFinished: false, thrown: null };
 
-  setState(context, { busy: true, unlocked: isPressed || isInHand, notice });
+  setState(context, { isBusy: true, isUnlocked: isPressed || isInHand, notice });
   unlockWhileHeld(context, run, { isPressed, isInHand });
 
   return run;
 }
 
 function notePress({ operations }: SessionContext, isPressed: boolean): void {
-  operations.pressedControl =
+  operations.hasPressedControl =
     isPressed && Boolean(pointer.target?.closest?.(CONTROL)?.closest('[data-keeps-schema]'));
   operations.begunByPress = isPressed
     ? { presses: pointer.presses, failureCount: operations.failureCount }
@@ -105,14 +105,14 @@ function unlockWhileHeld(
   { isPressed, isInHand }: OperationPress,
 ): void {
   if (isPressed) {
-    void run.held.then(() => setState(context, { unlocked: hasWorked(context) }));
+    void run.held.then(() => setState(context, { isUnlocked: hasWorked(context) }));
   }
 
   // a release that comes after the end changes nothing: the next operation decides anew
   if (isInHand) {
     void pointerReleased({ isAny: true, isEndless: true }).then(() => {
       if (!run.isFinished) {
-        setState(context, { unlocked: hasWorked(context) });
+        setState(context, { isUnlocked: hasWorked(context) });
       }
     });
   }
@@ -141,9 +141,9 @@ async function finishOperation(
     hand(context);
   }
 
-  operations.postponing = false;
+  operations.isPostponing = false;
   run.isFinished = true;
-  setState(context, { busy: false, unlocked: false });
+  setState(context, { isBusy: false, isUnlocked: false });
 
   // the screen adds the kept types before the schema is left or written by the guard of the window
   if (later.handed !== null && later.handed.nodes.length > 0) {
@@ -163,7 +163,7 @@ function runNext(context: SessionContext): void {
     return;
   }
 
-  operations.following = false;
+  operations.isFollowing = false;
   const answered = operations.answeredLater;
 
   operations.answeredLater = null;
@@ -175,13 +175,13 @@ function runNext(context: SessionContext): void {
 
     operations.postponed = null;
 
-    if (next !== null && operations.failureCount === next.failureCount && !sessions.frozen) {
+    if (next !== null && operations.failureCount === next.failureCount && !sessions.isFrozen) {
       next.run();
     }
   }
 
   // nothing runs that could still bring it
-  if (!context.state.busy && !operations.following) {
+  if (!context.state.isBusy && !operations.isFollowing) {
     arrive(context);
   }
 }
@@ -216,7 +216,7 @@ export function watchEdits(context: SessionContext): () => boolean {
 }
 
 /** The new schema is not opened over what the user does with the open one. */
-export function stays(context: SessionContext): boolean {
+export function shouldStay(context: SessionContext): boolean {
   const { openHolders, confirmed } = context.operations;
 
   return hasWorked(context) || openHolders.size > 0 || confirmed.length > 0;
@@ -228,7 +228,7 @@ export function supersede(context: SessionContext, { isClosing }: SupersedeOptio
   }
 }
 
-export function holdOpen(context: SessionContext, newer?: (closing?: true) => void): () => void {
+export function holdOpen(context: SessionContext, newer?: (isClosing?: true) => void): () => void {
   supersede(context);
   const held = { newer };
 
@@ -243,13 +243,13 @@ export function inTurn(
   context: SessionContext,
   run: () => Promise<SchemaOperationResult>,
 ): Promise<SchemaOperationResult> {
-  if (!context.operations.following) {
+  if (!context.operations.isFollowing) {
     return run();
   }
 
   return new Promise((resolve, reject) => {
-    context.operations.confirmed.push((drop) => {
-      if (drop) {
+    context.operations.confirmed.push((shouldDrop) => {
+      if (shouldDrop) {
         resolve({ ok: false, error: null });
       } else {
         run().then(resolve, reject);

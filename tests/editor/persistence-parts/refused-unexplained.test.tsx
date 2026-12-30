@@ -24,13 +24,13 @@ function storeOf(schemaDirty: boolean): PersistableStore {
   const state: PersistableState = {
     schema: blankSchema({ name: 'X' }),
     contracts: { kind: 'ready', doc: emptyContractsFile('s') },
-    schemaDirty,
-    contractsDirty: true,
+    hasUnsavedSchema: schemaDirty,
+    hasUnsavedContracts: true,
     schemaEpoch: 0,
     schemaRev: schemaDirty ? 1 : 0,
     contractsRev: 1,
-    linkedUnsaved: false,
-    linkedHalfSaved: false,
+    hasUnsavedLink: false,
+    hasHalfSavedLink: false,
     markSaved: () => {},
   };
 
@@ -59,7 +59,7 @@ it.each([
     store: storeOf(sheet !== null),
     saveSchema: () => (sheet ? Promise.reject(sheet) : Promise.resolve()),
     saveContracts: () => Promise.reject(contracts),
-    getAutosave: () => true,
+    isAutosaveOn: () => true,
   });
 
   await p.save();
@@ -73,7 +73,7 @@ it.each([
       freeze: () => {},
       unfreeze: () => {},
     }),
-    getAutosave: () => true,
+    isAutosaveOn: () => true,
   });
 
   render(<CloseGuardDialog guard={guard} />);

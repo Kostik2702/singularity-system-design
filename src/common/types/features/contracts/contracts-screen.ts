@@ -23,12 +23,12 @@ export interface ContractsNav {
   key: string;
   level: ContractsLevel;
   rowKey: string | null;
-  editing: boolean;
+  isEditing: boolean;
 }
 
 export interface ContractsScreenFullProps extends ContractsScreenProps {
   /** True while the history must not move: "Undo" of an announcement does nothing then. */
-  historyHeld?(): boolean;
+  isHistoryHeld?(): boolean;
   /** A new `id` is a new step. */
   step?: HistoryStepNotice | null;
   /** "Undo" of an announcement ran a step on these edges; the answer comes back as `step`. */
@@ -38,14 +38,14 @@ export interface ContractsScreenFullProps extends ContractsScreenProps {
 export interface ContractEditBar {
   addLabel: string;
   /** False in an empty list, which has an "Add" of its own. */
-  showAdd: boolean;
+  shouldShowAdd: boolean;
   onAdd: () => void;
   /** Only a contract of a known form can be edited. */
-  editable: boolean;
+  isEditable: boolean;
   hasRow: boolean;
   /** Only a contract with an id in the file can be duplicated and deleted. */
   hasId: boolean;
-  editing: boolean;
+  isEditing: boolean;
   onToggle: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -54,7 +54,7 @@ export interface ContractEditBar {
 /** A part of the top bar path after the project: a button with `onActivate`, else text. */
 export interface TrailItem {
   label: string;
-  mono?: boolean;
+  isMono?: boolean;
   onActivate?: () => void;
 }
 

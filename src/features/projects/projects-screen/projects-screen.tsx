@@ -13,14 +13,14 @@ import { ProjectsEmpty } from './projects-empty';
 import { ProjectsFooter } from './projects-footer';
 import { ProjectsList } from './projects-list';
 
-export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps) {
+export function ProjectsScreen({ onOpen, isCovered = false }: ProjectsScreenProps) {
   const { t } = useTranslation();
   const { projectsRoot, openSettings } = useAppContext();
   const { list } = useProjectList();
-  const { change: changeFolder, failed: folderFailed } = useChangeProjectsFolder();
+  const { change: changeFolder, hasFailed: hasFolderFailed } = useChangeProjectsFolder();
 
   const [createdBy, setCreatedBy] = useState<HTMLButtonElement | null>(null);
-  const windowOpen = covered || createdBy !== null;
+  const isWindowOpen = isCovered || createdBy !== null;
 
   const names =
     list.status === LOAD_STATUS.ready
@@ -28,7 +28,7 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
       : [];
   const repeated = repeatedNameKeys(names);
 
-  const mainRef = useListFocus(list.status, windowOpen);
+  const mainRef = useListFocus(list.status, isWindowOpen);
 
   const isEmpty = list.status === LOAD_STATUS.ready && list.listings.length === 0;
 
@@ -68,7 +68,7 @@ export function ProjectsScreen({ onOpen, covered = false }: ProjectsScreenProps)
 
         <ProjectsFooter
           listStatus={list.status}
-          folderFailed={folderFailed}
+          hasFolderFailed={hasFolderFailed}
           projectsRoot={projectsRoot}
           onChangeFolder={handleChangeFolder}
         />

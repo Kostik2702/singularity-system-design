@@ -141,7 +141,7 @@ describe('Dialog', () => {
       <>
         <Button>Before</Button>
         <Dialog
-          inline
+          isInline
           open
           title="Static"
           description="Shown in place."
@@ -178,12 +178,12 @@ describe('Dialog', () => {
   });
 
   it('inline-окно скрыто при open=false', () => {
-    render(<Dialog inline open={false} title="Hidden" />);
+    render(<Dialog isInline open={false} title="Hidden" />);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('inline-окно не закрывается по Esc, если значение управляется снаружи', async () => {
-    render(<Dialog inline open title="Static" />);
+    render(<Dialog isInline open title="Static" />);
     await userEvent.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Static' })).toBeTruthy();
   });
@@ -318,7 +318,7 @@ describe('Dialog, открытый из пункта Select: возврат фо
 });
 
 describe('Dialog size', () => {
-  const inlineProps = { inline: true, open: true, title: 'T' } as const;
+  const inlineProps = { isInline: true, open: true, title: 'T' } as const;
 
   it('по умолчанию окно прежней ширины 384px (w-96)', () => {
     render(<Dialog {...inlineProps} />);
@@ -350,7 +350,7 @@ describe('Dialog data-testid', () => {
   });
 
   it('у inline-окна маркер тоже на панели', () => {
-    render(<Dialog inline open title="T" data-testid="panel" />);
+    render(<Dialog isInline open title="T" data-testid="panel" />);
     expect(screen.getByTestId('panel')).toBe(screen.getByRole('dialog'));
   });
 
@@ -367,7 +367,7 @@ describe('Dialog: длинное слово и высокое окно', () => {
   ];
 
   it.each(panels)('%s: панель переносит слово, которое не помещается', (_name, inline) => {
-    render(<Dialog inline={inline} open title="T" />);
+    render(<Dialog isInline={inline} open title="T" />);
     const cls = screen.getByRole('dialog').className.split(' ');
 
     expect(cls).toContain('break-words');
@@ -377,7 +377,7 @@ describe('Dialog: длинное слово и высокое окно', () => {
   });
 
   it.each(panels)('%s: панель не выше экрана и прокручивается целиком', (_name, inline) => {
-    render(<Dialog inline={inline} open title="T" />);
+    render(<Dialog isInline={inline} open title="T" />);
     const cls = screen.getByRole('dialog').className.split(' ');
 
     expect(cls).toContain('max-h-full');
@@ -398,7 +398,7 @@ describe('Dialog: прокручивается только тело', () => {
 
   it.each([false, true])('без признака тело лежит прямо в панели (inline=%s)', (inline) => {
     render(
-      <Dialog {...props} inline={inline}>
+      <Dialog {...props} isInline={inline}>
         <p>body</p>
       </Dialog>,
     );
@@ -411,7 +411,7 @@ describe('Dialog: прокручивается только тело', () => {
 
   it.each([false, true])('с признаком прокручивается обёртка тела (inline=%s)', (inline) => {
     render(
-      <Dialog {...props} inline={inline} scrollBody>
+      <Dialog {...props} isInline={inline} isBodyScrollable>
         <p>body</p>
       </Dialog>,
     );
@@ -433,7 +433,7 @@ describe('Dialog: прокручивается только тело', () => {
   });
 
   it('с признаком без тела пустой обёртки нет', () => {
-    render(<Dialog inline open title="T" scrollBody />);
+    render(<Dialog isInline open title="T" isBodyScrollable />);
     expect(screen.getByRole('dialog').querySelector('div')).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { Icon } from '@/ui/components/icon';
 export const PLACEHOLDER_DELAY_MS = 150;
 
 export function LoadingPlaceholder({ t }: LoadingPlaceholderProps) {
-  const [shown, setShown] = useState(false);
+  const [isShown, setShown] = useState(false);
 
   useEffect(() => {
     const id = setTimeout(() => setShown(true), PLACEHOLDER_DELAY_MS);
@@ -14,7 +14,7 @@ export function LoadingPlaceholder({ t }: LoadingPlaceholderProps) {
     return () => clearTimeout(id);
   }, []);
 
-  if (!shown) {
+  if (!isShown) {
     return null;
   }
 

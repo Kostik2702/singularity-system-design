@@ -239,11 +239,11 @@ describe('clearing a required key through setContractValue keeps the contract re
       it(`${form}.${key}`, () => {
         const raw = { ...sample(form), [key]: 'filled' };
 
-        expect(readContract(raw).known).toBe(true);
+        expect(readContract(raw).isKnown).toBe(true);
         const after = clear(raw, [key]);
 
         expect(after[key]).toBe('');
-        expect(readContract(after).known).toBe(true);
+        expect(readContract(after).isKnown).toBe(true);
       });
     }
   }
@@ -287,11 +287,11 @@ describe('clearing a required key through setContractValue keeps the contract re
   it.each(parts)('%s', (_what, form, extra, path) => {
     const raw = { ...sample(form), ...extra };
 
-    expect(readContract(raw).known).toBe(true);
+    expect(readContract(raw).isKnown).toBe(true);
     const after = clear(raw, path);
 
     expect(at(after, path.slice(0, -1))).toHaveProperty(path[path.length - 1] as string, '');
-    expect(readContract(after).known).toBe(true);
+    expect(readContract(after).isKnown).toBe(true);
   });
 
   it('an optional key is still removed, in the same places', () => {
@@ -319,9 +319,9 @@ describe('clearing a required key through setContractValue keeps the contract re
     const after = clear({ ...sample('http'), path: '/x' }, ['path']);
     const description = describeContract(readContract(after), 'http');
 
-    expect(description.flags.unknownForm).toBe(false);
+    expect(description.flags.isUnknownForm).toBe(false);
     expect(description.missing).toContain('path');
-    expect(description.flags.incomplete).toBe(true);
+    expect(description.flags.isIncomplete).toBe(true);
   });
 });
 
@@ -380,7 +380,7 @@ describe('an accepted clearing keeps the contract readable, for every key of eve
   it.each(CONTRACT_FORM_KEYS)('%s: "" and undefined on each key', (form) => {
     const sample = sampleOf(SCHEMAS[form]) as Record<string, unknown>;
 
-    expect(readContract(sample).known).toBe(true);
+    expect(readContract(sample).isKnown).toBe(true);
     const doc: ContractsFile = { ...emptyContractsFile('s'), edges: { e: [sample] } };
     const before = JSON.stringify(doc);
     let accepted = 0;
@@ -422,7 +422,7 @@ describe('an accepted clearing keeps the contract readable, for every key of eve
           const next = call();
           const raw = (next.edges['e'] as Record<string, unknown>[])[0]!;
 
-          expect(readContract(raw).known, where).toBe(true);
+          expect(readContract(raw).isKnown, where).toBe(true);
           accepted += 1;
         }
       }

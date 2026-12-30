@@ -380,7 +380,7 @@ export async function openScreen({
   const session = createProjectSession({
     storage: disk,
     initial: project,
-    getAutosave: () => settings.autosave,
+    isAutosaveOn: () => settings.autosave,
     onLeave,
   });
 

@@ -122,7 +122,7 @@ const run = async (name: string): Promise<string[]> => {
   const s = await edited();
 
   await ACTIONS[name]!(s);
-  await until(() => expect(s.session.getSnapshot().busy).toBe(false));
+  await until(() => expect(s.session.getSnapshot().isBusy).toBe(false));
   expect((await s.w.places()).map(([id]) => id)).toContain(X.id);
 
   return s.calls();

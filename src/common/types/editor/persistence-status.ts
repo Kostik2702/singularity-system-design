@@ -5,9 +5,9 @@ import type { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-s
 export type PersistenceStatus = ValueOf<typeof PERSISTENCE_STATUS>;
 
 export interface PersistenceStatusInput {
-  writing: boolean;
+  isWriting: boolean;
   /** Something is unsaved: the store is dirty, or the disk holds another state than the store. */
-  dirty: boolean;
+  isDirty: boolean;
   /** The last write failed and nothing has been written successfully since. */
-  failed: boolean;
+  hasFailed: boolean;
 }

@@ -15,8 +15,8 @@ function declarations(block: string): TokenMap {
   const withoutComments = block.replace(/\/\*[\s\S]*?\*\//g, '');
   const out: TokenMap = {};
 
-  for (const m of withoutComments.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
-    out[m[1] as string] = (m[2] as string).trim();
+  for (const match of withoutComments.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+    out[match[1] as string] = (match[2] as string).trim();
   }
 
   return out;
@@ -45,5 +45,5 @@ export const lightTokens: TokenMap = declarations(
 );
 
 export function colorKeys(tokens: TokenMap): string[] {
-  return Object.keys(tokens).filter((k) => k.startsWith('--color-'));
+  return Object.keys(tokens).filter((key) => key.startsWith('--color-'));
 }

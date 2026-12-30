@@ -37,7 +37,7 @@ export function useEditActions(
   slice: ContractsSlice,
   t: Translate,
   announce: EditAnnounce,
-  historyHeld?: () => boolean,
+  isHistoryHeld?: () => boolean,
 ): ContractEditActions {
   // `rev` is the document revision right after joining: below it the join is undone, so is the notice.
   const [joined, setJoined] = useState<JoinedContract | null>(null);
@@ -51,8 +51,8 @@ export function useEditActions(
     slice,
     t,
     announce,
-    historyHeld,
-    isHistoryHeldNow: () => latest.current.historyHeld?.(),
+    isHistoryHeld,
+    isHistoryHeldNow: () => latest.current.isHistoryHeld?.(),
     joined,
     setJoined,
     sliceDoc: readyDoc(store),
@@ -86,7 +86,7 @@ function editDataFor(
   row: ContractListRow,
   edge: SliceEdge,
 ): ContractEditData | null {
-  if (!row.read.known || row.duplicateId) {
+  if (!row.read.isKnown || row.hasDuplicateId) {
     return null;
   }
 
@@ -100,7 +100,7 @@ function editDataFor(
     raw,
     warnings: row.description.warnings,
     firstKey: firstControlKey(row.read.contract.form, raw),
-    duplicateMessage: isMessage && hasDuplicateMessage(context, edge.id, row.index),
+    isDuplicateMessage: isMessage && hasDuplicateMessage(context, edge.id, row.index),
     queue: isMessage ? queueInfo(context, edge, contractId) : null,
   };
 }
@@ -132,9 +132,9 @@ function queueInfo(
   return {
     end,
     groupSize: groupSizeOf(context, group, { edgeId: edge.id, contractId }),
-    conflict: group?.conflict === true,
+    hasConflict: group?.hasConflict === true,
     participant: participant.name,
-    joined: context.joined?.id === contractId,
+    isJoined: context.joined?.id === contractId,
   };
 }
 

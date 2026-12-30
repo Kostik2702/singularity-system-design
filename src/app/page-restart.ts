@@ -5,12 +5,12 @@ import { isTauri } from './platform';
 export const OPEN_PROJECT_KEY = 'ssd.open-project.v1';
 
 // The built app only: elsewhere a plain reload would look like a crash.
-function watched() {
+function isWatched() {
   return isTauri() && !import.meta.env.DEV;
 }
 
 export function rememberOpenProject(dir: string): void {
-  if (!watched()) {
+  if (!isWatched()) {
     return;
   }
 
@@ -22,7 +22,7 @@ export function rememberOpenProject(dir: string): void {
 }
 
 export function forgetOpenProject(): void {
-  if (!watched()) {
+  if (!isWatched()) {
     return;
   }
 
@@ -35,7 +35,7 @@ export function forgetOpenProject(): void {
 
 /** The folder left by a crashed page, erased by this call; null if it cannot be both read and erased. */
 export function takeOpenProject(): string | null {
-  if (!watched()) {
+  if (!isWatched()) {
     return null;
   }
 

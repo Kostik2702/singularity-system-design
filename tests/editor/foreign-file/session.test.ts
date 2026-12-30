@@ -18,7 +18,7 @@ async function start(prepare?: (w: World) => Promise<unknown>) {
   const session = createProjectSession({
     storage: st,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: vi.fn(),
   });
 

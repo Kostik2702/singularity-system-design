@@ -8,7 +8,7 @@ import type {
   SheetWatch,
   WaypointDrag,
 } from '@/common/types/canvas/waypoint-handles';
-import { ID_PREFIX, newId, samePoints } from '@/model';
+import { ID_PREFIX, newId, hasSamePoints } from '@/model';
 import { holdBendDrag } from '@/canvas/bend-drag';
 import { clampPoint } from '@/canvas/sheet-limit';
 import { movedWaypoint, snapPoint } from '@/canvas/waypoint-edit';
@@ -16,7 +16,7 @@ import { sendBends } from './bend-commands';
 import { watchSheet } from './watch-sheet';
 
 export function endDrag({ drag, sheetWatch, onMoving }: BendDragContext): void {
-  if (drag.current?.moving) {
+  if (drag.current?.isMoving) {
     holdBendDrag(false);
     onMoving(false);
   }
@@ -61,7 +61,7 @@ function startedDrag(
     index,
     start: waypoints,
     sent: [],
-    moving: false,
+    isMoving: false,
     x: event.clientX,
     y: event.clientY,
   };
@@ -128,8 +128,8 @@ function moveBend(context: BendDragContext, current: WaypointDrag, event: DragPo
   current.x = event.clientX;
   current.y = event.clientY;
 
-  if (!current.moving) {
-    current.moving = true;
+  if (!current.isMoving) {
+    current.isMoving = true;
     holdBendDrag(true);
     context.onMoving(true);
   }
@@ -137,7 +137,7 @@ function moveBend(context: BendDragContext, current: WaypointDrag, event: DragPo
   const next = movedWaypoint(current.start, current.index, pointerAt(context, event));
 
   // back at what is shown: there may be no redraw at all, and what was sent before will never be shown
-  if (samePoints(next, context.shown.current)) {
+  if (hasSamePoints(next, context.shown.current)) {
     current.sent.length = 0;
   } else {
     current.sent.push(next);

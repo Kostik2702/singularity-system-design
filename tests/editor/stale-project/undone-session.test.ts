@@ -3,7 +3,7 @@
 // its contracts, the person edited a contract, an action that does not save X brought the record back, and the edit was
 // undone. The contracts of the window stay unsaved until a write of them passes; the disk alone says what lies there.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { barStands } from '@/features/editor/screen/project-session';
+import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
 import { namesake } from '@tests/storage/stale-project/support';
 import {
@@ -205,7 +205,7 @@ describe('S-6 a write is refused', () => {
 
     await go(s);
     expect(s.status()).toBe('error');
-    expect((await s.leave()).linkedHalfSaved ?? false).toBe(false);
+    expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
     await cancelQuestion(s);
     s.st.mend();
     await s.save();
@@ -324,8 +324,8 @@ describe('S-9 an edge is reversed, nothing is saved, and the record comes back',
     }
 
     expect(s.status()).toBe('dirty');
-    expect(s.editor().linkedHalfSaved).toBe(false);
-    expect((await s.leave()).linkedHalfSaved ?? false).toBe(false);
+    expect(s.editor().hasHalfSavedLink).toBe(false);
+    expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
     await cancelQuestion(s);
     const from = s.st.log.length;
 
@@ -349,7 +349,7 @@ describe('S-9 an edge is reversed, nothing is saved, and the record comes back',
     s.move(40);
     await s.save();
     expect(s.status()).toBe('error');
-    expect(s.editor().linkedHalfSaved).toBe(false);
+    expect(s.editor().hasHalfSavedLink).toBe(false);
     await discardBy.leave(s);
     expect(await s.w.has(XC)).toBe(false);
   });
@@ -415,7 +415,7 @@ describe('S-10 a way out instead of the save', () => {
       const closing = close();
 
       await until(() => expect(guard.getState().open).toBe(true));
-      expect(guard.getState().linkedHalfSaved ?? false).toBe(false);
+      expect(guard.getState().hasHalfSavedLink ?? false).toBe(false);
       guard.answer(answer);
       await closing.done;
       expect(closing.stopped()).toBe(false);
@@ -547,7 +547,7 @@ describe('the mark ends with the write, and moves with X', () => {
     s.editor().replaceSchema(structuredClone(s.editor().schema));
     gate.go();
     await saving;
-    expect(s.open().persistence.contractsSettled()).toBe(true);
+    expect(s.open().persistence.hasSettledContracts()).toBe(true);
     await s.open().contracts.enter();
     expect(titleInWindow(s)).toBe('loaded');
     s.retitle('t2');
@@ -620,7 +620,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
 
   const whole = async (s: Stage) => {
     expect(s.status()).toBe('saved');
-    expect(barStands(s.session.getSnapshot(), false)).toBe(false);
+    expect(isLostBarShown(s.session.getSnapshot(), false)).toBe(false);
     await lies(s);
     await s.w.healthy();
   };
@@ -628,7 +628,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
   it('autosave off: the bar stands, its button brings both files, and no window tells of it', async () => {
     const s = await again(false);
 
-    expect(barStands(s.session.getSnapshot(), false)).toBe(true);
+    expect(isLostBarShown(s.session.getSnapshot(), false)).toBe(true);
     s.session.saveLost();
     await sleep(50);
     await whole(s);
@@ -660,7 +660,7 @@ describe('X is lost again with its sheet, the contracts wait', () => {
     s.st.break('writeText', X.file);
     await sleep(1200);
     expect(s.status()).toBe('error');
-    expect(barStands(s.session.getSnapshot(), true)).toBe(true);
+    expect(isLostBarShown(s.session.getSnapshot(), true)).toBe(true);
     s.st.mend();
     s.session.saveLost();
     await sleep(50);

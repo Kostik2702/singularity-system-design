@@ -35,7 +35,7 @@ export async function four({ autosave = true }: { autosave?: boolean } = {}) {
   const session = createProjectSession({
     storage: disk,
     initial,
-    getAutosave: () => settings.autosave,
+    isAutosaveOn: () => settings.autosave,
     onLeave,
   });
 

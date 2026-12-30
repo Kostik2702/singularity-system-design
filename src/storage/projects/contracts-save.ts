@@ -37,7 +37,7 @@ export function saveContracts(
     doc,
     base,
     options,
-    ran: false,
+    hasRun: false,
     reuseAside: options?.reuseAside,
   };
 
@@ -53,9 +53,9 @@ async function runContractsSave(
   trail: MoveTrail,
 ): Promise<ContractsSaveResult> {
   const { adapter, project, schemaId, doc, base } = saving;
-  const again = saving.ran;
+  const isRepeatRun = saving.hasRun;
 
-  saving.ran = true;
+  saving.hasRun = true;
   const inMemory = placeOf(adapter, project, schemaId);
 
   if (!inMemory.ok) {
@@ -71,31 +71,35 @@ async function runContractsSave(
     });
   }
 
-  const query = { adapter, project, schemaId, besideOwn: true };
+  const query = { adapter, project, schemaId, isBesideOwn: true };
   const place = await placeWithDiskEntries(query, inMemory.value);
 
   if (!place.ok) {
     return notWritten(place.error);
   }
 
-  const doubted = isDoubted(base, place.value, again);
-  const run: ContractsSaveRun = { place: place.value, onMoved, trail, doubted };
+  const isInDoubt = isDoubted(base, place.value, isRepeatRun);
+  const run: ContractsSaveRun = { place: place.value, onMoved, trail, isInDoubt };
 
-  return base.kind !== CONTRACTS_OWNERSHIP.ours || doubted
+  return base.kind !== CONTRACTS_OWNERSHIP.ours || isInDoubt
     ? writeOverLying(saving, run)
     : writeDoc(saving, run, { aside: null });
 }
 
 // what lies there is not taken for what this window knows: moved, refused before, a repeat, or a
 // schema whose file is gone
-function isDoubted(base: ContractsBase, place: UnrecordedWritePlace, again: boolean): boolean {
+function isDoubted(
+  base: ContractsBase,
+  place: UnrecordedWritePlace,
+  isRepeatRun: boolean,
+): boolean {
   // the contracts were read from, or written to, another file than the one this write goes to
-  const moved =
+  const isMoved =
     base.kind === CONTRACTS_OWNERSHIP.ours && base.file !== undefined && base.file !== place.file;
 
-  if (moved || again) {
+  if (isMoved || isRepeatRun) {
     return true;
   }
 
-  return place.unrecorded === true || base.kind === CONTRACTS_OWNERSHIP.unsure;
+  return place.isUnrecorded === true || base.kind === CONTRACTS_OWNERSHIP.unsure;
 }

@@ -3,10 +3,10 @@ import type { ContractPath } from '@/common/types/model/contracts/contract-path'
 import { CONTRACT_VALUE_KIND } from '@/common/constants/editor/contract-value-kind';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
-import { holds, isPlainObject } from './contract-value-json';
+import { isPassing, isPlainObject } from './contract-value-json';
 import { FIELD_BLOCKS, keyOf } from './contract-value-kinds';
 
-export function fits(kind: ContractValueKind, value: unknown): boolean {
+export function isOfKind(kind: ContractValueKind, value: unknown): boolean {
   switch (kind) {
     case CONTRACT_VALUE_KIND.text:
       return typeof value === 'string';
@@ -17,7 +17,7 @@ export function fits(kind: ContractValueKind, value: unknown): boolean {
     case CONTRACT_VALUE_KIND.direction:
       return value === MESSAGE_DIRECTION.forward || value === MESSAGE_DIRECTION.backward;
     case CONTRACT_VALUE_KIND.list:
-      return holds(() => Array.isArray(value));
+      return isPassing(() => Array.isArray(value));
     case CONTRACT_VALUE_KIND.object:
       return isPlainObject(value);
   }
@@ -34,19 +34,19 @@ export function contentAt(path: ContractPath, form?: string): ContractValueCheck
 }
 
 function isText(value: unknown): boolean {
-  return fits(CONTRACT_VALUE_KIND.text, value);
+  return isOfKind(CONTRACT_VALUE_KIND.text, value);
 }
 
 function isFlag(value: unknown): boolean {
-  return fits(CONTRACT_VALUE_KIND.boolean, value);
+  return isOfKind(CONTRACT_VALUE_KIND.boolean, value);
 }
 
 function isNumber(value: unknown): boolean {
-  return fits(CONTRACT_VALUE_KIND.number, value);
+  return isOfKind(CONTRACT_VALUE_KIND.number, value);
 }
 
 function isDirection(value: unknown): boolean {
-  return fits(CONTRACT_VALUE_KIND.direction, value);
+  return isOfKind(CONTRACT_VALUE_KIND.direction, value);
 }
 
 function isId(value: unknown): boolean {
@@ -91,7 +91,7 @@ const FIELD = shape(
 );
 const FIELDS = listOf(FIELD);
 
-function GRPC_PART(keys: Record<string, ContractValueCheck>) {
+function buildGrpcPartCheck(keys: Record<string, ContractValueCheck>) {
   return shape({ ...keys, fields: FIELDS, example: isText }, [
     ...Object.keys(keys),
     'fields',
@@ -151,6 +151,6 @@ const CONTENT: ReadonlyMap<string, ContractValueCheck> = new Map<string, Contrac
       'example',
     ]),
   ],
-  ['request', GRPC_PART({ message: isText })],
-  ['response', GRPC_PART({ message: isText })],
+  ['request', buildGrpcPartCheck({ message: isText })],
+  ['response', buildGrpcPartCheck({ message: isText })],
 ]);

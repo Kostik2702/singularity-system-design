@@ -11,7 +11,7 @@
 // a part of what the other program puts there. The window never replaces such a file that it looked at without a copy.
 // A failure is cut down to the shortest run. ACC_RUNS and ACC_SEED ask for more, ACC_ONLY for some runs by number.
 import { afterEach, expect, it, vi } from 'vitest';
-import { barStands } from '@/features/editor/screen/project-session';
+import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
 import { D, X, Z, contractsOf, schemaOf, text } from '@tests/storage/stale-project/support';
 import type { RawEntry } from '@tests/storage/stale-project/support';
@@ -328,10 +328,20 @@ async function run(
   /** The clock at the start of every step. */
   const starts: number[] = [];
   const saveAsked = () => {
-    const { schemaDirty, contractsDirty, schemaRev, contractsRev } = s.editor();
+    const {
+      hasUnsavedSchema: schemaDirty,
+      hasUnsavedContracts: contractsDirty,
+      schemaRev,
+      contractsRev,
+    } = s.editor();
     const idle = s.open().persistence.underWay() === null;
 
-    if (idle && !schemaDirty && !contractsDirty && barStands(s.session.getSnapshot(), autosave)) {
+    if (
+      idle &&
+      !schemaDirty &&
+      !contractsDirty &&
+      isLostBarShown(s.session.getSnapshot(), autosave)
+    ) {
       bare = { from: st.events.length, schema: schemaRev, contracts: contractsRev };
     }
 
@@ -396,7 +406,7 @@ async function run(
     followed = persistence;
     persistence.subscribe(() => {
       if (persistence.status === 'saving') {
-        passes.push({ at: st.now(), dirty: store.getState().schemaDirty });
+        passes.push({ at: st.now(), dirty: store.getState().hasUnsavedSchema });
       }
     });
   };
@@ -939,7 +949,7 @@ async function run(
   const answered = async (step: Step, out: () => boolean): Promise<'out' | 'stays' | string> => {
     for (let i = 0; i < 4; i += 1) {
       await wait(new Promise<void>((resolve) => setTimeout(resolve, 20)));
-      const busy = () => s.session.getSnapshot().busy;
+      const busy = () => s.session.getSnapshot().isBusy;
 
       for (let k = 0; k < 2000 && !out() && s.question() === null && busy(); k += 1) {
         await vi.advanceTimersByTimeAsync(5);
@@ -956,7 +966,7 @@ async function run(
         return busy() ? 'the way out hangs' : 'stays';
       }
 
-      const closed = question.linkedHalfSaved === true;
+      const closed = question.hasHalfSavedLink === true;
 
       if (closed) {
         note('"Don’t save" is closed');
@@ -969,7 +979,7 @@ async function run(
         return 'stays';
       }
 
-      if (step.answer === 'discard' && !s.open().persistence.contractsSettled()) {
+      if (step.answer === 'discard' && !s.open().persistence.hasSettledContracts()) {
         gaveUp = true;
       }
 
@@ -1008,7 +1018,7 @@ async function run(
     // nothing of the contracts is unsaved, and this action does not edit them
     const hands = step.hands ?? [];
     const settled =
-      s.open().persistence.contractsSettled() &&
+      s.open().persistence.hasSettledContracts() &&
       !['field', 'reverse', 'undo', 'redo'].includes(step.kind) &&
       hands.every(({ act: what }) => what === 'sheet' || what === 'save');
 
@@ -1016,7 +1026,7 @@ async function run(
     lacked = false;
     saves = step.kind === 'save' || (step.kind === 'close' && step.answer === 'save');
 
-    if (!s.editor().schemaDirty) {
+    if (!s.editor().hasUnsavedSchema) {
       asked.add(inWindow());
     }
 
@@ -1206,11 +1216,11 @@ async function run(
           await vi.advanceTimersByTimeAsync(5);
           const state = guard.getState();
 
-          if (!state.open || state.busy) {
+          if (!state.open || state.isBusy) {
             continue;
           }
 
-          const closed = state.linkedHalfSaved === true;
+          const closed = state.hasHalfSavedLink === true;
 
           asked += 1;
           guard.answer(asked > 1 || (closed && step.answer === 'discard') ? 'cancel' : step.answer);
@@ -1297,9 +1307,9 @@ async function run(
     }
 
     note(s.status());
-    const { contractsDirty } = s.editor();
+    const { hasUnsavedContracts: contractsDirty } = s.editor();
 
-    if (docOf(s) !== null && !contractsDirty && !s.open().persistence.contractsSettled()) {
+    if (docOf(s) !== null && !contractsDirty && !s.open().persistence.hasSettledContracts()) {
       note('unedited contracts wait');
     }
 

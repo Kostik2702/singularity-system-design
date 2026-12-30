@@ -161,7 +161,7 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
           expect(r.error).not.toHaveProperty('ownerFile');
         }
 
-        expect(r).toMatchObject({ written: false, aside: null });
+        expect(r).toMatchObject({ isWritten: false, aside: null });
         expect(w.a.writes).toEqual([]);
         expect(await fs.readFile(w.cAbs, 'utf8')).toBe(CBYTES);
         expect(await fs.readFile(w.mAbs, 'utf8')).toBe(mBefore);
@@ -355,7 +355,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
     expect(r).toEqual({
       ok: false,
       error: { code: 'manifest_unreadable', reason: 'corrupt', path: w.mAbs },
-      written: false,
+      isWritten: false,
       aside: null,
     });
     expect(await fs.readFile(w.cAbs, 'utf8')).toBe(CBYTES); // C is not written
@@ -382,7 +382,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
     expect(r).toMatchObject({
       ok: false,
       error: { code: 'contracts_path_conflict', path: w.cAbs, ownerId: two.schema.id },
-      written: false,
+      isWritten: false,
       aside: null,
     });
     expect(await fs.readFile(w.cAbs, 'utf8')).toBe(CBYTES);

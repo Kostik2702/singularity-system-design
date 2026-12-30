@@ -12,12 +12,12 @@ type Node =
   | { kind: typeof STORAGE_ENTRY_KIND.file; bytes: Uint8Array };
 
 const nodes = new Map<string, Node>();
-const failures: { fn: string; match: (path: string) => boolean; error: Error }[] = [];
+const failures: { fn: string; isMatch: (path: string) => boolean; error: Error }[] = [];
 
 function key(path: string): string {
   return `/${path
     .split('/')
-    .filter((s) => s !== '')
+    .filter((segment) => segment !== '')
     .join('/')}`;
 }
 
@@ -26,7 +26,7 @@ function enoent(path: string): Error {
 }
 
 function checkInjected(fn: string, path: string): void {
-  const hit = failures.find((f) => f.fn === fn && f.match(path));
+  const hit = failures.find((failure) => failure.fn === fn && failure.isMatch(path));
 
   if (hit) {
     throw hit.error;
@@ -34,13 +34,13 @@ function checkInjected(fn: string, path: string): void {
 }
 
 function lookup(path: string): Node | undefined {
-  const k = key(path);
+  const pathKey = key(path);
 
-  if (k === '/') {
+  if (pathKey === '/') {
     return { kind: STORAGE_ENTRY_KIND.dir };
   }
 
-  const parts = k.slice(1).split('/');
+  const parts = pathKey.slice(1).split('/');
   let ancestor = '';
 
   for (const part of parts.slice(0, -1)) {
@@ -51,7 +51,7 @@ function lookup(path: string): Node | undefined {
     }
   }
 
-  return nodes.get(k);
+  return nodes.get(pathKey);
 }
 
 function requireParentDir(path: string): void {
@@ -76,12 +76,12 @@ function children(path: string): [string, Node][] {
   const prefix = key(path) === '/' ? '/' : `${key(path)}/`;
   const result: [string, Node][] = [];
 
-  for (const [k, node] of nodes) {
-    if (!k.startsWith(prefix)) {
+  for (const [storedKey, node] of nodes) {
+    if (!storedKey.startsWith(prefix)) {
       continue;
     }
 
-    const name = k.slice(prefix.length);
+    const name = storedKey.slice(prefix.length);
 
     if (name !== '' && !name.includes('/')) {
       result.push([name, node]);
@@ -248,9 +248,9 @@ export const fsModule = {
 
     const prefix = `${key(path)}/`;
 
-    for (const k of [...nodes.keys()]) {
-      if (k === key(path) || k.startsWith(prefix)) {
-        nodes.delete(k);
+    for (const storedKey of [...nodes.keys()]) {
+      if (storedKey === key(path) || storedKey.startsWith(prefix)) {
+        nodes.delete(storedKey);
       }
     }
   }),
@@ -284,17 +284,17 @@ function removeTree(path: string): void {
 
   const prefix = `${key(path)}/`;
 
-  for (const k of [...nodes.keys()]) {
-    if (k === key(path) || k.startsWith(prefix)) {
-      nodes.delete(k);
+  for (const storedKey of [...nodes.keys()]) {
+    if (storedKey === key(path) || storedKey.startsWith(prefix)) {
+      nodes.delete(storedKey);
     }
   }
 }
 
 /** `misspells` of remove_entry.rs: `emptyOnly` in another spelling (ASCII case, `_` and `-` ignored), not the exact one. */
-function misspellsEmptyOnly(keyName: string): boolean {
+function isMisspellingEmptyOnly(keyName: string): boolean {
   const plain = (text: string) =>
-    text.replace(/[_-]/g, '').replace(/[A-Z]/g, (c) => c.toLowerCase());
+    text.replace(/[_-]/g, '').replace(/[A-Z]/g, (character) => character.toLowerCase());
 
   return keyName !== 'emptyOnly' && plain(keyName) === plain('emptyOnly');
 }
@@ -309,7 +309,7 @@ export const ipc = {
           throw new Error('remove_entry: a path is required');
         }
 
-        if (Object.keys(args as object).some((k) => misspellsEmptyOnly(k))) {
+        if (Object.keys(args as object).some((keyName) => isMisspellingEmptyOnly(keyName))) {
           throw 'emptyOnly must be spelled exactly emptyOnly';
         }
 
@@ -360,14 +360,14 @@ export const fake = {
 
     ipc.invoke.mockClear();
   },
-  /** Makes plugin function `fn` reject for paths accepted by `match`; returns the error it will throw. */
+  /** Makes plugin function `fn` reject for paths accepted by `isMatch`; returns the error it will throw. */
   failOn(
     fn: keyof typeof fsModule | 'write_file_atomic' | 'remove_entry',
-    match: (path: string) => boolean = () => true,
+    isMatch: (path: string) => boolean = () => true,
   ): Error {
     const error = new Error(`injected ${fn} failure`);
 
-    failures.push({ fn, match, error });
+    failures.push({ fn, isMatch, error });
 
     return error;
   },

@@ -10,29 +10,29 @@ import {
   newPartId,
   rawOptions,
 } from '@/features/contracts/edit-fields';
-import { Section } from './form-section';
+import { FormSection } from './form-section';
 
 export function GrpcForm({ common }: ContractEditorSlots) {
   const { t } = useEditCommands();
 
   return (
     <>
-      <TextField path={['service']} label={t('form.service')} mono />
-      <TextField path={['method']} label={t('form.rpcMethod')} mono />
+      <TextField path={['service']} label={t('form.service')} isMono />
+      <TextField path={['method']} label={t('form.rpcMethod')} isMono />
       <PickField path={['call']} label={t('form.callKind')} options={rawOptions(GRPC_CALLS)} />
       {common}
-      <Section title={t('section.request')}>
+      <FormSection title={t('section.request')}>
         <FieldBlock path={['metadata']} label={t('block.metadata')} />
-        <TextField path={['request', 'message']} label={t('form.message')} mono />
+        <TextField path={['request', 'message']} label={t('form.message')} isMono />
         <FieldBlock path={['request', 'fields']} label={t('block.fields')} />
         <ExampleField path={['request', 'example']} label={t('example.request')} />
-      </Section>
-      <Section title={t('section.result')}>
-        <TextField path={['response', 'message']} label={t('form.message')} mono />
+      </FormSection>
+      <FormSection title={t('section.result')}>
+        <TextField path={['response', 'message']} label={t('form.message')} isMono />
         <FieldBlock path={['response', 'fields']} label={t('block.fields')} />
         <ExampleField path={['response', 'example']} label={t('example.response')} />
-      </Section>
-      <Section title={t('section.errors')}>
+      </FormSection>
+      <FormSection title={t('section.errors')}>
         <PartCards
           path={['errors']}
           titleKey="part.error"
@@ -51,7 +51,7 @@ export function GrpcForm({ common }: ContractEditorSlots) {
             </>
           )}
         </PartCards>
-      </Section>
+      </FormSection>
     </>
   );
 }

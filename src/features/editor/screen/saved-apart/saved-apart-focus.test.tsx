@@ -35,8 +35,8 @@ function Stand() {
   const model = {
     returned,
     session: null,
-    busy: false,
-    closing: false,
+    isBusy: false,
+    isClosing: false,
     project: { manifest: { schemas } },
     takeReturned: (id: string) => setReturned((all) => all.filter((one) => one !== id)),
     remove: (id: string) => {

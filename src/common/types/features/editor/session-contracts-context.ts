@@ -17,18 +17,18 @@ export interface SessionContractsContext extends Readonly<SessionContractsOption
   active: number | null;
   loading: Promise<void> | null;
   /** "Start over" is writing: nothing else starts a load meanwhile. */
-  starting: boolean;
+  isStartingOver: boolean;
   /**
    * Between `enter` and `leave`: a document that arrives after the user went back is not installed.
    */
-  inView: boolean;
+  isInView: boolean;
   /**
    * `withContracts` calls waiting for the load or running: `leave` does not cancel a load they wait
    * on.
    */
   loaders: number;
   /** A `leave` found the document unsettled: release it once the store says the part is settled. */
-  releaseWhenSettled: boolean;
+  shouldReleaseWhenSettled: boolean;
   unwatch: (() => void) | null;
   /**
    * The copy of a write or "Start over" that then failed: the repeat reuses it instead of making

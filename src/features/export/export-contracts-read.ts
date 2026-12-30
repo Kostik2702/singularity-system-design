@@ -58,9 +58,9 @@ export async function readContractsOf(
   }
 
   // absent, or the file of a deleted schema: no contracts, unless the schema says there should be some
-  const promised = schema.edges.some((edge) => contractCount(edge) > 0);
+  const hasPromisedContracts = schema.edges.some((edge) => contractCount(edge) > 0);
 
-  return promised
+  return hasPromisedContracts
     ? { ok: false, error: { code: PROJECT_ERROR.notFound, path } }
     : { ok: true, value: null };
 }

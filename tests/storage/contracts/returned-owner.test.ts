@@ -433,7 +433,7 @@ describe.each(THREE)(
       expect(failed).toMatchObject({
         ok: false,
         error: { code: 'io' },
-        written: false,
+        isWritten: false,
         aside: null,
       });
       expect(await w.tree()).toEqual(before);
@@ -449,7 +449,7 @@ describe('S-14, S-15: the repeat after the contracts file itself was not written
 
     await bringBack(r.w);
     r.w.st.failOn('writeText', r.w.path(C));
-    expect(await r.save()).toMatchObject({ ok: false, written: false, aside: r.w.path(COPY) });
+    expect(await r.save()).toMatchObject({ ok: false, isWritten: false, aside: r.w.path(COPY) });
     expect(await r.w.raw(C)).toBe(raw(REMNANT));
     expect(await r.w.raw(COPY)).toBe(raw(REMNANT));
 
@@ -529,7 +529,7 @@ describe('S-16: the refusals of before come first, no copy and no write', () => 
     const before = await w.tree();
     const failed = await save(T1, doc);
 
-    expect(failed).toMatchObject({ ok: false, error: { code }, written: false, aside: null });
+    expect(failed).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
     expect(await w.tree()).toEqual(before);
   });
 });

@@ -5,7 +5,7 @@ import type { SliceEdge } from '@/common/types/features/contracts/slice';
 import type { Translate } from '@/common/types/features/contracts/translate';
 import { getEdgeType } from '@/model/registry';
 import { Icon } from '@/ui/components/icon';
-import { sameValue } from './same-value';
+import { isSameValue } from './same-value';
 
 /** A warning mark: what is heard is what is seen. */
 function warningMark(key: string, text: string): ContractMarkText {
@@ -17,15 +17,15 @@ export function marksOf(row: ContractListRow, edge: SliceEdge, t: Translate): Co
   const { flags } = row.description;
   const out: ContractMarkText[] = [];
 
-  if (row.duplicateId) {
+  if (row.hasDuplicateId) {
     out.push(warningMark('duplicate', t('mark.duplicateId')));
-  } else if (flags.unknownForm) {
+  } else if (flags.isUnknownForm) {
     const text = t('mark.unknownForm');
 
     out.push({ key: 'unknown', text, a11y: text, tone: 'faint', icon: null });
   }
 
-  if (flags.incomplete) {
+  if (flags.isIncomplete) {
     out.push({
       key: 'incomplete',
       text: t('mark.incomplete'),
@@ -35,7 +35,7 @@ export function marksOf(row: ContractListRow, edge: SliceEdge, t: Translate): Co
     });
   }
 
-  if (flags.formMismatch && row.read.known) {
+  if (flags.hasFormMismatch && row.read.isKnown) {
     const text = t('mark.formMismatch', {
       form: getEdgeType(row.read.contract.form).label,
       type: getEdgeType(edge.type).label,
@@ -44,7 +44,7 @@ export function marksOf(row: ContractListRow, edge: SliceEdge, t: Translate): Co
     out.push(warningMark('mismatch', text));
   }
 
-  if (flags.exampleNotJson) {
+  if (flags.hasBrokenExample) {
     out.push(warningMark('json', t('mark.exampleNotJson')));
   }
 
@@ -53,7 +53,7 @@ export function marksOf(row: ContractListRow, edge: SliceEdge, t: Translate): Co
 
 export function rowMarks(row: ContractListRow, edge: SliceEdge, t: Translate): ContractMarkText[] {
   const out = marksOf(row, edge, t);
-  const count = row.description.warnings.length + (row.duplicateMessage ? 1 : 0);
+  const count = row.description.warnings.length + (row.isDuplicateMessage ? 1 : 0);
 
   if (count > 0) {
     out.push(warningMark('warnings', t('warningCount', { count })));
@@ -82,4 +82,4 @@ export const Marks = memo(function Marks({ marks }: MarksProps) {
       ))}
     </>
   );
-}, sameValue);
+}, isSameValue);

@@ -30,7 +30,7 @@ export interface QueueMessageGroup {
   /** The copy that the shared content is taken from. */
   sample: EdgeContractRef;
   /** Another group has the same key and other content. */
-  conflict: boolean;
+  hasConflict: boolean;
 }
 
 export interface QueueMember {

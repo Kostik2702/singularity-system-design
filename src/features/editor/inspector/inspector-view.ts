@@ -90,7 +90,7 @@ function sliceOf(
   return {
     nodes: ends([edge.from.node, edge.to.node]),
     edges: [edge],
-    bends: hasBends(schema, edge.id),
+    hasBends: hasBends(schema, edge.id),
   };
 }
 
@@ -191,7 +191,7 @@ function keepSlice(previous: InspectorSchema | undefined, next: InspectorSchema)
   const isSame =
     isSameItems(previous.nodes, next.nodes) &&
     isSameItems(previous.edges, next.edges) &&
-    previous.bends === next.bends;
+    previous.hasBends === next.hasBends;
 
   return isSame ? previous : next;
 }

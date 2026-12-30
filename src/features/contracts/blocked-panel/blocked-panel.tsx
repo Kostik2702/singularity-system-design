@@ -13,8 +13,8 @@ export function BlockedPanel({
   block,
   schemaName,
   ownerName,
-  retrying,
-  startFailed,
+  isTrying,
+  hasStartFailed,
   startRefusal,
   t,
   onRetry,
@@ -25,16 +25,16 @@ export function BlockedPanel({
   const actions = BLOCK_ACTIONS[block.code];
   const { key, titleKey, params } = blockTexts(block, ownerName, t);
   const body = withPath(t(key, params), block.path);
-  const retryText = retrying ? t('blocked.retrying') : t('blocked.retry');
+  const retryText = isTrying ? t('blocked.retrying') : t('blocked.retry');
 
   function handleRetry(): void {
-    if (!retrying) {
+    if (!isTrying) {
       onRetry();
     }
   }
 
   function handleOpenChange(isNextOpen: boolean): void {
-    if (!retrying) {
+    if (!isTrying) {
       setConfirmOpen(isNextOpen);
     }
   }
@@ -55,8 +55,8 @@ export function BlockedPanel({
       }
       actions={
         <>
-          {actions.retry ? (
-            <Button data-focus="retry" aria-disabled={retrying || undefined} onClick={handleRetry}>
+          {actions.canRetry ? (
+            <Button data-focus="retry" aria-disabled={isTrying || undefined} onClick={handleRetry}>
               {retryText}
             </Button>
           ) : null}
@@ -65,7 +65,7 @@ export function BlockedPanel({
             isOpen={isConfirmOpen}
             onOpenChange={handleOpenChange}
             onConfirm={handleConfirm}
-            isRetrying={retrying}
+            isRetrying={isTrying}
             schemaName={schemaName}
             t={t}
           />
@@ -81,7 +81,7 @@ export function BlockedPanel({
         {block.code === CONTRACTS_READ_FAILURE.newerVersion ? null : (
           <p className="m-0">{t('blocked.unchanged')}</p>
         )}
-        {startFailed ? <StartFailure refusal={startRefusal} path={block.path} t={t} /> : null}
+        {hasStartFailed ? <StartFailure refusal={startRefusal} path={block.path} t={t} /> : null}
       </div>
     </Notice>
   );

@@ -61,7 +61,7 @@ describe('the callbacks given on a later render', () => {
     const getAutosave = () => false;
     const hook = renderHook(
       ({ onLeave }: { onLeave: () => void }) =>
-        useEditorSession({ storage, initial: project, getAutosave, onLeave }),
+        useEditorSession({ storage, initial: project, isAutosaveOn: getAutosave, onLeave }),
       { initialProps: { onLeave: first } },
     );
 
@@ -80,7 +80,7 @@ describe('the callbacks given on a later render', () => {
     const onLeave = vi.fn();
     const hook = renderHook(
       ({ getAutosave }: { getAutosave: () => boolean }) =>
-        useEditorSession({ storage, initial: project, getAutosave, onLeave }),
+        useEditorSession({ storage, initial: project, isAutosaveOn: getAutosave, onLeave }),
       { initialProps: { getAutosave: (): boolean => false } },
     );
 
@@ -107,7 +107,7 @@ describe('the callbacks given on a later render', () => {
     const { storage, project, nodesOnDisk } = await makeProject();
     const onLeave = vi.fn();
     const hook = renderHook(() =>
-      useEditorSession({ storage, initial: project, getAutosave: () => false, onLeave }),
+      useEditorSession({ storage, initial: project, isAutosaveOn: () => false, onLeave }),
     );
 
     await waitFor(() => expect(hook.result.current.session).not.toBeNull());

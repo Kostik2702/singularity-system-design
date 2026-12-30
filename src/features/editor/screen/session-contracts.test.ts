@@ -122,7 +122,7 @@ async function world(options: Options = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
     onLeave,
   });
 
@@ -320,7 +320,7 @@ describe('enter and leave', () => {
     contracts.leave();
     expect(w.phase().kind).toBe('ready');
     await persistence.save();
-    expect(persistence.contractsSettled()).toBe(true);
+    expect(persistence.hasSettledContracts()).toBe(true);
     contracts.leave();
     // saved, but the step can still be undone from the schema view: held
     expect(w.phase().kind).toBe('ready');
@@ -341,13 +341,13 @@ describe('enter and leave', () => {
     // contracts is left and the part is clean for the store, while the disk is about to hold the edit
     store.getState().undo();
     moveNode(w);
-    expect(persistence.contractsSettled()).toBe(false);
+    expect(persistence.hasSettledContracts()).toBe(false);
     contracts.leave();
     expect(w.phase().kind).toBe('ready');
     held.release();
     await saving;
     await persistence.save();
-    expect(persistence.contractsSettled()).toBe(true);
+    expect(persistence.hasSettledContracts()).toBe(true);
     // the disk was brought back to what the memory holds
     expect(JSON.parse(await w.onDisk())).toEqual(JSON.parse(original));
     contracts.leave();
@@ -371,12 +371,12 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     await persistence.save();
     store.getState().undo();
     moveNode(w);
-    expect(store.getState().contractsDirty).toBe(true);
+    expect(store.getState().hasUnsavedContracts).toBe(true);
     const held = w.storage.hold('writeText', (path) => path.endsWith('.contracts.json'));
     const saving = persistence.save();
 
     await held.reached;
-    expect(persistence.contractsSettled()).toBe(false);
+    expect(persistence.hasSettledContracts()).toBe(false);
 
     return { w, original, contracts, persistence, store, held, saving };
   }
@@ -450,8 +450,8 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     await saving.catch(() => undefined);
     await settleAll();
     expect(w.phase().kind).toBe('ready');
-    expect(store.getState().contractsDirty).toBe(true);
-    expect(persistence.contractsSettled()).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(true);
+    expect(persistence.hasSettledContracts()).toBe(false);
     await persistence.save();
     await settleAll();
     expect(w.phase().kind).toBe('unloaded');
@@ -472,7 +472,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     held.release();
     await saving;
     await settleAll();
-    expect(persistence.contractsSettled()).toBe(true);
+    expect(persistence.hasSettledContracts()).toBe(true);
     expect(w.phase().kind).toBe('ready');
   });
 
@@ -488,7 +488,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     expect(w.phase().kind).toBe('ready');
     await persistence.save();
     await settleAll();
-    expect(persistence.contractsSettled()).toBe(true);
+    expect(persistence.hasSettledContracts()).toBe(true);
     expect(w.phase().kind).toBe('ready');
     expect(JSON.parse(await w.onDisk()).edges.e1[0].title).toBe('U');
   });
@@ -514,7 +514,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     expect(w.open().key).not.toBe(old.key);
     store.getState().markSaved('contracts');
     await settleAll();
-    expect(persistence.contractsSettled()).toBe(true);
+    expect(persistence.hasSettledContracts()).toBe(true);
     expect(old.store.getState().contracts.kind).toBe('ready');
   });
 
@@ -558,7 +558,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
 
     // subscribed AFTER the arming listener: that one has queued its microtask when this one enters
     store.subscribe((s, prev) => {
-      if (!entered && prev.contractsDirty && !s.contractsDirty) {
+      if (!entered && prev.hasUnsavedContracts && !s.hasUnsavedContracts) {
         entered = true;
         void contracts.enter();
       }
@@ -1048,7 +1048,7 @@ describe('the first write of the contracts (С-21)', () => {
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
     // the writer reads this mark: the bytes of C are on disk (linked step, С-27)
-    expect(persistence.lastError).toMatchObject({ contractsWritten: true });
+    expect(persistence.lastError).toMatchObject({ hasWrittenContracts: true });
     expect(JSON.parse(await w.onDisk()).edges).toHaveProperty('e1');
     await persistence.save();
     expect(persistence.lastError).toBeNull();
@@ -1126,7 +1126,7 @@ describe('the first write of the contracts (С-21)', () => {
     w.storage.failOn('writeText', w.cPath);
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
-    expect(persistence.lastError).toMatchObject({ contractsWritten: false });
+    expect(persistence.lastError).toMatchObject({ hasWrittenContracts: false });
     expect(w.session.getSnapshot().notice).toBeNull();
     const copies = (await w.fileNames()).filter((name) => name.endsWith('.bak.json'));
 
@@ -1212,7 +1212,7 @@ describe('the first write of the contracts (С-21)', () => {
     await persistence.save();
     expect(persistence.lastError).toBeInstanceOf(ProjectOpError);
     expect(await w.onDisk()).toBe(planted);
-    expect(store.getState().contractsDirty).toBe(true);
+    expect(store.getState().hasUnsavedContracts).toBe(true);
   });
 });
 
@@ -1222,7 +1222,7 @@ describe('both parts at leaving and closing (С-15)', () => {
 
     await w.open().contracts.enter();
     editTitle(w, 'T');
-    expect(w.open().store.getState().schemaDirty).toBe(false);
+    expect(w.open().store.getState().hasUnsavedSchema).toBe(false);
     expect(w.session.unsavedWork.hasUnsavedChanges()).toBe(true);
     w.session.leave();
     expect(w.session.getSnapshot().leaveQuestion).not.toBeNull();
@@ -1407,7 +1407,7 @@ describe('the base `ours` remembers its file (SSD-789)', () => {
 
     expect(await w.storage.readText(schemas('beta.contracts.json'))).toBe(theirs);
     expect(await w.onDisk()).toBe(ours);
-    expect(persistence.contractsSettled()).toBe(false);
+    expect(persistence.hasSettledContracts()).toBe(false);
   });
 });
 
@@ -1487,7 +1487,7 @@ describe('after a refusal the file is read before every write until one passes (
     await persistence.save();
     expect(persistence.lastError).toMatchObject({
       projectError: { code: 'io', path: manifest },
-      contractsWritten: false,
+      hasWrittenContracts: false,
     });
 
     await w.storage.inner.writeText(w.cPath, theirs);
@@ -1689,7 +1689,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
       if (operation === 'a write') {
         editTitle(w, 'New');
         await persistence.save();
-        expect(persistence.lastError).toMatchObject({ contractsWritten: true });
+        expect(persistence.lastError).toMatchObject({ hasWrittenContracts: true });
       } else {
         expect(await contracts.startOver()).not.toBeNull();
       }
@@ -1722,7 +1722,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
       addContract(w, 'n1');
       afterWrite(w, () => moveSchema(w));
       await persistence.save();
-      expect(persistence.lastError).toMatchObject({ contractsWritten: false });
+      expect(persistence.lastError).toMatchObject({ hasWrittenContracts: false });
       expect(w.session.getSnapshot().notice).toBeNull();
       const copies = await copiesOf(w);
 
@@ -1795,7 +1795,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
       w.storage.failOn('writeText', w.cPath);
     });
     await persistence.save();
-    expect(persistence.lastError).toMatchObject({ contractsWritten: false });
+    expect(persistence.lastError).toMatchObject({ hasWrittenContracts: false });
     expect(w.session.getSnapshot().notice).toBeNull();
     const copies = await copiesOf(w);
 
@@ -1835,7 +1835,7 @@ describe('startOver: a refused read is told, a refused write is left to the pane
 
     expect(await contracts.startOver(refused)).toBeNull();
     expect(refused).toHaveBeenCalledWith(
-      expect.objectContaining({ code: 'io', reading: true, path }),
+      expect.objectContaining({ code: 'io', isReading: true, path }),
     );
   });
 
@@ -2139,7 +2139,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
     expect(w.session.getSnapshot().notice).toEqual({
       kind: 'contractsAside',
       path: path(w, copy!),
-      dropped: true,
+      hasDropped: true,
     });
     expect(Object.keys(JSON.parse(await w.storage.inner.readText(w.cPath)).edges)).toEqual(['e1']);
     w.session.report(null);
@@ -2157,7 +2157,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
     await w.storage.inner.writeText(w.cPath, there);
     await save('two');
     expect(await copies()).toHaveLength(2);
-    expect(w.session.getSnapshot().notice).toMatchObject({ dropped: true });
+    expect(w.session.getSnapshot().notice).toMatchObject({ hasDropped: true });
   });
 
   it('a copy that fails keeps the file; the repeat makes it', async () => {
@@ -2180,7 +2180,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
     expect(w.session.getSnapshot().notice).toBeNull();
     await w.open().persistence.save();
     expect(await copies()).toHaveLength(1);
-    expect(w.session.getSnapshot().notice).toMatchObject({ dropped: true });
+    expect(w.session.getSnapshot().notice).toMatchObject({ hasDropped: true });
   });
 
   it('nothing to lose: one read, one write per save, no copy', async () => {

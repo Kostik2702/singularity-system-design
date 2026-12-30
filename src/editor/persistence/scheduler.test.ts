@@ -14,7 +14,7 @@ function fakeWriter() {
       return state.inFlight;
     },
     lastError: null,
-    diskStale: false,
+    isDiskStale: false,
     start: vi.fn((after: (ok: boolean) => void) => {
       afterWrite = after;
       state.inFlight = new Promise<boolean>((r) => (resolve = r));
@@ -39,7 +39,7 @@ function setup(dirty = true, autosave = true) {
     writer: w.writer,
     delayMs: DELAY,
     isDirty: () => flags.dirty,
-    getAutosave: () => flags.autosave,
+    isAutosaveOn: () => flags.autosave,
     onChange,
   });
 
@@ -211,7 +211,7 @@ describe('scheduler settle and detach', () => {
 
     scheduler.schemaChanged();
     scheduler.detach();
-    expect(scheduler.disposed).toBe(true);
+    expect(scheduler.isDisposed).toBe(true);
     vi.advanceTimersByTime(DELAY * 2);
     expect(starts()).toBe(0);
 

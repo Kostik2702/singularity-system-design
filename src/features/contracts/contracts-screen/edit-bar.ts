@@ -14,16 +14,16 @@ export function editBarOf(screen: ContractsScreenContext): ContractEditBar | und
     return undefined;
   }
 
-  const isOwnRow = row !== undefined && !row.duplicateId;
+  const isOwnRow = row !== undefined && !row.hasDuplicateId;
 
   return {
     addLabel,
     onAdd: () => addNew(screen),
-    showAdd: total > 0,
-    editable: isOwnRow && row.read.known,
+    shouldShowAdd: total > 0,
+    isEditable: isOwnRow && row.read.isKnown,
     hasRow: isOwnRow,
     hasId: row !== undefined && hasOwnId(row.read),
-    editing: current.editing,
+    isEditing: current.isEditing,
     onToggle: () => toggleEditing(screen),
     onDuplicate: () => (row === undefined ? undefined : duplicateRow(screen, row)),
     onDelete: () => removeOpen(screen),

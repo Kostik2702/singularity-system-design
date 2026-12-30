@@ -8,13 +8,13 @@ let observer: MutationObserver | null = null;
 let open = false;
 
 function onMutation(): void {
-  const next = isOverlayOpen();
+  const isNextOpen = isOverlayOpen();
 
-  if (next === open) {
+  if (isNextOpen === open) {
     return;
   }
 
-  open = next;
+  open = isNextOpen;
 
   for (const listener of [...listeners]) {
     listener();
@@ -50,7 +50,7 @@ function subscribe(listener: () => void): () => void {
  * Fields are readOnly under a window: native undo is shared by the document, so Ctrl/Cmd+Z in an
  * empty field of the window would undo a field behind it. readOnly keeps focus and draft.
  */
-export function useOverlayOpen(): boolean {
+export function useIsOverlayOpen(): boolean {
   return useSyncExternalStore(
     subscribe,
     () => open,
@@ -62,17 +62,17 @@ export function useOverlayOpen(): boolean {
  * A focused field blurs when a window opens. Its value is already in the model, so nothing is
  * edited twice. A window that took the focus itself (autofocus) is left alone.
  */
-export function useBlurOnOverlayOpen<T extends HTMLElement>(): RefObject<T | null> {
-  const ref = useRef<T | null>(null);
-  const overlayOpen = useOverlayOpen();
+export function useBlurOnOverlayOpen<Target extends HTMLElement>(): RefObject<Target | null> {
+  const ref = useRef<Target | null>(null);
+  const isUnderOverlay = useIsOverlayOpen();
 
   useEffect(() => {
     const el = ref.current;
 
-    if (overlayOpen && el && document.activeElement === el) {
+    if (isUnderOverlay && el && document.activeElement === el) {
       el.blur();
     }
-  }, [overlayOpen]);
+  }, [isUnderOverlay]);
 
   return ref;
 }

@@ -327,7 +327,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         expect(r).toMatchObject({ ok: false, error: { code } });
 
         if (name === 'contracts') {
-          expect(r).toMatchObject({ written: false });
+          expect(r).toMatchObject({ isWritten: false });
         }
 
         const after = await w.snap();
@@ -380,7 +380,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         expect(r).toMatchObject({ ok: false, error: { code: 'io', path: w.path('project.json') } });
 
         if (isC) {
-          expect(r).toMatchObject({ written: false });
+          expect(r).toMatchObject({ isWritten: false });
         }
 
         expect(n).toBe(2);
@@ -418,7 +418,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       expect(r).toMatchObject({
         ok: false,
         error: { code: 'contracts_path_conflict' },
-        written: false,
+        isWritten: false,
       });
       expect(await w.snap()).toEqual(then);
 
@@ -546,7 +546,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         expect(after).toEqual(then);
 
         if (name !== 'rename') {
-          expect(r).toMatchObject({ written: false });
+          expect(r).toMatchObject({ isWritten: false });
         }
 
         if (name === 'start over') {
@@ -702,7 +702,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       expect(r).toMatchObject({
         ok: false,
         error: { code: 'newer_version', path: w.path(MOVED_C) },
-        written: false,
+        isWritten: false,
       });
       expect(await w.get(MOVED_C)).toBe(theirs);
       // no copy of that file; the first pass of a start over had made one of the former contracts
@@ -747,7 +747,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         expect(await write(one)).toMatchObject({
           ok: false,
           error: { code: 'contracts_path_conflict' },
-          written: false,
+          isWritten: false,
         });
       }
 
@@ -859,7 +859,7 @@ describe('G-53 the contracts file of a path given away, at the moment it is clea
     expect(await one.contracts(X.id, '/edit')).toMatchObject({
       ok: false,
       error: { code: 'contracts_path_conflict' },
-      written,
+      isWritten: written,
     });
     expect(await w.has(XC)).toBe(written);
   });
@@ -911,7 +911,7 @@ describe('G-54 the contracts path of X is of another schema and x.json is not th
       expect(await act(one)).toMatchObject({
         ok: false,
         error: { code: 'contracts_path_conflict' },
-        written: false,
+        isWritten: false,
       });
       expect(fired()).toBe(1);
       expect(await w.get(XC)).toBe(q);
@@ -1043,7 +1043,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
 
         // SSD-864: what was written lies at the path, whatever became of the schema file
         if (op !== 'rename') {
-          expect(r).toMatchObject({ written: true });
+          expect(r).toMatchObject({ isWritten: true });
         }
 
         expect(await w.snap()).toEqual(theirs());
@@ -1066,7 +1066,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
       expect(r).toMatchObject({ ok: false, error: { code: 'io', path: w.path('project.json') } });
 
       if (op === 'contracts' || op === 'start over') {
-        expect(r).toMatchObject({ written: true });
+        expect(r).toMatchObject({ isWritten: true });
       }
 
       expect(reads(one)).toBe(4);
@@ -1100,7 +1100,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
         expect(r).toMatchObject({ ok: false, error: { code } });
 
         if (op !== 'rename') {
-          expect(r).toMatchObject({ written: false });
+          expect(r).toMatchObject({ isWritten: false });
         }
 
         expect(await entryOfX(w)).toBeUndefined();
@@ -1112,12 +1112,12 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
 
   it.each([
     // SSD-798, G-26: written once more beside the schema that is gone, and the answer says so
-    ['written', CONTRACTS, '/edit', { ok: true, lost: true, value: { aside: null } }],
+    ['written', CONTRACTS, '/edit', { ok: true, isLost: true, value: { aside: null } }],
     [
       'started over',
       START_OVER,
       undefined,
-      { ok: false, error: { code: 'schema_not_found', schemaLost: true }, written: true },
+      { ok: false, error: { code: 'schema_not_found', isSchemaLost: true }, isWritten: true },
     ],
   ] as const)(
     'the contracts are %s and lie there, the schema file is gone: they stay, the entry does not come back',

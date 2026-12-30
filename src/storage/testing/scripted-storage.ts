@@ -33,14 +33,14 @@ export interface LoggedCall {
 
 interface Failure {
   op: StorageOp;
-  matches: (path: string) => boolean;
+  isMatch: (path: string) => boolean;
   times: number;
   error: Error | undefined;
 }
 
 interface Hold {
   op: StorageOp;
-  matches: (path: string) => boolean;
+  isMatch: (path: string) => boolean;
   reach: () => void;
   open: Promise<void>;
 }
@@ -53,27 +53,29 @@ const matcherOf = (match: PathMatch): ((path: string) => boolean) =>
  * to fail (`failOn`) or be parked until the test lets it go (`hold`). Both act BEFORE the inner storage is
  * reached, as an atomic adapter that fails leaves the old content. Every call is logged at its start.
  */
-export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implements StorageAdapter {
+export class ScriptedStorage<
+  Adapter extends StorageAdapter = StorageAdapter,
+> implements StorageAdapter {
   readonly log: LoggedCall[] = [];
   private readonly failures: Failure[] = [];
   private readonly holds: Hold[] = [];
 
-  constructor(readonly inner: I) {}
+  constructor(readonly inner: Adapter) {}
 
   /**
-   * The next `times` calls of `op` on a path accepted by `match` (every path by default) reject with an `io`
+   * The next `times` calls of `op` on a path accepted by `isMatch` (every path by default) reject with an `io`
    * `StorageError`, or with `error`. `Infinity` keeps failing until `clearFailures()`.
    */
-  failOn(op: StorageOp, match: PathMatch = () => true, times = 1, error?: Error): void {
-    this.failures.push({ op, matches: matcherOf(match), times, error });
+  failOn(op: StorageOp, isMatch: PathMatch = () => true, times = 1, error?: Error): void {
+    this.failures.push({ op, isMatch: matcherOf(isMatch), times, error });
   }
 
   clearFailures(): void {
     this.failures.length = 0;
   }
 
-  /** The next call of `op` on a path accepted by `match` is parked until `release()` or `fail()`. */
-  hold(op: StorageOp, match: PathMatch = () => true): HeldCall {
+  /** The next call of `op` on a path accepted by `isMatch` is parked until `release()` or `fail()`. */
+  hold(op: StorageOp, isMatch: PathMatch = () => true): HeldCall {
     let reach = () => {};
     let release = () => {};
     let reject: (error: Error) => void = () => {};
@@ -87,7 +89,7 @@ export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implemen
 
     // `fail()` may come before the call is parked; the rejection is then taken when the call awaits it.
     open.catch(() => undefined);
-    this.holds.push({ op, matches: matcherOf(match), reach, open });
+    this.holds.push({ op, isMatch: matcherOf(isMatch), reach, open });
 
     return {
       reached,
@@ -137,9 +139,9 @@ export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implemen
     return this.inner.join(...parts);
   }
 
-  private run<T>(op: StorageOp, path: string, call: () => Promise<T>): Promise<T> {
+  private run<Value>(op: StorageOp, path: string, call: () => Promise<Value>): Promise<Value> {
     this.log.push({ op, path });
-    const failAt = this.failures.findIndex((entry) => entry.op === op && entry.matches(path));
+    const failAt = this.failures.findIndex((entry) => entry.op === op && entry.isMatch(path));
 
     if (failAt >= 0) {
       const failure = this.failures[failAt]!;
@@ -156,7 +158,7 @@ export class ScriptedStorage<I extends StorageAdapter = StorageAdapter> implemen
       );
     }
 
-    const holdAt = this.holds.findIndex((entry) => entry.op === op && entry.matches(path));
+    const holdAt = this.holds.findIndex((entry) => entry.op === op && entry.isMatch(path));
 
     if (holdAt >= 0) {
       const [held] = this.holds.splice(holdAt, 1);

@@ -61,7 +61,7 @@ export async function nextFreeFile(
 
 /**
  * The file of a schema whose entry is gone or whose path was given away: `previous` while it is
- * free, else `nextFreeFile`. `own`: it is `previous`, with the schema's own file there.
+ * free, else `nextFreeFile`. `isOwn`: it is `previous`, with the schema's own file there.
  * See docs/code/storage.md
  */
 export async function freeFileFor(
@@ -80,7 +80,7 @@ export async function freeFileFor(
 
   if (!held(previous)) {
     if (owner.value.kind === SCHEMA_OWNER.own) {
-      return ok({ file: previous, own: true });
+      return ok({ file: previous, isOwn: true });
     }
 
     if (owner.value.kind === SCHEMA_OWNER.absent && !held(contractsFileOf(previous))) {
@@ -88,12 +88,12 @@ export async function freeFileFor(
       const isLeft = await contractsLeaveName(adapter, contracts, schemaId);
 
       if (isLeft) {
-        return ok({ file: previous, own: false });
+        return ok({ file: previous, isOwn: false });
       }
     }
   }
 
   const free = await nextFreeFile(place, query);
 
-  return free.ok ? ok({ file: free.value, own: false }) : free;
+  return free.ok ? ok({ file: free.value, isOwn: false }) : free;
 }

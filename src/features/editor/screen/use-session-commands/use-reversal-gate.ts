@@ -10,5 +10,5 @@ export function useReversalGate(): ReversalGate {
     setPending(isNextHeld);
   }, []);
 
-  return { pending: isPending, isHeld, hold };
+  return { isPending, isHeld, hold };
 }

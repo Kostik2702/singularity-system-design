@@ -6,7 +6,7 @@ import type { ProjectSessionState } from '@/common/types/features/editor/project
 import type { ProjectFailure, ProjectResult, ProjectSuccess } from '@/common/types/storage/project';
 import { setState } from './session-context';
 
-/** `hasWritten` is `wrote` of the queue's `onAnswer`. */
+/** `hasWritten` is that of the queue's `onAnswer`. */
 export function learn(
   context: SessionContext,
   result: ProjectResult<unknown>,
@@ -64,17 +64,17 @@ export function settleLost(context: SessionContext, removed: ReadonlySet<string>
 }
 
 /** With autosave on and unsaved edits there is no bar: the write brings the window. */
-export function barStands(
+export function isLostBarShown(
   { removed, hushed, session }: ProjectSessionState,
-  autosave: boolean,
+  isAutosaveOn: boolean,
 ): boolean {
   if (session === null || !removed.has(session.schemaId) || hushed === session.schemaId) {
     return false;
   }
 
-  const { schemaDirty, contractsDirty } = session.store.getState();
+  const { hasUnsavedSchema, hasUnsavedContracts } = session.store.getState();
 
-  return !(autosave && (schemaDirty || contractsDirty));
+  return !(isAutosaveOn && (hasUnsavedSchema || hasUnsavedContracts));
 }
 
 export function takeReturned(context: SessionContext, id: string): void {

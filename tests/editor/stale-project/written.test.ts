@@ -159,7 +159,7 @@ const REFUSALS: Record<string, { file: string; arm: (s: Stage) => void }> = {
 /** Asks to go; the question must have no "Don't save", and the answer given past the screen does not let out. */
 const WAYS: Record<string, (s: Stage) => Promise<void>> = {
   async 'leaves for the projects'(s) {
-    expect((await s.leave()).linkedHalfSaved).toBe(true);
+    expect((await s.leave()).hasHalfSavedLink).toBe(true);
     s.session.answerLeave('discard');
     await vi.waitFor(() => expect(s.onLeave).not.toHaveBeenCalled());
     await cancelQuestion(s);
@@ -170,7 +170,7 @@ const WAYS: Record<string, (s: Stage) => Promise<void>> = {
     const closing = close();
 
     await until(() => expect(guard.getState().open).toBe(true));
-    expect(guard.getState().linkedHalfSaved).toBe(true);
+    expect(guard.getState().hasHalfSavedLink).toBe(true);
     guard.answer('discard');
 
     if (guard.getState().open) {
@@ -183,7 +183,7 @@ const WAYS: Record<string, (s: Stage) => Promise<void>> = {
   async 'opens the schema Z'(s) {
     s.session.select(Z.id);
     await until(() => expect(s.question()).not.toBeNull());
-    expect(s.question()!.linkedHalfSaved).toBe(true);
+    expect(s.question()!.hasHalfSavedLink).toBe(true);
     s.session.answerLeave('discard');
     expect(s.open().schemaId).toBe(X.id);
     await cancelQuestion(s);
@@ -225,7 +225,7 @@ it('S-9 only the schema is under the new name: no half there, "Don\'t save" lets
 
   await s.save();
   expect(s.status()).toBe('error');
-  expect((await s.leave()).linkedHalfSaved ?? false).toBe(false);
+  expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
   const mark = s.st.log.length;
 
   s.session.answerLeave('discard');
@@ -279,7 +279,7 @@ it.each<[string, (s: Stage) => void, typeof FORWARD | typeof REVERSED]>([
   await s.save();
   s.st.mend();
   act(s);
-  expect((await s.leave()).linkedHalfSaved).toBe(true);
+  expect((await s.leave()).hasHalfSavedLink).toBe(true);
   await cancelQuestion(s);
   await s.save();
   expect(s.status()).toBe('saved');
@@ -439,7 +439,7 @@ async function untold(): Promise<{ s: Stage; told: Told[]; copy: string }> {
   s.st.break('writeText', MOVED);
   afterContracts(s, () => moveSchema(s));
   await s.save();
-  expect(s.open().persistence.lastError).toMatchObject({ contractsWritten: false });
+  expect(s.open().persistence.lastError).toMatchObject({ hasWrittenContracts: false });
   expect(told).toEqual([]);
   const copy = await theOnlyCopy(s);
 
@@ -463,7 +463,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
     s.st.break('writeText', MC);
     afterContracts(s, () => movePair(s));
     await s.save();
-    expect(s.open().persistence.lastError).toMatchObject({ contractsWritten: true });
+    expect(s.open().persistence.lastError).toMatchObject({ hasWrittenContracts: true });
     const copies = await s.copies();
 
     expect(told).toHaveLength(1);
@@ -497,7 +497,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
 
     s.st.break('writeText', MANIFEST);
     await s.save();
-    expect(s.open().persistence.lastError).toMatchObject({ contractsWritten: true });
+    expect(s.open().persistence.lastError).toMatchObject({ hasWrittenContracts: true });
     expect(told).toEqual([appearedAs(s, copy)]);
     s.st.mend();
     await s.save();
@@ -511,7 +511,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
 
     s.st.break('writeText', MC);
     await s.save();
-    expect(s.open().persistence.lastError).toMatchObject({ contractsWritten: false });
+    expect(s.open().persistence.lastError).toMatchObject({ hasWrittenContracts: false });
     expect(told).toEqual([]);
     s.st.mend();
     await s.save();
@@ -532,7 +532,7 @@ describe('the copy of the first pass is named once (FR-5, G-16)', () => {
       s.st.break('writeText', X.file);
     });
     await s.save();
-    expect(s.open().persistence.lastError).toMatchObject({ contractsWritten: false });
+    expect(s.open().persistence.lastError).toMatchObject({ hasWrittenContracts: false });
     const copy = await theOnlyCopy(s);
 
     expect(told).toEqual([]);
@@ -656,7 +656,7 @@ describe('S-16 a file of another put at the path after "written"', () => {
       s.st.break('writeText', X.file);
     });
     await s.save();
-    expect(s.open().persistence.lastError).toMatchObject({ contractsWritten: true });
+    expect(s.open().persistence.lastError).toMatchObject({ hasWrittenContracts: true });
     await back();
     await s.w.put(XC, theirs);
     s.st.mend();

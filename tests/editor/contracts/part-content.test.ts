@@ -108,9 +108,9 @@ describe('S-1 a part the form does not read is refused', () => {
   ])('%s %j %j takes no %j', (form, extra, path, part) => {
     const store = storeOf(rawOf(form, extra));
 
-    expect(readContract(contractOf(store)).known).toBe(true);
+    expect(readContract(contractOf(store)).isKnown).toBe(true);
     expectRefused(store, add(path, part), 'invalid_path');
-    expect(readContract(contractOf(store)).known).toBe(true);
+    expect(readContract(contractOf(store)).isKnown).toBe(true);
     expect(store.getState().isDirty).toBe(false);
   });
 });
@@ -238,7 +238,7 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
     const count = { ok: 0, refused: 0 };
 
     for (const part of variants(least, keys)) {
-      const reads = readContract(withList(raw, path, [part])).known;
+      const reads = readContract(withList(raw, path, [part])).isKnown;
       const expected = reads ? 'ok' : 'invalid_path';
       const byPart = storeOf(raw);
       const byValue = storeOf(raw);
@@ -247,7 +247,7 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
       expect(answer(byPart, add(path, part)), `add ${what}`).toBe(expected);
       expect(answer(byValue, set(path, [part])), `set ${what}`).toBe(expected);
       expect(contractOf(byPart), what).toEqual(contractOf(byValue));
-      expect(readContract(contractOf(byPart)).known, what).toBe(true);
+      expect(readContract(contractOf(byPart)).isKnown, what).toBe(true);
       count[reads ? 'ok' : 'refused'] += 1;
     }
 
@@ -364,7 +364,7 @@ describe('S-7 a key no form names outlives the writing', () => {
     const again = createProjectSession({
       storage: w.storage,
       initial: unwrap(await openProject(w.storage, w.project.dir)),
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: () => undefined,
     });
 
@@ -375,7 +375,7 @@ describe('S-7 a key no form names outlives the writing', () => {
     expect(opened.store).not.toBe(w.open().store);
     await opened.contracts.enter();
     expect(contractOf(opened.store, 'e1')[list]).toEqual([part]);
-    expect(readContract(contractOf(opened.store, 'e1')).known).toBe(true);
+    expect(readContract(contractOf(opened.store, 'e1')).isKnown).toBe(true);
   });
 });
 
@@ -389,7 +389,7 @@ describe('S-8 a list outside the table', () => {
 
     expect(answer(store, add(path, { id: 'n1', name: 5 }))).toBe('ok');
     expect(contractOf(store)[key]).toEqual(expected);
-    expect(readContract(contractOf(store)).known).toBe(true);
+    expect(readContract(contractOf(store)).isKnown).toBe(true);
   });
 });
 
@@ -424,7 +424,7 @@ describe('S-10 only errors depend on the form', () => {
 
     expect(answer(store, add(['errors'], { id: 'n1' }))).toBe('ok');
     expect(contractOf(store)['errors']).toEqual([{ id: 'n1' }]);
-    expect(readContract(contractOf(store)).known).toBe(known);
+    expect(readContract(contractOf(store)).isKnown).toBe(known);
   });
 });
 
@@ -463,7 +463,7 @@ describe('S-12 a list broken before the fix', () => {
   it('takes a right part at its end', () => {
     const store = storeOf(broken);
 
-    expect(readContract(contractOf(store)).known).toBe(false);
+    expect(readContract(contractOf(store)).isKnown).toBe(false);
     expect(answer(store, add(['query'], FIELD))).toBe('ok');
     expect(contractOf(store)['query']).toEqual([{ id: 'q1' }, FIELD]);
   });

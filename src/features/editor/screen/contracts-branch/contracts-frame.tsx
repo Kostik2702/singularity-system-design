@@ -17,23 +17,23 @@ import { useSummary } from './use-summary';
 export function ContractsFrame({
   model,
   session,
-  autosave,
+  isAutosaveOn,
   onToggleAutosave,
   selection,
   parts,
-  reversalHeld,
-  reversalPending,
-  exportOpen = false,
+  isReversalHeld,
+  isReversalPending,
+  isExportOpen = false,
   onExportOpen,
   onStep,
 }: ContractsBranchFrameProps) {
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
-  const { project, busy } = model;
+  const { project, isBusy } = model;
   const { store, persistence } = session;
   const saveState = useSyncExternalStore(persistence.subscribe, () => persistence.status);
   const edges = selectionEdges(selection);
-  const history = useContractsHistory({ store, edges, isBusy: busy, reversalHeld, onStep });
+  const history = useContractsHistory({ store, edges, isBusy, isReversalHeld, onStep });
   const schemaName = useEditor((state) => state.schema.name);
   const entry = project.manifest.schemas.find((candidate) => candidate.id === session.schemaId);
   const name = entry?.name ?? schemaName;
@@ -58,7 +58,7 @@ export function ContractsFrame({
           canRedo={history.canRedoHere}
           undoHint={history.canUndoElsewhere ? t('contracts.undoElsewhere') : undefined}
           redoHint={history.canRedoElsewhere ? t('contracts.undoElsewhere') : undefined}
-          historyHeld={reversalPending}
+          isHistoryHeld={isReversalPending}
           onUndo={undo}
           onRedo={redo}
           onSave={save}
@@ -69,7 +69,7 @@ export function ContractsFrame({
       }
       alerts={<FrameAlerts model={model} session={session} />}
       center={
-        <div inert={busy} className="flex min-h-28 flex-1 flex-col">
+        <div inert={isBusy} className="flex min-h-28 flex-1 flex-col">
           {parts.content}
         </div>
       }
@@ -77,7 +77,7 @@ export function ContractsFrame({
         <>
           <StatusBar
             saveState={saveState}
-            autosave={autosave}
+            isAutosaveOn={isAutosaveOn}
             onToggleAutosave={onToggleAutosave}
             summary={summary}
             escHint={t(
@@ -88,7 +88,7 @@ export function ContractsFrame({
             announcement={parts.status}
           />
           <ExportHost
-            open={exportOpen}
+            open={isExportOpen}
             onClose={() => onExportOpen?.(false)}
             project={project}
             store={store}

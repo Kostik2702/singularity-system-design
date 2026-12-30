@@ -21,7 +21,7 @@ export function createLazySessionContracts(
     options,
     loading: null,
     loaded: null,
-    wanted: false,
+    isWanted: false,
     entering: null,
   };
   const enter = () => enterWhenLoaded(context);
@@ -56,14 +56,14 @@ function loadParts(context: LazySessionContractsContext): Promise<SessionContrac
 }
 
 function enterWhenLoaded(context: LazySessionContractsContext): Promise<void> {
-  context.wanted = true;
+  context.isWanted = true;
 
   if (context.loaded) {
     return context.loaded.contracts.enter();
   }
 
   context.entering ??= loadParts(context)
-    .then((parts) => (context.wanted ? parts.contracts.enter() : undefined))
+    .then((parts) => (context.isWanted ? parts.contracts.enter() : undefined))
     .finally(() => {
       context.entering = null;
     });
@@ -72,7 +72,7 @@ function enterWhenLoaded(context: LazySessionContractsContext): Promise<void> {
 }
 
 function leaveIfLoaded(context: LazySessionContractsContext): void {
-  context.wanted = false;
+  context.isWanted = false;
   // not loaded: no phase of the contracts was ever begun, there is nothing to cancel or release
   context.loaded?.contracts.leave();
 }
@@ -81,10 +81,10 @@ function leaveIfLoaded(context: LazySessionContractsContext): void {
  * A plain call once the code is loaded: operations of one task must enter the project queue in the
  * order they started. Only a caller that never entered waits for the code.
  */
-function withParts<T>(
+function withParts<Value>(
   context: LazySessionContractsContext,
-  run: (parts: SessionContractsParts) => Promise<T>,
-): Promise<T> {
+  run: (parts: SessionContractsParts) => Promise<Value>,
+): Promise<Value> {
   return context.loaded ? run(context.loaded) : loadParts(context).then(run);
 }
 
@@ -92,10 +92,10 @@ function withParts<T>(
  * Only a chunk that does not come gives `null`: an exception of `run` is not swallowed. There is no
  * entry to cancel, so a `leave` meanwhile changes nothing.
  */
-async function runWhenLoaded<T>(
+async function runWhenLoaded<Value>(
   context: LazySessionContractsContext,
-  run: (phase: ContractsPhase) => T,
-): Promise<T | null> {
+  run: (phase: ContractsPhase) => Value,
+): Promise<Value | null> {
   let parts: SessionContractsParts;
 
   try {
@@ -121,7 +121,7 @@ function readForExportWhenLoaded(
 function contractsPathOf(options: SessionContractsOptions): string {
   const { storage, queue, schemaId } = options;
   const project = queue.project();
-  const entry = project.manifest.schemas.find((e) => e.id === schemaId);
+  const entry = project.manifest.schemas.find((candidate) => candidate.id === schemaId);
 
   return storage.join(project.dir, contractsFileOf(entry?.file ?? ''));
 }

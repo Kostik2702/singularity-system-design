@@ -515,7 +515,7 @@ describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: R
 
         expect(strip(s.schema), where).toEqual(strip(mSchema));
         expect([s.canUndo, s.canRedo], where).toEqual([undoS.length > 0, redoS.length > 0]);
-        expect([s.schemaDirty, s.contractsDirty], where).toEqual([
+        expect([s.hasUnsavedSchema, s.hasUnsavedContracts], where).toEqual([
           cur.schema !== saved.schema,
           cur.contracts !== saved.contracts,
         ]);

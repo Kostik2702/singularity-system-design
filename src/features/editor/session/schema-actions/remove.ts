@@ -13,7 +13,7 @@ export function removeInTurn(context: SessionContext, id: string): Promise<Schem
   const { awaited } = context;
 
   // the deletion of the open one that waits its turn: the neighbour is on its way already
-  if (context.operations.following && context.state.session?.schemaId === id) {
+  if (context.operations.isFollowing && context.state.session?.schemaId === id) {
     headFor(context, () => context.state.session?.schemaId !== id);
   }
 

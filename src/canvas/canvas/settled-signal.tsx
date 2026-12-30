@@ -9,13 +9,13 @@ const SETTLED_QUIET_MS = 64;
  * App nodes come with `measured`, so `useNodesInitialized()` is true from the first render and `onSettled`
  * comes `SETTLED_QUIET_MS` after mount. The wait stays as a safety net for nodes without `measured`.
  */
-export function SettledSignal({ empty, onSettled }: SettledSignalProps) {
+export function SettledSignal({ isEmpty, onSettled }: SettledSignalProps) {
   const [x, y, zoom] = useViewportStore((state) => state.transform);
   const isInitialized = useNodesInitialized();
   const latest = useLatest(onSettled);
   const said = useRef(false);
   // an empty sheet has no fit to wait for
-  const isReady = empty || isInitialized;
+  const isReady = isEmpty || isInitialized;
 
   useEffect(() => {
     if (!isReady || said.current) {

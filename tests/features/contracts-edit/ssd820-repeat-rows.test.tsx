@@ -211,7 +211,7 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
   ])('S-6 %s', async (_name, records, marked) => {
     const model = modelOf({ e1: records });
 
-    expect(model.rows.filter((r) => r.duplicateMessage).map((r) => r.index)).toEqual(marked);
+    expect(model.rows.filter((r) => r.isDuplicateMessage).map((r) => r.index)).toEqual(marked);
     show({ e1: records }, on('e1'));
     const shown = (await rowsNow()).map((r) => /Message repeats/.test(nameOf(r)));
 
@@ -324,13 +324,13 @@ describe('S-10: без повторов модель прежняя', () => {
     { form: 'async', name: 'F3', channel: 'orders', direction: 'forward' },
   ];
   /**
-   * Эталон: сумма JSON моделей списка e1 и цепочки, число чтений свойств записей. Снят на базе e5c9ba1.
-   * many.sum переснят на e08e689 (SSD-892, SSD-898): расхождения цепочки считаются при любых ролях,
-   * у этих данных их стало 7 вместо 0 (M0, M2, M3, M5, M6, M8, M9), остальное в моделях и чтения прежние.
+   * Sums of the JSON models of the connection list and of the chain, and counts of record property reads.
+   * Taken from the version before repeats were shown.
+   * They change only with a deliberate change of the models or of their field names.
    */
   const GOLD = {
-    many: { sum: 'b50c007432d98a5c36d31e21fb612d050146d5a49702e3e8289299497ffd9bef', reads: 22764 },
-    mix: { sum: 'c9ab27353963d0a88eee2d46a3d38f0251c2f7a068e27f633f00d1343f403408', reads: 259 },
+    many: { sum: 'eedd3258c2767fec03f3e10e243f6c28963a79b9ae2bd768b8ad0d416c8198ab', reads: 22764 },
+    mix: { sum: '69984b07a9f8364e5ee05e37b5739ffdeb92ed740964f5104a5ba7b529463a32', reads: 259 },
   };
   const text = (value: unknown) =>
     JSON.stringify(value, (_k, v: unknown) => (v === undefined ? '(undefined)' : v));
@@ -376,7 +376,7 @@ describe('S-10: без повторов модель прежняя', () => {
 
     expect(groupsOf(m)).toEqual({ publishes: [0, 2], other: [1, 3, 4] });
     expect(m.rows.map((r) => r.key)).toEqual(['e1/a', 'e1/c', 'e1/b', 'e1#3', 'e1#4']);
-    expect(m.rows.some((r) => r.duplicateId || r.duplicateMessage)).toBe(false);
+    expect(m.rows.some((r) => r.hasDuplicateId || r.isDuplicateMessage)).toBe(false);
   });
 });
 
@@ -601,8 +601,8 @@ const got = (r: ContractListModel['rows'][number]): Want => ({
   key: r.key,
   index: r.index,
   role: r.role,
-  repeat: r.duplicateId,
-  marked: r.duplicateMessage,
+  repeat: r.hasDuplicateId,
+  marked: r.isDuplicateMessage,
 });
 
 function wantGroups(edgeId: string, list: readonly unknown[]) {
@@ -706,8 +706,8 @@ describe('случайная сверка с требованиями', () => {
         const one = buildDetailModel(slice, w.key)!;
 
         expect([one.keys, got(one.row!)]).toEqual([keys, w]);
-        expect(one.row!.read.known ? '' : one.row!.read.raw).toEqual(
-          one.row!.read.known ? '' : lists[id]![w.index],
+        expect(one.row!.read.isKnown ? '' : one.row!.read.raw).toEqual(
+          one.row!.read.isKnown ? '' : lists[id]![w.index],
         );
         met.rows++;
 
@@ -746,12 +746,12 @@ describe('случайная сверка с требованиями', () => {
         const title = String(raw['title'] ?? '').trim();
 
         // испорченная запись без повтора показана формой, как до SSD-820
-        if (r.duplicateId || r.read.known) {
+        if (r.hasDuplicateId || r.read.isKnown) {
           expect(r.steps[0]!.label).toBe(labelOf(want[i]!));
           expect(r.description.title).toBe(title === '' ? labelOf(want[i]!) : title);
         }
 
-        if (r.duplicateId) {
+        if (r.hasDuplicateId) {
           met.chainRepeats++;
         }
 

@@ -15,7 +15,7 @@ export function SheetBottom(props: SheetBottomProps) {
     <>
       <StatusBar
         saveState={saveState}
-        autosave={isAutosaveOn}
+        isAutosaveOn={isAutosaveOn}
         onToggleAutosave={onToggleAutosave}
         announcement={announcement}
         nodeCount={nodeCount}
@@ -29,7 +29,7 @@ export function SheetBottom(props: SheetBottomProps) {
       />
       <ExportHost
         // while another schema is on its way the window waits for it
-        open={isExportOpen && !model.switching}
+        open={isExportOpen && !model.isSwitching}
         onClose={() => onExportOpen(false)}
         project={model.project}
         store={session.store}

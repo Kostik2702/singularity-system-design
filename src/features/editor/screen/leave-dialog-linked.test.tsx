@@ -28,7 +28,7 @@ const EXPLANATION = {
 
 describe('LeaveDialog with half of a linked step on disk', () => {
   it('two buttons, the usual title and text, the explanation under the text', async () => {
-    await setup({ name: 'Alpha', error: null, linkedHalfSaved: true });
+    await setup({ name: 'Alpha', error: null, hasHalfSavedLink: true });
     const dialog = screen.getByTestId('leave-dialog');
 
     expect(
@@ -51,7 +51,7 @@ describe('LeaveDialog with half of a linked step on disk', () => {
   });
 
   it('the explanation is part of the description of the dialog', async () => {
-    await setup({ name: 'Alpha', error: null, linkedHalfSaved: true });
+    await setup({ name: 'Alpha', error: null, hasHalfSavedLink: true });
     const dialog = screen.getByRole('dialog');
     const described = document.getElementById(dialog.getAttribute('aria-describedby') ?? '');
 
@@ -63,19 +63,19 @@ describe('LeaveDialog with half of a linked step on disk', () => {
   it.each(['ru', 'en', 'uk'] as const)(
     'the text in %s is the one of the mockup',
     async (language) => {
-      await setup({ name: 'Alpha', error: null, linkedHalfSaved: true }, language);
+      await setup({ name: 'Alpha', error: null, hasHalfSavedLink: true }, language);
       expect(screen.getByTestId('leave-dialog-linked').textContent).toBe(EXPLANATION[language]);
       await setLanguage('ru');
     },
   );
 
   it('the focus is on "Save"', async () => {
-    await setup({ name: 'Alpha', error: null, linkedHalfSaved: true });
+    await setup({ name: 'Alpha', error: null, hasHalfSavedLink: true });
     expect(document.activeElement).toBe(screen.getByTestId('leave-save'));
   });
 
   it('Esc is "Cancel", "Save" is "save", and nothing else is answered', async () => {
-    const { onAnswer, user } = await setup({ name: 'Alpha', error: null, linkedHalfSaved: true });
+    const { onAnswer, user } = await setup({ name: 'Alpha', error: null, hasHalfSavedLink: true });
 
     await user.click(screen.getByTestId('leave-save'));
     expect(onAnswer).toHaveBeenLastCalledWith('save');
@@ -88,7 +88,7 @@ describe('LeaveDialog with half of a linked step on disk', () => {
     await setup({
       name: 'Alpha',
       error: new ProjectOpError({ code: 'io', path: '/p/a.json' }),
-      linkedHalfSaved: true,
+      hasHalfSavedLink: true,
     });
     const dialog = screen.getByTestId('leave-dialog');
 
@@ -100,7 +100,7 @@ describe('LeaveDialog with half of a linked step on disk', () => {
 
 describe('LeaveDialog without the flag', () => {
   it.each([undefined, false])('flag %s: three buttons, no explanation', async (flag) => {
-    await setup({ name: 'Alpha', error: null, linkedHalfSaved: flag });
+    await setup({ name: 'Alpha', error: null, hasHalfSavedLink: flag });
     expect(
       within(screen.getByTestId('leave-dialog'))
         .getAllByRole('button')

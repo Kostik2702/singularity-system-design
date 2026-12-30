@@ -2,7 +2,7 @@ import { memo } from 'react';
 import type { LaneProps } from '@/common/types/features/contracts/contract-detail';
 import { getNodeType } from '@/model/registry';
 import { TypeTile } from '@/ui/components/type-tile';
-import { sameValue } from '@/features/contracts/same-value';
+import { isSameValue } from '@/features/contracts/same-value';
 
 export const Lane = memo(function Lane({ end, role, t }: LaneProps) {
   const def = getNodeType(end.type);
@@ -14,4 +14,4 @@ export const Lane = memo(function Lane({ end, role, t }: LaneProps) {
       <span className="text-caption text-faint">{t(`role.${role}`)}</span>
     </>
   );
-}, sameValue);
+}, isSameValue);

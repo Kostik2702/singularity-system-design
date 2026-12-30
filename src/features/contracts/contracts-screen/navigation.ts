@@ -24,7 +24,7 @@ export function openContract(
 
   edit.clearJoined();
   view.setNav(next);
-  requestFocus({ k: next.editing ? FOCUS_TARGET.field : FOCUS_TARGET.detail });
+  requestFocus({ k: next.isEditing ? FOCUS_TARGET.field : FOCUS_TARGET.detail });
 }
 
 export function openRow(screen: ContractsScreenContext, row: ContractListRow): void {
@@ -32,7 +32,7 @@ export function openRow(screen: ContractsScreenContext, row: ContractListRow): v
     key: screen.view.selectedKey,
     level: CONTRACTS_LEVEL.detail,
     rowKey: row.key,
-    editing: false,
+    isEditing: false,
   };
 
   openContract(screen, next, row.key);
@@ -43,7 +43,7 @@ export function backToList({ edit, view, focus }: ContractsScreenContext): void 
   const target: FocusTarget =
     view.row === undefined ? { k: FOCUS_TARGET.first } : { k: FOCUS_TARGET.row, key: view.row.key };
 
-  focus.requestFocus({ ...target, returns: true });
+  focus.requestFocus({ ...target, isReturn: true });
   view.setNav(listNav(view.selectedKey));
 }
 
@@ -72,7 +72,7 @@ export function stepBy(screen: ContractsScreenContext, delta: number): void {
       key: view.selectedKey,
       level: CONTRACTS_LEVEL.detail,
       rowKey: nextKey,
-      editing: view.current.editing,
+      isEditing: view.current.isEditing,
     });
   }
 }
@@ -80,6 +80,6 @@ export function stepBy(screen: ContractsScreenContext, delta: number): void {
 export function toggleEditing({ view, focus }: ContractsScreenContext): void {
   const { current } = view;
 
-  view.setNav({ ...current, editing: !current.editing });
-  focus.requestFocus({ k: current.editing ? FOCUS_TARGET.detail : FOCUS_TARGET.field });
+  view.setNav({ ...current, isEditing: !current.isEditing });
+  focus.requestFocus({ k: current.isEditing ? FOCUS_TARGET.detail : FOCUS_TARGET.field });
 }

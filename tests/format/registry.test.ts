@@ -55,10 +55,10 @@ describe('Реестр: состав по §7', () => {
   });
 
   it('Note — заметка, остальные узлы — смысловые (§7: «в спеку как сущность не попадает»)', () => {
-    expect(getNodeType('note').semantic).toBe(false);
+    expect(getNodeType('note').isSemantic).toBe(false);
 
     for (const [key] of SPEC_NODES.filter(([k]) => k !== 'note')) {
-      expect(getNodeType(key).semantic).toBe(true);
+      expect(getNodeType(key).isSemantic).toBe(true);
     }
   });
 

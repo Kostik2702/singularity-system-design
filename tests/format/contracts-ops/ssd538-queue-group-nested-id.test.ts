@@ -46,7 +46,7 @@ const three = (extra: (p: string) => Raw): ContractsFile =>
 const groupsOf = (doc: ContractsFile) =>
   queueMessages(graph, doc, 'Q').map((g) => ({
     copies: g.copies.map((c) => `${c.edgeId}/${c.contractId}`).sort(),
-    conflict: g.conflict,
+    conflict: g.hasConflict,
   }));
 
 describe('queue grouping: an id inside a part is data (SSD-538, G9c)', () => {

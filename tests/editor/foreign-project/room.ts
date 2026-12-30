@@ -35,7 +35,7 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
     const session = createProjectSession({
       storage: st,
       initial: project,
-      getAutosave: () => autosave,
+      isAutosaveOn: () => autosave,
       onLeave,
     });
 
@@ -46,7 +46,7 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
       (error as { projectError?: { code: string } } | null)?.projectError?.code ?? null;
     const guard = createCloseGuard({
       getWork: () => session.unsavedWork,
-      getAutosave: () => autosave,
+      isAutosaveOn: () => autosave,
     });
     const dispatch = (command: unknown) =>
       expect(
@@ -94,7 +94,7 @@ export async function room(kind: Kind = 'memory', options: { autosave?: boolean 
         return { done, stopped: () => preventDefault.mock.calls.length > 0 };
       },
       async closing() {
-        await until(() => expect(guard.getState()).toMatchObject({ open: true, busy: false }));
+        await until(() => expect(guard.getState()).toMatchObject({ open: true, isBusy: false }));
 
         return guard.getState();
       },

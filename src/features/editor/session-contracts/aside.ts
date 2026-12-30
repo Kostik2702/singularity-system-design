@@ -7,7 +7,7 @@ import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/contracts-asi
  */
 export function keepForLater(context: SessionContractsContext, made: MadeCopy | undefined): void {
   if (made?.aside) {
-    context.pendingAside = { path: made.aside, dropped: made.dropped, other: made.other };
+    context.pendingAside = { path: made.aside, hasDropped: made.hasDropped, other: made.other };
   }
 }
 
@@ -16,7 +16,7 @@ export function takeCopy(context: SessionContractsContext, made: MadeCopy): Asid
   const copy =
     made.aside === null
       ? context.pendingAside
-      : { path: made.aside, dropped: made.dropped, other: made.other };
+      : { path: made.aside, hasDropped: made.hasDropped, other: made.other };
 
   context.pendingAside = null;
 

@@ -11,13 +11,13 @@ import {
   makeSession,
   waitForSave,
 } from '@/features/editor/session/open-session';
-import { failOperation, outcome, stays } from '@/features/editor/session/operations';
+import { failOperation, outcome, shouldStay } from '@/features/editor/session/operations';
 import {
   isHeldOnSheet,
   laterPressesReleased,
   pointer,
   pointerReleased,
-  pressedSince,
+  hasPressedSince,
 } from '@/features/editor/session/pointer';
 
 export async function create(
@@ -27,11 +27,11 @@ export async function create(
   const { operations, later } = context;
 
   // not ahead of what runs or was confirmed, also in a tick between two of them
-  if (operations.following) {
+  if (operations.isFollowing) {
     return { ok: false, error: null };
   }
 
-  if (!context.state.busy) {
+  if (!context.state.isBusy) {
     later.waiting = [];
     operations.pressesAtCreate = pointer.presses;
   }
@@ -92,14 +92,14 @@ async function runCreation(
 
 /** An open schema that stays needs no wait. */
 function isOpenKept(context: SessionContext): boolean {
-  return stays(context) || context.operations.unasked;
+  return shouldStay(context) || context.operations.isUnasked;
 }
 
 // the new one is to replace the open one, and a button is down: held on the sheet, however long ago
 // it was pressed, or pressed meanwhile
 function isUnderPress(context: SessionContext): boolean {
   return (
-    !isOpenKept(context) && (isHeldOnSheet() || pressedSince(context.operations.pressesAtCreate))
+    !isOpenKept(context) && (isHeldOnSheet() || hasPressedSince(context.operations.pressesAtCreate))
   );
 }
 

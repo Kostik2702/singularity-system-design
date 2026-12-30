@@ -8,7 +8,7 @@ import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-owners
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { CONTRACTS_LOAD_RESULT } from '@/common/constants/editor/contracts-load-result';
 import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
-import { contractCount, holdsOrphans } from '@/model/contracts/light';
+import { contractCount, hasOrphans } from '@/model/contracts/light';
 import { loadContracts } from '@/storage/projects';
 import { contractsBlockOf } from '@/features/editor/screen/errors';
 import { fileOf, noteFileText, oursAt, pathOf } from './on-disk';
@@ -121,7 +121,7 @@ function acceptFile(
     case CONTRACTS_OWNERSHIP.ours: {
       const known = context.store.getState().knownEdges();
 
-      noteFileText(context, loaded.text, holdsOrphans(loaded.doc, known));
+      noteFileText(context, loaded.text, hasOrphans(loaded.doc, known));
       context.base = oursAt(context, project);
 
       return { kind: CONTRACTS_LOAD_RESULT.doc, doc: loaded.doc };

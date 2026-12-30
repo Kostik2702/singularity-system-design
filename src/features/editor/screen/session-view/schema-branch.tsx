@@ -18,13 +18,13 @@ import { useSheetLinks } from './use-sheet-links';
 import { useSheetShortcuts } from './use-sheet-shortcuts';
 
 export function SchemaBranch(props: SchemaBranchProps) {
-  const { model, session, active, returns, reversal, onExportOpen } = props;
+  const { model, session, isActive, returns, reversal, onExportOpen } = props;
   const { t } = useTranslation();
   const { openSettings } = useAppContext();
   const { project, report, takeLater } = model;
   // closed to pointer and keys while an operation runs, unless the press that began it is still
   // being carried through
-  const isBusy = model.busy && !model.unlocked;
+  const isBusy = model.isBusy && !model.isUnlocked;
   const { store } = session;
   const facts = useSheetFacts(session, project);
   const canvas = useCanvasApi();
@@ -34,7 +34,7 @@ export function SchemaBranch(props: SchemaBranchProps) {
 
   const commands = useSessionCommands({
     session,
-    busy: isBusy,
+    isBusy,
     report,
     canvas,
     sheetRef,
@@ -44,7 +44,7 @@ export function SchemaBranch(props: SchemaBranchProps) {
   const { announcement, stepWithMessage } = useHistoryAnnouncement({ store, commands, t });
 
   useSheetShortcuts({
-    isActive: active,
+    isActive,
     isBusy,
     store,
     canvas,
@@ -59,7 +59,7 @@ export function SchemaBranch(props: SchemaBranchProps) {
     onEnterContracts: props.onEnterContracts,
     addNode: commands.addNode,
     addRef: props.addRef,
-    isModelBusy: model.busy,
+    isModelBusy: model.isBusy,
     takeLater,
     sessionKey: session.key,
   });
@@ -72,10 +72,10 @@ export function SchemaBranch(props: SchemaBranchProps) {
       // not drawn then
       top={
         <SheetTopBar
-          isActive={active}
+          isActive={isActive}
           model={model}
           facts={facts}
-          isHistoryHeld={reversal.pending}
+          isHistoryHeld={reversal.isPending}
           onStep={stepWithMessage}
           onSave={commands.save}
           onExportOpen={onExportOpen}
@@ -101,24 +101,24 @@ export function SchemaBranch(props: SchemaBranchProps) {
           onUpdateEdge={commands.updateEdge}
           onResetBends={commands.resetBends}
           onReverseEdge={commands.reverseEdge}
-          reversePending={commands.reversePending}
+          isReversePending={commands.isReversePending}
           onDelete={commands.deleteTarget}
           onSelect={commands.selectTarget}
           onOpenContracts={openContracts}
         />
       }
-      rightInert={isBusy}
+      isRightInert={isBusy}
       bottom={
         <SheetBottom
-          isActive={active}
+          isActive={isActive}
           model={model}
           session={session}
-          isAutosaveOn={props.autosave}
+          isAutosaveOn={props.isAutosaveOn}
           onToggleAutosave={props.onToggleAutosave}
           facts={facts}
           announcement={announcement?.text}
           canvas={canvas}
-          isExportOpen={props.exportOpen}
+          isExportOpen={props.isExportOpen}
           onExportOpen={onExportOpen}
         />
       }

@@ -61,7 +61,7 @@ function chainOpenActionOf(
         key: selectionKey({ kind: CONTRACT_LIST_KIND.edge, edgeId: edge.id }),
         level: CONTRACTS_LEVEL.detail,
         rowKey,
-        editing: false,
+        isEditing: false,
       });
       onSelectionChange({ kind: CONTRACT_LIST_KIND.edge, edgeId: edge.id });
     },
@@ -83,7 +83,7 @@ function editorOf(
   row: ContractListRow,
   edge: SliceEdge,
 ): ReactNode {
-  const data = view.current.editing && canEdit ? edit.dataFor(row, edge) : null;
+  const data = view.current.isEditing && canEdit ? edit.dataFor(row, edge) : null;
 
   if (data === null) {
     return undefined;

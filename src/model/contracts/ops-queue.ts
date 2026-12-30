@@ -30,7 +30,7 @@ import {
   memberOf,
   queueEndOf,
   queueMembers,
-  sameContent,
+  hasSameContent,
   sharedContent,
 } from './queue';
 import { queueNodeOf } from './queue-member';
@@ -76,7 +76,7 @@ export function joinQueueMessage(
   const copies =
     args.path === undefined
       ? [mine]
-      : sameKey.filter((member) => sameContent(member.raw, mine.raw));
+      : sameKey.filter((member) => hasSameContent(member.raw, mine.raw));
 
   for (const member of copies) {
     const own = Object.entries(member.raw).filter(([key]) => isOwnKey(key));
@@ -151,7 +151,7 @@ function findSourceMessage(
 }
 
 /** What counts as no content of its own. */
-function isBlank(value: unknown): boolean {
+function isEmptyContent(value: unknown): boolean {
   if (value === undefined || value === null) {
     return true;
   }
@@ -164,9 +164,9 @@ function isBlank(value: unknown): boolean {
     return value.length === 0;
   }
 
-  return isRawRecord(value) && Object.values(value).every(isBlank);
+  return isRawRecord(value) && Object.values(value).every(isEmptyContent);
 }
 
 function hasNoContent(raw: RawRecord): boolean {
-  return Object.values(sharedContent(raw)).every(isBlank);
+  return Object.values(sharedContent(raw)).every(isEmptyContent);
 }

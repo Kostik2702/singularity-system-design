@@ -16,7 +16,7 @@ export function useCloseGuard(
     () =>
       createCloseGuard({
         getWork,
-        getAutosave: () => getLatest().autosave,
+        isAutosaveOn: () => getLatest().autosave,
         whenIdle: async () => {
           // A write queued while this one runs is waited for too. The tail never rejects (see `updateSettings`).
           for (;;) {

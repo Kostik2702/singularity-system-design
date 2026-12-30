@@ -8,7 +8,7 @@ import { ModelError } from '@/model/ops/errors';
 import { syncContractCounts } from './counts';
 import { emptyContractsFile } from './file';
 import * as ops from './ops';
-import { isNamed, queueGroupOf, queueMembers, queueMessages, sameContent } from './queue';
+import { isNamed, queueGroupOf, queueMembers, queueMessages, hasSameContent } from './queue';
 
 enablePatches();
 
@@ -605,7 +605,7 @@ function expectGroupsSound(g: SchemaGraph, doc: ContractsFile) {
 
       for (const m of ms) {
         expect([m.channel, m.name]).toEqual([grp.key.channel, grp.key.name]);
-        expect(sameContent(m.raw, ms[0]!.raw)).toBe(true);
+        expect(hasSameContent(m.raw, ms[0]!.raw)).toBe(true);
         // the invariant of SSD-526, checked by a comparison that is not the model's: equal data without part ids
         expect(sharedData(m.raw)).toBe(sharedData(ms[0]!.raw));
       }

@@ -8,7 +8,7 @@ export interface EdgePanelProps extends Pick<
 > {
   edge: SchemaEdge;
   /**
-   * Undefined: the step is done. A promise: the contracts are being read, and `reversePending`
+   * Undefined: the step is done. A promise: the contracts are being read, and `isReversePending`
    * tells the panel.
    */
   onReverseEdge?(id: string): Promise<void> | undefined;
@@ -16,13 +16,13 @@ export interface EdgePanelProps extends Pick<
    * A reversal of any edge waits for the contracts: the button is busy and does nothing, on this
    * edge too.
    */
-  reversePending?: boolean;
+  isReversePending?: boolean;
   blocked?: ContractsEntryBlocked;
 }
 
 export interface ReverseEdgeProps extends Pick<
   EdgePanelProps,
-  'edge' | 'onReverseEdge' | 'reversePending'
+  'edge' | 'onReverseEdge' | 'isReversePending'
 > {
   /** The id of the text that says why a self-loop cannot be reversed. */
   hintId: string;

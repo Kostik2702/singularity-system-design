@@ -9,7 +9,7 @@ import { edgeWaypoints } from '@/model';
 import { layoutPosition } from './geometry';
 import { SHEET_LAST, SHEET_LIMIT } from './metrics';
 
-function beyond(value: number) {
+function isBeyondLimit(value: number) {
   return Math.abs(value) > SHEET_LIMIT;
 }
 
@@ -30,7 +30,7 @@ export function countBeyondLimit(schema: SchemaFile): number {
     ),
   ];
 
-  return points.filter(({ x, y }) => beyond(x) || beyond(y)).length;
+  return points.filter(({ x, y }) => isBeyondLimit(x) || isBeyondLimit(y)).length;
 }
 
 /** How much of the way is given back on the axis, so that the group stops at the limit as one. */
@@ -43,7 +43,7 @@ function givenBack(moves: readonly MovedObject[], axis: 'x' | 'y'): number {
 
   for (const { from, to } of moves) {
     // what stood beyond the limit does not hold the group
-    if (beyond(from[axis])) {
+    if (isBeyondLimit(from[axis])) {
       continue;
     }
 
@@ -60,7 +60,7 @@ function givenBack(moves: readonly MovedObject[], axis: 'x' | 'y'): number {
 function limitedPlace({ from, to }: MovedObject, axis: 'x' | 'y', back: number): number {
   const start = from[axis];
 
-  if (beyond(start)) {
+  if (isBeyondLimit(start)) {
     return clamp(to[axis] - back);
   }
 

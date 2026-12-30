@@ -10,7 +10,7 @@ export interface AnnouncementAction {
   /**
    * `false` once the named step is no longer the last in the history: the announcement is removed.
    */
-  stands?: () => boolean;
+  isStillValid?: () => boolean;
   /** The deleted contract the action brings back: the focus of the vanishing button moves there. */
   restores?: EdgeContractRef;
 }
@@ -20,7 +20,7 @@ export interface Announcement {
   text: string;
   action?: AnnouncementAction;
   /** For the screen reader only, not drawn on screen. */
-  quiet?: boolean;
+  isQuiet?: boolean;
 }
 
 export type AnnouncementContent = Omit<Announcement, 'id'>;

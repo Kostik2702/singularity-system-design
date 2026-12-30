@@ -79,7 +79,7 @@ function CommandsOf({ model, onCommands }: SheetProps) {
   const reversal = useReversalGate();
   const commands = useSessionCommands({
     session,
-    busy: model.getSnapshot().busy,
+    isBusy: model.getSnapshot().isBusy,
     report: model.report,
     canvas: { screenToSheet: (p) => p },
     sheetRef: { current: null },
@@ -189,11 +189,11 @@ export async function stand(options: Options = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => setting.autosave,
+    isAutosaveOn: () => setting.autosave,
     onLeave,
   });
   // every question and every bar the user was shown, in order
-  const questions: { name: string; error: Error | null; linkedHalfSaved?: boolean }[] = [];
+  const questions: { name: string; error: Error | null; hasHalfSavedLink?: boolean }[] = [];
   const notices: string[] = [];
   let last = session.getSnapshot();
 
@@ -236,7 +236,7 @@ export async function stand(options: Options = {}) {
 
   const guard = createCloseGuard({
     getWork: () => session.unsavedWork,
-    getAutosave: () => setting.autosave,
+    isAutosaveOn: () => setting.autosave,
   });
   // every question of the window, in order; a question that only changes its text is one
   const windowAsked: string[] = [];
@@ -345,7 +345,7 @@ export async function stand(options: Options = {}) {
       await t.press();
       await held.reached;
       await calm();
-      expect(box.commands.reversePending).toBe(true);
+      expect(box.commands.isReversePending).toBe(true);
       expect(calls().filter((c) => c === READ_C)).toHaveLength(1);
 
       return held;

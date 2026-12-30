@@ -48,8 +48,8 @@ export interface EditActionsContext {
   readonly slice: ContractsSlice;
   readonly t: Translate;
   readonly announce: EditAnnounce;
-  readonly historyHeld: (() => boolean) | undefined;
-  /** `historyHeld` of the last commit, not of this render. */
+  readonly isHistoryHeld: (() => boolean) | undefined;
+  /** `isHistoryHeld` of the last commit, not of this render. */
   readonly isHistoryHeldNow: () => boolean | undefined;
   readonly joined: JoinedContract | null;
   readonly setJoined: Dispatch<SetStateAction<JoinedContract | null>>;

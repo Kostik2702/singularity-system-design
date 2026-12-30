@@ -8,7 +8,7 @@ import { saveErrorText } from '@/features/editor/screen/errors';
 function saveTextOf(t: TFunction, failure: SaveFailure | null, saveError: Error | null): string {
   const shownError = failure?.error ?? saveError;
 
-  if (!failure?.contracts) {
+  if (!failure?.isContractsOnly) {
     return saveErrorText(t, shownError);
   }
 

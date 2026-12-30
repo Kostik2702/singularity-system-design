@@ -86,7 +86,7 @@ describe('forced colours', () => {
   });
 
   it('the sheet of a picture keeps the colours of the theme', () => {
-    mount(undefined, { handles: false });
+    mount(undefined, { shouldShowHandles: false });
     expect(screen.getByTestId('canvas').className).not.toContain('forced-colors');
   });
 });
@@ -1497,13 +1497,13 @@ describe('Canvas without connection points', () => {
   });
 
   it('keeps every connection point out of sight with handles={false}', () => {
-    mount(createEditorStore(sampleSchema()), { handles: false });
+    mount(createEditorStore(sampleSchema()), { shouldShowHandles: false });
     expect(handleEls().length).toBeGreaterThan(0);
     expect(handleEls().filter((h) => h.style.visibility !== 'hidden')).toEqual([]);
   });
 
   it('keeps the nodes and the lines of the edges, which end at the points that are out of sight', () => {
-    mount(createEditorStore(sampleSchema()), { handles: false });
+    mount(createEditorStore(sampleSchema()), { shouldShowHandles: false });
     expect(screen.getAllByTestId('canvas-node')).toHaveLength(4);
     expect(screen.getAllByTestId('canvas-edge')).toHaveLength(1);
   });

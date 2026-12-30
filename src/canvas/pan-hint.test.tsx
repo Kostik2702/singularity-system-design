@@ -45,13 +45,13 @@ describe('usePanHint', () => {
   it('shows after the first pan with the mouse and goes after 4 s', () => {
     const { result } = renderHook(() => usePanHint());
 
-    expect(result.current.visible).toBe(false);
+    expect(result.current.isVisible).toBe(false);
     act(() => result.current.onMove(drag()));
-    expect(result.current.visible).toBe(true);
+    expect(result.current.isVisible).toBe(true);
     act(() => void vi.advanceTimersByTime(PAN_HINT_MS - 1));
-    expect(result.current.visible).toBe(true);
+    expect(result.current.isVisible).toBe(true);
     act(() => void vi.advanceTimersByTime(1));
-    expect(result.current.visible).toBe(false);
+    expect(result.current.isVisible).toBe(false);
   });
 
   it('stays at 4 s, not a second longer than a single hint', () => {
@@ -64,7 +64,7 @@ describe('usePanHint', () => {
     act(() => result.current.onMove(drag()));
     act(() => void vi.advanceTimersByTime(PAN_HINT_MS));
     act(() => result.current.onMove(drag()));
-    expect(result.current.visible).toBe(false);
+    expect(result.current.isVisible).toBe(false);
   });
 
   it('does not restart its timer while the mouse keeps moving', () => {
@@ -74,7 +74,7 @@ describe('usePanHint', () => {
     act(() => void vi.advanceTimersByTime(3000));
     act(() => result.current.onMove(drag()));
     act(() => void vi.advanceTimersByTime(1000));
-    expect(result.current.visible).toBe(false);
+    expect(result.current.isVisible).toBe(false);
   });
 
   it('is not for a zoom with the wheel, a move without an event, or a touch', () => {
@@ -83,10 +83,10 @@ describe('usePanHint', () => {
     act(() => result.current.onMove(new WheelEvent('wheel')));
     act(() => result.current.onMove(null));
     act(() => result.current.onMove(new Event('touchmove') as unknown as TouchEvent));
-    expect(result.current.visible).toBe(false);
+    expect(result.current.isVisible).toBe(false);
     // none of those used it up
     act(() => result.current.onMove(drag()));
-    expect(result.current.visible).toBe(true);
+    expect(result.current.isVisible).toBe(true);
   });
 
   it('never comes after a box selection', () => {
@@ -94,7 +94,7 @@ describe('usePanHint', () => {
 
     act(() => result.current.onBoxSelect());
     act(() => result.current.onMove(drag()));
-    expect(result.current.visible).toBe(false);
+    expect(result.current.isVisible).toBe(false);
   });
 
   it('a box selection while it shows takes it away', () => {
@@ -102,7 +102,7 @@ describe('usePanHint', () => {
 
     act(() => result.current.onMove(drag()));
     act(() => result.current.onBoxSelect());
-    expect(result.current.visible).toBe(false);
+    expect(result.current.isVisible).toBe(false);
   });
 
   it('leaves no timer behind when the sheet is gone', () => {

@@ -272,7 +272,7 @@ async function refusing(what: string, autosave: boolean, edit = false) {
         finish = () => (end === 'null' ? resolve(null as never) : reject(new Error('boom')));
       });
     await t.press();
-    expect(t.box.commands.reversePending).toBe(true);
+    expect(t.box.commands.isReversePending).toBe(true);
 
     return { t, end: async () => (finish(), await calm()) };
   }
@@ -304,7 +304,7 @@ describe('S-5: a refused reversal keeps the user here with the reason; the next 
     expect(t.from()).toBe('a');
     expect(await t.files()).toEqual(t.initial);
     expect(await t.schemas()).toEqual(['Alpha', 'Beta', 'Gamma']);
-    expect(t.box.commands.reversePending).toBe(false);
+    expect(t.box.commands.isReversePending).toBe(false);
     const reads = t.reads();
 
     // in the same call
@@ -726,7 +726,7 @@ describe('S-22: the save after the wait fails', () => {
     expect(t.openId()).toBe(t.ids.alpha);
     expect(t.questions).toHaveLength(1);
     expect(t.question()!.error).toBeInstanceOf(Error);
-    expect(t.question()!.linkedHalfSaved ?? false).toBe(what === 'schema');
+    expect(t.question()!.hasHalfSavedLink ?? false).toBe(what === 'schema');
     t.storage.clearFailures();
     await t.answer(answer);
     expect(t.openId()).toBe(t.ids.beta);

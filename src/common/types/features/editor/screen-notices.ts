@@ -90,12 +90,12 @@ export interface ViewFailedNotice {
 
 /**
  * The contracts file appeared after it was read, or held contracts of edges not in the schema
- * (`dropped`), or was not a file of this schema (`other`): its copy is at `path`. Shown once.
+ * (`hasDropped`), or was not a file of this schema (`other`): its copy is at `path`. Shown once.
  */
 export interface ContractsAsideNotice {
   kind: typeof NOTICE_KIND.contractsAside;
   path: string;
-  dropped?: true;
+  hasDropped?: true;
   other?: ForeignFileOwner;
 }
 

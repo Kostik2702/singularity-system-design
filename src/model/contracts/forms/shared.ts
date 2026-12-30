@@ -15,18 +15,18 @@ import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
 import { CONTRACT_WARNING } from '@/common/constants/model/contract-warning';
 import { partsWithSteps } from '@/model/contracts/part-step';
 
-export function isBlank(s: string | undefined): boolean {
-  return s === undefined || s.trim() === '';
+export function isBlank(content: string | undefined): boolean {
+  return content === undefined || content.trim() === '';
 }
 
 /** The texts stay as written: a free-text example keeps its whitespace. */
 export function nonBlank(values: readonly (string | undefined)[]): string[] {
-  return values.filter((v): v is string => v !== undefined && v.trim() !== '');
+  return values.filter((value): value is string => value !== undefined && value.trim() !== '');
 }
 
 /** The key of the form is `status` in gRPC and `code` elsewhere; the other one is not read. */
-export function isFilledError(e: ContractErrorRow, key: 'code' | 'status'): boolean {
-  return !isBlank(e[key]) || !isBlank(e.description);
+export function isFilledError(row: ContractErrorRow, key: 'code' | 'status'): boolean {
+  return !isBlank(row[key]) || !isBlank(row.description);
 }
 
 export function repeatedValues<Value>(values: readonly Value[]): ReadonlySet<Value> {
@@ -51,13 +51,13 @@ export function missingOf(
 }
 
 export function fieldNames(block: readonly ContractField[] | undefined): string[] {
-  return nonBlank((block ?? []).map((f) => f.name.trim()));
+  return nonBlank((block ?? []).map((field) => field.name.trim()));
 }
 
 /** The sort is stable, so equal codes stay in the order they were added. */
-export function compareCodes(a: string, b: string): number {
-  const na = /^\d+/.exec(a);
-  const nb = /^\d+/.exec(b);
+export function compareCodes(left: string, right: string): number {
+  const na = /^\d+/.exec(left);
+  const nb = /^\d+/.exec(right);
 
   if (na && nb) {
     const diff = Number(na[0]) - Number(nb[0]);
@@ -71,11 +71,11 @@ export function compareCodes(a: string, b: string): number {
     return 1;
   }
 
-  if (a < b) {
+  if (left < right) {
     return -1;
   }
 
-  return a > b ? 1 : 0;
+  return left > right ? 1 : 0;
 }
 
 /** A row has one success tag; the full list is for the detail. */
@@ -84,7 +84,7 @@ export function firstFieldName(block: readonly ContractField[] | undefined): str
 }
 
 export function errorCodes(items: readonly ContractErrorEntry[] | undefined): string[] {
-  return nonBlank((items ?? []).map((e) => e.code?.trim())).sort(compareCodes);
+  return nonBlank((items ?? []).map((error) => error.code?.trim())).sort(compareCodes);
 }
 
 export function tag(text: string, tone: ContractFlowTone): ContractFlowTag {
@@ -103,12 +103,12 @@ export function mergeArrows(
       : [MESSAGE_DIRECTION.backward, MESSAGE_DIRECTION.forward];
 
   for (const dir of dirs) {
-    const same = parts.filter((p) => p.dir === dir);
-    const tags = same.flatMap((p) => p.tags);
-    const stream = same.some((p) => p.stream);
+    const same = parts.filter((arrow) => arrow.dir === dir);
+    const tags = same.flatMap((arrow) => arrow.tags);
+    const isStream = same.some((arrow) => arrow.isStream);
 
-    if (tags.length > 0 || stream) {
-      out.push({ dir, stream, tags });
+    if (tags.length > 0 || isStream) {
+      out.push({ dir, isStream, tags });
     }
   }
 

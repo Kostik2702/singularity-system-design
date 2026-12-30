@@ -28,13 +28,13 @@ async function stage(...names: string[]) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: () => {},
   });
 
   session.start();
 
-  for (let i = 0; i < 50 && session.getSnapshot().loading; i += 1) {
+  for (let i = 0; i < 50 && session.getSnapshot().isLoading; i += 1) {
     await settle();
   }
 
@@ -121,7 +121,7 @@ describe('lost schemas leave the list (SSD-835, FR-10)', () => {
       await settle();
     }
 
-    expect(s.error()).toMatchObject({ removed: true });
+    expect(s.error()).toMatchObject({ isRemoved: true });
     expect(s.open().schemaId).toBe(s.ids['X']);
     expect(s.list()).toEqual(['X', 'Z']);
     expect(s.removed()).toContain(s.ids['X']);
@@ -266,7 +266,7 @@ describe('"Start over" tells why it was refused (FR-13, FR-25)', () => {
 
     await s.drop('X');
     expect(await s.startOver()).toBeNull();
-    expect(s.told).toMatchObject([{ schemaLost: true }]);
+    expect(s.told).toMatchObject([{ isSchemaLost: true }]);
     expect(s.removed()).toEqual([s.ids['X']]);
   });
 

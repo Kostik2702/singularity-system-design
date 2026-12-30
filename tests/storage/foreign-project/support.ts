@@ -208,7 +208,7 @@ export async function scene(
   return s;
 }
 
-type Answer = { ok: boolean; error?: { code: string; path?: string }; written?: boolean };
+type Answer = { ok: boolean; error?: { code: string; path?: string }; isWritten?: boolean };
 export type Act = (one: Window) => Promise<Answer>;
 /** The ten actions of S-1. */
 export const ACTS: Record<string, Act> = {
@@ -228,7 +228,7 @@ export const ofContracts = (label: string) => label.includes('contracts');
 export const refusal = (s: Scene, label = ''): object => ({
   ok: false,
   error: { code: 'project_mismatch', path: s.w.path(MANIFEST) },
-  ...(ofContracts(label) ? { written: false, aside: null } : {}),
+  ...(ofContracts(label) ? { isWritten: false, aside: null } : {}),
 });
 export const callsOf = (s: Scene) =>
   s.one.st.log.map((c) => `${c.op} ${c.path.slice(s.dir.length + 1)}`);

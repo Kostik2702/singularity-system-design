@@ -9,12 +9,12 @@ const forcedChosen =
   'forced-colors:data-[state=checked]:enabled:forced-color-adjust-none forced-colors:data-[state=checked]:enabled:bg-[Highlight]! forced-colors:data-[state=checked]:enabled:text-[HighlightText]! forced-colors:data-[state=checked]:enabled:outline-[Highlight] forced-colors:data-[state=checked]:disabled:opacity-100 forced-colors:data-[state=checked]:disabled:outline-1 forced-colors:data-[state=checked]:disabled:-outline-offset-1 forced-colors:data-[state=checked]:disabled:outline-[GrayText]';
 
 /** The group has no caption: name it with `aria-label` or `aria-labelledby`. */
-export function SegmentedControl<V extends string = string>({
+export function SegmentedControl<Value extends string = string>({
   options,
   onValueChange,
   className,
   ...rest
-}: SegmentedControlProps<V>) {
+}: SegmentedControlProps<Value>) {
   function handleValueChange(value: string) {
     // Radix gives a plain string; the option with that value carries the narrowed type
     const chosen = options.find((option) => option.value === value);

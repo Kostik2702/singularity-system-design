@@ -22,10 +22,10 @@ describe('createCommandRunner', () => {
     const dispatch = vi.fn(() => ({ ok: true }) as DispatchResult);
     const run = createCommandRunner(dispatch, vi.fn());
 
-    run(command, { keyboard: true });
+    run(command, { isFromKeyboard: true });
     run(command, { gesture: 'g1' });
     expect(dispatch.mock.calls).toEqual([
-      [command, { keyboard: true }],
+      [command, { isFromKeyboard: true }],
       [command, { gesture: 'g1' }],
     ]);
   });
@@ -44,7 +44,7 @@ describe('createCommandRunner', () => {
     const run = createCommandRunner(() => ({ ok: false, error }), onRejected);
 
     expect(run(command)).toBe(false);
-    expect(run(command, { keyboard: true })).toBe(false);
+    expect(run(command, { isFromKeyboard: true })).toBe(false);
     expect(onRejected).toHaveBeenCalledTimes(2);
     expect(onRejected).toHaveBeenNthCalledWith(1, error);
   });

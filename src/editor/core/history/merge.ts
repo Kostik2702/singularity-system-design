@@ -24,7 +24,7 @@ export function findMergeTarget(
 
   const isRecent = time - state.mergeTarget.time <= state.mergeWindow;
 
-  return merge.gesture || isRecent ? state.mergeTarget : null;
+  return merge.isGesture || isRecent ? state.mergeTarget : null;
 }
 
 export function continueStep(

@@ -1,4 +1,4 @@
-import * as z from 'zod/mini';
+import * as zod from 'zod/mini';
 import type { AsyncContract } from '@/common/types/model/contracts/contract';
 import type { ContractFormDef } from '@/common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
@@ -12,20 +12,20 @@ import {
 } from './parts';
 import { blocksWarnings, missingOf, nonBlank } from './shared';
 
-export const AsyncContractSchema = z.looseObject({
+export const AsyncContractSchema = zod.looseObject({
   ...commonShape(EDGE_TYPE.async),
-  name: z.string(),
+  name: zod.string(),
   channel: OptionalText,
   direction: DirectionSchema,
   headers: OptionalFields,
   payload: OptionalFields,
   example: OptionalText,
-  errors: z.optional(z.array(CodeItemSchema)),
+  errors: zod.optional(zod.array(CodeItemSchema)),
 });
 
-function signature(c: AsyncContract): string {
-  const name = c.name.trim();
-  const channel = c.channel?.trim() ?? '';
+function signature(contract: AsyncContract): string {
+  const name = contract.name.trim();
+  const channel = contract.channel?.trim() ?? '';
 
   return channel === '' ? name : `${name} @ ${channel}`.trim();
 }
@@ -42,15 +42,20 @@ export const asyncForm: ContractFormDef<AsyncContract> = {
   signature,
   // A message has no outcomes in a row: processing errors live in the sections of the detail.
   outcomes: () => ({ ok: [], errors: [] }),
-  flow: (c) => ({
-    request: { label: signature(c), dir: c.direction, dashed: true, stream: false },
+  flow: (contract) => ({
+    request: {
+      label: signature(contract),
+      dir: contract.direction,
+      isDashed: true,
+      isStream: false,
+    },
     arrows: [],
   }),
-  missing: (c) => missingOf([['name', c.name]]),
-  warnings: (c) =>
+  missing: (contract) => missingOf([['name', contract.name]]),
+  warnings: (contract) =>
     blocksWarnings([
-      [['headers'], c.headers],
-      [['payload'], c.payload],
+      [['headers'], contract.headers],
+      [['payload'], contract.payload],
     ]),
-  examples: (c) => nonBlank([c.example]),
+  examples: (contract) => nonBlank([contract.example]),
 };

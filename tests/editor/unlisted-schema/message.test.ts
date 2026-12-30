@@ -29,7 +29,7 @@ describe('a schema that left the list before its deletion', () => {
 
     await expect(answer).resolves.toEqual({ ok: true });
     expect(noticeOf(room)).toEqual(keptNotice());
-    expect(room.session.getSnapshot().busy).toBe(false);
+    expect(room.session.getSnapshot().isBusy).toBe(false);
     expect(openId(room)).toBe(STOCK.id);
   });
 

@@ -39,7 +39,7 @@ function makeWork(opts: { halfSaved?: boolean; failWrites?: boolean; autosave?: 
     save: vi.fn(write),
     hasUnsavedChanges: () => dirty,
     lastError: () => error,
-    linkedHalfSaved: () => halfSaved,
+    hasHalfSavedLink: () => halfSaved,
     freeze: vi.fn(),
     unfreeze: vi.fn(),
   };
@@ -50,7 +50,7 @@ function makeWork(opts: { halfSaved?: boolean; failWrites?: boolean; autosave?: 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setup(work: ReturnType<typeof makeWork>, autosave = false) {
-  const guard = createCloseGuard({ getWork: () => work, getAutosave: () => autosave });
+  const guard = createCloseGuard({ getWork: () => work, isAutosaveOn: () => autosave });
   const event = { preventDefault: vi.fn() };
   const done = guard.onCloseRequest(event);
 
@@ -67,9 +67,9 @@ describe('close guard with half of a linked step on disk', () => {
     await tick();
     expect(guard.getState()).toEqual({
       open: true,
-      busy: false,
+      isBusy: false,
       error: null,
-      linkedHalfSaved: true,
+      hasHalfSavedLink: true,
     });
 
     guard.answer('discard');
@@ -112,16 +112,16 @@ describe('close guard with half of a linked step on disk', () => {
     await tick();
     expect(guard.getState()).toEqual({
       open: true,
-      busy: true,
+      isBusy: true,
       error: null,
-      linkedHalfSaved: true,
+      hasHalfSavedLink: true,
     });
 
     work.save.mockImplementation(async () => {});
     release();
     await tick();
     // the write did not clear the work: asked again, still with the flag
-    expect(guard.getState()).toMatchObject({ open: true, busy: false, linkedHalfSaved: true });
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: false, hasHalfSavedLink: true });
     guard.answer('discard');
     await tick();
     expect(work.freeze).not.toHaveBeenCalled();
@@ -140,7 +140,7 @@ describe('close guard with half of a linked step on disk', () => {
     await tick();
     const state = guard.getState();
 
-    expect(state.linkedHalfSaved).toBe(true);
+    expect(state.hasHalfSavedLink).toBe(true);
     expect(state.error?.message).toBe('disk full');
     guard.answer('cancel');
     await done;
@@ -154,7 +154,7 @@ describe('close guard with half of a linked step on disk', () => {
     expect(work.flush).toHaveBeenCalledTimes(1);
     const state = guard.getState();
 
-    expect(state).toMatchObject({ open: true, linkedHalfSaved: true });
+    expect(state).toMatchObject({ open: true, hasHalfSavedLink: true });
     expect(state.error?.message).toBe('disk full');
     guard.answer('discard');
     await tick();
@@ -181,7 +181,7 @@ describe('close guard with half of a linked step on disk', () => {
     const { guard, event, done } = setup(work);
 
     await vi.advanceTimersByTimeAsync(CLOSE_WAIT_LIMIT_MS + 1);
-    expect(guard.getState()).toEqual({ open: true, busy: false, error: null, kind: 'slow' });
+    expect(guard.getState()).toEqual({ open: true, isBusy: false, error: null, kind: 'slow' });
 
     guard.answer('discard');
     await done;
@@ -196,7 +196,7 @@ describe('close guard without the flag', () => {
     const { guard, done } = setup(work);
 
     await tick();
-    expect(guard.getState()).toEqual({ open: true, busy: false, error: null });
+    expect(guard.getState()).toEqual({ open: true, isBusy: false, error: null });
 
     guard.answer('discard');
     await done;
@@ -213,11 +213,11 @@ describe('close guard without the flag', () => {
       freeze: work.freeze,
       unfreeze: work.unfreeze,
     };
-    const guard = createCloseGuard({ getWork: () => plain, getAutosave: () => false });
+    const guard = createCloseGuard({ getWork: () => plain, isAutosaveOn: () => false });
     const done = guard.onCloseRequest({ preventDefault: vi.fn() });
 
     await tick();
-    expect(guard.getState()).toEqual({ open: true, busy: false, error: null });
+    expect(guard.getState()).toEqual({ open: true, isBusy: false, error: null });
     guard.answer('discard');
     await done;
     expect(work.freeze).toHaveBeenCalledTimes(1);

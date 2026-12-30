@@ -1,14 +1,14 @@
 import type { DetailResponsibilityProps } from '@/common/types/features/contracts/contract-detail';
 import { isFilled } from './is-filled';
 
-export function DetailResponsibility({ edge, contract, editing, t }: DetailResponsibilityProps) {
+export function DetailResponsibility({ edge, contract, isEditing, t }: DetailResponsibilityProps) {
   const responsibility = contract?.responsibility;
   const sides = [
     { end: edge.from, text: responsibility?.from },
     { end: edge.to, text: responsibility?.to },
   ];
 
-  if (editing || !sides.some((side) => isFilled(side.text))) {
+  if (isEditing || !sides.some((side) => isFilled(side.text))) {
     return null;
   }
 

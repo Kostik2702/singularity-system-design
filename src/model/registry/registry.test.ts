@@ -21,8 +21,8 @@ const EXPECTED_NODES = [
     label: 'Client',
     icon: 'client',
     colorToken: 'node-client',
-    semantic: true,
-    takesEdges: true,
+    isSemantic: true,
+    canTakeEdges: true,
     fields: TECH,
   },
   {
@@ -30,8 +30,8 @@ const EXPECTED_NODES = [
     label: 'Service',
     icon: 'service',
     colorToken: 'node-service',
-    semantic: true,
-    takesEdges: true,
+    isSemantic: true,
+    canTakeEdges: true,
     fields: TECH,
   },
   {
@@ -39,8 +39,8 @@ const EXPECTED_NODES = [
     label: 'Database',
     icon: 'database',
     colorToken: 'node-database',
-    semantic: true,
-    takesEdges: true,
+    isSemantic: true,
+    canTakeEdges: true,
     fields: TECH,
   },
   {
@@ -48,8 +48,8 @@ const EXPECTED_NODES = [
     label: 'Cache',
     icon: 'cache',
     colorToken: 'node-cache',
-    semantic: true,
-    takesEdges: true,
+    isSemantic: true,
+    canTakeEdges: true,
     fields: TECH,
   },
   {
@@ -57,8 +57,8 @@ const EXPECTED_NODES = [
     label: 'Queue',
     icon: 'queue',
     colorToken: 'node-queue',
-    semantic: true,
-    takesEdges: true,
+    isSemantic: true,
+    canTakeEdges: true,
     fields: TECH,
   },
   {
@@ -66,8 +66,8 @@ const EXPECTED_NODES = [
     label: 'Gateway',
     icon: 'gateway',
     colorToken: 'node-gateway',
-    semantic: true,
-    takesEdges: true,
+    isSemantic: true,
+    canTakeEdges: true,
     fields: TECH,
   },
   {
@@ -75,8 +75,8 @@ const EXPECTED_NODES = [
     label: 'External',
     icon: 'external',
     colorToken: 'node-external',
-    semantic: true,
-    takesEdges: true,
+    isSemantic: true,
+    canTakeEdges: true,
     fields: [],
   },
   {
@@ -84,8 +84,8 @@ const EXPECTED_NODES = [
     label: 'Note',
     icon: 'note',
     colorToken: 'note-border',
-    semantic: false,
-    takesEdges: false,
+    isSemantic: false,
+    canTakeEdges: false,
     fields: [],
   },
 ];
@@ -138,14 +138,14 @@ describe('registry lists', () => {
   });
 
   it('only note is non-semantic', () => {
-    expect(NODE_TYPES.filter((n) => !n.semantic).map((n) => n.key)).toEqual(['note']);
+    expect(NODE_TYPES.filter((n) => !n.isSemantic).map((n) => n.key)).toEqual(['note']);
   });
 
   it('only note takes no edges, each type says so', () => {
-    expect(NODE_TYPES.filter((n) => !n.takesEdges).map((n) => n.key)).toEqual(['note']);
+    expect(NODE_TYPES.filter((n) => !n.canTakeEdges).map((n) => n.key)).toEqual(['note']);
 
     for (const key of NODE_TYPE_KEYS) {
-      expect(getNodeType(key).takesEdges).toBe(key !== 'note');
+      expect(getNodeType(key).canTakeEdges).toBe(key !== 'note');
     }
   });
 
@@ -165,8 +165,8 @@ describe('unknown keys', () => {
       label: key,
       icon: 'external',
       colorToken: 'node-external',
-      semantic: true,
-      takesEdges: true,
+      isSemantic: true,
+      canTakeEdges: true,
       fields: [],
     });
   });

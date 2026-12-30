@@ -160,7 +160,7 @@ async function openSession(w: Awaited<ReturnType<typeof world>>) {
   const session = createProjectSession({
     storage: w.storage,
     initial: w.project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: vi.fn(),
   });
 
@@ -187,7 +187,7 @@ function mountHook(
     () =>
       useSessionCommands({
         session: session!,
-        busy: false,
+        isBusy: false,
         report,
         canvas: { screenToSheet: (p) => p },
         sheetRef: { current: null },
@@ -399,7 +399,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     expect(report).toHaveBeenCalledExactlyOnceWith({ kind: 'reverseNewerVersion' });
     expect(withContracts).toHaveBeenCalledTimes(1);
     expect(s.reads()).toBe(1);
-    expect(hook.result.current.reversePending).toBe(false);
+    expect(hook.result.current.isReversePending).toBe(false);
     expect(ends(real.store, 'e2')).toBe('a>b');
     expect(real.store.getState().canUndo).toBe(false);
   });
@@ -411,19 +411,19 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     const held = w.storage.hold('readText', isC);
     const { hook } = mountHook(s.open());
 
-    expect(hook.result.current.reversePending).toBe(false);
+    expect(hook.result.current.isReversePending).toBe(false);
     let first: Promise<void> | undefined;
 
     act(() => {
       first = hook.result.current.reverseEdge('e1');
     });
     await held.reached;
-    expect(hook.result.current.reversePending).toBe(true);
+    expect(hook.result.current.isReversePending).toBe(true);
     expect(hook.result.current.undo()).toBe(false);
     expect(hook.result.current.redo()).toBe(false);
     held.release();
     await act(() => first!);
-    expect(hook.result.current.reversePending).toBe(false);
+    expect(hook.result.current.isReversePending).toBe(false);
     expect(ends(store, 'e1')).toBe('b>a');
     expect(hook.result.current.undo()).toBe(true);
     expect(ends(store, 'e1')).toBe('a>b');
@@ -561,7 +561,7 @@ describe('SSD-751 tester: unmount while the contracts are read', () => {
     const pending = hook.result.current.reverseEdge('e1')!;
 
     await act(async () => {});
-    expect(hook.result.current.reversePending).toBe(true);
+    expect(hook.result.current.isReversePending).toBe(true);
     hook.unmount();
     finish();
     await pending;
@@ -960,7 +960,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     const session = createProjectSession({
       storage: w.storage,
       initial: second.project,
-      getAutosave: () => options.autosave ?? true,
+      isAutosaveOn: () => options.autosave ?? true,
       onLeave,
     });
 
@@ -981,7 +981,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
       () =>
         useSessionCommands({
           session: real,
-          busy: false,
+          isBusy: false,
           report: session.report,
           canvas: { screenToSheet: (p) => p },
           sheetRef: { current: null },

@@ -80,7 +80,7 @@ async function world() {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: vi.fn(),
   });
 

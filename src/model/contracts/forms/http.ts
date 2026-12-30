@@ -1,4 +1,4 @@
-import * as z from 'zod/mini';
+import * as zod from 'zod/mini';
 import type {
   HttpContract,
   HttpResponse,
@@ -34,37 +34,39 @@ const FIRST_REDIRECT_STATUS_CODE = 300;
 const FIRST_ERROR_STATUS_CODE = 400;
 const MAX_STATUS_CODE = 599;
 
-export const HttpContractSchema = z.looseObject({
+export const HttpContractSchema = zod.looseObject({
   ...commonShape(EDGE_TYPE.http),
-  method: z.string(),
-  path: z.string(),
+  method: zod.string(),
+  path: zod.string(),
   pathParams: OptionalFields,
   query: OptionalFields,
   headers: OptionalFields,
   contentType: OptionalText,
   body: OptionalFields,
   example: OptionalText,
-  responses: z.optional(z.array(HttpResponseSchema)),
+  responses: zod.optional(zod.array(HttpResponseSchema)),
 });
 
 /** Equal codes stay in the order they were added, those without a code go last; the contract keeps its own. */
 export function byStatus(responses: readonly HttpResponse[]): HttpResponse[] {
-  return [...responses].sort((a, b) => {
-    if (a.status === undefined || b.status === undefined) {
-      return Number(a.status === undefined) - Number(b.status === undefined);
+  return [...responses].sort((left, right) => {
+    if (left.status === undefined || right.status === undefined) {
+      return Number(left.status === undefined) - Number(right.status === undefined);
     }
 
-    return a.status - b.status;
+    return left.status - right.status;
   });
 }
 
-function coded(c: HttpContract): CodedHttpResponse[] {
-  return byStatus(c.responses ?? []).filter((r): r is CodedHttpResponse => r.status !== undefined);
+function coded(contract: HttpContract): CodedHttpResponse[] {
+  return byStatus(contract.responses ?? []).filter(
+    (response): response is CodedHttpResponse => response.status !== undefined,
+  );
 }
 
 /** The one border of the errors for the list, the detail and the export. */
-export function isErrorResponse(r: Pick<HttpResponse, 'status'>): boolean {
-  return r.status !== undefined && r.status >= FIRST_ERROR_STATUS_CODE;
+export function isErrorResponse(response: Pick<HttpResponse, 'status'>): boolean {
+  return response.status !== undefined && response.status >= FIRST_ERROR_STATUS_CODE;
 }
 
 /** A response with nothing filled in is shown neither in the detail nor in the export. */
@@ -90,12 +92,12 @@ export function toneOf(status: number): ContractFlowTone {
   return isSuccess ? CONTRACT_FLOW_TONE.success : CONTRACT_FLOW_TONE.neutral;
 }
 
-function validStatus(status: number): boolean {
+function isValidStatus(status: number): boolean {
   return Number.isInteger(status) && status >= MIN_STATUS_CODE && status <= MAX_STATUS_CODE;
 }
 
-function signature(c: HttpContract): string {
-  return nonBlank([c.method.trim(), c.path.trim()]).join(' ');
+function signature(contract: HttpContract): string {
+  return nonBlank([contract.method.trim(), contract.path.trim()]).join(' ');
 }
 
 export const httpForm: ContractFormDef<HttpContract> = {
@@ -103,31 +105,35 @@ export const httpForm: ContractFormDef<HttpContract> = {
   schema: HttpContractSchema,
   create: (ctx) => ({ id: ctx.newId(), form: EDGE_TYPE.http, method: HTTP_METHOD.GET, path: '' }),
   signature,
-  outcomes(c) {
-    const responses = coded(c);
+  outcomes(contract) {
+    const responses = coded(contract);
 
     return {
-      ok: responses.filter((r) => !isErrorResponse(r)).map((r) => String(r.status)),
-      errors: responses.filter(isErrorResponse).map((r) => String(r.status)),
+      ok: responses
+        .filter((response) => !isErrorResponse(response))
+        .map((response) => String(response.status)),
+      errors: responses.filter(isErrorResponse).map((response) => String(response.status)),
     };
   },
-  flow(c) {
-    const tags: ContractFlowTag[] = coded(c).map((r) => tag(String(r.status), toneOf(r.status)));
+  flow(contract) {
+    const tags: ContractFlowTag[] = coded(contract).map((response) =>
+      tag(String(response.status), toneOf(response.status)),
+    );
 
     return {
       request: {
-        label: signature(c),
+        label: signature(contract),
         dir: MESSAGE_DIRECTION.forward,
-        dashed: false,
-        stream: false,
+        isDashed: false,
+        isStream: false,
       },
-      arrows: mergeArrows([{ dir: MESSAGE_DIRECTION.backward, stream: false, tags }]),
+      arrows: mergeArrows([{ dir: MESSAGE_DIRECTION.backward, isStream: false, tags }]),
     };
   },
-  missing: (c) =>
+  missing: (contract) =>
     missingOf([
-      ['method', c.method],
-      ['path', c.path],
+      ['method', contract.method],
+      ['path', contract.path],
     ]),
   warnings(contract) {
     const responses = partsWithSteps(contract.responses ?? []);
@@ -147,7 +153,8 @@ export const httpForm: ContractFormDef<HttpContract> = {
       ]),
     ];
   },
-  examples: (c) => nonBlank([c.example, ...(c.responses ?? []).map((r) => r.example)]),
+  examples: (contract) =>
+    nonBlank([contract.example, ...(contract.responses ?? []).map((response) => response.example)]),
 };
 
 function pathWarnings(contract: HttpContract): ContractWarning[] {
@@ -191,7 +198,7 @@ function statusWarnings(responses: readonly PartWithStep<HttpResponse>[]): Contr
 
     const at = ['responses', step, 'status'];
 
-    if (!validStatus(response.status)) {
+    if (!isValidStatus(response.status)) {
       warnings.push({
         code: CONTRACT_WARNING.statusRange,
         path: at,

@@ -1,19 +1,21 @@
 import type { BentLine, LineEnds, PathAnchor } from '@/common/types/canvas/edge-path';
 import type { Point } from '@/common/types/canvas/point';
 import type { DrawnBentLine, NearestLegPoint } from '@/common/types/canvas/waypoint-edit';
-import { samePoints } from '@/model';
+import { hasSamePoints } from '@/model';
 import { orthogonalPath, polylineLength } from './edge-path';
 import { clampPoint, limitedMoves } from './sheet-limit';
 import { SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
 import { pinned } from './waypoint-edit-pin';
 import { smoothStepCorners } from './xyflow-adapter';
 
-export function snapPoint(p: Point): Point {
-  return { x: snapToGrid(p.x), y: snapToGrid(p.y) };
+export function snapPoint(point: Point): Point {
+  return { x: snapToGrid(point.x), y: snapToGrid(point.y) };
 }
 
 export function movedWaypoint(waypoints: readonly Point[], index: number, to: Point): Point[] {
-  return waypoints.map((p, i) => (i === index ? { x: to.x, y: to.y } : { x: p.x, y: p.y }));
+  return waypoints.map((point, i) =>
+    i === index ? { x: to.x, y: to.y } : { x: point.x, y: point.y },
+  );
 }
 
 export function withoutWaypoint(waypoints: readonly Point[], index: number): Point[] {
@@ -29,37 +31,37 @@ const ARROWS: Record<string, readonly [number, number]> = {
 
 /**
  * Snapped on the axis of the arrow only, so that a bend off the grid on the other axis keeps its line.
- * `large` is `WAYPOINT_LARGE_STEP`; `null` for a key that is not an arrow.
+ * `isLargeStep` is `WAYPOINT_LARGE_STEP`; `null` for a key that is not an arrow.
  */
-export function nudgedWaypoint(p: Point, key: string, large: boolean): Point | null {
+export function nudgedWaypoint(point: Point, key: string, isLargeStep: boolean): Point | null {
   const dir = ARROWS[key];
 
   if (dir === undefined) {
     return null;
   }
 
-  const step = large ? WAYPOINT_LARGE_STEP : SNAP_STEP;
+  const step = isLargeStep ? WAYPOINT_LARGE_STEP : SNAP_STEP;
   const to = {
-    x: dir[0] === 0 ? p.x : snapToGrid(p.x + dir[0] * step),
-    y: dir[1] === 0 ? p.y : snapToGrid(p.y + dir[1] * step),
+    x: dir[0] === 0 ? point.x : snapToGrid(point.x + dir[0] * step),
+    y: dir[1] === 0 ? point.y : snapToGrid(point.y + dir[1] * step),
   };
 
-  return limitedMoves([{ from: p, to }])[0]!;
+  return limitedMoves([{ from: point, to }])[0]!;
 }
 
-/** Where the line through `list` stays as it is; when `p` is not on it, where it lengthens the line least. */
-function placed({ source, target }: LineEnds, list: readonly Point[], p: Point): Point[] {
+/** Where the line through `list` stays as it is; when `point` is not on it, where it lengthens the line least. */
+function placed({ source, target }: LineEnds, list: readonly Point[], point: Point): Point[] {
   const copy = list.map(({ x, y }) => ({ x, y }));
   const before = orthogonalPath(source, target, copy).points;
   let chosen = 0;
   let shortest = Infinity;
 
-  for (let k = 0; k <= copy.length; k++) {
-    const candidate = [...copy.slice(0, k), p, ...copy.slice(k)];
+  for (let position = 0; position <= copy.length; position++) {
+    const candidate = [...copy.slice(0, position), point, ...copy.slice(position)];
     const points = orthogonalPath(source, target, candidate).points;
 
-    if (samePoints(points, before)) {
-      chosen = k;
+    if (hasSamePoints(points, before)) {
+      chosen = position;
       break;
     }
 
@@ -67,11 +69,11 @@ function placed({ source, target }: LineEnds, list: readonly Point[], p: Point):
 
     if (total < shortest) {
       shortest = total;
-      chosen = k;
+      chosen = position;
     }
   }
 
-  return [...copy.slice(0, chosen), p, ...copy.slice(chosen)];
+  return [...copy.slice(0, chosen), point, ...copy.slice(chosen)];
 }
 
 function placeOf({ x, y }: Point) {
@@ -81,24 +83,24 @@ function placeOf({ x, y }: Point) {
 /** A new bend that lands on another one is left out; the bends the edge had stay where they are. */
 function insideLimit(next: readonly Point[], had: readonly Point[]): Point[] {
   const old = new Set(had.map(placeOf));
-  const clamped = next.map((p) => (old.has(placeOf(p)) ? p : clampPoint(p)));
+  const clamped = next.map((point) => (old.has(placeOf(point)) ? point : clampPoint(point)));
 
-  if (clamped.every((p, i) => placeOf(p) === placeOf(next[i]!))) {
+  if (clamped.every((point, i) => placeOf(point) === placeOf(next[i]!))) {
     return clamped;
   }
 
   const taken = new Set(old);
 
-  return clamped.filter((p, i) => {
+  return clamped.filter((point, i) => {
     if (old.has(placeOf(next[i]!))) {
       return true;
     }
 
-    const free = !taken.has(placeOf(p));
+    const isFree = !taken.has(placeOf(point));
 
-    taken.add(placeOf(p));
+    taken.add(placeOf(point));
 
-    return free;
+    return isFree;
   });
 }
 
@@ -119,22 +121,22 @@ export function insertedWaypoints(
 
 function bendOnLine(line: BentLine, at: Point): Point[] | null {
   const { source, target, waypoints } = line;
-  const automatic = waypoints.length === 0;
-  const corners = automatic ? smoothStepCorners(source, target).slice(1, -1) : [];
-  const points = orthogonalPath(source, target, automatic ? corners : waypoints).points;
+  const isAutomatic = waypoints.length === 0;
+  const corners = isAutomatic ? smoothStepCorners(source, target).slice(1, -1) : [];
+  const points = orthogonalPath(source, target, isAutomatic ? corners : waypoints).points;
   const best = nearestLegPoint(points, at);
 
   if (best === null) {
     return null;
   }
 
-  if (!automatic) {
+  if (!isAutomatic) {
     return bendOnBentLine({ source, target, waypoints, points }, best, at);
   }
 
   const alone = [best.point];
 
-  if (samePoints(orthogonalPath(source, target, alone).points, points)) {
+  if (hasSamePoints(orthogonalPath(source, target, alone).points, points)) {
     return alone;
   }
 
@@ -164,13 +166,13 @@ function nearestLegPoint(points: readonly Point[], at: Point): NearestLegPoint |
 }
 
 function legPointAt(start: Point, end: Point, at: Point): Point {
-  const horizontal = start.y === end.y;
-  const along = horizontal ? at.x : at.y;
-  const from = horizontal ? Math.min(start.x, end.x) : Math.min(start.y, end.y);
-  const to = horizontal ? Math.max(start.x, end.x) : Math.max(start.y, end.y);
+  const isHorizontal = start.y === end.y;
+  const along = isHorizontal ? at.x : at.y;
+  const from = isHorizontal ? Math.min(start.x, end.x) : Math.min(start.y, end.y);
+  const to = isHorizontal ? Math.max(start.x, end.x) : Math.max(start.y, end.y);
   const clamped = Math.min(to, Math.max(from, snapToGrid(along)));
 
-  return horizontal ? { x: clamped, y: start.y } : { x: start.x, y: clamped };
+  return isHorizontal ? { x: clamped, y: start.y } : { x: start.x, y: clamped };
 }
 
 function stepsApart(one: Point, other: Point): number {
@@ -184,7 +186,7 @@ function bendOnBentLine(line: DrawnBentLine, best: NearestLegPoint, at: Point): 
   for (const spot of [point, ...freeLegEnds(line, leg, at)]) {
     const next = placed(line, waypoints, { x: spot.x, y: spot.y });
 
-    if (samePoints(orthogonalPath(source, target, next).points, points)) {
+    if (hasSamePoints(orthogonalPath(source, target, next).points, points)) {
       return next;
     }
   }

@@ -38,7 +38,7 @@ function editActions(
   }
 
   if (level === CONTRACTS_LEVEL.list) {
-    if (!edit.showAdd) {
+    if (!edit.shouldShowAdd) {
       return null;
     }
 
@@ -54,12 +54,12 @@ function editActions(
     return null;
   }
 
-  const toggleText = t(edit.editing ? 'done' : 'edit');
+  const toggleText = t(edit.isEditing ? 'done' : 'edit');
 
   return (
     <div className="flex items-center gap-2">
       {copyAndDeleteOf(edit, t)}
-      {edit.editable ? (
+      {edit.isEditable ? (
         <Button variant="primary" data-focus="edit" onClick={edit.onToggle}>
           {toggleText}
         </Button>

@@ -35,7 +35,7 @@ export interface DispatchOptions {
    * entry. A mouse drag leaves it out and stays one entry per gesture. Ignored by other commands,
    * also by `setEdgeWaypoints`: the arrow keys on a bend handle say `arrowBend`.
    */
-  keyboard?: boolean;
+  isFromKeyboard?: boolean;
   /**
    * Index of the bend (0 is the first) that an arrow key moved. Presses in a row on that bend share one
    * history entry, within the merge window and until `markSaved`. Ignored with a `gesture` and by

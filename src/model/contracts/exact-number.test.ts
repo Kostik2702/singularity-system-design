@@ -92,9 +92,9 @@ describe('a number in the place of a known part (G-9)', () => {
     (form, key) => {
       const f = form as ContractFormKey;
 
-      expect(readContract(contractOf(f)).known).toBe(true);
+      expect(readContract(contractOf(f)).isKnown).toBe(true);
       expect(readContract({ ...contractOf(f), [key!]: mark('1e400') })).toMatchObject({
-        known: false,
+        isKnown: false,
         reason: key === 'form' ? 'invalid' : expect.any(String),
       });
     },
@@ -103,6 +103,6 @@ describe('a number in the place of a known part (G-9)', () => {
   it('under a key the form does not know it stays a known contract', () => {
     const raw = { ...contractOf('http'), request: mark('1e400'), future: mark('-0') };
 
-    expect(readContract(raw).known).toBe(true);
+    expect(readContract(raw).isKnown).toBe(true);
   });
 });

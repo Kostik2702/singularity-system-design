@@ -18,8 +18,8 @@ const FIXED_ROWS = 3;
 
 export function Textarea({
   label,
-  hideLabel = false,
-  autoGrow = false,
+  isLabelHidden = false,
+  shouldAutoGrow = false,
   id,
   className,
   ...rest
@@ -28,13 +28,13 @@ export function Textarea({
   const textareaId = id ?? autoId;
   const field = (
     <textarea
-      rows={autoGrow ? 1 : FIXED_ROWS}
+      rows={shouldAutoGrow ? 1 : FIXED_ROWS}
       {...rest}
       id={textareaId}
       className={cx(
         'min-h-control-md',
         fieldClass,
-        autoGrow ? growField : 'resize-y py-1',
+        shouldAutoGrow ? growField : 'resize-y py-1',
         className,
       )}
     />
@@ -42,10 +42,10 @@ export function Textarea({
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={textareaId} className={hideLabel ? 'sr-only' : 'text-caption text-muted'}>
+      <label htmlFor={textareaId} className={isLabelHidden ? 'sr-only' : 'text-caption text-muted'}>
         {label}
       </label>
-      {autoGrow ? growingField(field, rest.value) : field}
+      {shouldAutoGrow ? growingField(field, rest.value) : field}
     </div>
   );
 }

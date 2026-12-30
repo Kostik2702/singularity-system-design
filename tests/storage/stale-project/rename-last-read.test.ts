@@ -95,7 +95,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
     expect(now).toEqual(lay);
     expect(errorOf(result)).toMatchObject({
       code: 'schema_not_found',
-      removed: true,
+      isRemoved: true,
       gone: [X.id],
     });
     expect(writes(st)).toEqual([]);
@@ -128,9 +128,9 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
     expect(error).toMatchObject({ code });
 
     if (lost) {
-      expect(error).toMatchObject({ removed: true, gone: [X.id] });
+      expect(error).toMatchObject({ isRemoved: true, gone: [X.id] });
     } else {
-      expect(error).not.toHaveProperty('removed');
+      expect(error).not.toHaveProperty('isRemoved');
     }
 
     expect(writes(st)).toEqual([]);
@@ -143,7 +143,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
 
     expect(now).toEqual(lay);
     expect(errorOf(result)).toMatchObject({ code: 'io' });
-    expect(errorOf(result)).not.toHaveProperty('removed');
+    expect(errorOf(result)).not.toHaveProperty('isRemoved');
     expect(writes(st)).toEqual([]);
   });
 
@@ -184,7 +184,7 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
     expect(await w.snap()).toEqual(lay);
     const error = errorOf(result) as { gone: string[] };
 
-    expect(error).toMatchObject({ code: 'schema_not_found', removed: true });
+    expect(error).toMatchObject({ code: 'schema_not_found', isRemoved: true });
     expect([...error.gone].sort()).toEqual([D.id, X.id, Z.id]);
     expect(writes(st)).toEqual([]);
   });

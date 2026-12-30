@@ -35,6 +35,6 @@ describe('S-17: asked while the chosen schema is being read, done after it (SSD-
     expect((await removed)?.ok ?? true).toBe(true);
     expect(await w.onDisk()).toEqual(what === 'remove' ? ['X', 'Y'] : names);
     expect(w.onLeave).toHaveBeenCalledTimes(what === 'leave' ? 1 : 0);
-    expect(w.now().busy).toBe(false);
+    expect(w.now().isBusy).toBe(false);
   });
 });

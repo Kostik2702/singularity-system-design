@@ -3,7 +3,7 @@ import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
 import { useEditCommands, useEditSelect } from '@/features/contracts/edit-context';
 import { SegField } from '@/features/contracts/edit-fields';
 
-export function Direction({ path }: Pick<FieldViewProps, 'path'>) {
+export function DirectionField({ path }: Pick<FieldViewProps, 'path'>) {
   const names = useEditSelect((data) => ({ from: data.edge.from.name, to: data.edge.to.name }));
   const { t } = useEditCommands();
 

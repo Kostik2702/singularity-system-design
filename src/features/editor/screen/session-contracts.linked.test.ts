@@ -65,7 +65,7 @@ async function world(options: { second?: boolean; c?: string | null } = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: vi.fn(),
   });
 
@@ -185,7 +185,7 @@ describe('withContracts: what happens to the document after run', () => {
     await contracts.withContracts(() => editTitle(w));
     expect(w.phase().kind).toBe('ready');
     await persistence.save();
-    expect(persistence.contractsSettled()).toBe(true);
+    expect(persistence.hasSettledContracts()).toBe(true);
     // a later loader finds it loaded: no second read, and it is held still
     await contracts.withContracts(() => undefined);
     expect(w.reads()).toBe(1);
@@ -212,12 +212,12 @@ describe('withContracts: what happens to the document after run', () => {
     await persistence.save();
     store.getState().undo();
     moveNode(w);
-    expect(store.getState().contractsDirty).toBe(true);
+    expect(store.getState().hasUnsavedContracts).toBe(true);
     const held = w.storage.hold('writeText', (path) => isC(path));
     const saving = persistence.save();
 
     await held.reached;
-    expect(persistence.contractsSettled()).toBe(false);
+    expect(persistence.hasSettledContracts()).toBe(false);
     expect(w.phase().kind).toBe('ready');
 
     return { w, contracts, held, saving };

@@ -13,7 +13,7 @@ export function stopAwaiting(context: SessionContext, { isSilent }: AwaitingStop
   }
 
   // the awaited first schema counts as open
-  const open = context.state.session?.schemaId ?? (context.state.loading ? firstId : undefined);
+  const open = context.state.session?.schemaId ?? (context.state.isLoading ? firstId : undefined);
   const next = awaited.beingOpened;
 
   if (next !== null && next !== open) {
@@ -22,7 +22,7 @@ export function stopAwaiting(context: SessionContext, { isSilent }: AwaitingStop
     awaited.arrived = () => context.state.session?.schemaId !== open;
   } else if (isSilent) {
     awaited.arrived = null;
-    setState(context, { switching: false, missed: false });
+    setState(context, { isSwitching: false, isMissed: false });
   } else {
     arrive(context);
   }
@@ -42,7 +42,7 @@ export function headFor(
 ): void {
   context.awaited.arrived = arrived;
   context.awaited.heading = to;
-  setState(context, { switching: true, missed: false });
+  setState(context, { isSwitching: true, isMissed: false });
 }
 
 export function headToSchema(context: SessionContext, to: string | undefined): void {
@@ -64,11 +64,11 @@ export function arrive(context: SessionContext): void {
     return;
   }
 
-  const missed = !awaited.arrived();
+  const isMissed = !awaited.arrived();
 
   awaited.arrived = null;
   awaited.heading = null;
-  setState(context, { switching: false, missed });
+  setState(context, { isSwitching: false, isMissed });
 }
 
 /** Deleted by this window, and the project does not list it again. */
@@ -81,7 +81,7 @@ export function isAlreadyDeleted(context: SessionContext, id: string): boolean {
 }
 
 /** Deleted here since it was chosen, or its row is still to go: passed over without a word. */
-export function passedOver(context: SessionContext, id: string): boolean {
+export function skipDeleted(context: SessionContext, id: string): boolean {
   const { awaited } = context;
 
   if (!isAlreadyDeleted(context, id)) {

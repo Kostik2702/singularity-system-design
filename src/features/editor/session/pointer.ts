@@ -12,19 +12,19 @@ const INPUT_QUIET_MS = 350;
  * would rebuild the screen under the pointer, and the browser would send no `click`.
  */
 export const pointer = {
-  watching: false,
-  pressed: false,
+  isWatching: false,
+  isPressed: false,
   /**
    * Until the end of the task of the press: a blur in it is caused by the press, a later one is
    * not.
    */
-  fresh: false,
+  isFresh: false,
   presses: 0,
   /** The first button hit; another one pressed meanwhile is not told apart. */
   target: null as Element | null,
   id: undefined as number | undefined,
   /** A native drag (a type from the palette) is under way. */
-  dragging: false,
+  isDragging: false,
   /** The presses seen when it began: its end is not the release of a later one. */
   dragPress: 0,
   /** When the latest press, release or key came. */
@@ -43,26 +43,26 @@ export function countBegun(): number {
   return begun;
 }
 
-export function pointerIdle(): boolean {
-  return !pointer.pressed && !pointer.dragging && Date.now() - pointer.at >= INPUT_QUIET_MS;
+export function isPointerIdle(): boolean {
+  return !pointer.isPressed && !pointer.isDragging && Date.now() - pointer.at >= INPUT_QUIET_MS;
 }
 
 /** A press of any age counts. */
-export function pointerPressed(): boolean {
-  return pointer.pressed;
+export function isPointerPressed(): boolean {
+  return pointer.isPressed;
 }
 
-export function pressedSince(presses: number): boolean {
-  return pointer.pressed && (pointer.dragging || pointer.presses !== presses);
+export function hasPressedSince(presses: number): boolean {
+  return pointer.isPressed && (pointer.isDragging || pointer.presses !== presses);
 }
 
 /** What it drags or connects is not in the document yet. */
 export function isHeldOnSheet(): boolean {
-  return pointer.pressed && Boolean(pointer.target?.closest?.('.react-flow'));
+  return pointer.isPressed && Boolean(pointer.target?.closest?.('.react-flow'));
 }
 
 export function isHeldOnHeader(): boolean {
-  return pointer.pressed && Boolean(pointer.target?.closest?.('[data-top-bar]'));
+  return pointer.isPressed && Boolean(pointer.target?.closest?.('[data-top-bar]'));
 }
 
 /**
@@ -70,7 +70,7 @@ export function isHeldOnHeader(): boolean {
  * native drag has no limit, nor has `isEndless`. See docs/code/editing-session.md.
  */
 export function pointerReleased({ isAny, isEndless }: ReleaseWait = {}): Promise<void> {
-  if (!pointer.pressed || !(isAny || pointer.fresh)) {
+  if (!pointer.isPressed || !(isAny || pointer.isFresh)) {
     return Promise.resolve();
   }
 
@@ -83,29 +83,29 @@ export function pointerReleased({ isAny, isEndless }: ReleaseWait = {}): Promise
 
     // a release that never came (outside the window): do not take the next press for this one
     const limit = () => {
-      pointer.pressed = false;
+      pointer.isPressed = false;
       wake();
     };
 
-    const timer = setTimeout(limit, pointer.dragging ? undefined : POINTER_WAIT_MS);
+    const timer = setTimeout(limit, pointer.isDragging ? undefined : POINTER_WAIT_MS);
 
     pointer.waiters.set(wake, timer);
 
-    if (pointer.dragging || isEndless) {
+    if (pointer.isDragging || isEndless) {
       clearTimeout(timer);
     }
   });
 }
 
 export async function laterPressesReleased(presses: number): Promise<void> {
-  while (pressedSince(presses)) {
+  while (hasPressedSince(presses)) {
     await pointerReleased({ isAny: true });
   }
 }
 
 /** What `run` changes would move what is pressed. */
 export function whenReleased(run: () => void): void {
-  if (!pointer.pressed || !pointer.fresh) {
+  if (!pointer.isPressed || !pointer.isFresh) {
     run();
   } else {
     void pointerReleased().then(run);
@@ -113,11 +113,11 @@ export function whenReleased(run: () => void): void {
 }
 
 export function watchPointer() {
-  if (pointer.watching || typeof document === 'undefined') {
+  if (pointer.isWatching || typeof document === 'undefined') {
     return;
   }
 
-  pointer.watching = true;
+  pointer.isWatching = true;
   document.addEventListener(DOM_EVENT.pointerdown, handlePress, true);
   document.addEventListener(DOM_EVENT.mousedown, handlePress, true);
   document.addEventListener(DOM_EVENT.pointerup, handleButtonUp, true);
@@ -140,25 +140,25 @@ function handlePress(event: Event) {
     pointer.id = (event as PointerEvent).pointerId;
   }
 
-  if (!pointer.pressed || event.type === DOM_EVENT.pointerdown) {
+  if (!pointer.isPressed || event.type === DOM_EVENT.pointerdown) {
     pointer.target = event.target as Element | null;
   }
 
-  pointer.pressed = true;
-  pointer.fresh = true;
+  pointer.isPressed = true;
+  pointer.isFresh = true;
   pointer.at = Date.now();
   pointer.presses += 1;
   const press = pointer.presses;
 
   setTimeout(() => {
     if (pointer.presses === press) {
-      pointer.fresh = false;
+      pointer.isFresh = false;
     }
   }, 0);
 }
 
 function releasePointer() {
-  pointer.pressed = false;
+  pointer.isPressed = false;
   pointer.at = Date.now();
 
   for (const wake of [...pointer.waiters.keys()]) {
@@ -186,18 +186,18 @@ function handleButtonUp(event: Event) {
 }
 
 function handleCancel() {
-  if (!pointer.dragging) {
+  if (!pointer.isDragging) {
     releasePointer();
   }
 }
 
 function handleDrag(event: Event) {
-  pointer.dragging = event.type === DOM_EVENT.dragstart;
+  pointer.isDragging = event.type === DOM_EVENT.dragstart;
 
-  if (pointer.dragging) {
+  if (pointer.isDragging) {
     // the button is down, whatever the limit said meanwhile, and the waits under way lose their
     // limit
-    pointer.pressed = true;
+    pointer.isPressed = true;
     pointer.dragPress = pointer.presses;
 
     for (const limit of pointer.waiters.values()) {
@@ -210,14 +210,14 @@ function handleDrag(event: Event) {
 
 function handleMove(event: PointerEvent) {
   // a move without a button: the end of a drag got lost, and its press with it
-  if (!event.buttons && pointer.dragging) {
-    pointer.dragging = false;
+  if (!event.buttons && pointer.isDragging) {
+    pointer.isDragging = false;
     releaseAfterTask();
 
     return;
   }
 
-  if (!pointer.pressed) {
+  if (!pointer.isPressed) {
     return;
   }
 
@@ -234,6 +234,6 @@ function handleMove(event: PointerEvent) {
 }
 
 function handleKey() {
-  pointer.fresh = false;
+  pointer.isFresh = false;
   pointer.at = Date.now();
 }

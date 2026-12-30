@@ -52,7 +52,7 @@ function drawn(s: Stage): Stage {
   s.session.subscribe(() => {
     const now = s.session.getSnapshot();
 
-    if (now.busy || now.session === null) {
+    if (now.isBusy || now.session === null) {
       return;
     }
 

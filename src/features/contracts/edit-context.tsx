@@ -7,7 +7,7 @@ import type {
   ContractEditContext,
   ContractEditSliceCache,
 } from '@/common/types/features/contracts/edit-context';
-import { sameValue } from './same-value';
+import { isSameValue } from './same-value';
 
 export function createEditDataSource(initial: ContractEditData): ContractEditDataSource {
   let data = initial;
@@ -64,13 +64,13 @@ export function useEditData(): ContractEditData {
 }
 
 /**
- * Re-renders only when the selected slice changes by `sameValue`.
+ * Re-renders only when the selected slice changes by `isSameValue`.
  * The value arrives in the same pass as the edit, so an input keeps its caret position.
  */
-export function useEditSelect<S>(select: (data: ContractEditData) => S): S {
+export function useEditSelect<Selected>(select: (data: ContractEditData) => Selected): Selected {
   const store = useDataStore();
-  const last = useRef<ContractEditSliceCache<S> | null>(null);
-  const snapshot = (): S => {
+  const last = useRef<ContractEditSliceCache<Selected> | null>(null);
+  const snapshot = (): Selected => {
     const data = store.get();
     const prev = last.current;
 
@@ -79,7 +79,7 @@ export function useEditSelect<S>(select: (data: ContractEditData) => S): S {
     }
 
     const next = select(data);
-    const value = prev !== null && sameValue(prev.value, next) ? prev.value : next;
+    const value = prev !== null && isSameValue(prev.value, next) ? prev.value : next;
 
     last.current = { data, select, value };
 

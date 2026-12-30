@@ -77,7 +77,7 @@ describe('S-31 the contracts are erased in the repeat too: refused, the edit sta
     await go();
     expect(s.status()).toBe('error');
     expect(s.error()).toMatchObject({ code: 'io', path: s.w.path('project.json') });
-    expect(s.open().persistence.contractsSettled()).toBe(false);
+    expect(s.open().persistence.hasSettledContracts()).toBe(false);
     expect(title(s)).toBe('edited');
     expect(await s.w.fileOf(X.id)).toBeUndefined();
     expect(writes(s)).toBe(2);
@@ -128,7 +128,7 @@ describe('S-33 the contracts of Z are not written over by the next save either',
       }
 
       expect(title(s)).toBe(expected);
-      expect(s.open().persistence.contractsSettled()).toBe(false);
+      expect(s.open().persistence.hasSettledContracts()).toBe(false);
     }
 
     await s.w.remove(XC);
@@ -178,7 +178,7 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
     expect(s.status()).toBe('error');
     expect(await s.w.get(X.file)).toBe(sheet);
     expect((await s.w.has(XC)) ? await s.w.get(XC) : null).toBe(there);
-    expect((await s.leave()).linkedHalfSaved ?? false).toBe(false);
+    expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
     s.session.answerLeave('cancel');
     await until(() => expect(s.question()).toBeNull());
     expect(s.onLeave).not.toHaveBeenCalled();
@@ -207,7 +207,7 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
     const { responsibility } = await reversed();
 
     expect(await s.pair()).toEqual({ from: 'n_1', responsibility });
-    expect((await s.leave()).linkedHalfSaved).toBe(true);
+    expect((await s.leave()).hasHalfSavedLink).toBe(true);
     s.session.answerLeave('discard');
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(s.question()).not.toBeNull();

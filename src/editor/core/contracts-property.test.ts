@@ -488,7 +488,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
 
     if (current !== null) {
       // Р-15: a part that says "saved" is what was written
-      if (!state.contractsDirty) {
+      if (!state.hasUnsavedContracts) {
         expect(serializeContracts(current), `${note}: a false clean`).toBe(diskText);
       }
 
@@ -500,7 +500,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
       }
     }
 
-    expect(state.isDirty, note).toBe(state.schemaDirty || state.contractsDirty);
+    expect(state.isDirty, note).toBe(state.hasUnsavedSchema || state.hasUnsavedContracts);
   }
 });
 
@@ -533,7 +533,7 @@ describe('С-11: any command of the schema leaves the contracts the same object'
 
         expect(store.getState().contracts, where).toBe(phase);
         expect(readyDoc(store), where).toBe(doc);
-        expect(store.getState().contractsDirty, where).toBe(false);
+        expect(store.getState().hasUnsavedContracts, where).toBe(false);
         checked += 1;
       }
     }

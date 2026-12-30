@@ -8,9 +8,9 @@ import { labelClass } from './label-class';
 
 export function DestinationField({
   folder,
-  withheld,
+  isWithheld,
   warningId,
-  busy,
+  isBusy,
   buttonRef,
   onChoose,
 }: ExportDestinationProps) {
@@ -21,13 +21,13 @@ export function DestinationField({
       <span className={labelClass}>{t('export.destination')}</span>
       <div data-testid="export-destination-row" className="flex items-center justify-between gap-2">
         <span data-testid="export-folder" className="min-w-0 font-mono text-mono break-all">
-          {withheld ? null : folder}
+          {isWithheld ? null : folder}
         </span>
         <Button
           ref={buttonRef}
           className="shrink-0"
-          disabled={busy}
-          aria-describedby={withheld ? warningId : undefined}
+          disabled={isBusy}
+          aria-describedby={isWithheld ? warningId : undefined}
           onKeyDown={ignoreRepeat}
           onClick={onChoose}
           data-testid="export-choose-folder"
@@ -35,7 +35,7 @@ export function DestinationField({
           {t('export.chooseFolder')}
         </Button>
       </div>
-      {withheld && (
+      {isWithheld && (
         <div id={warningId} data-testid="export-foreign-warning">
           <Notice view="inline" tone="warning">
             {t('export.foreignProject')}

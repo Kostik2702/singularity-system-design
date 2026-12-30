@@ -94,7 +94,7 @@ describe('sheet controller: drag state written synchronously', () => {
     const moves = sent.filter((s) => s.command.type === 'moveNodes');
 
     expect(moves).toHaveLength(1);
-    expect(moves[0]!.options?.keyboard ?? false).toBe(false);
+    expect(moves[0]!.options?.isFromKeyboard ?? false).toBe(false);
   });
 
   it('a settled batch with no stream before it is a key press (keyboard mark)', () => {
@@ -108,6 +108,6 @@ describe('sheet controller: drag state written synchronously', () => {
     const moves = sent.filter((s) => s.command.type === 'moveNodes');
 
     expect(moves).toHaveLength(1);
-    expect(moves[0]!.options?.keyboard).toBe(true);
+    expect(moves[0]!.options?.isFromKeyboard).toBe(true);
   });
 });

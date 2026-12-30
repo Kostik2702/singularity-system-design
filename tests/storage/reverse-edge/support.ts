@@ -184,7 +184,7 @@ export async function world(o: WorldOptions = {}) {
   const session = createProjectSession({
     storage: o.wrap?.(a) ?? a,
     initial: project,
-    getAutosave: () => settings.autosave,
+    isAutosaveOn: () => settings.autosave,
     onLeave,
   });
 
@@ -240,14 +240,14 @@ export const flags = (w: World) => {
   const s = w.open().store.getState();
 
   return {
-    linkedHalfSaved: s.linkedHalfSaved,
-    linkedUnsaved: s.linkedUnsaved,
-    schemaDirty: s.schemaDirty,
-    contractsDirty: s.contractsDirty,
+    hasHalfSavedLink: s.hasHalfSavedLink,
+    hasUnsavedLink: s.hasUnsavedLink,
+    hasUnsavedSchema: s.hasUnsavedSchema,
+    hasUnsavedContracts: s.hasUnsavedContracts,
   };
 };
 
-export const half = (w: World) => w.open().store.getState().linkedHalfSaved;
+export const half = (w: World) => w.open().store.getState().hasHalfSavedLink;
 export const reverse = (w: World, id = 'in') =>
   expect(w.open().store.getState().dispatch({ type: 'reverseEdge', id })).toEqual({ ok: true });
 /** Fails the first write of project.json that follows the write of the C file (the stamp of C). */
@@ -450,7 +450,7 @@ export function countQuestions(w: World) {
 export function closeWindow(w: World) {
   const guard = createCloseGuard({
     getWork: () => w.session.unsavedWork,
-    getAutosave: () => w.settings.autosave,
+    isAutosaveOn: () => w.settings.autosave,
   });
   const event = { preventDefault: vi.fn() };
   const run = { decided: false };
@@ -458,7 +458,7 @@ export function closeWindow(w: World) {
 
   guard.subscribe(() => {
     const s = guard.getState();
-    const kind = s.open && !s.busy ? (s.kind ?? 'unsaved') : null;
+    const kind = s.open && !s.isBusy ? (s.kind ?? 'unsaved') : null;
 
     if (kind !== null && kinds.at(-1) !== kind) {
       kinds.push(kind);

@@ -9,7 +9,7 @@ const toneClass: Record<TagTone, string> = {
   warning: 'border-warning/45 text-warning',
 };
 
-export function Tag({ tone = 'neutral', wrap = false, className, ...rest }: TagProps) {
+export function Tag({ tone = 'neutral', shouldWrap = false, className, ...rest }: TagProps) {
   return (
     <span
       {...rest}
@@ -17,7 +17,7 @@ export function Tag({ tone = 'neutral', wrap = false, className, ...rest }: TagP
       className={cx(
         'inline-flex items-center rounded-sm border px-1.5 font-mono text-mono font-medium',
         // a wrapped tag has 16px lines, so that on one line it is 18px high, as a plain one
-        wrap
+        shouldWrap
           ? 'min-h-4.5 max-w-full leading-4 wrap-anywhere'
           : 'h-4.5 shrink-0 leading-none whitespace-nowrap',
         toneClass[tone],

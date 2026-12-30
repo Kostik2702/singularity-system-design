@@ -459,7 +459,7 @@ async function run(
     }
 
     let target = id;
-    let r: { ok: boolean; lost?: boolean };
+    let r: { ok: boolean; isLost?: boolean };
 
     if (kind === 'create') {
       const made = await one.create(a.name);
@@ -561,7 +561,7 @@ async function run(
     const wrong = broken(
       before,
       after,
-      { kind, target, ok: r.ok, mark, name: a.name, mid, lost: r.ok && r.lost === true },
+      { kind, target, ok: r.ok, mark, name: a.name, mid, lost: r.ok && r.isLost === true },
       one,
       known,
     );
@@ -575,7 +575,7 @@ async function run(
     const root = flat({ ...theirs.root, updatedAt: T9 });
     const mine = flat({ ...one.project.manifest });
 
-    if (r.ok && r.lost && kind === 'contracts') {
+    if (r.ok && r.isLost && kind === 'contracts') {
       // nothing went to project.json, so the window has nothing new from it
       if (mine !== held) {
         return `action ${i}, lost ${kind}: the window has ${mine}`;

@@ -3,7 +3,7 @@
  * A false "differs" costs only an extra render, a false "equal" cannot happen.
  * It stops at the first difference and allocates nothing.
  */
-export function sameValue(left: unknown, right: unknown): boolean {
+export function isSameValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) {
     return true;
   }
@@ -13,27 +13,27 @@ export function sameValue(left: unknown, right: unknown): boolean {
   }
 
   if (Array.isArray(left)) {
-    return sameArray(left, right);
+    return isSameArray(left, right);
   }
 
   if (Array.isArray(right) || !isPlain(left) || !isPlain(right)) {
     return false;
   }
 
-  return sameRecord(left as Record<string, unknown>, right as Record<string, unknown>);
+  return isSameRecord(left as Record<string, unknown>, right as Record<string, unknown>);
 }
 
 function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null;
 }
 
-function sameArray(left: readonly unknown[], right: object): boolean {
+function isSameArray(left: readonly unknown[], right: object): boolean {
   if (!Array.isArray(right) || left.length !== right.length) {
     return false;
   }
 
   for (let i = 0; i < left.length; i += 1) {
-    if (!sameValue(left[i], right[i])) {
+    if (!isSameValue(left[i], right[i])) {
       return false;
     }
   }
@@ -41,7 +41,7 @@ function sameArray(left: readonly unknown[], right: object): boolean {
   return true;
 }
 
-function sameRecord(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
+function isSameRecord(left: Record<string, unknown>, right: Record<string, unknown>): boolean {
   let count = 0;
 
   for (const key in left) {
@@ -49,7 +49,7 @@ function sameRecord(left: Record<string, unknown>, right: Record<string, unknown
       continue;
     }
 
-    if (!Object.prototype.hasOwnProperty.call(right, key) || !sameValue(left[key], right[key])) {
+    if (!Object.prototype.hasOwnProperty.call(right, key) || !isSameValue(left[key], right[key])) {
       return false;
     }
 

@@ -8,7 +8,7 @@ export interface EncodeSlicedOptions {
 }
 
 export interface KeyedTaskQueue {
-  <T>(key: string, task: () => Promise<T>): Promise<T>;
+  <Value>(key: string, task: () => Promise<Value>): Promise<Value>;
   /**
    * Resolves (never rejects) when every task of the key called before now has finished, failed or not; `undefined`
    * when the key is idle, so a caller can skip the wait and keep its turn.

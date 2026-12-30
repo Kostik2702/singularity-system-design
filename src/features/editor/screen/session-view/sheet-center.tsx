@@ -1,5 +1,5 @@
 import type { DragEvent } from 'react';
-import { acceptsNodeDrag, Canvas, NODE_TYPE_MIME } from '@/canvas';
+import { canAcceptNodeDrag, Canvas, NODE_TYPE_MIME } from '@/canvas';
 import type { SheetCenterProps } from '@/common/types/features/editor/session-view';
 import { TitleBlock } from '@/features/sheet-stamp';
 
@@ -11,7 +11,7 @@ export function SheetCenter(props: SheetCenterProps) {
   const schemas = project.manifest.schemas;
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    if (!acceptsNodeDrag(event) || !model.takesLater?.()) {
+    if (!canAcceptNodeDrag(event) || !model.canTakeLater?.()) {
       return;
     }
 

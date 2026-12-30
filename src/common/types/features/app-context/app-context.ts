@@ -42,7 +42,7 @@ export interface UnsavedWork {
    * then never offers "Don't save". It may be true for a moment during a save, so check an answer
    * after `holdWrites`.
    */
-  linkedHalfSaved?(): boolean;
+  hasHalfSavedLink?(): boolean;
   /**
    * Waits for running and delayed writes; writes by itself only with autosave on. Never rejects.
    */

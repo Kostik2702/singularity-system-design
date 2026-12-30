@@ -165,8 +165,8 @@ function spelledName(node: ESTree.Node): string | undefined {
 }
 
 /** The key as the code spells it out; undefined when it is computed at run time, as in `NAME[key]`. */
-function writtenKey(node: ESTree.Node, computed: boolean): string | undefined {
-  return computed && node.type === 'Identifier' ? undefined : spelledName(node);
+function writtenKey(node: ESTree.Node, isComputed: boolean): string | undefined {
+  return isComputed && node.type === 'Identifier' ? undefined : spelledName(node);
 }
 
 async function importedMaps(
@@ -263,7 +263,7 @@ function withoutHidden(visible: Visible, hidden: string[]): Visible {
 
 /** `map: null`: the build writes no source maps, and no replacement changes the number of lines. */
 function writeReplacements(code: string, replacements: Replacement[]) {
-  const inOrder = [...replacements].sort((a, b) => a.start - b.start);
+  const inOrder = [...replacements].sort((left, right) => left.start - right.start);
 
   let written = '';
   let copied = 0;

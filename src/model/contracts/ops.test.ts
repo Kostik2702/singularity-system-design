@@ -1014,7 +1014,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
   it('the copies are one group, one conflict-free message on three edges', () => {
     const groups = group(copies());
 
-    expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([[3, false]]);
+    expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([[3, false]]);
   });
 
   it('a part is found by id in the copy that is edited and the edit goes to the same position of every copy', () => {
@@ -1036,7 +1036,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       // every copy keeps its own ids
       expect(at(next, 'in', 'payload', 1)['id']).toBe('b2');
       expect(at(next, 'out', 'payload', 1)['id']).toBe('a2');
-      expect(group(next).map((g) => [g.copies.length, g.conflict])).toEqual([[3, false]]);
+      expect(group(next).map((g) => [g.copies.length, g.hasConflict])).toEqual([[3, false]]);
     }
   });
 
@@ -1078,7 +1078,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
 
     expect(at(next, 'in', 'payload', 1)['id']).toBe('b3');
     expect(list(next, 'elsewhere')[0]!['payload']).toHaveLength(3);
-    expect(group(next).map((g) => [g.copies.length, g.conflict])).toEqual([[3, false]]);
+    expect(group(next).map((g) => [g.copies.length, g.hasConflict])).toEqual([[3, false]]);
   });
 
   it('a part moved in one copy is moved in every copy', () => {
@@ -1229,7 +1229,7 @@ describe('a message of a queue whose copies have other part ids (SSD-526)', () =
       },
     });
 
-    expect(group(diverged).map((g) => [g.copies.length, g.conflict])).toEqual([
+    expect(group(diverged).map((g) => [g.copies.length, g.hasConflict])).toEqual([
       [2, true],
       [1, true],
     ]);
@@ -1422,7 +1422,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
       pay: [m('c', 'Order', { description: 'two' })],
     });
 
-    expect(queueMessages(graph, doc, 'orders').every((g) => g.conflict)).toBe(true);
+    expect(queueMessages(graph, doc, 'orders').every((g) => g.hasConflict)).toBe(true);
     const renamed = run(doc, (d) => set(['name'], 'Placed', d, 'out', 'a'));
 
     expect(['out', 'in', 'pay'].map((e) => list(renamed, e)[0]!['name'])).toEqual([

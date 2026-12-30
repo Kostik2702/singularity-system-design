@@ -20,7 +20,7 @@ const ACCEPTED: Record<CloseQuestion | typeof CLOSE_QUESTION.unsaved, readonly C
   operation: [CLOSE_ANSWER.discard, CLOSE_ANSWER.cancel],
 };
 
-export const CLOSED: CloseGuardState = { open: false, busy: false, error: null };
+export const CLOSED: CloseGuardState = { open: false, isBusy: false, error: null };
 
 export function setState(context: CloseGuardContext, next: CloseGuardState): void {
   context.state = next;
@@ -31,36 +31,36 @@ export function setState(context: CloseGuardContext, next: CloseGuardState): voi
 }
 
 export function usualState(failure: UnsavedFailure, hasHalfSaved: boolean): CloseGuardState {
-  const state: CloseGuardState = { open: true, busy: false, error: failure?.error ?? null };
+  const state: CloseGuardState = { open: true, isBusy: false, error: failure?.error ?? null };
 
   if (hasHalfSaved) {
-    state.linkedHalfSaved = true;
+    state.hasHalfSavedLink = true;
   }
 
-  if (failure?.contracts) {
-    state.contractsRefused = true;
+  if (failure?.isContractsOnly) {
+    state.hasRefusedContracts = true;
   }
 
   return state;
 }
 
 export function busyState(hasHalfSaved: boolean): CloseGuardState {
-  return { ...usualState(null, hasHalfSaved), busy: true };
+  return { ...usualState(null, hasHalfSaved), isBusy: true };
 }
 
 export function questionState(kind: CloseQuestion, error: Error | null): CloseGuardState {
-  return { open: true, busy: false, error, kind };
+  return { open: true, isBusy: false, error, kind };
 }
 
 /** Work without `failure` speaks of the schema. */
 export function failureOf(work: UnsavedWork): UnsavedFailure {
   const error = work.lastError();
 
-  return work.failure?.() ?? (error && { error, contracts: false });
+  return work.failure?.() ?? (error && { error, isContractsOnly: false });
 }
 
 export function isHalfSaved(work: UnsavedWork): boolean {
-  return work.linkedHalfSaved?.() === true;
+  return work.hasHalfSavedLink?.() === true;
 }
 
 export function ask(context: CloseGuardContext, state: CloseGuardState): Promise<CloseAnswer> {
@@ -77,9 +77,9 @@ export function openUsualQuestion(
   failure: UnsavedFailure,
 ): UsualQuestion {
   // Read at each question: a failed save may leave half of a linked step, or the retry may finish it
-  const halfSaved = isHalfSaved(work);
-  const answered = ask(context, usualState(failure, halfSaved));
-  const question: UsualQuestion = { answered, unwatch: undefined, halfSaved };
+  const hasHalfSaved = isHalfSaved(work);
+  const answered = ask(context, usualState(failure, hasHalfSaved));
+  const question: UsualQuestion = { answered, unwatch: undefined, hasHalfSaved };
 
   // A save may run under the question (Ctrl+S, the timer): its end changes what the question says
   question.unwatch = work.onWritesEnd?.(() => {
@@ -87,8 +87,8 @@ export function openUsualQuestion(
       return;
     }
 
-    question.halfSaved = isHalfSaved(work);
-    setState(context, usualState(failureOf(work), question.halfSaved));
+    question.hasHalfSaved = isHalfSaved(work);
+    setState(context, usualState(failureOf(work), question.hasHalfSaved));
   });
 
   return question;
@@ -97,7 +97,7 @@ export function openUsualQuestion(
 export function takeAnswer(context: CloseGuardContext, answer: CloseAnswer): void {
   const { state, waiting } = context;
 
-  if (!state.open || state.busy || waiting === null) {
+  if (!state.open || state.isBusy || waiting === null) {
     return;
   }
 
@@ -106,7 +106,7 @@ export function takeAnswer(context: CloseGuardContext, answer: CloseAnswer): voi
   }
 
   // The window must not go while half of a linked step is on disk, however the answer came
-  if (answer === CLOSE_ANSWER.discard && state.linkedHalfSaved) {
+  if (answer === CLOSE_ANSWER.discard && state.hasHalfSavedLink) {
     return;
   }
 
@@ -116,14 +116,14 @@ export function takeAnswer(context: CloseGuardContext, answer: CloseAnswer): voi
 
 /**
  * Waits for `pending`; when that takes longer than the limit, asks whether to close anyway. `idle` is
- * the state to go back to after the question. `done: false` — the person chose to close without waiting.
+ * the state to go back to after the question. `isDone: false` — the person chose to close without waiting.
  */
-export async function patiently<T>(
+export async function patiently<Value>(
   context: CloseGuardContext,
-  pending: Promise<T>,
+  pending: Promise<Value>,
   idle: CloseGuardState,
-): Promise<PatientWait<T>> {
-  const outcome = pending.then((value) => ({ done: true as const, value }));
+): Promise<PatientWait<Value>> {
+  const outcome = pending.then((value) => ({ isDone: true as const, value }));
 
   for (;;) {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -154,7 +154,7 @@ export async function patiently<T>(
     }
 
     if (answer === CLOSE_ANSWER.discard) {
-      return { done: false };
+      return { isDone: false };
     }
   }
 }

@@ -1,7 +1,7 @@
 export * from './contracts/light';
 export { isRawRecord } from './raw-record';
 export { ID_PREFIX, newId } from './ids';
-export { edgeWaypoints, nodePosition, samePoints } from './layout';
+export { edgeWaypoints, nodePosition, hasSamePoints } from './layout';
 export { dropNoteEdges } from './schema/drop-note-edges';
 export { emptySchema } from './schema/empty-schema';
 export {

@@ -47,33 +47,34 @@ export function writeContracts<Value extends ContractsWriteValue>(
     }
 
     // the reason goes with the copy that is told
-    const { aside, dropped, other } = copyOf(first).aside === null ? copyOf(result) : copyOf(first);
+    const { aside, hasDropped, other } =
+      copyOf(first).aside === null ? copyOf(result) : copyOf(first);
 
     if (result.ok) {
-      return { ...result, value: { ...result.value, aside, dropped, other } };
+      return { ...result, value: { ...result.value, aside, hasDropped, other } };
     }
 
     const { move } = trail;
     // nothing is asked of a folder that holds another project by now
-    let { written } = result;
+    let { isWritten } = result;
 
     if (move && result.error.code !== PROJECT_ERROR.projectMismatch) {
-      written = isSchemaPath(move.file);
+      isWritten = isSchemaPath(move.file);
 
-      if (written) {
+      if (isWritten) {
         const contracts = adapter.join(dir, ...contractsFileOf(move.file).split('/'));
 
-        written = await holds(adapter, contracts, move.text);
+        isWritten = await holds(adapter, contracts, move.text);
       }
     }
 
-    return { ...result, written, aside, dropped, other, repeated: true };
+    return { ...result, isWritten, aside, hasDropped, other, isRepeated: true };
   });
 }
 
 function copyOf(
   result: ContractsWriteResult<ContractsWriteValue>,
-): Pick<ContractsWriteValue, 'aside' | 'dropped' | 'other'> {
+): Pick<ContractsWriteValue, 'aside' | 'hasDropped' | 'other'> {
   return result.ok ? result.value : result;
 }
 
@@ -91,7 +92,7 @@ export async function stampSchema(
     entry.id === schemaId ? { ...entry, file: place.schemaFile, updatedAt: now } : entry,
   );
   const next = touched(project, { schemas }, now);
-  let written = true;
+  let isWritten = true;
 
   // this pass has written the file: what an earlier one saw says nothing about it
   trail.move = undefined;
@@ -100,16 +101,16 @@ export async function stampSchema(
       id: schemaId,
       sets: ['updatedAt'],
       moved: (wrote, named = place.schemaFile) => {
-        written = false;
+        isWritten = false;
         trail.move = { file: named, text };
 
         return onMoved(wrote);
       },
-      seen: place.seen,
+      hasSeenEntry: place.hasSeenEntry,
       stillThere: () => stillHolds(adapter, place.path, text),
     },
     onTaken: async (disk) => {
-      written = await removeIfOwnedBy(adapter, place.path, { key: 'schemaId', schemaId });
+      isWritten = await removeIfOwnedBy(adapter, place.path, { key: 'schemaId', schemaId });
       const mine = requireEntry(schemas, schemaId);
       const manifest = { ...disk, schemas: [...disk.schemas, mine] };
       const clash = placeOf(adapter, { ...project, manifest }, schemaId);
@@ -124,10 +125,10 @@ export async function stampSchema(
 
   // another project came between the two reads: C is not taken for saved, whatever landed
   if (!stamped.ok && stamped.error.code === PROJECT_ERROR.projectMismatch) {
-    written = false;
+    isWritten = false;
   }
 
-  return { stamped, written };
+  return { stamped, isWritten };
 }
 
 export function notWritten(
@@ -135,7 +136,7 @@ export function notWritten(
   aside: string | null = null,
   why?: AsideMarks,
 ): ContractsWriteFailure {
-  return { ok: false, error, written: false, aside, ...why };
+  return { ok: false, error, isWritten: false, aside, ...why };
 }
 
 /** Whether `ownerId` is another schema of the project: its contracts are not replaced from this one. */

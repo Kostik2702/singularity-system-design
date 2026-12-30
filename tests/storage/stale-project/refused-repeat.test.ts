@@ -2,7 +2,7 @@
 // SSD-829 with FR-19 and FR-21 (tester): the first pass of an operation has written, project.json names another file for X
 // by the second read, and the repeat is refused by what that file holds. What lies at the new path is whole, project.json
 // is as the other program left it, a rename puts its first file back. What the first pass of a save wrote stays, and
-// the save says so with `schemaWritten` (SSD-828, AC-22).
+// the save says so with `isSchemaWritten` (SSD-828, AC-22).
 import { expect, it } from 'vitest';
 import { X, Z, contractsOf, markOf, memoryWorld, part, schemaOf, text } from './support';
 import type { Window, World } from './support';
@@ -61,14 +61,14 @@ it.each(
     one.st.before('readText', 'project.json', 2, change);
   }
 
-  const r = (await act(one)) as { error: object; written?: boolean };
+  const r = (await act(one)) as { error: object; isWritten?: boolean };
 
   expect(r).toMatchObject({ ok: false, error: { code, path: w.path(MOVED) } });
 
   if (name === 'save') {
-    expect(r.error).toHaveProperty('schemaWritten', true);
+    expect(r.error).toHaveProperty('isSchemaWritten', true);
   } else {
-    expect(r.error).not.toHaveProperty('schemaWritten');
+    expect(r.error).not.toHaveProperty('isSchemaWritten');
   }
 
   const after = await w.snap();
@@ -86,8 +86,8 @@ it.each(
     expect(markOf(JSON.parse(after[X.file]!))).toBe('edit');
   }
 
-  if (r.written !== undefined) {
-    expect(r.written).toBe(false);
+  if (r.isWritten !== undefined) {
+    expect(r.isWritten).toBe(false);
     expect(after[X.file]).toBe(first[X.file]);
   }
 

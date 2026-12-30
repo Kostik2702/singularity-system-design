@@ -312,14 +312,14 @@ async function run(seed: number): Promise<void> {
 
     await calm(10);
 
-    if (free() && !w.now().busy) {
+    if (free() && !w.now().isBusy) {
       break;
     }
   }
 
   await calm();
   expect(problems[0], problems[0]).toBeUndefined();
-  expect([waiting, w.now().busy, creation === 'runs'], say('something never ended')).toEqual([
+  expect([waiting, w.now().isBusy, creation === 'runs'], say('something never ended')).toEqual([
     [],
     false,
     false,
@@ -514,7 +514,7 @@ async function runUnsaved(seed: number): Promise<void> {
 
       await calm(12);
 
-      if (!w.now().busy) {
+      if (!w.now().isBusy) {
         break;
       }
     }
@@ -595,7 +595,7 @@ async function runUnsaved(seed: number): Promise<void> {
         holds.shift()?.();
         break;
       case 5:
-        if (w.now().busy && w.now().unlocked && w.now().session?.schemaId === x) {
+        if (w.now().isBusy && w.now().isUnlocked && w.now().session?.schemaId === x) {
           kept.editedInCreation += 1;
           add();
         }
@@ -686,7 +686,7 @@ async function runUnsaved(seed: number): Promise<void> {
     await nothingLost(`the way out, ${w.nameOf(way) ?? way}`);
   }
 
-  expect(w.now().busy, say('something never ended')).toBe(false);
+  expect(w.now().isBusy, say('something never ended')).toBe(false);
 }
 
 it(`${RUNS} random runs with unsaved changes`, async () => {
@@ -780,7 +780,7 @@ async function runDrawn(seed: number): Promise<void> {
   /** The way out chosen last; null when "Cancel" has called it off. */
   let goal: string | null = null;
   const inX = () => !left && w.now().session?.schemaId === x;
-  const live = () => inX() && (!w.now().busy || w.now().unlocked === true);
+  const live = () => inX() && (!w.now().isBusy || w.now().isUnlocked === true);
   const add = (what: string) => {
     given += 1;
     const name = `M${given}`;
@@ -1065,7 +1065,7 @@ async function runDrawn(seed: number): Promise<void> {
 
       await calm(12);
 
-      if (!w.now().busy) {
+      if (!w.now().isBusy) {
         break;
       }
     }
@@ -1081,7 +1081,7 @@ async function runDrawn(seed: number): Promise<void> {
   }
 
   expect(problems).toEqual([]);
-  const { session, busy, unlocked, leaveQuestion, notice } = w.now();
+  const { session, isBusy: busy, isUnlocked: unlocked, leaveQuestion, notice } = w.now();
 
   expect([busy, unlocked === true], say('something never ended')).toEqual([false, false]);
   const file = (await w.files.json('schemas/x.json')) as { nodes: { name: string }[] };
@@ -1199,7 +1199,7 @@ async function runOperations(seed: number): Promise<void> {
   const problems: string[] = [];
   const check = (holds: boolean, what: string) => void (holds || problems.push(say(what)));
   const open = () => w.now().session?.schemaId;
-  const live = () => !w.now().busy || w.now().unlocked === true;
+  const live = () => !w.now().isBusy || w.now().isUnlocked === true;
 
   w.session.subscribe(() => {
     if (!held || gone) {
@@ -1210,7 +1210,7 @@ async function runOperations(seed: number): Promise<void> {
     check(live(), 'the sheet is closed under the button');
   });
   const press = async () => {
-    if (w.now().busy) {
+    if (w.now().isBusy) {
       inHandMet.pressedAgain += 1;
     }
 
@@ -1287,7 +1287,7 @@ async function runOperations(seed: number): Promise<void> {
       case 4:
       case 5:
         // a creation is taken only when nothing runs
-        if (creation || pending > 0 || w.now().busy) {
+        if (creation || pending > 0 || w.now().isBusy) {
           break;
         }
 
@@ -1363,13 +1363,13 @@ async function runOperations(seed: number): Promise<void> {
 
     await calm(12);
 
-    if (!w.now().busy && pending === 0) {
+    if (!w.now().isBusy && pending === 0) {
       break;
     }
   }
 
   await calm();
-  check(pending === 0 && !w.now().busy && w.now().unlocked !== true, 'something never ended');
+  check(pending === 0 && !w.now().isBusy && w.now().isUnlocked !== true, 'something never ended');
   // the autosave waits a while after the last change
   await w.session.unsavedWork.flush();
   await calm();

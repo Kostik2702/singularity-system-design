@@ -7,8 +7,17 @@ import { settleLost } from './lost-schemas';
 import { SchemaWriteError } from './schema-write-error';
 import { setState } from './session-context';
 
-export function writeSchema(context: SessionContext, schema: SchemaFile, onlyGone?: true) {
-  const write: PendingSchemaWrite = { schema, options: { onlyGone }, isSilent: false, given: null };
+export function writeSchema(
+  context: SessionContext,
+  schema: SchemaFile,
+  shouldWriteOnlyMissing?: true,
+) {
+  const write: PendingSchemaWrite = {
+    schema,
+    options: { shouldWriteOnlyMissing },
+    isSilent: false,
+    given: null,
+  };
 
   return context.queue
     .change(
@@ -41,30 +50,30 @@ function answerWriter(
   if (!result.ok) {
     // the sheet is on disk and only its record is not: the write that brings that returns the
     // schema
-    if (result.error.schemaWritten && result.error.gone?.includes(schema.id)) {
+    if (result.error.isSchemaWritten && result.error.gone?.includes(schema.id)) {
       context.lost.unlisted.add(schema.id);
     }
 
     throw new SchemaWriteError(result.error);
   }
 
-  const isSheetKept = result.sheetKept === true;
+  const isSheetKept = result.isSheetKept === true;
 
   // found on disk: nothing is written, and it is not lost
   if (result.value === given) {
     noteFound(context, schema.id);
 
-    return { sheetKept: isSheetKept };
+    return { isSheetKept };
   }
 
   // lost, and back with this very write
-  if (result.lost && !isSilent && !context.state.returned.includes(schema.id)) {
+  if (result.isLost && !isSilent && !context.state.returned.includes(schema.id)) {
     setState(context, { returned: [...context.state.returned, schema.id] });
   }
 
   return {
-    schemaReturned: result.restored?.includes(schema.id) === true,
-    sheetKept: isSheetKept,
+    hasSchemaReturned: result.restored?.includes(schema.id) === true,
+    isSheetKept,
   };
 }
 

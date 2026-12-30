@@ -14,7 +14,7 @@ export function FieldTable({ label, rows, t }: FieldTableProps) {
         { key: 'type', header: t('field.type'), width: '120px' },
         { key: 'required', header: t('field.required'), width: '64px' },
         { key: 'description', header: t('field.description') },
-        { key: 'actions', header: t('field.actions'), headerHidden: true, width: '84px' },
+        { key: 'actions', header: t('field.actions'), isHeaderHidden: true, width: '84px' },
       ]}
       rows={rows}
     />

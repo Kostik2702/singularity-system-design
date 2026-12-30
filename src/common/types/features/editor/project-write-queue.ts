@@ -7,10 +7,10 @@ export interface ProjectWriteQueueOptions {
   /** Called after every successful `change`, before its promise settles. */
   onProject: (project: Project) => void;
   /**
-   * Every answer of a `change`, before `onProject`. `wrote`: it gave a new project, so
+   * Every answer of a `change`, before `onProject`. `hasWritten`: it gave a new project, so
    * `project.json` was written and what it says of lost schemas is complete.
    */
-  onAnswer?: (result: ProjectResult<unknown>, wrote: boolean) => void;
+  onAnswer?: (result: ProjectResult<unknown>, hasWritten: boolean) => void;
 }
 
 /**
@@ -21,12 +21,12 @@ export interface ProjectWriteQueue {
   /** As the last successful change left it. */
   project(): Project;
   /** A failed task does not stop the queue. */
-  enqueue<T>(task: () => Promise<T>): Promise<T>;
+  enqueue<Value>(task: () => Promise<Value>): Promise<Value>;
   /** The call gets the current project; on success the project becomes `toProject(value)`. */
-  change<T>(
-    call: (project: Project) => Promise<ProjectResult<T>>,
-    toProject: (value: T) => Project,
-  ): Promise<ProjectResult<T>>;
+  change<Value>(
+    call: (project: Project) => Promise<ProjectResult<Value>>,
+    toProject: (value: Value) => Project,
+  ): Promise<ProjectResult<Value>>;
   /** Waits for the tasks queued up to this call, failed ones too. */
   idle(): Promise<void>;
 }

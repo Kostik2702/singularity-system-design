@@ -16,8 +16,8 @@ function ignoreRepeat(event: KeyboardEvent) {
 export function FailedWindow({ title, phase, retryRef, onRetry, onDismiss }: FailedWindowProps) {
   const { t } = useTranslation();
 
-  function handleOpenChange(next: boolean) {
-    if (!next) {
+  function handleOpenChange(isNextOpen: boolean) {
+    if (!isNextOpen) {
       onDismiss();
     }
   }

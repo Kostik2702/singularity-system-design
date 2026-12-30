@@ -3,10 +3,10 @@ import type { ContractsScreenFullProps } from '@/common/types/features/contracts
 import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
 import { useHeldEnterGuard } from '@/features/contracts/held-enter';
 import { LoadedScreen } from './loaded-screen';
-import { useNamespace } from './use-namespace';
+import { useIsNamespaceReady } from './use-namespace';
 
 export function ContractsScreen(props: ContractsScreenFullProps): ReactElement {
-  const isReady = useNamespace();
+  const isReady = useIsNamespaceReady();
 
   useHeldEnterGuard();
 

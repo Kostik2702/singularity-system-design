@@ -9,7 +9,7 @@ import type { SpokenNames } from '@/common/types/canvas/spoken-names';
 import type { SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
 import { NODE_HANDLES, NO_DRAG, layoutPosition } from './geometry';
 import { NODE_WIDTH } from './metrics';
-import { nodeData, nodeHeight, takesEdges } from './node-look';
+import { nodeData, nodeHeight, canTakeEdges } from './node-look';
 import { hasSameItems } from './same-items';
 import { currentLanguage } from './spoken-names';
 
@@ -84,8 +84,8 @@ function buildFlowNode(node: SchemaNode, view: FlowNodeView, spoken: SpokenNames
     height,
     // the size is fixed, so there is nothing to measure; without it React Flow refuses to drag the node
     measured: { width: NODE_WIDTH, height },
-    connectable: takesEdges(node.type),
-    handles: takesEdges(node.type) ? NODE_HANDLES : [],
+    connectable: canTakeEdges(node.type),
+    handles: canTakeEdges(node.type) ? NODE_HANDLES : [],
   };
 }
 

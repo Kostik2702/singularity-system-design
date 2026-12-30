@@ -25,7 +25,7 @@ import { useScreenView } from './use-screen-view';
 import { useAnnouncementFocus, useViewFocus } from './use-view-focus';
 
 export function LoadedScreen(props: ContractsScreenFullProps): ReactNode {
-  const { store, selection, onExit, schemaNameOf, renderFrame, historyHeld } = props;
+  const { store, selection, onExit, schemaNameOf, renderFrame, isHistoryHeld } = props;
   const t = useT();
   const slice = useContractsSlice(store, selection);
   const phase = usePhaseKind(store);
@@ -37,7 +37,7 @@ export function LoadedScreen(props: ContractsScreenFullProps): ReactNode {
   const announcer = useAnnouncer();
 
   useDraftFlushTriggers();
-  const edit = useEditActions(store, slice, t, announcer.announce, historyHeld);
+  const edit = useEditActions(store, slice, t, announcer.announce, isHistoryHeld);
   const view = useScreenView({ slice, selection, phase });
   const retry = useRetryState(phase, block);
   const focus = useViewFocus(phase);

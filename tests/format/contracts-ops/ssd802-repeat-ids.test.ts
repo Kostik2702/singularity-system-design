@@ -485,7 +485,7 @@ describe('SSD-802 S-14: запись с другим составом - друг
     });
 
     expect(queueGroupOf(graph, doc, 'e2', 'm2')).toMatchObject({
-      conflict: true,
+      hasConflict: true,
       copies: [{ edgeId: 'e1' }, { edgeId: 'e2' }],
     });
     const next = run(doc, (d) =>
@@ -700,7 +700,7 @@ describe('SSD-802 S-17: запись и её повтор - копии одно�
       ['m1', 'm1'],
       ['m2'],
     ]);
-    expect(queueGroupOf(graph, next, edgeId, contractId)).toMatchObject({ conflict: false });
+    expect(queueGroupOf(graph, next, edgeId, contractId)).toMatchObject({ hasConflict: false });
     // было 3 (записи), стало 2 (связи e1 и e2): SSD-815, FR-5 - повтор id лежит на той же связи
     expect(usageCount(graph, next, edgeId, contractId)).toBe(2);
   });
@@ -757,7 +757,7 @@ describe('SSD-802: место на экране равно месту в фай�
   };
 
   it.each(cases)('%s, %s', (form, path, base) => {
-    const known = (list: unknown[]) => readContract(contractWith(form, base, path, list)).known;
+    const known = (list: unknown[]) => readContract(contractWith(form, base, path, list)).isKnown;
 
     // контроль: повтор id, в том числе вместе с незнакомым ключом, читается
     expect(known([good('p', 'A'), good('p', 'B')])).toBe(true);

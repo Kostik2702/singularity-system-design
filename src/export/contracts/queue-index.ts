@@ -9,7 +9,9 @@ import { anchorId } from './text';
 
 /** One group per message, with its anchor and the records that are its copies. */
 export function indexQueues(schema: SchemaFile, doc: ContractsFile): QueueIndex {
-  const queueIds = schema.nodes.filter((n) => n.type === NODE_TYPE.queue).map((n) => n.id);
+  const queueIds = schema.nodes
+    .filter((node) => node.type === NODE_TYPE.queue)
+    .map((node) => node.id);
   const index: QueueIndex = {
     // Keyed by the record itself, not by its id: an id may repeat on one edge.
     members: new Map(),
@@ -22,7 +24,7 @@ export function indexQueues(schema: SchemaFile, doc: ContractsFile): QueueIndex 
   for (const queueId of queueIds) {
     // One grouping per queue; group sizes come from it, never from a call per copy.
     const queued = queueMembers(schema, doc, queueId);
-    const rawOf = new Map(queued.map((m) => [m.copy, m.raw] as const));
+    const rawOf = new Map(queued.map((member) => [member.copy, member.raw] as const));
     const groups = groupMembers(queueId, queued);
 
     index.byQueue.set(queueId, groups);
@@ -48,7 +50,7 @@ function indexGroup(
   // The first copy that is read: a damaged one must not hide the parts of a whole one.
   const raws = group.copies.map((copy) => rawOf.get(copy));
 
-  index.samples.set(group, raws.find((raw) => readContract(raw).known) ?? raws[0]);
+  index.samples.set(group, raws.find((raw) => readContract(raw).isKnown) ?? raws[0]);
 
   for (const copy of group.copies) {
     index.members.set(rawOf.get(copy), { queueId, anchor, group, copy });
@@ -59,8 +61,8 @@ function indexGroup(
 function takeAnchor(used: Set<string>, base: string): string {
   let anchor = base;
 
-  for (let k = 2; used.has(anchor); k++) {
-    anchor = `${base}-${k}`;
+  for (let suffix = 2; used.has(anchor); suffix++) {
+    anchor = `${base}-${suffix}`;
   }
 
   used.add(anchor);

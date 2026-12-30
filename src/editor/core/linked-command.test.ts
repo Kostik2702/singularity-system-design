@@ -7,7 +7,7 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { blankSchema } from '@/model/fixtures';
 import { ModelError } from '@/model/ops';
 import { mergePolicy } from './commands';
-import { createEditorStore, scopeIn, scopeOf } from './store';
+import { createEditorStore, isInScope, scopeOf } from './store';
 import {
   clock,
   contractsDoc,
@@ -118,8 +118,8 @@ describe('a reversal with records in the contracts (one step of both parts)', ()
 
     run(store, reverse('out'));
     expect(store.getState()).toMatchObject({
-      schemaDirty: true,
-      contractsDirty: true,
+      hasUnsavedSchema: true,
+      hasUnsavedContracts: true,
       undoScope: { kind: 'reversal', edges: ['out'] },
     });
     expect(edgeOf(store, 'out').contractCount).toBe(1);
@@ -159,7 +159,7 @@ describe('a reversal with records in the contracts (one step of both parts)', ()
 
   it('mergePolicy of the command is null, with or without options', () => {
     expect(mergePolicy(reverse('in'))).toBeNull();
-    expect(mergePolicy(reverse('in'), { gesture: 'g', keyboard: true })).toBeNull();
+    expect(mergePolicy(reverse('in'), { gesture: 'g', isFromKeyboard: true })).toBeNull();
   });
 
   it('a contract command after the reversal works over the reversed edge', () => {
@@ -182,10 +182,10 @@ describe('a reversal of an edge with no records in the contracts (a step of the 
     expect(edgeOf(store, 'plain').from.node).toBe('billing');
     expect(store.getState()).toMatchObject({
       undoScope: { kind: 'schema' },
-      schemaDirty: true,
-      contractsDirty: false,
-      linkedUnsaved: false,
-      linkedHalfSaved: false,
+      hasUnsavedSchema: true,
+      hasUnsavedContracts: false,
+      hasUnsavedLink: false,
+      hasHalfSavedLink: false,
       contractsRev,
     });
     expect(store.getState().contracts).toBe(doc);
@@ -325,24 +325,24 @@ describe('scopes', () => {
   it('scopeIn of a reversal is false for any edges: for its own edge, for the others, for a chain', () => {
     const scope = { kind: 'reversal', edges: ['in'] } as const;
 
-    expect(scopeIn(scope, ['in'])).toBe(false);
-    expect(scopeIn(scope, ['in', 'out'])).toBe(false);
-    expect(scopeIn(scope, ['out'])).toBe(false);
-    expect(scopeIn(scope, [])).toBe(false);
+    expect(isInScope(scope, ['in'])).toBe(false);
+    expect(isInScope(scope, ['in', 'out'])).toBe(false);
+    expect(isInScope(scope, ['out'])).toBe(false);
+    expect(isInScope(scope, [])).toBe(false);
   });
 
   it('scopeIn stays true for a contracts step of the edge (the control of the reversal rule)', () => {
-    expect(scopeIn({ kind: 'contracts', edges: ['in'] }, ['in'])).toBe(true);
+    expect(isInScope({ kind: 'contracts', edges: ['in'] }, ['in'])).toBe(true);
   });
 
   it('the undo scope of the store after a reversal, and the redo scope after the undo', () => {
     const { store } = readyStore();
 
     run(store, reverse('in'));
-    expect(scopeIn(store.getState().undoScope, ['in'])).toBe(false);
+    expect(isInScope(store.getState().undoScope, ['in'])).toBe(false);
     store.getState().undo();
     expect(store.getState().redoScope).toEqual({ kind: 'reversal', edges: ['in'] });
-    expect(scopeIn(store.getState().redoScope, ['in'])).toBe(false);
+    expect(isInScope(store.getState().redoScope, ['in'])).toBe(false);
   });
 });
 
@@ -373,20 +373,20 @@ describe('linkedUnsaved', () => {
   it('is false before a reversal and after a plain step of both documents', () => {
     const { store } = readyStore();
 
-    expect(store.getState().linkedUnsaved).toBe(false);
+    expect(store.getState().hasUnsavedLink).toBe(false);
     run(store, { type: 'removeContract', edgeId: 'web', contractId: 'h1' });
-    expect(store.getState().linkedUnsaved).toBe(false);
+    expect(store.getState().hasUnsavedLink).toBe(false);
   });
 
   it('is true after a reversal; false after both parts are saved', () => {
     const { store } = readyStore();
 
     run(store, reverse('in'));
-    expect(store.getState().linkedUnsaved).toBe(true);
+    expect(store.getState().hasUnsavedLink).toBe(true);
     store.getState().markSaved('schema');
-    expect(store.getState().linkedUnsaved).toBe(true);
+    expect(store.getState().hasUnsavedLink).toBe(true);
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedUnsaved).toBe(false);
+    expect(store.getState().hasUnsavedLink).toBe(false);
   });
 
   it('a later edit of the contracts that is not saved (a failed write) does not raise it and does not hold the schema', () => {
@@ -402,11 +402,11 @@ describe('linkedUnsaved', () => {
       path: ['title'],
       value: 'Edited',
     });
-    expect(store.getState()).toMatchObject({ contractsDirty: true, linkedUnsaved: false });
+    expect(store.getState()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedLink: false });
     run(store, { type: 'renameSchema', name: 'R' });
-    expect(store.getState().linkedUnsaved).toBe(false);
+    expect(store.getState().hasUnsavedLink).toBe(false);
     store.getState().markSaved('schema');
-    expect(store.getState().linkedUnsaved).toBe(false);
+    expect(store.getState().hasUnsavedLink).toBe(false);
   });
 
   it('the undo of the reversal to the saved state clears it; the redo raises it again', () => {
@@ -414,9 +414,9 @@ describe('linkedUnsaved', () => {
 
     run(store, reverse('in'));
     store.getState().undo();
-    expect(store.getState()).toMatchObject({ linkedUnsaved: false, isDirty: false });
+    expect(store.getState()).toMatchObject({ hasUnsavedLink: false, isDirty: false });
     store.getState().redo();
-    expect(store.getState().linkedUnsaved).toBe(true);
+    expect(store.getState().hasUnsavedLink).toBe(true);
   });
 
   it('an undo past the saved reversal is a reversal between the saved and the current state', () => {
@@ -426,10 +426,10 @@ describe('linkedUnsaved', () => {
     store.getState().markSaved('schema');
     store.getState().markSaved('contracts');
     store.getState().undo();
-    expect(store.getState().linkedUnsaved).toBe(true);
+    expect(store.getState().hasUnsavedLink).toBe(true);
     store.getState().markSaved('schema');
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedUnsaved).toBe(false);
+    expect(store.getState().hasUnsavedLink).toBe(false);
   });
 
   it('one part saved is enough to keep it while the other is not (either part raises it)', () => {
@@ -437,14 +437,14 @@ describe('linkedUnsaved', () => {
 
     run(store, reverse('in'));
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedUnsaved).toBe(true);
+    expect(store.getState().hasUnsavedLink).toBe(true);
   });
 
   it('is false for a reversal of an edge with no records (the step of the schema)', () => {
     const { store } = readyStore();
 
     run(store, reverse('plain'));
-    expect(store.getState().linkedUnsaved).toBe(false);
+    expect(store.getState().hasUnsavedLink).toBe(false);
   });
 
   it('two reversals between the saves: true even though the double one returns the documents', () => {
@@ -452,7 +452,7 @@ describe('linkedUnsaved', () => {
 
     run(store, reverse('in'));
     run(store, reverse('in'));
-    expect(store.getState().linkedUnsaved).toBe(true);
+    expect(store.getState().hasUnsavedLink).toBe(true);
   });
 });
 
@@ -460,9 +460,9 @@ describe('linkedHalfSaved', () => {
   it('is false before a reversal and right after it (nothing saved yet)', () => {
     const { store } = readyStore();
 
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
     run(store, reverse('in'));
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
   it('the contracts saved and the schema not: true; the schema saved: false', () => {
@@ -470,9 +470,9 @@ describe('linkedHalfSaved', () => {
 
     run(store, reverse('in'));
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedHalfSaved).toBe(true);
+    expect(store.getState().hasHalfSavedLink).toBe(true);
     store.getState().markSaved('schema');
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
   it('the schema saved and the contracts not: true too (either side, SSD-743); the contracts saved after it clear it', () => {
@@ -480,9 +480,9 @@ describe('linkedHalfSaved', () => {
 
     run(store, reverse('in'));
     store.getState().markSaved('schema');
-    expect(store.getState().linkedHalfSaved).toBe(true);
+    expect(store.getState().hasHalfSavedLink).toBe(true);
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
   it('the undo of the reversal and the save of both parts: false', () => {
@@ -490,13 +490,13 @@ describe('linkedHalfSaved', () => {
 
     run(store, reverse('in'));
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedHalfSaved).toBe(true);
+    expect(store.getState().hasHalfSavedLink).toBe(true);
     store.getState().undo();
-    expect(store.getState().linkedHalfSaved).toBe(true);
+    expect(store.getState().hasHalfSavedLink).toBe(true);
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
     store.getState().markSaved('schema');
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
   it('survives the undo and a new change that cuts the reversal off: the disk still holds it', () => {
@@ -506,9 +506,9 @@ describe('linkedHalfSaved', () => {
     store.getState().markSaved('contracts');
     store.getState().undo();
     run(store, { type: 'renameSchema', name: 'R' });
-    expect(store.getState().linkedHalfSaved).toBe(true);
+    expect(store.getState().hasHalfSavedLink).toBe(true);
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
   it('is the state of the history, not of the session: a reversal saved on both parts earlier does not raise it', () => {
@@ -519,7 +519,7 @@ describe('linkedHalfSaved', () => {
     store.getState().markSaved('contracts');
     run(store, { type: 'renameSchema', name: 'R' });
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
   it('a second reversal after the saved first one: the contracts saved alone are half again', () => {
@@ -530,9 +530,9 @@ describe('linkedHalfSaved', () => {
     store.getState().markSaved('contracts');
     run(store, reverse('out'));
     store.getState().markSaved('contracts');
-    expect(store.getState().linkedHalfSaved).toBe(true);
+    expect(store.getState().hasHalfSavedLink).toBe(true);
     store.getState().markSaved('schema');
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
   it('replaceSchema forgets both signs', () => {
@@ -541,6 +541,6 @@ describe('linkedHalfSaved', () => {
     run(store, reverse('in'));
     store.getState().markSaved('contracts');
     store.getState().replaceSchema(contractsSchema());
-    expect(store.getState()).toMatchObject({ linkedUnsaved: false, linkedHalfSaved: false });
+    expect(store.getState()).toMatchObject({ hasUnsavedLink: false, hasHalfSavedLink: false });
   });
 });

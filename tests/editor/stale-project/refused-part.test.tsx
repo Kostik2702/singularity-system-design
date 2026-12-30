@@ -118,7 +118,7 @@ const undo = ({ user }: Room) => user.click(screen.getByTestId('btn-undo'));
 async function reverse({ user }: Room) {
   act(() => store().select({ nodes: [], edges: ['e_1'] }));
   await user.click(await screen.findByTestId('inspector-reverse'));
-  await waitFor(() => expect(store().linkedUnsaved).toBe(true));
+  await waitFor(() => expect(store().hasUnsavedLink).toBe(true));
 }
 
 /** Another program: the record of X is gone from project.json, its contracts are erased, the sheet lies. */
@@ -163,7 +163,7 @@ describe('S-1 the contracts alone were refused: the bar speaks of them', () => {
     const room = await returned();
 
     await undo(room);
-    expect(store()).toMatchObject({ contractsDirty: false, schemaDirty: false });
+    expect(store()).toMatchObject({ hasUnsavedContracts: false, hasUnsavedSchema: false });
 
     if (view === 'Контракты') {
       await toContracts();
@@ -186,7 +186,7 @@ describe('S-1 the contracts alone were refused: the bar speaks of them', () => {
     await reverse(room);
     refuse(room, XC);
     expect(await saveRefused(room)).toEqual(['contracts']);
-    expect(store()).toMatchObject({ contractsDirty: true, schemaDirty: true });
+    expect(store()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedSchema: true });
     barOfContracts();
   });
 });
@@ -225,7 +225,7 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
     await takeOut(room.w, X);
     refuse(room, X.file);
     expect(await saveRefused(room)).toEqual(['sheet']);
-    expect(store()).toMatchObject({ contractsDirty: true, schemaDirty: false });
+    expect(store()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedSchema: false });
     barOfSchema();
   });
 });
@@ -242,7 +242,7 @@ describe('S-3 an edit after the refusal does not change the text', () => {
     const from = room.tap.log.length;
 
     move();
-    expect(store()).toMatchObject({ contractsDirty: true, schemaDirty: true });
+    expect(store()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedSchema: true });
     expect(alerts()).toEqual(before);
     expect(wrote(room, from)).toEqual([]);
   });
@@ -258,7 +258,7 @@ describe('S-3 an edit after the refusal does not change the text', () => {
     const from = room.tap.log.length;
 
     await undo(room);
-    expect(store()).toMatchObject({ contractsDirty: true, schemaDirty: false });
+    expect(store()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedSchema: false });
     expect(alerts()).toEqual(before);
     expect(wrote(room, from)).toEqual([]);
   });
@@ -305,7 +305,7 @@ describe('S-4 how long an earlier refusal of the sheet counts', () => {
     await bringBack(room);
     await is('error');
     expect(new Set(wrote(room, from))).toEqual(new Set(['contracts']));
-    expect(store().schemaDirty).toBe(true);
+    expect(store().hasUnsavedSchema).toBe(true);
     barOfContracts();
   });
 });
@@ -375,7 +375,7 @@ describe('S-7 the contracts are written alone, the sheet is unsaved', () => {
     expect(await saveRefused(room)).toEqual(['contracts']);
     barOfContracts();
     await undo(room);
-    expect(store()).toMatchObject({ contractsDirty: false, schemaDirty: true });
+    expect(store()).toMatchObject({ hasUnsavedContracts: false, hasUnsavedSchema: true });
     mend(room);
     await lose(room);
     await bringBack(room);

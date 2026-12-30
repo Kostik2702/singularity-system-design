@@ -262,8 +262,8 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
   const r = (await run(one, op)) as {
     ok: boolean;
     error?: { code: string; path: string };
-    written?: boolean;
-    lost?: boolean;
+    isWritten?: boolean;
+    isLost?: boolean;
   };
   const log = one.st.log.map((c) => ({ op: c.op, path: c.path.slice(w.dir.length + 1) }));
   const after = await w.snap();
@@ -325,7 +325,7 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
   }
 
   const mine = entriesIn(after).find((e) => e.id === X.id);
-  const beside = op === 'contracts' && r.ok && r.lost === true;
+  const beside = op === 'contracts' && r.ok && r.isLost === true;
   // the program came in between the last look and the write: nothing is read after it, the answer cannot know
   const unseen =
     racing.has(contractsFileOf(X.file)) && steps[seen.length - 1]?.when === 'before the write';
@@ -335,7 +335,7 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
   }
 
   if (r.ok) {
-    // SSD-798, G-26: only the contracts, only with `lost`, and only while x.json is not there
+    // SSD-798, G-26: only the contracts, only with `isLost`, and only while x.json is not there
     if (beside) {
       if (!unseen && after[X.file] !== undefined) {
         wrong.push('lost, but the schema file is there');
@@ -414,26 +414,26 @@ async function trial(op: OpName, gone: boolean, steps: readonly Step[]) {
       }
     }
 
-    if (r.written !== undefined && reads > 2) {
+    if (r.isWritten !== undefined && reads > 2) {
       // SSD-864: the contracts file project.json names for X now (without an entry, the one written last) has the text
       const name = mine?.file ?? lastC?.replace('.contracts.json', '.json') ?? '';
       const there = name.startsWith('schemas/') && after[contractsFileOf(name)] === SENT[op];
 
-      if (r.written !== there) {
-        wrong.push(`written ${r.written} after a repeat, the text is there: ${there}`);
+      if (r.isWritten !== there) {
+        wrong.push(`written ${r.isWritten} after a repeat, the text is there: ${there}`);
       }
     }
 
-    if (r.written !== undefined && reads <= 2) {
+    if (r.isWritten !== undefined && reads <= 2) {
       const there = [...wrote].some((f) => ofX(after[f]));
 
-      if (r.written !== there) {
-        wrong.push(`written ${r.written}, but the file is there: ${there}`);
+      if (r.isWritten !== there) {
+        wrong.push(`written ${r.isWritten}, but the file is there: ${there}`);
       }
     }
   }
 
-  return { wrong, seen: seen.length, ok: r.ok, reads, written: r.ok ? undefined : r.written };
+  return { wrong, seen: seen.length, ok: r.ok, reads, written: r.ok ? undefined : r.isWritten };
 }
 
 const STEPS: Step[] = WHEN.flatMap((when) => Object.keys(ACTS).map((act) => ({ when, act })));

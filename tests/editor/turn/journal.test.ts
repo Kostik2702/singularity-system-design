@@ -101,7 +101,7 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
           .map((c) => `${c.op} ${c.path}`)
           .join(
             '; ',
-          )} => open ${w.nameOf(w.open() ?? '')}, notice ${now.notice?.kind ?? '-'}, question ${now.leaveQuestion !== null}, left ${w.onLeave.mock.calls.length}, busy ${now.busy}`,
+          )} => open ${w.nameOf(w.open() ?? '')}, notice ${now.notice?.kind ?? '-'}, question ${now.leaveQuestion !== null}, left ${w.onLeave.mock.calls.length}, busy ${now.isBusy}`,
       );
     }
 
@@ -109,7 +109,7 @@ it(`${RUNS} runs, one action at a time`, { timeout: 600_000 }, async () => {
       appendFileSync(process.env.OUT, `# ${seed}\n${plain(out.join('\n'))}\n`);
     }
 
-    expect(w.now().busy).toBe(false);
+    expect(w.now().isBusy).toBe(false);
     w.session.dispose();
   }
 

@@ -78,7 +78,7 @@ describe('LeaveDialog: что не записалось (SSD-943)', () => {
   const said = () => screen.getByRole('alert').textContent;
 
   it('одни контракты: о контрактах', () => {
-    setup({ name: 'Alpha', error, contractsRefused: true });
+    setup({ name: 'Alpha', error, hasRefusedContracts: true });
     expect(said()).toContain(
       'Не удалось сохранить контракты схемы. Правки остались несохранёнными. ',
     );
@@ -87,12 +87,12 @@ describe('LeaveDialog: что не записалось (SSD-943)', () => {
   });
 
   it('разворот записан наполовину: о схеме', () => {
-    setup({ name: 'Alpha', error, contractsRefused: true, linkedHalfSaved: true });
+    setup({ name: 'Alpha', error, hasRefusedContracts: true, hasHalfSavedLink: true });
     expect(said()).toContain('Не удалось сохранить схему. Правки остались несохранёнными. ');
   });
 
   it('отказ без описания: только первая фраза', () => {
-    setup({ name: 'Alpha', error: new Error('x'), contractsRefused: true });
+    setup({ name: 'Alpha', error: new Error('x'), hasRefusedContracts: true });
     expect(said()).toBe('Не удалось сохранить контракты схемы. Правки остались несохранёнными.');
   });
 });

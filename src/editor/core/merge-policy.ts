@@ -41,7 +41,7 @@ const MERGE_BY_TYPE: MergePolicyTable = {
 };
 
 /**
- * Two commands in a row share a history entry only if their keys are equal. A `gesture` entry stays
+ * Two commands in a row share a history entry only if their keys are equal. An `isGesture` entry stays
  * open however long the pause between two events of the drag is. `null` never merges.
  */
 export function mergePolicy(
@@ -87,7 +87,7 @@ function mergingKeyboardMove(
   command: MoveNodesCommand,
   options: DispatchOptions,
 ): MergePolicy | null {
-  if (options.keyboard !== true) {
+  if (options.isFromKeyboard !== true) {
     return null;
   }
 
@@ -110,9 +110,9 @@ function mergingWaypoints(
 }
 
 function merging(key: readonly unknown[]): MergePolicy {
-  return { key: JSON.stringify(key), gesture: false };
+  return { key: JSON.stringify(key), isGesture: false };
 }
 
 function mergingGesture(key: readonly unknown[]): MergePolicy {
-  return { key: JSON.stringify(key), gesture: true };
+  return { key: JSON.stringify(key), isGesture: true };
 }

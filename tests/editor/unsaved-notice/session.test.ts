@@ -36,7 +36,7 @@ async function leaveAndSave(w: World) {
   w.session.leave();
   await until(() => expect(snapshot(w).leaveQuestion).not.toBeNull());
   w.session.answerLeave('save');
-  await until(() => expect(snapshot(w).busy).toBe(false));
+  await until(() => expect(snapshot(w).isBusy).toBe(false));
 }
 
 /** An edit of the sheet, the way out with "save", the write of `path` refused until `clearFailures`. */

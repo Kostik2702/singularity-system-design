@@ -12,5 +12,5 @@ export interface ErrorPanelProps {
 }
 
 export interface ScreenBoundaryState {
-  failed: boolean;
+  hasFailed: boolean;
 }

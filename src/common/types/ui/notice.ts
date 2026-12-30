@@ -20,7 +20,7 @@ export interface NoticeProps {
   /** `bar` only: accessible name of the close button. */
   dismissLabel?: string;
   /** False hides the tone icon (`AlertBar` is a bar without it). */
-  showIcon?: boolean;
+  hasIcon?: boolean;
   className?: string;
 }
 

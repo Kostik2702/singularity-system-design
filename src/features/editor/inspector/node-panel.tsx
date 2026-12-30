@@ -18,7 +18,7 @@ export function NodePanel({ schema, node, onUpdateNode, onDelete, onSelect }: No
   const nodeEdges = linksOf(schema.edges, node.id);
 
   function changeType(type: string) {
-    if (nodeEdges.length > 0 && !getNodeType(type).takesEdges) {
+    if (nodeEdges.length > 0 && !getNodeType(type).canTakeEdges) {
       setPendingType(type);
     } else {
       onUpdateNode(node.id, { type });
@@ -49,7 +49,7 @@ export function NodePanel({ schema, node, onUpdateNode, onDelete, onSelect }: No
         label={t('editor.inspector.name')}
         testId="inspector-name"
         value={node.name}
-        allowEmpty={false}
+        canBeEmpty={false}
         onCommit={(name) => onUpdateNode(node.id, { name })}
       />
       <Select

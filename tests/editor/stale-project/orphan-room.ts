@@ -166,7 +166,7 @@ export async function room(options: RoomOptions = {}) {
 
   const calls = new Calls();
   /** Every message shown, in order; the same one that stays is one. */
-  const shown: { kind: string; path?: string; dropped?: boolean }[] = [];
+  const shown: { kind: string; path?: string; hasDropped?: boolean }[] = [];
   let auto = autosave;
   /** A window over the folder: opened again, it is a new session of the schema. */
   const start = async () => {
@@ -174,7 +174,7 @@ export async function room(options: RoomOptions = {}) {
     const session = createProjectSession({
       storage: calls.wrap(disk, w.dir),
       initial: project,
-      getAutosave: () => auto,
+      isAutosaveOn: () => auto,
       onLeave: () => {},
     });
     let last: unknown = null;
@@ -290,7 +290,7 @@ export const latin = (content: string): string => Buffer.from(content, 'utf8').t
 export async function keptOnce(r: Room, was: string, titles: object, rel = XC): Promise<void> {
   expect(await r.copies()).toEqual([was]);
   expect(r.bars()).toEqual([
-    { kind: 'contractsAside', path: r.w.path((await r.copyNames())[0]!), dropped: true },
+    { kind: 'contractsAside', path: r.w.path((await r.copyNames())[0]!), hasDropped: true },
   ]);
   expect(await r.titles(rel)).toEqual(titles);
 }

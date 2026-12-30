@@ -84,7 +84,7 @@ function zoomActionOf(event: KeyboardEvent): ZoomAction | null {
  * The sheet leaves these keys alone under a modal window, but the browser would undo the field
  * behind the window and write that back into the model.
  */
-function nativeHistoryUnderOverlay(event: KeyboardEvent): boolean {
+function isNativeHistoryUnderOverlay(event: KeyboardEvent): boolean {
   if (event.altKey || !(event.ctrlKey || event.metaKey)) {
     return false;
   }
@@ -174,7 +174,7 @@ export function useEditorShortcuts(handlers: Partial<Record<ShortcutAction, () =
       if (action === null) {
         // the browser and the webview zoom the whole page with these keys, in a field and under a
         // dialog too
-        if (zoomActionOf(event) !== null || nativeHistoryUnderOverlay(event)) {
+        if (zoomActionOf(event) !== null || isNativeHistoryUnderOverlay(event)) {
           event.preventDefault();
         }
 

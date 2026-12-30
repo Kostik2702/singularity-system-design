@@ -28,8 +28,8 @@ const show = (reason: ContractsCorruptReason | undefined, detail?: string) => {
       block={block}
       schemaName="A"
       ownerName={undefined}
-      retrying={false}
-      startFailed={false}
+      isTrying={false}
+      hasStartFailed={false}
       t={t}
       onRetry={vi.fn()}
       onStartOver={vi.fn()}
@@ -109,8 +109,8 @@ const showConflict = (block: ContractsBlock, named = true) => {
       block={block}
       schemaName="Orders"
       ownerName={named ? 'Billing' : undefined}
-      retrying={false}
-      startFailed={false}
+      isTrying={false}
+      hasStartFailed={false}
       t={t}
       onRetry={vi.fn()}
       onStartOver={vi.fn()}
@@ -227,8 +227,8 @@ describe('SSD-715: строка сбоя «Начать заново»', () => {
         block={block}
         schemaName="A"
         ownerName={undefined}
-        retrying={false}
-        startFailed
+        isTrying={false}
+        hasStartFailed
         startRefusal={startRefusal}
         t={t}
         onRetry={vi.fn()}
@@ -270,9 +270,9 @@ describe('SSD-835: отказ чтения в «Начать заново»', ()
         block={block}
         schemaName="A"
         ownerName={undefined}
-        retrying={false}
-        startFailed
-        startRefusal={reading ? { code: 'io', path: 'schemas/a.json', reading } : null}
+        isTrying={false}
+        hasStartFailed
+        startRefusal={reading ? { code: 'io', path: 'schemas/a.json', isReading: reading } : null}
         t={t}
         onRetry={vi.fn()}
         onStartOver={vi.fn()}
@@ -299,8 +299,8 @@ describe('SSD-968: the panel of a file of another schema', () => {
         block={block}
         schemaName="Billing"
         ownerName={ownerName}
-        retrying={false}
-        startFailed={false}
+        isTrying={false}
+        hasStartFailed={false}
         t={t}
         onRetry={vi.fn()}
         onStartOver={vi.fn()}

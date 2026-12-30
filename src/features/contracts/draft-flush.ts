@@ -7,14 +7,14 @@ import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-req
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 const flushers = new Set<(reason: DraftFlushReason) => void>();
-let held = false;
+let isHeld = false;
 
 /**
  * The window close question takes focus away. Without this hold, leaving the field would ask
  * to rename, and the click on Cancel would then revert the draft.
  */
-export function draftsHeld(): boolean {
-  return held;
+export function hasHeldDrafts(): boolean {
+  return isHeld;
 }
 
 export function registerDraftFlusher(flush: (reason: DraftFlushReason) => void): () => void {
@@ -27,7 +27,7 @@ export function registerDraftFlusher(flush: (reason: DraftFlushReason) => void):
 
 export function flushContractDrafts(reason: DraftFlushRequest): void {
   if (reason === DRAFT_FLUSH_REQUEST.hold || reason === DRAFT_FLUSH_REQUEST.release) {
-    held = reason === DRAFT_FLUSH_REQUEST.hold;
+    isHeld = reason === DRAFT_FLUSH_REQUEST.hold;
 
     return;
   }

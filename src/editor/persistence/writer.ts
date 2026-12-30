@@ -8,7 +8,7 @@ import type {
 import { SAVE_SIGN } from '@/common/constants/editor/save-sign';
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { startCycle } from './write-cycle';
-import { isAnyUnsaved, isContractsUnsaved, says } from './writer-checks';
+import { isAnyUnsaved, isContractsUnsaved, hasSign } from './writer-checks';
 
 export function createWriter(options: WriterOptions): PartsWriter {
   const context = createWriterContext(options);
@@ -20,20 +20,20 @@ export function createWriter(options: WriterOptions): PartsWriter {
     get lastError() {
       return context.lastError;
     },
-    get contractsRefused() {
+    get hasRefusedContracts() {
       return context.lastError !== null && context.sheetFailure === null;
     },
     get failure() {
       return tellFailure(context);
     },
-    get diskStale() {
-      return context.staleSchema || context.staleContracts;
+    get isDiskStale() {
+      return context.hasStaleSchema || context.hasStaleContracts;
     },
-    get unsaved() {
+    get hasUnsavedChanges() {
       return isAnyUnsaved(context);
     },
-    get contractsSettled() {
-      return !isContractsUnsaved(context) && !context.contractsWriting;
+    get hasSettledContracts() {
+      return !isContractsUnsaved(context) && !context.isWritingContracts;
     },
     start: (afterWrite, options) => startCycle(context, afterWrite, options),
     demand: () => demandSave(context),
@@ -51,14 +51,14 @@ function createWriterContext({ store, saveSchema, saveContracts }: WriterOptions
     lastError: null,
     sheetFailure: null,
     told: null,
-    staleSchema: false,
-    staleContracts: false,
+    hasStaleSchema: false,
+    hasStaleContracts: false,
     demanded: null,
-    owed: false,
-    contractsWriting: false,
+    isSheetOwed: false,
+    isWritingContracts: false,
     untouchedRev: null,
-    held: false,
-    brought: false,
+    isHeld: false,
+    hasBroughtContracts: false,
     inFlight: null,
   };
 }
@@ -72,13 +72,14 @@ function tellFailure(context: WriterContext): SaveFailure | null {
     return null;
   }
 
-  const foreign =
-    says(lastError, SAVE_SIGN.foreignProject) || says(sheetFailure, SAVE_SIGN.foreignProject);
-  const error = foreign ? lastError : (sheetFailure ?? lastError);
-  const contracts = sheetFailure === null;
+  const isForeign =
+    hasSign(lastError, SAVE_SIGN.isForeignProject) ||
+    hasSign(sheetFailure, SAVE_SIGN.isForeignProject);
+  const error = isForeign ? lastError : (sheetFailure ?? lastError);
+  const isContractsOnly = sheetFailure === null;
 
-  if (context.told?.error !== error || context.told.contracts !== contracts) {
-    context.told = { error, contracts };
+  if (context.told?.error !== error || context.told.isContractsOnly !== isContractsOnly) {
+    context.told = { error, isContractsOnly };
   }
 
   return context.told;
@@ -88,25 +89,25 @@ function demandSave(context: WriterContext): void {
   const { schemaRev, contractsRev } = context.store.getState();
 
   context.demanded = { schema: schemaRev, contracts: contractsRev };
-  context.staleSchema = true;
+  context.hasStaleSchema = true;
 }
 
 function holdContracts(context: WriterContext): void {
-  context.staleContracts = true;
-  context.held = true;
+  context.hasStaleContracts = true;
+  context.isHeld = true;
 }
 
 function forgetStale(context: WriterContext, part?: DocPart): void {
   if (part !== DOC_PART.contracts) {
-    context.staleSchema = false;
+    context.hasStaleSchema = false;
     context.demanded = null;
-    context.owed = false;
+    context.isSheetOwed = false;
   }
 
   if (part !== DOC_PART.schema) {
-    context.staleContracts = false;
+    context.hasStaleContracts = false;
     context.untouchedRev = null;
-    context.held = false;
+    context.isHeld = false;
   }
 }
 

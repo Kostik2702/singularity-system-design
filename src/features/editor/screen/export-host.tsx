@@ -3,7 +3,7 @@ import { useTranslation } from '@/i18n';
 import { LazyWindow } from '@/features/app-context';
 import type { ExportHostProps } from '@/common/types/features/editor/export-host';
 
-function NEVER_CHANGES() {
+function subscribeToNothing() {
   return () => {};
 }
 
@@ -17,7 +17,7 @@ function loadWindow() {
  */
 export function ExportHost({ open, store, schemaName, ...props }: ExportHostProps) {
   const schema = useSyncExternalStore(
-    open ? store.subscribe : NEVER_CHANGES,
+    open ? store.subscribe : subscribeToNothing,
     () => store.getState().schema,
   );
   const exportSchema = useMemo(() => ({ ...schema, name: schemaName }), [schema, schemaName]);

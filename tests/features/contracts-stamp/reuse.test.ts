@@ -97,7 +97,7 @@ async function world(kind: Backend, c: ContractsFile | string | null) {
     const session = createProjectSession({
       storage,
       initial: project,
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: vi.fn(),
     });
 
@@ -144,7 +144,7 @@ for (const kind of ['memory', 'disk'] as const) {
         { now: at(1) },
       );
 
-      expect(a1).toMatchObject({ ok: false, written: false });
+      expect(a1).toMatchObject({ ok: false, isWritten: false });
       const copies = await w.baks();
 
       expect(copies).toHaveLength(1);
@@ -191,7 +191,7 @@ for (const kind of ['memory', 'disk'] as const) {
           },
         );
 
-        expect(r).toMatchObject({ ok: false, written: false });
+        expect(r).toMatchObject({ ok: false, isWritten: false });
         reuse = (r as { aside: string | null }).aside;
       }
 
@@ -418,7 +418,7 @@ for (const kind of ['memory', 'disk'] as const) {
           reuseAside: reuse,
         });
 
-        expect(r).toMatchObject({ ok: false, written: false });
+        expect(r).toMatchObject({ ok: false, isWritten: false });
         reuse = (r as { aside: string | null }).aside;
         expect(await w.raw(w.cPath)).toBe('not json');
       }

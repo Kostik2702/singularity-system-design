@@ -31,7 +31,7 @@ describe('contracts under a strict CSP', () => {
         body: [{ id: 'p', name: 'a', type: 'string' }],
       };
 
-      expect(forms.readContract(raw).known).toBe(true);
+      expect(forms.readContract(raw).isKnown).toBe(true);
       expect(
         forms.ContractDocSchema.safeParse({ formatVersion: 1, schemaId: 's', edges: { e: [raw] } })
           .success,

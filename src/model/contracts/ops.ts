@@ -32,46 +32,51 @@ export { reverseEdgeContracts } from './ops-reverse';
 // The operations on whole contracts are here, the others in ops-*.ts. See docs/code/model.md.
 
 /** Adds at the end, or right after `after` (a contract id). */
-export function addContract(file: ContractsFile, graph: SchemaGraph, a: AddContractArgs): void {
+export function addContract(file: ContractsFile, graph: SchemaGraph, args: AddContractArgs): void {
   const draft = file as ContractsDraft;
 
-  assertEdge(graph, a.edgeId);
-  const list = listOf(draft, a.edgeId);
+  assertEdge(graph, args.edgeId);
+  const list = listOf(draft, args.edgeId);
 
-  assertNewId(list ?? [], a.contract.id, 'contract');
+  assertNewId(list ?? [], args.contract.id, 'contract');
   let at = list?.length ?? 0;
 
-  if (a.after !== undefined) {
-    const after = list?.findIndex((c) => isRawRecord(c) && c['id'] === a.after) ?? -1;
+  if (args.after !== undefined) {
+    const after =
+      list?.findIndex((entry) => isRawRecord(entry) && entry['id'] === args.after) ?? -1;
 
     if (after < 0) {
       throw new ModelError(
         MODEL_OP_ERROR.contractNotFound,
-        `Contract "${a.after}" not found on the edge`,
+        `Contract "${args.after}" not found on the edge`,
       );
     }
 
     at = after + 1;
   }
 
-  const added = clone(a.contract);
+  const added = clone(args.contract);
 
   if (list === undefined) {
-    draft.edges[a.edgeId] = [added];
+    draft.edges[args.edgeId] = [added];
   } else {
     list.splice(at, 0, added);
   }
 }
 
 /** The key of the edge goes with the last contract. A message of a queue loses only this copy. */
-export function removeContract(file: ContractsFile, graph: SchemaGraph, a: EdgeContractRef): void {
+export function removeContract(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  args: EdgeContractRef,
+): void {
   const draft = file as ContractsDraft;
 
-  assertEdge(graph, a.edgeId);
-  const { list, index } = findContract(draft, a.edgeId, a.contractId);
+  assertEdge(graph, args.edgeId);
+  const { list, index } = findContract(draft, args.edgeId, args.contractId);
 
   if (list.length === 1) {
-    delete draft.edges[a.edgeId];
+    delete draft.edges[args.edgeId];
   } else {
     list.splice(index, 1);
   }
@@ -84,20 +89,20 @@ export function removeContract(file: ContractsFile, graph: SchemaGraph, a: EdgeC
 export function duplicateContract(
   file: ContractsFile,
   graph: SchemaGraph,
-  a: DuplicateContractArgs,
+  args: DuplicateContractArgs,
 ): void {
   const draft = file as ContractsDraft;
-  const edge = assertEdge(graph, a.edgeId);
-  const { list, index, raw } = findContract(draft, a.edgeId, a.contractId);
+  const edge = assertEdge(graph, args.edgeId);
+  const { list, index, raw } = findContract(draft, args.edgeId, args.contractId);
 
-  assertNewId(list, a.newId, 'copy');
+  assertNewId(list, args.newId, 'copy');
   const copy = structuredClone(plain(raw));
 
-  copy['id'] = a.newId;
+  copy['id'] = args.newId;
   const title = copy['title'];
 
   if (typeof title === 'string' && title !== '') {
-    copy['title'] = `${title} ${a.titleSuffix}`;
+    copy['title'] = `${title} ${args.titleSuffix}`;
   }
 
   const member = memberOf(edge, queueEndOf(graph, edge), copy);
@@ -107,14 +112,14 @@ export function duplicateContract(
     const queueId = queueNodeOf(edge, member.queueEnd);
     const taken = new Set(
       queueMembers(graph, plain(draft) as ContractsFile, queueId)
-        .filter((m) => m.channel === member.channel)
-        .map((m) => m.name),
+        .filter((queued) => queued.channel === member.channel)
+        .map((queued) => queued.name),
     );
-    const base = `${member.name}${a.queueNameSuffix}`;
+    const base = `${member.name}${args.queueNameSuffix}`;
     let name = base;
 
-    for (let n = 2; taken.has(name); n++) {
-      name = `${base}${n}`;
+    for (let suffix = 2; taken.has(name); suffix++) {
+      name = `${base}${suffix}`;
     }
 
     copy['name'] = name;
@@ -123,19 +128,23 @@ export function duplicateContract(
   list.splice(index + 1, 0, copy);
 }
 
-export function moveContract(file: ContractsFile, graph: SchemaGraph, a: MoveContractArgs): void {
+export function moveContract(
+  file: ContractsFile,
+  graph: SchemaGraph,
+  args: MoveContractArgs,
+): void {
   const draft = file as ContractsDraft;
 
-  assertEdge(graph, a.edgeId);
-  const { list, index } = findContract(draft, a.edgeId, a.contractId);
+  assertEdge(graph, args.edgeId);
+  const { list, index } = findContract(draft, args.edgeId, args.contractId);
 
-  assertIndex(a.to, list.length);
+  assertIndex(args.to, list.length);
 
-  if (a.to === index) {
+  if (args.to === index) {
     return;
   }
 
   const [item] = list.splice(index, 1);
 
-  list.splice(a.to, 0, item);
+  list.splice(args.to, 0, item);
 }

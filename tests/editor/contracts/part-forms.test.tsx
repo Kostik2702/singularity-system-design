@@ -104,7 +104,7 @@ it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards
   const again = createProjectSession({
     storage: w.storage,
     initial: unwrap(await openProject(w.storage, w.project.dir)),
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: () => undefined,
   });
 
@@ -115,7 +115,7 @@ it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, blocks, cards
   expect(opened.store).not.toBe(store);
   await opened.contracts.enter();
   expect(contractOf(opened)).toEqual(made);
-  expect(readContract(contractOf(opened)).known).toBe(true);
+  expect(readContract(contractOf(opened)).isKnown).toBe(true);
   mount(opened.store, { kind: 'edge', edgeId: 'e1' });
   await user.click(
     (await screen.findByTestId('contract-row')).querySelector<HTMLElement>('[data-row-key]')!,

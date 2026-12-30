@@ -962,7 +962,7 @@ describe('loadSchema and saveSchema', () => {
 
     const result = await loadSchema(storage, reopened, 'sch_copy0001');
 
-    const holds = { name: created.schema.name, listed: true };
+    const holds = { name: created.schema.name, isListed: true };
 
     expect(result).toEqual({ ok: false, error: { code: 'corrupt', path: copy, holds } });
     expect(await storage.readText(original)).toBe(before);
@@ -1472,7 +1472,7 @@ describe('a project.json changed by another writer since this copy was read', ()
           code: 'manifest_unreadable',
           reason,
           path: MANIFEST,
-          ...(reason === 'newer_version' ? {} : { schemaWritten: true }),
+          ...(reason === 'newer_version' ? {} : { isSchemaWritten: true }),
         },
       });
       expect(await storage.readText(MANIFEST)).toBe(text);
@@ -2456,7 +2456,7 @@ describe('the id inside the schema file, with the entry whole (SSD-829)', () => 
   );
 });
 
-// FR-1: `schemaWritten` is said exactly when this save wrote a file of the schema and then failed.
+// FR-1: `isSchemaWritten` is said exactly when this save wrote a file of the schema and then failed.
 describe('saveSchema tells whether the schema file was written before it failed (SSD-828)', () => {
   const DIR = '/projects/chat-app';
   const MANIFEST = `${DIR}/project.json`;
@@ -2520,7 +2520,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
 
     expect(result).toEqual({
       ok: false,
-      error: { code: 'io', path: MANIFEST, storageCode: 'io', schemaWritten: true },
+      error: { code: 'io', path: MANIFEST, storageCode: 'io', isSchemaWritten: true },
     });
     expect(await w.storage.readText(w.path)).toContain('Edited');
   });
@@ -2541,7 +2541,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
 
       expect(result).toMatchObject({
         ok: false,
-        error: { code: 'manifest_unreadable', reason, schemaWritten: true },
+        error: { code: 'manifest_unreadable', reason, isSchemaWritten: true },
       });
       expect(result).not.toHaveProperty('error.schemaMoved');
       expect(await w.storage.readText(w.path)).toContain('Edited');
@@ -2584,7 +2584,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
 
     const result = await w.save();
 
-    expect(result).toMatchObject({ ok: false, error: { code: 'io', schemaWritten: true } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', isSchemaWritten: true } });
     expect(result).not.toHaveProperty('error.schemaMoved');
     expect(await textOf(w.storage, 'schemas/y.json')).toContain('Edited');
   });
@@ -2602,8 +2602,8 @@ describe('saveSchema tells whether the schema file was written before it failed 
         code: 'io',
         path: `${DIR}/schemas/y.json`,
         storageCode: 'io',
-        schemaWritten: true,
-        schemaMoved: true,
+        isSchemaWritten: true,
+        hasSchemaMoved: true,
       },
     });
     expect(await textOf(w.storage, 'schemas/y.json')).toBe(w.before);
@@ -2621,7 +2621,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
 
     expect(result).toEqual({
       ok: false,
-      error: { code: 'io', path: MANIFEST, schemaWritten: true, schemaMoved: true },
+      error: { code: 'io', path: MANIFEST, isSchemaWritten: true, hasSchemaMoved: true },
     });
     expect(await textOf(w.storage, 'schemas/z.json')).toBe(w.before);
   });
@@ -2644,7 +2644,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
 
     const result = await w.save();
 
-    expect(result).toMatchObject({ ok: false, error: { code: 'io', schemaWritten: true } });
+    expect(result).toMatchObject({ ok: false, error: { code: 'io', isSchemaWritten: true } });
     expect(result).not.toHaveProperty('error.schemaMoved');
     expect(await textOf(w.storage, 'schemas/x-2.json')).toContain('Edited');
   });
@@ -2662,8 +2662,8 @@ describe('saveSchema tells whether the schema file was written before it failed 
         code: 'io',
         path: `${DIR}/schemas/x-2.json`,
         storageCode: 'io',
-        schemaWritten: true,
-        schemaLost: true,
+        isSchemaWritten: true,
+        isSchemaLost: true,
         // SSD-835: the loss is named apart from that of the file alone
         gone: [w.id],
       },
@@ -2709,7 +2709,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
 
       expect(result).toMatchObject({
         ok: false,
-        error: { ...error, schemaWritten: true, schemaMoved: true },
+        error: { ...error, isSchemaWritten: true, hasSchemaMoved: true },
       });
       expect(await textOf(w.storage, 'schemas/moved.json')).toContain('Edited');
     },
@@ -2731,7 +2731,7 @@ describe('saveSchema tells whether the schema file was written before it failed 
 
     expect(result).toEqual({
       ok: false,
-      error: { code: 'io', path: MANIFEST, storageCode: 'io', schemaWritten: true },
+      error: { code: 'io', path: MANIFEST, storageCode: 'io', isSchemaWritten: true },
     });
     expect(await textOf(w.storage, 'schemas/moved.json')).toContain('Edited');
   });

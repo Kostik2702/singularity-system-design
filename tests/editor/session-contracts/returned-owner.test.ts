@@ -159,7 +159,7 @@ describe('S-9: the switch to another schema does not lose the message', () => {
     expect(await copies(w)).toEqual([]);
     w.session.select(w.betaId);
     await until(() => expect(w.open().schemaId).toBe(w.betaId));
-    await until(() => expect(w.session.getSnapshot().busy).toBe(false));
+    await until(() => expect(w.session.getSnapshot().isBusy).toBe(false));
     expect(notice(w)).toEqual({ kind: 'contractsAside', path: await onlyCopy(w), other: FORMER });
     expect(await idsOnDisk(w)).toEqual({ e1: ['new_1'] });
   });
@@ -184,7 +184,7 @@ describe('S-10: the first write on the way out of the project makes the copy too
     expect(await copies(w)).toEqual([]);
     const guard = createCloseGuard({
       getWork: () => w.session.unsavedWork,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
     });
     const request = { preventDefault: vi.fn() };
 
@@ -238,7 +238,7 @@ describe('S-12, S-13: the copy could not be written', () => {
     const again = createProjectSession({
       storage: w.storage,
       initial: unwrap(await openProject(w.storage, w.project.dir)),
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: vi.fn(),
     });
 

@@ -8,7 +8,7 @@ export const TypeCell = memoByValue(function TypeCell({ path, at, type, commands
   return (
     <Select
       label={commands.t('field.type')}
-      hideLabel
+      isLabelHidden
       options={rawOptions(FIELD_TYPES)}
       value={type}
       onValueChange={(next) => commands.set(cellPath(path, at, 'type'), next)}

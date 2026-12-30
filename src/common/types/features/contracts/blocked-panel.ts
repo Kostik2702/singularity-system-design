@@ -7,7 +7,7 @@ import type { Translate } from './translate';
 export type BlockCode = ContractsBlock['code'];
 
 export interface BlockedPanelActions {
-  retry: boolean;
+  canRetry: boolean;
   startOver: ValueOf<typeof START_OVER_COPY> | null;
 }
 
@@ -19,8 +19,8 @@ export interface BlockedPanelProps {
    * the id.
    */
   ownerName: string | undefined;
-  retrying: boolean;
-  startFailed: boolean;
+  isTrying: boolean;
+  hasStartFailed: boolean;
   /**
    * Why "Start over" was refused, when not by a failed write: shown instead of the words about the
    * folder.

@@ -5,7 +5,7 @@ import type { EditorSession } from './editor-session';
 
 export interface SavedApartSchema {
   id: string;
-  lacks: boolean;
+  isMissingContracts: boolean;
   /** Where the focus was before the window. */
   opener: HTMLElement | null;
 }

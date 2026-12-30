@@ -16,8 +16,8 @@ const reads = (w: Four, id: string) =>
   w.disk.log.filter((c) => c.op === 'readText' && c.path.endsWith(w.fileOf[id]!)).length;
 /** Nothing runs, nothing is asked and no schema is on its way. */
 const free = (w: Four) => {
-  expect(w.now()).toMatchObject({ busy: false, leaveQuestion: null });
-  expect(w.now().switching ?? false).toBe(false);
+  expect(w.now()).toMatchObject({ isBusy: false, leaveQuestion: null });
+  expect(w.now().isSwitching ?? false).toBe(false);
 };
 
 describe('S-6: what is confirmed waits its turn and is done once', () => {

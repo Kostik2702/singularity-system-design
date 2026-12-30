@@ -43,7 +43,7 @@ async function f1(w: World) {
   reverse(w);
   failStampOnce(w);
   await w.open().persistence.save();
-  expect(flags(w).linkedHalfSaved).toBe(true);
+  expect(flags(w).hasHalfSavedLink).toBe(true);
   expect(await direction(w)).toEqual({ from: 'orders', dir: 'backward', agree: false });
   w.a.afterWrite = null;
   w.a.failWrite = null;
@@ -59,11 +59,11 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
 
     w.session.leave();
     await until(() => expect(leaveQ(w)).not.toBeNull());
-    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, linkedHalfSaved: true });
+    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     w.session.answerLeave('discard');
     await settle();
     await settle();
-    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, linkedHalfSaved: true });
+    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     expect(w.onLeave).not.toHaveBeenCalled();
     expect(w.a.writes).toEqual([]);
     w.session.answerLeave('cancel');
@@ -82,7 +82,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     await until(() => expect(leaveQ(w)).not.toBeNull());
     w.session.answerLeave('save');
     await until(() => expect(leaveQ(w)?.error ?? null).not.toBeNull());
-    expect(leaveQ(w)).toMatchObject({ name: 'Orders', linkedHalfSaved: true });
+    expect(leaveQ(w)).toMatchObject({ name: 'Orders', hasHalfSavedLink: true });
     w.session.answerLeave('discard');
     await settle();
     await settle();
@@ -108,7 +108,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     expect(await direction(w)).toEqual({ from: 'billing', dir: 'forward', agree: false });
     w.session.leave();
     await until(() => expect(leaveQ(w)).not.toBeNull());
-    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, linkedHalfSaved: true });
+    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     w.session.answerLeave('discard');
     await settle();
     await settle();
@@ -126,7 +126,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     await makeHalf(w);
     w.session.select(w.otherId!);
     await until(() => expect(leaveQ(w)).not.toBeNull());
-    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, linkedHalfSaved: true });
+    expect(leaveQ(w)).toEqual({ name: 'Orders', error: null, hasHalfSavedLink: true });
     w.session.answerLeave('discard');
     await settle();
     await settle();
@@ -160,19 +160,19 @@ describe('E: SSD-748 C4 — the close guard over the real unsaved work', () => {
     failS(w);
     const guard = createCloseGuard({
       getWork: () => w.session.unsavedWork,
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
     });
     const event = { preventDefault: vi.fn() };
     const done = guard.onCloseRequest(event);
 
     await until(() => expect(guard.getState().open).toBe(true));
     // nothing written yet: the halves agree, the usual three answers are right here
-    expect(guard.getState()).toEqual({ open: true, busy: false, error: null });
+    expect(guard.getState()).toEqual({ open: true, isBusy: false, error: null });
     guard.answer('save');
     // the re-ask is the one with the error of the failed save (the first question had none)
     await until(() => expect(guard.getState().error).not.toBeNull());
-    expect(guard.getState()).toMatchObject({ open: true, busy: false });
-    expect(guard.getState().linkedHalfSaved).toBe(true);
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: false });
+    expect(guard.getState().hasHalfSavedLink).toBe(true);
     expect(await direction(w)).toEqual({ from: 'orders', dir: 'backward', agree: false });
     guard.answer('discard');
     await settle();
@@ -190,7 +190,7 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
     reverse(w);
     await w.open().persistence.save();
     expect(await snap(w)).toMatchObject({
-      linkedHalfSaved: false,
+      hasHalfSavedLink: false,
       isDirty: false,
       disk: { from: 'billing', dir: 'backward', agree: true },
     });
@@ -199,8 +199,8 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
     w.a.failWrite = (p) => p === w.sAbs;
     await w.open().persistence.save();
     expect(await snap(w)).toMatchObject({
-      linkedHalfSaved: true,
-      schemaDirty: true,
+      hasHalfSavedLink: true,
+      hasUnsavedSchema: true,
       writes: ['C', 'project.json', 'FAIL S'],
       disk: { from: 'billing', dir: 'forward', agree: false },
     });
@@ -208,10 +208,10 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
     w.a.writes.length = 0;
     await w.open().persistence.save();
     expect(await snap(w)).toMatchObject({
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
-      schemaDirty: false,
-      contractsDirty: false,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: false,
       isDirty: false,
       writes: ['S', 'project.json'],
       disk: { from: 'orders', dir: 'forward', agree: true },
@@ -227,13 +227,13 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
     const seen: unknown[] = [];
 
     reverse(w);
-    seen.push(flags(w).linkedHalfSaved);
+    seen.push(flags(w).hasHalfSavedLink);
     await w.open().persistence.save();
-    seen.push(flags(w).linkedHalfSaved, (await direction(w)).agree);
+    seen.push(flags(w).hasHalfSavedLink, (await direction(w)).agree);
     w.open().store.getState().undo();
-    seen.push(flags(w).linkedHalfSaved);
+    seen.push(flags(w).hasHalfSavedLink);
     await w.open().persistence.save();
-    seen.push(flags(w).linkedHalfSaved, (await direction(w)).agree);
+    seen.push(flags(w).hasHalfSavedLink, (await direction(w)).agree);
     expect(seen).toEqual([false, false, true, false, false, true]);
     expect(await snap(w)).toMatchObject({
       isDirty: false,
@@ -252,15 +252,15 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     // the undo makes C dirty (the disk holds the reversed C): the flag that the user sees before Save
     expect({
       isDirty: w.open().store.getState().isDirty,
-      c: flags(w).contractsDirty,
-      s: flags(w).schemaDirty,
+      c: flags(w).hasUnsavedContracts,
+      s: flags(w).hasUnsavedSchema,
     }).toEqual({ isDirty: true, c: true, s: false });
     await w.open().persistence.save();
     expect(await snap(w)).toEqual({
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
-      schemaDirty: false,
-      contractsDirty: false,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: false,
       isDirty: false,
       status: 'saved',
       lastError: null,
@@ -286,10 +286,10 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     failStampOnce(w);
     await w.open().persistence.save();
     expect(await snap(w)).toMatchObject({
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
-      schemaDirty: false,
-      contractsDirty: true,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: true,
       isDirty: true,
       writes: ['C', 'FAIL project.json'],
       disk: { from: 'orders', dir: 'forward', agree: true },
@@ -300,10 +300,10 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     w.a.writes.length = 0;
     await w.open().persistence.save();
     expect(await snap(w)).toEqual({
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
-      schemaDirty: false,
-      contractsDirty: false,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: false,
       isDirty: false,
       status: 'saved',
       lastError: null,
@@ -320,10 +320,10 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     w.open().store.getState().undo();
     w.open().store.getState().redo();
     expect(flags(w)).toMatchObject({
-      linkedHalfSaved: true,
-      linkedUnsaved: true,
-      contractsDirty: true,
-      schemaDirty: true,
+      hasHalfSavedLink: true,
+      hasUnsavedLink: true,
+      hasUnsavedContracts: true,
+      hasUnsavedSchema: true,
     });
     await w.open().persistence.save();
     const s = await snap(w);
@@ -331,10 +331,10 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     expect(s.writes.indexOf('C')).toBeGreaterThanOrEqual(0);
     expect(s.writes.indexOf('C')).toBeLessThan(s.writes.indexOf('S'));
     expect(s).toMatchObject({
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
-      schemaDirty: false,
-      contractsDirty: false,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: false,
       isDirty: false,
       status: 'saved',
       lastError: null,
@@ -353,14 +353,14 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     w.a.failWrite = (p) => (p === w.cAbs && !once ? (once = true) : false);
     await w.open().persistence.save();
     expect(rel(w, w.a.writes)).toEqual(['FAIL C']);
-    expect(flags(w).linkedHalfSaved).toBe(false);
+    expect(flags(w).hasHalfSavedLink).toBe(false);
     w.a.failWrite = null;
     w.open().store.getState().undo();
     expect({ ...flags(w), isDirty: w.open().store.getState().isDirty }).toEqual({
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
-      schemaDirty: false,
-      contractsDirty: false,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: false,
       isDirty: false,
     });
     expect(await fs.readFile(w.sAbs, 'utf8')).toBe(s0);
@@ -376,7 +376,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     // the undo comes the moment the half flag appears (F1 recorded), before any retry can run
     let undone = false;
     const unsub = w.open().store.subscribe((st) => {
-      if (st.linkedHalfSaved && !undone) {
+      if (st.hasHalfSavedLink && !undone) {
         undone = true;
         w.a.failWrite = null;
         w.a.afterWrite = null;
@@ -393,10 +393,10 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
       async () => {
         expect(await direction(w)).toEqual({ from: 'orders', dir: 'forward', agree: true });
         expect({ ...flags(w), isDirty: w.open().store.getState().isDirty }).toEqual({
-          linkedHalfSaved: false,
-          linkedUnsaved: false,
-          schemaDirty: false,
-          contractsDirty: false,
+          hasHalfSavedLink: false,
+          hasUnsavedLink: false,
+          hasUnsavedSchema: false,
+          hasUnsavedContracts: false,
           isDirty: false,
         });
       },
@@ -439,7 +439,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     w.a.writes.length = 0;
     await w.open().persistence.save();
     expect(await snap(w)).toMatchObject({
-      linkedHalfSaved: false,
+      hasHalfSavedLink: false,
       isDirty: false,
       status: 'saved',
       disk: { agree: true },
@@ -465,7 +465,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     st().undo();
     await w.open().persistence.save();
     expect(await snap(w)).toMatchObject({
-      linkedHalfSaved: false,
+      hasHalfSavedLink: false,
       isDirty: false,
       status: 'saved',
       disk: { from: 'orders', dir: 'forward', agree: true },

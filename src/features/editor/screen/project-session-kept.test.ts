@@ -25,13 +25,13 @@ async function swapped(open: 'Orders' | 'Stock') {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: () => {},
   });
 
   session.start();
   const wait = async () => {
-    for (let i = 0; i < 50 && session.getSnapshot().loading; i += 1) {
+    for (let i = 0; i < 50 && session.getSnapshot().isLoading; i += 1) {
       await settle();
     }
   };

@@ -8,26 +8,26 @@ import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
  * Focus opens a tooltip only when the keyboard walked there (Tab). A focus that something else put
  * there — a dialog giving it back after Esc, a script — would show a tip nobody asked for.
  */
-let tabbedIn = false;
-let tracking = false;
+let hasTabbedIn = false;
+let isTracking = false;
 
 function trackTab() {
-  if (tracking) {
+  if (isTracking) {
     return;
   }
 
-  tracking = true;
+  isTracking = true;
   document.addEventListener(DOM_EVENT.keydown, noteKey, true);
   document.addEventListener(DOM_EVENT.keyup, forgetTab, true);
   document.addEventListener(DOM_EVENT.pointerdown, forgetTab, true);
 }
 
 function noteKey(event: KeyboardEvent) {
-  tabbedIn = event.key === KEYBOARD_KEY.tab;
+  hasTabbedIn = event.key === KEYBOARD_KEY.tab;
 }
 
 function forgetTab() {
-  tabbedIn = false;
+  hasTabbedIn = false;
 }
 
 const SIDE_OFFSET_PX = 4;
@@ -43,12 +43,12 @@ export function Tooltip({
   open,
   defaultOpen,
   onOpenChange,
-  inline = false,
+  isInline = false,
 }: TooltipProps) {
   useEffect(trackTab, []);
 
   function handleFocus(event: FocusEvent) {
-    if (!tabbedIn) {
+    if (!hasTabbedIn) {
       event.preventDefault();
     }
   }
@@ -65,7 +65,7 @@ export function Tooltip({
         <RadixTooltip.Trigger asChild onFocus={handleFocus}>
           {children}
         </RadixTooltip.Trigger>
-        {inline ? body : <RadixTooltip.Portal>{body}</RadixTooltip.Portal>}
+        {isInline ? body : <RadixTooltip.Portal>{body}</RadixTooltip.Portal>}
       </RadixTooltip.Root>
     </RadixTooltip.Provider>
   );

@@ -1,7 +1,7 @@
 import type { ContractListEmptyProps } from '@/common/types/features/contracts/contract-list';
 import { Icon } from '@/ui/components/icon';
 
-export function Empty({ title, text, focusOnTitle = true, children }: ContractListEmptyProps) {
+export function Empty({ title, text, shouldFocusTitle = true, children }: ContractListEmptyProps) {
   return (
     <div
       data-testid="contracts-empty"
@@ -11,7 +11,7 @@ export function Empty({ title, text, focusOnTitle = true, children }: ContractLi
         <Icon name="contracts" />
       </span>
       <h2
-        data-focus={focusOnTitle ? 'empty' : undefined}
+        data-focus={shouldFocusTitle ? 'empty' : undefined}
         tabIndex={-1}
         className="text-title text-text outline-none"
       >

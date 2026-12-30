@@ -15,10 +15,10 @@ import { handleFieldBlur, handleFieldKeyDown, useCommitField } from './use-commi
 export function CommitField({
   path,
   label,
-  mono,
-}: Pick<TextFieldProps, 'path' | 'label' | 'mono'>) {
+  isMono,
+}: Pick<TextFieldProps, 'path' | 'label' | 'isMono'>) {
   const { field, boxRef, inputRef, renameRef } = useCommitField(path);
-  const { ctx, draft, asking, groupSize } = field;
+  const { ctx, draft, isAsking, groupSize } = field;
 
   return (
     <div ref={boxRef} data-commit={pathKey(path)} className="flex flex-col gap-1">
@@ -26,18 +26,18 @@ export function CommitField({
         ref={inputRef}
         label={label}
         value={draft}
-        className={mono ? 'font-mono' : undefined}
+        className={isMono ? 'font-mono' : undefined}
         {...focusMarkOf(pathKey(path) === ctx.firstKey)}
         onChange={(event) => field.setDraft(event.target.value)}
         onKeyDown={(event) => handleFieldKeyDown(field, event)}
         onBlur={() => handleFieldBlur(field)}
       />
-      {groupSize > 1 && !asking ? (
+      {groupSize > 1 && !isAsking ? (
         <span className="text-caption text-muted">
           {ctx.t('queue.groupHint', { count: groupSize })}
         </span>
       ) : null}
-      {asking ? <RenameQuestion field={field} renameRef={renameRef} /> : null}
+      {isAsking ? <RenameQuestion field={field} renameRef={renameRef} /> : null}
       {hasNameConflict(ctx) ? (
         <Notice view="inline" tone="warning">
           {ctx.t('queue.conflict')}
@@ -49,5 +49,5 @@ export function CommitField({
 }
 
 function hasNameConflict({ queue, raw }: ContractEditContext): boolean {
-  return queue?.conflict === true && str(raw['name']).trim() !== '';
+  return queue?.hasConflict === true && str(raw['name']).trim() !== '';
 }

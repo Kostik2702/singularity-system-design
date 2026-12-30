@@ -8,17 +8,19 @@ import { getNodeType } from '@/model/registry';
 export function dropNoteEdges(schema: SchemaFile): DroppedNoteEdges {
   // a Set, not an object: an id like "__proto__" is an ordinary key there
   const closed = new Set(
-    schema.nodes.filter((n) => !getNodeType(n.type).takesEdges).map((n) => n.id),
+    schema.nodes.filter((node) => !getNodeType(node.type).canTakeEdges).map((node) => node.id),
   );
   const doomed = new Set(
-    schema.edges.filter((e) => closed.has(e.from.node) || closed.has(e.to.node)).map((e) => e.id),
+    schema.edges
+      .filter((edge) => closed.has(edge.from.node) || closed.has(edge.to.node))
+      .map((edge) => edge.id),
   );
 
   if (doomed.size === 0) {
     return { schema, removed: 0 };
   }
 
-  const edges = schema.edges.filter((e) => !doomed.has(e.id));
+  const edges = schema.edges.filter((edge) => !doomed.has(edge.id));
 
   return {
     schema: {

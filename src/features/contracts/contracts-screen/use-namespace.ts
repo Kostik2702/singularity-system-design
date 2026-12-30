@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { LANGUAGE } from '@/common/constants/shared/language';
 import { CONTRACTS_NS, ensureContractsNamespace, i18n } from '@/i18n';
 
-export function useNamespace(): boolean {
+export function useIsNamespaceReady(): boolean {
   const [isReady, setReady] = useState(false);
 
   useEffect(() => {

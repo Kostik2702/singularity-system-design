@@ -56,8 +56,8 @@ export function withHolder(
     (listed) => listed.id === other.id,
   );
   const holds = entry
-    ? { name: ownerTitle(entry), listed: true }
-    : { name: other.name.trim(), listed: false };
+    ? { name: ownerTitle(entry), isListed: true }
+    : { name: other.name.trim(), isListed: false };
 
   return { ...error, holds };
 }

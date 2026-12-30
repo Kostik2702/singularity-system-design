@@ -10,7 +10,7 @@ export function EditorLayout({
   alerts,
   center,
   right,
-  rightInert,
+  isRightInert,
   bottom,
 }: EditorLayoutProps) {
   const slots = useContext(FrameSlotsContext);
@@ -21,7 +21,7 @@ export function EditorLayout({
         {center}
       </main>
       {/* absent, not empty: its effects are then cleaned up before those of the centre */}
-      {right === undefined ? null : <RightColumn rightInert={rightInert}>{right}</RightColumn>}
+      {right === undefined ? null : <RightColumn isRightInert={isRightInert}>{right}</RightColumn>}
     </>
   );
 

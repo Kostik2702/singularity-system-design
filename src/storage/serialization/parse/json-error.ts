@@ -23,7 +23,7 @@ function failAt(at: number): never {
   throw new JsonErrorAt(at);
 }
 
-function isBlank(char: string | undefined): boolean {
+function isWhitespace(char: string | undefined): boolean {
   return char !== undefined && BLANK_CHARS.includes(char);
 }
 
@@ -32,7 +32,7 @@ function isDigit(char: string | undefined): boolean {
 }
 
 function skipBlanks(scan: JsonScan): void {
-  while (isBlank(scan.text[scan.at])) {
+  while (isWhitespace(scan.text[scan.at])) {
     scan.at++;
   }
 }

@@ -132,7 +132,7 @@ export async function world(options: WorldOptions = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
     onLeave,
   });
 

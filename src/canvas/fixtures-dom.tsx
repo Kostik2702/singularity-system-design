@@ -67,7 +67,10 @@ export function mountSheet(
  * given in `sink.props`: jsdom cannot make React Flow raise a connection or a delete, so a test
  * calls the handlers itself. The `vi.mock` call stays in the test file, where vitest hoists it.
  */
-export function withCapturedReactFlow<M extends object>(original: M, sink: { props: unknown }): M {
+export function withCapturedReactFlow<Module extends object>(
+  original: Module,
+  sink: { props: unknown },
+): Module {
   return {
     ...original,
     ReactFlow: (props: unknown) => {

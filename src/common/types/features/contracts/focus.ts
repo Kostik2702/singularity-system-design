@@ -30,7 +30,7 @@ export interface ContractViewFocusTarget {
 
 export interface ContractFocusReturn {
   /** A return from the detail: the list comes back to its former place. */
-  returns?: boolean;
+  isReturn?: boolean;
 }
 
 /** Row tops relative to the scroll area, taken before the detail opens. */

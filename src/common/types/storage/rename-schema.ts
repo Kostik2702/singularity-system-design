@@ -41,6 +41,6 @@ export interface RenameChecked {
   data: SchemaFile;
   /** The bytes of the file as read, for the rollback. */
   before: Uint8Array;
-  /** `project.json` had an entry of the schema at this read (`ManifestChange.own.seen`). */
-  seen: boolean;
+  /** `project.json` had an entry of the schema at this read (`ManifestChange.own.hasSeenEntry`). */
+  hasSeenEntry: boolean;
 }

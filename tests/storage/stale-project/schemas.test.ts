@@ -387,7 +387,7 @@ describe.each<Kind>(['memory', 'tauri adapter', 'disk'])(
 
       expect(r).toMatchObject({
         ok: false,
-        error: { code: 'manifest_unreadable', reason: 'corrupt', schemaWritten: true },
+        error: { code: 'manifest_unreadable', reason: 'corrupt', isSchemaWritten: true },
       });
       expect(markOf(JSON.parse(await w.get(X.file)))).toBe('edit');
       expect(without(await w.snap(), X.file)).toEqual(without(before, X.file));

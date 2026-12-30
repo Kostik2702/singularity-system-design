@@ -27,9 +27,9 @@ function node(key: NodeTypeKey, label: string, traits: NodeTypeTraits): NodeType
     label,
     icon: key satisfies NodeIconName,
     colorToken: traits.colorToken,
-    semantic: traits.semantic ?? true,
-    takesEdges: traits.takesEdges ?? true,
-    fields: Object.freeze(traits.tech === false ? [] : [TECH_FIELD]),
+    isSemantic: traits.isSemantic ?? true,
+    canTakeEdges: traits.canTakeEdges ?? true,
+    fields: Object.freeze(traits.hasTech === false ? [] : [TECH_FIELD]),
   });
 }
 
@@ -46,12 +46,12 @@ const NODE_DEFS: Readonly<Record<NodeTypeKey, NodeTypeDef>> = Object.freeze({
   cache: node(NODE_TYPE.cache, 'Cache', { colorToken: 'node-cache' }),
   queue: node(NODE_TYPE.queue, 'Queue', { colorToken: 'node-queue' }),
   gateway: node(NODE_TYPE.gateway, 'Gateway', { colorToken: 'node-gateway' }),
-  external: node(NODE_TYPE.external, 'External', { colorToken: 'node-external', tech: false }),
+  external: node(NODE_TYPE.external, 'External', { colorToken: 'node-external', hasTech: false }),
   note: node(NODE_TYPE.note, 'Note', {
     colorToken: 'note-border',
-    semantic: false,
-    takesEdges: false,
-    tech: false,
+    isSemantic: false,
+    canTakeEdges: false,
+    hasTech: false,
   }),
 });
 
@@ -66,12 +66,12 @@ const EDGE_DEFS: Readonly<Record<EdgeTypeKey, EdgeTypeDef>> = Object.freeze({
 
 /** In the order of the palette. */
 export const NODE_TYPES: readonly NodeTypeDef[] = Object.freeze(
-  NODE_TYPE_KEYS.map((k) => NODE_DEFS[k]),
+  NODE_TYPE_KEYS.map((key) => NODE_DEFS[key]),
 );
 
 /** In the order of the list. */
 export const EDGE_TYPES: readonly EdgeTypeDef[] = Object.freeze(
-  EDGE_TYPE_KEYS.map((k) => EDGE_DEFS[k]),
+  EDGE_TYPE_KEYS.map((key) => EDGE_DEFS[key]),
 );
 
 // Own keys, not `key in obj`: "constructor", "toString" and "__proto__" are unknown types.
@@ -96,8 +96,8 @@ export function getNodeType(key: string): NodeTypeDef {
     label: key,
     icon,
     colorToken,
-    semantic: true,
-    takesEdges: true,
+    isSemantic: true,
+    canTakeEdges: true,
     fields: Object.freeze([]),
   });
 }

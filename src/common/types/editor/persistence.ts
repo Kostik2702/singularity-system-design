@@ -19,24 +19,24 @@ export interface PersistenceCloseFailed {
 export interface PersistenceOptions {
   store: PersistableStore;
   /**
-   * Write one part, never two at once. A cycle writes the schema first, except with `linkedUnsaved`.
-   * `onlyGone` (only when true): write only what of the schema the disk lacks.
+   * Write one part, never two at once. A cycle writes the schema first, except with `hasUnsavedLink`.
+   * `shouldWriteOnlyMissing` (only when true): write only what of the schema the disk lacks.
    * See docs/code/core-types.md.
    */
-  saveSchema: (schema: SchemaFile, onlyGone?: true) => Promise<unknown>;
+  saveSchema: (schema: SchemaFile, shouldWriteOnlyMissing?: true) => Promise<unknown>;
   /**
    * Asked by every `save()`: was the schema removed from the project outside? If true with nothing
    * edited, it is saved all the same, and until an edit the saves only add what the disk lacks.
    */
-  gone?: () => boolean;
+  isGone?: () => boolean;
   /**
-   * May reject with `schemaWritten` / `contractsWritten` on the error: the file is on disk, only the
-   * stamp failed. `untouched`: no own edits. `keep`: leave the file of this schema as it is.
+   * May reject with `isSchemaWritten` / `hasWrittenContracts` on the error: the file is on disk, only the
+   * stamp failed. `isUntouched`: no own edits. `shouldKeep`: leave the file of this schema as it is.
    * The signs of a write: docs/code/core-types.md.
    */
-  saveContracts: (doc: ContractsFile, untouched?: true, keep?: true) => Promise<unknown>;
+  saveContracts: (doc: ContractsFile, isUntouched?: true, shouldKeep?: true) => Promise<unknown>;
   /** Read at the moment of every decision, not once. */
-  getAutosave: () => boolean;
+  isAutosaveOn: () => boolean;
 }
 
 export interface Persistence {
@@ -46,8 +46,8 @@ export interface Persistence {
    * contracts alone keeps it while a refused sheet is unsaved.
    */
   readonly lastError: Error | null;
-  /** `lastError` speaks of the contracts alone, not of the sheet (`PartsWriter.contractsRefused`). */
-  readonly contractsRefused: boolean;
+  /** `lastError` speaks of the contracts alone, not of the sheet (`PartsWriter.hasRefusedContracts`). */
+  readonly hasRefusedContracts: boolean;
   /** The error to show and whether it is of the contracts alone (`PartsWriter.failure`). */
   readonly failure: SaveFailure | null;
   /**
@@ -81,7 +81,7 @@ export interface Persistence {
   /** Some part is unsaved or a write is running over an unsaved state. */
   hasUnsavedChanges(): boolean;
   /** There are no unsaved changes of the contracts and no write of them is running. */
-  contractsSettled(): boolean;
+  hasSettledContracts(): boolean;
   /**
    * Writes the loaded contracts at once beside a schema record that another action brought back; neither
    * autosave off nor `hold` stops it. False: still not written, or the schema waits for a write.

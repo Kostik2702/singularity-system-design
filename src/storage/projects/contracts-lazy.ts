@@ -36,7 +36,7 @@ function loadCode(): Promise<ContractsModule> {
  * its own in the browser, and a frame fits between the click that asks for an export and its
  * result.
  */
-function withContracts<T>(run: (module: ContractsModule) => Promise<T>): Promise<T> {
+function withContracts<Value>(run: (module: ContractsModule) => Promise<Value>): Promise<Value> {
   return loaded ? run(loaded) : loadCode().then(run);
 }
 

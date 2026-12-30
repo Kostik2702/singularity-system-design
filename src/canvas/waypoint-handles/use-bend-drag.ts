@@ -7,7 +7,7 @@ import type {
   WaypointDrag,
   WaypointHandlesProps,
 } from '@/common/types/canvas/waypoint-handles';
-import { samePoints } from '@/model';
+import { hasSamePoints } from '@/model';
 import { holdBendDrag } from '@/canvas/bend-drag';
 import { endDrag } from './drag-handlers';
 
@@ -21,7 +21,7 @@ export function useBendDrag({ edgeId, waypoints, send, onMoving }: WaypointHandl
     const current = drag;
 
     return () => {
-      if (!current.current?.moving) {
+      if (!current.current?.isMoving) {
         return;
       }
 
@@ -66,12 +66,12 @@ function endOnForeignChange(context: BendDragContext): void {
   context.shown.current = context.waypoints;
   const current = context.drag.current;
 
-  if (current === null || samePoints(before, context.waypoints)) {
+  if (current === null || hasSamePoints(before, context.waypoints)) {
     return;
   }
 
   // From the end: a command is in the store at once, so what is shown is the last of the equal sends.
-  const own = current.sent.map((sent) => samePoints(sent, context.waypoints)).lastIndexOf(true);
+  const own = current.sent.map((sent) => hasSamePoints(sent, context.waypoints)).lastIndexOf(true);
 
   if (own < 0) {
     endDrag(context);

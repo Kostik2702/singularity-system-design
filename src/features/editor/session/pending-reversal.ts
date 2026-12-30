@@ -5,10 +5,10 @@ import { setState } from './session-context';
 
 export function trackReversal(context: SessionContext, done: Promise<ReversalEnd>): void {
   const { reversal, operations, awaited } = context;
-  let dropped = false;
+  let hasDropped = false;
   const left = new Promise<null>((resolve) => {
     reversal.drop = () => {
-      dropped = true;
+      hasDropped = true;
       reversal.pending = null;
       resolve(null);
     };
@@ -21,13 +21,13 @@ export function trackReversal(context: SessionContext, done: Promise<ReversalEnd
   });
 
   reversal.pending = Promise.race([said, left]).then((end) => {
-    if (end === null || dropped) {
-      return { notice: null, refused: true, untold: false };
+    if (end === null || hasDropped) {
+      return { notice: null, isRefused: true, isUntold: false };
     }
 
     reversal.pending = null;
 
-    if (end.refused) {
+    if (end.isRefused) {
       reversal.refusal = end;
       operations.failure = new Error('The edge is not reversed');
       awaited.heading = null;
@@ -43,13 +43,13 @@ export function trackReversal(context: SessionContext, done: Promise<ReversalEnd
 }
 
 export function sayIfUntold(context: SessionContext, end: ReversalEnd): void {
-  if (end.untold) {
+  if (end.isUntold) {
     setState(context, { notice: end.notice });
   }
 }
 
 /** Such a reversal has ended, so `waitUntilSettled` cannot see it. */
-export function refusedSince(context: SessionContext, chosenAt: ReversalEnd | null): boolean {
+export function tellRefusalSince(context: SessionContext, chosenAt: ReversalEnd | null): boolean {
   const { refusal } = context.reversal;
 
   // never set back to null: null here means that none came since `chosenAt`

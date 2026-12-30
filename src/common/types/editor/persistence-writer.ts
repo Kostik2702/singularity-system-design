@@ -7,15 +7,15 @@ import type { PersistableState, PersistableStore } from './persistable-store';
 export interface WriterOptions {
   store: PersistableStore;
   /** Never called concurrently with each other or with themselves: `start` runs only while idle. */
-  saveSchema: (schema: SchemaFile, onlyGone?: true) => Promise<unknown>;
-  /** `untouched`, `keep`: see `PersistenceOptions.saveContracts`; passed only when true. */
-  saveContracts: (doc: ContractsFile, untouched?: true, keep?: true) => Promise<unknown>;
+  saveSchema: (schema: SchemaFile, shouldWriteOnlyMissing?: true) => Promise<unknown>;
+  /** `isUntouched`, `shouldKeep`: see `PersistenceOptions.saveContracts`; passed only when true. */
+  saveContracts: (doc: ContractsFile, isUntouched?: true, shouldKeep?: true) => Promise<unknown>;
 }
 
 export interface SaveFailure {
   readonly error: Error;
   /** The contracts alone were refused, not the sheet. */
-  readonly contracts: boolean;
+  readonly isContractsOnly: boolean;
 }
 
 export interface WriteStartOptions {
@@ -36,7 +36,7 @@ export interface Writer {
    * while the part had changed (an edit, or an undo to the state from before the written one).
    * True when any part is stale.
    */
-  readonly diskStale: boolean;
+  readonly isDiskStale: boolean;
   /**
    * Runs one cycle: the unsaved schema, then the unsaved contracts; a failed part does not stop the
    * other. `afterWrite` may start the next cycle. A reversal and a lost schema change the order:
@@ -52,7 +52,7 @@ export interface Writer {
 export interface PartsWriter extends Writer {
   /**
    * The schema is unsaved, with nothing of it edited, until a write of it passes. While nothing is edited
-   * since this call the writes only add what the disk lacks: `onlyGone`, and `keep` beside a schema
+   * since this call the writes only add what the disk lacks: `shouldWriteOnlyMissing`, and `shouldKeep` beside a schema
    * file left as it lay.
    */
   demand(): void;
@@ -65,37 +65,37 @@ export interface PartsWriter extends Writer {
    * The standing error speaks of the contracts: only their write was refused. False while it speaks of the sheet:
    * refused in that cycle, or before and unsaved ever since. False without an error.
    */
-  readonly contractsRefused: boolean;
+  readonly hasRefusedContracts: boolean;
   /**
    * What to tell of the standing error; the same object until it changes. While a refused sheet stands
-   * (`contractsRefused` false), it is the error of the sheet, unless that one or `lastError` says that the folder
+   * (`hasRefusedContracts` false), it is the error of the sheet, unless that one or `lastError` says that the folder
    * holds another project: then `lastError`. Else `lastError`. Null without an error.
    */
   readonly failure: SaveFailure | null;
   /** Some part is unsaved: dirty in the store, or stale on disk. A contracts document that is not `ready` is not a part. */
-  readonly unsaved: boolean;
+  readonly hasUnsavedChanges: boolean;
   /** No unsaved changes of the contracts and no write of them is running. */
-  readonly contractsSettled: boolean;
+  readonly hasSettledContracts: boolean;
 }
 
 /** What a save says beside its outcome: on the value it resolved with, or on the error it rejected with. */
 export type SaveSign =
-  | typeof SAVE_SIGN.schemaWritten
-  | typeof SAVE_SIGN.schemaMoved
-  | typeof SAVE_SIGN.contractsWritten
+  | typeof SAVE_SIGN.isSchemaWritten
+  | typeof SAVE_SIGN.hasSchemaMoved
+  | typeof SAVE_SIGN.hasWrittenContracts
   /** The write of an unedited schema left its file as it lay. */
-  | typeof SAVE_SIGN.sheetKept
+  | typeof SAVE_SIGN.isSheetKept
   /** The schema is gone from the project, or its file is: an error of either part, or a success of the contracts. */
-  | typeof SAVE_SIGN.schemaLost
+  | typeof SAVE_SIGN.isSchemaLost
   /** The folder holds another project: an error of either part. */
-  | typeof SAVE_SIGN.foreignProject
+  | typeof SAVE_SIGN.isForeignProject
   /** The write of the schema brought its record back into `project.json`, or put its file where there was none. */
-  | typeof SAVE_SIGN.schemaReturned;
+  | typeof SAVE_SIGN.hasSchemaReturned;
 
 export interface DemandedSave {
   schema: number;
   contracts: number;
-  sheetKept?: boolean;
+  isSheetKept?: boolean;
 }
 
 export interface WriterContext extends Readonly<WriterOptions> {
@@ -104,23 +104,23 @@ export interface WriterContext extends Readonly<WriterOptions> {
   sheetFailure: Error | null;
   /** The last answer of `failure`: it is read as a snapshot, so a new object only for a new content. */
   told: SaveFailure | null;
-  staleSchema: boolean;
-  staleContracts: boolean;
+  hasStaleSchema: boolean;
+  hasStaleContracts: boolean;
   /**
    * Revisions at `demand`: while they stand nothing is edited. Dropped when an edit reaches the disk or a
-   * cycle ends with nothing unsaved. `sheetKept`: the last word on the schema file; contracts stay only
+   * cycle ends with nothing unsaved. `isSheetKept`: the last word on the schema file; contracts stay only
    * beside a kept one.
    */
   demanded: DemandedSave | null;
   /** A write of the contracts found the schema gone: the sheet is owed until a write of it passes. */
-  owed: boolean;
-  contractsWriting: boolean;
+  isSheetOwed: boolean;
+  isWritingContracts: boolean;
   /** The revision of the contracts that had nothing unsaved when the record of the schema came back. */
   untouchedRev: number | null;
   /** `holdContracts`, until a write of the contracts passes. */
-  held: boolean;
+  isHeld: boolean;
   /** The last write of the schema asked for the contracts to go beside it (`markContractsUnsaved`). */
-  brought: boolean;
+  hasBroughtContracts: boolean;
   inFlight: Promise<boolean> | null;
 }
 
@@ -131,9 +131,9 @@ export interface SchemaWrite {
   rev: number;
   mark: ReadonlySet<number> | undefined;
   /** Nothing is edited since `demand`. */
-  onlyGone: boolean;
+  shouldWriteOnlyMissing: boolean;
   /** The write only adds what the disk lacks. */
-  adds: boolean;
+  isAddOnly: boolean;
 }
 
 export interface SchemaWriteOptions {
@@ -153,11 +153,11 @@ export interface ContractsWrite {
   epoch: number;
   mark: ReadonlySet<number> | undefined;
   /** Nothing is edited since `demand`. */
-  bare: boolean;
+  isUneditedSinceDemand: boolean;
   /** Also the schema file was left as it lay: a file of this schema stays as it is. */
-  keep: boolean;
+  shouldKeep: boolean;
   /** The contracts have no edits of their own. */
-  untouched: boolean;
+  isUntouched: boolean;
 }
 
 export interface WriteCycle {
@@ -165,6 +165,6 @@ export interface WriteCycle {
   isContractsOnly: boolean | undefined;
   failures: Error[];
   // the schema was written (or tried) in this cycle; its refusal was that of a schema that is gone
-  schemaTried: boolean;
-  schemaGone: boolean;
+  hasTriedSchema: boolean;
+  isSchemaGone: boolean;
 }

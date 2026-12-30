@@ -1,4 +1,4 @@
-import * as z from 'zod/mini';
+import * as zod from 'zod/mini';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ParseResult } from '@/common/types/model/schema/parse-result';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
@@ -11,10 +11,10 @@ export const CONTRACTS_FORMAT_VERSION = 1;
 /** Write order; unknown top-level keys survive and are written after them. */
 export const CONTRACTS_FILE_KEYS = ['formatVersion', 'schemaId', 'edges'] as const;
 
-export const ContractsFileSchema: z.ZodMiniType<ContractsFile> = z.looseObject({
-  formatVersion: z.literal(CONTRACTS_FORMAT_VERSION),
-  schemaId: z.string().check(z.minLength(1)),
-  edges: z.record(z.string(), ContractEnvelopeSchema),
+export const ContractsFileSchema: zod.ZodMiniType<ContractsFile> = zod.looseObject({
+  formatVersion: zod.literal(CONTRACTS_FORMAT_VERSION),
+  schemaId: zod.string().check(zod.minLength(1)),
+  edges: zod.record(zod.string(), ContractEnvelopeSchema),
 });
 
 export function parseContractsFile(input: unknown): ParseResult<ContractsFile> {
@@ -55,7 +55,7 @@ function requireList(doc: ContractsFile, edgeId: string): readonly unknown[] {
 
 /** The index in the schema file: a safe integer of 1 or more, as in the schema; anything else is 0. */
 export function contractCount(edge: SchemaEdge): number {
-  const n: unknown = edge.contractCount;
+  const count: unknown = edge.contractCount;
 
-  return typeof n === 'number' && Number.isSafeInteger(n) && n >= 1 ? n : 0;
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 1 ? count : 0;
 }

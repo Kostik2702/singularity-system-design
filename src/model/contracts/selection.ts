@@ -16,7 +16,7 @@ import { contractCount } from './file';
 const NONE: ContractEntry = { kind: CONTRACT_ENTRY_KIND.none };
 
 function isQueueNode(graph: SchemaGraph, id: string): boolean {
-  return graph.nodes.some((n) => n.id === id && n.type === NODE_TYPE.queue);
+  return graph.nodes.some((node) => node.id === id && node.type === NODE_TYPE.queue);
 }
 
 /**
@@ -33,27 +33,28 @@ function chainOf(graph: SchemaGraph, first: SchemaEdge, second: SchemaEdge): Cha
   }
 
   const shared = [first.from.node, first.to.node].filter(
-    (n) => n === second.from.node || n === second.to.node,
+    (nodeId) => nodeId === second.from.node || nodeId === second.to.node,
   );
 
   if (shared.length === 0) {
     return { refusal: CHAIN_REFUSAL.noCommonEnd };
   }
 
-  const queueId = shared.find((n) => isQueueNode(graph, n));
+  const queueId = shared.find((nodeId) => isQueueNode(graph, nodeId));
 
   if (queueId === undefined) {
     return { refusal: CHAIN_REFUSAL.commonNotQueue };
   }
 
-  const otherOf = (e: SchemaEdge): string => (e.from.node === queueId ? e.to.node : e.from.node);
-  const [a, b] = [otherOf(first), otherOf(second)];
+  const otherOf = (edge: SchemaEdge): string =>
+    edge.from.node === queueId ? edge.to.node : edge.from.node;
+  const [firstOther, secondOther] = [otherOf(first), otherOf(second)];
 
-  if (a === b) {
+  if (firstOther === secondOther) {
     return { refusal: CHAIN_REFUSAL.sameParticipant };
   }
 
-  if (isQueueNode(graph, a) || isQueueNode(graph, b)) {
+  if (isQueueNode(graph, firstOther) || isQueueNode(graph, secondOther)) {
     return { refusal: CHAIN_REFUSAL.otherIsQueue };
   }
 
@@ -103,8 +104,8 @@ export function contractEntry(schema: SchemaGraph, selection: SelectedElements):
     };
   }
 
-  const firstIsEarlier = schema.edges.indexOf(first) < schema.edges.indexOf(second);
-  const [early, late] = firstIsEarlier ? [first, second] : [second, first];
+  const isFirstEarlier = schema.edges.indexOf(first) < schema.edges.indexOf(second);
+  const [early, late] = isFirstEarlier ? [first, second] : [second, first];
 
   return {
     kind: CONTRACT_ENTRY_KIND.chain,

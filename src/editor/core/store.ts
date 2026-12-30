@@ -20,7 +20,7 @@ import {
 import { dispatch } from './store-dispatch';
 import { idleState, isSameSelection, learnEdges, positionsOf, pruneSelection } from './store-state';
 
-export { scopeIn, scopeOf } from './history-scope';
+export { isInScope, scopeOf } from './history-scope';
 
 enablePatches();
 
@@ -104,11 +104,10 @@ function markLinkedWritten(
 
 /** The history position stays. */
 function publishSaveFlags(context: EditorStoreContext): void {
-  const { isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved } = positionsOf(
-    context.history,
-  );
+  const { isDirty, hasUnsavedSchema, hasUnsavedContracts, hasUnsavedLink, hasHalfSavedLink } =
+    positionsOf(context.history);
 
-  context.set({ isDirty, schemaDirty, contractsDirty, linkedUnsaved, linkedHalfSaved });
+  context.set({ isDirty, hasUnsavedSchema, hasUnsavedContracts, hasUnsavedLink, hasHalfSavedLink });
 }
 
 function replaceSchema(context: EditorStoreContext, nextSchema: SchemaFile): void {

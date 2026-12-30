@@ -20,9 +20,9 @@ export function applySelectionChanges(
     }
   }
 
-  const same = next.size === current.length && current.every((id) => next.has(id));
+  const isUnchanged = next.size === current.length && current.every((id) => next.has(id));
 
-  return same ? current : [...next];
+  return isUnchanged ? current : [...next];
 }
 
 /**

@@ -4,7 +4,7 @@ import { useAppContext } from './index';
 
 export function useChangeProjectsFolder(): ChangeProjectsFolder {
   const { platform, projectsRoot, updateSettings } = useAppContext();
-  const [failed, setFailed] = useState(false);
+  const [hasFailed, setFailed] = useState(false);
 
   const change = async (): Promise<boolean> => {
     setFailed(false);
@@ -23,5 +23,5 @@ export function useChangeProjectsFolder(): ChangeProjectsFolder {
     return !saved.ok;
   };
 
-  return { change, failed };
+  return { change, hasFailed };
 }

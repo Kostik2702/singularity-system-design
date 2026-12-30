@@ -44,7 +44,7 @@ async function perf500World() {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => true,
+    isAutosaveOn: () => true,
     onLeave: vi.fn(),
   });
 

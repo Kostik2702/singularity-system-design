@@ -82,7 +82,7 @@ const pseudoProcessor: PostProcessorModule = {
   process: (value: string) => `⟦${value}⟧`,
 };
 
-let pluginsAttached = false;
+let hasAttachedPlugins = false;
 
 // The only writer of `<html lang>`: a screen reader picks its voice by it.
 // The event comes both at `init` and at every language change.
@@ -99,10 +99,10 @@ function syncHtmlLang(lng: string): void {
  * not switched on and the screen stays in en: `setLanguage` loads it.
  */
 export function initI18n(lang: Language | null): typeof i18next {
-  if (!pluginsAttached) {
+  if (!hasAttachedPlugins) {
     i18next.use(initReactI18next).use(pseudoProcessor);
     i18next.on('languageChanged', syncHtmlLang);
-    pluginsAttached = true;
+    hasAttachedPlugins = true;
   }
 
   choice += 1;

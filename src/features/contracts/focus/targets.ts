@@ -9,7 +9,7 @@ const FILTER_FIELD = '[data-focus="filter"]';
 const FOCUSABLE_FIELD =
   'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="combobox"], [role="textbox"]';
 
-export function escapeBelongsElsewhere(event: KeyboardEvent): boolean {
+export function isEscapeTaken(event: KeyboardEvent): boolean {
   if (event.defaultPrevented) {
     return true;
   }

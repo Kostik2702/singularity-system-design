@@ -108,7 +108,7 @@ function askedOver(w: World, way: Way) {
 }
 
 const expectHalfQuestion = (w: World, point: Point | null) => {
-  expect(leaveQ(w)).toMatchObject({ name: 'Orders', linkedHalfSaved: true });
+  expect(leaveQ(w)).toMatchObject({ name: 'Orders', hasHalfSavedLink: true });
 
   if (point === null) {
     expect(leaveQ(w)!.error).toBeNull();
@@ -149,7 +149,7 @@ describe('S-10: a way out waits for the whole save under way and asks nothing', 
     await calm();
     expect(leaveQ(w)).toBeNull();
     expect(timesDone(w, way)).toBe(0);
-    expect(snapshot(w).busy).toBe(true);
+    expect(snapshot(w).isBusy).toBe(true);
     held.release();
     await untilReal(() => expect(timesDone(w, way)).toBe(1));
     await calm();
@@ -188,12 +188,12 @@ describe('S-11: the awaited save fails: one question with its reason', () => {
     expect(questions.asked).toBe(1);
     expect(reasonPath(leaveQ(w)!.error)).toBe(fileOf(w, point));
     // the button "Don't save" is there exactly while the two files agree
-    expect(leaveQ(w)!.linkedHalfSaved === true).toBe(point !== 'C');
+    expect(leaveQ(w)!.hasHalfSavedLink === true).toBe(point !== 'C');
     expect((await direction(w)).agree).toBe(point === 'C');
     w.session.answerLeave('cancel');
     await calm();
     expect(leaveQ(w)).toBeNull();
-    expect(snapshot(w).busy).toBe(false);
+    expect(snapshot(w).isBusy).toBe(false);
     expect(timesDone(w, way)).toBe(0);
     expect(editor(w).schema.edges.find((e) => e.id === 'in')!.from.node).toBe('billing');
     renameNode(w, 'After cancel');
@@ -216,7 +216,7 @@ describe('S-12: a save that does not end', () => {
       await calm();
       expect(questions.asked).toBe(0);
       expect(w.onLeave).not.toHaveBeenCalled();
-      expect(snapshot(w).busy).toBe(true);
+      expect(snapshot(w).isBusy).toBe(true);
       expect(status(w)).toBe('saving');
       expect(editor(w).schema.edges.find((e) => e.id === 'in')!.from.node).toBe('billing');
 
@@ -269,7 +269,7 @@ describe('S-15: "Don\'t save" after Ctrl+S under the open question', () => {
         expect(timesDone(w, way)).toBe(0);
         // FR-8: while the answer waits the question is closed and the sheet is not available
         expect(leaveQ(w)).toBeNull();
-        expect(snapshot(w).busy).toBe(true);
+        expect(snapshot(w).isBusy).toBe(true);
         expect(status(w)).toBe('saving');
         held.release();
       } else {
@@ -281,10 +281,10 @@ describe('S-15: "Don\'t save" after Ctrl+S under the open question', () => {
       if (pair.agree) {
         await untilReal(() => expect(timesDone(w, way)).toBe(1));
       } else {
-        await untilReal(() => expect(leaveQ(w)?.linkedHalfSaved).toBe(true));
+        await untilReal(() => expect(leaveQ(w)?.hasHalfSavedLink).toBe(true));
         await calm();
         expect(timesDone(w, way)).toBe(0);
-        expect(snapshot(w).busy).toBe(false);
+        expect(snapshot(w).isBusy).toBe(false);
         expectHalfQuestion(w, point);
       }
 
@@ -316,7 +316,7 @@ describe('S-16: the same when the window closes', () => {
       const closing = closeWindow(w);
 
       await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
-      expect(closing.guard.getState().linkedHalfSaved).toBeUndefined();
+      expect(closing.guard.getState().hasHalfSavedLink).toBeUndefined();
       disk.failing.clear();
       const held = disk.hold('C');
 
@@ -332,9 +332,9 @@ describe('S-16: the same when the window closes', () => {
         await calm();
         expect(closing.decided()).toBe(false);
         // FR-8: the question stays, its buttons are not available
-        expect(closing.guard.getState()).toMatchObject({ open: true, busy: true });
+        expect(closing.guard.getState()).toMatchObject({ open: true, isBusy: true });
         held.release();
-        await untilReal(() => expect(closing.guard.getState().busy).toBe(false));
+        await untilReal(() => expect(closing.guard.getState().isBusy).toBe(false));
       } else {
         held.release();
         await untilReal(() => expect(status(w)).toBe('error'));
@@ -349,7 +349,7 @@ describe('S-16: the same when the window closes', () => {
       } else {
         const shown = closing.guard.getState();
 
-        expect(shown).toMatchObject({ open: true, busy: false, linkedHalfSaved: true });
+        expect(shown).toMatchObject({ open: true, isBusy: false, hasHalfSavedLink: true });
         expect(shown.kind).toBeUndefined();
         expect(reasonPath(shown.error)).toBe(fileOf(w, point!));
       }
@@ -384,7 +384,7 @@ describe('S-17: a save begun under the question of the window that does not end'
     closing.guard.answer('discard');
     await pass(CLOSE_WAIT_LIMIT_MS - 1);
     expect(closing.kinds).toEqual(['unsaved']);
-    expect(closing.guard.getState().busy).toBe(true);
+    expect(closing.guard.getState().isBusy).toBe(true);
     await pass(1);
     expect(closing.kinds).toEqual(['unsaved', 'slow']);
     closing.guard.answer('discard');
@@ -502,7 +502,7 @@ describe('S-18: the changes given up are not written while the next schema opens
       expect(w.a.writes).toEqual([]);
       other.fail();
       await untilReal(() => expect(snapshot(w).notice).not.toBeNull());
-      await untilReal(() => expect(snapshot(w).busy).toBe(false));
+      await untilReal(() => expect(snapshot(w).isBusy).toBe(false));
       expect(w.open().schemaId).toBe(w.id);
       expect(nameInEditor(w)).toBe('Under the question');
       expect(w.session.unsavedWork.hasUnsavedChanges()).toBe(true);
@@ -679,7 +679,7 @@ describe('S-21: project.json is never written: there is still a way out', () => 
     await untilReal(() => expect(status(w)).not.toBe('saving'));
     w.session.leave();
     await untilReal(() => expect(leaveQ(w)).not.toBeNull());
-    expect(leaveQ(w)!.linkedHalfSaved).toBeUndefined();
+    expect(leaveQ(w)!.hasHalfSavedLink).toBeUndefined();
     w.session.answerLeave('discard');
     await untilReal(() => expect(w.onLeave).toHaveBeenCalledTimes(1));
     expect(await direction(w)).toEqual(STRAIGHT);
@@ -704,7 +704,7 @@ describe('S-22: the window closes while a way out waits for a save that fails', 
     await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
     await calm();
     expect(leaveQ(w)).toBeNull();
-    expect(closing.guard.getState()).toMatchObject({ open: true, linkedHalfSaved: true });
+    expect(closing.guard.getState()).toMatchObject({ open: true, hasHalfSavedLink: true });
     disk.failing.clear();
     closing.guard.answer(answer);
     await closing.done;
@@ -714,7 +714,7 @@ describe('S-22: the window closes while a way out waits for a save that fails', 
 
     if (answer === 'cancel') {
       expect(closing.closed()).toBe(false);
-      expect(snapshot(w).busy).toBe(false);
+      expect(snapshot(w).isBusy).toBe(false);
       renameNode(w, 'Still editable');
       expect(nameInEditor(w)).toBe('Still editable');
     } else {
@@ -738,7 +738,7 @@ describe('S-23: "Cancel" and "Save" while a save runs under the question', () =>
     expect(leaveQ(w)).toBeNull();
     await calm();
     expect(timesDone(w, way)).toBe(0);
-    expect(snapshot(w).busy).toBe(answer === 'save');
+    expect(snapshot(w).isBusy).toBe(answer === 'save');
     held.release();
 
     if (answer === 'cancel') {
@@ -808,9 +808,9 @@ describe('S-24: no save under way: the question opens in the same call and touch
     expect(leaveQ(w)).toEqual({
       name: 'Orders',
       error: null,
-      ...(offered ? {} : { linkedHalfSaved: true }),
+      ...(offered ? {} : { hasHalfSavedLink: true }),
     });
-    expect(snapshot(w).busy).toBe(false);
+    expect(snapshot(w).isBusy).toBe(false);
     await calm();
     expect(ops).toEqual([]);
     expect(timesDone(w, way)).toBe(0);
@@ -825,11 +825,11 @@ describe('S-26: the open question changes by itself when the save under it ends'
 
     disk.failing.add('S');
     save(w);
-    await untilReal(() => expect(leaveQ(w)?.linkedHalfSaved).toBe(true));
+    await untilReal(() => expect(leaveQ(w)?.hasHalfSavedLink).toBe(true));
     expectHalfQuestion(w, 'S');
     disk.failing.clear();
     save(w);
-    await untilReal(() => expect(leaveQ(w)?.linkedHalfSaved).toBeUndefined());
+    await untilReal(() => expect(leaveQ(w)?.hasHalfSavedLink).toBeUndefined());
     expect(leaveQ(w)).toEqual({ name: 'Orders', error: null });
     expect(questions.asked).toBe(1);
     expect(timesDone(w, way)).toBe(0);
@@ -845,13 +845,13 @@ describe('S-26: the open question changes by itself when the save under it ends'
     await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
     disk.failing.add('S');
     save(w);
-    await untilReal(() => expect(closing.guard.getState().linkedHalfSaved).toBe(true));
-    expect(closing.guard.getState()).toMatchObject({ open: true, busy: false });
+    await untilReal(() => expect(closing.guard.getState().hasHalfSavedLink).toBe(true));
+    expect(closing.guard.getState()).toMatchObject({ open: true, isBusy: false });
     expect(reasonPath(closing.guard.getState().error)).toBe(w.sAbs);
     disk.failing.clear();
     save(w);
-    await untilReal(() => expect(closing.guard.getState().linkedHalfSaved).toBeUndefined());
-    expect(closing.guard.getState()).toEqual({ open: true, busy: false, error: null });
+    await untilReal(() => expect(closing.guard.getState().hasHalfSavedLink).toBeUndefined());
+    expect(closing.guard.getState()).toEqual({ open: true, isBusy: false, error: null });
     expect(closing.decided()).toBe(false);
   });
 });
@@ -898,7 +898,7 @@ describe('a save under the question that goes through whole', () => {
     save(w);
     await untilReal(() => expect(status(w)).toBe('saved'));
     await calm();
-    expect(closing.guard.getState()).toEqual({ open: true, busy: false, error: null });
+    expect(closing.guard.getState()).toEqual({ open: true, isBusy: false, error: null });
     closing.guard.answer(answer);
     await closing.done;
     expect(closing.closed()).toBe(answer !== 'cancel');
@@ -936,7 +936,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
       disk.failing.add('S');
       w.session.answerLeave('discard');
       held.release();
-      await untilReal(() => expect(leaveQ(w)?.linkedHalfSaved).toBe(true));
+      await untilReal(() => expect(leaveQ(w)?.hasHalfSavedLink).toBe(true));
       w.session.answerLeave('cancel');
       disk.failing.clear();
 
@@ -988,7 +988,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
         held.release();
 
         if (how.startsWith('asked')) {
-          await untilReal(() => expect(closing.guard.getState().linkedHalfSaved).toBe(true));
+          await untilReal(() => expect(closing.guard.getState().hasHalfSavedLink).toBe(true));
           closing.guard.answer('cancel');
           await closing.done;
           expect(closing.closed()).toBe(false);
@@ -1024,7 +1024,7 @@ describe('the writes held by "Don\'t save" start again wherever the schema stays
     disk.failing.add('S');
     closing.guard.answer('discard');
     held.release();
-    await untilReal(() => expect(closing.guard.getState().linkedHalfSaved).toBe(true));
+    await untilReal(() => expect(closing.guard.getState().hasHalfSavedLink).toBe(true));
     disk.failing.clear();
     closing.guard.answer('save');
     await closing.done;
@@ -1123,7 +1123,7 @@ describe('Delete while a way out is under way', () => {
     w.a.failRead = (p) => p.includes('/schemas/') && p !== w.sAbs && p !== w.cAbs;
     w.session.select(w.otherId!);
     await untilReal(() => expect(snapshot(w).notice).not.toBeNull());
-    await untilReal(() => expect(snapshot(w).busy).toBe(false));
+    await untilReal(() => expect(snapshot(w).isBusy).toBe(false));
     remove(w);
     expect(has(w)).toBe(false);
     save(w);
@@ -1131,7 +1131,7 @@ describe('Delete while a way out is under way', () => {
     w.a.failRead = null;
     w.session.select(w.otherId!);
     await untilReal(() => expect(timesDone(w, 'select')).toBe(1));
-    await untilReal(() => expect(snapshot(w).busy).toBe(false));
+    await untilReal(() => expect(snapshot(w).isBusy).toBe(false));
     const added = { id: 'added', type: 'cache', name: 'added', position: { x: 0, y: 0 } } as const;
 
     editor(w).dispatch({ type: 'addNode', args: added });
@@ -1163,7 +1163,7 @@ describe('the answer comes at the very end of the save', () => {
         await Promise.resolve();
       }
 
-      if (leaveQ(w)?.linkedHalfSaved !== true) {
+      if (leaveQ(w)?.hasHalfSavedLink !== true) {
         early += 1;
       }
 
@@ -1171,7 +1171,7 @@ describe('the answer comes at the very end of the save', () => {
       await calm();
       expect(w.onLeave, `step ${step}`).not.toHaveBeenCalled();
       expectHalfQuestion(w, 'S');
-      expect(snapshot(w).busy).toBe(false);
+      expect(snapshot(w).isBusy).toBe(false);
     }
 
     // the control: some of the answers came before the question had changed, and some after
@@ -1201,7 +1201,7 @@ describe('the answer comes at the very end of the save', () => {
         await Promise.resolve();
       }
 
-      if (closing.guard.getState().linkedHalfSaved !== true) {
+      if (closing.guard.getState().hasHalfSavedLink !== true) {
         early += 1;
       }
 
@@ -1210,8 +1210,8 @@ describe('the answer comes at the very end of the save', () => {
       expect(closing.decided(), `step ${step}`).toBe(false);
       expect(closing.guard.getState()).toMatchObject({
         open: true,
-        busy: false,
-        linkedHalfSaved: true,
+        isBusy: false,
+        hasHalfSavedLink: true,
       });
       expect(reasonPath(closing.guard.getState().error)).toBe(w.sAbs);
     }

@@ -7,7 +7,7 @@ export interface InspectorTextFieldProps {
   onCommit(value: string): void;
   testId?: string;
   /** False: an empty string is not sent, as a node title is required. */
-  allowEmpty?: boolean;
+  canBeEmpty?: boolean;
 }
 
 export interface InspectorAreaFieldProps extends Pick<

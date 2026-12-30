@@ -50,7 +50,14 @@ const lenOf = (d: ContractsFile, id: string) => (d.edges[id] ?? []).length;
 const pos = (store: EditorStore) => {
   const s = store.getState();
 
-  return [s.schemaRev, s.contractsRev, s.canUndo, s.canRedo, s.schemaDirty, s.contractsDirty];
+  return [
+    s.schemaRev,
+    s.contractsRev,
+    s.canUndo,
+    s.canRedo,
+    s.hasUnsavedSchema,
+    s.hasUnsavedContracts,
+  ];
 };
 
 const F = (id: string) => ({ id, name: id, type: 'string', required: true, description: 'd' });
@@ -400,7 +407,7 @@ describe('R2 return item 1: right values pass as before', () => {
       }
 
       expect(node).toEqual(c.expect);
-      expect(store.getState().contractsDirty).toBe(true);
+      expect(store.getState().hasUnsavedContracts).toBe(true);
       store.getState().undo();
       expect(docOf(store)).toEqual(d0);
       expect(store.getState().canUndo).toBe(false);
@@ -416,7 +423,7 @@ describe('R3 return item 1 against the Zod forms (second implementation), every 
     let refused = 0;
 
     for (const form of Object.keys(SAMPLES)) {
-      expect(readContract(SAMPLES[form]).known, form).toBe(true);
+      expect(readContract(SAMPLES[form]).isKnown, form).toBe(true);
       const id = SAMPLES[form]!['id'] as string;
 
       for (const path of pathsOf(SAMPLES[form]!)) {
@@ -437,7 +444,7 @@ describe('R3 return item 1 against the Zod forms (second implementation), every 
               }),
             );
 
-            zodOk = readContract(next.edges.plain![0]).known;
+            zodOk = readContract(next.edges.plain![0]).isKnown;
           } catch {
             modelThrows = true;
           }
@@ -447,7 +454,7 @@ describe('R3 return item 1 against the Zod forms (second implementation), every 
 
           if (r.ok) {
             accepted++;
-            const after = readContract(docOf(store).edges.plain![0]).known;
+            const after = readContract(docOf(store).edges.plain![0]).isKnown;
 
             if (!after) {
               leaks.push(where);

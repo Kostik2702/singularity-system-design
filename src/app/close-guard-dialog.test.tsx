@@ -35,14 +35,14 @@ function failingWork(error: Error = new Error('disk full')): UnsavedWork {
 
 describe('CloseGuardDialog', () => {
   it('shows nothing until a question is open', () => {
-    const guard = createCloseGuard({ getWork: () => null, getAutosave: () => false });
+    const guard = createCloseGuard({ getWork: () => null, isAutosaveOn: () => false });
 
     render(<CloseGuardDialog guard={guard} />);
     expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
   });
 
   it('shows the error of a failed save inside the window and keeps the buttons', async () => {
-    const guard = createCloseGuard({ getWork: failingWork, getAutosave: () => false });
+    const guard = createCloseGuard({ getWork: failingWork, isAutosaveOn: () => false });
 
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
@@ -71,7 +71,7 @@ describe('CloseGuardDialog', () => {
       await initI18n(lng as 'en' | 'ru');
       const guard = createCloseGuard({
         getWork: () => failingWork(error),
-        getAutosave: () => true,
+        isAutosaveOn: () => true,
       });
 
       render(<CloseGuardDialog guard={guard} />);
@@ -132,7 +132,7 @@ describe('CloseGuardDialog', () => {
         const error = new ProjectOpError({ code: code as ProjectErrorCode, path });
         const guard = createCloseGuard({
           getWork: () => failingWork(error),
-          getAutosave: () => true,
+          isAutosaveOn: () => true,
         });
 
         render(<CloseGuardDialog guard={guard} />);
@@ -161,7 +161,7 @@ describe('CloseGuardDialog', () => {
       expect(translated).not.toBe(english);
       const guard = createCloseGuard({
         getWork: () => failingWork(new Error('boom')),
-        getAutosave: () => true,
+        isAutosaveOn: () => true,
       });
 
       render(<CloseGuardDialog guard={guard} />);
@@ -173,7 +173,7 @@ describe('CloseGuardDialog', () => {
   it('the text of an open window changes with the language', async () => {
     const guard = createCloseGuard({
       getWork: () => failingWork(new Error('boom')),
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
     });
 
     render(<CloseGuardDialog guard={guard} />);
@@ -194,7 +194,7 @@ describe('CloseGuardDialog', () => {
   });
 
   it('Esc is the same as "Cancel"', async () => {
-    const guard = createCloseGuard({ getWork: failingWork, getAutosave: () => false });
+    const guard = createCloseGuard({ getWork: failingWork, isAutosaveOn: () => false });
 
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
@@ -206,7 +206,7 @@ describe('CloseGuardDialog', () => {
   });
 
   it('the marker holds the description text while the question is open', async () => {
-    const guard = createCloseGuard({ getWork: failingWork, getAutosave: () => false });
+    const guard = createCloseGuard({ getWork: failingWork, isAutosaveOn: () => false });
 
     render(<CloseGuardDialog guard={guard} />);
     void guard.onCloseRequest({ preventDefault: () => {} });
@@ -236,7 +236,7 @@ describe('CloseGuardDialog', () => {
       freeze: () => {},
       unfreeze: () => {},
     };
-    const guard = createCloseGuard({ getWork: () => work, getAutosave: () => false });
+    const guard = createCloseGuard({ getWork: () => work, isAutosaveOn: () => false });
 
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
@@ -266,7 +266,7 @@ describe('CloseGuardDialog', () => {
       freeze: () => {},
       unfreeze: () => {},
     };
-    const guard = createCloseGuard({ getWork: () => work, getAutosave: () => false });
+    const guard = createCloseGuard({ getWork: () => work, isAutosaveOn: () => false });
 
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
@@ -284,7 +284,7 @@ describe('CloseGuardDialog', () => {
     }
 
     await userEvent.keyboard('{Escape}');
-    expect(guard.getState()).toMatchObject({ open: true, busy: true });
+    expect(guard.getState()).toMatchObject({ open: true, isBusy: true });
     expect(request.preventDefault).not.toHaveBeenCalled();
     release();
     await settled;
@@ -311,7 +311,7 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
 
   async function openSlow() {
     vi.useFakeTimers();
-    const guard = createCloseGuard({ getWork: hungWork, getAutosave: () => true });
+    const guard = createCloseGuard({ getWork: hungWork, isAutosaveOn: () => true });
 
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
@@ -395,7 +395,7 @@ describe('CloseGuardDialog: the wait for the writes and a failed operation', () 
       freeze: () => {},
       unfreeze: () => {},
     };
-    const guard = createCloseGuard({ getWork: () => work, getAutosave: () => true });
+    const guard = createCloseGuard({ getWork: () => work, isAutosaveOn: () => true });
 
     render(<CloseGuardDialog guard={guard} />);
     const request = { preventDefault: vi.fn() };
@@ -488,7 +488,7 @@ describe('a bend drag that is not finished', () => {
     storage.log.length = 0;
 
     const work: { current: UnsavedWork | null } = { current: null };
-    const guard = createCloseGuard({ getWork: () => work.current, getAutosave: () => autosave });
+    const guard = createCloseGuard({ getWork: () => work.current, isAutosaveOn: () => autosave });
     const onBack = vi.fn();
     const control = { reopen: () => {}, crash: () => {} };
     const value = fakeAppContext({

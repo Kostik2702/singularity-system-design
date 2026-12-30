@@ -83,7 +83,7 @@ async function refused(w: World, code: string, act: () => Promise<unknown>, more
   return r as { ok: false; error: Record<string, unknown> };
 }
 
-const NOTHING = { written: false, aside: null };
+const NOTHING = { isWritten: false, aside: null };
 const unreadable = (one: Window, file: string) => {
   one.st.break('readBytes', file);
   one.st.break('readText', file);
@@ -165,7 +165,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     await breakIt(w, one, Y);
     const r = await refused(w, 'manifest_unreadable', () => one.save(Y.id, 'edit'));
 
-    expect(r.error).not.toHaveProperty('schemaWritten');
+    expect(r.error).not.toHaveProperty('isSchemaWritten');
     expect(r.error.path).toBe(w.path('project.json'));
   });
 
@@ -179,7 +179,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     await w.edit((all) => [{ id: X.id, file: X.file, name: 'x' }, ...all]);
     const before = await w.snap();
 
-    expect(await one.save(Y.id, 'edit')).toMatchObject({ ok: true, lost: true });
+    expect(await one.save(Y.id, 'edit')).toMatchObject({ ok: true, isLost: true });
     expect(await w.places()).toEqual([
       [X.id, X.file],
       [Z.id, Z.file],

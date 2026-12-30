@@ -522,7 +522,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
     answer('cancel');
     expect(w.onBack).not.toHaveBeenCalled();
     expect(inContracts()).not.toBeNull();
-    expect(w.store().getState().contractsDirty).toBe(true);
+    expect(w.store().getState().hasUnsavedContracts).toBe(true);
   });
 
   it('autosave on: no question, both parts are written and it goes (С-15)', async () => {
@@ -643,7 +643,7 @@ describe('SessionView: alerts of the frame (criterion 5)', () => {
     // a second write of the same session does not say it again
     act(() => editTitle(w.store(), 'again', 'e4', 'n1'));
     fireEvent.click(screen.getByTestId('btn-save'));
-    await waitFor(() => expect(w.store().getState().contractsDirty).toBe(false));
+    await waitFor(() => expect(w.store().getState().hasUnsavedContracts).toBe(false));
     expect(screen.queryByText(/Another file was in place of the contracts file/)).toBeNull();
   });
 });

@@ -24,7 +24,7 @@ async function part() {
     queue,
     store,
     schemaId: w.alphaId,
-    contractsSettled: () => state.settled,
+    hasSettledContracts: () => state.settled,
     isCurrent: () => state.current,
     onAside,
   });
@@ -87,7 +87,7 @@ describe('SSD-832: arm - the release is asked from a microtask, not inside the n
     p.store.subscribe((s, prev) => handed.push(`${prev.contracts.kind}>${s.contracts.kind}`));
     p.state.settled = true;
     // any change of the store: in the app, the one the writer makes when it marks the part saved
-    p.store.setState({ contractsDirty: false });
+    p.store.setState({ hasUnsavedContracts: false });
     await settleAll();
     // a release nested in the notification hands the later listener "ready>unloaded" twice
     expect(handed).toEqual(['ready>ready', 'ready>unloaded']);

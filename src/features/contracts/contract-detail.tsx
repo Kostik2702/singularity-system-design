@@ -8,10 +8,10 @@ import { ChainOpen, DetailHeader, DetailResponsibility, DetailWarnings } from '.
 import { SectionView } from './detail-sections';
 
 export function ContractDetail({ row, edge, lanes, onOpenOnEdge, editor, t }: ContractDetailProps) {
-  const editing = editor !== undefined;
+  const isEditing = editor !== undefined;
   const title = rowTitle(row, t);
-  const contract = row.read.known ? row.read.contract : null;
-  const sections = editing || contract === null ? [] : detailSections(contract);
+  const contract = row.read.isKnown ? row.read.contract : null;
+  const sections = isEditing || contract === null ? [] : detailSections(contract);
   const { signature, flow } = row.description;
   const rawCaption = signature === '' ? title : signature;
   const copy = copyLabels(sections, flow === null ? rawCaption : null, t);
@@ -20,7 +20,7 @@ export function ContractDetail({ row, edge, lanes, onOpenOnEdge, editor, t }: Co
   return (
     <article
       data-testid="contract-detail"
-      data-editing={editing ? 'true' : 'false'}
+      data-editing={isEditing ? 'true' : 'false'}
       className="flex flex-col gap-4"
     >
       <DetailHeader
@@ -28,7 +28,7 @@ export function ContractDetail({ row, edge, lanes, onOpenOnEdge, editor, t }: Co
         edge={edge}
         title={title}
         contract={contract}
-        editing={editing}
+        isEditing={isEditing}
         t={t}
       />
       <DetailScheme
@@ -39,9 +39,9 @@ export function ContractDetail({ row, edge, lanes, onOpenOnEdge, editor, t }: Co
         rawCopyName={copy.raw}
         t={t}
       />
-      <DetailWarnings row={row} editing={editing} t={t} />
-      {editing ? editor : null}
-      <DetailResponsibility edge={edge} contract={contract} editing={editing} t={t} />
+      <DetailWarnings row={row} isEditing={isEditing} t={t} />
+      {isEditing ? editor : null}
+      <DetailResponsibility edge={edge} contract={contract} isEditing={isEditing} t={t} />
       {sections.map((section) => (
         <SectionView key={section.key} section={section} t={t} names={copy.names} ends={ends} />
       ))}

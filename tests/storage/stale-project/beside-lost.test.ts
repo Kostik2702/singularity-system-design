@@ -1,7 +1,7 @@
 // @vitest-environment node
 // SSD-798, stage B (tester), the storage: what a write of the contracts does when the schema is gone from the project
-// (G-26, G-29), when the window has no edits of its own (`untouched`, G-28), and when the former bytes are put back in
-// the middle of it: S-44 and S-46 of the ticket. The files are read past the application.
+// (G-26, G-29), when the window has no edits of its own (`isUntouched`, G-28), and when the former bytes are put back
+// in the middle of it: S-44 and S-46 of the ticket. The files are read past the application.
 import { describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { saveContracts } from '@/storage/projects';
@@ -10,7 +10,7 @@ import type { Window, World } from './support';
 
 const XC = 'schemas/x.contracts.json';
 const NEWER = text({ ...contractsOf(X.id), formatVersion: 99 });
-const UNTOUCHED: ContractsBase = { kind: 'unsure', untouched: true };
+const UNTOUCHED: ContractsBase = { kind: 'unsure', isUntouched: true };
 const dropEntry = (w: World) => w.edit((all) => all.filter((e) => e.id !== X.id));
 const setup = async () => {
   const w = await memoryWorld();
@@ -38,7 +38,7 @@ describe('G-26 the entry and x.json are gone', () => {
     const project = one.project;
     const r = await one.contracts(X.id, '/edit');
 
-    expect(r).toMatchObject({ ok: true, lost: true, value: { aside: null } });
+    expect(r).toMatchObject({ ok: true, isLost: true, value: { aside: null } });
     expect(r).not.toHaveProperty('restored');
     expect(one.project).toEqual(project);
     expect(writes(one, w)).toEqual([XC]);
@@ -67,8 +67,8 @@ describe('G-26 the entry and x.json are gone', () => {
     const before = await w.snap();
     const r = await one.contracts(X.id, '/edit');
 
-    expect(r).toMatchObject({ ok: false, error: { code }, written: false, aside: null });
-    expect((r as { error: { schemaLost?: true } }).error.schemaLost).toBe(lost);
+    expect(r).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
+    expect((r as { error: { isSchemaLost?: true } }).error.isSchemaLost).toBe(lost);
     expect(await w.snap()).toEqual(before);
   });
 
@@ -94,7 +94,7 @@ describe('G-26 the entry and x.json are gone', () => {
 
     expect(await one.startOver(X.id)).toMatchObject({
       ok: false,
-      error: { code: 'schema_not_found', schemaLost: true },
+      error: { code: 'schema_not_found', isSchemaLost: true },
     });
     expect(await w.snap()).toEqual(before);
   });
@@ -116,8 +116,8 @@ describe('G-29 the entry is gone and x.json does not say whose it is', () => {
 
         expect(await act(one)).toMatchObject({
           ok: false,
-          error: { code: 'schema_not_found', schemaLost: true },
-          written: false,
+          error: { code: 'schema_not_found', isSchemaLost: true },
+          isWritten: false,
         });
         expect(await w.snap()).toEqual(before);
       }
@@ -136,7 +136,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     const r = await saveContracts(one.st, one.project, X.id, same, UNTOUCHED, at);
 
     expect(r).toMatchObject({ ok: true, value: { aside: null } });
-    expect(r).not.toHaveProperty('lost');
+    expect(r).not.toHaveProperty('isLost');
     expect(writes(one, w)).toEqual([]);
     expect(await w.snap()).toEqual(before);
   });
@@ -147,7 +147,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     await w.remove(X.file);
     const r = await saveContracts(one.st, one.project, X.id, same, UNTOUCHED, at);
 
-    expect(r).toMatchObject({ ok: true, lost: true });
+    expect(r).toMatchObject({ ok: true, isLost: true });
     expect(writes(one, w)).toEqual([]);
   });
   it('an equal file, only the entry is gone: the entry comes back', async () => {
@@ -184,7 +184,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
     const before = await w.snap();
     const r = await saveContracts(one.st, one.project, X.id, same, UNTOUCHED, at);
 
-    expect(r).toMatchObject({ ok: false, error: { code }, written: false });
+    expect(r).toMatchObject({ ok: false, error: { code }, isWritten: false });
     expect(await w.snap()).toEqual(before);
   });
 });
@@ -214,7 +214,7 @@ describe('S-44 the former file of X itself is put where the written one lay (G-4
   it('a newer version: refused, whole, no entry', async () => {
     const { w, r } = await swapped(NEWER, (one) => one.contracts(X.id, '/edit'));
 
-    expect(r).toMatchObject({ ok: false, error: { code: 'newer_version' }, written: false });
+    expect(r).toMatchObject({ ok: false, error: { code: 'newer_version' }, isWritten: false });
     expect(await w.get(XC)).toBe(NEWER);
     expect(await w.fileOf(X.id)).toBeUndefined();
   });

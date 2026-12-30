@@ -3,7 +3,7 @@ import type { Point } from '@/common/types/canvas/point';
 import type { DropWiring } from '@/common/types/canvas/sheet-controller';
 import { ID_PREFIX, newId } from '@/model';
 import { placeClear } from '@/canvas/keep-clear';
-import { acceptsNodeDrag, handleDrop } from '@/canvas/palette-drop';
+import { canAcceptNodeDrag, handleDrop } from '@/canvas/palette-drop';
 import { useLatest } from './use-latest';
 
 /** `keepClearOf` lies over the sheet. */
@@ -12,7 +12,7 @@ export function useDropHandlers(
   keepClearOf?: RefObject<Element | null>,
 ) {
   const onDragOver = useCallback((event: DragEvent) => {
-    if (!acceptsNodeDrag(event)) {
+    if (!canAcceptNodeDrag(event)) {
       return;
     }
 

@@ -17,9 +17,9 @@ export interface SchemaListProps {
   holdFirst?: () => () => void;
   /**
    * Taken while something here would be lost with the open schema, the field of a new one excepted.
-   * `newer`: something else was chosen; `closing`: the window is being closed.
+   * `newer`: something else was chosen; `isClosing`: the window is being closed.
    */
-  holdOpen?: (newer: (closing?: true) => void) => () => void;
+  holdOpen?: (newer: (isClosing?: true) => void) => () => void;
 }
 
 /** A row held by an open name field or delete question, with its place at the opening. */

@@ -16,7 +16,7 @@ import type { SpokenNames } from '@/common/types/canvas/spoken-names';
 import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
 import { EDGE_LINE } from '@/common/constants/model/edge-line';
 import { EDGE_ARROWS } from '@/common/constants/model/edge-arrows';
-import { edgeWaypoints, samePoints } from '@/model';
+import { edgeWaypoints, hasSamePoints } from '@/model';
 import { getEdgeType } from '@/model/registry';
 import { edgeColor, edgeLabel } from './edge-style';
 import { NO_DRAG, layoutPosition, nearestSides } from './geometry';
@@ -123,7 +123,7 @@ function keptWaypoints(
   last: FlowEdgeCacheEntry | undefined,
   bends: readonly Point[] | undefined,
 ): readonly Point[] | undefined {
-  return last !== undefined && sameWaypoints(last.inputs.waypoints, bends)
+  return last !== undefined && hasSameBends(last.inputs.waypoints, bends)
     ? last.inputs.waypoints
     : bends;
 }
@@ -153,7 +153,7 @@ function isSameLine(
   waypoints: readonly Point[] | undefined,
   isMoving: boolean,
 ): boolean {
-  return inputs.isMoving === isMoving && sameWaypoints(inputs.waypoints, waypoints);
+  return inputs.isMoving === isMoving && hasSameBends(inputs.waypoints, waypoints);
 }
 
 function isLoop(edge: SchemaEdge): boolean {
@@ -175,12 +175,15 @@ function bendsOf(schema: SchemaFile, edge: SchemaEdge): readonly Point[] | undef
   return points.map(({ x, y }) => ({ x, y }));
 }
 
-function sameWaypoints(a: readonly Point[] | undefined, b: readonly Point[] | undefined): boolean {
-  if (a === undefined || b === undefined) {
-    return a === b;
+function hasSameBends(
+  left: readonly Point[] | undefined,
+  right: readonly Point[] | undefined,
+): boolean {
+  if (left === undefined || right === undefined) {
+    return left === right;
   }
 
-  return samePoints(a, b);
+  return hasSamePoints(left, right);
 }
 
 function sidesOf(edge: SchemaEdge, source: Point, target: Point): FacingSides {
@@ -203,7 +206,7 @@ function edgeData(
   data.waypoints = waypoints;
 
   if (isMoving) {
-    data.moving = true;
+    data.isMoving = true;
   }
 
   return data;

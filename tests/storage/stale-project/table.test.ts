@@ -247,10 +247,10 @@ const RENAME_NO_RULE = ['a name of the prototype', 'an id that could not be deco
 
 type Answer = {
   ok: boolean;
-  error?: { code: string; schemaWritten?: boolean; schemaLost?: boolean };
-  written?: boolean;
+  error?: { code: string; isSchemaWritten?: boolean; isSchemaLost?: boolean };
+  isWritten?: boolean;
   aside?: string | null;
-  lost?: boolean;
+  isLost?: boolean;
 };
 interface Op {
   table: Table;
@@ -308,16 +308,16 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
       wrong.push(`changed ${changed.join()}`);
     }
 
-    if (r.error?.schemaWritten) {
+    if (r.error?.isSchemaWritten) {
       wrong.push('schemaWritten');
     }
 
-    if (r.error?.code === 'schema_not_found' && op !== 'rename' && r.error.schemaLost !== true) {
+    if (r.error?.code === 'schema_not_found' && op !== 'rename' && r.error.isSchemaLost !== true) {
       wrong.push('no word that the schema is gone');
     }
 
-    if (op !== 'save' && op !== 'rename' && (r.written !== false || r.aside !== null)) {
-      wrong.push(`written ${r.written}, aside ${r.aside}`);
+    if (op !== 'save' && op !== 'rename' && (r.isWritten !== false || r.aside !== null)) {
+      wrong.push(`written ${r.isWritten}, aside ${r.aside}`);
     }
 
     if (JSON.stringify(await w.inner.list(w.dir)) !== JSON.stringify(folders)) {
@@ -340,11 +340,11 @@ async function cell(op: string, row: Row, file: string, column: Column | 'future
     }
 
     if (want === 'half') {
-      if (r.ok || r.error!.code !== 'manifest_unreadable' || r.error!.schemaWritten !== true) {
+      if (r.ok || r.error!.code !== 'manifest_unreadable' || r.error!.isSchemaWritten !== true) {
         wrong.push('wanted manifest_unreadable with schemaWritten');
       }
     } else if (want === 'beside') {
-      if (!r.ok || r.lost !== true) {
+      if (!r.ok || r.isLost !== true) {
         wrong.push('wanted ok with lost');
       }
     } else {

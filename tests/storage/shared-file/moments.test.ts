@@ -76,7 +76,7 @@ describe('S-15 the owner is there at the first read and gone at the second', () 
     const answer = await act(one);
 
     expect(answer).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
-    expect('schemaWritten' in (answer as unknown as { error: object }).error).toBe(marked);
+    expect('isSchemaWritten' in (answer as unknown as { error: object }).error).toBe(marked);
     expect(changedOf(before, await w.snap())).toEqual([...files, SHARED].sort());
 
     if (marked) {
@@ -99,7 +99,7 @@ describe('S-16 a window from before the damage holds the schema that is left out
     const { w, one } = await openedBefore(held, inside);
     const answer = await one.save(held.id, 'edit');
 
-    expect(answer).toMatchObject({ ok: true, lost: true });
+    expect(answer).toMatchObject({ ok: true, isLost: true });
     expect(await ids(w)).toEqual(left);
     expect(await w.fileOf(held.id)).toBe(TWO);
     expect(await w.get(SHARED)).toBe(sheet(inside));
@@ -112,12 +112,12 @@ describe('S-16 a window from before the damage holds the schema that is left out
     [
       'write contracts of X',
       (one) => one.contracts(X.id, '/n'),
-      { code: 'contracts_path_conflict', schemaLost: true },
+      { code: 'contracts_path_conflict', isSchemaLost: true },
     ],
     [
       'start over X',
       (one) => one.startOver(X.id),
-      { code: 'contracts_path_conflict', schemaLost: true },
+      { code: 'contracts_path_conflict', isSchemaLost: true },
     ],
   ])('%s: refused, every file whole', async (_l, act, error) => {
     const { w, one } = await openedBefore(X, Y);

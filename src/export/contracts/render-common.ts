@@ -32,7 +32,7 @@ export function rawCommonParts(raw: unknown): ContractCommonParts {
 }
 
 export function commonParts(read: ContractRead): ContractCommonParts {
-  return read.known ? read.contract : rawCommonParts(read.raw);
+  return read.isKnown ? read.contract : rawCommonParts(read.raw);
 }
 
 /** One at a time: `push(...items)` passes every block as an argument, and a long text overflows the stack. */
@@ -54,39 +54,42 @@ function formName(labels: ContractsMarkdownLabels, form: string): string {
 
 export function marks(
   labels: ContractsMarkdownLabels,
-  d: ContractDescription,
+  description: ContractDescription,
   form: string,
 ): string {
-  if (d.flags.unknownForm) {
+  if (description.flags.isUnknownForm) {
     return mark(labels.unknownForm);
   }
 
-  const mismatch = d.flags.formMismatch
+  const mismatch = description.flags.hasFormMismatch
     ? mark(`${labels.formMismatch} ${formName(labels, form)}`)
     : '';
 
-  return `${mismatch}${d.flags.incomplete ? mark(labels.incomplete) : ''}`;
+  return `${mismatch}${description.flags.isIncomplete ? mark(labels.incomplete) : ''}`;
 }
 
 /** A queue message has no mark of a form that does not match. */
-export function queueMarks(labels: ContractsMarkdownLabels, d: ContractDescription): string {
-  if (d.flags.unknownForm) {
+export function queueMarks(
+  labels: ContractsMarkdownLabels,
+  description: ContractDescription,
+): string {
+  if (description.flags.isUnknownForm) {
     return mark(labels.unknownForm);
   }
 
-  return d.flags.incomplete ? mark(labels.incomplete) : '';
+  return description.flags.isIncomplete ? mark(labels.incomplete) : '';
 }
 
 /** Without `roleOf` the head names the node only: the role of a contract that was not read is unknown. */
 export function responsibility(
   ctx: MarkdownPartsContext,
-  c: ContractCommonParts,
+  contract: ContractCommonParts,
   roleOf?: (end: EdgeEndKey) => string,
 ): MarkdownBlocks {
   const out: MarkdownBlocks = [];
 
   for (const end of [EDGE_END.from, EDGE_END.to] as const) {
-    const value = c.responsibility?.[end];
+    const value = contract.responsibility?.[end];
 
     if (value === undefined) {
       continue;

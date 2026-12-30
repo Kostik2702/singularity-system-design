@@ -13,13 +13,13 @@ export function useExportFolder({
   chosen,
 }: ExportFolderSource): ExportFolder {
   // Another project lies in the folder by now: found when the window opens and before a write.
-  const [foreign, setForeign] = useState(false);
+  const [isForeign, setForeign] = useState(false);
   // Picked in answer to the warning: the person's own choice, not checked again.
   const [trusted, setTrusted] = useState<string>();
 
   const folder = chosen ?? storage.join(project.dir, 'export');
-  const doubtful = folder !== trusted && isInside(folder, project.dir);
-  const withheld = foreign && doubtful;
+  const isDoubtful = folder !== trusted && isInFolder(folder, project.dir);
+  const isWithheld = isForeign && isDoubtful;
 
   // Reads only: `openProject` would also remove the temporary files in another project's folder.
   const holdsForeignProject = useCallback(async () => {
@@ -33,25 +33,25 @@ export function useExportFolder({
       return;
     }
 
-    let live = true;
+    let isLive = true;
 
     // only raises the warning: a late answer cannot take away the one found by the click
-    void holdsForeignProject().then((found) => {
-      if (live && found) {
+    void holdsForeignProject().then((isFound) => {
+      if (isLive && isFound) {
         setForeign(true);
       }
     });
 
     return () => {
-      live = false;
+      isLive = false;
       setForeign(false);
     };
   }, [open, holdsForeignProject]);
 
-  return { folder, doubtful, withheld, trusted, setTrusted, setForeign, holdsForeignProject };
+  return { folder, isDoubtful, isWithheld, trusted, setTrusted, setForeign, holdsForeignProject };
 }
 
 /** The folder of the project or any in it: whole segments of the path, in any case and Unicode form. */
-function isInside(folder: string, dir: string): boolean {
+function isInFolder(folder: string, dir: string): boolean {
   return `${pathKey(folder)}/`.startsWith(`${pathKey(dir)}/`);
 }

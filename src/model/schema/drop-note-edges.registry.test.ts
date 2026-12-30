@@ -20,11 +20,11 @@ vi.mock('@/model/registry', async (importOriginal) => {
       }
 
       if (key === 'note') {
-        return { ...def, takesEdges: true };
+        return { ...def, canTakeEdges: true };
       }
 
       if (key === 'service') {
-        return { ...def, takesEdges: false };
+        return { ...def, canTakeEdges: false };
       }
 
       return def;

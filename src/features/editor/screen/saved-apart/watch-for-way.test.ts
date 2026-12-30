@@ -13,7 +13,7 @@ afterEach(() => {
 
 /** The watch over a way that is clear, its disk read held until `answer`. */
 function startWatch() {
-  const model = { busy: false, closing: false, session: null, project: {} };
+  const model = { isBusy: false, isClosing: false, session: null, project: {} };
   const show = vi.fn();
   let answer = () => {};
   const lacksContracts = vi.fn(
@@ -38,7 +38,7 @@ describe('a hindrance that came while the disk was read', () => {
     const watch = startWatch();
 
     await vi.advanceTimersByTimeAsync(100);
-    watch.model.busy = true;
+    watch.model.isBusy = true;
     watch.answer();
     await vi.advanceTimersByTimeAsync(100);
 
@@ -51,10 +51,10 @@ describe('a hindrance that came while the disk was read', () => {
     const watch = startWatch();
 
     await vi.advanceTimersByTimeAsync(100);
-    watch.model.busy = true;
+    watch.model.isBusy = true;
     watch.answer();
     await vi.advanceTimersByTimeAsync(100);
-    watch.model.busy = false;
+    watch.model.isBusy = false;
     await vi.advanceTimersByTimeAsync(100);
     watch.answer();
     await vi.advanceTimersByTimeAsync(0);

@@ -3,11 +3,11 @@ import type { ContractEntry, ChainContractEntry } from '@/common/types/model/con
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 
 /**
- * Of the layout it reads only whether the selected link has hand-set bends (`bends`: its
+ * Of the layout it reads only whether the selected link has hand-set bends (`hasBends`: its
  * `waypoints` is not empty).
  */
 export interface InspectorSchema extends Pick<SchemaFile, 'nodes' | 'edges'> {
-  bends?: boolean;
+  hasBends?: boolean;
 }
 
 /** The count comes from the schema index: the contracts document is not read. */

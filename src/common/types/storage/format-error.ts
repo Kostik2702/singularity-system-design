@@ -17,11 +17,11 @@ export interface FormatError {
   reserved?: ModelIssue['reserved'];
 }
 
-export type FormatResult<T> = FormatSuccess<T> | FormatFailure;
+export type FormatResult<Value> = FormatSuccess<Value> | FormatFailure;
 
-export interface FormatSuccess<T> {
+export interface FormatSuccess<Value> {
   ok: true;
-  data: T;
+  data: Value;
   warnings: ModelIssue[];
 }
 

@@ -34,7 +34,7 @@ export interface ManifestChange {
   onTaken?: (disk: ProjectFile) => Promise<ProjectResult<string>>;
 }
 
-/** `ManifestChange.own`: a `moved` comes with `seen`, or neither is there. */
+/** `ManifestChange.own`: a `moved` comes with `hasSeenEntry`, or neither is there. */
 export type ManifestOwnEntry = ManifestOwnEntryFields &
   (ManifestOwnEntryUnwatched | ManifestOwnEntryWatched);
 
@@ -45,18 +45,18 @@ export interface ManifestOwnEntryFields {
    * The operation writes the schema file alone, one that exists: its path is taken only when another
    * entry holds that very path, whoever holds its contracts path.
    */
-  fileAlone?: true;
+  isFileAlone?: true;
 }
 
 export interface ManifestOwnEntryUnwatched {
   moved?: undefined;
-  seen?: undefined;
+  hasSeenEntry?: undefined;
 }
 
 export interface ManifestOwnEntryWatched {
   /**
    * The `project.json` just read names another `file` for this entry than the copy does; or it has lost the
-   * entry that `seen` says it had, its path is not given to another (that is `onTaken`) and its file is gone or
+   * entry that `hasSeenEntry` says it had, its path is not given to another (that is `onTaken`) and its file is gone or
    * another's. Nothing is written.
    */
   moved: (wrote: string, named?: string) => ReturnType<MovedFileRefusal>;
@@ -64,9 +64,9 @@ export interface ManifestOwnEntryWatched {
    * The first read of `project.json` in this run of the operation had the entry: only then is the file of
    * an entry lost since looked at.
    */
-  seen: boolean;
+  hasSeenEntry: boolean;
   /**
-   * Asked only when the entry is about to come back, whatever `seen` says: whether what the operation
+   * Asked only when the entry is about to come back, whatever `hasSeenEntry` says: whether what the operation
    * wrote beside the schema still lies there. No is `moved`, and nothing is written.
    */
   stillThere?: () => Promise<boolean>;
@@ -81,9 +81,9 @@ export interface ManifestMerge {
 }
 
 /** The result of an operation on the project and, when it was run once more, of the first run. */
-export interface RepeatedRun<R> {
-  result: R;
-  first?: R;
+export interface RepeatedRun<Result> {
+  result: Result;
+  first?: Result;
 }
 
 export interface RepeatSteps<Outcome> {

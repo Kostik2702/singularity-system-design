@@ -609,13 +609,13 @@ describe('S-9: договор о слиянии изломов не расшир
   it('без признаков и при одном keyboard: null', () => {
     expect(mergePolicy(set('e1'))).toBeNull();
     expect(mergePolicy(set('e1'), {})).toBeNull();
-    expect(mergePolicy(set('e1'), { keyboard: true })).toBeNull();
+    expect(mergePolicy(set('e1'), { isFromKeyboard: true })).toBeNull();
   });
 
   it('gesture: ключ прежний', () => {
     expect(mergePolicy(set('e1'), { gesture: 'g1' })).toEqual({
       key: JSON.stringify(['edge', 'e1', 'waypoints-drag', 'g1']),
-      gesture: true,
+      isGesture: true,
     });
   });
 
@@ -623,7 +623,7 @@ describe('S-9: договор о слиянии изломов не расшир
     const zero = mergePolicy(set('e1', 1), { arrowBend: 0 });
 
     expect(zero).not.toBeNull();
-    expect(zero!.gesture).toBe(false);
+    expect(zero!.isGesture).toBe(false);
     expect(mergePolicy(set('e1', 50), { arrowBend: 0 })!.key).toBe(zero!.key);
   });
 
@@ -637,7 +637,7 @@ describe('S-9: договор о слиянии изломов не расшир
       mergePolicy({ type: 'updateNode', id: 'e1', patch: { name: 'x' } }),
       mergePolicy({ type: 'renameSchema', name: 'x' }),
       mergePolicy({ type: 'moveNodes', moves: [{ id: 'e1', x: 0, y: 0 }] } as EditorCommand, {
-        keyboard: true,
+        isFromKeyboard: true,
       }),
     ];
 

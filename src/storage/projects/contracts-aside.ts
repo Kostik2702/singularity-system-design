@@ -71,8 +71,8 @@ async function freeAsidePath(
   const taken = new Set(listed.value.map((entry) => pathKey(entry.name)));
   const stamp = compactStamp(timestamp(options));
 
-  for (let n = 1; ; n += 1) {
-    const candidate = asideName(stem, stamp, n);
+  for (let ordinal = 1; ; ordinal += 1) {
+    const candidate = asideName(stem, stamp, ordinal);
 
     if (!taken.has(pathKey(candidate))) {
       return ok(adapter.join(dir, candidate));
@@ -118,7 +118,9 @@ export async function holdsBytes(
   const read = await attempt(path, () => adapter.readBytes(path));
 
   return (
-    read.ok && read.value.length === bytes.length && read.value.every((b, i) => b === bytes[i])
+    read.ok &&
+    read.value.length === bytes.length &&
+    read.value.every((byte, i) => byte === bytes[i])
   );
 }
 
@@ -134,7 +136,7 @@ export function otherFile(
     return {};
   }
 
-  const entry = place.live.find((e) => e.id === ownerId);
+  const entry = place.live.find((candidate) => candidate.id === ownerId);
 
   if (entry === undefined) {
     return { other: SCHEMA_OWNER.unknown };

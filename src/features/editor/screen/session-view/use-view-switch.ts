@@ -14,7 +14,7 @@ import { afterPaint, enterContracts, leaveContracts } from './view-turns';
 export function useViewSwitch({ model, session, onContracts }: ViewSwitchInput) {
   const [switchState, setState] = useState<ViewSwitchState>({
     view: { kind: DOC_PART.schema },
-    holdSheet: false,
+    shouldHoldSheet: false,
     returnViewport: null,
     returns: 0,
   });
@@ -25,12 +25,12 @@ export function useViewSwitch({ model, session, onContracts }: ViewSwitchInput) 
   const isEntering = useRef(false);
 
   useEffect(() => {
-    if (!switchState.holdSheet) {
+    if (!switchState.shouldHoldSheet) {
       return;
     }
 
-    return afterPaint(() => setState((previous) => ({ ...previous, holdSheet: false })));
-  }, [switchState.holdSheet]);
+    return afterPaint(() => setState((previous) => ({ ...previous, shouldHoldSheet: false })));
+  }, [switchState.shouldHoldSheet]);
 
   const exit = useCallback(
     () => leaveContracts({ session, onContracts, current, setState }),

@@ -9,29 +9,29 @@ export function createScheduler(options: SaveSchedulerOptions): SaveScheduler {
   const context = createSchedulerContext(options);
 
   return {
-    get disposed() {
-      return context.disposed;
+    get isDisposed() {
+      return context.isDisposed;
     },
     begin: () => beginSchedule(context),
     schemaChanged: () => restartQuietPeriod(context),
     writeContracts: () => writeContractsAlone(context),
-    settle: (mayStart, afterDetach) => settleWrites(context, mayStart, afterDetach),
+    settle: (mayStart, isAfterDetach) => settleWrites(context, mayStart, isAfterDetach),
     detach: () => stopSchedule(context),
   };
 }
 
 function createSchedulerContext(options: SaveSchedulerOptions): SaveSchedulerContext {
-  const { writer, delayMs, isDirty, getAutosave, onChange } = options;
+  const { writer, delayMs, isDirty, isAutosaveOn, onChange } = options;
 
   return {
     writer,
     delayMs,
     isDirty,
-    getAutosave,
+    isAutosaveOn,
     onChange,
-    disposed: false,
+    isDisposed: false,
     timer: null,
-    rerun: false,
+    shouldRerun: false,
     contractsRun: null,
   };
 }
@@ -49,16 +49,16 @@ function armTimer(context: SaveSchedulerContext): void {
 }
 
 function handleTimer(context: SaveSchedulerContext): void {
-  const { getAutosave, isDirty } = context;
+  const { isAutosaveOn, isDirty } = context;
 
   context.timer = null;
 
-  if (context.disposed || !getAutosave()) {
+  if (context.isDisposed || !isAutosaveOn()) {
     return;
   }
 
   if (context.writer.inFlight !== null) {
-    context.rerun = true;
+    context.shouldRerun = true;
 
     return;
   }
@@ -72,26 +72,26 @@ function startWrite(context: SaveSchedulerContext): void {
   const { onChange } = context;
 
   clearTimer(context);
-  context.rerun = false;
+  context.shouldRerun = false;
   context.writer.start((isOk) => handleWriteEnd(context, { isOk }));
   onChange();
 }
 
-function wantsAutosave(context: SaveSchedulerContext): boolean {
-  const { isDirty, getAutosave } = context;
+function shouldAutosave(context: SaveSchedulerContext): boolean {
+  const { isDirty, isAutosaveOn } = context;
 
-  return isDirty() && getAutosave();
+  return isDirty() && isAutosaveOn();
 }
 
 function handleWriteEnd(context: SaveSchedulerContext, { isOk }: ScheduledWriteEnd): void {
   const { onChange } = context;
   // decided after the writer recorded the outcome: after an undo during the write the store looks
   // clean
-  const repeat = isOk && context.rerun && wantsAutosave(context);
+  const shouldRepeat = isOk && context.shouldRerun && shouldAutosave(context);
 
-  context.rerun = false;
+  context.shouldRerun = false;
 
-  if (repeat) {
+  if (shouldRepeat) {
     startWrite(context);
   }
 
@@ -109,7 +109,7 @@ function beginSchedule(context: SaveSchedulerContext): void {
 function restartQuietPeriod(context: SaveSchedulerContext): void {
   const { isDirty } = context;
 
-  // the timer is always armed and reads `getAutosave` when it fires, so a switch of the setting
+  // the timer is always armed and reads `isAutosaveOn` when it fires, so a switch of the setting
   // between the edit and the firing is honoured
   clearTimer(context);
 
@@ -130,15 +130,15 @@ function writeContractsAlone(context: SaveSchedulerContext): void {
   onChange();
 }
 
-/** After `detach` only the final flush (`afterDetach`) may start a write. */
-function isStopped(context: SaveSchedulerContext, afterDetach: boolean): boolean {
-  return context.disposed && !afterDetach;
+/** After `detach` only the final flush (`isAfterDetach`) may start a write. */
+function isStopped(context: SaveSchedulerContext, isAfterDetach: boolean): boolean {
+  return context.isDisposed && !isAfterDetach;
 }
 
 async function settleWrites(
   context: SaveSchedulerContext,
   mayStart: () => boolean,
-  afterDetach = false,
+  isAfterDetach = false,
 ): Promise<void> {
   const { isDirty } = context;
 
@@ -155,7 +155,7 @@ async function settleWrites(
       continue;
     }
 
-    if (isStopped(context, afterDetach) || !isDirty() || !mayStart()) {
+    if (isStopped(context, isAfterDetach) || !isDirty() || !mayStart()) {
       return;
     }
 
@@ -164,7 +164,7 @@ async function settleWrites(
 }
 
 function stopSchedule(context: SaveSchedulerContext): void {
-  context.disposed = true;
-  context.rerun = false;
+  context.isDisposed = true;
+  context.shouldRerun = false;
   clearTimer(context);
 }

@@ -18,11 +18,11 @@ function refusalText(refusal: ProjectError, t: Translate): string {
   // A lost schema and one erased sheet file are worded the same here.
   const shown: ProjectError = { ...refusal, path: PATH_SENTINEL };
 
-  if (refusal.schemaLost) {
-    shown.removed = true;
+  if (refusal.isSchemaLost) {
+    shown.isRemoved = true;
   }
 
-  const phase = refusal.reading ? PROJECT_ERROR_PHASE.read : PROJECT_ERROR_PHASE.write;
+  const phase = refusal.isReading ? PROJECT_ERROR_PHASE.read : PROJECT_ERROR_PHASE.write;
 
   return projectErrorText(mainT(t), shown, phase);
 }

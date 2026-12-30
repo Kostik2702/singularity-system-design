@@ -33,9 +33,9 @@ export interface Session {
 export interface ReversalEnd {
   notice: EditorNotice | null;
   /** The edge is not reversed: a way out that waits for it stops. */
-  refused: boolean;
+  isRefused: boolean;
   /** `notice` was not shown as its sheet is gone: whoever stops on the refusal shows it. */
-  untold: boolean;
+  isUntold: boolean;
 }
 
 /**
@@ -61,12 +61,12 @@ export interface LeaveQuestion {
   /** The failed write with autosave on; null with autosave off. */
   error: Error | null;
   /**
-   * Half of a linked step is on disk: the question offers no "Don't save", and `discard` is
+   * Half of a linked step is on disk: the question offers no "Don't save", and `shouldDiscard` is
    * ignored. Absent counts as false.
    */
-  linkedHalfSaved?: boolean;
+  hasHalfSavedLink?: boolean;
   /** `error` is of a write of the contracts alone. Absent counts as false. */
-  contractsRefused?: boolean;
+  hasRefusedContracts?: boolean;
 }
 
 /**
@@ -93,24 +93,24 @@ export interface ProjectSessionState {
   /**
    * The first schema is still awaited, or the neighbour of one deleted meanwhile is being opened.
    */
-  loading: boolean;
+  isLoading: boolean;
   /** A switch, creation, deletion or leaving is under way: the sheet must not be edited. */
-  busy: boolean;
+  isBusy: boolean;
   /**
-   * The sheet and the right column stay open despite `busy`, so the press that began the create or
+   * The sheet and the right column stay open despite `isBusy`, so the press that began the create or
    * rename is carried through.
    */
-  unlocked?: boolean;
+  isUnlocked?: boolean;
   /**
    * True from the choice of another schema, or the deletion of the open one, until it opens or
    * fails to; a wait for a creation counts.
    */
-  switching?: boolean;
+  isSwitching?: boolean;
   /**
    * The latest such change did not happen: the chosen schema is not open, or the deleted one still
    * is.
    */
-  missed?: boolean;
+  isMissed?: boolean;
   notice: EditorNotice | null;
   /** Open while the user decides what happens to the unsaved changes of a schema about to be left. */
   leaveQuestion: LeaveQuestion | null;
@@ -127,7 +127,7 @@ export interface ProjectSessionState {
   /** The lost schema whose bar was closed: no bar for it until it is lost again. */
   hushed: string | null;
   /** The window guard is deciding, or the window is going: nothing new comes up over it. */
-  closing: boolean;
+  isClosing: boolean;
 }
 
 export interface ProjectSessionCommands {
@@ -150,13 +150,13 @@ export interface ProjectSessionCommands {
    * The schema stays after a creation while held: what was begun over it would be lost.
    * See docs/code/editor-state.md.
    */
-  holdOpen?(newer?: (closing?: true) => void): () => void;
+  holdOpen?(newer?: (isClosing?: true) => void): () => void;
   /**
    * Keeps a palette type for the schema open after the running create or rename; false: add it now.
    */
   addLater?(node: LaterNode): boolean;
   /** Whether `addLater` would keep a type now; keeps nothing. */
-  takesLater?(): boolean;
+  canTakeLater?(): boolean;
   /** The kept types of the open session `key`, handed out once; null: none were handed to it. */
   takeLater?(key: number): LaterNode[] | null;
   /** Takes `id` out of `returned`: it was told, or is not to be. */
@@ -211,7 +211,7 @@ export interface ProjectSession extends ProjectSessionCommands {
 
 export interface ProjectSessionCallbacks {
   /** Read at every decision of the autosave. */
-  getAutosave: () => boolean;
+  isAutosaveOn: () => boolean;
   onLeave: () => void;
 }
 
@@ -221,11 +221,11 @@ export interface ProjectSessionOptions extends ProjectSessionCallbacks {
 }
 
 export interface WayOut {
-  go(discard: boolean): unknown;
+  go(shouldDiscard: boolean): unknown;
   /** The schema it opens; absent: out of the project. */
   to?: string;
   /** It was called off after it was chosen. */
-  off?(): boolean;
+  isCalledOff?(): boolean;
 }
 
 /** A way out with `operations.failureCount` at its choice: a failure since then calls it off. */
@@ -243,7 +243,7 @@ export interface PressedOperation {
 }
 
 export interface OpenHold {
-  newer?: (closing?: true) => void;
+  newer?: (isClosing?: true) => void;
 }
 
 export interface HandedNodes {
@@ -255,7 +255,7 @@ export interface CaughtError {
   error: unknown;
 }
 
-export interface OperationOptions extends Pick<WayOut, 'to' | 'off'> {
+export interface OperationOptions extends Pick<WayOut, 'to' | 'isCalledOff'> {
   again?: () => void;
   postpones?: typeof NOTICE_KIND.create;
 }

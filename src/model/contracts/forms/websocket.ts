@@ -1,4 +1,4 @@
-import * as z from 'zod/mini';
+import * as zod from 'zod/mini';
 import type {
   MessageDirection,
   WebSocketContract,
@@ -15,20 +15,20 @@ import { partsWithSteps } from '@/model/contracts/part-step';
 import { CodeItemSchema, commonShape, WsMessageSchema, WsReplySchema, OptionalText } from './parts';
 import { blocksWarnings, errorCodes, mergeArrows, missingOf, nonBlank, tag } from './shared';
 
-export const WebSocketContractSchema = z.looseObject({
+export const WebSocketContractSchema = zod.looseObject({
   ...commonShape(EDGE_TYPE.websocket),
   path: OptionalText,
   message: WsMessageSchema,
-  replies: z.optional(z.array(WsReplySchema)),
-  errors: z.optional(z.array(CodeItemSchema)),
+  replies: zod.optional(zod.array(WsReplySchema)),
+  errors: zod.optional(zod.array(CodeItemSchema)),
 });
 
 function opposite(dir: MessageDirection): MessageDirection {
   return dir === MESSAGE_DIRECTION.forward ? MESSAGE_DIRECTION.backward : MESSAGE_DIRECTION.forward;
 }
 
-function replyNames(c: WebSocketContract): string[] {
-  return nonBlank((c.replies ?? []).map((r) => r.name.trim()));
+function replyNames(contract: WebSocketContract): string[] {
+  return nonBlank((contract.replies ?? []).map((reply) => reply.name.trim()));
 }
 
 /** A reply without a name draws no arrow. */
@@ -39,7 +39,7 @@ function replyArrows(reply: WsReply): ContractFlowArrow[] {
     return [];
   }
 
-  return [{ dir: reply.direction, stream: false, tags: [tag(name, CONTRACT_FLOW_TONE.success)] }];
+  return [{ dir: reply.direction, isStream: false, tags: [tag(name, CONTRACT_FLOW_TONE.success)] }];
 }
 
 export const webSocketForm: ContractFormDef<WebSocketContract> = {
@@ -50,34 +50,35 @@ export const webSocketForm: ContractFormDef<WebSocketContract> = {
     form: EDGE_TYPE.websocket,
     message: { name: '', direction: MESSAGE_DIRECTION.forward },
   }),
-  signature: (c) => c.message.name.trim(),
-  outcomes: (c) => ({ ok: replyNames(c), errors: errorCodes(c.errors) }),
-  flow(c) {
+  signature: (contract) => contract.message.name.trim(),
+  outcomes: (contract) => ({ ok: replyNames(contract), errors: errorCodes(contract.errors) }),
+  flow(contract) {
     // Each reply goes its own way; errors go against the initial message.
-    const replies = (c.replies ?? []).flatMap(replyArrows);
-    const errors = errorCodes(c.errors).map((code) => tag(code, CONTRACT_FLOW_TONE.danger));
+    const replies = (contract.replies ?? []).flatMap(replyArrows);
+    const errors = errorCodes(contract.errors).map((code) => tag(code, CONTRACT_FLOW_TONE.danger));
 
     return {
       request: {
-        label: c.message.name.trim(),
-        dir: c.message.direction,
-        dashed: false,
-        stream: false,
+        label: contract.message.name.trim(),
+        dir: contract.message.direction,
+        isDashed: false,
+        isStream: false,
       },
       arrows: mergeArrows(
-        [...replies, { dir: opposite(c.message.direction), stream: false, tags: errors }],
-        c.message.direction,
+        [...replies, { dir: opposite(contract.message.direction), isStream: false, tags: errors }],
+        contract.message.direction,
       ),
     };
   },
-  missing: (c) => missingOf([['message', c.message.name]]),
-  warnings(c) {
-    const replies = partsWithSteps(c.replies ?? []);
+  missing: (contract) => missingOf([['message', contract.message.name]]),
+  warnings(contract) {
+    const replies = partsWithSteps(contract.replies ?? []);
 
     return blocksWarnings([
-      [['message', 'fields'], c.message.fields],
+      [['message', 'fields'], contract.message.fields],
       ...replies.map(({ part, step }) => [['replies', step, 'fields'], part.fields] as const),
     ]);
   },
-  examples: (c) => nonBlank([c.message.example, ...(c.replies ?? []).map((r) => r.example)]),
+  examples: (contract) =>
+    nonBlank([contract.message.example, ...(contract.replies ?? []).map((reply) => reply.example)]),
 };

@@ -265,7 +265,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
     }
 
     // контракт после любой команды читается своей формой
-    expect(readContract(readyDoc(store).edges['web']![0]).known).toBe(true);
+    expect(readContract(readyDoc(store).edges['web']![0]).isKnown).toBe(true);
 
     return result.ok ? 'ok' : (result.error as ModelError).code;
   };

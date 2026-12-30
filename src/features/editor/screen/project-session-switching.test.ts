@@ -7,7 +7,8 @@ import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createProjectSession, somethingBegun } from './project-session';
 
-// SSD-924: "another schema is on its way" (`switching`), how it ended (`missed`), and the wait for a press in the header.
+// SSD-924: "another schema is on its way" (`isSwitching`), how it ended (`isMissed`),
+// and the wait for a press in the header.
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 const mouse = (type: string, buttons: number, target: Element | Document = document) =>
@@ -45,18 +46,18 @@ async function setup(names = ['Alpha', 'Beta']) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => true,
+    isAutosaveOn: () => true,
     onLeave,
   });
 
   session.start();
   await settle();
   const [first, alpha, beta] = project.manifest.schemas.map((entry) => entry.id);
-  /** Every value `switching` takes from now on, one per change. */
+  /** Every value `isSwitching` takes from now on, one per change. */
   const seen: boolean[] = [];
 
   session.subscribe(() => {
-    const now = session.getSnapshot().switching === true;
+    const now = session.getSnapshot().isSwitching === true;
 
     if (now !== (seen.at(-1) ?? false)) {
       seen.push(now);
@@ -90,12 +91,12 @@ describe('another schema is on its way (SSD-924)', () => {
     const held = read();
 
     session.select(alpha);
-    expect(state(session).switching).toBe(true);
+    expect(state(session).isSwitching).toBe(true);
     held.release();
     await settle();
     expect(openId(session)).toBe(alpha);
     expect(seen).toEqual([true, false]);
-    expect(state(session).missed).toBe(false);
+    expect(state(session).isMissed).toBe(false);
   });
 
   it('a choice that waits for a creation keeps the sign, with no gap between the two (G-31)', async () => {
@@ -104,14 +105,14 @@ describe('another schema is on its way (SSD-924)', () => {
 
     void session.create('Gamma');
     await settle();
-    expect(state(session).switching).toBeFalsy();
+    expect(state(session).isSwitching).toBeFalsy();
     session.select(alpha);
-    expect(state(session)).toMatchObject({ busy: true, switching: true });
+    expect(state(session)).toMatchObject({ isBusy: true, isSwitching: true });
     held.release();
     await settle();
     expect(openId(session)).toBe(alpha);
     expect(seen).toEqual([true, false]);
-    expect(state(session).missed).toBe(false);
+    expect(state(session).isMissed).toBe(false);
   });
 
   it('a failed creation drops the choice: missed (G-4, G-31)', async () => {
@@ -126,7 +127,7 @@ describe('another schema is on its way (SSD-924)', () => {
     held.release();
     await settle();
     expect(openId(session)).toBe(first);
-    expect(state(session)).toMatchObject({ switching: false, missed: true });
+    expect(state(session)).toMatchObject({ isSwitching: false, isMissed: true });
   });
 
   it('a schema that cannot be read: missed (G-4)', async () => {
@@ -136,7 +137,7 @@ describe('another schema is on its way (SSD-924)', () => {
     session.select(alpha);
     await settle();
     expect(openId(session)).toBe(first);
-    expect(state(session)).toMatchObject({ switching: false, missed: true });
+    expect(state(session)).toMatchObject({ isSwitching: false, isMissed: true });
   });
 
   it('the deletion of the open one, until the neighbour is open', async () => {
@@ -144,14 +145,14 @@ describe('another schema is on its way (SSD-924)', () => {
     const held = read();
 
     void session.remove(first);
-    expect(state(session).switching).toBe(true);
+    expect(state(session).isSwitching).toBe(true);
     await settle();
-    expect(state(session).switching).toBe(true);
+    expect(state(session).isSwitching).toBe(true);
     held.release();
     await settle();
     expect(openId(session)).toBe(alpha);
     expect(seen).toEqual([true, false]);
-    expect(state(session).missed).toBe(false);
+    expect(state(session).isMissed).toBe(false);
   });
 
   it('a deletion that fails: missed (G-4)', async () => {
@@ -161,7 +162,7 @@ describe('another schema is on its way (SSD-924)', () => {
     void session.remove(first);
     await settle();
     expect(openId(session)).toBe(first);
-    expect(state(session)).toMatchObject({ switching: false, missed: true });
+    expect(state(session)).toMatchObject({ isSwitching: false, isMissed: true });
   });
 
   it('the deletion of another schema changes nothing', async () => {
@@ -179,12 +180,12 @@ describe('another schema is on its way (SSD-924)', () => {
     void session.create('Gamma');
     await settle();
     void session.remove(first);
-    expect(state(session).switching).toBe(true);
+    expect(state(session).isSwitching).toBe(true);
     held.release();
     await settle();
     expect(openId(session)).toBe(alpha);
     expect(seen).toEqual([true, false]);
-    expect(state(session).missed).toBe(false);
+    expect(state(session).isMissed).toBe(false);
   });
 
   it('"To projects" chosen after it puts an end to it', async () => {
@@ -195,7 +196,7 @@ describe('another schema is on its way (SSD-924)', () => {
     await settle();
     session.select(alpha);
     session.leave();
-    expect(state(session).switching).toBe(false);
+    expect(state(session).isSwitching).toBe(false);
     held.release();
     await settle();
     expect(onLeave).toHaveBeenCalledOnce();
@@ -227,12 +228,12 @@ describe('a button pressed in the header while the schema changes (SSD-924, G-27
     held.release();
     await settle();
     expect(openId(session)).toBe(first);
-    expect(state(session).switching).toBe(true);
+    expect(state(session).isSwitching).toBe(true);
 
     mouse('mouseup', 0);
     await settle();
     expect(openId(session)).toBe(alpha);
-    expect(state(session).switching).toBe(false);
+    expect(state(session).isSwitching).toBe(false);
   });
 
   it('but no longer than a second', async () => {
@@ -297,7 +298,7 @@ describe('the chosen schema is deleted before the answer is given (SSD-949, G-26
     await settle();
     expect(openId(s.session)).toBe(s[open]);
     expect(state(s.session).notice?.kind).not.toBe('load');
-    expect(state(s.session)).toMatchObject({ busy: false, switching: false, missed: false });
+    expect(state(s.session)).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
   });
 });
 
@@ -424,7 +425,7 @@ describe('the same schema chosen again after its way out was called off (SSD-949
     const name = s.write();
 
     void s.session.rename(s.w, 'W2');
-    end({ notice: null, refused: true, untold: false });
+    end({ notice: null, isRefused: true, isUntold: false });
     await settle();
     s.session.select(s.y);
     name.release();
@@ -499,7 +500,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
     deletion.fail(new Error('full'));
     await settle();
-    expect(state(s.session).busy).toBe(true);
+    expect(state(s.session).isBusy).toBe(true);
 
     return name;
   }
@@ -511,7 +512,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
       s.session.select(s.y);
     });
 
-    expect(state(s.session)).toMatchObject({ switching: false, missed: true });
+    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: true });
     name.release();
     await settle();
     expect(openId(s.session)).toBe(s.x);
@@ -522,7 +523,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
     const s = await four();
     const name = await refused(s, () => void s.session.remove(s.x));
 
-    expect(state(s.session)).toMatchObject({ switching: false, missed: true });
+    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: true });
     name.release();
     await settle();
   });
@@ -545,11 +546,11 @@ describe('the sign goes when the choice is called off, not at the end of the que
         }
       });
 
-      expect(state(s.session).switching).toBe(true);
+      expect(state(s.session).isSwitching).toBe(true);
       name.release();
       await settle();
       expect(openId(s.session)).toBe(s.y);
-      expect(state(s.session)).toMatchObject({ switching: false, missed: false });
+      expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: false });
       expect(s.seen).toEqual([true, false]);
     },
   );
@@ -563,7 +564,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
       void s.session.remove(s.v);
       void s.session.remove(s.x);
       s.session.leave();
-      expect(state(s.session).switching).toBe(true);
+      expect(state(s.session).isSwitching).toBe(true);
       void s.session.rename(s.w, 'W2');
       const name = s.write();
 
@@ -574,10 +575,10 @@ describe('the sign goes when the choice is called off, not at the end of the que
       }
 
       await settle();
-      expect(state(s.session)).toMatchObject({ busy: true, switching: true });
+      expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching: true });
       name.release();
       await settle();
-      expect(state(s.session).switching).toBe(false);
+      expect(state(s.session).isSwitching).toBe(false);
     },
   );
 
@@ -597,9 +598,9 @@ describe('the sign goes when the choice is called off, not at the end of the que
     s.storage.failOn('writeText', sheet, Infinity);
     held.fail(new Error('full'));
     await settle();
-    expect(state(s.session).switching).toBe(true);
+    expect(state(s.session).isSwitching).toBe(true);
     s.session.answerLeave('cancel');
-    expect(state(s.session)).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     s.storage.clearFailures();
     name.release();
     await settle();
@@ -623,18 +624,18 @@ describe('the sign goes when the choice is called off, not at the end of the que
       s.session.select(s.y);
     }
 
-    end({ notice: null, refused: true, untold: false });
+    end({ notice: null, isRefused: true, isUntold: false });
     await settle();
-    expect(state(s.session)).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     name.release();
     await settle();
     expect(openId(s.session)).toBe(s.x);
   });
 
   it.each([
-    { then: 'nothing else', switching: false },
-    { then: 'V chosen', switching: true },
-  ])('a schema that cannot be read, $then', async ({ then, switching }) => {
+    { then: 'nothing else', isSwitching: false },
+    { then: 'V chosen', isSwitching: true },
+  ])('a schema that cannot be read, $then', async ({ then, isSwitching }) => {
     const s = await four();
     const read = s.read();
 
@@ -650,7 +651,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
     read.fail(new Error('broken'));
     await settle();
-    expect(state(s.session)).toMatchObject({ busy: true, switching });
+    expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching });
     name.release();
     await settle();
     expect(openId(s.session)).toBe(then === 'V chosen' ? s.v : s.x);
@@ -672,11 +673,11 @@ describe('the sign goes when the choice is called off, not at the end of the que
 
     s.session.leave();
     somethingBegun();
-    expect(state(s.session).switching).toBe(true);
+    expect(state(s.session).isSwitching).toBe(true);
     s.read.release();
     await settle();
     expect(openId(s.session)).toBe(s.y);
-    expect(state(s.session)).toMatchObject({ switching: false, missed: false });
+    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: false });
     expect(s.onLeave).not.toHaveBeenCalled();
   });
 
@@ -692,11 +693,11 @@ describe('the sign goes when the choice is called off, not at the end of the que
     s.read.release();
     await settle();
     expect(openId(s.session)).toBe(s.y);
-    expect(state(s.session)).toMatchObject({ switching: true, missed: false });
+    expect(state(s.session)).toMatchObject({ isSwitching: true, isMissed: false });
     name.release();
     await settle();
     expect(openId(s.session)).toBe(s.v);
-    expect(state(s.session)).toMatchObject({ switching: false, missed: false });
+    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: false });
   });
 
   it('"To the projects" calls off the third one, not the one being read', async () => {
@@ -705,11 +706,11 @@ describe('the sign goes when the choice is called off, not at the end of the que
     s.session.select(s.v);
     s.session.leave();
     somethingBegun();
-    expect(state(s.session).switching).toBe(true);
+    expect(state(s.session).isSwitching).toBe(true);
     s.read.release();
     await settle();
     expect(openId(s.session)).toBe(s.y);
-    expect(state(s.session)).toMatchObject({ switching: false, missed: false });
+    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: false });
   });
 
   it.each(['nothing', 'V chosen'] as const)(
@@ -729,12 +730,16 @@ describe('the sign goes when the choice is called off, not at the end of the que
       await settle();
       const still = then === 'V chosen';
 
-      expect(state(s.session)).toMatchObject({ busy: true, switching: still, missed: !still });
+      expect(state(s.session)).toMatchObject({
+        isBusy: true,
+        isSwitching: still,
+        isMissed: !still,
+      });
       expect(openId(s.session)).toBe(s.x);
       name.release();
       await settle();
       expect(openId(s.session)).toBe(still ? s.v : s.x);
-      expect(state(s.session)).toMatchObject({ switching: false, missed: !still });
+      expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: !still });
     },
   );
 
@@ -749,7 +754,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
     s.session.select(s.y);
     await settle();
     s.session.leave();
-    expect(state(s.session).switching).toBe(true);
+    expect(state(s.session).isSwitching).toBe(true);
     const name = s.write();
 
     void s.session.rename(s.w, 'W2');
@@ -757,7 +762,7 @@ describe('the sign goes when the choice is called off, not at the end of the que
     held.fail(new Error('full'));
     await settle();
     s.session.answerLeave('cancel');
-    expect(state(s.session)).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(state(s.session)).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     expect(openId(s.session)).toBe(s.x);
     s.storage.clearFailures();
     name.release();

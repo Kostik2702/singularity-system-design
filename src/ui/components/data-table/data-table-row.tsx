@@ -10,36 +10,50 @@ import { cx } from '@/ui/components/styles';
 const BASE_STEPS = 2.5;
 const DEPTH_STEPS = 4;
 
-function sameHeading(a: DataTableColumn, b: DataTableColumn): boolean {
-  return a.key === b.key && a.header === b.header && a.headerHidden === b.headerHidden;
+function isSameHeading(left: DataTableColumn, right: DataTableColumn): boolean {
+  return (
+    left.key === right.key &&
+    left.header === right.header &&
+    left.isHeaderHidden === right.isHeaderHidden
+  );
 }
 
-function sameLook(a: DataTableColumn, b: DataTableColumn): boolean {
-  return a.width === b.width && a.mono === b.mono && a.muted === b.muted;
+function isSameLook(left: DataTableColumn, right: DataTableColumn): boolean {
+  return (
+    left.width === right.width && left.isMono === right.isMono && left.isMuted === right.isMuted
+  );
 }
 
-function sameColumn(a: DataTableColumn, b: DataTableColumn | undefined): boolean {
-  return b !== undefined && sameHeading(a, b) && sameLook(a, b);
+function isSameColumn(left: DataTableColumn, right: DataTableColumn | undefined): boolean {
+  return right !== undefined && isSameHeading(left, right) && isSameLook(left, right);
 }
 
 /** Columns are a new array on every render of the table, so they are compared by content. */
-function sameColumns(a: DataTableColumn[], b: DataTableColumn[]): boolean {
-  return a === b || (a.length === b.length && a.every((column, i) => sameColumn(column, b[i])));
+function hasSameColumns(left: DataTableColumn[], right: DataTableColumn[]): boolean {
+  return (
+    left === right ||
+    (left.length === right.length && left.every((column, i) => isSameColumn(column, right[i])))
+  );
 }
 
 /** Compared by reference: the caller keeps the same elements where the data is unchanged. */
-function sameCells(a: DataTableRow['cells'], b: DataTableRow['cells']): boolean {
-  if (a === b) {
+function hasSameCells(left: DataTableRow['cells'], right: DataTableRow['cells']): boolean {
+  if (left === right) {
     return true;
   }
 
-  const keys = Object.keys(a);
+  const keys = Object.keys(left);
 
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((key) => Object.is(left[key], right[key]))
+  );
 }
 
-function sameRow(a: DataTableRow, b: DataTableRow): boolean {
-  return a.key === b.key && a.depth === b.depth && sameCells(a.cells, b.cells);
+function isSameRow(left: DataTableRow, right: DataTableRow): boolean {
+  return (
+    left.key === right.key && left.depth === right.depth && hasSameCells(left.cells, right.cells)
+  );
 }
 
 /** Memoised so that a key press in one row does not redraw the others. */
@@ -59,8 +73,8 @@ export const DataTableRowView = memo(
             }
             className={cx(
               'px-2.5 py-1.5 align-top',
-              column.mono && 'font-mono text-mono',
-              column.muted && 'text-muted',
+              column.isMono && 'font-mono text-mono',
+              column.isMuted && 'text-muted',
             )}
           >
             {row.cells[column.key]}
@@ -69,5 +83,6 @@ export const DataTableRowView = memo(
       </tr>
     );
   },
-  (a, b) => sameRow(a.row, b.row) && sameColumns(a.columns, b.columns),
+  (previous, next) =>
+    isSameRow(previous.row, next.row) && hasSameColumns(previous.columns, next.columns),
 );

@@ -8,7 +8,7 @@ import type {
 import { SAVE_SIGN } from '@/common/constants/editor/save-sign';
 import { DOC_PART } from '@/common/constants/model/doc-part';
 import { markContractsUnsaved } from './write-contracts';
-import { asError, isUnedited, says } from './writer-checks';
+import { asError, isUnedited, hasSign } from './writer-checks';
 
 /** The file is on disk, its record is not. */
 const IS_RECORD_FAILED = true;
@@ -41,18 +41,18 @@ function prepareSchemaWrite(context: WriterContext, options?: SchemaWriteOptions
   const mark = before.linkedMark?.();
 
   // nothing is edited any more: what is owed only adds what the disk lacks, as after `demand`
-  if (context.owed && hasNoEdits(before) && !isUnedited(context, before)) {
+  if (context.isSheetOwed && hasNoEdits(before) && !isUnedited(context, before)) {
     context.demanded = { schema: rev, contracts: before.contractsRev };
   }
 
-  const onlyGone = isUnedited(context, before);
-  const adds = onlyGone || isRepeatOfOwed(context, before, options);
+  const shouldWriteOnlyMissing = isUnedited(context, before);
+  const isAddOnly = shouldWriteOnlyMissing || isRepeatOfOwed(context, before, options);
 
-  return { snapshot, epoch, rev, mark, onlyGone, adds };
+  return { snapshot, epoch, rev, mark, shouldWriteOnlyMissing, isAddOnly };
 }
 
 function hasNoEdits(state: PersistableState): boolean {
-  return !state.schemaDirty && !state.contractsDirty;
+  return !state.hasUnsavedSchema && !state.hasUnsavedContracts;
 }
 
 // a repeat of what is owed never changes a sheet nobody edited, whatever the contracts hold; the
@@ -62,13 +62,13 @@ function isRepeatOfOwed(
   before: PersistableState,
   options?: SchemaWriteOptions,
 ): boolean {
-  return context.owed && !options?.isLossFound && !before.schemaDirty;
+  return context.isSheetOwed && !options?.isLossFound && !before.hasUnsavedSchema;
 }
 
 async function callSaveSchema(context: WriterContext, write: SchemaWrite): Promise<unknown> {
   const { saveSchema } = context;
 
-  return write.adds ? saveSchema(write.snapshot, write.adds) : saveSchema(write.snapshot);
+  return write.isAddOnly ? saveSchema(write.snapshot, write.isAddOnly) : saveSchema(write.snapshot);
 }
 
 function noteSchemaFailure(context: WriterContext, error: unknown, write: SchemaWrite): Error {
@@ -76,23 +76,27 @@ function noteSchemaFailure(context: WriterContext, error: unknown, write: Schema
   // writes it
   const now = context.store.getState();
 
-  noteDemandAfterFailure(context, error, write.onlyGone);
+  noteDemandAfterFailure(context, error, write.shouldWriteOnlyMissing);
 
-  if (says(error, SAVE_SIGN.schemaWritten) && now.schemaEpoch === write.epoch) {
+  if (hasSign(error, SAVE_SIGN.isSchemaWritten) && now.schemaEpoch === write.epoch) {
     markSchemaAfterFailure(context, { error, state: now }, write.mark);
   }
 
   return asError(error);
 }
 
-function noteDemandAfterFailure(context: WriterContext, error: unknown, onlyGone: boolean): void {
-  if (!onlyGone && says(error, SAVE_SIGN.schemaWritten)) {
+function noteDemandAfterFailure(
+  context: WriterContext,
+  error: unknown,
+  shouldWriteOnlyMissing: boolean,
+): void {
+  if (!shouldWriteOnlyMissing && hasSign(error, SAVE_SIGN.isSchemaWritten)) {
     context.demanded = null;
   } else if (
     context.demanded &&
-    (says(error, SAVE_SIGN.sheetKept) || says(error, SAVE_SIGN.schemaWritten))
+    (hasSign(error, SAVE_SIGN.isSheetKept) || hasSign(error, SAVE_SIGN.isSchemaWritten))
   ) {
-    context.demanded.sheetKept = says(error, SAVE_SIGN.sheetKept);
+    context.demanded.isSheetKept = hasSign(error, SAVE_SIGN.isSheetKept);
   }
 }
 
@@ -103,42 +107,49 @@ function markSchemaAfterFailure(
 ): void {
   // `project.json` names another file: which reversal steps that one holds is not known, so they
   // stay as they were and only the part is marked unsaved
-  if (says(error, SAVE_SIGN.schemaMoved)) {
-    context.staleSchema = true;
+  if (hasSign(error, SAVE_SIGN.hasSchemaMoved)) {
+    context.hasStaleSchema = true;
   } else if (mark !== undefined) {
     state.markLinkedWritten?.(DOC_PART.schema, mark, IS_RECORD_FAILED);
 
-    if (says(error, SAVE_SIGN.schemaLost)) {
+    if (hasSign(error, SAVE_SIGN.isSchemaLost)) {
       markContractsUnsaved(context, mark);
     }
   }
 }
 
 function noteSchemaSuccess(context: WriterContext, answer: unknown, write: SchemaWrite): void {
-  context.owed = false;
-  noteDemandAfterSuccess(context, answer, write.onlyGone);
+  context.isSheetOwed = false;
+  noteDemandAfterSuccess(context, answer, write.shouldWriteOnlyMissing);
 
   const after = context.store.getState();
-  const sameEpoch = after.schemaEpoch === write.epoch;
+  const isSameEpoch = after.schemaEpoch === write.epoch;
 
-  context.staleSchema = sameEpoch && after.schemaRev !== write.rev;
+  context.hasStaleSchema = isSameEpoch && after.schemaRev !== write.rev;
 
-  if (sameEpoch) {
+  if (isSameEpoch) {
     markSchemaAfterSuccess(after, write);
   }
 
   // with nothing edited the contracts file may be missing although the schema was found: it is
   // looked for
-  if (sameEpoch && (write.onlyGone || says(answer, SAVE_SIGN.schemaReturned))) {
+  if (
+    isSameEpoch &&
+    (write.shouldWriteOnlyMissing || hasSign(answer, SAVE_SIGN.hasSchemaReturned))
+  ) {
     markContractsUnsaved(context, write.mark);
   }
 }
 
-function noteDemandAfterSuccess(context: WriterContext, answer: unknown, onlyGone: boolean): void {
-  if (!onlyGone) {
+function noteDemandAfterSuccess(
+  context: WriterContext,
+  answer: unknown,
+  shouldWriteOnlyMissing: boolean,
+): void {
+  if (!shouldWriteOnlyMissing) {
     context.demanded = null;
   } else if (context.demanded) {
-    context.demanded.sheetKept = says(answer, SAVE_SIGN.sheetKept);
+    context.demanded.isSheetKept = hasSign(answer, SAVE_SIGN.isSheetKept);
   }
 }
 

@@ -16,7 +16,7 @@ function setup(
     Pick<
       StatusBarProps,
       | 'saveState'
-      | 'autosave'
+      | 'isAutosaveOn'
       | 'nodeCount'
       | 'edgeCount'
       | 'zoomPercent'
@@ -33,7 +33,7 @@ function setup(
   };
   const props: StatusBarProps = {
     saveState: 'saved',
-    autosave: true,
+    isAutosaveOn: true,
     nodeCount: 8,
     edgeCount: 6,
     zoomPercent: 100,
@@ -56,7 +56,7 @@ describe('StatusBar: состояние сохранения', () => {
     ['saving', 'Сохраняется'],
     ['error', 'Ошибка сохранения'],
   ] as const)('%s (автосохранение выключено) -> data-state и текст «%s»', (state, expected) => {
-    setup({ saveState: state, autosave: false });
+    setup({ saveState: state, isAutosaveOn: false });
     const el = screen.getByTestId('save-status');
 
     expect(el.getAttribute('data-state')).toBe(state);
@@ -72,7 +72,7 @@ describe('StatusBar: состояние сохранения', () => {
   ] as const)(
     '%s (автосохранение включено): правка в ожидании записи — «Сохраняется», не «Не сохранено»',
     (state, expected) => {
-      setup({ saveState: state, autosave: true });
+      setup({ saveState: state, isAutosaveOn: true });
       const el = screen.getByTestId('save-status');
 
       expect(el.getAttribute('data-state')).toBe(state);
@@ -81,7 +81,7 @@ describe('StatusBar: состояние сохранения', () => {
   );
 
   it('«Не сохранено» заметно: значок и цвет акцента, а не серый текст строки', () => {
-    setup({ saveState: 'dirty', autosave: false });
+    setup({ saveState: 'dirty', isAutosaveOn: false });
     const el = screen.getByTestId('save-status');
 
     expect(el.querySelector('svg')).not.toBeNull();
@@ -90,25 +90,25 @@ describe('StatusBar: состояние сохранения', () => {
   });
 
   it('значок и акцент есть только у «Не сохранено» при выключенном автосохранении', () => {
-    const { rerender, ...p } = setup({ saveState: 'dirty', autosave: false });
+    const { rerender, ...p } = setup({ saveState: 'dirty', isAutosaveOn: false });
     const marked = () => screen.getByTestId('save-status').classList.contains('text-accent');
 
     expect(marked()).toBe(true);
-    rerender(<StatusBar {...p} saveState="dirty" autosave />);
+    rerender(<StatusBar {...p} saveState="dirty" isAutosaveOn />);
     expect(marked()).toBe(false);
     expect(screen.getByTestId('save-status').querySelector('svg')).toBeNull();
 
     for (const s of ['saved', 'saving', 'error'] as const) {
-      rerender(<StatusBar {...p} saveState={s} autosave={false} />);
+      rerender(<StatusBar {...p} saveState={s} isAutosaveOn={false} />);
       expect(marked(), s).toBe(false);
     }
   });
 
   it('смена автосохранения при ожидающей правке меняет текст в той же области', () => {
-    const { rerender, ...p } = setup({ saveState: 'dirty', autosave: true });
+    const { rerender, ...p } = setup({ saveState: 'dirty', isAutosaveOn: true });
     const el = screen.getByTestId('save-status');
 
-    rerender(<StatusBar {...p} saveState="dirty" autosave={false} />);
+    rerender(<StatusBar {...p} saveState="dirty" isAutosaveOn={false} />);
     expect(screen.getByTestId('save-status')).toBe(el);
     expect(el.textContent).toBe('Не сохранено');
   });
@@ -176,7 +176,7 @@ describe('StatusBar: счётчики', () => {
 
 describe('StatusBar: автосохранение и масштаб', () => {
   it('переключатель отражает autosave и вызывает onToggleAutosave', async () => {
-    const p = setup({ autosave: true });
+    const p = setup({ isAutosaveOn: true });
     const sw = screen.getByTestId('autosave-switch');
 
     expect(sw.getAttribute('role')).toBe('switch');
@@ -200,7 +200,7 @@ describe('StatusBar: автосохранение и масштаб', () => {
   });
 
   it('выключенное автосохранение: aria-checked=false, щелчок тоже вызывает обработчик', async () => {
-    const p = setup({ autosave: false });
+    const p = setup({ isAutosaveOn: false });
     const sw = screen.getByTestId('autosave-switch');
 
     expect(sw.getAttribute('aria-checked')).toBe('false');
@@ -297,7 +297,7 @@ describe('StatusBar: вид контрактов (ux.md 1.1)', () => {
     render(
       <StatusBar
         saveState="saved"
-        autosave
+        isAutosaveOn
         onToggleAutosave={vi.fn()}
         summary={summary}
         escHint="Esc — назад к схеме"

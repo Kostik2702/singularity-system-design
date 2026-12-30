@@ -54,10 +54,10 @@ it('the window remembers a lying edge: the copy is the bytes on the disk, the an
   const there = `\uFEFF${lying({ e_9: list('ї') }, { 'x-team': 'a' }).replaceAll('\n', '\r\n')}`;
 
   await w.put(XC, there);
-  const seen = { text: 'another text', dropped: false };
+  const seen = { text: 'another text', hasDropped: false };
   const { r, told, copies, file, reads } = await write(w, { kind: 'unsure', seen });
 
-  expect(r).toMatchObject({ ok: true, value: { dropped: true } });
+  expect(r).toMatchObject({ ok: true, value: { hasDropped: true } });
   expect(r.ok && r.value.aside).toMatch(/\/schemas\/x\.contracts\.20261225T100000Z\.bak\.json$/);
   expect(copies).toEqual([latin(there)]);
   expect(file).toBe(DONE);
@@ -79,7 +79,7 @@ it.each<[string, object]>([
   const { r, copies, file } = await write(w, { kind: 'unsure' });
 
   expect(r).toMatchObject({ ok: true, value: { aside: null } });
-  expect(r.ok && r.value.dropped).toBeFalsy();
+  expect(r.ok && r.value.hasDropped).toBeFalsy();
   expect(copies).toEqual([]);
   expect(file).toBe(DONE);
 });
@@ -108,7 +108,7 @@ it.each<[string, object, number]>([
   one.st.log = [];
   const r = await saveContracts(one.st, one.project, X.id, MINE, OURS, { ...at, known: KNOWN });
 
-  expect(r).toMatchObject({ ok: true, lost: true });
+  expect(r).toMatchObject({ ok: true, isLost: true });
   // the look that tells the contracts lie there without their sheet (G-26), and the one before the write (G-15)
   expect(one.st.log.filter((c) => c.path.endsWith(XC) && c.op.startsWith('read'))).toHaveLength(2);
   const snap = await w.snap();
@@ -127,10 +127,10 @@ it.each([
     const w = await memoryWorld();
 
     await w.put(XC, there);
-    const seen = { text: lying(), dropped: true };
+    const seen = { text: lying(), hasDropped: true };
     const { r, copies, file } = await write(w, { kind: 'unsure', seen });
 
-    expect(r).toMatchObject({ ok: false, written: false, error: { code } });
+    expect(r).toMatchObject({ ok: false, isWritten: false, error: { code } });
     expect(copies).toEqual([]);
     expect(file).toBe(latin(there));
   },
@@ -153,7 +153,7 @@ it('a large file of the same length that differs at its very end is judged anew'
   await w.put(XC, other);
   const { copies, file } = await write(w, {
     kind: 'unsure',
-    seen: { text: known, dropped: false },
+    seen: { text: known, hasDropped: false },
   });
 
   expect(copies).toHaveLength(1);

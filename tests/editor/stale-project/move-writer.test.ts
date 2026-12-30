@@ -8,10 +8,10 @@ import { createPersistence } from '@/editor/persistence';
 import { X, contractsOf, schemaOf } from '@tests/storage/stale-project/support';
 
 type Answer = { ok?: object; fail?: object; during?: () => void };
-const LOST = { schemaLost: true };
-const WRITTEN = { schemaWritten: true };
-const MOVED = { schemaMoved: true };
-const RETURNED = { ok: { schemaReturned: true } };
+const LOST = { isSchemaLost: true };
+const WRITTEN = { isSchemaWritten: true };
+const MOVED = { hasSchemaMoved: true };
+const RETURNED = { ok: { hasSchemaReturned: true } };
 
 function setup(schema: Answer[], contracts: Answer[]) {
   const base = schemaOf(X.id, X.name) as unknown as { edges: object[] };
@@ -42,7 +42,7 @@ function setup(schema: Answer[], contracts: Answer[]) {
 
   const persistence = createPersistence({
     store,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     // a write that puts the sheet only where there is none is told from the ordinary one (SSD-944, FR-5)
     saveSchema: async (_schema, onlyGone?: true) =>
       answer(onlyGone ? 'schema, only if gone' : 'schema', schema, 'schema'),
@@ -75,8 +75,8 @@ function setup(schema: Answer[], contracts: Answer[]) {
     seen: () => ({
       status: persistence.status,
       reason: persistence.lastError?.message ?? null,
-      contracts: !persistence.contractsSettled(),
-      half: store.getState().linkedHalfSaved,
+      contracts: !persistence.hasSettledContracts(),
+      half: store.getState().hasHalfSavedLink,
     }),
   };
 }
@@ -237,7 +237,7 @@ describe('the dangerous places of the plan', () => {
     await s.save();
     // on the disk: the turned schema alone, so no half; in the window: neither, and both are to be written
     expect(s.seen()).toEqual({ status: 'error', reason: 'schema', contracts: true, half: false });
-    expect(s.store.getState().linkedUnsaved).toBe(true);
+    expect(s.store.getState().hasUnsavedLink).toBe(true);
     expect(s.persistence.hasUnsavedChanges()).toBe(true);
   });
 
@@ -272,7 +272,7 @@ describe('the dangerous places of the plan', () => {
   });
 
   it('a refusal without the sign keeps the order: the schema of a reversal waits (FR-4)', async () => {
-    const s = setup([], [{ fail: {} }, { fail: { contractsWritten: true } }]);
+    const s = setup([], [{ fail: {} }, { fail: { hasWrittenContracts: true } }]);
 
     s.reverse();
     expect(await s.save()).toEqual(['contracts']);

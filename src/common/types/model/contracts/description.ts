@@ -17,8 +17,8 @@ export interface ContractDescription {
 }
 
 export interface ContractDescriptionFlags {
-  incomplete: boolean;
-  formMismatch: boolean;
-  exampleNotJson: boolean;
-  unknownForm: boolean;
+  isIncomplete: boolean;
+  hasFormMismatch: boolean;
+  hasBrokenExample: boolean;
+  isUnknownForm: boolean;
 }

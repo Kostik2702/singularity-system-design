@@ -9,7 +9,7 @@ export function install(context: SessionContext, next: Session | null): void {
   // good. What a reversal said is about the schema left behind: not shown over another one.
   const notice = context.state.notice === context.reversal.notice ? null : context.state.notice;
 
-  setState(context, { session: next, loading: false, notice });
+  setState(context, { session: next, isLoading: false, notice });
 }
 
 /**

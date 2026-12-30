@@ -147,7 +147,7 @@ function partRoots(
 function listTarget(root: FoundPart, path: ContractPath): PartListTarget {
   const walked = walk(root.raw, root.link, path);
 
-  if (!walked.found) {
+  if (!walked.isFound) {
     return { holder: walked.holder, creates: walked.creates };
   }
 

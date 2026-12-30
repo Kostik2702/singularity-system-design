@@ -50,18 +50,18 @@ async function setup() {
   let state: PersistableState = {
     schema: blankSchema({ name: 'v0' }),
     contracts: { kind: 'ready', doc: docOf(schema.id, 'v0') },
-    schemaDirty: false,
-    contractsDirty: true,
+    hasUnsavedSchema: false,
+    hasUnsavedContracts: true,
     schemaEpoch: 0,
     schemaRev: 0,
     contractsRev: 1,
-    linkedUnsaved: false,
-    linkedHalfSaved: false,
+    hasUnsavedLink: false,
+    hasHalfSavedLink: false,
     markSaved: (part) => {
       marked.push(part);
 
       if (part === 'contracts') {
-        set({ contractsDirty: false });
+        set({ hasUnsavedContracts: false });
       }
     },
   };
@@ -82,7 +82,7 @@ async function setup() {
   const editContracts = (name: string) =>
     set({
       contracts: { kind: 'ready', doc: docOf(schema.id, name) },
-      contractsDirty: true,
+      hasUnsavedContracts: true,
       contractsRev: state.contractsRev + 1,
     });
   const p = createPersistence({
@@ -96,7 +96,7 @@ async function setup() {
         throw new Error(result.error.code);
       }
     },
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
   });
 
   return {
@@ -169,7 +169,7 @@ describe('a sliced write of the contracts and the revision of the part', () => {
     expect(yields).toBe(5);
     expect(marked).toEqual(['contracts']);
     expect(p.status).toBe('saved');
-    expect(p.contractsSettled()).toBe(true);
+    expect(p.hasSettledContracts()).toBe(true);
     expect(await storage.readText(cPath)).toBe(serializeContracts(docOf(schemaId, 'v0')));
   });
 });

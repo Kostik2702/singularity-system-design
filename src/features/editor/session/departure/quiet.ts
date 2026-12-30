@@ -1,7 +1,7 @@
 import type { SessionContext } from '@/common/types/features/editor/session-context';
 import type { QuietDeparture } from '@/common/types/features/editor/session-departure';
-import { attempt, stays } from '@/features/editor/session/operations';
-import { refusedSince } from '@/features/editor/session/pending-reversal';
+import { attempt, shouldStay } from '@/features/editor/session/operations';
+import { tellRefusalSince } from '@/features/editor/session/pending-reversal';
 import { laterPressesReleased } from '@/features/editor/session/pointer';
 import { askBeforeLeaving } from './question';
 import {
@@ -41,7 +41,7 @@ async function runQuietWay<Result>(
   const chosenAt = reversal.refusal;
   const hasWaited = await waitForGesture(context);
 
-  if (hasWaited && refusedSince(context, chosenAt)) {
+  if (hasWaited && tellRefusalSince(context, chosenAt)) {
     return stopDeparting(context, to);
   }
 
@@ -87,23 +87,23 @@ async function askAfter<Result>(
   departure: QuietDeparture<Result>,
 ): Promise<Result | null> {
   const { operations } = context;
-  const { go, off, postpones, current } = departure;
+  const { go, isCalledOff, postpones, current } = departure;
 
   if (postpones) {
     await operations.pointerHeld;
     await laterPressesReleased(operations.pressesAtCreate);
 
     // nobody leaves the open schema: nothing to ask
-    if (stays(context)) {
+    if (shouldStay(context)) {
       // so it stays even if what held it is closed by the end: its changes would be dropped
-      operations.unasked = true;
+      operations.isUnasked = true;
 
       return go(false);
     }
   }
 
   // a way out that was called off asks nothing
-  if (off?.()) {
+  if (isCalledOff?.()) {
     return null;
   }
 

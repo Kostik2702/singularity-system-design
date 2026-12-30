@@ -32,18 +32,18 @@ function addMessage(
 ): void {
   const { labels, schema, samples, anchors } = source;
   const read = readContract(samples.get(group));
-  const edgeType = schema.edges.find((e) => e.id === group.sample.edgeId)?.type ?? '';
-  const d = describeContract(read, edgeType);
-  const unnamed = group.key.name.trim() === '';
-  const title = unnamed ? labels.unnamedMessage : (d.title ?? labels.untitled);
-  const flags = queueMarks(labels, d);
-  const conflict = group.conflict ? mark(labels.conflict) : '';
+  const edgeType = schema.edges.find((edge) => edge.id === group.sample.edgeId)?.type ?? '';
+  const description = describeContract(read, edgeType);
+  const isUnnamed = group.key.name.trim() === '';
+  const title = isUnnamed ? labels.unnamedMessage : (description.title ?? labels.untitled);
+  const flags = queueMarks(labels, description);
+  const conflict = group.hasConflict ? mark(labels.conflict) : '';
 
   blocks.push([`#### <a id="${anchors.get(group)}"></a>${inline(title)}${flags}${conflict}`]);
 
   // The signature of a record that was not read is its form key, which is not printed.
-  if (read.known && d.signature !== '' && d.signature !== title) {
-    blocks.push([`**${labels.signature}:** ${codeSpan(d.signature)}`]);
+  if (read.isKnown && description.signature !== '' && description.signature !== title) {
+    blocks.push([`**${labels.signature}:** ${codeSpan(description.signature)}`]);
   }
 
   addParticipants(source, blocks, group);
@@ -59,7 +59,9 @@ function addParticipants(
   const people = (role: QueueRole): string =>
     [
       ...new Set(
-        group.copies.filter((c) => c.role === role).map((c) => nameOf(names, c.participantId)),
+        group.copies
+          .filter((copy) => copy.role === role)
+          .map((copy) => nameOf(names, copy.participantId)),
       ),
     ].join(', ');
 
@@ -80,7 +82,7 @@ function messageParts(
   read: ContractRead,
   group: QueueMessageGroup,
 ): MarkdownBlocks {
-  if (!read.known) {
+  if (!read.isKnown) {
     return text(labels.description, rawCommonParts(read.raw).description);
   }
 
@@ -88,8 +90,8 @@ function messageParts(
     return [];
   }
 
-  const c = read.contract;
-  const edge = schema.edges.find((e) => e.id === group.sample.edgeId);
+  const contract = read.contract;
+  const edge = schema.edges.find((candidate) => candidate.id === group.sample.edgeId);
   const ctx: MarkdownPartsContext = {
     labels,
     endNames: edge
@@ -97,5 +99,5 @@ function messageParts(
       : { from: '', to: '' },
   };
 
-  return [...text(labels.description, c.description), ...formParts(ctx, c)];
+  return [...text(labels.description, contract.description), ...formParts(ctx, contract)];
 }

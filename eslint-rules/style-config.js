@@ -37,7 +37,7 @@ const FOREIGN_CALLS = [
   'JSON.stringify',
   // i18next, zod, vitest and its matchers
   'addResourceBundle',
-  'z.catch',
+  'zod.catch',
   'vi.stubEnv',
   'toHaveBeenCalledWith',
   'toHaveBeenLastCalledWith',
@@ -59,6 +59,8 @@ const MORE_TEST_SUPPORT = [
 
 /** Yes/no names somebody else chose: see the reason at each. */
 const FOREIGN_NAMES = [
+  // a field of the saved settings file
+  'autosave',
   // attributes of HTML and the props of Radix and React Flow that repeat them
   'checked',
   'disabled',

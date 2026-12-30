@@ -48,7 +48,7 @@ const reset = () => {
 };
 
 const provider = (handles: boolean, send: WaypointCommandSender, layer: number) => (
-  <SheetContextProvider handles={handles} sendWaypoints={send} labelLayer={layer}>
+  <SheetContextProvider shouldShowHandles={handles} sendWaypoints={send} labelLayer={layer}>
     {probes}
   </SheetContextProvider>
 );

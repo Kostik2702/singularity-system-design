@@ -51,7 +51,7 @@ describe('the contracts view while its chunk is loading (SSD-539)', () => {
     const props = {
       model: {
         unsavedWork: { setDraftFlusher: vi.fn() },
-        busy: false,
+        isBusy: false,
         leave: vi.fn(),
         project: { manifest: { name: 'P', schemas: [] } },
       },
@@ -130,7 +130,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
     const props = {
       model: {
         unsavedWork: { setDraftFlusher: vi.fn() },
-        busy: false,
+        isBusy: false,
         leave: vi.fn(),
         project: { manifest: { name: 'P', schemas: [] } },
       },
@@ -145,7 +145,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
       selection: { kind: 'edge', edgeId: 'e1' },
       onSelectionChange: vi.fn(),
       onExit: vi.fn(),
-      reversalHeld: () => held,
+      isReversalHeld: () => held,
     } as unknown as ContractsBranchProps;
 
     render(
@@ -189,7 +189,7 @@ describe('the contracts view while a reversal waits for the contracts (SSD-753)'
         onExit={vi.fn()}
         onRetry={vi.fn()}
         onStartOver={vi.fn()}
-        historyHeld={() => held}
+        isHistoryHeld={() => held}
         renderFrame={(parts) => (
           <>
             {parts.content}

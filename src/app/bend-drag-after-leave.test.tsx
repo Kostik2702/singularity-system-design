@@ -76,7 +76,7 @@ async function setup() {
   storage.log.length = 0;
 
   const work: { current: UnsavedWork | null } = { current: null };
-  const guard = createCloseGuard({ getWork: () => work.current, getAutosave: () => false });
+  const guard = createCloseGuard({ getWork: () => work.current, isAutosaveOn: () => false });
   // The screen stays mounted when it is left: this is the stretch between the decision and the unmount.
   const left = { hook: () => {} };
   const onBack = vi.fn(() => left.hook());

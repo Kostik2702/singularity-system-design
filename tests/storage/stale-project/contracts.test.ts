@@ -25,11 +25,11 @@ const NOT_JSON = '<<<<<<< HEAD\n';
 const BAK = /\.bak\.json$/;
 const copies = async (w: World) => (await w.names()).filter((n) => BAK.test(n));
 
-/** Refused before anything was written: the code, `written: false`, no copy, every file as it was. */
+/** Refused before anything was written: the code, `isWritten: false`, no copy, every file as it was. */
 async function untouched(w: World, code: string, act: () => Promise<unknown>): Promise<void> {
   const before = await w.snap();
 
-  expect(await act()).toMatchObject({ ok: false, error: { code }, written: false, aside: null });
+  expect(await act()).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
   expect(await w.snap()).toEqual(before);
 }
 
@@ -226,7 +226,7 @@ it.each<[string, (w: World) => Promise<void>]>([
     const before = await w.snap();
     const r = await one.contracts(X.id, '/edit');
 
-    expect(r).toMatchObject({ ok: true, lost: true });
+    expect(r).toMatchObject({ ok: true, isLost: true });
     expect(r).not.toHaveProperty('restored');
     expect(JSON.parse(await w.get(XC))).toEqual(contractsOf(X.id, '/edit'));
     expect(without(await w.snap(), XC)).toEqual(without(before, XC));

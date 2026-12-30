@@ -10,7 +10,7 @@ export function sequenceSteps(row: ContractListRow, t: Translate): SequenceStep[
     key: step.key,
     from: step.from,
     to: step.to,
-    dashed: step.dashed,
+    isDashed: step.isDashed,
     // A caption can be cut off: the tooltip holds it in full, or all the tags of an outcome arrow.
     title: step.tags.length > 0 ? step.tags.map((tag) => tag.text).join(', ') : stepLabel(step, t),
     // Without the space the captions of the steps run together ("publishesreads", "/login200").

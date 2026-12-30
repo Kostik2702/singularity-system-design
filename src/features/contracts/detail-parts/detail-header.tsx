@@ -2,10 +2,10 @@ import type { DetailHeaderProps } from '@/common/types/features/contracts/contra
 import { Marks, marksOf } from '@/features/contracts/marks';
 import { isFilled } from './is-filled';
 
-export function DetailHeader({ row, edge, title, contract, editing, t }: DetailHeaderProps) {
+export function DetailHeader({ row, edge, title, contract, isEditing, t }: DetailHeaderProps) {
   const { description } = row;
   const signature = description.flow?.request.label ?? description.signature;
-  const summary = editing ? undefined : contract?.description;
+  const summary = isEditing ? undefined : contract?.description;
 
   return (
     <header className="flex flex-col gap-1">

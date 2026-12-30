@@ -61,7 +61,7 @@ function refused(store: EditorStore, command: EditorCommand, code = 'invalid_pat
     canUndo: false,
     canRedo: false,
     isDirty: false,
-    contractsDirty: false,
+    hasUnsavedContracts: false,
   });
 
   return error!;
@@ -353,7 +353,7 @@ describe('S-8 after a refusal the autosave works', () => {
     const again = createProjectSession({
       storage: w.storage,
       initial: unwrap(await openProject(w.storage, w.project.dir)),
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
       onLeave: () => undefined,
     });
 

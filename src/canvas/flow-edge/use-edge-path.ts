@@ -15,7 +15,7 @@ export function useEdgePath(edge: ShapedEdge, { lane, nameHeights }: EdgeLineSha
   // A search round the nodes takes up to a few ms and a drag asks for one at every move, so while a bend
   // of this line or a node at its end is dragged it is drawn plain, and looked for once when the drag ends.
   const [isHandleMoving, setIsHandleMoving] = useState(false);
-  const isPlain = isHandleMoving || edge.data?.moving === true;
+  const isPlain = isHandleMoving || edge.data?.isMoving === true;
   const line = useMemo(() => {
     const from: PathAnchor = { x: sourceX, y: sourceY, side: sourcePosition };
     const to: PathAnchor = { x: targetX, y: targetY, side: targetPosition };

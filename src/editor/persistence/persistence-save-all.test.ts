@@ -19,7 +19,7 @@ function setup(autosave: boolean, save?: (schema: SchemaFile) => Promise<unknown
     store,
     saveSchema: write,
     saveContracts: noContracts,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
   });
   const edit = (name: string) => store.getState().dispatch({ type: 'renameSchema', name });
 

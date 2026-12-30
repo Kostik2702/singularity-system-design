@@ -12,7 +12,7 @@ const gallery: GalleryDefinition = {
       name: 'открыта / normal',
       render: () => (
         <div className={slot}>
-          <Tooltip inline open content="Undo last change">
+          <Tooltip isInline open content="Undo last change">
             <Button>Undo</Button>
           </Tooltip>
         </div>
@@ -22,7 +22,7 @@ const gallery: GalleryDefinition = {
       name: 'открыта / hover',
       render: () => (
         <div className={slot}>
-          <Tooltip inline open content="Undo last change">
+          <Tooltip isInline open content="Undo last change">
             <Button data-preview-hover>Undo</Button>
           </Tooltip>
         </div>
@@ -32,7 +32,7 @@ const gallery: GalleryDefinition = {
       name: 'открыта / focus',
       render: () => (
         <div className={slot}>
-          <Tooltip inline open content="Undo last change">
+          <Tooltip isInline open content="Undo last change">
             <Button data-preview-focus>Undo</Button>
           </Tooltip>
         </div>
@@ -42,7 +42,7 @@ const gallery: GalleryDefinition = {
       name: 'открыта / disabled',
       render: () => (
         <div className={slot}>
-          <Tooltip inline open content="Nothing to undo">
+          <Tooltip isInline open content="Nothing to undo">
             <Button disabled>Undo</Button>
           </Tooltip>
         </div>

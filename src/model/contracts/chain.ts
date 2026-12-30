@@ -3,7 +3,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { QueueMember } from '@/common/types/model/contracts/queue';
 import type { SchemaGraph, ChainContractSelection } from '@/common/types/model/contracts/selection';
 import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
-import { compareCodePoints, isNamed, queueMembers, sameContent } from './queue';
+import { compareCodePoints, isNamed, queueMembers, hasSameContent } from './queue';
 
 /**
  * Messages one of the two edges publishes and the other reads, matched by channel and name. `conflicts` counts
@@ -16,16 +16,17 @@ export function chainMessages(
 ): ChainMessages {
   const [firstId, secondId] = chain.edges;
   const members = queueMembers(schema, contracts, chain.queueId).filter(
-    (m) => (m.copy.edgeId === firstId || m.copy.edgeId === secondId) && isNamed(m.name),
+    (member) =>
+      (member.copy.edgeId === firstId || member.copy.edgeId === secondId) && isNamed(member.name),
   );
   // The first copy of an edge, a role and a key stands for it: a repeat is a warning of the edge, not an item.
   const slot = new Map<string, QueueMember>();
 
-  for (const m of members) {
-    const k = JSON.stringify([m.copy.edgeId, m.copy.role, m.channel, m.name]);
+  for (const member of members) {
+    const key = JSON.stringify([member.copy.edgeId, member.copy.role, member.channel, member.name]);
 
-    if (!slot.has(k)) {
-      slot.set(k, m);
+    if (!slot.has(key)) {
+      slot.set(key, member);
     }
   }
 
@@ -51,18 +52,21 @@ export function chainMessages(
       },
       name: pub.name,
       channel: pub.channel,
-      publisherOnFirst: pub.copy.edgeId === firstId,
+      isPublisherOnFirst: pub.copy.edgeId === firstId,
     });
   }
 
   found.sort(
-    (a, b) =>
-      compareCodePoints(a.name, b.name) ||
-      compareCodePoints(a.channel, b.channel) ||
-      Number(b.publisherOnFirst) - Number(a.publisherOnFirst),
+    (left, right) =>
+      compareCodePoints(left.name, right.name) ||
+      compareCodePoints(left.channel, right.channel) ||
+      Number(right.isPublisherOnFirst) - Number(left.isPublisherOnFirst),
   );
 
-  return { items: found.map((f) => f.item), conflicts: countConflicts(slot.values(), firstId) };
+  return {
+    items: found.map((sortable) => sortable.item),
+    conflicts: countConflicts(slot.values(), firstId),
+  };
 }
 
 /** One per role. */
@@ -70,14 +74,15 @@ function countConflicts(members: Iterable<QueueMember>, firstId: string): number
   // Nested maps: a joined string could not tell channel `a` + name `b:c` from channel `a:b` + name `c`.
   const byChannel = new Map<string, Map<string, [QueueMember[], QueueMember[]]>>();
 
-  for (const m of members) {
-    const byName = byChannel.get(m.channel) ?? new Map<string, [QueueMember[], QueueMember[]]>();
+  for (const member of members) {
+    const byName =
+      byChannel.get(member.channel) ?? new Map<string, [QueueMember[], QueueMember[]]>();
 
-    byChannel.set(m.channel, byName);
-    const sides = byName.get(m.name) ?? [[], []];
+    byChannel.set(member.channel, byName);
+    const sides = byName.get(member.name) ?? [[], []];
 
-    byName.set(m.name, sides);
-    sides[m.copy.edgeId === firstId ? 0 : 1].push(m);
+    byName.set(member.name, sides);
+    sides[member.copy.edgeId === firstId ? 0 : 1].push(member);
   }
 
   let conflicts = 0;
@@ -85,9 +90,11 @@ function countConflicts(members: Iterable<QueueMember>, firstId: string): number
   for (const byName of byChannel.values()) {
     for (const [first, second] of byName.values()) {
       // Two roles of one edge are not compared with each other. With one edge twice `second` stays empty.
-      const differs = first.some((a) => second.some((b) => !sameContent(a.raw, b.raw)));
+      const hasDifference = first.some((left) =>
+        second.some((right) => !hasSameContent(left.raw, right.raw)),
+      );
 
-      if (differs) {
+      if (hasDifference) {
         conflicts += 1;
       }
     }

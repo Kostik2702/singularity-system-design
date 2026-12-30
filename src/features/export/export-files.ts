@@ -61,7 +61,7 @@ async function collectItems(request: ExportRequest): Promise<ExportItem[]> {
 /** Writes files into `folder`, creating it before the first one; keeps the full paths in writing order. */
 function folderWriter(storage: StorageAdapter, folder: string) {
   const written: string[] = [];
-  let made = false;
+  let isFolderMade = false;
   const guarded = async (failingAt: () => string, task: () => Promise<void>) => {
     try {
       await task();
@@ -74,12 +74,12 @@ function folderWriter(storage: StorageAdapter, folder: string) {
     guarded(
       () => folder,
       async () => {
-        if (made) {
+        if (isFolderMade) {
           return;
         }
 
         await storage.mkdir(folder);
-        made = true;
+        isFolderMade = true;
       },
     );
 

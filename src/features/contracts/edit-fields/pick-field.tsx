@@ -4,12 +4,12 @@ import { getAt, pathKey, str } from '@/features/contracts/edit-support';
 import { warningsAt } from '@/features/contracts/field-shared';
 import { PickFieldView } from './pick-field-view';
 
-export function PickField({ path, label, options, hideLabel }: PickFieldProps) {
+export function PickField({ path, label, options, isLabelHidden }: PickFieldProps) {
   const key = pathKey(path);
   const commands = useEditCommands();
   const view = useEditSelect((data) => ({
     value: str(getAt(data.raw, path)),
-    first: key === data.firstKey,
+    isFirst: key === data.firstKey,
     warnings: warningsAt(data.warnings, path),
   }));
 
@@ -18,7 +18,7 @@ export function PickField({ path, label, options, hideLabel }: PickFieldProps) {
       path={path}
       label={label}
       options={options}
-      hideLabel={hideLabel}
+      isLabelHidden={isLabelHidden}
       commands={commands}
       {...view}
     />

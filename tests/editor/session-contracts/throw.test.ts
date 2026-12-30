@@ -41,7 +41,7 @@ describe('С-17: a throwing read (TH1, moved from SSD-524)', () => {
       queue,
       store,
       schemaId: made.schema.id,
-      contractsSettled: () => true,
+      hasSettledContracts: () => true,
       isCurrent: () => true,
       onAside: () => {},
     });

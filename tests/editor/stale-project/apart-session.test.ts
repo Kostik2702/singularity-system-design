@@ -1,9 +1,10 @@
 // @vitest-environment node
 // SSD-835 (tester): FR-20 below the screen: the button of the bar with loaded contracts and no edit (S-12, rows 1 and
-// 2), and what `saveSchema(…, { onlyGone })` may touch (G-44): the own file of X on the disk is never replaced.
+// 2), and what `saveSchema(…, { shouldWriteOnlyMissing })` may touch (G-44):
+// the own file of X on the disk is never replaced.
 import { describe, expect, it } from 'vitest';
 import type { Project } from '@/common/types/storage/project';
-import { barStands } from '@/features/editor/screen/project-session';
+import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf, saveSchema } from '@/storage/projects';
 import {
   X,
@@ -38,7 +39,7 @@ describe('S-12: loaded contracts, no edit: «Сохранить схему» wri
     const { contracts } = await out(s.w);
 
     expect((await s.session.rename(Z.id, 'zed')).ok).toBe(true);
-    expect(barStands(s.session.getSnapshot(), autosave)).toBe(true);
+    expect(isLostBarShown(s.session.getSnapshot(), autosave)).toBe(true);
     s.session.saveLost();
     await until(() => expect(s.status()).toBe('saved'));
     await until(async () => expect(await s.w.has(XC)).toBe(true));
@@ -70,7 +71,8 @@ describe('G-44: `onlyGone`', () => {
       st,
       project,
       before,
-      run: (p: Project = project) => saveSchema(st, p, mine, { ...at, onlyGone }),
+      run: (p: Project = project) =>
+        saveSchema(st, p, mine, { ...at, shouldWriteOnlyMissing: onlyGone }),
     };
   };
 
@@ -143,7 +145,7 @@ describe('G-44: `onlyGone`', () => {
 
       expect(await s.run()).toMatchObject({
         ok: true,
-        ...(what.startsWith('gone') ? { lost: true } : {}),
+        ...(what.startsWith('gone') ? { isLost: true } : {}),
       });
       expect(await s.w.markIn(X.id)).toBe('of the window');
       await s.w.healthy();
@@ -169,7 +171,7 @@ describe('G-44: `onlyGone`', () => {
       ]);
     });
 
-    expect(await s.run()).toMatchObject({ ok: true, lost: true });
+    expect(await s.run()).toMatchObject({ ok: true, isLost: true });
     expect(await s.w.get(X.file)).toBe(other);
     expect(await s.w.fileOf(X.id)).toBe('schemas/x-2.json');
     await s.w.healthy();

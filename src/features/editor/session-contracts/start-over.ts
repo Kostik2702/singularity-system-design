@@ -26,7 +26,7 @@ export async function startContractsOver(
 ): Promise<ContractsStartOverResult | null> {
   const { storage, store, schemaId, isCurrent } = context;
 
-  if (!isCurrent() || context.starting) {
+  if (!isCurrent() || context.isStartingOver) {
     return null;
   }
 
@@ -36,7 +36,7 @@ export async function startContractsOver(
     return null;
   }
 
-  context.starting = true;
+  context.isStartingOver = true;
 
   try {
     const seen: SeenWriteFailure = {};
@@ -57,7 +57,7 @@ export async function startContractsOver(
 
     return finishStartOver(context, phase.block, landed);
   } finally {
-    context.starting = false;
+    context.isStartingOver = false;
   }
 }
 
@@ -67,14 +67,14 @@ function landedOf(
   result: ProjectResult<SetAsideValue>,
   failure: ContractsWriteFailure | undefined,
 ): LandedStartOver | null {
-  const isRepeated = failure?.repeated === true;
+  const isRepeated = failure?.isRepeated === true;
 
   if (result.ok) {
     return { made: result.value, doc: result.value.doc, isRepeated };
   }
 
   // only the stamp failed: the disk holds the empty file and the copy, the phase follows the disk
-  if (failure?.written) {
+  if (failure?.isWritten) {
     return { made: failure, doc: emptyContractsFile(context.schemaId), isRepeated };
   }
 
@@ -103,7 +103,7 @@ function refuseStartOver(
   }
 
   // the panel's own words are about a folder that is not writable: only a failed write is that
-  if (error && (error.code !== PROJECT_ERROR.io || error.reading)) {
+  if (error && (error.code !== PROJECT_ERROR.io || error.isReading)) {
     refused?.(error);
   }
 }
@@ -130,7 +130,7 @@ function finishStartOver(
     }
 
     // the user went back meanwhile: the disk is right, the next entry reads it
-    if (context.inView && store.getState().contracts.kind === CONTRACTS_PHASE.blocked) {
+    if (context.isInView && store.getState().contracts.kind === CONTRACTS_PHASE.blocked) {
       const token = store.getState().beginContractsLoad();
 
       store
@@ -149,14 +149,14 @@ function tellStartedOver(
   copy: AsideCopy,
 ): void {
   const { onAside } = context;
-  // a known owner is named whatever the panel was; `dropped` is the reason of an earlier write's
+  // a known owner is named whatever the panel was; `hasDropped` is the reason of an earlier write's
   // copy
-  const appeared =
-    copy.dropped ||
+  const hasAppeared =
+    copy.hasDropped ||
     (block.code === CONTRACTS_READ_FAILURE.missing && typeof copy.other !== 'object');
 
-  if (appeared) {
-    onAside({ path: copy.path, dropped: copy.dropped }, CONTRACTS_ASIDE_CAUSE.appeared);
+  if (hasAppeared) {
+    onAside({ path: copy.path, hasDropped: copy.hasDropped }, CONTRACTS_ASIDE_CAUSE.appeared);
   } else {
     onAside(copy, CONTRACTS_ASIDE_CAUSE.startedOver);
   }

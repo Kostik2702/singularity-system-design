@@ -34,7 +34,7 @@ export function SavedApartDialog({ shown, name, onKeep, onDelete }: SavedApartDi
       description={
         <>
           {t('editor.screen.savedApart.text', { name })}
-          {shown?.lacks ? ` ${t('editor.screen.savedApart.noContracts')}` : null}
+          {shown?.isMissingContracts ? ` ${t('editor.screen.savedApart.noContracts')}` : null}
         </>
       }
       actions={

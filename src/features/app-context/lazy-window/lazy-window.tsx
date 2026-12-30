@@ -16,7 +16,7 @@ import { PendingLayer } from './pending-layer';
 const loaded = new WeakMap<() => Promise<unknown>, unknown>();
 
 /** A window other than the layer and the window of the refusal, which holds `retry`, is open. */
-function otherWindow(layer: Element | null, retry: Element | null) {
+function isOtherWindow(layer: Element | null, retry: Element | null) {
   return [...document.querySelectorAll('[role="dialog"]')].some(
     (el) => el !== layer && !el.contains(retry),
   );
@@ -27,7 +27,13 @@ function otherWindow(layer: Element | null, retry: Element | null) {
  * window with "Try again" and "Close" stands there if the code does not come. Once here the window
  * stays mounted, `open` or not, so it keeps what was chosen in it.
  */
-export function LazyWindow<M>({ open, onClose, title, load, children }: LazyWindowProps<M>) {
+export function LazyWindow<Module>({
+  open,
+  onClose,
+  title,
+  load,
+  children,
+}: LazyWindowProps<Module>) {
   const { t } = useTranslation();
   // `swap`: the window of the refusal gives the focus back before the window that came takes it.
   const [phase, setPhase] = useState<LazyWindowPhase>(LAZY_PHASE.idle);
@@ -36,10 +42,10 @@ export function LazyWindow<M>({ open, onClose, title, load, children }: LazyWind
     setPhase(LAZY_PHASE.idle);
   }
 
-  const code = loaded.get(load) as M | undefined;
+  const code = loaded.get(load) as Module | undefined;
   const isAwaited = phase === LAZY_PHASE.idle || phase === LAZY_PHASE.retrying;
-  const loading = open && code === undefined && isAwaited;
-  const covering = loading && phase === LAZY_PHASE.idle;
+  const isLoading = open && code === undefined && isAwaited;
+  const isCovering = isLoading && phase === LAZY_PHASE.idle;
   const layer = useRef<HTMLDivElement>(null);
   const retry = useRef<HTMLButtonElement>(null);
   const close = useRef(onClose);
@@ -49,20 +55,20 @@ export function LazyWindow<M>({ open, onClose, title, load, children }: LazyWind
   });
 
   useEffect(() => {
-    if (!loading) {
+    if (!isLoading) {
       return;
     }
 
     return readWindowCode({ load, phase, setPhase, layer, retry, close });
-  }, [loading, phase, load]);
+  }, [isLoading, phase, load]);
 
   useEffect(() => {
-    if (!covering) {
+    if (!isCovering) {
       return;
     }
 
     return holdCoveredKeys(layer, close);
-  }, [covering]);
+  }, [isCovering]);
 
   useEffect(() => moveOnAfter(phase, retry, setPhase), [phase]);
 
@@ -81,7 +87,7 @@ export function LazyWindow<M>({ open, onClose, title, load, children }: LazyWind
 
   return (
     <>
-      {covering ? <PendingLayer ref={layer} label={t('app.loading')} /> : null}
+      {isCovering ? <PendingLayer ref={layer} label={t('app.loading')} /> : null}
       <FailedWindow
         title={title}
         phase={phase}
@@ -94,12 +100,12 @@ export function LazyWindow<M>({ open, onClose, title, load, children }: LazyWind
 }
 
 /** Reads the code and shows the answer; returns how to stop waiting for it. */
-function readWindowCode<M>(read: WindowCodeRead<M>): () => void {
+function readWindowCode<Module>(read: WindowCodeRead<Module>): () => void {
   const { load, phase } = read;
   // closed or gone: the answer does nothing, the code is still remembered
-  let gone = false;
+  let isGone = false;
   const answer = (next: LazyWindowAnswer) => {
-    if (!gone) {
+    if (!isGone) {
       showAnswer(read, next);
     }
   };
@@ -113,16 +119,16 @@ function readWindowCode<M>(read: WindowCodeRead<M>): () => void {
   );
 
   return () => {
-    gone = true;
+    isGone = true;
   };
 }
 
 /** Shows the answer, unless another window is open by now: then the opening is cancelled. */
-function showAnswer<M>(
-  { setPhase, layer, retry, close }: WindowCodeRead<M>,
+function showAnswer<Module>(
+  { setPhase, layer, retry, close }: WindowCodeRead<Module>,
   next: LazyWindowAnswer,
 ): void {
-  if (!otherWindow(layer.current, retry.current)) {
+  if (!isOtherWindow(layer.current, retry.current)) {
     return setPhase(next);
   }
 
@@ -138,7 +144,7 @@ function holdCoveredKeys(
 ): () => void {
   // the layer takes no focus, so the keys still reach the page under it
   const onKey = (event: globalThis.KeyboardEvent) => {
-    if (otherWindow(layer.current, null)) {
+    if (isOtherWindow(layer.current, null)) {
       return;
     }
 

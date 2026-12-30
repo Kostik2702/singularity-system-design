@@ -263,7 +263,7 @@ describe('S-14: "Reverse" pressed while the window waits for a long write', () =
     await t.release(write);
     await held.reached;
     await calm();
-    expect(t.box.commands.reversePending).toBe(true);
+    expect(t.box.commands.isReversePending).toBe(true);
     expect(close.state).toBe('deciding');
     expect(t.windowAsked).toEqual([]);
     await t.release(held);
@@ -356,7 +356,7 @@ describe('S-27, S-32: "close anyway", and the window did not close', () => {
     expect(step(t)).toBe(false);
     expect(await t.files()).toEqual(t.initial);
     expect(t.notices).toEqual([]);
-    expect(t.box.commands.reversePending).toBe(false);
+    expect(t.box.commands.isReversePending).toBe(false);
     await t.press();
     await pass(1000);
     expect(await t.pair()).toEqual(REVERSED);
@@ -371,7 +371,7 @@ describe('S-27, S-32: "close anyway", and the window did not close', () => {
 
     await t.answerWindow('discard');
     t.guard.onCloseFailed();
-    expect(t.box.commands.reversePending).toBe(true);
+    expect(t.box.commands.isReversePending).toBe(true);
     await t.release(held);
     await pass(1000);
     expect(await t.pair()).toEqual(REVERSED);

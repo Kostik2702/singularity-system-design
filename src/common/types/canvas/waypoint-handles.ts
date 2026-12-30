@@ -12,7 +12,7 @@ export interface WaypointDrag {
   /** What the drag has sent and `waypoints` has not shown yet: any other change of the bends is not its own. */
   sent: (readonly Point[])[];
   /** Whether the pointer has moved since it went down: only then is the line drawn plain (`onMoving`). */
-  moving: boolean;
+  isMoving: boolean;
   /** Where the pointer was in the last event of the drag, in client px. */
   x: number;
   y: number;
@@ -23,7 +23,7 @@ export interface WaypointHandlesProps {
   waypoints: readonly Point[];
   send: WaypointCommandSender;
   /** Told when a drag starts to move a bend and when it ends: the line is not looked for round the nodes meanwhile. */
-  onMoving: (moving: boolean) => void;
+  onMoving: (isMoving: boolean) => void;
 }
 
 export interface SheetPress {
@@ -60,7 +60,7 @@ export interface BendDragContext {
   readonly edgeId: string;
   readonly waypoints: readonly Point[];
   readonly send: WaypointCommandSender;
-  readonly onMoving: (moving: boolean) => void;
+  readonly onMoving: (isMoving: boolean) => void;
   readonly screenToFlowPosition: ReactFlowInstance['screenToFlowPosition'];
   /** The bends as last rendered. */
   readonly shown: RefObject<readonly Point[]>;

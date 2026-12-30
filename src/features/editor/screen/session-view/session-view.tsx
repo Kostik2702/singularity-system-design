@@ -37,7 +37,7 @@ export function SessionView({ session, children, ...props }: MaybeSessionViewPro
           {...props}
           session={session}
           addRef={addRef}
-          exportOpen={isExportOpen}
+          isExportOpen={isExportOpen}
           onExportOpen={onExportOpen}
           onContracts={onContracts}
         />

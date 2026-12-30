@@ -1,11 +1,11 @@
 import { Fragment, memo } from 'react';
 import type { OutcomeTagsProps } from '@/common/types/features/contracts/contract-row';
 import { Tag } from '@/ui/components/tag';
-import { sameValue } from '@/features/contracts/same-value';
+import { isSameValue } from '@/features/contracts/same-value';
 import { trimTags } from '@/features/contracts/rows';
 
-export const OutcomeTags = memo(function OutcomeTags({ step, all, t }: OutcomeTagsProps) {
-  const { shown, hidden } = all ? { shown: step.tags, hidden: 0 } : trimTags(step.tags);
+export const OutcomeTags = memo(function OutcomeTags({ step, shouldShowAll, t }: OutcomeTagsProps) {
+  const { shown, hidden } = shouldShowAll ? { shown: step.tags, hidden: 0 } : trimTags(step.tags);
 
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -24,4 +24,4 @@ export const OutcomeTags = memo(function OutcomeTags({ step, all, t }: OutcomeTa
       )}
     </span>
   );
-}, sameValue);
+}, isSameValue);

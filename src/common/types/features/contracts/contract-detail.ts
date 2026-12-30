@@ -115,7 +115,7 @@ export interface DetailHeaderProps {
   edge: SliceEdge;
   title: string;
   contract: Contract | null;
-  editing: boolean;
+  isEditing: boolean;
   t: Translate;
 }
 
@@ -132,14 +132,14 @@ export interface DetailSchemeProps {
 
 export interface DetailWarningsProps {
   row: ContractListRow;
-  editing: boolean;
+  isEditing: boolean;
   t: Translate;
 }
 
 export interface DetailResponsibilityProps {
   edge: SliceEdge;
   contract: Contract | null;
-  editing: boolean;
+  isEditing: boolean;
   t: Translate;
 }
 

@@ -167,7 +167,7 @@ behind stays in the folder for good.
 
 Whose the two files are is said by the ids inside them, not by the name: a file of a schema that stays is not removed,
 nor are contracts whose `schemaId` names another schema, nor a file that cannot be read (`removeFilesOfDeleted`). When
-`project.json` has lost the entry already, or the file is named by the id of the schema (`namedByOwnId`), only a file
+`project.json` has lost the entry already, or the file is named by the id of the schema (`isNamedByOwnId`), only a file
 that says it is of this schema goes. When another writer deleted the schema first, what lies under its names by now may
 be all there is of another schema.
 
@@ -209,10 +209,10 @@ Writes the schema into its file, then sets `updatedAt` (of the project and of th
 - A `project.json` of a newer format (`newer_version`) means a project of a newer app: it is refused before the schema
   file and nothing is written. Nor is anything written into a folder that holds another project.
 - Every error that comes after this save wrote a file of the schema, in the first run or in the repeat, carries
-  `schemaWritten`: the disk may hold what was given. It is absent when nothing was written. Which path is named by the
+  `isSchemaWritten`: the disk may hold what was given. It is absent when nothing was written. Which path is named by the
   end does not matter for it: a mark too many costs one more write, while a mark too few leaves an undone edit on the
   disk under "saved". When `project.json` names another file than the one written, or has lost the entry with that
-  file, the error carries `schemaMoved` too: what was written is not in the file the project will open.
+  file, the error carries `hasSchemaMoved` too: what was written is not in the file the project will open.
 - The file is the one `project.json` names now. A schema whose entry is gone from it (deleted in another window) is
   saved all the same, under its id and name, and its entry comes back: into its previous file while that is free, else
   under the next free name (`freeFileFor`). So is a schema whose path is given to another between the two reads of
@@ -221,13 +221,13 @@ Writes the schema into its file, then sets `updatedAt` (of the project and of th
   had together with its file, the save is repeated from the start: into that file, or as for a schema gone from
   `project.json`.
 - A save of a schema whose entry is gone from `project.json` and whose file is not its own says so, passed or failed:
-  `lost` of the result, `schemaLost` of the error. So does one whose path was given to another between the two reads.
+  `isLost` of the result, `isSchemaLost` of the error. So does one whose path was given to another between the two reads.
   Each run of a repeated save answers for itself.
 - A save that put the schema file where there was none answers as when the entry comes back, so that the contracts
   follow, also when `project.json` had the entry all along or is not there: the schema is in `restored`, a failure
-  after the file carries `schemaLost`. `lost` of a passed save stays what it was.
+  after the file carries `isSchemaLost`. `isLost` of a passed save stays what it was.
 - The file is read once before it is written. Under an entry that is there, or without `project.json`: a file that
-  holds another schema is refused (`schema_mismatch`; `manifest_unreadable` without `schemaWritten` when
+  holds another schema is refused (`schema_mismatch`; `manifest_unreadable` without `isSchemaWritten` when
   `project.json` cannot be read), one of this schema in a newer format is `newer_version`, a read failure is `io`. None
   of these writes anything. A file that is not there or does not say whose it is gets written.
 
@@ -278,7 +278,7 @@ have, `gone` the lost ones of those that stay in `kept` alone.
 
 `missingEntry` says what the file of an entry that is gone from `project.json` tells about it: `back` (it is written
 again: its own id inside, or none can be told, or the file cannot be read), `gone` (there is no file), `foreign`
-(another's). Nothing outside `schemas/` is read. A name given by the id (`namedByOwnId`) proves nothing: such an entry
+(another's). Nothing outside `schemas/` is read. A name given by the id (`isNamedByOwnId`) proves nothing: such an entry
 comes back only with its own file.
 
 `lostSchemas` gives the ids of the entries that are lost by the `project.json` as it lies now. It is for a refusal: a
@@ -342,7 +342,7 @@ another.
 
 `fileByOwnId` names a file for a schema that exists already without a look at the disk: the stem of its file with the
 id of the schema, then `-2`, `-3`, ... while an entry holds the name. No entry holds it, but what lies under it on disk
-was not looked at, so such an entry comes back only with its own file (`namedByOwnId`). The stem gives way to keep the
+was not looked at, so such an entry comes back only with its own file (`isNamedByOwnId`). The stem gives way to keep the
 whole within 60 characters; its leading hyphens go, and an empty one is `schema`.
 
 ### `nextFreeFile`, `freeFileFor`
@@ -378,14 +378,14 @@ Best-effort removal of the schema file and the contracts file of a schema that w
 - A path held by a schema still in the project (its file or its contracts file), or one the file system takes for such
   a file (`sameFileAsLive`), is neither read nor removed.
 - Both files are read before the first removal. The ids inside them, not the name, say whose they are
-  (`staysAfterDeletion`): the user may have swapped or renamed the files by hand, or the contracts are of a schema of
+  (`shouldStayAfterDeletion`): the user may have swapped or renamed the files by hand, or the contracts are of a schema of
   another branch.
 - A failure leaves the file.
 - With `isOwnOnly` (the entry was gone from `project.json` before this deletion, or the name is from the id) only a
   file with the deleted id inside goes: `id` of the schema file, `schemaId` of the contracts file.
 - The value is the id of the live schema whose schema file lies under the name of the deleted one and was left there.
 
-`staysAfterDeletion` takes the first rule that fits. A file that was not read (its path is held by a live schema, or
+`shouldStayAfterDeletion` takes the first rule that fits. A file that was not read (its path is held by a live schema, or
 the read failed) stays and says nothing about the other. Contracts whose `schemaId` names another schema stay, in the
 project or not. A file of a live schema stays, by either key. A file of a known owner that is not live goes. A file
 that does not say whose it is goes by the name, unless the other file shows that the name lies (the two moved
@@ -413,7 +413,7 @@ files, whose a file is, the removal of the files of a deleted schema) stays in t
 
 Reads the contracts file of a schema. It waits for the writes of the project started before the call, as `loadSchema`.
 Outcomes: `ours`, `absent`, `leftover` (file of a schema that is gone), `foreign` (file of another live schema). With
-`withText` the answer `ours` carries the text of the file. Errors: `corrupt`, `newer_version`, `io`,
+`shouldIncludeText` the answer `ours` carries the text of the file. Errors: `corrupt`, `newer_version`, `io`,
 `schema_not_found`, `unsafe_path`, `contracts_path_conflict`. Nothing is ever written.
 
 ### `placeOf`, `placeWithDiskEntries`, `checkSchemaFile`
@@ -426,15 +426,15 @@ so it is read and the place is worked out by it: the file of the schema is the o
 other schemas are refused. A schema that has no entry there keeps the file of memory. The schema file is asked last,
 with or without `project.json`. The project in memory is not changed here (`writeChangedManifest` merges it). A
 `project.json` that cannot be read or parsed is refused (`manifest_unreadable`), as `writeChangedManifest` does: this
-is the place before the contracts file and its copy are written. `besideOwn`: a schema whose file is not there, while
-its contracts file lies at the path, is not refused but answered with `unrecorded`. A schema that is gone is asked of
+is the place before the contracts file and its copy are written. `isBesideOwn`: a schema whose file is not there, while
+its contracts file lies at the path, is not refused but answered with `isUnrecorded`. A schema that is gone is asked of
 its file before its path, so that a refused path can say the loss too.
 
 `checkSchemaFile` decides by one read of the schema file whether contracts of the schema may be written, as a save of
 the schema would be accepted, so that no half of a linked step lands on disk. Refusals: `io` (not read),
 `schema_mismatch` (the file holds another schema, `schemaId`), `newer_version`, and `schema_not_found` when there is no
 file, or when the entry is gone from `project.json` (`isGone`) and the file does not say whose it is.
-`schema_not_found`, and with `isGone` `schema_mismatch` too, carry `schemaLost`: the schema is to be saved first.
+`schema_not_found`, and with `isGone` `schema_mismatch` too, carry `isSchemaLost`: the schema is to be saved first.
 `read` is what the file said, when it was asked already, so that it is read once.
 
 ### `saveContracts`
@@ -446,7 +446,7 @@ Before any read or write it checks the contracts path (`contracts_path_conflict`
 (`schema_mismatch` when `doc.schemaId` is not `schemaId`: another document would replace the contracts of this schema).
 Only then `project.json` is read, and the place is that of the file it names for the schema, checked against its other
 entries (`placeWithDiskEntries`). A `project.json` that cannot be read is refused there (`manifest_unreadable`,
-`written: false`, `aside: null`): no copy, no write; so is a schema whose file would not be written by a save of it
+`isWritten: false`, `aside: null`): no copy, no write; so is a schema whose file would not be written by a save of it
 (`checkSchemaFile`).
 
 What lies at the path is not taken for what the window knows (`isDoubted`) with base `ours` that names another file
@@ -455,16 +455,16 @@ read first: none or a file of this schema is written over, a file of another sch
 (`schema_mismatch`, no copy), anything else is copied first. On the repeat that refusal holds for every base.
 
 - Whatever the base, a file of this schema that was read and holds contracts of an edge outside `options.known` is
-  copied before it is written over, and the answer says `dropped` next to `aside`. The text `seen` of the base is not
+  copied before it is written over, and the answer says `hasDropped` next to `aside`. The text `seen` of the base is not
   parsed again.
 - No file but one of this schema that the window worked with (base `ours` or `unsure`) is replaced without a copy.
-- With `untouched` a file of this schema that differs from `doc` is copied first, and one that says the same as `doc`
+- With `isUntouched` a file of this schema that differs from `doc` is copied first, and one that says the same as `doc`
   is left as it is when `project.json` has the entry: nothing is written.
-- With `keep` any file of this schema is left so, without a copy; with no entry the answer is `lost`, so that the
+- With `shouldKeep` any file of this schema is left so, without a copy; with no entry the answer is `isLost`, so that the
   schema brings its record back.
-- A schema whose file is not there is not taken for saved: refused (`schema_not_found`, `schemaLost`), with or without
+- A schema whose file is not there is not taken for saved: refused (`schema_not_found`, `isSchemaLost`), with or without
   an entry or `project.json`, so that the schema is saved first. When its contracts lie at the path, they get `doc` and
-  `project.json` is left alone: success with `lost` and the project as it was.
+  `project.json` is left alone: success with `isLost` and the project as it was.
 - The repeat takes the copy of the first run for the same bytes.
 - With any other base (`absent`, `leftover`) whatever lies there is copied next to the contracts file first (`aside` is
   the path of the copy), the remnant that was read at the load too. When the copy fails nothing is written and the error
@@ -473,13 +473,13 @@ read first: none or a file of this schema is written over, a file of another sch
   copy. In doubt whether it is one of another schema of the project, it is neither written nor copied.
 
 After a successful write the base of the caller is `ours`. When only the stamp in `project.json` fails, the result is a
-failure with `written: true` and the `aside` that was made: the file and the copy lie on disk, the base of the caller is
+failure with `isWritten: true` and the `aside` that was made: the file and the copy lie on disk, the base of the caller is
 `ours` and the copy is told. A path given to another schema by then is the exception: the file is removed again
 (`stampSchema`). Another file named for this schema by then, its entry lost since the first read together with the
 schema file, or the file just written gone while the entry is, repeats the whole write, with the same `base` and
 `options` (`writeContracts`); a second such answer is `io` on `project.json`.
 
-When the file itself fails after the copy (`written: false`, `aside`), the caller passes that `aside` back as
+When the file itself fails after the copy (`isWritten: false`, `aside`), the caller passes that `aside` back as
 `options.reuseAside` on the repeat: the copy is not made twice (see `ContractsWriteOptions`).
 
 A file that cannot be read counts as written here (a mark too many costs one write), not in "Start over".
@@ -489,13 +489,13 @@ A file that cannot be read counts as written here (a mark too many costs one wri
 `writeContracts` is a write of the contracts in the write queue of the project, run once more when the file
 `project.json` names for the schema changes under it, the entry goes with that file, or the contracts written are gone
 before their entry comes back (`repeatIfMoved`). The copy told is the first one made. A repeat that fails says
-`repeated`; after a move it did not get past, `written` is what `holds` says of the contracts file of the last one
+`isRepeated`; after a move it did not get past, `isWritten` is what `holds` says of the contracts file of the last one
 noticed, nothing outside `schemas/` being read.
 
 `stampSchema` sets `updatedAt` of the entry and of the project, as `saveSchema` does. When `project.json` has given the
 path of the schema to another by now, the file just written is removed and the call is refused
-(`contracts_path_conflict`, `schemaLost`). An entry that is gone comes back only while the file just written still lies
-there (`stillHolds`); else it is `onMoved`, as for a path that changed. `written` says whether the contracts still lie
+(`contracts_path_conflict`, `isSchemaLost`). An entry that is gone comes back only while the file just written still lies
+there (`stillHolds`); else it is `onMoved`, as for a path that changed. `isWritten` says whether the contracts still lie
 on disk after a failure; it is false in both of the latter cases, and the move is noted in `trail` for
 `writeContracts`. When another project came between the two reads, the contracts are not taken for saved, whatever
 landed.
@@ -508,7 +508,7 @@ A copy of the present contracts file next to it (if there is one; never over an 
 - A file of a newer version is refused (`newer_version`): it is never replaced, not even after a copy.
 - A `project.json` that cannot be read is refused before the copy and the empty file (`manifest_unreadable`,
   `written: false`, `aside: null`).
-- When only the stamp in `project.json` fails, the result is a failure with `written: true` and the `aside`: the empty
+- When only the stamp in `project.json` fails, the result is a failure with `isWritten: true` and the `aside`: the empty
   file and the copy lie on disk, so "the disk is as it was" does not hold.
 - A repeat after a failed empty file may pass the `aside` back as `options.reuseAside`: the copy is not made twice.
 - The same refusals of the schema file as in `saveContracts` come before the copy.

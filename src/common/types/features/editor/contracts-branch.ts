@@ -9,7 +9,7 @@ import type { Session } from './project-session';
 export interface ContractsBranchProps {
   model: EditorSession;
   session: Session;
-  autosave: boolean;
+  isAutosaveOn: boolean;
   onToggleAutosave(): void;
   selection: ContractSelection;
   onSelectionChange(next: ContractSelection): void;
@@ -18,11 +18,11 @@ export interface ContractsBranchProps {
    * True while a reversal waits for the contracts, and the history stays still. Asked at the moment
    * of the call.
    */
-  reversalHeld?(): boolean;
+  isReversalHeld?(): boolean;
   /** The same wait as a value, to draw the history buttons. */
-  reversalPending?: boolean;
+  isReversalPending?: boolean;
   /** One export window state for both views, held above them. */
-  exportOpen?: boolean;
+  isExportOpen?: boolean;
   onExportOpen?(open: boolean): void;
 }
 
@@ -39,7 +39,7 @@ export interface ContractsCount {
 
 export interface ContractsHistoryInput extends Pick<
   ContractsBranchFrameProps,
-  'reversalHeld' | 'onStep'
+  'isReversalHeld' | 'onStep'
 > {
   store: EditorStore;
   /** A history step counts when it changes the contracts of these edges. */

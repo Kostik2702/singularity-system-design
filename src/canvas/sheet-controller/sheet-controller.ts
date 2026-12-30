@@ -48,7 +48,7 @@ export function useSheetController(
   const dropHandlers = useDropHandlers(dropDeps, keepClearOf);
 
   return {
-    fitOnOpen: shouldFitOnOpen,
+    shouldFitOnOpen,
     nodes,
     edges,
     labelLayer,

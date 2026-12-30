@@ -1,7 +1,7 @@
 // @vitest-environment node
 // SSD-864 (tester): another program moves the files of X right after its contracts were written, and the repeat is
-// refused. `written` must say what lies in the contracts file that project.json names. Files are put and read past the
-// application; the texts expected are made here, never taken from the code under test.
+// refused. `isWritten` must say what lies in the contracts file that project.json names. Files are put and read past
+// the application; the texts expected are made here, never taken from the code under test.
 import { describe, expect, it } from 'vitest';
 import { contractsFileOf } from '@/storage/projects';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
@@ -85,7 +85,7 @@ describe('S-1 the text of this save lies in the file named: written', () => {
     const { w, one } = await started();
 
     meddle(w, one);
-    expect(await edit(one)).toMatchObject({ ok: false, written: true, repeated: true });
+    expect(await edit(one)).toMatchObject({ ok: false, isWritten: true, isRepeated: true });
     expect(await w.get(file)).toBe(EDIT);
   });
 });
@@ -145,7 +145,7 @@ describe('S-2 something else is there: not written', () => {
 
     one.st.break('writeText', file);
     meddle(w, one);
-    expect(await edit(one)).toMatchObject({ ok: false, written: false, repeated: true });
+    expect(await edit(one)).toMatchObject({ ok: false, isWritten: false, isRepeated: true });
     expect(await w.fileOf(X.id)).toBe(file.replace('.contracts.json', '.json'));
     expect((await w.has(file)) ? await w.get(file) : null).toBe(there);
   });
@@ -162,8 +162,8 @@ it('S-3 the name leads out of schemas/: nothing out of the project is touched, n
   expect(await edit(one)).toMatchObject({
     ok: false,
     error: { code: 'unsafe_path' },
-    written: false,
-    repeated: true,
+    isWritten: false,
+    isRepeated: true,
   });
   expect(await w.inner.readText(outside)).toBe(EDIT);
   expect(one.st.log.filter((c) => !c.path.startsWith(`${w.dir}/`))).toEqual([]);
@@ -175,7 +175,7 @@ it('S-4 the name differs in case only, in a storage that tells names apart: not 
 
   one.st.break('writeText', 'schemas/X.contracts.json');
   during(one, STAMP, () => point(w, 'schemas/X.json'));
-  expect(await edit(one)).toMatchObject({ ok: false, written: false, repeated: true });
+  expect(await edit(one)).toMatchObject({ ok: false, isWritten: false, isRepeated: true });
   expect(await w.get(XC)).toBe(EDIT);
 });
 
@@ -190,7 +190,7 @@ describe('S-5 the file named is there and cannot be read', () => {
       await movePair(w, X.file, MOVED);
       one.st.break('readBytes', MC);
     });
-    expect(await act(one)).toMatchObject({ ok: false, written, repeated: true });
+    expect(await act(one)).toMatchObject({ ok: false, isWritten: written, isRepeated: true });
     expect(await w.get(MC)).toBe(sent);
   });
 });
@@ -229,16 +229,16 @@ it('S-7 what one operation noticed is nothing to another one', async () => {
 
   expect([there, ra, rb]).toMatchObject([
     2,
-    { ok: false, written: true, repeated: true },
-    { ok: false, written: false, repeated: true },
+    { ok: false, isWritten: true, isRepeated: true },
+    { ok: false, isWritten: false, isRepeated: true },
   ]);
   a.one.st.mend();
   a.one.st.break('readText', M);
   const again = await edit(a.one);
 
   expect(again).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
-  expect(again).toMatchObject({ written: false });
-  expect(again).not.toHaveProperty('repeated');
+  expect(again).toMatchObject({ isWritten: false });
+  expect(again).not.toHaveProperty('isRepeated');
 });
 
 describe('S-17 the calls, in their order (taken from 95f93e5, before the change)', () => {
@@ -263,7 +263,7 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
       'project.json cannot be written',
       (_w, one) => one.st.break('writeText', M),
       PLAIN,
-      { ok: false, written: true },
+      { ok: false, isWritten: true },
     ],
     [
       'moved, the repeat passes',
@@ -285,7 +285,7 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
         one.st.break('writeText', M);
       },
       [...TO_REPEAT, `writeText ${MC}`, `readText ${M}`, `writeText ${M}`],
-      { ok: false, written: true, repeated: true },
+      { ok: false, isWritten: true, isRepeated: true },
     ],
     [
       'moved, the repeat cannot write: one read more',
@@ -294,7 +294,7 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
         one.st.break('writeText', MC);
       },
       [...TO_REPEAT, `writeText ${MC}`, `readBytes ${MC}`],
-      { ok: false, written: true, repeated: true },
+      { ok: false, isWritten: true, isRepeated: true },
     ],
     [
       'moved again after the repeat wrote: one read more',
@@ -303,7 +303,7 @@ describe('S-17 the calls, in their order (taken from 95f93e5, before the change)
         during(one, STAMP_AGAIN, () => movePair(w, MOVED, AGAIN));
       },
       [...TO_REPEAT, `writeText ${MC}`, `readText ${M}`, `readBytes ${AC}`],
-      { ok: false, written: true, repeated: true },
+      { ok: false, isWritten: true, isRepeated: true },
     ],
   ])('%s', async (_what, meddle, journal, answer) => {
     const { w, one } = await started();
@@ -433,8 +433,8 @@ describe('S-18 every place of a change and every failure: the answer is what the
     );
     const r = (await (over ? one.startOver(X.id) : edit(one))) as {
       ok: boolean;
-      written?: boolean;
-      repeated?: true;
+      isWritten?: boolean;
+      isRepeated?: true;
     };
     const { is } = writtenBy(st.events, await st.files(), w.dir, X.id, !over);
 
@@ -452,18 +452,18 @@ describe('S-18 every place of a change and every failure: the answer is what the
       const judge = async (acts: [number, string][], failures: number[]) => {
         const { r, is, calls: length } = await trial(over, acts, failures);
 
-        if (r.ok || r.repeated !== true) {
+        if (r.ok || r.isRepeated !== true) {
           return length;
         }
 
         if (is === undefined) {
           seen.unknown += 1;
         } else {
-          seen[`${r.written === true}`] += 1;
+          seen[`${r.isWritten === true}`] += 1;
 
-          if (r.written !== is) {
+          if (r.isWritten !== is) {
             bad.push(
-              `${JSON.stringify({ acts, failures })}: written ${r.written}, the disk: ${is}`,
+              `${JSON.stringify({ acts, failures })}: written ${r.isWritten}, the disk: ${is}`,
             );
           }
         }

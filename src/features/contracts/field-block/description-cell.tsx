@@ -8,18 +8,18 @@ export const DescriptionCell = memoByValue(function DescriptionCell({
   path,
   at,
   description,
-  deferred,
+  isDeferred,
   commands,
 }: DescriptionCellProps) {
-  const text = useFieldText(description, deferred, (next) =>
+  const text = useFieldText(description, isDeferred, (next) =>
     commands.set(cellPath(path, at, 'description'), next),
   );
 
   return (
     <Textarea
       label={commands.t('field.description')}
-      hideLabel
-      autoGrow
+      isLabelHidden
+      shouldAutoGrow
       value={text.value}
       onChange={(event) => text.onChange(event.target.value)}
       onBlur={text.onBlur}

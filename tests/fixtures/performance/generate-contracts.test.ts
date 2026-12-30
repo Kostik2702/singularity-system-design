@@ -231,7 +231,7 @@ describe('SSD-608: генератор пар S+C', () => {
         );
 
         for (const [k, r] of reads.entries()) {
-          expect(r.known, `${e.id}[${k}] ${JSON.stringify(!r.known && r.reason)}`).toBe(true);
+          expect(r.isKnown, `${e.id}[${k}] ${JSON.stringify(!r.isKnown && r.reason)}`).toBe(true);
           const c = (r as unknown as { contract: AnyContract }).contract;
 
           expect(c.form, `${e.id} типа ${e.type}`).toBe(formOfEdgeType(e.type));

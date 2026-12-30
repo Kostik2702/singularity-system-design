@@ -30,7 +30,7 @@ export async function world({ autosave = true }: { autosave?: boolean } = {}) {
   const session = createProjectSession({
     storage: disk,
     initial: ok(await openProject(disk, DIR)),
-    getAutosave: () => settings.autosave,
+    isAutosaveOn: () => settings.autosave,
     onLeave,
   });
 
@@ -45,7 +45,7 @@ export async function world({ autosave = true }: { autosave?: boolean } = {}) {
   disk.log.length = 0;
   const guard = createCloseGuard({
     getWork: () => session.unsavedWork,
-    getAutosave: () => settings.autosave,
+    isAutosaveOn: () => settings.autosave,
   });
 
   return {

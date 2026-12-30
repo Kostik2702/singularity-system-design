@@ -354,7 +354,7 @@ describe('the platform with the real guard', () => {
     const open: { current: Rig | null } = { current: null };
     const guard = createCloseGuard({
       getWork: () => open.current?.work ?? null,
-      getAutosave: () => false,
+      isAutosaveOn: () => false,
     });
     const failed = vi.fn(guard.onCloseFailed);
     const platform = await loadPlatform();

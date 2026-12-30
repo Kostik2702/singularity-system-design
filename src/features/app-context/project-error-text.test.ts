@@ -360,7 +360,7 @@ describe('manifest_unreadable', () => {
       expect(
         projectErrorText(
           t,
-          { code: 'manifest_unreadable', reason, path: MANIFEST, schemaWritten: true },
+          { code: 'manifest_unreadable', reason, path: MANIFEST, isSchemaWritten: true },
           'write',
         ),
       ).toBe(`errors.manifestSchemaSaved|${MANIFEST}`);
@@ -430,7 +430,7 @@ describe('manifest_unreadable', () => {
       expect(
         projectErrorText(
           real(),
-          { code: 'manifest_unreadable', reason: 'corrupt', path: F, schemaWritten: true },
+          { code: 'manifest_unreadable', reason: 'corrupt', path: F, isSchemaWritten: true },
           'write',
         ),
       ).toBe(VERBATIM[lang].a2);
@@ -484,13 +484,13 @@ describe('a schema file refused for reserved words only (SSD-201)', () => {
 
 describe('a schema removed outside this window (SSD-835, FR-13)', () => {
   it.each(['read', 'write'] as const)('%s: the reason instead of the advice to check', (phase) => {
-    const error: ProjectError = { code: 'not_found', path: PATH, removed: true };
+    const error: ProjectError = { code: 'not_found', path: PATH, isRemoved: true };
 
     expect(projectErrorText(t, error, phase)).toBe('errors.schemaRemoved|');
   });
 
   it('a save that lost its schema keeps the reason of its failed write', () => {
-    const error: ProjectError = { code: 'io', path: PATH, schemaLost: true, gone: ['sch'] };
+    const error: ProjectError = { code: 'io', path: PATH, isSchemaLost: true, gone: ['sch'] };
 
     expect(projectErrorText(t, error, 'write')).toBe(`errors.writeFailed|${PATH}`);
   });

@@ -154,7 +154,7 @@ describe.each(KINDS)('%s', (kind) => {
     const before = await s.w.snap();
     const answer = await s.one.contracts(M.id, '/m', s.base);
 
-    expect(answer).toMatchObject({ ok: false, error: { code }, written: false, aside: null });
+    expect(answer).toMatchObject({ ok: false, error: { code }, isWritten: false, aside: null });
     expect(await s.w.snap()).toEqual(before);
     expect(await copyNames(s.w)).toEqual([]);
   });
@@ -190,7 +190,7 @@ describe.each(KINDS)('%s', (kind) => {
       expect(answer).toMatchObject({
         ok: false,
         error: { code: 'manifest_unreadable' },
-        written: false,
+        isWritten: false,
         aside: null,
       });
       expect(await w.snap()).toEqual(before);
@@ -209,7 +209,7 @@ describe.each(KINDS)('%s', (kind) => {
     expect(await one.contracts(M.id, '/m', base)).toMatchObject({
       ok: false,
       error: { code: 'io' },
-      written: false,
+      isWritten: false,
       aside: null,
     });
     expect(await w.snap()).toEqual(before);

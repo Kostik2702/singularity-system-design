@@ -9,7 +9,7 @@ import type { ProjectInStorage } from '@/common/types/storage/project-place';
 import { attempt } from '@/storage/projects/result';
 import { heldBySchema } from './held-names';
 import { contractsFileOf } from './names';
-import { namesOwner, ownerKeysIn } from './owners';
+import { canNameOwner, ownerKeysIn } from './owners';
 
 /**
  * The keys of `pathKey` fold names less than APFS does, so a file they call dead can be a live one:
@@ -70,7 +70,7 @@ function sameFileAsLive(
  * fits wins. `key` names its owner, `other` is the second file, `null` a file not read (held, or
  * failed).
  */
-function staysAfterDeletion(
+function shouldStayAfterDeletion(
   { keys: file, key, other }: FileUnderDeletedName,
   liveIds: ReadonlySet<string>,
   deletedId: string,
@@ -78,7 +78,7 @@ function staysAfterDeletion(
   const isLive = (keys: FileOwnerKeys): boolean =>
     liveIds.has(keys.id) || liveIds.has(keys.schemaId);
   // The id of the deleted schema tells the owner even with U+FFFD in it.
-  const isKnown = (key: string): boolean => key === deletedId || namesOwner(key);
+  const isKnown = (key: string): boolean => key === deletedId || canNameOwner(key);
 
   // Not read: it stays, and says nothing about the other file.
   if (file === null) {
@@ -86,7 +86,7 @@ function staysAfterDeletion(
   }
 
   // Contracts of another schema, in the project or not: their `schemaId` alone says so.
-  if (key === 'schemaId' && namesOwner(file.schemaId) && file.schemaId !== deletedId) {
+  if (key === 'schemaId' && canNameOwner(file.schemaId) && file.schemaId !== deletedId) {
     return true;
   }
 
@@ -135,11 +135,11 @@ export async function removeFilesOfDeleted(
     [schema, contracts, 'id'],
     [contracts, schema, 'schemaId'],
   ] as const) {
-    const stays = isOwnOnly
+    const shouldStay = isOwnOnly
       ? file.keys?.[key] !== deletedId
-      : staysAfterDeletion({ keys: file.keys, key, other: other.keys }, liveIds, deletedId);
+      : shouldStayAfterDeletion({ keys: file.keys, key, other: other.keys }, liveIds, deletedId);
 
-    if (stays) {
+    if (shouldStay) {
       continue;
     }
 

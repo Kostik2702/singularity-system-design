@@ -16,6 +16,6 @@ describe('deriveStatus', () => {
   ];
 
   it.each(cases)('writing=%s dirty=%s failed=%s -> %s', (writing, dirty, failed, expected) => {
-    expect(deriveStatus({ writing, dirty, failed })).toBe(expected);
+    expect(deriveStatus({ isWriting: writing, isDirty: dirty, hasFailed: failed })).toBe(expected);
   });
 });

@@ -2,26 +2,26 @@ import type { ContractEditorSlots } from '@/common/types/features/contracts/cont
 import { useEditCommands } from '@/features/contracts/edit-context';
 import { ExampleField, FieldBlock, TextField } from '@/features/contracts/edit-fields';
 import { CodeCards } from './code-cards';
-import { Section } from './form-section';
+import { FormSection } from './form-section';
 
 export function GenericForm({ common }: ContractEditorSlots) {
   const { t } = useEditCommands();
 
   return (
     <>
-      <TextField path={['operation']} label={t('form.operationName')} mono />
+      <TextField path={['operation']} label={t('form.operationName')} isMono />
       {common}
-      <Section title={t('section.input')}>
+      <FormSection title={t('section.input')}>
         <FieldBlock path={['input']} label={t('block.input')} />
         <ExampleField path={['inputExample']} label={t('example.input')} />
-      </Section>
-      <Section title={t('section.result')}>
+      </FormSection>
+      <FormSection title={t('section.result')}>
         <FieldBlock path={['output']} label={t('block.output')} />
         <ExampleField path={['outputExample']} label={t('example.output')} />
-      </Section>
-      <Section title={t('section.errors')}>
+      </FormSection>
+      <FormSection title={t('section.errors')}>
         <CodeCards path={['errors']} />
-      </Section>
+      </FormSection>
     </>
   );
 }

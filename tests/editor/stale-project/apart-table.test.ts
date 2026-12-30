@@ -5,7 +5,7 @@
 // there - what lies stays to the byte and only what lacks is written; it does not - X is written from the window, and
 // other contracts beside it go into a copy that is told. The storage is asked a finite number of times in every row.
 import { describe, expect, it } from 'vitest';
-import { barStands } from '@/features/editor/screen/project-session';
+import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf, loadContracts, loadSchema } from '@/storage/projects';
 import { X, Z, contractsOf, ok, text } from '@tests/storage/stale-project/support';
 import { XC, stage } from './stage';
@@ -104,10 +104,10 @@ async function play(row: Row): Promise<string[]> {
   await lay(X.file, null);
   await lay(XC, null);
   expect((await s.session.rename(Z.id, 'zed')).ok).toBe(true);
-  expect(barStands(s.session.getSnapshot(), false)).toBe(true);
+  expect(isLostBarShown(s.session.getSnapshot(), false)).toBe(true);
   const used = limit(s);
   const press = async () => {
-    if (row.how === 'button' && barStands(s.session.getSnapshot(), false)) {
+    if (row.how === 'button' && isLostBarShown(s.session.getSnapshot(), false)) {
       s.session.saveLost();
     } else {
       void s.save();

@@ -131,7 +131,7 @@ moved into one: the line would then be thrown away for another, with crossings.
   have had. When it is still not found, the way found first is drawn and that grid is not looked at.
   So the steps for one line never come to more than three times `MOST_STEPS`.
 - After a search stops at its limit it is not shown that there is no line, and the other grids have
-  no more steps to give (`RouteSearchSpent.exhausted`).
+  no more steps to give (`RouteSearchSpent.isExhausted`).
 
 ## Hairpins (`separated`, `hairpins`)
 
@@ -139,7 +139,7 @@ A hairpin is a pair of legs that run side by side in opposite directions, closer
 with a stretch of the way in common: the line goes out along one and comes back along the other, a
 few px away. The search cannot see them: it draws its lines on grid lines that lie 2 px apart where
 a bend, the frame of a node and the middle of a gap are close together. Legs on one line (no gap)
-are not hairpins: `runsOverItself` has them.
+are not hairpins: `isRunningOverItself` has them.
 
 `separated` takes the legs of the first hairpin and moves sideways, until it is a grid step from the
 other, the one that leaves the fewest hairpins, then the shortest line. It makes at most

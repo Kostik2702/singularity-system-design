@@ -16,7 +16,7 @@ import { useReverseEdge } from './use-reverse-edge';
  * nothing.
  */
 export function useSessionCommands(input: SessionCommandsInput) {
-  const { session, busy, report, canvas, sheetRef, measureCorner, reversal } = input;
+  const { session, isBusy, report, canvas, sheetRef, measureCorner, reversal } = input;
   const { store, persistence } = session;
   const dispatch = useEditor((state) => state.dispatch);
 
@@ -33,7 +33,7 @@ export function useSessionCommands(input: SessionCommandsInput) {
     () => createCommandRunner(dispatch, onCommandRejected),
     [dispatch, onCommandRejected],
   );
-  const { reverseEdge, reversePending, isHeld } = useReverseEdge({ session, report, reversal });
+  const { reverseEdge, isReversePending, isHeld } = useReverseEdge({ session, report, reversal });
   const inspector = useInspectorCommands({ store, send, report });
 
   function save() {
@@ -43,7 +43,7 @@ export function useSessionCommands(input: SessionCommandsInput) {
   // A reversal that waits for the contracts keeps the history still, as a switch of the sheet does.
   // Returns whether the step was made, so the caller does not announce one that was not.
   function takeStep(step: HistoryStep) {
-    if (busy || isHeld()) {
+    if (isBusy || isHeld()) {
       return false;
     }
 
@@ -55,7 +55,7 @@ export function useSessionCommands(input: SessionCommandsInput) {
   const undo = () => takeStep(HISTORY_STEP.undo);
   const redo = () => takeStep(HISTORY_STEP.redo);
   const addNode = (type: string, at?: Point) =>
-    addNodeAt({ busy, sheetRef, canvas, measureCorner, store, send }, type, at);
+    addNodeAt({ isBusy, sheetRef, canvas, measureCorner, store, send }, type, at);
 
   return {
     ...inspector,
@@ -65,6 +65,6 @@ export function useSessionCommands(input: SessionCommandsInput) {
     redo,
     addNode,
     reverseEdge,
-    reversePending,
+    isReversePending,
   };
 }

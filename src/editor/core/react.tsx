@@ -9,7 +9,7 @@ export function EditorProvider({ store, children }: EditorProviderProps) {
 }
 
 /** The selector must return a stable value: no fresh objects. */
-export function useEditor<T>(selector: (state: EditorState) => T): T {
+export function useEditor<Selected>(selector: (state: EditorState) => Selected): Selected {
   const store = useContext(EditorContext);
 
   if (store === null) {

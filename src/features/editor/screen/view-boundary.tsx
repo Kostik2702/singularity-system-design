@@ -9,10 +9,10 @@ import type {
  * sees the schema again, with a notice.
  */
 export class ViewBoundary extends Component<ViewBoundaryProps, ViewBoundaryState> {
-  override state = { failed: false };
+  override state = { hasFailed: false };
 
   static getDerivedStateFromError() {
-    return { failed: true };
+    return { hasFailed: true };
   }
 
   override componentDidCatch(error: unknown) {
@@ -20,6 +20,6 @@ export class ViewBoundary extends Component<ViewBoundaryProps, ViewBoundaryState
   }
 
   override render() {
-    return this.state.failed ? null : this.props.children;
+    return this.state.hasFailed ? null : this.props.children;
   }
 }

@@ -15,8 +15,8 @@ export interface ContractRowStep {
   to: number;
   /** Above the request arrow; empty on outcome arrows. */
   label: string;
-  dashed: boolean;
-  stream: boolean;
+  isDashed: boolean;
+  isStream: boolean;
   /** On a chain arrow: "publishes" or "reads" is added to the label. */
   role: QueueRole | null;
   tags: readonly ContractFlowTag[];
@@ -34,9 +34,9 @@ export interface ContractListRow {
   edgeId: string;
   read: ContractRead;
   description: ContractDescription;
-  duplicateId: boolean;
+  hasDuplicateId: boolean;
   /** The connection has another message with the same name, channel and direction. */
-  duplicateMessage: boolean;
+  isDuplicateMessage: boolean;
   /** The two sides, or participant, queue, participant. */
   lanes: readonly EdgeEndInfo[];
   steps: readonly ContractRowStep[];

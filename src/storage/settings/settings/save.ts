@@ -112,7 +112,7 @@ export async function saveSettings(
   const note = noteFor(adapter, path);
   let settings = memory;
 
-  if (note?.failed) {
+  if (note?.hasFailed) {
     settings = await mergeWithFile({ adapter, path }, memory, note);
   } else if (note) {
     settings = overlay(memory, note);

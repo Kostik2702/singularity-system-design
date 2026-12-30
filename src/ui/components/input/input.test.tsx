@@ -91,7 +91,7 @@ describe('Input', () => {
   });
 
   it('hideLabel: поле находится по подписи, подпись остаётся label и скрыта (sr-only)', () => {
-    render(<Input label="Имя поля" hideLabel />);
+    render(<Input label="Имя поля" isLabelHidden />);
     const field = screen.getByLabelText('Имя поля');
 
     expect(field.tagName).toBe('INPUT');

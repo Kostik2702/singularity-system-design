@@ -1,6 +1,6 @@
-import * as z from 'zod/mini';
+import * as zod from 'zod/mini';
 import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
-// Side effect first: format.ts sets `z.config({ jitless: true })`, which must run before the first schema is
+// Side effect first: format.ts sets `zod.config({ jitless: true })`, which must run before the first schema is
 // built (the window's CSP forbids eval), also when the heavy entry point is the first thing that loads.
 import '@/model/schema/format';
 import { CONTRACT_COMMON_KEYS } from '@/model/contracts/keys';
@@ -8,64 +8,64 @@ import { CONTRACT_COMMON_KEYS } from '@/model/contracts/keys';
 // Every object is "loose", as in the whole format. Enumerations and field types are plain strings: a value
 // from a newer version must not turn the whole contract into an "unknown form".
 
-const Id = z.string().check(z.minLength(1));
+const Id = zod.string().check(zod.minLength(1));
 
-export const OptionalText = z.optional(z.string());
+export const OptionalText = zod.optional(zod.string());
 
-export const FieldSchema = z.looseObject({
+export const FieldSchema = zod.looseObject({
   id: Id,
-  name: z.string(),
-  type: z.string(),
-  required: z.optional(z.boolean()),
+  name: zod.string(),
+  type: zod.string(),
+  required: zod.optional(zod.boolean()),
   description: OptionalText,
 });
 
-export const OptionalFields = z.optional(z.array(FieldSchema));
+export const OptionalFields = zod.optional(zod.array(FieldSchema));
 
-export const CodeItemSchema = z.looseObject({
+export const CodeItemSchema = zod.looseObject({
   id: Id,
   code: OptionalText,
   description: OptionalText,
 });
 
-export const DirectionSchema = z.enum([MESSAGE_DIRECTION.forward, MESSAGE_DIRECTION.backward]);
+export const DirectionSchema = zod.enum([MESSAGE_DIRECTION.forward, MESSAGE_DIRECTION.backward]);
 
-export const ResponsibilitySchema = z.looseObject({
+export const ResponsibilitySchema = zod.looseObject({
   from: OptionalText,
   to: OptionalText,
 });
 
-export const HttpResponseSchema = z.looseObject({
+export const HttpResponseSchema = zod.looseObject({
   id: Id,
-  status: z.optional(z.number()),
+  status: zod.optional(zod.number()),
   description: OptionalText,
   headers: OptionalFields,
   body: OptionalFields,
   example: OptionalText,
 });
 
-export const GrpcPartSchema = z.looseObject({
+export const GrpcPartSchema = zod.looseObject({
   message: OptionalText,
   fields: OptionalFields,
   example: OptionalText,
 });
 
-export const GrpcErrorSchema = z.looseObject({
+export const GrpcErrorSchema = zod.looseObject({
   id: Id,
-  status: z.string(),
+  status: zod.string(),
   description: OptionalText,
 });
 
-export const WsMessageSchema = z.looseObject({
-  name: z.string(),
+export const WsMessageSchema = zod.looseObject({
+  name: zod.string(),
   direction: DirectionSchema,
   fields: OptionalFields,
   example: OptionalText,
 });
 
-export const WsReplySchema = z.looseObject({
+export const WsReplySchema = zod.looseObject({
   id: Id,
-  name: z.string(),
+  name: zod.string(),
   direction: DirectionSchema,
   when: OptionalText,
   fields: OptionalFields,
@@ -73,12 +73,12 @@ export const WsReplySchema = z.looseObject({
 });
 
 /** Keys are in write order (`CONTRACT_COMMON_KEYS`); the form's own keys follow them. */
-export function commonShape<F extends string>(form: F) {
+export function commonShape<Form extends string>(form: Form) {
   return {
     id: Id,
-    form: z.literal(form),
+    form: zod.literal(form),
     title: OptionalText,
     description: OptionalText,
-    responsibility: z.optional(ResponsibilitySchema),
-  } satisfies Record<(typeof CONTRACT_COMMON_KEYS)[number], z.ZodMiniType>;
+    responsibility: zod.optional(ResponsibilitySchema),
+  } satisfies Record<(typeof CONTRACT_COMMON_KEYS)[number], zod.ZodMiniType>;
 }

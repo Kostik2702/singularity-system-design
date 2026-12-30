@@ -204,7 +204,7 @@ describe.each(KINDS)(
       if (ofContracts(label)) {
         const copy = label.startsWith('starts') ? s.w.path(`schemas/${copies[0]?.slice(8)}`) : null;
 
-        expect(answer).toMatchObject({ written: false, aside: copy });
+        expect(answer).toMatchObject({ isWritten: false, aside: copy });
         expect(copies).toHaveLength(copy === null ? 0 : 1);
       }
 
@@ -233,7 +233,7 @@ describe('S-12 what the folder of the window lacked before the swap is not said 
     // what was written lies in the folder of the window: that is a fact, and all that is said beside the reason
     expect(await ACTS['saves X']!(s.one)).toStrictEqual({
       ok: false,
-      error: { code: 'project_mismatch', path: s.w.path(MANIFEST), schemaWritten: true },
+      error: { code: 'project_mismatch', path: s.w.path(MANIFEST), isSchemaWritten: true },
     });
     await s.intact();
   });

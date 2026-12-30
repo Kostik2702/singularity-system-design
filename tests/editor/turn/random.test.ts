@@ -181,7 +181,7 @@ async function run(seed: number, met: Met): Promise<void> {
     const chosen =
       way !== null && way.to !== 'projects' && way.refused === refused && way.to !== open;
     const removal = open !== undefined && waiting.some((l) => takes.get(l) === open);
-    const sign = now.switching ?? false;
+    const sign = now.isSwitching ?? false;
 
     if (chosen || removal) {
       met.signOn += 1;
@@ -198,7 +198,7 @@ async function run(seed: number, met: Met): Promise<void> {
         sign,
         `${chosen ? `${name(way!.to)} is chosen` : 'the open one is to be deleted'}, no sign`,
       );
-    } else if (calledOff && now.busy) {
+    } else if (calledOff && now.isBusy) {
       met.signOffAfterACancel += 1;
       check(!sign, 'nothing is on its way, and the sign stands');
     }
@@ -250,7 +250,7 @@ async function run(seed: number, met: Met): Promise<void> {
     if (now.leaveQuestion !== null && last.leaveQuestion === null) {
       met.asked += 1;
 
-      if (now.busy || waiting.length > 0) {
+      if (now.isBusy || waiting.length > 0) {
         met.askedInTheQueue += 1;
       }
 
@@ -283,7 +283,7 @@ async function run(seed: number, met: Met): Promise<void> {
       calledOff = true;
     }
 
-    if (last.busy && !now.busy) {
+    if (last.isBusy && !now.isBusy) {
       begins();
     }
 
@@ -449,7 +449,7 @@ async function run(seed: number, met: Met): Promise<void> {
       return;
     }
 
-    const busy = w.now().busy || waiting.length > 0;
+    const busy = w.now().isBusy || waiting.length > 0;
     const open = w.now().session?.schemaId;
 
     if (!busy && open === id) {
@@ -507,7 +507,7 @@ async function run(seed: number, met: Met): Promise<void> {
 
     trace.push(what);
 
-    if (w.now().busy) {
+    if (w.now().isBusy) {
       met.answeredInTheQueue += 1;
     }
 
@@ -541,7 +541,7 @@ async function run(seed: number, met: Met): Promise<void> {
     const open = w.now().session;
 
     // the sheet takes nothing while something runs or is asked
-    if (open === null || w.now().busy || w.now().leaveQuestion !== null) {
+    if (open === null || w.now().isBusy || w.now().leaveQuestion !== null) {
       return;
     }
 
@@ -566,7 +566,7 @@ async function run(seed: number, met: Met): Promise<void> {
 
       if (
         w.now().session !== open ||
-        w.now().busy ||
+        w.now().isBusy ||
         open.store.getState().contracts.kind !== 'ready'
       ) {
         return;
@@ -621,7 +621,7 @@ async function run(seed: number, met: Met): Promise<void> {
     }
   };
 
-  const isFree = () => !w.now().busy && waiting.length === 0 && w.now().leaveQuestion === null;
+  const isFree = () => !w.now().isBusy && waiting.length === 0 && w.now().leaveQuestion === null;
 
   if (rand() < 0.6) {
     await edit();
@@ -688,7 +688,7 @@ async function run(seed: number, met: Met): Promise<void> {
       choose();
     } else if (act === 8) {
       trace.push('leave');
-      const busy = w.now().busy || waiting.length > 0;
+      const busy = w.now().isBusy || waiting.length > 0;
 
       if (busy && way !== null) {
         met.chosenTwice += 1;
@@ -704,7 +704,7 @@ async function run(seed: number, met: Met): Promise<void> {
       begun();
 
       if (rand() < 0.3) {
-        const busy = w.now().busy || waiting.length > 0;
+        const busy = w.now().isBusy || waiting.length > 0;
         const label = `create ${(count += 1)}`;
 
         trace.push(label);
@@ -790,7 +790,7 @@ async function run(seed: number, met: Met): Promise<void> {
 
   await calm();
   expect(problems[0], problems[0]).toBeUndefined();
-  expect([waiting, left || !w.now().busy], say('something never ended')).toEqual([[], true]);
+  expect([waiting, left || !w.now().isBusy], say('something never ended')).toEqual([[], true]);
   await onDisk('at the end');
   expect((await w.onDisk()).sort(), say('the disk')).toEqual([...model.values()].sort());
   const last = way as Way | null;
@@ -804,7 +804,7 @@ async function run(seed: number, met: Met): Promise<void> {
   }
 
   if (!left) {
-    expect(w.now().switching ?? false, say('a schema is on its way for ever')).toBe(false);
+    expect(w.now().isSwitching ?? false, say('a schema is on its way for ever')).toBe(false);
 
     if (w.open() !== null) {
       expect(model.has(w.open()!), say('a deleted one is open')).toBe(true);

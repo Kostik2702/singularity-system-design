@@ -115,7 +115,7 @@ describe('a reversal while the refused write runs is not half of one (FR-5, S-38
     go();
     await acting;
     expect(await s.w.has(XC)).toBe(false);
-    expect((await s.leave()).linkedHalfSaved ?? false).toBe(false);
+    expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
     s.session.answerLeave('discard');
     await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
     expect(await s.w.get(X.file)).toBe(sheet);
@@ -290,7 +290,7 @@ describe('the sheet was refused before it: the reason is shown while the sheet i
     s.session.answerLeave('discard');
     await making;
     // no save follows the answer: the edit of the contracts is unsaved, and nothing of it was refused
-    expect(s.editor().schemaDirty).toBe(false);
+    expect(s.editor().hasUnsavedSchema).toBe(false);
     expect(await s.titleOnDisk()).toBe('loaded');
     expect(s.error()).toBeUndefined();
     expect(s.status()).toBe('dirty');
@@ -360,7 +360,7 @@ describe('what begins while it runs waits for it, and ends', () => {
 
       if (outcome === 'refused') {
         await until(() => expect(s.question()).not.toBeNull());
-        expect(s.question()!.linkedHalfSaved ?? false).toBe(false);
+        expect(s.question()!.hasHalfSavedLink ?? false).toBe(false);
         s.session.answerLeave('discard');
       }
 
@@ -387,7 +387,7 @@ describe('what begins while it runs waits for it, and ends', () => {
       go();
       await acting;
       await until(() => expect(guard.getState().open).toBe(true));
-      expect(guard.getState().linkedHalfSaved ?? false).toBe(false);
+      expect(guard.getState().hasHalfSavedLink ?? false).toBe(false);
       guard.answer('discard');
       await closing.done;
       expect(closing.stopped()).toBe(false);

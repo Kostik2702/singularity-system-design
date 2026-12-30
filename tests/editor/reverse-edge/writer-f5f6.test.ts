@@ -57,10 +57,10 @@ function setup() {
     const s = store.getState();
 
     return {
-      half: s.linkedHalfSaved,
-      linked: s.linkedUnsaved,
-      s: s.schemaDirty,
-      c: s.contractsDirty,
+      half: s.hasHalfSavedLink,
+      linked: s.hasUnsavedLink,
+      s: s.hasUnsavedSchema,
+      c: s.hasUnsavedContracts,
     };
   };
 
@@ -85,7 +85,7 @@ function setup() {
   };
 }
 
-const stamp = () => Object.assign(new Error('stamp'), { contractsWritten: true });
+const stamp = () => Object.assign(new Error('stamp'), { hasWrittenContracts: true });
 
 describe('SSD-742c writer F5/F6', () => {
   it('U1 (F6 epoch only): the epoch changes during a C write that fails with contractsWritten:true, contracts stay ready -> no mark', async () => {
@@ -211,7 +211,7 @@ describe('SSD-742c writer F5/F6', () => {
     t.store.getState().undo();
     g.resolve();
     await run;
-    // after the undo the current C equals the saved C of before the cycle; with no `written` it stays clean by stamp
+    // after the undo the current C equals the saved C of before the cycle; with no `isWritten` it stays clean by stamp
     expect(t.flags()).toMatchObject({ half: true, c: false });
   });
   it('U8 (reset): F1 leaves C unrecorded, then the schema is replaced -> the new schema is clean (no phantom dirty)', async () => {

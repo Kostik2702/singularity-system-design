@@ -28,7 +28,7 @@ export function openFirst(context: SessionContext): void {
 
   // a failed read ends the wait here; an opened schema has ended it in `install`
   void openFirstSchema(context, { id: firstId, isFirst: true }).then(() =>
-    setState(context, { loading: false }),
+    setState(context, { isLoading: false }),
   );
 }
 
@@ -113,7 +113,7 @@ function isTurnTaken(
 }
 
 function isFirstAwaited(context: SessionContext): boolean {
-  return context.state.loading && !context.sessions.departed;
+  return context.state.isLoading && !context.sessions.hasDeparted;
 }
 
 function tellLoadFailure(
@@ -121,7 +121,7 @@ function tellLoadFailure(
   { id, isFirst, isQuiet }: SchemaOpening,
   error: ProjectError,
 ): void {
-  if (isQuiet && error.removed) {
+  if (isQuiet && error.isRemoved) {
     return;
   }
 

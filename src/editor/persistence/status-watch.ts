@@ -16,13 +16,17 @@ export async function waitUntilIdle(context: SaveStatusContext): Promise<void> {
 
 /** One watch at a time. */
 export function watchSaveEnd(context: SaveStatusContext): void {
-  if (context.watchingEnd || context.writer.inFlight === null || context.endListeners.size === 0) {
+  if (
+    context.isWatchingEnd ||
+    context.writer.inFlight === null ||
+    context.endListeners.size === 0
+  ) {
     return;
   }
 
-  context.watchingEnd = true;
+  context.isWatchingEnd = true;
   void waitUntilIdle(context).then(() => {
-    context.watchingEnd = false;
+    context.isWatchingEnd = false;
 
     for (const listener of [...context.endListeners]) {
       listener();
@@ -34,14 +38,14 @@ export function refreshStatus(context: SaveStatusContext): void {
   // before the early return below: a repeated write does not change the status
   watchSaveEnd(context);
 
-  if (context.writer.inFlight === null && !context.writer.unsaved) {
+  if (context.writer.inFlight === null && !context.writer.hasUnsavedChanges) {
     context.writer.clearError();
   }
 
   const next = deriveStatus({
-    writing: context.writer.inFlight !== null,
-    dirty: context.writer.unsaved,
-    failed: context.writer.lastError !== null,
+    isWriting: context.writer.inFlight !== null,
+    isDirty: context.writer.hasUnsavedChanges,
+    hasFailed: context.writer.lastError !== null,
   });
 
   if (next === context.status) {

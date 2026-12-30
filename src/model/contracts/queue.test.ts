@@ -109,7 +109,7 @@ describe('queueMessages', () => {
           { edgeId: 'in', contractId: 'c2', participantId: 'billing', role: 'reads' },
         ],
         sample: { edgeId: 'out', contractId: 'c1' },
-        conflict: false,
+        hasConflict: false,
       },
     ]);
   });
@@ -133,7 +133,7 @@ describe('queueMessages', () => {
     });
     const groups = queueMessages(graph, doc, 'orders');
 
-    expect(groups.map((g) => [g.key.name, g.copies.length, g.conflict])).toEqual([
+    expect(groups.map((g) => [g.key.name, g.copies.length, g.hasConflict])).toEqual([
       ['M', 2, false],
       ['N', 2, false],
     ]);
@@ -147,7 +147,7 @@ describe('queueMessages', () => {
     });
     const groups = queueMessages(graph, doc, 'orders');
 
-    expect(groups.map((g) => [g.copies.map((c) => c.contractId), g.conflict])).toEqual([
+    expect(groups.map((g) => [g.copies.map((c) => c.contractId), g.hasConflict])).toEqual([
       [['c1'], true],
       [['c2', 'c3'], true],
     ]);
@@ -161,7 +161,7 @@ describe('queueMessages', () => {
     const groups = queueMessages(graph, doc, 'orders');
 
     expect(groups.map((g) => g.copies.length)).toEqual([1, 1, 1]);
-    expect(groups.some((g) => g.conflict)).toBe(false);
+    expect(groups.some((g) => g.hasConflict)).toBe(false);
   });
 
   it('only the edges of this queue, only Async messages with an id and a direction', () => {
@@ -246,7 +246,7 @@ describe('queueMessages', () => {
           { [block]: [field('q_a'), field('q_b', { name: 'x' })] },
         );
 
-        expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([[2, false]]);
+        expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([[2, false]]);
       },
     );
 
@@ -264,7 +264,7 @@ describe('queueMessages', () => {
       const reply = (id: string, h: string) => [{ id, status: 200, headers: [field(h)] }];
       const groups = two({ replies: reply('r1', 'h1') }, { replies: reply('r2', 'h2') });
 
-      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([[2, false]]);
+      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([[2, false]]);
     });
 
     const base = () => ({ payload: [field('p'), field('p2', { name: 'x' })], description: 'd' });
@@ -292,7 +292,7 @@ describe('queueMessages', () => {
     ])('%s is another content: two groups, both a conflict', (_what, other) => {
       const groups = two(base(), other);
 
-      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([
+      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([
         [1, true],
         [1, true],
       ]);
@@ -304,7 +304,7 @@ describe('queueMessages', () => {
         { description: 'a', extra: { id: 'y' } },
       );
 
-      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([
+      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([
         [1, true],
         [1, true],
       ]);
@@ -320,7 +320,7 @@ describe('queueMessages', () => {
       const doc = docOf({ out: [unnamed('m1', 'p_a')], in: [unnamed('m2', 'p_b')] });
       const groups = queueMessages(graph, doc, 'orders');
 
-      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual([
+      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual([
         [1, false],
         [1, false],
       ]);
@@ -339,7 +339,7 @@ describe('queueMessages', () => {
 
       const groups = queueMessages(graph, docOf(edges), 'orders');
 
-      expect(groups.map((g) => [g.copies.length, g.conflict])).toEqual(
+      expect(groups.map((g) => [g.copies.length, g.hasConflict])).toEqual(
         Array.from({ length: 5 }, () => [700, false]),
       );
     });
@@ -363,7 +363,7 @@ describe('queueMessages', () => {
         const groups = queueMessages(graph, doc, 'orders');
 
         expect(groups.map((g) => g.copies.map((c) => c.contractId))).toEqual([['m1'], ['m2']]);
-        expect(groups.map((g) => g.conflict)).toEqual([false, false]);
+        expect(groups.map((g) => g.hasConflict)).toEqual([false, false]);
         expect(usageCount(graph, doc, 'out', 'm1')).toBe(1);
         expect(usageCount(graph, doc, 'in', 'm2')).toBe(1);
         expect(queueGroupOf(graph, doc, 'out', 'm1')!.copies.map((c) => c.contractId)).toEqual([
@@ -380,7 +380,7 @@ describe('queueMessages', () => {
           key: { queueId: 'orders', channel: 'c', name: ' ' },
           copies: [{ edgeId: 'in', contractId: 'm2', participantId: 'billing', role: 'reads' }],
           sample: { edgeId: 'in', contractId: 'm2' },
-          conflict: false,
+          hasConflict: false,
         },
       ]);
     });

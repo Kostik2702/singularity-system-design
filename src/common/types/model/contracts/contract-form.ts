@@ -1,4 +1,4 @@
-import type * as z from 'zod/mini';
+import type * as zod from 'zod/mini';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import type { ValueOf } from '@/common/types/shared/value-of';
 import type { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
@@ -43,30 +43,30 @@ export interface ContractFlow {
 export interface ContractFlowRequest {
   label: string;
   dir: MessageDirection;
-  dashed: boolean;
-  stream: boolean;
+  isDashed: boolean;
+  isStream: boolean;
 }
 
 export interface ContractFlowArrow {
   dir: MessageDirection;
-  stream: boolean;
+  isStream: boolean;
   tags: readonly ContractFlowTag[];
 }
 
-export interface ContractFormDef<C extends Contract> {
-  key: C['form'];
-  schema: z.ZodMiniType<C>;
-  create(ctx: ContractCreateContext): C;
-  signature(c: C): string;
-  outcomes(c: C): ContractOutcomes;
-  flow(c: C): ContractFlow; // the table of steps of a schema: docs/contracts/ux.md
-  missing(c: C): readonly MissingContractPart[];
+export interface ContractFormDef<FormContract extends Contract> {
+  key: FormContract['form'];
+  schema: zod.ZodMiniType<FormContract>;
+  create(ctx: ContractCreateContext): FormContract;
+  signature(c: FormContract): string;
+  outcomes(c: FormContract): ContractOutcomes;
+  flow(c: FormContract): ContractFlow; // the table of steps of a schema: docs/contracts/ux.md
+  missing(c: FormContract): readonly MissingContractPart[];
   /**
    * `duplicate_message` and `queue_conflict` are warnings of the edge, not of one contract: this method
    * never raises them.
    */
-  warnings(c: C): readonly ContractWarning[];
-  examples(c: C): readonly string[]; // the texts checked for `exampleNotJson`
+  warnings(c: FormContract): readonly ContractWarning[];
+  examples(c: FormContract): readonly string[]; // the texts checked for `hasBrokenExample`
 }
 
 export interface ContractOutcomes {
@@ -74,7 +74,7 @@ export interface ContractOutcomes {
   errors: readonly string[];
 }
 
-export type ContractOfForm<K extends ContractFormKey> = Extract<Contract, Record<'form', K>>;
+export type ContractOfForm<Key extends ContractFormKey> = Extract<Contract, Record<'form', Key>>;
 
 export type ContractFormTable = {
   readonly [K in ContractFormKey]: ContractFormDef<ContractOfForm<K>>;

@@ -14,7 +14,10 @@ function dirKey(adapter: StorageAdapter, dir: string): string {
   return adapter.join(dir);
 }
 
-function entriesOf<V>(table: WeakMap<StorageAdapter, Map<string, V>>, adapter: StorageAdapter) {
+function entriesOf<Value>(
+  table: WeakMap<StorageAdapter, Map<string, Value>>,
+  adapter: StorageAdapter,
+) {
   let byDir = table.get(adapter);
 
   if (byDir === undefined) {
@@ -33,11 +36,11 @@ function settledQuietly(promise: Promise<unknown>): Promise<void> {
 }
 
 /** Runs `task` after every write already queued for the project; a failed write does not stop the chain. */
-export function enqueueWrite<T>(
+export function enqueueWrite<Value>(
   adapter: StorageAdapter,
   dir: string,
-  task: () => Promise<T>,
-): Promise<T> {
+  task: () => Promise<Value>,
+): Promise<Value> {
   const byDir = entriesOf(chains, adapter);
   const key = dirKey(adapter, dir);
   const run = (byDir.get(key) ?? Promise.resolve()).then(task);

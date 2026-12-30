@@ -16,7 +16,7 @@ import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/contracts-asi
 import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
 import { createEditorStore, createPersistence } from '@/editor';
 import { createLazySessionContracts } from '@/features/editor/screen/lazy-session-contracts';
-import { barStands } from '@/features/editor/session/lost-schemas';
+import { isLostBarShown } from '@/features/editor/session/lost-schemas';
 import { trackReversal } from '@/features/editor/session/pending-reversal';
 import { writeSchema } from '@/features/editor/session/schema-write';
 import { setState } from '@/features/editor/session/session-context';
@@ -40,24 +40,25 @@ export function makeSession(
 
   sessions.keyCounter += 1;
   const key = sessions.keyCounter;
-  // `persistence` needs the contracts write, and the contracts need `persistence.contractsSettled`
+  // `persistence` needs the contracts write, and the contracts need `persistence.hasSettledContracts`
   // (read at a `leave`, long after `persistence` is made)
   const parts = createLazySessionContracts({
     storage,
     queue,
     store,
     schemaId: schema.id,
-    contractsSettled: () => persistence.contractsSettled(),
+    hasSettledContracts: () => persistence.hasSettledContracts(),
     isCurrent: () => context.state.session?.key === key,
     onAside: (copy, cause) => setState(context, { notice: asideNotice(copy, cause) }),
   });
   const persistence = createPersistence({
     store,
-    saveSchema: (written, onlyGone) => writeSchema(context, written, onlyGone),
+    saveSchema: (written, shouldWriteOnlyMissing) =>
+      writeSchema(context, written, shouldWriteOnlyMissing),
     saveContracts: parts.write,
-    getAutosave: () => !sessions.discarded.has(key) && context.callbacks.getAutosave(),
+    isAutosaveOn: () => !sessions.discarded.has(key) && context.callbacks.isAutosaveOn(),
     // "Save" of the header and of the keys is the button of the bar while nothing is edited
-    gone: () => isBarSave(context, store, schema.id),
+    isGone: () => isBarSave(context, store, schema.id),
   });
 
   // The "unsaved" notice holds only while something is unsaved. Follows the state, not the end of a
@@ -77,7 +78,7 @@ export function makeSession(
 }
 
 function asideNotice(
-  { path, dropped, other }: AsideCopy,
+  { path, hasDropped, other }: AsideCopy,
   cause: ValueOf<typeof CONTRACTS_ASIDE_CAUSE>,
 ): EditorNotice {
   if (cause === CONTRACTS_ASIDE_CAUSE.startedOver) {
@@ -95,8 +96,8 @@ function asideNotice(
 
   const aside: ContractsAsideNotice = { kind: NOTICE_KIND.contractsAside, path };
 
-  if (dropped) {
-    aside.dropped = dropped;
+  if (hasDropped) {
+    aside.hasDropped = hasDropped;
   }
 
   if (other) {
@@ -108,9 +109,13 @@ function asideNotice(
 
 /** Also notes the save as made by the button of the bar of a lost schema. */
 function isBarSave(context: SessionContext, store: EditorStore, schemaId: string): boolean {
-  const { schemaDirty, contractsDirty } = store.getState();
+  const { hasUnsavedSchema, hasUnsavedContracts } = store.getState();
 
-  if (schemaDirty || contractsDirty || !barStands(context.state, context.callbacks.getAutosave())) {
+  if (
+    hasUnsavedSchema ||
+    hasUnsavedContracts ||
+    !isLostBarShown(context.state, context.callbacks.isAutosaveOn())
+  ) {
     return false;
   }
 
@@ -139,16 +144,16 @@ function freezable(context: SessionContext, store: EditorStore): EditorStore {
   store.setState({
     // `ok`: a refusal would put a notice on a screen that is going away
     dispatch: (command, options) =>
-      sessions.frozen || isRemovalWhileDeparting(context, command.type)
+      sessions.isFrozen || isRemovalWhileDeparting(context, command.type)
         ? { ok: true }
         : dispatch(command, options),
     undo: () => {
-      if (!sessions.frozen) {
+      if (!sessions.isFrozen) {
         undo();
       }
     },
     redo: () => {
-      if (!sessions.frozen) {
+      if (!sessions.isFrozen) {
         redo();
       }
     },
@@ -161,5 +166,5 @@ function freezable(context: SessionContext, store: EditorStore): EditorStore {
  * A key of the sheet removes while a way out is under way and the sheet is shown as unavailable.
  */
 function isRemovalWhileDeparting(context: SessionContext, type: string): boolean {
-  return context.sessions.departing && !context.state.unlocked && REMOVALS.has(type);
+  return context.sessions.isDeparting && !context.state.isUnlocked && REMOVALS.has(type);
 }

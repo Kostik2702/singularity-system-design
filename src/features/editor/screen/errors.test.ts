@@ -373,7 +373,7 @@ describe('the message about contracts of edges that are not in the schema (SSD-8
   it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own with the path', async (lang) => {
     await setLanguage(lang);
     const path = '/p/schemas/a.contracts.20261218T102030Z.bak.json';
-    const out = text({ kind: 'contractsAside', path, dropped: true });
+    const out = text({ kind: 'contractsAside', path, hasDropped: true });
 
     expect(out).toContain(path);
     expect(out).not.toMatch(/\{\{|editor\.screen/);

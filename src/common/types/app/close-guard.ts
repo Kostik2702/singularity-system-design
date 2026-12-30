@@ -13,15 +13,15 @@ export type CloseQuestion = typeof CLOSE_QUESTION.slow | typeof CLOSE_QUESTION.o
 export interface CloseGuardState {
   open: boolean;
   /** A write is under way: the answers wait. */
-  busy: boolean;
+  isBusy: boolean;
   /** The last write failed and the changes are still unsaved; for `operation`, the failed operation. */
   error: Error | null;
   /** Absent: the usual question about unsaved changes. */
   kind?: CloseQuestion;
   /** Set only on the usual question while half of a linked step is on disk: it offers no "discard". */
-  linkedHalfSaved?: true;
+  hasHalfSavedLink?: true;
   /** Present (true) only when `error` is of a write of the contracts alone. */
-  contractsRefused?: true;
+  hasRefusedContracts?: true;
 }
 
 export interface CloseGuardOptions {
@@ -31,7 +31,7 @@ export interface CloseGuardOptions {
    */
   getWork(): UnsavedWork | null;
   /** Read at the moment of the request, not once. */
-  getAutosave(): boolean;
+  isAutosaveOn(): boolean;
   /**
    * Resolves when the writes queued by the app itself (the settings file) are done. Optional: without
    * it only the unsaved work is waited for. Must not hang on a failed write: report it and resolve.
@@ -61,23 +61,23 @@ export interface CloseGuardDialogProps {
 }
 
 /** How a wait that the user may give up on ended. */
-export type PatientWait<T> = FinishedWait<T> | AbandonedWait;
+export type PatientWait<Value> = FinishedWait<Value> | AbandonedWait;
 
-export interface FinishedWait<T> {
-  done: true;
-  value: T;
+export interface FinishedWait<Value> {
+  isDone: true;
+  value: Value;
 }
 
 export interface AbandonedWait {
-  done: false;
+  isDone: false;
 }
 
 export interface CloseGuardContext {
   readonly getWork: CloseGuardOptions['getWork'];
-  readonly getAutosave: CloseGuardOptions['getAutosave'];
+  readonly isAutosaveOn: CloseGuardOptions['isAutosaveOn'];
   readonly whenIdle: CloseGuardOptions['whenIdle'];
   state: CloseGuardState;
-  deciding: boolean;
+  isDeciding: boolean;
   /** Takes the answer to the open question; null while none is open. */
   waiting: ((answer: CloseAnswer) => void) | null;
   /** The work frozen by a decision to close, until the window is gone or the close fails. */
@@ -97,5 +97,5 @@ export interface UsualQuestion {
   /** Stops following the writes; absent when the work does not tell of them. */
   unwatch: (() => void) | undefined;
   /** What the question says now of half of a linked step on disk. */
-  halfSaved: boolean;
+  hasHalfSaved: boolean;
 }

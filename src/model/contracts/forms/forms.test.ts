@@ -141,11 +141,11 @@ describe('http', () => {
     const c = http({ responses: [res('r3', 401), res('r1', 200), res('r2', 400)] });
 
     expect(form.flow(c)).toEqual({
-      request: { label: 'POST /oauth/token', dir: 'forward', dashed: false, stream: false },
+      request: { label: 'POST /oauth/token', dir: 'forward', isDashed: false, isStream: false },
       arrows: [
         {
           dir: 'backward',
-          stream: false,
+          isStream: false,
           tags: [
             { text: '200', tone: 'success' },
             { text: '400', tone: 'danger' },
@@ -330,11 +330,11 @@ describe('grpc', () => {
     });
 
     expect(form.flow(c)).toEqual({
-      request: { label: 'Login(LoginRequest)', dir: 'forward', dashed: false, stream: false },
+      request: { label: 'Login(LoginRequest)', dir: 'forward', isDashed: false, isStream: false },
       arrows: [
         {
           dir: 'backward',
-          stream: false,
+          isStream: false,
           tags: [
             { text: 'LoginReply', tone: 'success' },
             { text: 'UNAUTHENTICATED', tone: 'danger' },
@@ -352,8 +352,8 @@ describe('grpc', () => {
   ])('flow: %s marks the stream on the side that sends it (FR-52)', (call, onRequest, onReply) => {
     const flow = form.flow(grpc({ call, response: { message: 'R' } }));
 
-    expect(flow.request.stream).toBe(onRequest);
-    expect(flow.arrows[0]!.stream).toBe(onReply);
+    expect(flow.request.isStream).toBe(onRequest);
+    expect(flow.arrows[0]!.isStream).toBe(onReply);
   });
 
   it.each([
@@ -381,7 +381,7 @@ describe('grpc', () => {
     (call, dir) => {
       const flow = form.flow(grpc({ call }));
 
-      expect(flow.arrows).toEqual([{ dir, stream: true, tags: [] }]);
+      expect(flow.arrows).toEqual([{ dir, isStream: true, tags: [] }]);
     },
   );
 
@@ -476,12 +476,12 @@ describe('websocket', () => {
     });
 
     expect(form.flow(c)).toEqual({
-      request: { label: 'chat.send', dir: 'forward', dashed: false, stream: false },
+      request: { label: 'chat.send', dir: 'forward', isDashed: false, isStream: false },
       arrows: [
-        { dir: 'forward', stream: false, tags: [{ text: 'ping', tone: 'success' }] },
+        { dir: 'forward', isStream: false, tags: [{ text: 'ping', tone: 'success' }] },
         {
           dir: 'backward',
-          stream: false,
+          isStream: false,
           tags: [
             { text: 'ack', tone: 'success' },
             { text: 'event', tone: 'success' },
@@ -595,8 +595,8 @@ describe('async', () => {
     expect(form.flow(msg()).request).toEqual({
       label: 'OrderCreated @ orders',
       dir: 'forward',
-      dashed: true,
-      stream: false,
+      isDashed: true,
+      isStream: false,
     });
     expect(form.flow(msg({ direction: 'backward' })).request.dir).toBe('backward');
   });
@@ -646,11 +646,11 @@ describe('data', () => {
       errors: ['not_found', 'unique_violation'],
     });
     expect(form.flow(c)).toEqual({
-      request: { label: 'read orders', dir: 'forward', dashed: false, stream: false },
+      request: { label: 'read orders', dir: 'forward', isDashed: false, isStream: false },
       arrows: [
         {
           dir: 'backward',
-          stream: false,
+          isStream: false,
           tags: [
             { text: 'id', tone: 'success' },
             { text: 'not_found', tone: 'danger' },
@@ -696,11 +696,11 @@ describe('generic', () => {
     expect(form.signature(c)).toBe('UploadStatement');
     expect(form.outcomes(c)).toEqual({ ok: ['receiptId'], errors: ['E_AUTH'] });
     expect(form.flow(c)).toEqual({
-      request: { label: 'UploadStatement', dir: 'forward', dashed: false, stream: false },
+      request: { label: 'UploadStatement', dir: 'forward', isDashed: false, isStream: false },
       arrows: [
         {
           dir: 'backward',
-          stream: false,
+          isStream: false,
           tags: [
             { text: 'receiptId', tone: 'success' },
             { text: 'E_AUTH', tone: 'danger' },
@@ -791,7 +791,7 @@ describe('what every form promises about flow (ux.md 2.2)', () => {
       expect(1 + arrows.length).toBeLessThanOrEqual(3);
 
       for (const arrow of arrows) {
-        expect(arrow.tags.length > 0 || arrow.stream).toBe(true);
+        expect(arrow.tags.length > 0 || arrow.isStream).toBe(true);
       }
     },
   );

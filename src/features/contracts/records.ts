@@ -29,21 +29,21 @@ export function readEdge(edge: SliceEdge): readonly ContractRead[] {
 }
 
 export function contractIdOf(read: ContractRead, index: number): string {
-  const raw = read.known ? read.contract : read.raw;
+  const raw = read.isKnown ? read.contract : read.raw;
   const id = typeof raw === 'object' && raw !== null ? (raw as UnreadContractRecord).id : undefined;
 
   return typeof id === 'string' && id !== '' ? id : `#${index}`;
 }
 
 export function hasOwnId(read: ContractRead): boolean {
-  const raw = read.known ? read.contract : read.raw;
+  const raw = read.isKnown ? read.contract : read.raw;
   const id = typeof raw === 'object' && raw !== null ? (raw as UnreadContractRecord).id : undefined;
 
   return typeof id === 'string' && id !== '';
 }
 
 export function isDuplicateIdRead(read: ContractRead): boolean {
-  return !read.known && read.reason === CONTRACT_READ_ERROR.duplicateId;
+  return !read.isKnown && read.reason === CONTRACT_READ_ERROR.duplicateId;
 }
 
 /** "edge/id", or "edge#index" for a row without its own unique id, so two keys never collide.

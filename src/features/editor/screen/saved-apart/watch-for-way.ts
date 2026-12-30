@@ -2,7 +2,7 @@ import { isOverlayOpen } from '@/canvas';
 import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
 import type { EditorSession } from '@/common/types/features/editor/editor-session';
 import type { SavedApartWatch } from '@/common/types/features/editor/saved-apart';
-import { pointerIdle } from '@/features/editor/screen/project-session';
+import { isPointerIdle } from '@/features/editor/screen/project-session';
 
 /** A waiting window comes within 500 ms of its way being clear. */
 const LOOK_MS = 50;
@@ -19,11 +19,11 @@ function isHindered(model: EditorSession, id: string): boolean {
   const isWriteUnsettled =
     status === PERSISTENCE_STATUS.saving || status === PERSISTENCE_STATUS.error;
 
-  if (isWriteUnsettled || model.busy || model.closing) {
+  if (isWriteUnsettled || model.isBusy || model.isClosing) {
     return true;
   }
 
-  return !pointerIdle() || isTyping() || isOverlayOpen();
+  return !isPointerIdle() || isTyping() || isOverlayOpen();
 }
 
 /** Returns what stops the waiting. */
@@ -46,7 +46,11 @@ export function watchForWay({ latest, id, storage, lacksContracts, show }: Saved
 
       const active = document.activeElement;
 
-      show({ id, lacks: isLacking, opener: active instanceof HTMLElement ? active : null });
+      show({
+        id,
+        isMissingContracts: isLacking,
+        opener: active instanceof HTMLElement ? active : null,
+      });
     });
   }, LOOK_MS);
 

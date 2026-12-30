@@ -21,7 +21,7 @@ import { isSchemaPath, locate } from './schema-path';
 
 /**
  * The schema file first, then `project.json`. A failure of the second rolls nothing back: the
- * user's data wins, and the file is the truth for the name. `schemaWritten` marks such an error.
+ * user's data wins, and the file is the truth for the name. `isSchemaWritten` marks such an error.
  * See docs/code/storage.md
  */
 export async function saveSchema(
@@ -35,11 +35,11 @@ export async function saveSchema(
     project,
     schema,
     options,
-    wrote: false,
-    movedAway: false,
-    lost: false,
-    filled: false,
-    kept: false,
+    hasWritten: false,
+    isMovedAway: false,
+    isLost: false,
+    isFilled: false,
+    isKept: false,
   };
   const saved = await onSchemaFile({ adapter, dir: project.dir }, schema.id, (moved) =>
     runSchemaSave(save, moved),
@@ -54,9 +54,9 @@ async function runSchemaSave(
 ): Promise<ProjectResult<Project>> {
   const { adapter, project, schema } = save;
 
-  save.lost = false;
-  save.filled = false;
-  save.kept = false;
+  save.isLost = false;
+  save.isFilled = false;
+  save.isKept = false;
   const located = locate(adapter, project, schema.id);
 
   if (!located.ok) {
@@ -70,14 +70,14 @@ async function runSchemaSave(
   // Nor is anything written into a folder that holds another project: no schema of this one is lost there.
   const before = await readManifestOnDisk(adapter, project.dir, project.manifest.id);
 
-  if (!before.ok && refusesSchemaFile(before.error)) {
+  if (!before.ok && isSchemaFileRefusal(before.error)) {
     return before;
   }
 
   return aimSave(save, { index, entry, moved }, before);
 }
 
-function refusesSchemaFile(error: ProjectError): boolean {
+function isSchemaFileRefusal(error: ProjectError): boolean {
   return (
     error.code === PROJECT_ERROR.projectMismatch || error.reason === PROJECT_ERROR.newerVersion
   );
@@ -91,7 +91,7 @@ async function aimSave(
 ): Promise<ProjectResult<Project>> {
   const { adapter, project, schema } = save;
   const disk = before.ok ? before.value : null;
-  const entry = disk?.schemas.find((e) => e.id === schema.id);
+  const entry = disk?.schemas.find((candidate) => candidate.id === schema.id);
   const known = entry?.file ?? run.entry.file;
 
   if (!isSchemaPath(known)) {
@@ -121,16 +121,16 @@ async function saveIntoFree(
     return free;
   }
 
-  save.lost = !free.value.own;
-  const recordOnly = save.options?.onlyGone === true && !save.lost;
+  save.isLost = !free.value.isOwn;
+  const isRecordOnly = save.options?.shouldWriteOnlyMissing === true && !save.isLost;
 
   // the entry may be back by the second read: the contracts follow then too
   return writeTarget(save, {
     ...run,
     file: free.value.file,
-    absent: save.lost,
-    recordOnly,
-    seen: false,
+    isAbsent: save.isLost,
+    isRecordOnly,
+    hasSeenEntry: false,
   });
 }
 
@@ -161,11 +161,11 @@ async function saveIntoKnown(
     });
   }
 
-  const absent = owner.value.kind === SCHEMA_OWNER.absent;
-  let recordOnly = false;
+  const isAbsent = owner.value.kind === SCHEMA_OWNER.absent;
+  let isRecordOnly = false;
 
-  if (save.options?.onlyGone && owner.value.kind === SCHEMA_OWNER.own) {
-    save.kept = true;
+  if (save.options?.shouldWriteOnlyMissing && owner.value.kind === SCHEMA_OWNER.own) {
+    save.isKept = true;
 
     if (!before.ok) {
       return before;
@@ -176,25 +176,25 @@ async function saveIntoKnown(
     }
 
     // without `project.json` the entry is missing too
-    recordOnly = true;
+    isRecordOnly = true;
   }
 
-  return writeTarget(save, { ...run, file: known, absent, recordOnly, seen: hasEntry });
+  return writeTarget(save, { ...run, file: known, isAbsent, isRecordOnly, hasSeenEntry: hasEntry });
 }
 
 // not when a run of this save wrote the file that is left
-function sheetSign(save: SchemaSave): Pick<WriteSigns, 'sheetKept'> {
-  return save.kept && !save.wrote ? { sheetKept: true } : {};
+function sheetSign(save: SchemaSave): Pick<WriteSigns, 'isSheetKept'> {
+  return save.isKept && !save.hasWritten ? { isSheetKept: true } : {};
 }
 
 function passedAnswer(save: SchemaSave, saved: ProjectSuccess<Project>): ProjectResult<Project> {
   const answer: ProjectSuccess<Project> = { ...saved, ...sheetSign(save) };
 
-  if (save.lost) {
-    answer.lost = true;
+  if (save.isLost) {
+    answer.isLost = true;
   }
 
-  if (save.filled) {
+  if (save.isFilled) {
     answer.restored = [...new Set([...(saved.restored ?? []), save.schema.id])];
   }
 
@@ -202,26 +202,26 @@ function passedAnswer(save: SchemaSave, saved: ProjectSuccess<Project>): Project
 }
 
 function failedAnswer(save: SchemaSave, error: ProjectError): ProjectResult<Project> {
-  const { schema, wrote, movedAway, lost, filled } = save;
+  const { schema, hasWritten, isMovedAway, isLost, isFilled } = save;
   // in a folder of another project no schema counts as lost
-  const elsewhere = error.code === PROJECT_ERROR.projectMismatch;
+  const isElsewhere = error.code === PROJECT_ERROR.projectMismatch;
 
   const failure: ProjectError = { ...error, ...sheetSign(save) };
 
-  if (wrote) {
-    failure.schemaWritten = true;
+  if (hasWritten) {
+    failure.isSchemaWritten = true;
   }
 
-  if (movedAway) {
-    failure.schemaMoved = true;
+  if (isMovedAway) {
+    failure.hasSchemaMoved = true;
   }
 
-  if ((lost || filled) && !elsewhere) {
-    failure.schemaLost = true;
+  if ((isLost || isFilled) && !isElsewhere) {
+    failure.isSchemaLost = true;
   }
 
   // removed from the project, not only its file erased: named beside the others that are lost
-  if (lost && !elsewhere) {
+  if (isLost && !isElsewhere) {
     failure.gone = [...new Set([...(error.gone ?? []), schema.id])];
   }
 

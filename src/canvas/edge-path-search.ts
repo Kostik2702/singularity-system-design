@@ -24,7 +24,7 @@ export function searchWay(run: RouteRun, closed: ReadonlySet<number>): number[] 
   queue.ahead[first] = apart(grid, grid.start, grid.aims[0]!) + grid.rest[0]!;
   queue.push(first);
 
-  while (!queue.empty) {
+  while (!queue.isEmpty) {
     const item = queue.pop();
     const state = queue.state[item]!;
 

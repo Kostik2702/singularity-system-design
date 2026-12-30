@@ -51,7 +51,7 @@ async function setup({ autosave = true } = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => flags.autosave,
+    isAutosaveOn: () => flags.autosave,
     onLeave: vi.fn(),
   });
 
@@ -85,22 +85,22 @@ describe('the press that began a creation is carried through (SSD-878)', () => {
 
     press();
     void session.create('Gamma');
-    expect(state(session)).toMatchObject({ busy: true, unlocked: true });
+    expect(state(session)).toMatchObject({ isBusy: true, isUnlocked: true });
 
     lift();
     await settle();
-    expect(state(session)).toMatchObject({ busy: true, unlocked: false });
+    expect(state(session)).toMatchObject({ isBusy: true, isUnlocked: false });
 
     write.release();
     await settle();
-    expect(state(session)).toMatchObject({ busy: false, unlocked: false });
+    expect(state(session)).toMatchObject({ isBusy: false, isUnlocked: false });
   });
 
   it('a creation without a press closes the screen at once', async () => {
     const { session } = await setup();
 
     void session.create('Gamma');
-    expect(state(session).unlocked).toBeFalsy();
+    expect(state(session).isUnlocked).toBeFalsy();
     await settle();
   });
 
@@ -114,7 +114,7 @@ describe('the press that began a creation is carried through (SSD-878)', () => {
     lift();
     await settle();
 
-    expect(state(session).unlocked).toBe(true);
+    expect(state(session).isUnlocked).toBe(true);
     expect(session.addLater!({ type: 'queue' })).toBe(false);
     write.release();
     await settle();
@@ -133,7 +133,7 @@ describe('the press that began a creation is carried through (SSD-878)', () => {
     plain('pointercancel');
     await vi.advanceTimersByTimeAsync(5000);
     expect(state(session).session).toBe(first);
-    expect(state(session).unlocked).toBe(true);
+    expect(state(session).isUnlocked).toBe(true);
 
     plain('drop');
     plain('dragend');
@@ -255,12 +255,12 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
       press();
       void session.rename(first.schemaId, 'Gamma');
       await settle();
-      expect(state(session).busy).toBe(true);
+      expect(state(session).isBusy).toBe(true);
       expect(session.addLater!({ type: 'queue' })).toBe(true);
 
       lift();
       await settle();
-      expect(state(session).busy).toBe(false);
+      expect(state(session).isBusy).toBe(false);
       expect(session.takeLater!(first.key)).toEqual([{ type: 'queue' }]);
     },
   );
@@ -391,7 +391,7 @@ describe('a type of the palette chosen during a creation (SSD-878)', () => {
     await settle();
     expect(state(session).leaveQuestion).toBeNull();
     expect(state(session).session).toBe(first);
-    expect(state(session).busy).toBe(false);
+    expect(state(session).isBusy).toBe(false);
     expect(state(session).project.manifest.schemas).toHaveLength(3);
   });
 

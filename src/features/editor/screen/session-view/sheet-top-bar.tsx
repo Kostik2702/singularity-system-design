@@ -16,7 +16,7 @@ export function SheetTopBar(props: SheetTopBarProps) {
       schemaName={facts.schemaName}
       canUndo={facts.canUndo}
       canRedo={facts.canRedo}
-      historyHeld={isHistoryHeld}
+      isHistoryHeld={isHistoryHeld}
       onUndo={() => onStep(HISTORY_STEP.undo)}
       onRedo={() => onStep(HISTORY_STEP.redo)}
       onSave={onSave}

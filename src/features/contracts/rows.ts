@@ -51,7 +51,7 @@ function edgeEntries(slice: ContractsSlice, first: SliceEdge): EdgeContractRecor
   };
 
   const entryRole = (read: ContractRead, contractId: string, index: number): QueueRole | null => {
-    if (first.queueEnd !== null && read.known && read.contract.form === EDGE_TYPE.async) {
+    if (first.queueEnd !== null && read.isKnown && read.contract.form === EDGE_TYPE.async) {
       return queueRole(read.contract.direction, first.queueEnd);
     }
 
@@ -183,14 +183,14 @@ export function filterModel(
   untitled: string,
 ): ContractListModel {
   const needle = text.trim().toLowerCase();
-  const keep = (row: ContractListRow): boolean => {
+  const shouldKeep = (row: ContractListRow): boolean => {
     const signature = row.description.flow?.request.label ?? row.description.signature;
 
     return `${row.description.title ?? untitled}\n${signature}`.toLowerCase().includes(needle);
   };
 
   const groups = model.groups
-    .map((group) => ({ ...group, rows: group.rows.filter(keep) }))
+    .map((group) => ({ ...group, rows: group.rows.filter(shouldKeep) }))
     .filter((group) => group.rows.length > 0);
 
   return { ...model, groups, rows: groups.flatMap((group) => group.rows) };

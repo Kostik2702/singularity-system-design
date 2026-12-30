@@ -68,7 +68,7 @@ async function setup() {
   const project = saved.value;
 
   const work: { current: UnsavedWork | null } = { current: null };
-  const guard = createCloseGuard({ getWork: () => work.current, getAutosave: () => false });
+  const guard = createCloseGuard({ getWork: () => work.current, isAutosaveOn: () => false });
 
   render(
     <>

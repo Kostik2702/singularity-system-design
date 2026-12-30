@@ -6,17 +6,17 @@ import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status
 
 /** A running write wins over everything; a clean document is `saved` whatever failed before. */
 export function deriveStatus({
-  writing,
-  dirty,
-  failed,
+  isWriting,
+  isDirty,
+  hasFailed,
 }: PersistenceStatusInput): PersistenceStatus {
-  if (writing) {
+  if (isWriting) {
     return PERSISTENCE_STATUS.saving;
   }
 
-  if (!dirty) {
+  if (!isDirty) {
     return PERSISTENCE_STATUS.saved;
   }
 
-  return failed ? PERSISTENCE_STATUS.error : PERSISTENCE_STATUS.dirty;
+  return hasFailed ? PERSISTENCE_STATUS.error : PERSISTENCE_STATUS.dirty;
 }

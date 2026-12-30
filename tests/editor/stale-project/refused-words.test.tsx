@@ -104,7 +104,7 @@ async function edit({ user }: Room, title: string, language: Lang = 'ru') {
 async function reverse({ user }: Room) {
   act(() => store().select({ nodes: [], edges: ['e_1'] }));
   await user.click(await screen.findByTestId('inspector-reverse'));
-  await waitFor(() => expect(store().linkedUnsaved).toBe(true));
+  await waitFor(() => expect(store().hasUnsavedLink).toBe(true));
 }
 
 /** From now on exactly these files refuse. */
@@ -301,7 +301,7 @@ describe('S-3 after the refusal of the sheet the contracts were written alone', 
     refuse(room, X.file, XC);
     expect(await refused(room, () => press(room))).toEqual(['sheet', 'contracts']);
     await room.user.click(screen.getByTestId('btn-undo'));
-    expect(store()).toMatchObject({ contractsDirty: false, schemaDirty: true });
+    expect(store()).toMatchObject({ hasUnsavedContracts: false, hasUnsavedSchema: true });
     refuse(room, X.file);
     await room.w.edit((all) => all.filter((e) => e.id !== X.id));
     await room.w.remove(XC);

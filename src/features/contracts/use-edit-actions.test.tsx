@@ -89,9 +89,9 @@ describe('SSD-815: число связей сообщения и число в �
       e1,
       other.map((id) => named(id, 'P')),
     );
-    const row = { read: { known: true, contract: e1[0] }, contractId: 'a', description: {} };
+    const row = { read: { isKnown: true, contract: e1[0] }, contractId: 'a', description: {} };
     const data = result.current.dataFor(
-      { ...row, duplicateId: false } as never,
+      { ...row, hasDuplicateId: false } as never,
       { id: 'e1', queueEnd: 'to', from: { name: 'S' }, to: { name: 'Q' } } as never,
     );
 

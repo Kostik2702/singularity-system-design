@@ -41,7 +41,7 @@ export function keepClear(
     y: Math.min(Math.max(start.y, room.top), room.bottom),
   };
 
-  if (stamp === null || !liesUnder(base, height, stamp)) {
+  if (stamp === null || !isUnderStamp(base, height, stamp)) {
     return base;
   }
 
@@ -59,11 +59,12 @@ function cornerRoom(view: SheetRect, height: number): SheetRect {
   };
 }
 
-function liesUnder(at: Point, height: number, stamp: SheetRect): boolean {
-  const meetsAcross = at.x < stamp.right + SNAP_STEP && at.x + NODE_WIDTH > stamp.left - SNAP_STEP;
-  const meetsDown = at.y < stamp.bottom + SNAP_STEP && at.y + height > stamp.top - SNAP_STEP;
+function isUnderStamp(at: Point, height: number, stamp: SheetRect): boolean {
+  const isMeetingAcross =
+    at.x < stamp.right + SNAP_STEP && at.x + NODE_WIDTH > stamp.left - SNAP_STEP;
+  const isMeetingDown = at.y < stamp.bottom + SNAP_STEP && at.y + height > stamp.top - SNAP_STEP;
 
-  return meetsAcross && meetsDown;
+  return isMeetingAcross && isMeetingDown;
 }
 
 function nearestBeside({ height, room }: NodePlacing, stamp: SheetRect, base: Point): Point | null {
@@ -77,7 +78,7 @@ function nearestBeside({ height, room }: NodePlacing, stamp: SheetRect, base: Po
   let bestShift = Infinity;
 
   for (const side of sides) {
-    if (!isInRoom(room, side) || liesUnder(side, height, stamp)) {
+    if (!isInRoom(room, side) || isUnderStamp(side, height, stamp)) {
       continue;
     }
 

@@ -18,12 +18,12 @@ export function sequenceStep(
     key: step.key,
     from: step.from,
     to: step.to,
-    dashed: step.dashed,
+    isDashed: step.isDashed,
     srLabel: t('flowA11y', { from: from.name, to: to.name }),
     caption: stepCaption(step, captions, t),
     label:
       step.tags.length > 0 ? (
-        <OutcomeTags step={step} all t={t} />
+        <OutcomeTags step={step} shouldShowAll t={t} />
       ) : (
         <span>{stepLabel(step, t)}</span>
       ),
@@ -38,7 +38,7 @@ function stepCaption(
   const isForward = step.from < step.to;
   const isRequest = step.key === FLOW_STEP_KEY.request;
 
-  if (step.stream) {
+  if (step.isStream) {
     return t(isRequest || isForward ? 'flow.streamRequests' : 'flow.streamResponses');
   }
 

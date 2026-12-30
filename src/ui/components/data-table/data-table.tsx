@@ -25,7 +25,7 @@ export function DataTable({ label, columns, rows, className }: DataTableProps) {
                 style={column.width ? { width: column.width } : undefined}
                 className="border-b border-border bg-field px-2.5 py-1.5 text-left text-caption font-semibold text-muted"
               >
-                {column.headerHidden ? (
+                {column.isHeaderHidden ? (
                   <span className="sr-only">{column.header}</span>
                 ) : (
                   column.header

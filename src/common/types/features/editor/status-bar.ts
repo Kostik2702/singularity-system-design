@@ -20,7 +20,7 @@ export interface ContractsBar {
 
 export interface StatusBarBase {
   saveState: PersistenceStatus;
-  autosave: boolean;
+  isAutosaveOn: boolean;
   onToggleAutosave(): void;
   /** A region of its own for the screen reader, so the save state is not read again. */
   announcement?: ReactNode;

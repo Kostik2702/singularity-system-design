@@ -15,12 +15,12 @@ function isAutomatic(edge: EdgeLaneInput): boolean {
   );
 }
 
-function before(a: string, b: string) {
-  if (a < b) {
+function before(left: string, right: string) {
+  if (left < right) {
     return -1;
   }
 
-  return a > b ? 1 : 0;
+  return left > right ? 1 : 0;
 }
 
 let seenEdges: readonly EdgeLaneInput[] | null = null;
@@ -115,17 +115,17 @@ function assignGroup(
   lanes: Map<string, EdgeLane>,
   members: Map<string, readonly string[]>,
 ): void {
-  group.sort((a, b) => before(a.id, b.id));
+  group.sort((left, right) => before(left.id, right.id));
   const ids = group.map((edge) => edge.id);
   const keptIds = seenMembers.get(ids[0]!);
-  const sameIds =
+  const hasSameIds =
     keptIds !== undefined &&
     keptIds.length === ids.length &&
     keptIds.every((id, index) => id === ids[index]);
 
   group.forEach((edge, index) => {
-    members.set(edge.id, sameIds ? keptIds : ids);
-    const lane: EdgeLane = { index, count: group.length, reversed: edge.source > edge.target };
+    members.set(edge.id, hasSameIds ? keptIds : ids);
+    const lane: EdgeLane = { index, count: group.length, isReversed: edge.source > edge.target };
 
     lanes.set(edge.id, keptOrNew(edge.id, lane));
   });
@@ -135,7 +135,7 @@ function assignGroup(
 function keptOrNew(id: string, lane: EdgeLane): EdgeLane {
   const kept = seenLanes.get(id);
   const isUnchanged =
-    kept?.index === lane.index && kept.count === lane.count && kept.reversed === lane.reversed;
+    kept?.index === lane.index && kept.count === lane.count && kept.isReversed === lane.isReversed;
 
   return isUnchanged ? kept : lane;
 }

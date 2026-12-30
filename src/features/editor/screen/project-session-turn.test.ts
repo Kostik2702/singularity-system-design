@@ -39,7 +39,7 @@ async function setup({ autosave = true } = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
     onLeave,
   });
 
@@ -200,7 +200,7 @@ describe('the way out goes last (FR-4)', () => {
     void s.session.remove(s.alpha);
     await settle();
     s.session.select(s.main);
-    expect(state(s.session).switching).toBeFalsy();
+    expect(state(s.session).isSwitching).toBeFalsy();
     held.release();
     await settle();
     expect(state(s.session).session).toBe(before);
@@ -235,7 +235,7 @@ describe('the way out goes last (FR-4)', () => {
     await settle();
     expect(openId(s.session)).toBe(s.main);
     expect(names(s.session)).toContain('Beta2');
-    expect(state(s.session)).toMatchObject({ switching: false, missed: true });
+    expect(state(s.session)).toMatchObject({ isSwitching: false, isMissed: true });
     expect(state(s.session).notice?.kind).toBe('delete');
   });
 
@@ -299,8 +299,8 @@ describe('the way out goes last (FR-4)', () => {
     expect(names(s.session)).toHaveLength(3);
     expect(openId(s.session)).toBe(which === 'main' ? s.alpha : s.main);
     expect(state(s.session).notice).toBeNull();
-    expect(state(s.session).switching).toBeFalsy();
-    expect(state(s.session).missed).toBeFalsy();
+    expect(state(s.session).isSwitching).toBeFalsy();
+    expect(state(s.session).isMissed).toBeFalsy();
   });
 
   it('the schema being opened, chosen again, is read once (G-32)', async () => {
@@ -336,7 +336,7 @@ describe('the way out goes last (FR-4)', () => {
     const seen: boolean[] = [];
 
     s.session.subscribe(() => {
-      const now = state(s.session).switching === true;
+      const now = state(s.session).isSwitching === true;
 
       if (now !== (seen.at(-1) ?? false)) {
         seen.push(now);
@@ -384,7 +384,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
     sheet.fail(new Error('full'));
     await settle();
     expect(state(s.session).leaveQuestion).not.toBeNull();
-    expect(state(s.session).busy).toBe(true);
+    expect(state(s.session).isBusy).toBe(true);
 
     return { s, list, renamed };
   }
@@ -516,7 +516,7 @@ describe('something begun after "to the projects" (FR-10)', () => {
     sheet.fail(new Error('full'));
     await settle();
     expect(state(s.session).leaveQuestion).toBeNull();
-    expect(state(s.session).busy).toBe(false);
+    expect(state(s.session).isBusy).toBe(false);
   });
 
   it('a way out that waits its turn is called off too', async () => {

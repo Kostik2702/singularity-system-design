@@ -4,21 +4,21 @@ import type { ProjectSessionOptions } from '@/common/types/features/editor/proje
 import { createProjectSession } from './project-session';
 
 /**
- * The controller takes `storage` and `initial` of the first render only; `getAutosave` and
+ * The controller takes `storage` and `initial` of the first render only; `isAutosaveOn` and
  * `onLeave` are read at the moment of the call.
  */
 export function useEditorSession({
   storage,
   initial,
-  getAutosave,
+  isAutosaveOn,
   onLeave,
 }: ProjectSessionOptions): EditorSession {
   const [controller] = useState(() =>
-    createProjectSession({ storage, initial, getAutosave, onLeave }),
+    createProjectSession({ storage, initial, isAutosaveOn, onLeave }),
   );
 
   useEffect(() => {
-    controller.setCallbacks({ getAutosave, onLeave });
+    controller.setCallbacks({ isAutosaveOn, onLeave });
   });
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export function useEditorSession({
       holdFirst: controller.holdFirst,
       holdOpen: controller.holdOpen,
       addLater: controller.addLater,
-      takesLater: controller.takesLater,
+      canTakeLater: controller.canTakeLater,
       takeLater: controller.takeLater,
       takeReturned: controller.takeReturned,
       hush: controller.hush,

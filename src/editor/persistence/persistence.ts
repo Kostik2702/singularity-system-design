@@ -32,8 +32,8 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     get lastError() {
       return context.writer.lastError;
     },
-    get contractsRefused() {
-      return context.writer.contractsRefused;
+    get hasRefusedContracts() {
+      return context.writer.hasRefusedContracts;
     },
     get failure() {
       return context.writer.failure;
@@ -44,8 +44,8 @@ export function createPersistence(options: PersistenceOptions): Persistence {
     onSaveEnd: (listener) => addSaveEndListener(context, listener),
     hold: () => holdSaving(context),
     saveAll: () => saveAllChanges(context),
-    hasUnsavedChanges: () => context.writer.unsaved,
-    contractsSettled: () => context.writer.contractsSettled,
+    hasUnsavedChanges: () => context.writer.hasUnsavedChanges,
+    hasSettledContracts: () => context.writer.hasSettledContracts,
     bringContracts: () => bringContracts(context),
     subscribe: (listener) => addStatusListener(context, listener),
     dispose: () => disposePersistence(context),
@@ -54,28 +54,28 @@ export function createPersistence(options: PersistenceOptions): Persistence {
 }
 
 function createPersistenceContext(options: PersistenceOptions): PersistenceContext {
-  const { getAutosave, store, saveSchema, saveContracts } = options;
+  const { isAutosaveOn, store, saveSchema, saveContracts } = options;
   const writer = createWriter({ store, saveSchema, saveContracts });
   // the arrows read `context` when they are called, and the scheduler calls none of them while it
   // is made
   const context: PersistenceContext = {
     store,
     writer,
-    getAutosave,
-    gone: () => options.gone?.(),
+    isAutosaveOn,
+    isGone: () => options.isGone?.(),
     status: PERSISTENCE_STATUS.saved,
     listeners: new Set(),
     endListeners: new Set(),
     settling: new Set(),
     holds: 0,
-    watchingEnd: false,
+    isWatchingEnd: false,
     unsubscribe: () => undefined,
     closing: null,
     scheduler: createScheduler({
       writer,
       delayMs: AUTOSAVE_DELAY_MS,
-      isDirty: () => writer.unsaved,
-      getAutosave: () => context.holds === 0 && getAutosave(),
+      isDirty: () => writer.hasUnsavedChanges,
+      isAutosaveOn: () => context.holds === 0 && isAutosaveOn(),
       onChange: () => refreshStatus(context),
     }),
   };
@@ -104,7 +104,7 @@ function handleStoreChange(
   state: PersistableState,
   prev: PersistableState,
 ): void {
-  if (context.scheduler.disposed) {
+  if (context.scheduler.isDisposed) {
     return;
   }
 
@@ -119,7 +119,7 @@ function handleStoreChange(
   }
 
   // a new reference with the same revision (a reconciliation, a sweep) restarts the quiet period
-  // too, but writes nothing: the timer writes only what `writer.unsaved` reports
+  // too, but writes nothing: the timer writes only what `writer.hasUnsavedChanges` reports
   if (isDocumentChanged(state, prev)) {
     context.scheduler.schemaChanged();
   }
@@ -130,9 +130,9 @@ function handleStoreChange(
 function settleSaving(
   context: PersistenceContext,
   mayStart: () => boolean,
-  afterDetach?: boolean,
+  isAfterDetach?: boolean,
 ): Promise<void> {
-  const run = context.scheduler.settle(mayStart, afterDetach);
+  const run = context.scheduler.settle(mayStart, isAfterDetach);
 
   context.settling.add(run);
 
@@ -150,14 +150,14 @@ function saveNow(context: PersistenceContext): Promise<void> {
 }
 
 function flushSaving(context: PersistenceContext): Promise<void> {
-  return context.holds > 0 ? waitUntilIdle(context) : settleSaving(context, context.getAutosave);
+  return context.holds > 0 ? waitUntilIdle(context) : settleSaving(context, context.isAutosaveOn);
 }
 
 function saveChanges(context: PersistenceContext): Promise<void> {
-  if (context.holds === 0 && context.gone() && context.writer.inFlight === null) {
-    const { schemaDirty, contractsDirty } = context.store.getState();
+  if (context.holds === 0 && context.isGone() && context.writer.inFlight === null) {
+    const { hasUnsavedSchema, hasUnsavedContracts } = context.store.getState();
 
-    if (!schemaDirty && !contractsDirty) {
+    if (!hasUnsavedSchema && !hasUnsavedContracts) {
       context.writer.demand();
     }
   }
@@ -168,11 +168,11 @@ function saveChanges(context: PersistenceContext): Promise<void> {
 async function saveAllChanges(context: PersistenceContext): Promise<boolean> {
   await flushSaving(context);
 
-  if (context.writer.unsaved) {
+  if (context.writer.hasUnsavedChanges) {
     await saveNow(context);
   }
 
-  return !context.writer.unsaved;
+  return !context.writer.hasUnsavedChanges;
 }
 
 function findSaveUnderWay(context: PersistenceContext): Promise<void> | null {
@@ -181,14 +181,14 @@ function findSaveUnderWay(context: PersistenceContext): Promise<void> | null {
 
 function holdSaving(context: PersistenceContext): () => void {
   context.holds += 1;
-  let released = false;
+  let isReleased = false;
 
   return () => {
-    if (!released) {
+    if (!isReleased) {
       context.holds -= 1;
     }
 
-    released = true;
+    isReleased = true;
   };
 }
 
@@ -197,13 +197,13 @@ async function bringContracts(context: PersistenceContext): Promise<boolean> {
     await context.writer.inFlight;
   }
 
-  const loaded = context.store.getState().contracts.kind === CONTRACTS_PHASE.ready;
+  const isLoaded = context.store.getState().contracts.kind === CONTRACTS_PHASE.ready;
 
-  if (context.scheduler.disposed || !loaded) {
+  if (context.scheduler.isDisposed || !isLoaded) {
     return true;
   }
 
-  if (!context.writer.contractsSettled) {
+  if (!context.writer.hasSettledContracts) {
     context.writer.holdContracts();
 
     return true;
@@ -216,10 +216,10 @@ async function bringContracts(context: PersistenceContext): Promise<boolean> {
   // What is left is no edit of the sheet: the save repeats it and puts the schema back. Asked
   // before every write: a sheet edited meanwhile is not written unasked.
   if (context.holds === 0) {
-    await settleSaving(context, () => !context.store.getState().schemaDirty);
+    await settleSaving(context, () => !context.store.getState().hasUnsavedSchema);
   }
 
-  return context.writer.contractsSettled && !context.writer.diskStale;
+  return context.writer.hasSettledContracts && !context.writer.isDiskStale;
 }
 
 function addStatusListener(context: PersistenceContext, listener: () => void): () => void {
@@ -261,10 +261,10 @@ function closePersistence(context: PersistenceContext): Promise<CloseResult> {
 
 async function closeSession(context: PersistenceContext): Promise<CloseResult> {
   // a disposed scheduler: the session is closed, there is nothing to write any more
-  const mayWrite = !context.scheduler.disposed && context.holds === 0;
+  const canWrite = !context.scheduler.isDisposed && context.holds === 0;
 
   detachSaving(context);
-  await settleSaving(context, context.getAutosave, mayWrite);
+  await settleSaving(context, context.isAutosaveOn, canWrite);
   context.listeners.clear();
   context.endListeners.clear();
 

@@ -37,13 +37,13 @@ async function stage() {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => false,
+    isAutosaveOn: () => false,
     onLeave: () => {},
   });
 
   session.start();
 
-  for (let i = 0; i < 50 && session.getSnapshot().loading; i += 1) {
+  for (let i = 0; i < 50 && session.getSnapshot().isLoading; i += 1) {
     await settle();
   }
 
@@ -211,7 +211,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     await act(s);
     expect(s.open()).toBe(before);
     expect(before.persistence.status).toBe('error');
-    expect(before.store.getState().linkedHalfSaved).toBe(false);
+    expect(before.store.getState().hasHalfSavedLink).toBe(false);
     expect((await s.entries()).length).toBe(name === 'create' ? 3 : 2);
   });
 
@@ -298,7 +298,7 @@ describe('the write of the contracts after another action is a cycle of the writ
       s.storage.failOn('writeText', (path) => path === s.XC, Infinity);
       s.held.fail();
       await s.acting;
-      expect(s.open().store.getState().linkedHalfSaved).toBe(false);
+      expect(s.open().store.getState().hasHalfSavedLink).toBe(false);
       expect(s.open().persistence.status).toBe('error');
     },
   );
@@ -368,7 +368,7 @@ describe('a save asked for while the next schema is made or read (SSD-946)', () 
     return held;
   }
 
-  const idle = (s: Stage) => until(() => !s.session.getSnapshot().busy);
+  const idle = (s: Stage) => until(() => !s.session.getSnapshot().isBusy);
 
   it.each(['create', 'select'] as const)(
     '%s: X is closed only when its contracts are written',

@@ -161,7 +161,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
       expect(error).toEqual(refused);
       expect(await snapshot(storage)).toEqual(before);
     } else {
-      expect(error).toEqual({ ...refused, schemaWritten: true });
+      expect(error).toEqual({ ...refused, isSchemaWritten: true });
       expect(await storage.readText(`${DIR}/${project.manifest.schemas[0]!.file}`)).toBe(
         serializeSchema(changed),
       );
@@ -228,7 +228,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
 
     const result = await saveContracts(storage, project, schema.id, next, base, at(T1));
 
-    expect(result).toEqual({ ok: false, error: refused, written: false, aside: null });
+    expect(result).toEqual({ ok: false, error: refused, isWritten: false, aside: null });
     expect(await snapshot(storage)).toEqual(before);
     expect(
       (await storage.list(SCHEMAS)).map((e) => e.name).filter((n) => n.endsWith('.bak.json')),
@@ -244,7 +244,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
 
     const result = await setAsideContracts(storage, project, schema.id, at(T1));
 
-    expect(result).toEqual({ ok: false, error: refused, written: false, aside: null });
+    expect(result).toEqual({ ok: false, error: refused, isWritten: false, aside: null });
     expect(await snapshot(storage)).toEqual(before);
   });
 
@@ -345,7 +345,7 @@ describe('the stamp after C (the manifest breaks between the check and the stamp
     expect(result).toEqual({
       ok: false,
       error: { code: 'manifest_unreadable', reason: 'corrupt', path: MANIFEST },
-      written: true,
+      isWritten: true,
       aside: null,
     });
     expect(await storage.readText(C_PATH)).toBe(serializeContracts(doc));
@@ -429,7 +429,7 @@ describe('another schema inside the file and a project.json that cannot be read 
       const result = await saveSchema(storage, project, schema, at(T1));
 
       expect(result).toMatchObject({ ok: false, error: { code: 'manifest_unreadable', reason } });
-      expect((result as { error: object }).error).not.toHaveProperty('schemaWritten');
+      expect((result as { error: object }).error).not.toHaveProperty('isSchemaWritten');
       expect(storage.log.filter((c) => MUTATIONS.includes(c.op))).toEqual([]);
     },
   );

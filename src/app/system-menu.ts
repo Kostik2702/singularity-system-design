@@ -35,7 +35,7 @@ export function textFieldAt(target: EventTarget | null): ValueOf<typeof TEXT_FIE
 }
 
 /** Whether the right click (or the menu key) at `x`, `y` on `target` may open the system menu. In doubt: no. */
-export function allowsSystemMenu(target: EventTarget | null, x: number, y: number): boolean {
+export function canShowSystemMenu(target: EventTarget | null, x: number, y: number): boolean {
   const field = textFieldAt(target);
 
   // A read-only or disabled field never has the menu, selected text in it or not.
@@ -91,18 +91,18 @@ function isOnRange(node: Text, range: Range, { x, y }: Point): boolean {
     return false;
   }
 
-  return Array.from(part.getClientRects()).some((rect) => isInside(rect, x, y));
+  return Array.from(part.getClientRects()).some((rect) => isPointInRect(rect, x, y));
 }
 
 /** The edges count as inside. */
-function isInside(rect: DOMRect, x: number, y: number): boolean {
+function isPointInRect(rect: DOMRect, x: number, y: number): boolean {
   const isWithinWidth = x >= rect.left && x <= rect.right;
 
   return isWithinWidth && y >= rect.top && y <= rect.bottom;
 }
 
 function blockSystemMenu(event: MouseEvent): void {
-  if (!allowsSystemMenu(event.target, event.clientX, event.clientY)) {
+  if (!canShowSystemMenu(event.target, event.clientX, event.clientY)) {
     event.preventDefault();
   }
 }

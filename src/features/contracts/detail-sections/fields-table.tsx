@@ -48,10 +48,10 @@ export function FieldsTable({ item, t }: FieldsTableProps) {
     <DataTable
       label={t(item.label)}
       columns={[
-        { key: 'name', header: t('field.name'), mono: true },
-        { key: 'type', header: t('field.type'), mono: true, width: '110px' },
+        { key: 'name', header: t('field.name'), isMono: true },
+        { key: 'type', header: t('field.type'), isMono: true, width: '110px' },
         { key: 'required', header: t('field.required'), width: '64px' },
-        { key: 'description', header: t('field.description'), muted: true },
+        { key: 'description', header: t('field.description'), isMuted: true },
       ]}
       rows={rows}
     />

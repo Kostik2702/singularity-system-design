@@ -23,6 +23,9 @@ export function edgeWaypoints(schema: WithLayout, id: string): readonly Position
   return edgeLayout(schema, id)?.waypoints ?? NO_WAYPOINTS;
 }
 
-export function samePoints(a: readonly Position[], b: readonly Position[]): boolean {
-  return a.length === b.length && a.every((p, i) => p.x === b[i]?.x && p.y === b[i]?.y);
+export function hasSamePoints(left: readonly Position[], right: readonly Position[]): boolean {
+  return (
+    left.length === right.length &&
+    left.every((point, i) => point.x === right[i]?.x && point.y === right[i]?.y)
+  );
 }

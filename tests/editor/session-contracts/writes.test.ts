@@ -132,12 +132,12 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
     const saving = w.open().persistence.save();
 
     await held.reached;
-    expect(w.open().persistence.contractsSettled()).toBe(false);
+    expect(w.open().persistence.hasSettledContracts()).toBe(false);
     w.open().contracts.leave();
     expect(w.phase().kind).toBe('ready');
     held.release();
     await saving;
-    expect(w.open().persistence.contractsSettled()).toBe(true);
+    expect(w.open().persistence.hasSettledContracts()).toBe(true);
     w.open().contracts.leave();
     expect(w.phase().kind).toBe('ready');
     const edges = parse(await w.onDisk())['edges'] as Record<string, { title?: string }[]>;

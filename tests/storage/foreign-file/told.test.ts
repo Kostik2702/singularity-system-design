@@ -239,7 +239,7 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
       await w.edit((e) => e.filter((x) => x.id !== A.id));
     });
 
-    expect(error.removed).toBe(true);
+    expect(error.isRemoved).toBe(true);
     expect(await base(error)).toBe(KEPT.schemaRemoved);
   });
   it('the folder holds another project', async () => {

@@ -256,11 +256,11 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
         expect(differs, where).not.toContain(MANIFEST);
 
         if (label.includes('contracts')) {
-          expect(answer.written, where).toBe(false);
+          expect(answer.isWritten, where).toBe(false);
         }
       }
 
-      if (label.includes('contracts') && (answer.ok || answer.written)) {
+      if (label.includes('contracts') && (answer.ok || answer.isWritten)) {
         // "written" is true of the folder of the window
         const old = await treeOf(s.inner, s.aside);
         const files = Object.entries(old).filter(([k]) => k.endsWith('.contracts.json'));

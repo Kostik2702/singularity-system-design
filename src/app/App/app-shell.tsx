@@ -76,7 +76,7 @@ export function AppShell({ result, leftOpen }: AppShellProps) {
     <AppContextProvider value={value}>
       <ScreenBoundary key={screen.name} onBack={toProjects}>
         {screen.name === APP_SCREEN.projects ? (
-          <ProjectsScreen onOpen={(project) => openProject(project.dir)} covered={isCovered} />
+          <ProjectsScreen onOpen={(project) => openProject(project.dir)} isCovered={isCovered} />
         ) : (
           <EditorScreen dir={screen.dir} onBack={toProjects} />
         )}

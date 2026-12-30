@@ -6,7 +6,7 @@ import type {
 } from '@/common/types/features/editor/session-departure';
 import { headToSchema, stopAwaiting } from '@/features/editor/session/awaited-schema';
 import { supersede } from '@/features/editor/session/operations';
-import { refusedSince } from '@/features/editor/session/pending-reversal';
+import { tellRefusalSince } from '@/features/editor/session/pending-reversal';
 import { pointer } from '@/features/editor/session/pointer';
 import { askBeforeLeaving } from './question';
 import { leaveQuietly } from './quiet';
@@ -19,24 +19,24 @@ import { isWorkAtStake } from './steps';
 export function depart<Result = void>(
   context: SessionContext,
   go: DepartureStep<Result>,
-  { again, postpones, to, off }: OperationOptions = {},
+  { again, postpones, to, isCalledOff }: OperationOptions = {},
 ): Promise<Result | null> {
   return new Promise((resolve, reject) => {
-    chooseWay(context, { go, again, postpones, to, off, resolve, reject });
+    chooseWay(context, { go, again, postpones, to, isCalledOff, resolve, reject });
   });
 }
 
 function chooseWay<Result>(context: SessionContext, departure: SessionDeparture<Result>): void {
-  const { again, off } = departure;
+  const { again, isCalledOff } = departure;
 
-  if (off?.()) {
+  if (isCalledOff?.()) {
     departure.resolve(null);
 
     return;
   }
 
   const canBePostponed =
-    context.operations.following && again !== undefined && context.state.leaveQuestion === null;
+    context.operations.isFollowing && again !== undefined && context.state.leaveQuestion === null;
 
   if (canBePostponed) {
     postpone(context, departure, again);
@@ -45,7 +45,7 @@ function chooseWay<Result>(context: SessionContext, departure: SessionDeparture<
     return;
   }
 
-  if (context.state.busy || context.state.leaveQuestion !== null) {
+  if (context.state.isBusy || context.state.leaveQuestion !== null) {
     departure.resolve(null);
 
     return;
@@ -74,12 +74,12 @@ function leaveOpenSchema<Result>(
 }
 
 function isPressedCreation<Result>({ postpones }: SessionDeparture<Result>): boolean {
-  return postpones !== undefined && pointer.pressed && pointer.fresh;
+  return postpones !== undefined && pointer.isPressed && pointer.isFresh;
 }
 
 function postpone<Result>(
   context: SessionContext,
-  { go, to, off }: SessionDeparture<Result>,
+  { go, to, isCalledOff }: SessionDeparture<Result>,
   again: () => void,
 ): void {
   const { operations, reversal } = context;
@@ -93,11 +93,11 @@ function postpone<Result>(
   operations.postponed = {
     go,
     to,
-    off,
+    isCalledOff,
     failureCount,
     run: () => {
       // a reversal refused since this choice keeps the user here; an earlier one does not
-      if (!refusedSince(context, chosenAt)) {
+      if (!tellRefusalSince(context, chosenAt)) {
         again();
       }
     },
@@ -142,5 +142,5 @@ function headAfterChoice(
 }
 
 function isOnItsWay({ operations, awaited, state }: SessionContext, to: string): boolean {
-  return awaited.arrived !== null || operations.postponing || to !== state.session?.schemaId;
+  return awaited.arrived !== null || operations.isPostponing || to !== state.session?.schemaId;
 }

@@ -18,12 +18,12 @@ export interface OrthogonalPath {
 }
 
 /**
- * `exhausted`: a search stopped at its limit (also `MOST_SEARCHES` on the grid with lanes), so it did
+ * `isExhausted`: a search stopped at its limit (also `MOST_SEARCHES` on the grid with lanes), so it did
  * not show that there is no line. `plain`: the first way of the last search, before stretches that
  * run over themselves were looked at again.
  */
 export interface RouteSearchSpent {
-  exhausted: boolean;
+  isExhausted: boolean;
   plain: Point[] | null;
   /** The states taken out of the queue by all the searches so far. */
   total: number;

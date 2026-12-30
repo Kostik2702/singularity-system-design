@@ -10,7 +10,7 @@ export function fieldCells({
   field,
   index,
   total,
-  deferred,
+  isDeferred,
   nameWarnings,
   path,
   commands,
@@ -23,7 +23,7 @@ export function fieldCells({
         path={path}
         at={at}
         name={name}
-        deferred={deferred}
+        isDeferred={isDeferred}
         warnings={nameWarnings}
         commands={commands}
       />
@@ -35,7 +35,7 @@ export function fieldCells({
         path={path}
         at={at}
         description={field.description}
-        deferred={deferred}
+        isDeferred={isDeferred}
         commands={commands}
       />
     ),

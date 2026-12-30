@@ -85,7 +85,7 @@ async function setup() {
   const model = {
     project: { manifest: { name: 'Chat', schemas: [{ id: 's', name: 'S', file: 's.json' }] } },
     session,
-    busy: false,
+    isBusy: false,
     notice: null,
     report,
   } as unknown as EditorSession;
@@ -93,7 +93,7 @@ async function setup() {
   render(
     <StrictMode>
       <AppContextProvider value={fakeAppContext()}>
-        <SessionView model={model} session={session} autosave onToggleAutosave={() => {}} />
+        <SessionView model={model} session={session} isAutosaveOn onToggleAutosave={() => {}} />
       </AppContextProvider>
     </StrictMode>,
   );

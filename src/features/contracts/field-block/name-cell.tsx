@@ -7,7 +7,7 @@ export const NameCell = memoByValue(function NameCell({
   path,
   at,
   name,
-  deferred,
+  isDeferred,
   warnings,
   commands,
 }: NameCellProps) {
@@ -17,11 +17,11 @@ export const NameCell = memoByValue(function NameCell({
     <div className="flex flex-col gap-1">
       <DraftInput
         label={t('field.name')}
-        hideLabel
+        isLabelHidden
         className="font-mono"
         data-field-name={at}
         value={name}
-        deferred={deferred}
+        isDeferred={isDeferred}
         onCommit={(text) => commands.set(cellPath(path, at, 'name'), text)}
       />
       <WarningNotices warnings={warnings} t={t} />

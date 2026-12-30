@@ -108,7 +108,7 @@ describe('saveContracts: another project takes the folder before the repeat', ()
     expect(result).toMatchObject({
       ok: false,
       error: { code: 'project_mismatch' },
-      written: false,
+      isWritten: false,
     });
     expect(storage.read.at(-1)).toBe(MANIFEST);
   });

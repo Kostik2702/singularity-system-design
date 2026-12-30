@@ -131,7 +131,7 @@ async function run(seed: number): Promise<void> {
     live = createProjectSession({
       storage: disk,
       initial: project,
-      getAutosave: () => settings.autosave,
+      isAutosaveOn: () => settings.autosave,
       onLeave: () => undefined,
     });
     live.start();
@@ -220,7 +220,7 @@ async function run(seed: number): Promise<void> {
 
   const fall = () => {
     const session = live!;
-    const { session: current, busy } = session.getSnapshot();
+    const { session: current, isBusy: busy } = session.getSnapshot();
 
     if (busy) {
       met.inOperation += 1;
@@ -267,8 +267,14 @@ async function run(seed: number): Promise<void> {
     }
 
     const session: ReturnType<typeof createProjectSession> = live;
-    const { session: current, project, busy, loading, leaveQuestion } = session.getSnapshot();
-    // the sheet is inert while an operation runs (`busy`), so nothing is edited then
+    const {
+      session: current,
+      project,
+      isBusy: busy,
+      isLoading: loading,
+      leaveQuestion,
+    } = session.getSnapshot();
+    // the sheet is inert while an operation runs (`isBusy`), so nothing is edited then
     const dispatch = (command: unknown) =>
       busy ? undefined : current?.store.getState().dispatch(command as EditorCommand);
     const ready = current?.store.getState().contracts.kind === 'ready';

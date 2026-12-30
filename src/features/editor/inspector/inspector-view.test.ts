@@ -160,18 +160,20 @@ describe('inspectorView: bends of the selected link', () => {
   });
 
   it('true only for a selected link with a non-empty waypoints', () => {
-    expect(inspectorView(withBends('ab', [{ x: 1, y: 2 }]), edge('ab')).schema.bends).toBe(true);
-    expect(inspectorView(withBends('ab', []), edge('ab')).schema.bends).toBe(false);
-    expect(inspectorView(schema, edge('ab')).schema.bends).toBe(false);
-    expect(inspectorView(withBends('cd', [{ x: 1, y: 2 }]), edge('ab')).schema.bends).toBe(false);
+    expect(inspectorView(withBends('ab', [{ x: 1, y: 2 }]), edge('ab')).schema.hasBends).toBe(true);
+    expect(inspectorView(withBends('ab', []), edge('ab')).schema.hasBends).toBe(false);
+    expect(inspectorView(schema, edge('ab')).schema.hasBends).toBe(false);
+    expect(inspectorView(withBends('cd', [{ x: 1, y: 2 }]), edge('ab')).schema.hasBends).toBe(
+      false,
+    );
     expect(
-      inspectorView(withBends('ab', [{ x: 1, y: 2 }]), node('a')).schema.bends,
+      inspectorView(withBends('ab', [{ x: 1, y: 2 }]), node('a')).schema.hasBends,
     ).toBeUndefined();
   });
 
   it('a self-link with bends and without', () => {
-    expect(inspectorView(withBends('aa', [{ x: 1, y: 2 }]), edge('aa')).schema.bends).toBe(true);
-    expect(inspectorView(schema, edge('aa')).schema.bends).toBe(false);
+    expect(inspectorView(withBends('aa', [{ x: 1, y: 2 }]), edge('aa')).schema.hasBends).toBe(true);
+    expect(inspectorView(schema, edge('aa')).schema.hasBends).toBe(false);
   });
 
   it('an id the prototype has is not read as an entry of the layout', () => {
@@ -180,13 +182,13 @@ describe('inspectorView: bends of the selected link', () => {
       edges: [{ id: 'constructor', type: 'http', from: { node: 'a' }, to: { node: 'b' } }],
     };
 
-    expect(inspectorView(odd, edge('constructor')).schema.bends).toBe(false);
+    expect(inspectorView(odd, edge('constructor')).schema.hasBends).toBe(false);
     const own = {
       ...odd,
       layout: { nodes: {}, edges: { constructor: { waypoints: [{ x: 1, y: 1 }] } } },
     };
 
-    expect(inspectorView(own, edge('constructor')).schema.bends).toBe(true);
+    expect(inspectorView(own, edge('constructor')).schema.hasBends).toBe(true);
   });
 
   it('a new view when the bends appear, the same one when they stay', () => {
@@ -204,17 +206,17 @@ describe('inspectorView: bends of the selected link', () => {
     store.getState().select(edge('ab'));
     const snapshot = createInspectorSnapshot(store);
 
-    expect(snapshot().schema.bends).toBe(true);
+    expect(snapshot().schema.hasBends).toBe(true);
 
     store.getState().dispatch({ type: 'setEdgeWaypoints', id: 'ab', waypoints: [] });
-    expect(snapshot().schema.bends).toBe(false);
+    expect(snapshot().schema.hasBends).toBe(false);
     expect(store.getState().schema.layout.edges.ab).toEqual({ waypoints: [] });
 
     store.getState().undo();
-    expect(snapshot().schema.bends).toBe(true);
+    expect(snapshot().schema.hasBends).toBe(true);
     expect(store.getState().canUndo).toBe(false);
     store.getState().redo();
-    expect(snapshot().schema.bends).toBe(false);
+    expect(snapshot().schema.hasBends).toBe(false);
   });
 
   it('a link without bends: a reset makes no step', () => {

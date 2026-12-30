@@ -13,7 +13,7 @@ export interface SelectProps extends Omit<
   /** Rendered as a real `<label for>` tied to the trigger button. */
   label: ReactNode;
   /** Keeps the label as the accessible name but hides it on screen (`sr-only`), for a table cell. */
-  hideLabel?: boolean;
+  isLabelHidden?: boolean;
   options: SelectOption[];
   value?: string;
   defaultValue?: string;

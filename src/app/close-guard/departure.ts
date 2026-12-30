@@ -38,7 +38,7 @@ export async function askAboutUnsaved(
   const answer = await question.answered;
 
   // Read after the wait: a write that ends while the question is open changes what is half saved.
-  const { unwatch, halfSaved } = question;
+  const { unwatch, hasHalfSaved } = question;
 
   unwatch?.();
 
@@ -48,7 +48,7 @@ export async function askAboutUnsaved(
     return;
   }
 
-  const busy = busyState(halfSaved);
+  const busy = busyState(hasHalfSaved);
 
   if (answer === CLOSE_ANSWER.discard) {
     return discardChanges(context, departure, busy);
@@ -75,7 +75,7 @@ async function discardChanges(
 
     const held = await patiently(context, hold.done, busy);
 
-    if (!held.done) {
+    if (!held.isDone) {
       freezeForClose(context, work);
 
       return;
@@ -105,7 +105,7 @@ async function saveAndClose(
 
   const saved = await patiently(context, work.save(), busy);
 
-  if (!saved.done || !work.hasUnsavedChanges()) {
+  if (!saved.isDone || !work.hasUnsavedChanges()) {
     freezeForClose(context, work);
 
     return;

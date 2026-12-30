@@ -10,7 +10,7 @@ import { setState } from './session-context';
  * The session must not be discarded then. Not when the folder holds another project by the last
  * failure: nothing there is left to keep.
  */
-export function halfSaved(context: SessionContext): boolean {
+export function hasHalfSaved(context: SessionContext): boolean {
   const current = context.state.session;
 
   if (current === null || context.sessions.discarded.has(current.key)) {
@@ -18,11 +18,11 @@ export function halfSaved(context: SessionContext): boolean {
   }
 
   const failure = current.persistence.lastError;
-  const foreign =
+  const isForeign =
     failure instanceof ProjectOpError &&
     failure.projectError.code === PROJECT_ERROR.projectMismatch;
 
-  return !foreign && current.store.getState().linkedHalfSaved;
+  return !isForeign && current.store.getState().hasHalfSavedLink;
 }
 
 export function askLeave(
@@ -51,7 +51,7 @@ export function answerLeave(context: SessionContext, answer: LeaveAnswer): void 
 
   // Not only a hidden button: a programmatic `discard` must not drop the session either. With the
   // button shown, the disk is looked at after the save under way (`discardThen`).
-  if (answer === LEAVE_ANSWER.discard && context.state.leaveQuestion?.linkedHalfSaved === true) {
+  if (answer === LEAVE_ANSWER.discard && context.state.leaveQuestion?.hasHalfSavedLink === true) {
     return;
   }
 
@@ -71,12 +71,12 @@ function questionWith(context: SessionContext, failure: Persistence['failure']):
     error: failure?.error ?? null,
   };
 
-  if (halfSaved(context)) {
-    question.linkedHalfSaved = true;
+  if (hasHalfSaved(context)) {
+    question.hasHalfSavedLink = true;
   }
 
-  if (failure?.contracts) {
-    question.contractsRefused = true;
+  if (failure?.isContractsOnly) {
+    question.hasRefusedContracts = true;
   }
 
   return question;

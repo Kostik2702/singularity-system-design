@@ -21,7 +21,7 @@ it('takes no focus while a window is above it, and takes it once the window is g
   const value = fakeAppContext({ storage, projectsRoot: ROOT });
   const view = (covered: boolean) => (
     <AppContextProvider value={value}>
-      <ProjectsScreen onOpen={vi.fn()} covered={covered} />
+      <ProjectsScreen onOpen={vi.fn()} isCovered={covered} />
     </AppContextProvider>
   );
   const { rerender } = render(view(true));

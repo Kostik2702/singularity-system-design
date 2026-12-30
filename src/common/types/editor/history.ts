@@ -4,12 +4,12 @@ import type { HistoryPatch } from './history-patches';
 
 /**
  * What decides whether a change may join the previous history entry: the entries merge only when
- * their keys are equal. A `gesture` change (one drag) merges whatever the pause and survives
+ * their keys are equal. An `isGesture` change (one drag) merges whatever the pause and survives
  * `markSaved`; any other change merges only within the merge window.
  */
 export interface MergePolicy {
   key: string;
-  gesture: boolean;
+  isGesture: boolean;
 }
 
 export interface ChangePatches {
@@ -76,10 +76,10 @@ export interface History {
   linkedMark(): ReadonlySet<number>;
   /**
    * The file of `part` holds the reversal steps of `mark`, but the part was not marked saved: it changed
-   * during the write, or only the record of the file failed (`recordFailed`).
+   * during the write, or only the record of the file failed (`hasRecordFailed`).
    * See docs/code/core-types.md.
    */
-  markLinkedWritten(part: DocPart, mark: ReadonlySet<number>, recordFailed?: boolean): void;
+  markLinkedWritten(part: DocPart, mark: ReadonlySet<number>, hasRecordFailed?: boolean): void;
   /** Forgets all entries; the current state of both parts is the saved one. */
   reset(): void;
   /** The current stamp of the part: unequal reads mean the part changed in between (an undo returns an older one). */
@@ -91,12 +91,12 @@ export interface History {
    * A reversal step lies between the saved and the current state of the part, so the writer writes the
    * contracts first. Undoing back to the saved state clears it.
    */
-  linkedSince(part: DocPart): boolean;
+  hasLinkedStep(part: DocPart): boolean;
   /**
    * The saved states of the two parts lie on different sides of some reversal step, in either
    * direction: one half of the step (or of its undo) is on disk and the other is not.
    */
-  linkedHalfSaved(): boolean;
+  hasHalfSavedLink(): boolean;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly isDirty: boolean;
@@ -117,7 +117,7 @@ export interface HistoryEntry {
   scope: HistoryScope;
   mergeKey: string | null;
   /** A drag gesture's entry: it stays open across `markSaved` and ignores the merge window. */
-  gesture: boolean;
+  isGesture: boolean;
   time: number;
 }
 
@@ -155,7 +155,7 @@ export interface HistoryState extends HistoryOptions {
   // limit evicted or a new change cut off, and the disk still holds what it did.
   applied: Set<number>;
   savedApplied: Record<DocPart, Set<number>>;
-  // the file of the part is on disk but its record is not (`markLinkedWritten` with `recordFailed`): the part stays
+  // the file of the part is on disk but its record is not (`markLinkedWritten` with `hasRecordFailed`): the part stays
   // dirty until `markSaved`, whatever an undo or redo does to the position
   unrecorded: Record<DocPart, boolean>;
 }

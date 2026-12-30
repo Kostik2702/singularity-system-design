@@ -7,7 +7,7 @@ import { SchemaBranch } from './schema-branch';
 export function SheetPane({ switchState, ...branch }: SheetPaneProps) {
   const isActive = switchState.view.kind === DOC_PART.schema;
 
-  if (!isActive && !switchState.holdSheet) {
+  if (!isActive && !switchState.shouldHoldSheet) {
     return null;
   }
 
@@ -16,7 +16,7 @@ export function SheetPane({ switchState, ...branch }: SheetPaneProps) {
       <CanvasProvider>
         <SchemaBranch
           {...branch}
-          active={isActive}
+          isActive={isActive}
           initialViewport={switchState.returnViewport ?? undefined}
           returns={switchState.returns}
         />

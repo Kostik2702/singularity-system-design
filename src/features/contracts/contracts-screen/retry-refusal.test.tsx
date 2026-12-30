@@ -47,7 +47,7 @@ describe('a new attempt on a blocked file', () => {
     const onStartOver = vi
       .fn()
       .mockImplementationOnce(async (told: (error: ProjectError) => void) => {
-        told({ code: 'schema_not_found', schemaLost: true, path: 'schemas/a.contracts.json' });
+        told({ code: 'schema_not_found', isSchemaLost: true, path: 'schemas/a.contracts.json' });
 
         return null;
       })

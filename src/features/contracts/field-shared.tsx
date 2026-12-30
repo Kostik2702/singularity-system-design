@@ -6,14 +6,14 @@ import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { Notice } from '@/ui/components/notice';
 import { warningText } from './detail-model';
 import { pathKey } from './edit-support';
-import { sameValue } from './same-value';
+import { isSameValue } from './same-value';
 
 /**
  * Compares by value: every parent render builds new paths, warnings and rows with the same
  * content. Functions and commands are still compared by reference.
  */
 export function memoByValue<Props extends object>(Component: FunctionComponent<Props>) {
-  return memo(Component, sameValue);
+  return memo(Component, isSameValue);
 }
 
 export const NO_WARNINGS: readonly ContractWarning[] = [];

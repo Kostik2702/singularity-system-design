@@ -11,16 +11,16 @@ export interface SaveStatusContext {
   endListeners: Set<() => void>;
   // the running calls of `save` / `flush` / `close`: each may start one more cycle after a write ends
   settling: Set<Promise<void>>;
-  watchingEnd: boolean;
+  isWatchingEnd: boolean;
 }
 
 export interface PersistenceContext extends SaveStatusContext {
   readonly store: PersistableStore;
   readonly scheduler: SaveScheduler;
-  /** `PersistenceOptions.getAutosave`: read at the moment of every decision. */
-  readonly getAutosave: () => boolean;
-  /** Asks `PersistenceOptions.gone` anew at every call. */
-  readonly gone: () => boolean | undefined;
+  /** `PersistenceOptions.isAutosaveOn`: read at the moment of every decision. */
+  readonly isAutosaveOn: () => boolean;
+  /** Asks `PersistenceOptions.isGone` anew at every call. */
+  readonly isGone: () => boolean | undefined;
   holds: number;
   unsubscribe: () => void;
   /** The result of the one `close` of the session; null until it is called. */

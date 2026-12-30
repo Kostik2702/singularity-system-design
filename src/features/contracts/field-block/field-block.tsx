@@ -18,7 +18,7 @@ export function FieldBlock({ path, label }: Pick<FieldViewProps, 'path' | 'label
       required: field['required'] === true,
       description: str(field['description']),
     })),
-    deferred: data.queue !== null,
+    isDeferred: data.queue !== null,
     warnings:
       data.warnings.length === 0
         ? NO_WARNINGS

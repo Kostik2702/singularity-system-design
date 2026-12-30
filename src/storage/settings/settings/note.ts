@@ -29,5 +29,5 @@ export function rememberNote(
 }
 
 export function newNote(hasFailed = false): SettingsLoadNote {
-  return { held: {}, badFolders: {}, failed: hasFailed, owned: new Set() };
+  return { held: {}, badFolders: {}, hasFailed, owned: new Set() };
 }

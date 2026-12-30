@@ -97,7 +97,7 @@ export async function reopened(s: Stage) {
 export function guardOf(s: Stage, autosave = false) {
   const guard = createCloseGuard({
     getWork: () => s.session.unsavedWork,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
   });
   const close = () => {
     const preventDefault = vi.fn();
@@ -112,7 +112,7 @@ export function guardOf(s: Stage, autosave = false) {
 /** The way out with "Don't save"; the question must offer it. */
 export const discardBy = {
   async leave(s: Stage): Promise<void> {
-    expect((await s.leave()).linkedHalfSaved ?? false).toBe(false);
+    expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
     s.session.answerLeave('discard');
     await until(() => expect(s.onLeave).toHaveBeenCalledTimes(1));
   },
@@ -121,7 +121,7 @@ export const discardBy = {
     const closing = close();
 
     await until(() => expect(guard.getState().open).toBe(true));
-    expect(guard.getState().linkedHalfSaved ?? false).toBe(false);
+    expect(guard.getState().hasHalfSavedLink ?? false).toBe(false);
     guard.answer('discard');
     await closing.done;
     expect(closing.stopped()).toBe(false);
@@ -129,7 +129,7 @@ export const discardBy = {
   async select(s: Stage): Promise<void> {
     s.session.select(Z.id);
     await until(() => expect(s.question()).not.toBeNull());
-    expect(s.question()!.linkedHalfSaved ?? false).toBe(false);
+    expect(s.question()!.hasHalfSavedLink ?? false).toBe(false);
     s.session.answerLeave('discard');
     await until(() => expect(s.open().schemaId).toBe(Z.id));
   },

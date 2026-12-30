@@ -43,7 +43,7 @@ describe('writer', () => {
     expect(afterWrite).toHaveBeenCalledWith(true);
     expect(writer.inFlight).toBeNull();
     expect(writer.lastError).toBeNull();
-    expect(writer.diskStale).toBe(false);
+    expect(writer.isDiskStale).toBe(false);
     expect(store.getState().isDirty).toBe(false);
   });
 
@@ -106,7 +106,7 @@ describe('writer', () => {
     finish();
     await writer.inFlight;
 
-    expect(writer.diskStale).toBe(true);
+    expect(writer.isDiskStale).toBe(true);
     expect(store.getState().isDirty).toBe(true);
   });
 
@@ -123,7 +123,7 @@ describe('writer', () => {
     finish();
     await writer.inFlight;
 
-    expect(writer.diskStale).toBe(true);
+    expect(writer.isDiskStale).toBe(true);
   });
 
   it('a replaced schema during the write: the old write does not make the loaded one unsaved', async () => {
@@ -138,7 +138,7 @@ describe('writer', () => {
     finish();
     await writer.inFlight;
 
-    expect(writer.diskStale).toBe(false);
+    expect(writer.isDiskStale).toBe(false);
     expect(store.getState().isDirty).toBe(false);
   });
 
@@ -159,9 +159,9 @@ describe('writer', () => {
     rename(stale.store, 'v2');
     finish();
     await stale.writer.inFlight;
-    expect(stale.writer.diskStale).toBe(true);
+    expect(stale.writer.isDiskStale).toBe(true);
     stale.writer.forgetStale();
-    expect(stale.writer.diskStale).toBe(false);
+    expect(stale.writer.isDiskStale).toBe(false);
   });
 
   it('linkedUnsaved over contracts that are not loaded: the schema is written (nothing of the contracts is a part)', async () => {
@@ -170,7 +170,7 @@ describe('writer', () => {
     rename(store, 'v1');
     const saveContracts = vi.fn(noContracts);
     const linked: PersistableStore = {
-      getState: () => ({ ...store.getState(), linkedUnsaved: true }),
+      getState: () => ({ ...store.getState(), hasUnsavedLink: true }),
       subscribe: store.subscribe,
     };
     const writer = createWriter({ store: linked, saveSchema: saveSpy, saveContracts });
@@ -185,7 +185,7 @@ describe('writer', () => {
 });
 
 // `saveSchema` rejected after the schema file was written: only the stamp in `project.json` failed
-const stampFailed = () => Object.assign(new Error('stamp'), { schemaWritten: true });
+const stampFailed = () => Object.assign(new Error('stamp'), { isSchemaWritten: true });
 
 describe('writer: the schema file is written and the save rejects (SSD-828)', () => {
   it('the part stays unsaved through an undo, and the next cycle writes it', async () => {
@@ -200,19 +200,19 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     store.getState().undo();
 
     // the disk holds 'v1' and the editor 'v0': this must not look saved
-    expect(store.getState().schemaDirty).toBe(true);
-    expect(writer.unsaved).toBe(true);
+    expect(store.getState().hasUnsavedSchema).toBe(true);
+    expect(writer.hasUnsavedChanges).toBe(true);
 
     fail = false;
     writer.start(afterWrite);
     await expect(writer.inFlight).resolves.toBe(true);
     expect(saveSpy.mock.calls.at(-1)?.[0].name).toBe('v0');
-    expect(writer.unsaved).toBe(false);
+    expect(writer.hasUnsavedChanges).toBe(false);
   });
 
   it('a rejection without the flag: the undo makes the part clean again', async () => {
     const { store, writer, afterWrite } = setup(() =>
-      Promise.reject(Object.assign(new Error('file'), { schemaWritten: false })),
+      Promise.reject(Object.assign(new Error('file'), { isSchemaWritten: false })),
     );
 
     rename(store, 'v1');
@@ -220,8 +220,8 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     await writer.inFlight;
     store.getState().undo();
 
-    expect(store.getState().schemaDirty).toBe(false);
-    expect(writer.unsaved).toBe(false);
+    expect(store.getState().hasUnsavedSchema).toBe(false);
+    expect(writer.hasUnsavedChanges).toBe(false);
   });
 
   it('the recorded steps are those applied when the write began', async () => {
@@ -258,11 +258,11 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     reject(stampFailed());
     await writer.inFlight;
 
-    expect(store.getState().schemaDirty).toBe(false);
-    expect(writer.unsaved).toBe(false);
+    expect(store.getState().hasUnsavedSchema).toBe(false);
+    expect(writer.hasUnsavedChanges).toBe(false);
   });
 
-  const fileMoved = () => Object.assign(stampFailed(), { schemaMoved: true });
+  const fileMoved = () => Object.assign(stampFailed(), { hasSchemaMoved: true });
 
   it('project.json names another file: the reversal steps are not recorded as written', async () => {
     const store = createEditorStore(base());
@@ -295,14 +295,14 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     await expect(writer.inFlight).resolves.toBe(false);
     store.getState().undo();
 
-    expect(writer.unsaved).toBe(true);
-    expect(writer.diskStale).toBe(true);
+    expect(writer.hasUnsavedChanges).toBe(true);
+    expect(writer.isDiskStale).toBe(true);
 
     fail = false;
     writer.start(afterWrite);
     await expect(writer.inFlight).resolves.toBe(true);
     expect(saveSpy.mock.calls.at(-1)?.[0].name).toBe('v0');
-    expect(writer.unsaved).toBe(false);
+    expect(writer.hasUnsavedChanges).toBe(false);
   });
 
   it('project.json names another file, the schema was replaced during the write: not unsaved', async () => {
@@ -315,7 +315,7 @@ describe('writer: the schema file is written and the save rejects (SSD-828)', ()
     reject(fileMoved());
     await writer.inFlight;
 
-    expect(writer.diskStale).toBe(false);
-    expect(writer.unsaved).toBe(false);
+    expect(writer.isDiskStale).toBe(false);
+    expect(writer.hasUnsavedChanges).toBe(false);
   });
 });

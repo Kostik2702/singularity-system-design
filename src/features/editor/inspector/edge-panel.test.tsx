@@ -30,7 +30,7 @@ function mount(bends: boolean) {
           { id: 'n2', type: 'service', name: 'B' },
         ],
         edges: [edge],
-        bends,
+        hasBends: bends,
       }}
       edge={edge}
       onUpdateEdge={vi.fn()}
@@ -130,7 +130,7 @@ describe('EdgePanel: the button "Reverse"', () => {
   ) =>
     render(
       <EdgePanel
-        schema={{ nodes, edges: [shown], bends }}
+        schema={{ nodes, edges: [shown], hasBends: bends }}
         edge={shown}
         onUpdateEdge={vi.fn()}
         onDelete={vi.fn()}
@@ -197,13 +197,13 @@ describe('EdgePanel: the button "Reverse"', () => {
     const onReverseEdge = vi.fn(() => undefined);
     const panel = (reversePending: boolean) => (
       <EdgePanel
-        schema={{ nodes, edges: [edge], bends: true }}
+        schema={{ nodes, edges: [edge], hasBends: true }}
         edge={edge}
         onUpdateEdge={vi.fn()}
         onDelete={vi.fn()}
         onSelect={vi.fn()}
         onReverseEdge={onReverseEdge}
-        reversePending={reversePending}
+        isReversePending={reversePending}
       />
     );
     const { rerender } = render(panel(true));
@@ -259,7 +259,7 @@ describe('SSD-744 acc: keys on a button that cannot act', () => {
   const drawOne = (shown: SchemaEdge, onReverseEdge: () => undefined) =>
     render(
       <EdgePanel
-        schema={{ nodes, edges: [shown], bends: true }}
+        schema={{ nodes, edges: [shown], hasBends: true }}
         edge={shown}
         onUpdateEdge={vi.fn()}
         onDelete={vi.fn()}

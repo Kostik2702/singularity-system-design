@@ -55,9 +55,9 @@ declare global {
 
 async function createWebPlatform(): Promise<Platform> {
   const { MemoryStorage } = await import('@/storage/adapters/memory/memory-storage');
-  const persistent = new URLSearchParams(window.location.search).get('storage') === 'session';
+  const isPersistent = new URLSearchParams(window.location.search).get('storage') === 'session';
   const storage = new MemoryStorage(
-    persistent ? { snapshot: { store: window.sessionStorage, key: WEB_SNAPSHOT_KEY } } : {},
+    isPersistent ? { snapshot: { store: window.sessionStorage, key: WEB_SNAPSHOT_KEY } } : {},
   );
 
   // One storage per page load (see `loadWebPlatform`), so the handle always acts on the app's storage.

@@ -10,7 +10,7 @@ export interface LeftColumnProps {
   onDelete(id: string): Promise<SchemaOperationResult>;
   /** Given only while no schema is open, see `SchemaList`. */
   holdFirst?: () => () => void;
-  holdOpen?: (newer?: (closing?: true) => void) => () => void;
+  holdOpen?: (newer?: (isClosing?: true) => void) => () => void;
   /** The palette needs an open sheet: without `onAdd` it is not shown. */
   onAdd?: (type: string) => void;
 }

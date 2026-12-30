@@ -471,7 +471,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
       expect(shown).not.toBe(OWN[lang](path));
     }
 
-    expect(notice(w)).toMatchObject({ kind: 'contractsAside', dropped: true });
+    expect(notice(w)).toMatchObject({ kind: 'contractsAside', hasDropped: true });
   });
 
   // a panel after a failed write: built on the part itself, the session does not release unsaved contracts.
@@ -499,7 +499,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
         queue,
         store,
         schemaId: w.alphaId,
-        contractsSettled: () => true,
+        hasSettledContracts: () => true,
         isCurrent: () => true,
         onAside,
       });
@@ -540,7 +540,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
       }
 
       await part.contracts.startOver();
-      expect(onAside.mock.calls).toEqual([[{ path, dropped: true }, 'appeared']]);
+      expect(onAside.mock.calls).toEqual([[{ path, hasDropped: true }, 'appeared']]);
       expect(await only(w)).toBe(path);
       expect(await w.onDisk(path)).toBe(there);
     },

@@ -379,7 +379,7 @@ describe('merging', () => {
   });
 
   describe('moves from the keyboard', () => {
-    const key = { keyboard: true };
+    const key = { isFromKeyboard: true };
     const at = (id: string, x: number, y = 0): EditorCommand => ({
       type: 'moveNodes',
       moves: [{ id, x, y }],
@@ -923,7 +923,7 @@ describe('edge waypoints', () => {
       c.advance(MERGE_WINDOW_MS + 1);
       run(store, rename('R3'));
       expect(steps(store)).toBe(2);
-      const key = { keyboard: true };
+      const key = { isFromKeyboard: true };
       const at = (x: number): EditorCommand => ({
         type: 'moveNodes',
         moves: [{ id: 'a', x, y: 0 }],
@@ -1196,7 +1196,7 @@ describe('edge waypoints', () => {
       run(store, rename('R2'));
       expect(steps(store)).toBe(2);
 
-      const key = { keyboard: true };
+      const key = { isFromKeyboard: true };
       const at = (x: number): EditorCommand => ({
         type: 'moveNodes',
         moves: [{ id: 'a', x, y: 0 }],
@@ -1658,7 +1658,9 @@ describe('history of moves', () => {
     const start = store.getState().schema;
 
     for (let i = 1; i <= 3; i++) {
-      expect(store.getState().dispatch(moveAll(10 * i), { keyboard: true })).toEqual({ ok: true });
+      expect(store.getState().dispatch(moveAll(10 * i), { isFromKeyboard: true })).toEqual({
+        ok: true,
+      });
       c.advance(30);
     }
 

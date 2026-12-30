@@ -15,7 +15,7 @@ import type {
 import type { MovedFileRefusal } from '@/common/types/storage/manifest';
 import type { Project, ProjectError } from '@/common/types/storage/project';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
-import { emptyContractsFile, holdsOrphans } from '@/model';
+import { emptyContractsFile, hasOrphans } from '@/model';
 import { parseContractsFile, serializeContracts } from '@/storage/serialization';
 import { holdsBytes, otherFile, writeAside } from './contracts-aside';
 import { placeOf, placeWithDiskEntries } from './contracts-place';
@@ -42,7 +42,7 @@ export function setAsideContracts(
     schemaId,
     options,
     told: options?.file,
-    ran: false,
+    hasRun: false,
     reuseAside: options?.reuseAside,
   };
 
@@ -58,16 +58,16 @@ async function runStartOver(
   const expected = start.told;
 
   start.told = undefined;
-  const again = start.ran;
+  const isRepeatRun = start.hasRun;
 
-  start.ran = true;
+  start.hasRun = true;
   const inMemory = placeOf(adapter, project, schemaId);
 
   if (!inMemory.ok) {
     return notWritten(inMemory.error);
   }
 
-  const query = { adapter, project, schemaId, besideOwn: false };
+  const query = { adapter, project, schemaId, isBesideOwn: false };
   const place = await placeWithDiskEntries(query, inMemory.value);
 
   if (!place.ok) {
@@ -75,10 +75,10 @@ async function runStartOver(
   }
 
   const { file } = place.value;
-  const elsewhere = expected !== undefined && expected !== file;
-  const doubted = file !== inMemory.value.file || elsewhere || again;
+  const isElsewhere = expected !== undefined && expected !== file;
+  const isInDoubt = file !== inMemory.value.file || isElsewhere || isRepeatRun;
 
-  return startOverAt(start, { place: place.value, onMoved, trail, elsewhere, doubted });
+  return startOverAt(start, { place: place.value, onMoved, trail, isElsewhere, isInDoubt });
 }
 
 /** Reads what lies at the path, refuses what may not be replaced, copies the rest. */
@@ -97,7 +97,7 @@ async function startOverAt(start: ContractsStartOver, run: StartOverRun): Promis
     return refused;
   }
 
-  if (run.elsewhere) {
+  if (run.isElsewhere) {
     return notWritten({ code: PROJECT_ERROR.contractsPathConflict, path });
   }
 
@@ -108,7 +108,7 @@ async function startOverAt(start: ContractsStartOver, run: StartOverRun): Promis
 
 function refusalOfStartOver(
   { schemaId, options }: ContractsStartOver,
-  { place, doubted }: StartOverRun,
+  { place, isInDoubt }: StartOverRun,
   onDisk: DiskFile,
 ): ContractsWriteFailure | null {
   const { path } = place;
@@ -120,13 +120,13 @@ function refusalOfStartOver(
   }
 
   // the path of the disk is not the one the user sees as this schema's: another's contracts stay
-  if (doubted && parsed.ok && isOtherSchema(place, parsed.data.schemaId, schemaId)) {
+  if (isInDoubt && parsed.ok && isOtherSchema(place, parsed.data.schemaId, schemaId)) {
     return notWritten({ code: PROJECT_ERROR.schemaMismatch, path, schemaId: parsed.data.schemaId });
   }
 
   // remembered for the writes that follow; this start says nothing of it, it erases every contract
   if (parsed.ok && parsed.data.schemaId === schemaId && options?.known) {
-    options.onFile?.(onDisk.text, holdsOrphans(parsed.data, options.known));
+    options.onFile?.(onDisk.text, hasOrphans(parsed.data, options.known));
   }
 
   return null;
@@ -174,14 +174,14 @@ async function writeEmpty(
 
   return stamp.stamped.ok
     ? { ...stamp.stamped, value: { project: stamp.stamped.value, aside, doc, ...why } }
-    : { ok: false, error: stamp.stamped.error, written: stamp.written, aside, ...why };
+    : { ok: false, error: stamp.stamped.error, isWritten: stamp.isWritten, aside, ...why };
 }
 
 /**
  * An `io` of a step that only reads is marked so: "check the folder is writable" is not said of it.
  */
 function unread(error: ProjectError): ProjectError {
-  return error.code === PROJECT_ERROR.io ? { ...error, reading: true } : error;
+  return error.code === PROJECT_ERROR.io ? { ...error, isReading: true } : error;
 }
 
 function holdsText(adapter: StorageAdapter, path: string, text: string): Promise<boolean> {

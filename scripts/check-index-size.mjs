@@ -50,17 +50,19 @@ if (!src) {
 /** `file` is a path inside dist. */
 function sizeOf(file) {
   const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const line = report.split('\n').find((l) => new RegExp(`dist/${escaped}\\s`).test(l));
-  const m = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
+  const line = report
+    .split('\n')
+    .find((candidate) => new RegExp(`dist/${escaped}\\s`).test(candidate));
+  const match = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
 
-  if (!m) {
+  if (!match) {
     fail(2, `в отчёте сборки нет строки с размером ${file}`);
   }
 
   return {
     file,
-    rawKb: Number(m[1].replaceAll(',', '')),
-    gzipKb: Number(m[2].replaceAll(',', '')),
+    rawKb: Number(match[1].replaceAll(',', '')),
+    gzipKb: Number(match[2].replaceAll(',', '')),
   };
 }
 

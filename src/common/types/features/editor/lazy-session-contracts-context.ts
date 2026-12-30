@@ -9,7 +9,7 @@ export interface LazySessionContractsContext {
   loading: Promise<SessionContractsParts> | null;
   loaded: SessionContractsParts | null;
   /** `enter` came and `leave` did not: a `leave` during the loading cancels the entry. */
-  wanted: boolean;
+  isWanted: boolean;
   /** The entry that waits for the code: an `enter` meanwhile gets the same promise. */
   entering: Promise<void> | null;
 }

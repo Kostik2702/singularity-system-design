@@ -17,7 +17,10 @@ const change = (n: number): ChangePatches => ({ undo: [patch(-n)], redo: [patch(
 const onlySchema = (n: number): PartPatches => ({ schema: change(n) });
 const onlyContracts = (n: number): PartPatches => ({ contracts: change(n) });
 const both = (n: number): PartPatches => ({ schema: change(n), contracts: change(n) });
-const field = (name: string): MergePolicy => ({ key: JSON.stringify(['f', name]), gesture: false });
+const field = (name: string): MergePolicy => ({
+  key: JSON.stringify(['f', name]),
+  isGesture: false,
+});
 
 const setup = (limit = 200) => createHistory({ limit, mergeWindow: WINDOW });
 
@@ -250,7 +253,7 @@ describe('history by parts: merging', () => {
 
   it('a drag gesture merges whatever the pause and survives markSaved of its part', () => {
     const h = setup();
-    const drag: MergePolicy = { key: 'drag', gesture: true };
+    const drag: MergePolicy = { key: 'drag', isGesture: true };
 
     h.record(onlySchema(1), drag, 0, SCHEMA);
     h.markSaved('schema');

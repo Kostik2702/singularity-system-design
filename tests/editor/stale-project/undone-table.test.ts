@@ -3,7 +3,7 @@
 // edit, the autosave, and how X came back. One rule: contracts without edits look at the file before they write, so
 // nothing of another program goes without a copy; edited ones are written as before, and a copy is not made of them.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { barStands } from '@/features/editor/screen/project-session';
+import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
 import { ACTIONS, LIES, X, XC, copied, lay, redo, three, told, undo } from './undone';
 import type { Stage } from './undone';
@@ -73,7 +73,7 @@ async function play({ lie, edit, autosave, loss }: Row) {
 
   const from = s.st.log.length;
 
-  if (barStands(s.session.getSnapshot(), autosave)) {
+  if (isLostBarShown(s.session.getSnapshot(), autosave)) {
     s.session.saveLost();
   } else if (!autosave) {
     void s.save();

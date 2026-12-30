@@ -181,11 +181,11 @@ async function outside(w: World, act: Outside, one: Window): Promise<void> {
 
 interface Said {
   ok: boolean;
-  lost?: true;
+  isLost?: true;
   restored?: string[];
-  written?: boolean;
-  repeated?: true;
-  error?: { code: string; schemaLost?: true; schemaWritten?: true; schemaMoved?: true };
+  isWritten?: boolean;
+  isRepeated?: true;
+  error?: { code: string; isSchemaLost?: true; isSchemaWritten?: true; hasSchemaMoved?: true };
 }
 type Counts = Record<string, number>;
 
@@ -193,7 +193,7 @@ const isC = (path: string) => path.endsWith('.contracts.json');
 const isBak = (path: string) => path.endsWith('.bak.json');
 const last = <T>(all: readonly T[]): T | undefined => all[all.length - 1];
 
-/** What is wrong with one operation, or null. `doubted`: a refusal before it left the base in doubt (G-39). */
+/** What is wrong with one operation, or null. `isInDoubt`: a refusal before it left the base in doubt (G-39). */
 function judge(
   w: World,
   kind: Kind,
@@ -345,7 +345,7 @@ function judge(
     return 'two copies of the same bytes';
   }
 
-  if (r.ok && kind === 'contracts' && r.lost === true && stamp === undefined) {
+  if (r.ok && kind === 'contracts' && r.isLost === true && stamp === undefined) {
     // G-26, the one success without project.json: no x.json (with an entry or not, SSD-877), and the contracts of X
     // were at the path
     if (lastRead === undefined) {
@@ -453,7 +453,7 @@ function judge(
       }
     }
   } else {
-    if ('restored' in r || 'lost' in r) {
+    if ('restored' in r || 'isLost' in r) {
       return 'signs of a success in a refusal';
     }
 
@@ -463,11 +463,12 @@ function judge(
 
     // a repeat answers for itself: one that stopped before it wrote says that the file has moved instead
     const stopped =
-      r.error!.schemaMoved === true && wrote.filter((e) => keysIn(e.after).id === X.id).length < 2;
+      r.error!.hasSchemaMoved === true &&
+      wrote.filter((e) => keysIn(e.after).id === X.id).length < 2;
 
     if (filled && stopped) {
       note('the repeat stopped before x.json');
-    } else if (filled && r.error!.schemaLost !== true) {
+    } else if (filled && r.error!.isSchemaLost !== true) {
       return 'x.json was put where there was none, and the refusal does not say so';
     }
 
@@ -480,46 +481,46 @@ function judge(
       const path = w2?.path ?? '';
       const there = w2 !== undefined && files.get(path) === w2.after;
 
-      if (r.written === undefined) {
+      if (r.isWritten === undefined) {
         return 'a refusal without `written`';
       }
 
-      if (r.written && !there && !touchedAfter(path, w2?.at ?? 0)) {
+      if (r.isWritten && !there && !touchedAfter(path, w2?.at ?? 0)) {
         return 'said to be written, not on the disk';
       }
 
-      if (r.written && w2 === undefined) {
+      if (r.isWritten && w2 === undefined) {
         return 'said to be written, never was';
       }
 
-      if (!r.written && there && r.repeated !== true) {
+      if (!r.isWritten && there && r.isRepeated !== true) {
         return 'the first pass wrote, and said it did not';
       }
 
-      if (r.repeated) {
+      if (r.isRepeated) {
         // SSD-864: after a repeat the answer is what lies on the disk
         const { is } = writtenBy(events, files, w.dir, X.id, kind === 'contracts');
 
         if (is === undefined) {
           note('changed after the last look');
-        } else if (r.written !== is) {
-          return `written is ${r.written}, the disk says ${is}`;
+        } else if (r.isWritten !== is) {
+          return `written is ${r.isWritten}, the disk says ${is}`;
         } else {
           note(`repeat refused: written ${is}`);
         }
       }
 
-      if (r.repeated) {
+      if (r.isRepeated) {
         note(`repeat refused: ${r.error!.code}`);
       }
 
-      if ((r.repeated === true) !== (tries.length === 2 || again(mine, manifest))) {
-        return `repeated is ${r.repeated}`;
+      if ((r.isRepeated === true) !== (tries.length === 2 || again(mine, manifest))) {
+        return `repeated is ${r.isRepeated}`;
       }
     }
   }
 
-  // `lost`: the entry was not there and x.json was not of X, by what the operation itself read last of both; for the
+  // `isLost`: the entry was not there and x.json was not of X, by what the operation itself read last of both; for the
   // contracts also when there is no x.json at all (SSD-877)
   if ((kind === 'save' || ofContracts) && theirs.length === 0 && mine.every((e) => !e.failed)) {
     const first = mine.find((e) => e.path === manifest)!;
@@ -528,7 +529,7 @@ function judge(
     const owner = keysIn(file?.before ?? null).id;
     const lost =
       (gone && owner !== X.id) || (ofContracts && file !== undefined && file.before === null);
-    const said = r.ok ? r.lost === true : r.error!.schemaLost === true;
+    const said = r.ok ? r.isLost === true : r.error!.isSchemaLost === true;
     const silent = !r.ok && ['io', 'newer_version'].includes(r.error!.code);
 
     if (said !== lost && !(lost && silent)) {
@@ -637,12 +638,12 @@ async function run(steps: readonly Step[], counts: Counts): Promise<string | nul
     // the session, by the decisions K-4 and K-12: `ours` after a write, `unsure` after a mismatch, a path given away or a
     // refused repeat, one that says "written" as well (SSD-864, G-10)
     if (step.kind === 'contracts') {
-      if (r.ok || (r.written && !r.repeated)) {
+      if (r.ok || (r.isWritten && !r.isRepeated)) {
         base = one.ours(X.id);
         doubted = false;
       } else if (
         ['schema_mismatch', 'contracts_path_conflict'].includes(r.error!.code) ||
-        r.repeated
+        r.isRepeated
       ) {
         base = { kind: 'unsure' };
         doubted = true;

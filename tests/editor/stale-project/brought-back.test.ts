@@ -125,7 +125,7 @@ describe('the contracts are refused (K-8)', () => {
         expect(s.session.getSnapshot().project.manifest.schemas.map((e) => e.id)).toContain(id);
       }
 
-      expect((await s.leave()).linkedHalfSaved ?? false).toBe(false);
+      expect((await s.leave()).hasHalfSavedLink ?? false).toBe(false);
       await cancelQuestion(s);
       s.st.mend();
       const from = s.st.log.length;
@@ -170,7 +170,7 @@ describe('the contracts are refused (K-8)', () => {
     expect(s.status()).toBe('error');
     expect(s.error()).toMatchObject({ code: 'io', path: s.w.path(XC) });
     expect(s.open().persistence.hasUnsavedChanges()).toBe(true);
-    expect(s.open().persistence.contractsSettled()).toBe(false);
+    expect(s.open().persistence.hasSettledContracts()).toBe(false);
     // the answer holds: the sheet was not written
     expect(await s.w.get(X.file)).toBe(sheet);
     // and the hold of the answer is off: the next save writes both
@@ -318,7 +318,7 @@ describe('nothing to bring: not a call more', () => {
     s.retitle('unsaved');
     await takeOut(s, [XC]);
     await s.session.rename(Z.id, 'New');
-    expect(s.open().persistence.contractsSettled()).toBe(false);
+    expect(s.open().persistence.hasSettledContracts()).toBe(false);
     await s.save();
     saved(s);
     expect(await s.titleOnDisk()).toBe('unsaved');

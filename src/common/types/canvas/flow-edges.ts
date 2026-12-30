@@ -17,7 +17,7 @@ export interface SchemaEdgeData extends Record<string, unknown> {
    * nodes (flow-edge/use-edge-path.ts). Only on a line with bends. Never in the file or the history: it is made here
    * from `dragged`, which lives in the canvas until the drag ends.
    */
-  moving?: true;
+  isMoving?: true;
 }
 
 export type SchemaFlowEdge = Edge<SchemaEdgeData, typeof FLOW_EDGE_TYPE | typeof LOOP_EDGE_TYPE>;

@@ -144,7 +144,7 @@ describe('the file of a schema holds something else (SSD-790)', () => {
 
     const result = await loadSchema(s.storage, s.project, s.a);
 
-    expect(result).toHaveProperty('error.holds', { name: 'Из git', listed: true });
+    expect(result).toHaveProperty('error.holds', { name: 'Из git', isListed: true });
   });
 
   it.each([

@@ -9,7 +9,7 @@ export function createProjectWriteQueue(options: ProjectWriteQueueOptions): Proj
   let project = options.initial;
   let tail: Promise<void> = Promise.resolve();
 
-  const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
+  const enqueue = <Value>(task: () => Promise<Value>): Promise<Value> => {
     const run = tail.then(task);
 
     tail = run.then(

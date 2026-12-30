@@ -4,9 +4,9 @@ import { alertClass } from '@/features/projects/styles';
 import { CreationFailure } from './creation-failure';
 
 export function CreateProjectMessages({
-  nameMissing,
+  isNameMissing,
   errorId,
-  duplicate,
+  isDuplicate,
   duplicateId,
   createError,
   projectsRoot,
@@ -15,12 +15,12 @@ export function CreateProjectMessages({
 
   return (
     <>
-      {nameMissing ? (
+      {isNameMissing ? (
         <p id={errorId} role="alert" className={alertClass}>
           {t('projects.create.nameRequired')}
         </p>
       ) : null}
-      {duplicate ? (
+      {isDuplicate ? (
         <p id={duplicateId} role="status" className="text-body text-muted">
           {t('projects.create.duplicate')}
         </p>

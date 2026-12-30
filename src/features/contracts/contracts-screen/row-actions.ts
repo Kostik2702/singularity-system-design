@@ -34,7 +34,7 @@ function openNew(screen: ContractsScreenContext, edgeId: string, contractId: str
     key: screen.view.selectedKey,
     level: CONTRACTS_LEVEL.detail,
     rowKey: `${edgeId}/${contractId}`,
-    editing: true,
+    isEditing: true,
   });
 }
 
@@ -131,7 +131,7 @@ export function removeOpen(screen: ContractsScreenContext): void {
 
   // Go to the list now, not when the row vanishes: a repeated id passes its key to the next record.
   focus.shouldSkipListRef.current = true; // or the list entry talks over "Contract removed"
-  focus.requestFocus({ ...target, returns: true });
+  focus.requestFocus({ ...target, isReturn: true });
   view.setNav(listNav(view.selectedKey));
 }
 
@@ -151,7 +151,7 @@ export function duplicateRow(screen: ContractsScreenContext, row: ContractListRo
       key: screen.view.selectedKey,
       level: CONTRACTS_LEVEL.detail,
       rowKey: `${edge.id}/${id}`,
-      editing: row.read.known,
+      isEditing: row.read.isKnown,
     },
     row.key,
   );

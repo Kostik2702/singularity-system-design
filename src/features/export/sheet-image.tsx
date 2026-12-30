@@ -125,7 +125,11 @@ function ExportSheet({ job, frame, onSettled }: ExportSheetProps) {
       >
         <div className="relative" style={{ width: size.width, height: size.height }}>
           <div className="absolute inset-0">
-            <Canvas handles={false} onSettled={onSettled} initialViewport={frame?.viewport} />
+            <Canvas
+              shouldShowHandles={false}
+              onSettled={onSettled}
+              initialViewport={frame?.viewport}
+            />
           </div>
         </div>
         {/* The stamp lies below the nodes, so it never covers one; the row is as high as the stamp needs. */}
@@ -168,11 +172,11 @@ function inLanguage(element: ReactElement, language: string | undefined): ReactE
 }
 
 /** Draws the sheet off screen, hands its element to `take`, and removes everything again. */
-async function drawn<T>(
+async function drawn<Value>(
   job: SheetJob,
-  take: (sheet: HTMLElement, stampRow: number) => Promise<T>,
+  take: (sheet: HTMLElement, stampRow: number) => Promise<Value>,
   frame?: SheetFrame,
-): Promise<T> {
+): Promise<Value> {
   const host = document.createElement('div');
 
   host.setAttribute('aria-hidden', 'true');
@@ -221,14 +225,14 @@ async function drawn<T>(
  * Hands the sheet of the picture to `capture`. A sheet with a side over `DENSE_ABOVE` is drawn twice:
  * first as any other, to measure what is on it, then in the tight frame round that.
  */
-async function withSheet<T>(
+async function withSheet<Value>(
   job: SheetJob,
-  capture: (sheet: HTMLElement) => Promise<T>,
-): Promise<T> {
+  capture: (sheet: HTMLElement) => Promise<Value>,
+): Promise<Value> {
   const first = await drawn(job, async (sheet, stampRow) => {
     const { width, height } = paneSize(job);
-    const long = width > DENSE_ABOVE || height + stampRow > DENSE_ABOVE;
-    const content = long ? drawnBox(sheet) : null;
+    const isLong = width > DENSE_ABOVE || height + stampRow > DENSE_ABOVE;
+    const content = isLong ? drawnBox(sheet) : null;
 
     if (content === null) {
       return { picture: await capture(sheet) };

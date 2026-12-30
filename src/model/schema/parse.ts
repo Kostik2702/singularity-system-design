@@ -1,4 +1,4 @@
-import type * as z from 'zod/mini';
+import type * as zod from 'zod/mini';
 import type {
   ModelIssue,
   ModelErrorCode,
@@ -26,7 +26,7 @@ function reservedIdIssue(path: string, id: string): ModelIssue<ModelErrorCode> {
   };
 }
 
-// Zod 4 drops a "__proto__" key from `z.record` and from a `looseObject`, so it would vanish on open -> save. The
+// Zod 4 drops a "__proto__" key from `zod.record` and from a `looseObject`, so it would vanish on open -> save. The
 // whole raw file is walked: own keys only, iteratively, as nesting depth is not ours to limit.
 const RESERVED_KEY = '__proto__';
 
@@ -97,7 +97,7 @@ export function formatPath(path: readonly PropertyKey[]): string {
   return out;
 }
 
-export function structuralErrors(error: z.core.$ZodError): ModelIssue<ModelErrorCode>[] {
+export function structuralErrors(error: zod.core.$ZodError): ModelIssue<ModelErrorCode>[] {
   return error.issues.map((i) => ({
     code: MODEL_ERROR.invalidShape,
     path: formatPath(i.path),
@@ -108,25 +108,25 @@ export function structuralErrors(error: z.core.$ZodError): ModelIssue<ModelError
 // An invalid `contractCount` is read as absent: the schema leaves the key with an `undefined` value,
 // and the parsed edge must look like one that never had it.
 function withoutBadContractCount(file: SchemaFile): SchemaFile {
-  const bad = (e: SchemaFile['edges'][number]) =>
-    'contractCount' in e && e.contractCount === undefined;
+  const hasUndefinedCount = (edge: SchemaFile['edges'][number]) =>
+    'contractCount' in edge && edge.contractCount === undefined;
 
-  if (!file.edges.some(bad)) {
+  if (!file.edges.some(hasUndefinedCount)) {
     return file;
   }
 
   return {
     ...file,
-    edges: file.edges.map((e) => {
-      if (!bad(e)) {
-        return e;
+    edges: file.edges.map((edge) => {
+      if (!hasUndefinedCount(edge)) {
+        return edge;
       }
 
-      const rest: Partial<typeof e> = { ...e };
+      const rest: Partial<typeof edge> = { ...edge };
 
       delete rest.contractCount;
 
-      return rest as typeof e;
+      return rest as typeof edge;
     }),
   };
 }
@@ -242,8 +242,11 @@ function keepKnownEntries<Value>(
   return kept;
 }
 
-/** `sharedFiles` lets entries name one `file`: only for a caller that leaves but one of them. */
-export function parseProjectFile(input: unknown, sharedFiles?: boolean): ParseResult<ProjectFile> {
+/** `canShareFiles` lets entries name one `file`: only for a caller that leaves but one of them. */
+export function parseProjectFile(
+  input: unknown,
+  canShareFiles?: boolean,
+): ParseResult<ProjectFile> {
   const keyIssues = reservedKeyIssues(input);
   const parsed = ProjectFileSchema.safeParse(input);
 
@@ -264,7 +267,7 @@ export function parseProjectFile(input: unknown, sharedFiles?: boolean): ParseRe
 
       if (first === undefined) {
         seen[key].set(entry[key], i);
-      } else if (!sharedFiles || key === 'id') {
+      } else if (!canShareFiles || key === 'id') {
         errors.push({
           code: key === 'id' ? MODEL_ERROR.duplicateId : MODEL_ERROR.duplicateFile,
           path: `schemas[${i}].${key}`,

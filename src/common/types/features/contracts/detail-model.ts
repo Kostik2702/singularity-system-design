@@ -32,8 +32,8 @@ export interface DetailTextItem {
   kind: typeof DETAIL_ITEM_KIND.text;
   label: string;
   text: string;
-  mono?: boolean;
-  wrap?: boolean;
+  isMono?: boolean;
+  shouldWrap?: boolean;
 }
 
 export interface DetailCodesItem {

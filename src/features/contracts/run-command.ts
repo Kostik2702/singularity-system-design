@@ -38,14 +38,14 @@ export function runCounting(
   command: ContractCommand,
   { edge, contractId }: CountedMessage,
 ): boolean {
-  const counting = edge.queueEnd !== null;
-  const before = counting ? copiesBefore(context, edge.id, contractId) : [];
+  const isCounting = edge.queueEnd !== null;
+  const before = isCounting ? copiesBefore(context, edge.id, contractId) : [];
 
   if (!dispatchOrAnnounce(context, command)) {
     return false;
   }
 
-  if (counting) {
+  if (isCounting) {
     announceMerged(context, { before, after: copiesNow(context, edge.id, contractId) }, edge.id);
   }
 
@@ -125,20 +125,20 @@ export function announceJoined(
 }
 
 // The announced step is still the last one while both document revisions stay as they were.
-// `historyHeld` is asked of the latest commit, not of the render that made the action.
+// `isHistoryHeld` is asked of the latest commit, not of the render that made the action.
 export function undoAction(
   { store, t, isHistoryHeldNow }: EditActionsContext,
   restores?: AnnouncementAction['restores'],
 ): AnnouncementAction {
   const { contractsRev, schemaRev } = store.getState();
-  const stands = () =>
+  const isStillValid = () =>
     store.getState().contractsRev === contractsRev && store.getState().schemaRev === schemaRev;
 
   const action: AnnouncementAction = {
     label: t('undo'),
-    stands,
+    isStillValid,
     run: () => {
-      if (!stands() || isHistoryHeldNow()) {
+      if (!isStillValid() || isHistoryHeldNow()) {
         return false;
       }
 

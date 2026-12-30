@@ -17,19 +17,19 @@ const lazySheetRenderer: SheetRenderer = {
 
 export function useExportActions(source: ExportWindow): ExportActions {
   const { t } = useTranslation();
-  const { busy } = source.state;
+  const { isBusy } = source.state;
   const chooseButton = useRef<HTMLButtonElement>(null);
   const focusChoose = useRef(false);
 
   // the button can take the focus only once it is enabled again
   useEffect(() => {
-    if (busy || !focusChoose.current) {
+    if (isBusy || !focusChoose.current) {
       return;
     }
 
     focusChoose.current = false;
     chooseButton.current?.focus();
-  }, [busy]);
+  }, [isBusy]);
 
   const labels = useMemo(
     () => ({
@@ -55,7 +55,7 @@ async function chooseFolder({ props, app, state, destination }: ExportClick): Pr
   const { project } = props;
   const { platform, settings, updateSettings } = app;
   const { setChosen, setUnsaved, setBusy, setFiles, setError } = state;
-  const { withheld, trusted, setTrusted } = destination;
+  const { isWithheld, trusted, setTrusted } = destination;
 
   setBusy(true);
 
@@ -65,7 +65,7 @@ async function chooseFolder({ props, app, state, destination }: ExportClick): Pr
     if (picked !== null) {
       setChosen(picked);
 
-      if (withheld || trusted !== undefined) {
+      if (isWithheld || trusted !== undefined) {
         setTrusted(picked);
       }
 
@@ -90,14 +90,14 @@ async function startExport(click: ExportClick): Promise<void> {
   const { project, schema, renderer = lazySheetRenderer, readContracts } = props;
   const { storage } = app;
   const { scope, format, setBusy, setFiles, setError } = state;
-  const { folder, doubtful, setForeign, holdsForeignProject } = destination;
+  const { folder, isDoubtful, setForeign, holdsForeignProject } = destination;
 
   setBusy(true);
   setFiles(null);
   setError(null);
 
   try {
-    if (doubtful) {
+    if (isDoubtful) {
       const isForeign = await holdsForeignProject();
 
       if (isForeign) {

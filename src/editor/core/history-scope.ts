@@ -39,7 +39,7 @@ export function scopeOf(command: EditorCommand, contractsRedo: readonly Patch[])
  * Whether the contracts view of any of these edges may undo the step. A reversal never is: it is
  * undone in the schema view only.
  */
-export function scopeIn(scope: HistoryScope | null, edgeIds: readonly string[]): boolean {
+export function isInScope(scope: HistoryScope | null, edgeIds: readonly string[]): boolean {
   return (
     scope !== null &&
     scope.kind === DOC_PART.contracts &&

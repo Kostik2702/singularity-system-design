@@ -3,10 +3,10 @@ import { Notice } from '@/ui/components/notice';
 import { rowWarningTexts } from '@/features/contracts/detail-model';
 
 /** While editing, each warning stands under its own field instead. */
-export function DetailWarnings({ row, editing, t }: DetailWarningsProps) {
+export function DetailWarnings({ row, isEditing, t }: DetailWarningsProps) {
   const texts = rowWarningTexts(row, t);
 
-  if (editing || texts.length === 0) {
+  if (isEditing || texts.length === 0) {
     return null;
   }
 

@@ -19,12 +19,12 @@ const EXPLANATION = {
   uk: 'Файл контрактів розвернутого зв’язку вже записано, а схему — ні. Піти без збереження не можна: напрям зв’язку та його контрактів розійдеться. «Зберегти» повторить запис схеми.',
 };
 
-/** Work whose schema write keeps failing; `halfSaved` is the flag of С-27. */
+/** Work whose schema write keeps failing; `hasHalfSaved` is the flag of С-27. */
 function work(halfSaved: boolean, error: Error | null = null): UnsavedWork {
   return {
     hasUnsavedChanges: () => true,
     lastError: () => error,
-    linkedHalfSaved: () => halfSaved,
+    hasHalfSavedLink: () => halfSaved,
     flush: async () => {},
     save: async () => {},
     freeze: vi.fn(),
@@ -33,7 +33,7 @@ function work(halfSaved: boolean, error: Error | null = null): UnsavedWork {
 }
 
 async function open(unsaved: UnsavedWork, autosave = false) {
-  const guard = createCloseGuard({ getWork: () => unsaved, getAutosave: () => autosave });
+  const guard = createCloseGuard({ getWork: () => unsaved, isAutosaveOn: () => autosave });
 
   render(<CloseGuardDialog guard={guard} />);
   const request = { preventDefault: vi.fn() };
@@ -155,7 +155,7 @@ describe('what the window says was not saved (SSD-943)', () => {
     const last = at('/p/x.contracts.json');
     const error = contracts ? last : at('/p/x.json');
 
-    return { ...work(halfSaved, last), failure: () => ({ error, contracts }) };
+    return { ...work(halfSaved, last), failure: () => ({ error, isContractsOnly: contracts }) };
   };
 
   it.each(['ru', 'en', 'uk'] as const)('the contracts alone, in %s', async (language) => {
@@ -174,7 +174,7 @@ describe('what the window says was not saved (SSD-943)', () => {
     expect(screen.getByRole('alert').textContent).toContain(`${SCHEMA_EN} `);
     expect(screen.getByRole('alert').textContent).toContain('/p/x.json');
     expect(screen.getByRole('alert').textContent).not.toContain('x.contracts.json');
-    expect(guard.getState()).not.toHaveProperty('contractsRefused');
+    expect(guard.getState()).not.toHaveProperty('hasRefusedContracts');
     guard.answer('cancel');
     await done;
   });

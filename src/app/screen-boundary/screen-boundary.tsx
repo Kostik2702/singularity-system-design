@@ -3,21 +3,21 @@ import type { ScreenBoundaryProps, ScreenBoundaryState } from '@/common/types/ap
 import { ErrorPanel } from './error-panel';
 
 export class ScreenBoundary extends Component<ScreenBoundaryProps, ScreenBoundaryState> {
-  override state = { failed: false };
+  override state = { hasFailed: false };
 
   static getDerivedStateFromError() {
-    return { failed: true };
+    return { hasFailed: true };
   }
 
-  private retry = () => this.setState({ failed: false });
+  private retry = () => this.setState({ hasFailed: false });
 
   private back = () => {
-    this.setState({ failed: false });
+    this.setState({ hasFailed: false });
     this.props.onBack();
   };
 
   override render() {
-    if (this.state.failed) {
+    if (this.state.hasFailed) {
       return <ErrorPanel onRetry={this.retry} onBack={this.back} />;
     }
 

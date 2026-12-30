@@ -49,7 +49,7 @@ const steps: SequenceStep[] = [
     key: '3',
     from: 1,
     to: 0,
-    dashed: true,
+    isDashed: true,
     label: (
       <>
         <Tag tone="danger">401</Tag>

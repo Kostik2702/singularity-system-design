@@ -48,11 +48,11 @@ export function Dialog(props: DialogProps) {
     defaultOpen,
     onOpenChange,
     trigger,
-    inline = false,
+    isInline = false,
     size = 'md',
-    scrollBody = false,
+    isBodyScrollable = false,
   } = props;
-  const panel = `${sizeClass[size]} ${panelClass} ${scrollBody ? 'max-h-[calc(100%-60px)] scroll-p-1' : 'max-h-full'}`;
+  const panel = `${sizeClass[size]} ${panelClass} ${isBodyScrollable ? 'max-h-[calc(100%-60px)] scroll-p-1' : 'max-h-full'}`;
   const titleId = useId();
   const descriptionId = useId();
   const focus = useDialogFocus(Boolean(trigger));
@@ -64,10 +64,10 @@ export function Dialog(props: DialogProps) {
       open={open}
       defaultOpen={defaultOpen}
       onOpenChange={onOpenChange}
-      modal={!inline}
+      modal={!isInline}
     >
       {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
-      {inline ? inlineWindow(props, parts) : portalWindow(props, parts, focus)}
+      {isInline ? inlineWindow(props, parts) : portalWindow(props, parts, focus)}
     </RadixDialog.Root>
   );
 }
@@ -103,8 +103,8 @@ function useDialogFocus(hasTrigger: boolean): DialogFocus {
   const selectTriggerRef = useRef<Element | null>(null);
 
   useEffect(() => {
-    const onFocusIn = (e: FocusEvent) => {
-      selectTriggerRef.current = selectTriggerOf(e.target as Element | null);
+    const onFocusIn = (event: FocusEvent) => {
+      selectTriggerRef.current = selectTriggerOf(event.target as Element | null);
     };
 
     document.addEventListener(DOM_EVENT.focusin, onFocusIn);
@@ -140,7 +140,7 @@ function useDialogFocus(hasTrigger: boolean): DialogFocus {
 }
 
 function dialogContent(
-  { title, description, children, scrollBody, actions }: DialogProps,
+  { title, description, children, isBodyScrollable, actions }: DialogProps,
   { titleId, descriptionId }: DialogIds,
 ): ReactNode {
   return (
@@ -153,7 +153,7 @@ function dialogContent(
           {description}
         </RadixDialog.Description>
       ) : null}
-      {scrollBody && children ? <div className={scrollBodyClass}>{children}</div> : children}
+      {isBodyScrollable && children ? <div className={scrollBodyClass}>{children}</div> : children}
       {actions ? <div className="flex justify-end gap-2">{actions}</div> : null}
     </>
   );

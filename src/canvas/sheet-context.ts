@@ -18,14 +18,14 @@ export const LabelLayerContext = createContext(0);
  * which read the other two, would be drawn again.
  */
 export function SheetContextProvider({
-  handles,
+  shouldShowHandles,
   sendWaypoints,
   labelLayer,
   children,
 }: SheetContextProps) {
   return createElement(
     HandlesContext,
-    { value: handles },
+    { value: shouldShowHandles },
     createElement(
       WaypointCommandContext,
       { value: sendWaypoints },

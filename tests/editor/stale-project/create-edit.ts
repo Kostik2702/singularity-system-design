@@ -22,7 +22,7 @@ export const renameNode = (s: Stage, name = 'Edited') =>
   s.dispatch({ type: 'updateNode', id: 'n_1', patch: { name } });
 export const nodeName = (s: Stage) => s.editor().schema.nodes.find((n) => n.id === 'n_1')!.name;
 export const unsaved = (s: Stage) => s.open().persistence.hasUnsavedChanges();
-export const busy = (s: Stage) => s.session.getSnapshot().busy;
+export const busy = (s: Stage) => s.session.getSnapshot().isBusy;
 export const openName = (s: Stage) => s.editor().schema.name;
 
 /** The names in the list of the window and in project.json; both must say the same. */

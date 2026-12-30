@@ -84,12 +84,12 @@ export async function listProjects(
   return ok(entries.sort(compareListings));
 }
 
-function byFolderName(a: string, b: string): number {
-  if (a < b) {
+function byFolderName(left: string, right: string): number {
+  if (left < right) {
     return -1;
   }
 
-  return a > b ? 1 : 0;
+  return left > right ? 1 : 0;
 }
 
 function updatedAtMs(listing: Project): number {
@@ -98,23 +98,23 @@ function updatedAtMs(listing: Project): number {
   return Number.isNaN(ms) ? Number.NEGATIVE_INFINITY : ms;
 }
 
-function compareListings(a: ProjectListing, b: ProjectListing): number {
-  const aBroken = 'error' in a;
-  const bBroken = 'error' in b;
+function compareListings(left: ProjectListing, right: ProjectListing): number {
+  const isLeftBroken = 'error' in left;
+  const isRightBroken = 'error' in right;
 
-  if (aBroken || bBroken) {
-    if (aBroken === bBroken) {
-      return byFolderName(a.dir, b.dir);
+  if (isLeftBroken || isRightBroken) {
+    if (isLeftBroken === isRightBroken) {
+      return byFolderName(left.dir, right.dir);
     }
 
-    return aBroken ? 1 : -1;
+    return isLeftBroken ? 1 : -1;
   }
 
-  const aMs = updatedAtMs(a);
-  const bMs = updatedAtMs(b);
+  const aMs = updatedAtMs(left);
+  const bMs = updatedAtMs(right);
 
   if (aMs === bMs) {
-    return byFolderName(a.dir, b.dir);
+    return byFolderName(left.dir, right.dir);
   }
 
   return aMs < bMs ? 1 : -1;

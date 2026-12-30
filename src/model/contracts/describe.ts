@@ -3,7 +3,7 @@ import type { ContractDescription } from '@/common/types/model/contracts/descrip
 import { formOfEdgeType } from './common';
 import { formDefOf } from './forms/registry';
 
-function parses(text: string): boolean {
+function isJson(text: string): boolean {
   try {
     JSON.parse(text);
 
@@ -19,35 +19,35 @@ const LONG_EXAMPLE = 1024;
 const KEPT_VERDICTS = 16;
 const verdicts = new Map<string, boolean>();
 
-function isJson(text: string): boolean {
+function isJsonCached(text: string): boolean {
   if (text.length < LONG_EXAMPLE) {
-    return parses(text);
+    return isJson(text);
   }
 
-  const known = verdicts.get(text);
+  const isKnown = verdicts.get(text);
 
-  if (known !== undefined) {
-    return known;
+  if (isKnown !== undefined) {
+    return isKnown;
   }
 
-  const verdict = parses(text);
+  const isValidJson = isJson(text);
 
   if (verdicts.size >= KEPT_VERDICTS) {
     verdicts.delete(verdicts.keys().next().value as string);
   }
 
-  verdicts.set(text, verdict);
+  verdicts.set(text, isValidJson);
 
-  return verdict;
+  return isValidJson;
 }
 
-function nonBlankString(v: unknown): string | null {
-  return typeof v === 'string' && v.trim() !== '' ? v : null;
+function nonBlankString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
 
 /** Derived, never stored. An unknown `edgeType` means the generic form. */
 export function describeContract(read: ContractRead, edgeType: string): ContractDescription {
-  if (!read.known) {
+  if (!read.isKnown) {
     // a contract that cannot be read is shown by its name, read-only; the form key tells what it was
     const raw =
       typeof read.raw === 'object' && read.raw !== null
@@ -59,29 +59,34 @@ export function describeContract(read: ContractRead, edgeType: string): Contract
       signature: nonBlankString(raw.form) ?? '',
       outcomes: { ok: [], errors: [] },
       flow: null,
-      flags: { incomplete: false, formMismatch: false, exampleNotJson: false, unknownForm: true },
+      flags: {
+        isIncomplete: false,
+        hasFormMismatch: false,
+        hasBrokenExample: false,
+        isUnknownForm: true,
+      },
       missing: [],
       warnings: [],
     };
   }
 
-  const c = read.contract;
-  const def = formDefOf(c);
-  const signature = def.signature(c);
-  const missing = def.missing(c);
+  const contract = read.contract;
+  const def = formDefOf(contract);
+  const signature = def.signature(contract);
+  const missing = def.missing(contract);
 
   return {
-    title: nonBlankString(c.title) ?? nonBlankString(signature),
+    title: nonBlankString(contract.title) ?? nonBlankString(signature),
     signature,
-    outcomes: def.outcomes(c),
-    flow: def.flow(c),
+    outcomes: def.outcomes(contract),
+    flow: def.flow(contract),
     flags: {
-      incomplete: missing.length > 0,
-      formMismatch: c.form !== formOfEdgeType(edgeType),
-      exampleNotJson: def.examples(c).some((text) => !isJson(text)),
-      unknownForm: false,
+      isIncomplete: missing.length > 0,
+      hasFormMismatch: contract.form !== formOfEdgeType(edgeType),
+      hasBrokenExample: def.examples(contract).some((text) => !isJsonCached(text)),
+      isUnknownForm: false,
     },
     missing,
-    warnings: def.warnings(c),
+    warnings: def.warnings(contract),
   };
 }

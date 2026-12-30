@@ -90,7 +90,7 @@ describe('Textarea', () => {
   });
 
   it('hideLabel оставляет подпись доступным именем, но убирает с экрана', () => {
-    render(<Textarea label="Name" hideLabel />);
+    render(<Textarea label="Name" isLabelHidden />);
     expect(screen.getByLabelText('Name').tagName).toBe('TEXTAREA');
     expect(screen.getByText('Name').className).toBe('sr-only');
   });
@@ -98,7 +98,7 @@ describe('Textarea', () => {
   it('autoGrow: копия текста для высоты лежит в атрибуте, переносы приведены к одному виду', () => {
     const value = 'a\r\nb\rc\n';
 
-    render(<Textarea label="Name" autoGrow value={value} readOnly />);
+    render(<Textarea label="Name" shouldAutoGrow value={value} readOnly />);
     const field = screen.getByLabelText('Name');
 
     expect(field.parentElement!.dataset['copy']).toBe('a\nb\nc\n');

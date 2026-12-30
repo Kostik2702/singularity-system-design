@@ -2,12 +2,12 @@
 let drags = 0;
 const listeners = new Set<() => void>();
 
-export function bendDragged(): boolean {
+export function isBendDragged(): boolean {
   return drags > 0;
 }
 
-export function holdBendDrag(on: boolean): void {
-  drags += on ? 1 : -1;
+export function holdBendDrag(isHeld: boolean): void {
+  drags += isHeld ? 1 : -1;
 
   for (const listener of listeners) {
     listener();

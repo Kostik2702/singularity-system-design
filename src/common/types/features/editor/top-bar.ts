@@ -9,7 +9,7 @@ export interface TopBarSchemaProps {
   undoHint?: string;
   redoHint?: string;
   /** A reversal waits for the contracts: the buttons are dimmed and do nothing. */
-  historyHeld?: boolean;
+  isHistoryHeld?: boolean;
   /** The contracts view: the path goes on after the schema, which becomes a link back. */
   trail?: readonly TrailItem[];
   onUndo(): void;

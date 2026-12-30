@@ -90,7 +90,7 @@ export function sharedContent(raw: RawRecord): RawRecord {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => !OWN.has(key)));
 }
 
-export function sameContent(left: RawRecord, right: RawRecord): boolean {
+export function hasSameContent(left: RawRecord, right: RawRecord): boolean {
   return canonical(sharedContent(left)) === canonical(sharedContent(right));
 }
 

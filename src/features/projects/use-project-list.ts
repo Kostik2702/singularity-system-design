@@ -13,10 +13,10 @@ export function useProjectList(): ProjectListHandle {
   const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
-    let current = true;
+    let isCurrent = true;
 
     void listProjects(storage, projectsRoot).then((result) => {
-      if (!current) {
+      if (!isCurrent) {
         return;
       }
 
@@ -28,9 +28,9 @@ export function useProjectList(): ProjectListHandle {
     });
 
     return () => {
-      current = false;
+      isCurrent = false;
     };
   }, [storage, projectsRoot, reloads]);
 
-  return { list, reload: () => setReloads((n) => n + 1) };
+  return { list, reload: () => setReloads((count) => count + 1) };
 }

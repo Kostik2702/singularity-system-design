@@ -8,7 +8,7 @@ export interface EdgeLane {
   index: number;
   count: number;
   /** The edge runs from the node with the larger id to the one with the smaller: its right hand is the other side of the lanes. */
-  reversed: boolean;
+  isReversed: boolean;
 }
 
 /** What the lanes need to know about an edge of the sheet (an edge of React Flow fits). */

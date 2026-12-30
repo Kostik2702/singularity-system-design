@@ -73,7 +73,7 @@ async function setup(name: 'memory' | 'disk') {
     },
     // документ контрактов в этих сценариях не открывается (фаза unloaded): писать нечего, запись не вызывается
     saveContracts: () => Promise.resolve(),
-    getAutosave: () => true,
+    isAutosaveOn: () => true,
   });
 
   gate.watch(schemaPath);

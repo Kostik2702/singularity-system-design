@@ -47,12 +47,12 @@ const gallery: GalleryDefinition = {
     {
       name: 'hideLabel',
       render: () => (
-        <Select label="Field type" options={options} defaultValue="service" hideLabel />
+        <Select label="Field type" options={options} defaultValue="service" isLabelHidden />
       ),
     },
     {
       name: 'open (list)',
-      overlay: true,
+      isOverlay: true,
       render: () => <Select label="Type" options={options} defaultValue="service" defaultOpen />,
     },
   ],

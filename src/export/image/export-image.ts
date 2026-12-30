@@ -47,10 +47,10 @@ async function buildLibraryOptions(
 const PATTERN_SHAPES = 'pattern circle, pattern rect, pattern path, pattern line';
 const PAINT_PROPERTIES = ['fill', 'stroke'] as const;
 
-async function withInlinedPatternPaint<T>(
+async function withInlinedPatternPaint<Value>(
   element: HTMLElement,
-  capture: () => Promise<T>,
-): Promise<T> {
+  capture: () => Promise<Value>,
+): Promise<Value> {
   const restore: Array<() => void> = [];
 
   for (const shape of element.querySelectorAll<SVGElement>(PATTERN_SHAPES)) {

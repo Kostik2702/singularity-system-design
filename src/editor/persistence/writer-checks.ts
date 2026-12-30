@@ -6,7 +6,7 @@ export function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-export function says(answer: unknown, sign: SaveSign): boolean {
+export function hasSign(answer: unknown, sign: SaveSign): boolean {
   return (
     typeof answer === 'object' &&
     answer !== null &&
@@ -22,7 +22,7 @@ export function isUnedited(
 }
 
 export function isSchemaUnsaved(context: WriterContext): boolean {
-  return context.store.getState().schemaDirty || context.staleSchema;
+  return context.store.getState().hasUnsavedSchema || context.hasStaleSchema;
 }
 
 // contracts that are not loaded cannot be dirty or stale: there is nothing to write
@@ -31,7 +31,7 @@ export function isContractsUnsaved(context: WriterContext): boolean {
 
   return (
     state.contracts.kind === CONTRACTS_PHASE.ready &&
-    (state.contractsDirty || context.staleContracts)
+    (state.hasUnsavedContracts || context.hasStaleContracts)
   );
 }
 

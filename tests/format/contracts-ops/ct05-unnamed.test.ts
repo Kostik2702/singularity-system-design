@@ -81,7 +81,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
     const d = doc();
 
     expect(groups(d)).toEqual([['e1/m1'], ['e2/m2'], ['e3/n3']]);
-    expect(queueMessages(g, d, 'Q').every((gr) => !gr.conflict)).toBe(true);
+    expect(queueMessages(g, d, 'Q').every((gr) => !gr.hasConflict)).toBe(true);
     expect([usageCount(g, d, 'e1', 'm1'), usageCount(g, d, 'e2', 'm2')]).toEqual([1, 1]);
   });
   it('an edit of shared content is not handed out (only the own copy changes)', () => {

@@ -6,7 +6,7 @@ import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { createEditorStore } from '@/editor';
 import { initI18n, setLanguage } from '@/i18n';
 import { ModelError } from '@/model/ops';
-import { bendDragged } from './bend-drag';
+import { isBendDragged } from './bend-drag';
 import { sampleSchema } from './fixtures';
 import { SHEET_HEIGHT, SHEET_WIDTH, mountSheet, stubSheetDom } from './fixtures-dom';
 import { HANDLE_SIZE, SNAP_STEP, WAYPOINT_LARGE_STEP, snapToGrid } from './metrics';
@@ -35,7 +35,7 @@ function bentSchema(): SchemaFile {
 
 function mount(
   schema: SchemaFile = bentSchema(),
-  props: { handles?: boolean; onCommandRejected?: (error: unknown) => void } = {},
+  props: { shouldShowHandles?: boolean; onCommandRejected?: (error: unknown) => void } = {},
 ): EditorStore {
   return mountSheet(createEditorStore(schema), props);
 }
@@ -135,7 +135,7 @@ describe('Canvas bend handles: who has them', () => {
   });
 
   it('shows none with handles={false}, the way the picture of the sheet is drawn', () => {
-    const store = mount(bentSchema(), { handles: false });
+    const store = mount(bentSchema(), { shouldShowHandles: false });
 
     select(store, ['e_1']);
     expect(handleEls()).toHaveLength(0);
@@ -402,7 +402,7 @@ describe('Canvas bend handles: adding and removing by the mouse', () => {
   });
 
   it('adds no bend with handles={false}', () => {
-    const store = mount(sampleSchema(), { handles: false });
+    const store = mount(sampleSchema(), { shouldShowHandles: false });
 
     fireEvent.doubleClick(linePath(), client({ x: 205, y: 32 }));
     expect(bends(store)).toEqual([]);
@@ -650,7 +650,7 @@ describe('Canvas bend ghosts', () => {
     select(store, []);
     expect(ghostEls()).toHaveLength(0);
     cleanup();
-    const plain = mount(wideSchema(), { handles: false });
+    const plain = mount(wideSchema(), { shouldShowHandles: false });
 
     select(plain, ['e_1']);
     expect(ghostEls()).toHaveLength(0);
@@ -806,7 +806,7 @@ describe('Canvas bend ghosts', () => {
   });
 
   it('adds no bend by a double click on the name with handles={false}', () => {
-    const store = mount(wideSchema(), { handles: false });
+    const store = mount(wideSchema(), { shouldShowHandles: false });
 
     fireEvent.doubleClick(labelEl(), client({ x: 332, y: 32 }));
     expect(bends(store)).toEqual([]);
@@ -1370,9 +1370,9 @@ describe('Canvas bend handles: a drag that is on is told', () => {
       buttons: 1,
       ...client(BENDS[0]!),
     });
-    expect(bendDragged()).toBe(false);
+    expect(isBendDragged()).toBe(false);
     fireEvent.pointerMove(handleAt(0), { pointerId: 1, buttons: 1, ...client({ x: 300, y: 300 }) });
-    expect(bendDragged()).toBe(true);
+    expect(isBendDragged()).toBe(true);
 
     return store;
   };
@@ -1387,6 +1387,6 @@ describe('Canvas bend handles: a drag that is on is told', () => {
     const store = start();
 
     finish(store);
-    expect(bendDragged()).toBe(false);
+    expect(isBendDragged()).toBe(false);
   });
 });

@@ -114,7 +114,7 @@ describe('F5 on a real disk', () => {
 
     expect(await one.contracts(X.id, '/edit')).toMatchObject({
       ok: false,
-      written: false,
+      isWritten: false,
       error: { code: 'io', path: at('project.json') },
     });
     expect(await fs.readFile(at('project.json'), 'utf8')).not.toContain(X.id);

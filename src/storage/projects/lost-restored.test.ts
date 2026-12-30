@@ -136,7 +136,7 @@ describe('saveSchema says that the schema was lost', () => {
 
     const saved = await saveSchema(w.storage, w.project, w.x);
 
-    expect(saved).toMatchObject({ ok: true, lost: true, restored: [w.x.id] });
+    expect(saved).toMatchObject({ ok: true, isLost: true, restored: [w.x.id] });
     expect((await entries(w)).find((entry) => entry.id === w.x.id)?.file).toBe(file);
   });
 
@@ -156,7 +156,7 @@ describe('saveSchema says that the schema was lost', () => {
     const saved = await saveSchema(w.storage, w.project, w.x);
 
     expect(saved).toMatchObject({ ok: true, restored: [w.x.id] });
-    expect(saved).not.toHaveProperty('lost');
+    expect(saved).not.toHaveProperty('isLost');
   });
 
   it('the write of the schema file fails: schemaLost without schemaWritten', async () => {
@@ -167,7 +167,7 @@ describe('saveSchema says that the schema was lost', () => {
 
     const saved = await saveSchema(w.storage, w.project, w.x);
 
-    expect(saved).toMatchObject({ ok: false, error: { code: 'io', schemaLost: true } });
+    expect(saved).toMatchObject({ ok: false, error: { code: 'io', isSchemaLost: true } });
     expect(saved).not.toHaveProperty('error.schemaWritten');
   });
 
@@ -179,7 +179,10 @@ describe('saveSchema says that the schema was lost', () => {
 
     const saved = await saveSchema(w.storage, w.project, w.x);
 
-    expect(saved).toMatchObject({ ok: false, error: { schemaLost: true, schemaWritten: true } });
+    expect(saved).toMatchObject({
+      ok: false,
+      error: { isSchemaLost: true, isSchemaWritten: true },
+    });
     expect(await ids(w)).not.toContain(w.x.id);
   });
 
@@ -190,7 +193,7 @@ describe('saveSchema says that the schema was lost', () => {
 
     const saved = await saveSchema(w.storage, w.project, w.x);
 
-    expect(saved).toMatchObject({ ok: true, lost: true });
+    expect(saved).toMatchObject({ ok: true, isLost: true });
   });
 
   it('a failure of a schema that is there carries no schemaLost', async () => {
@@ -225,8 +228,8 @@ describe('the writes of the contracts say that the schema was lost', () => {
     for (const result of [await save(w), await setAsideContracts(w.storage, w.project, w.x.id)]) {
       expect(result).toMatchObject({
         ok: false,
-        written: false,
-        error: { code, schemaLost: true },
+        isWritten: false,
+        error: { code, isSchemaLost: true },
       });
     }
   });
@@ -240,8 +243,8 @@ describe('the writes of the contracts say that the schema was lost', () => {
 
     expect(result).toMatchObject({
       ok: false,
-      written: false,
-      error: { code: 'contracts_path_conflict', schemaLost: true },
+      isWritten: false,
+      error: { code: 'contracts_path_conflict', isSchemaLost: true },
     });
   });
 
@@ -339,7 +342,7 @@ describe('every operation that writes project.json names the entries it brought 
     const saved = await saveSchema(w.storage, w.project, w.x);
 
     expect(saved).toMatchObject({ ok: true, restored: [w.x.id, w.z.id] });
-    expect(saved).not.toHaveProperty('lost');
+    expect(saved).not.toHaveProperty('isLost');
   });
 });
 
@@ -423,8 +426,8 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
 
     expect(result).toMatchObject({
       ok: false,
-      written: false,
-      repeated: true,
+      isWritten: false,
+      isRepeated: true,
       error: { code: 'io', path: MANIFEST },
     });
     expect(result).not.toHaveProperty('error.schemaLost');
@@ -440,7 +443,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
       w.storage.failOn('writeText', MANIFEST);
     });
 
-    expect(await save(w)).toMatchObject({ ok: false, written: true, error: { code: 'io' } });
+    expect(await save(w)).toMatchObject({ ok: false, isWritten: true, error: { code: 'io' } });
     expect(await w.storage.inner.readText(C)).toBe(serializeContracts(docOf(w.x.id, '/new')));
   });
 });
@@ -469,7 +472,7 @@ describe('what lies at the contracts path on the repeat is read first (FR-24)', 
 
     expect(result).toMatchObject({
       ok: false,
-      written: false,
+      isWritten: false,
       aside: null,
       error: { code: title === 'a newer version' ? 'newer_version' : 'schema_mismatch' },
     });
@@ -549,8 +552,8 @@ describe('"Start over" under the same interference (G-40)', () => {
 
     expect(result).toMatchObject({
       ok: false,
-      written: false,
-      repeated: true,
+      isWritten: false,
+      isRepeated: true,
       aside: copy,
       error: { code: 'schema_mismatch' },
     });
@@ -573,7 +576,7 @@ describe('a refusal of a call that was not repeated has no `repeated`', () => {
       await (arrange(w), setAsideContracts(w.storage, w.project, w.x.id)),
     ]) {
       expect(result.ok).toBe(false);
-      expect(result).not.toHaveProperty('repeated');
+      expect(result).not.toHaveProperty('isRepeated');
     }
   });
 });
@@ -601,7 +604,7 @@ describe('base `unsure` (G-39)', () => {
 
     expect(await save(w, UNSURE)).toMatchObject({
       ok: false,
-      written: false,
+      isWritten: false,
       error: { code: 'schema_mismatch' },
     });
     expect(await w.storage.inner.readText(C)).toBe(theirs);
@@ -619,7 +622,7 @@ describe('base `unsure` (G-39)', () => {
 });
 
 describe('SSD-798: the contracts of a schema that comes back', () => {
-  const UNTOUCHED: ContractsBase = { kind: 'unsure', untouched: true };
+  const UNTOUCHED: ContractsBase = { kind: 'unsure', isUntouched: true };
   const newer = (schemaId: string) => JSON.stringify({ ...docOf(schemaId), formatVersion: 99 });
   const bytes = async ({ storage }: World) => storage.inner.readText(C);
   const baks = async ({ storage }: World) =>
@@ -669,8 +672,8 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
     await w.storage.inner.writeText(C, newer(w.x.id));
     const result = await save(w, OURS);
 
-    expect(result).toMatchObject({ ok: false, error: { code: 'newer_version' }, written: false });
-    expect(!result.ok && result.error.schemaLost).toBeUndefined();
+    expect(result).toMatchObject({ ok: false, error: { code: 'newer_version' }, isWritten: false });
+    expect(!result.ok && result.error.isSchemaLost).toBeUndefined();
   });
 
   it('G-29: x.json that does not say whose it is is a lost schema, and stays', async () => {
@@ -680,7 +683,7 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
     await w.storage.inner.writeText(X_FILE, '<<<<<<< HEAD');
     expect(await save(w, OURS)).toMatchObject({
       ok: false,
-      error: { code: 'schema_not_found', schemaLost: true },
+      error: { code: 'schema_not_found', isSchemaLost: true },
     });
     expect(await ids(w)).not.toContain(w.x.id);
   });
@@ -735,9 +738,9 @@ describe('SSD-877: a schema whose file is not there', () => {
     for (const result of [await save(w), await setAsideContracts(w.storage, w.project, w.x.id)]) {
       expect(result).toMatchObject({
         ok: false,
-        written: false,
+        isWritten: false,
         aside: null,
-        error: { code: 'schema_not_found', schemaLost: true },
+        error: { code: 'schema_not_found', isSchemaLost: true },
       });
     }
 
@@ -750,9 +753,9 @@ describe('SSD-877: a schema whose file is not there', () => {
 
     expect(await setAsideContracts(w.storage, w.project, w.x.id)).toMatchObject({
       ok: false,
-      written: false,
+      isWritten: false,
       aside: null,
-      error: { code: 'schema_not_found', schemaLost: true },
+      error: { code: 'schema_not_found', isSchemaLost: true },
     });
     expect(writes(w)).toEqual([]);
   });
@@ -763,7 +766,7 @@ describe('SSD-877: a schema whose file is not there', () => {
   ])('%s, its contracts lie there: they are written first, as lost', async (_n, also) => {
     const w = await sheetless(also);
 
-    expect(await save(w)).toMatchObject({ ok: true, lost: true });
+    expect(await save(w)).toMatchObject({ ok: true, isLost: true });
     expect(writes(w).map((c) => c.path)).toEqual([C]);
   });
 
@@ -776,7 +779,7 @@ describe('SSD-877: a schema whose file is not there', () => {
     const saved = await saveSchema(w.storage, w.project, w.x);
 
     expect(saved).toMatchObject({ ok: true });
-    expect(saved).not.toHaveProperty('lost');
+    expect(saved).not.toHaveProperty('isLost');
     expect((saved.ok && saved.restored)?.toString().split(w.x.id)).toHaveLength(2);
   });
 
@@ -798,7 +801,7 @@ describe('SSD-877: a schema whose file is not there', () => {
 
     expect(await saveSchema(w.storage, w.project, w.x)).toMatchObject({
       ok: false,
-      error: { code, schemaWritten: true, schemaLost: true },
+      error: { code, isSchemaWritten: true, isSchemaLost: true },
     });
   });
 
@@ -811,7 +814,7 @@ describe('SSD-877: a schema whose file is not there', () => {
 
     expect(await saveSchema(w.storage, w.project, w.x)).toMatchObject({
       ok: true,
-      lost: true,
+      isLost: true,
       restored: [w.x.id],
     });
   });
@@ -848,9 +851,9 @@ describe('SSD-877: deleting a schema whose file is named by its own id', () => {
     const w = await world();
     const byId = (id: string, suffix: string) => `${SCHEMAS}/x-${id.replace('_', '-')}${suffix}`;
 
-    for (const { schema, owner, lost } of [
-      { schema: w.x, owner: 'sch_third', lost: false },
-      { schema: w.z, owner: w.z.id, lost: true },
+    for (const { schema, owner, isLost } of [
+      { schema: w.x, owner: 'sch_third', isLost: false },
+      { schema: w.z, owner: w.z.id, isLost: true },
     ]) {
       const file = byId(schema.id, '.json');
       const contracts = byId(schema.id, '.contracts.json');
@@ -872,7 +875,7 @@ describe('SSD-877: deleting a schema whose file is named by its own id', () => {
       unwrap(await deleteSchema(w.storage, project, schema.id));
 
       expect([await w.storage.inner.exists(file), await w.storage.inner.exists(contracts)]).toEqual(
-        [!lost, !lost],
+        [!isLost, !isLost],
       );
     }
   });

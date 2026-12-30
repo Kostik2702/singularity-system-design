@@ -1,4 +1,4 @@
-// SSD-959 (tester), through the session: the sign "a schema is on its way" (`switching`) goes in the very moment the
+// SSD-959 (tester), through the session: the sign "a schema is on its way" (`isSwitching`) goes in the very moment the
 // choice is called off, unless something else is on its way. Scenarios S-1, S-2, S-4, S-5, S-6 of the ticket. The window
 // "Export" itself: called-off.test.tsx here and tests/e2e/save/called-off.spec.ts; random runs: tests/editor/turn.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,10 +8,10 @@ import { arrive, calm, four, type Four } from '@tests/editor/turn/support';
 beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));
 afterEach(() => void vi.restoreAllMocks());
 
-const sign = (w: Four) => w.now().switching ?? false;
+const sign = (w: Four) => w.now().isSwitching ?? false;
 /** The values the sign took, one per change. */
 const signs = (w: Four) =>
-  w.seen.map((s) => s.switching ?? false).filter((v, i, all) => v !== (all[i - 1] ?? false));
+  w.seen.map((s) => s.isSwitching ?? false).filter((v, i, all) => v !== (all[i - 1] ?? false));
 /** The first write of the file of a schema stops: its name is being written. */
 const naming = (w: Four, id: string) => w.stop('writeText', w.fileOf[id]!);
 const list = (w: Four) => w.stop('writeText', 'project.json');
@@ -58,7 +58,7 @@ const reversal = (w: Four, first: () => void): Off => {
   first();
   const notice = { kind: 'reverseBlocked', path: 'c.json' };
 
-  return () => end({ notice, refused: true, untold: true } as never);
+  return () => end({ notice, isRefused: true, isUntold: true } as never);
 };
 
 describe('S-1: the sign goes at once, the queue goes on', () => {
@@ -141,7 +141,7 @@ describe('S-1: the sign goes at once, the queue goes on', () => {
     await off();
     await arrive(name, 'the name of W');
 
-    expect(w.now()).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     expect(w.open()).toBe(w.x);
     const told = w.now().notice?.kind ?? null;
 
@@ -152,7 +152,7 @@ describe('S-1: the sign goes at once, the queue goes on', () => {
     name.release();
     await calm();
     expect((await renamed).ok).toBe(true);
-    expect(w.now()).toMatchObject({ busy: false, switching: false, leaveQuestion: null });
+    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
     expect(w.now().notice?.kind ?? null, 'what failed stays said').toBe(told);
     expect(w.open()).toBe(w.x);
     expect((await w.onDisk()).join()).toBe('X,Y,W2,V');
@@ -216,7 +216,7 @@ describe('S-2: something else is on its way, the sign stays', () => {
     after?.();
     const from = w.seen.length;
 
-    expect(w.now()).toMatchObject({ busy: true, switching: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: true });
     expect(w.open()).toBe(w.x);
     w.disk.log.length = 0;
     gate.release();
@@ -224,9 +224,9 @@ describe('S-2: something else is on its way, the sign stays', () => {
     const early = w.seen.slice(from).filter((s) => s.session?.schemaId === w.x);
 
     expect(early.length).toBeGreaterThan(0);
-    expect(new Set(early.map((s) => s.switching)), 'never off over X').toEqual(new Set([true]));
+    expect(new Set(early.map((s) => s.isSwitching)), 'never off over X').toEqual(new Set([true]));
     expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ busy: false, switching: false, missed: false });
+    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
     const read = w.disk.log.filter(
       (c) => c.op === 'readText' && c.path.endsWith(w.fileOf[w.y]!),
     ).length;
@@ -268,7 +268,7 @@ describe('S-2: "To the projects" while the deletion of X waits (F-1)', () => {
     }
 
     await arrive(name, 'the name of Y');
-    expect(w.now()).toMatchObject({ busy: true, switching: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: true });
     // "Export": the way to the projects is off, the neighbour is on its way as before
     somethingBegun();
     const from = w.seen.length;
@@ -277,10 +277,10 @@ describe('S-2: "To the projects" while the deletion of X waits (F-1)', () => {
     await calm();
     const early = w.seen.slice(from).filter((s) => s.session?.schemaId === w.x);
 
-    expect(new Set(early.map((s) => s.switching)), 'never off over X').toEqual(new Set([true]));
+    expect(new Set(early.map((s) => s.isSwitching)), 'never off over X').toEqual(new Set([true]));
     expect(signs(w)).toEqual([true, false]);
     expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ busy: false, switching: false, missed: false });
+    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
     expect(w.onLeave).not.toHaveBeenCalled();
   });
 
@@ -289,7 +289,7 @@ describe('S-2: "To the projects" while the deletion of X waits (F-1)', () => {
     const off = await deletion(w);
 
     w.session.leave();
-    expect(w.now()).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     await off();
     await calm();
     expect(w.open()).toBe(w.x);
@@ -305,7 +305,7 @@ describe('S-4: the export stands over X, the queue goes on', () => {
 
     await off();
     await arrive(gate, step);
-    expect(w.now()).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     somethingBegun();
     const close = w.session.holdOpen!();
     const from = w.seen.length;
@@ -320,9 +320,9 @@ describe('S-4: the export stands over X, the queue goes on', () => {
     await calm();
     expect((await done).ok).toBe(step !== 'a refused name');
     expect(w.seen.length).toBeGreaterThan(from);
-    expect(new Set(w.seen.slice(from).map((s) => s.switching))).toEqual(new Set([false]));
+    expect(new Set(w.seen.slice(from).map((s) => s.isSwitching))).toEqual(new Set([false]));
     expect(w.now().session, 'the same sheet').toBe(over);
-    expect(w.now().busy).toBe(false);
+    expect(w.now().isBusy).toBe(false);
     expect(w.now().notice?.kind).toBe(step === 'a refused name' ? 'rename' : 'delete');
     const left = { 'a name': 'X,Y,W2,V', 'a refused name': 'X,Y,W,V', 'a deletion': 'X,Y,V' };
 
@@ -348,7 +348,7 @@ describe('S-5: Y cannot be read, the name of W is being written', () => {
 
     read.fail();
     await arrive(name, 'the name of W');
-    expect(w.now()).toMatchObject({ busy: true, switching: third });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: third });
     expect(w.now().notice).toMatchObject({ kind: 'load', name: 'Y' });
     const from = w.seen.length;
 
@@ -356,8 +356,8 @@ describe('S-5: Y cannot be read, the name of W is being written', () => {
     await calm();
     const early = w.seen.slice(from).filter((s) => s.session?.schemaId === w.x);
 
-    expect(new Set(early.map((s) => s.switching))).toEqual(new Set(third ? [true] : [false]));
-    expect(w.now()).toMatchObject({ busy: false, switching: false, missed: !third });
+    expect(new Set(early.map((s) => s.isSwitching))).toEqual(new Set(third ? [true] : [false]));
+    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: !third });
     expect(w.open()).toBe(third ? w.v : w.x);
     expect((await w.onDisk()).join()).toBe('X,Y,W2,V');
   });
@@ -401,7 +401,7 @@ describe('S-6: the disk is asked for the same, in the same order', () => {
     expect(w.disk.writesOf(w.fileOf[w.w]!)).toBe(1);
     expect(w.onLeave).toHaveBeenCalledTimes(press === 'leave' ? 1 : 0);
     expect(w.open()).toBe(w.x);
-    expect(w.now().busy).toBe(false);
+    expect(w.now().isBusy).toBe(false);
   });
 });
 
@@ -416,7 +416,7 @@ describe('beyond the scenarios', () => {
     void w.session.rename(w.w, 'W2');
     await off();
     await arrive(name, 'the name');
-    expect(w.now()).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     name.release();
     await calm();
     expect(w.open()).toBe(w.x);
@@ -438,7 +438,7 @@ describe('beyond the scenarios', () => {
     expect(sign(w)).toBe(true);
     name.fail();
     await arrive(last, 'the name of V');
-    expect(w.now()).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     last.release();
     await calm();
     expect(w.open()).toBe(w.x);
@@ -462,7 +462,7 @@ describe('beyond the scenarios', () => {
     w.disk.failOn('writeText', w.fileOf[w.x]!);
     gate.fail();
     await arrive(name, 'the name of W');
-    expect(w.now()).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     name.release();
     await calm();
     expect(w.open()).toBe(w.x);
@@ -480,7 +480,7 @@ describe('beyond the scenarios', () => {
     void w.session.rename(w.w, 'W2');
     await off();
     await arrive(name, 'the name of W');
-    expect(w.now()).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     name.release();
     await calm();
     expect(w.open()).toBe(w.x);
@@ -497,7 +497,7 @@ describe('beyond the scenarios', () => {
     expect(sign(w)).toBe(true);
     await off();
     await calm();
-    expect(w.now()).toMatchObject({ busy: true, switching: false, missed: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, isMissed: true });
     name.release();
     await calm();
     expect(w.open()).toBe(w.x);
@@ -522,7 +522,7 @@ describe('beyond the scenarios', () => {
     expect(w.now().leaveQuestion).not.toBeNull();
     void w.session.unsavedWork.flush();
     await calm();
-    expect(w.now()).toMatchObject({ busy: true, switching: false, leaveQuestion: null });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: false, leaveQuestion: null });
     name.release();
     await calm();
     expect(w.open()).toBe(w.x);
@@ -534,7 +534,7 @@ describe('beyond the scenarios', () => {
     const session = createProjectSession({
       storage: w.disk,
       initial: w.now().project,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
       onLeave: () => undefined,
     });
     const now = () => session.getSnapshot();
@@ -555,15 +555,15 @@ describe('beyond the scenarios', () => {
       void session.remove(w.x);
     }
 
-    expect(now().switching).toBe(true);
+    expect(now().isSwitching).toBe(true);
     gate.fail();
     await arrive(name, 'the name of Y');
-    expect(now()).toMatchObject({ busy: true, switching: goes, session: null });
+    expect(now()).toMatchObject({ isBusy: true, isSwitching: goes, session: null });
     first.release();
     name.release();
     await calm();
     expect(now().session?.schemaId).toBe(goes ? w.y : w.x);
-    expect(now()).toMatchObject({ busy: false, switching: false });
+    expect(now()).toMatchObject({ isBusy: false, isSwitching: false });
   });
 });
 
@@ -606,7 +606,7 @@ describe('F-3: "To the projects" while the chosen schema is already being read',
     read.release();
     await arrive(name, 'the name of W');
     expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ busy: true, switching: true });
+    expect(w.now()).toMatchObject({ isBusy: true, isSwitching: true });
     name.release();
     await calm();
     expect(w.open(), 'the neighbour').not.toBe(w.y);
@@ -657,10 +657,15 @@ describe('the chosen schema is deleted before its turn (SSD-959)', () => {
     gate.release();
     await calm();
     expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ busy: false, switching: false, missed: false, notice: null });
+    expect(w.now()).toMatchObject({
+      isBusy: false,
+      isSwitching: false,
+      isMissed: false,
+      notice: null,
+    });
     const overX = w.seen.slice(from).filter((s) => s.session?.schemaId === w.x);
 
-    expect(new Set(overX.map((s) => s.switching)), 'never off over X').toEqual(new Set([true]));
+    expect(new Set(overX.map((s) => s.isSwitching)), 'never off over X').toEqual(new Set([true]));
   });
 
   it('Y deleted under the question of X, "Don\'t save": passed over, the sign goes', async () => {
@@ -677,7 +682,12 @@ describe('the chosen schema is deleted before its turn (SSD-959)', () => {
     expect((await removed).ok).toBe(true);
     expect((await w.onDisk()).join()).toBe('X,W,V');
     expect(w.open()).toBe(w.x);
-    expect(w.now()).toMatchObject({ busy: false, switching: false, missed: false, notice: null });
+    expect(w.now()).toMatchObject({
+      isBusy: false,
+      isSwitching: false,
+      isMissed: false,
+      notice: null,
+    });
     expect(w.now().leaveQuestion).toBeNull();
   });
   it('Y deleted under the question, "Save", "To the projects", "Export": passed over, the sign goes', async () => {
@@ -703,11 +713,21 @@ describe('the chosen schema is deleted before its turn (SSD-959)', () => {
     gate.release();
     await arrive(name, 'the name of W');
     expect(w.open()).toBe(w.x);
-    expect(w.now()).toMatchObject({ busy: true, switching: false, missed: false, notice: null });
+    expect(w.now()).toMatchObject({
+      isBusy: true,
+      isSwitching: false,
+      isMissed: false,
+      notice: null,
+    });
     name.release();
     await calm();
     expect(w.open()).toBe(w.x);
-    expect(w.now()).toMatchObject({ busy: false, switching: false, missed: false, notice: null });
+    expect(w.now()).toMatchObject({
+      isBusy: false,
+      isSwitching: false,
+      isMissed: false,
+      notice: null,
+    });
     expect(w.onLeave).not.toHaveBeenCalled();
     expect((await w.onDisk()).join()).toBe('X,W2,V');
   });
@@ -763,7 +783,7 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
     await calm();
     expect(w.open()).toBe(w.x);
     expect(w.onLeave).not.toHaveBeenCalled();
-    expect(w.now()).toMatchObject({ busy: false, switching: false, missed: true });
+    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: true });
   });
   it('X written by itself fails, "Cancel": the sign goes', async () => {
     const w = await four();
@@ -774,7 +794,7 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
     await calm();
     expect(w.open()).toBe(w.x);
     expect(w.onLeave).not.toHaveBeenCalled();
-    expect(w.now()).toMatchObject({ busy: false, switching: false, leaveQuestion: null });
+    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
   });
 });
 
@@ -788,7 +808,7 @@ describe('the window of the app is closed while Y is read (SSD-959)', () => {
     await calm();
     expect(flushed).toBe(true);
     expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ busy: false, switching: false, leaveQuestion: null });
+    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, leaveQuestion: null });
   });
 });
 
@@ -803,7 +823,7 @@ describe('a third one chosen while Y is read, then "To the projects" (SSD-959)',
     read.release();
     await calm();
     expect(w.open()).toBe(w.y);
-    expect(w.now()).toMatchObject({ busy: false, switching: false, missed: false });
+    expect(w.now()).toMatchObject({ isBusy: false, isSwitching: false, isMissed: false });
     expect(w.onLeave).not.toHaveBeenCalled();
   });
 });

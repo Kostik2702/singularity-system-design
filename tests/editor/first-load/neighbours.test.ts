@@ -271,7 +271,7 @@ describe('SSD-805 the screen goes away while X is still being read', () => {
     const again = createProjectSession({
       storage: t.disk,
       initial: ok(await openProject(t.disk, DIR)),
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
       onLeave: () => undefined,
     });
 

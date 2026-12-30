@@ -153,13 +153,13 @@ export async function readingX({
   const session = createProjectSession({
     storage: disk,
     initial,
-    getAutosave: () => settings.autosave,
+    isAutosaveOn: () => settings.autosave,
     onLeave,
   });
 
   const now = (): Seen => ({
     open: session.getSnapshot().session?.schemaId ?? null,
-    loading: session.getSnapshot().loading,
+    loading: session.getSnapshot().isLoading,
     notice: noticeOf(session),
   });
   /** Every state from the start on, one per notification. */
@@ -177,7 +177,7 @@ export async function readingX({
     if (current !== null && current.key !== key) {
       key = current.key;
       openings.push(current.schemaId);
-      openedBusy.push(session.getSnapshot().busy);
+      openedBusy.push(session.getSnapshot().isBusy);
     }
   });
 

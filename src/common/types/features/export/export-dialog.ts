@@ -31,10 +31,10 @@ export interface ExportState {
   chosen: string | undefined;
   setChosen(folder: string): void;
   /** The picked folder could not be remembered. */
-  unsaved: boolean;
-  setUnsaved(unsaved: boolean): void;
-  busy: boolean;
-  setBusy(busy: boolean): void;
+  hasUnsavedChanges: boolean;
+  setUnsaved(hasUnsavedChanges: boolean): void;
+  isBusy: boolean;
+  setBusy(isBusy: boolean): void;
   /** The files of the last export; null while there is none to show. */
   files: string[] | null;
   setFiles(files: string[] | null): void;
@@ -52,12 +52,12 @@ export interface ExportFolderSource {
 export interface ExportFolder {
   folder: string;
   /** The folder lies in the project and was not picked in answer to the warning. */
-  doubtful: boolean;
+  isDoubtful: boolean;
   /** Nothing is written there: another project lies in it. */
-  withheld: boolean;
+  isWithheld: boolean;
   trusted: string | undefined;
   setTrusted(folder: string): void;
-  setForeign(foreign: boolean): void;
+  setForeign(isForeign: boolean): void;
   holdsForeignProject(): Promise<boolean>;
 }
 
@@ -96,9 +96,9 @@ export interface ExportFormatProps {
 
 export interface ExportDestinationProps {
   folder: string;
-  withheld: boolean;
+  isWithheld: boolean;
   warningId: string;
-  busy: boolean;
+  isBusy: boolean;
   buttonRef: Ref<HTMLButtonElement>;
   onChoose(): void;
 }
@@ -109,7 +109,7 @@ export interface ExportSuccessProps {
 }
 
 export interface ExportOutcomeProps {
-  unsaved: boolean;
+  hasUnsavedChanges: boolean;
   files: string[] | null;
   folder: string;
   error: unknown;

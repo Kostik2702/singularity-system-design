@@ -16,14 +16,14 @@ export function ExportDialog(props: ExportDialogProps) {
   const language = i18n.language;
   const app = useAppContext();
   const state = useExportState(app.settings.exportFolders?.[project.dir]);
-  const { scope, format, busy, files } = state;
+  const { scope, format, isBusy, files } = state;
   const destination = useExportFolder({
     open,
     project,
     storage: app.storage,
     chosen: state.chosen,
   });
-  const { folder, withheld } = destination;
+  const { folder, isWithheld } = destination;
   // Taken here, not in the field: the ids of the window stay in the order they were.
   const warningId = useId();
   const { chooseButton, chooseFolder, run, dismiss } = useExportActions({
@@ -35,7 +35,7 @@ export function ExportDialog(props: ExportDialogProps) {
   });
 
   function handleOpenChange(isOpen: boolean) {
-    if (!isOpen && !busy) {
+    if (!isOpen && !isBusy) {
       dismiss();
     }
   }
@@ -59,7 +59,7 @@ export function ExportDialog(props: ExportDialogProps) {
         <>
           <Button
             variant={files === null ? 'quiet' : 'primary'}
-            disabled={busy}
+            disabled={isBusy}
             onClick={dismiss}
             data-testid="export-cancel"
           >
@@ -67,7 +67,7 @@ export function ExportDialog(props: ExportDialogProps) {
           </Button>
           <Button
             variant={files === null ? 'primary' : 'default'}
-            disabled={busy || withheld}
+            disabled={isBusy || isWithheld}
             onClick={handleRun}
             data-testid="export-run"
           >
@@ -77,17 +77,22 @@ export function ExportDialog(props: ExportDialogProps) {
       }
     >
       <div data-testid="export-dialog" className="flex flex-col gap-5">
-        <ScopeField value={scope} disabled={busy} onChange={state.setScope} />
-        <FormatField value={format} disabled={busy} onChange={state.setFormat} />
+        <ScopeField value={scope} disabled={isBusy} onChange={state.setScope} />
+        <FormatField value={format} disabled={isBusy} onChange={state.setFormat} />
         <DestinationField
           folder={folder}
-          withheld={withheld}
+          isWithheld={isWithheld}
           warningId={warningId}
-          busy={busy}
+          isBusy={isBusy}
           buttonRef={chooseButton}
           onChoose={handleChoose}
         />
-        <ExportOutcome unsaved={state.unsaved} files={files} folder={folder} error={state.error} />
+        <ExportOutcome
+          hasUnsavedChanges={state.hasUnsavedChanges}
+          files={files}
+          folder={folder}
+          error={state.error}
+        />
       </div>
     </Dialog>
   );

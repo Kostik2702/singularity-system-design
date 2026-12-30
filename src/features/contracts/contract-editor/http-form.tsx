@@ -10,7 +10,7 @@ import {
   newPartId,
   rawOptions,
 } from '@/features/contracts/edit-fields';
-import { Section } from './form-section';
+import { FormSection } from './form-section';
 
 export function HttpForm({ common }: ContractEditorSlots) {
   const { t } = useEditCommands();
@@ -18,13 +18,13 @@ export function HttpForm({ common }: ContractEditorSlots) {
   return (
     <>
       <PickField path={['method']} label={t('form.method')} options={rawOptions(HTTP_METHODS)} />
-      <TextField path={['path']} label={t('form.path')} mono />
+      <TextField path={['path']} label={t('form.path')} isMono />
       {common}
-      <Section title={t('section.request')}>
+      <FormSection title={t('section.request')}>
         <TextField
           path={['contentType']}
           label={t('form.contentType')}
-          mono
+          isMono
           placeholder="application/json"
         />
         <FieldBlock path={['pathParams']} label={t('block.pathParams')} />
@@ -32,8 +32,8 @@ export function HttpForm({ common }: ContractEditorSlots) {
         <FieldBlock path={['headers']} label={t('block.headers')} />
         <FieldBlock path={['body']} label={t('block.requestBody')} />
         <ExampleField path={['example']} label={t('example.request')} />
-      </Section>
-      <Section title={t('section.responses')}>
+      </FormSection>
+      <FormSection title={t('section.responses')}>
         <PartCards
           path={['responses']}
           titleKey="part.response"
@@ -43,7 +43,7 @@ export function HttpForm({ common }: ContractEditorSlots) {
         >
           {(at) => (
             <>
-              <TextField path={at('status')} label={t('field.code')} mono numeric />
+              <TextField path={at('status')} label={t('field.code')} isMono isNumeric />
               <TextField path={at('description')} label={t('field.description')} />
               <FieldBlock path={at('headers')} label={t('block.headers')} />
               <FieldBlock path={at('body')} label={t('block.responseBody')} />
@@ -51,7 +51,7 @@ export function HttpForm({ common }: ContractEditorSlots) {
             </>
           )}
         </PartCards>
-      </Section>
+      </FormSection>
     </>
   );
 }

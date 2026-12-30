@@ -7,5 +7,5 @@ export type InputLabelProps = {
   /** Rendered as a real `<label for>`. */
   label: ReactNode;
   /** Keeps the label as the accessible name but hides it on screen (`sr-only`), for a table cell. */
-  hideLabel?: boolean;
+  isLabelHidden?: boolean;
 };

@@ -63,7 +63,7 @@ function createEntry(
     after,
     scope,
     mergeKey: merge === null ? null : merge.key,
-    gesture: merge !== null && merge.gesture,
+    isGesture: merge !== null && merge.isGesture,
     time,
   };
 }

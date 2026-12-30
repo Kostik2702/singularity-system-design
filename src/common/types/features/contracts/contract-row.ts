@@ -17,7 +17,7 @@ export interface ContractRowActions {
 
 export interface OutcomeTagsProps {
   step: ContractRowStep;
-  all?: boolean;
+  shouldShowAll?: boolean;
   t: Translate;
 }
 

@@ -10,7 +10,7 @@ import { useReversalGate } from './use-reversal-gate';
 export function useReverseEdge({ session, report, reversal }: ReverseEdgeHookInput) {
   const { store } = session;
   const ownGate = useReversalGate();
-  const { pending: isReversePending, isHeld, hold } = reversal ?? ownGate;
+  const { isPending: isReversePending, isHeld, hold } = reversal ?? ownGate;
   const isMounted = useRef(true);
 
   useEffect(() => {
@@ -26,5 +26,5 @@ export function useReverseEdge({ session, report, reversal }: ReverseEdgeHookInp
     [store, session, report, isHeld, hold],
   );
 
-  return { reverseEdge, reversePending: isReversePending, isHeld };
+  return { reverseEdge, isReversePending, isHeld };
 }

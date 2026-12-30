@@ -136,7 +136,7 @@ describe('строка списка: подпись, стрелки и теги 
     const [row] = model.rows;
 
     expect(row!.steps[0]!.label).toBe(want.label);
-    expect(row!.steps[0]!.dashed).toBe(want.dashed);
+    expect(row!.steps[0]!.isDashed).toBe(want.dashed);
     expect(row!.steps[0]!.from).toBe(0);
 
     if (want.outcomes === null) {
@@ -193,7 +193,7 @@ describe('строка списка: подпись, стрелки и теги 
     expect(model!.kind).toBe('queue');
     expect(model!.groups.map((g) => g.key)).toEqual(['publishes']);
     expect(model!.rows[0]!.steps).toHaveLength(1);
-    expect(model!.rows[0]!.steps[0]!.dashed).toBe(true);
+    expect(model!.rows[0]!.steps[0]!.isDashed).toBe(true);
     expect(model!.rows[0]!.steps[0]!.label).toBe('OrderCreated @ orders');
   });
 
@@ -530,7 +530,7 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
   it('the "repeated message" mark goes by name, channel and direction, not by id', () => {
     const marked = (rows: Contract[]) =>
       listOf(rows)
-        .rows.filter((r) => r.duplicateMessage)
+        .rows.filter((r) => r.isDuplicateMessage)
         .map((r) => r.index);
 
     expect(marked([msg('x', 'F1'), msg('x', 'F2'), msg('y', 'F2')])).toEqual([1, 2]);
@@ -549,6 +549,6 @@ describe('repeated id of a queue message: each row is its own record (SSD-820)',
       ['e1/x', 0, 'F1 @ orders', 'F1 @ orders', { edgeId: 'e2', contractId: 'x' }],
       ['e1#1', 1, 'F2 @ orders', 'F2 @ orders', { edgeId: 'e2', contractId: 'x', index: 1 }],
     ]);
-    expect(model.rows.map((r) => r.duplicateId)).toEqual([false, true]);
+    expect(model.rows.map((r) => r.hasDuplicateId)).toEqual([false, true]);
   });
 });

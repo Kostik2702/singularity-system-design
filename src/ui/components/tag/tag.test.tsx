@@ -46,7 +46,7 @@ describe('Tag', () => {
   it('wrap: длинное значение переносится внутри метки; без него метка в одну строку', () => {
     render(
       <>
-        <Tag wrap>long</Tag>
+        <Tag shouldWrap>long</Tag>
         <Tag>short</Tag>
       </>,
     );

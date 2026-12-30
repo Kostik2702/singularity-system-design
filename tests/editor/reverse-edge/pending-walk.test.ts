@@ -97,7 +97,7 @@ async function walk(seed: number) {
   const ctl = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => auto,
+    isAutosaveOn: () => auto,
     onLeave: () => undefined,
   });
 

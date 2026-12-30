@@ -112,7 +112,7 @@ function joinCheckedMessage(
 
 /** Without an edge of the schema the model refuses with `not_found`. */
 function checkContract(graph: SchemaGraph, command: AddContractCommand): void {
-  if (graph.edges.some((e) => e.id === command.edgeId)) {
+  if (graph.edges.some((edge) => edge.id === command.edgeId)) {
     assertContract(command.contract, REQUIRED_CONTRACT_KEYS);
   }
 }
@@ -126,7 +126,7 @@ function commandContract(
   graph: SchemaGraph,
   { edgeId, contractId }: ContractAddress,
 ): Pick<UncheckedContractHead, 'form'> | undefined {
-  if (!graph.edges.some((e) => e.id === edgeId)) {
+  if (!graph.edges.some((edge) => edge.id === edgeId)) {
     return undefined;
   }
 
@@ -134,7 +134,9 @@ function commandContract(
     ? (draft.edges[edgeId] as UncheckedContractHead[])
     : undefined;
 
-  return list?.find((c) => typeof c === 'object' && c !== null && c.id === contractId);
+  return list?.find(
+    (contract) => typeof contract === 'object' && contract !== null && contract.id === contractId,
+  );
 }
 
 /**

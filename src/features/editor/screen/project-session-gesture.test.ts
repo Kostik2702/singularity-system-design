@@ -34,7 +34,7 @@ async function setup({ autosave = true } = {}) {
   const session = createProjectSession({
     storage,
     initial: project,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
     onLeave,
   });
 
@@ -97,7 +97,7 @@ describe('a way out waits for the gesture under way on the sheet (SSD-952)', () 
     session.select(a);
     await settle();
     expect(open()).toBe(x);
-    expect(session.getSnapshot().unlocked).toBe(true);
+    expect(session.getSnapshot().isUnlocked).toBe(true);
 
     edit('moved');
     await release();
@@ -231,8 +231,8 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
       end = (refused) =>
         resolve({
           notice: refused ? { kind: 'unsaved' } : null,
-          refused,
-          untold: refused,
+          isRefused: refused,
+          isUntold: refused,
         });
     });
 
@@ -340,7 +340,7 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
 
     expect(open()).toBe(x);
     expect(session.getSnapshot().notice).toEqual({ kind: 'unsaved' });
-    expect(session.getSnapshot().busy).toBe(false);
+    expect(session.getSnapshot().isBusy).toBe(false);
   });
 });
 
@@ -363,10 +363,10 @@ describe('the sheet held by a button stays live under what keeps the schema open
     const done = run(s);
 
     await write.reached;
-    expect(s.session.getSnapshot()).toMatchObject({ busy: true, unlocked: true });
+    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
 
     await release();
-    expect(s.session.getSnapshot()).toMatchObject({ busy: true, unlocked: false });
+    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
     write.release();
     await done;
   });
@@ -382,7 +382,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
     await write.reached;
     s.edit('connected');
     await release();
-    expect(s.session.getSnapshot()).toMatchObject({ busy: true, unlocked: true });
+    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
     write.release();
     await done;
   });
@@ -398,7 +398,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
     await write.reached;
     fire('node', 'pointermove', 0);
     await settle();
-    expect(s.session.getSnapshot().unlocked).toBe(false);
+    expect(s.session.getSnapshot().isUnlocked).toBe(false);
     write.release();
     await done;
   });
@@ -415,7 +415,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
     const done = s.session.rename(s.a, 'Zulu');
 
     await write.reached;
-    expect(s.session.getSnapshot()).toMatchObject({ busy: true, unlocked: false });
+    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
     write.release();
     await done;
   });
@@ -434,7 +434,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
 
     renaming.release();
     await deleting.reached;
-    expect(s.session.getSnapshot()).toMatchObject({ busy: true, unlocked: false });
+    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
     deleting.release();
     await Promise.all([renamed, removed]);
     expect(s.open()).toBe(s.a);
@@ -453,7 +453,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
     // an edit made under the deletion, so that a stale wait would find the schema worked on
     s.edit('by a key');
     await release();
-    expect(s.session.getSnapshot()).toMatchObject({ busy: true, unlocked: false });
+    expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: false });
     write.release();
     await done;
   });
@@ -476,7 +476,7 @@ describe('the sheet held by a button stays live under what keeps the schema open
         await vi.advanceTimersByTimeAsync(5000);
         expect(names(s)).toContain('Zulu');
         expect(s.open()).toBe(s.x);
-        expect(s.session.getSnapshot()).toMatchObject({ busy: true, unlocked: true });
+        expect(s.session.getSnapshot()).toMatchObject({ isBusy: true, isUnlocked: true });
 
         if (edited) {
           s.edit('connected');

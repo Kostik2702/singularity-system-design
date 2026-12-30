@@ -8,7 +8,7 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { abcSchema, blankSchema } from '@/model/fixtures';
 import { emptyContractsFile } from '@/model/contracts';
 import { ModelError } from '@/model/ops';
-import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, scopeIn, scopeOf } from './store';
+import { HISTORY_LIMIT, MERGE_WINDOW_MS, createEditorStore, isInScope, scopeOf } from './store';
 import {
   clock,
   contractsDoc,
@@ -175,8 +175,8 @@ describe('contract commands: one history entry with the parts they change (crite
     expect(state.schemaRev !== revs[0]).toBe(schema);
     expect(after.contracts).not.toBe(before.contracts);
     expect(after.schema !== before.schema).toBe(schema);
-    expect(state.contractsDirty).toBe(true);
-    expect(state.schemaDirty).toBe(schema);
+    expect(state.hasUnsavedContracts).toBe(true);
+    expect(state.hasUnsavedSchema).toBe(schema);
     expect(state.isDirty).toBe(true);
     expect(state.undoScope?.kind).toBe('contracts');
     expect([...scopeEdges(state.undoScope)].sort()).toEqual([...scope].sort());
@@ -184,7 +184,7 @@ describe('contract commands: one history entry with the parts they change (crite
     state.undo();
     expect(store.getState().canUndo).toBe(false);
     expect(written(store)).toEqual(before);
-    expect(store.getState()).toMatchObject({ schemaDirty: false, contractsDirty: false });
+    expect(store.getState()).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: false });
     store.getState().redo();
     expect(written(store)).toEqual(after);
   });
@@ -226,7 +226,7 @@ describe('contract commands: one history entry with the parts they change (crite
 
     run(store, setValue('web', 'h1', ['title'], 'List'));
     expect(store.getState().canUndo).toBe(false);
-    expect(store.getState().contractsDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(false);
     expect(store.getState().contracts).toBe(state.contracts);
   });
 });
@@ -284,22 +284,22 @@ describe('isDirtyPart by part (criterion 2)', () => {
 
     run(store, setValue('web', 'h1', ['title'], 'X'));
     expect(store.getState()).toMatchObject({
-      schemaDirty: false,
-      contractsDirty: true,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: true,
       isDirty: true,
     });
     store.getState().undo();
     store.getState().redo();
     store.getState().markSaved('contracts');
     expect(store.getState()).toMatchObject({
-      schemaDirty: false,
-      contractsDirty: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: false,
       isDirty: false,
     });
     run(store, { type: 'renameSchema', name: 'Renamed' });
     expect(store.getState()).toMatchObject({
-      schemaDirty: true,
-      contractsDirty: false,
+      hasUnsavedSchema: true,
+      hasUnsavedContracts: false,
       isDirty: true,
     });
   });
@@ -312,11 +312,11 @@ describe('isDirtyPart by part (criterion 2)', () => {
     c.advance(10 * MERGE_WINDOW_MS);
     run(store, { type: 'renameSchema', name: 'Renamed' });
     run(store, setValue('web', 'h1', ['title'], 'Y'));
-    expect(store.getState()).toMatchObject({ schemaDirty: true, contractsDirty: true });
+    expect(store.getState()).toMatchObject({ hasUnsavedSchema: true, hasUnsavedContracts: true });
     store.getState().undo();
-    expect(store.getState()).toMatchObject({ schemaDirty: true, contractsDirty: false });
+    expect(store.getState()).toMatchObject({ hasUnsavedSchema: true, hasUnsavedContracts: false });
     store.getState().undo();
-    expect(store.getState()).toMatchObject({ schemaDirty: false, contractsDirty: false });
+    expect(store.getState()).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: false });
   });
 
   it('markSaved of one part leaves the other dirty; the revisions are not moved by it', () => {
@@ -327,11 +327,11 @@ describe('isDirtyPart by part (criterion 2)', () => {
     const revs = [store.getState().schemaRev, store.getState().contractsRev];
 
     store.getState().markSaved('schema');
-    expect(store.getState()).toMatchObject({ schemaDirty: false, contractsDirty: true });
+    expect(store.getState()).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: true });
     store.getState().markSaved('contracts');
     expect(store.getState()).toMatchObject({
-      schemaDirty: false,
-      contractsDirty: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: false,
       isDirty: false,
     });
     expect([store.getState().schemaRev, store.getState().contractsRev]).toEqual(revs);
@@ -342,14 +342,14 @@ describe('isDirtyPart by part (criterion 2)', () => {
 
     run(store, { type: 'addContract', edgeId: 'web', contract: http('h3') });
     store.getState().markSaved();
-    expect(store.getState()).toMatchObject({ schemaDirty: false, contractsDirty: true });
+    expect(store.getState()).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: true });
   });
 
   it('a step of the contracts that changes the index makes the schema dirty too, and saving both cleans both', () => {
     const { store } = readyStore();
 
     run(store, { type: 'removeContract', edgeId: 'web', contractId: 'h1' });
-    expect(store.getState()).toMatchObject({ schemaDirty: true, contractsDirty: true });
+    expect(store.getState()).toMatchObject({ hasUnsavedSchema: true, hasUnsavedContracts: true });
     store.getState().markSaved('schema');
     store.getState().markSaved('contracts');
     expect(store.getState().isDirty).toBe(false);
@@ -371,7 +371,7 @@ describe('the scope of a step (criterion 3)', () => {
     ['a chain: none of its two edges', contracts('e3'), ['e1', 'e2'], false],
     ['nothing selected', contracts('e1'), [], false],
   ])('scopeIn: %s', (_name, scope, ids, expected) => {
-    expect(scopeIn(scope, ids)).toBe(expected);
+    expect(isInScope(scope, ids)).toBe(expected);
   });
 
   it('scopeOf: a schema command is the schema, whatever the patches', () => {
@@ -410,12 +410,12 @@ describe('the scope of a step (criterion 3)', () => {
     run(store, setValue('web', 'h1', ['title'], 'X'));
     run(store, { type: 'moveNodes', moves: [{ id: 'order', x: 5, y: 5 }] });
     expect(store.getState().undoScope).toEqual({ kind: 'schema' });
-    expect(scopeIn(store.getState().undoScope, ['web'])).toBe(false);
+    expect(isInScope(store.getState().undoScope, ['web'])).toBe(false);
     store.getState().undo();
     expect(store.getState().undoScope).toEqual(contracts('web'));
     expect(store.getState().redoScope).toEqual({ kind: 'schema' });
-    expect(scopeIn(store.getState().undoScope, ['web'])).toBe(true);
-    expect(scopeIn(store.getState().undoScope, ['in', 'out'])).toBe(false);
+    expect(isInScope(store.getState().undoScope, ['web'])).toBe(true);
+    expect(isInScope(store.getState().undoScope, ['in', 'out'])).toBe(false);
   });
 
   it('a step of a queue message edited on one edge has the edges of the group in the scope', () => {
@@ -425,8 +425,8 @@ describe('the scope of a step (criterion 3)', () => {
     expect([...scopeEdges(store.getState().undoScope)].sort()).toEqual(['in', 'out']);
     expect(contractsOfEdge(store, 'in')[0]!['description']).toBe('new text');
     expect(contractsOfEdge(store, 'elsewhere')[0]!['description']).toBe('d');
-    expect(scopeIn(store.getState().undoScope, ['in'])).toBe(true);
-    expect(scopeIn(store.getState().undoScope, ['elsewhere'])).toBe(false);
+    expect(isInScope(store.getState().undoScope, ['in'])).toBe(true);
+    expect(isInScope(store.getState().undoScope, ['elsewhere'])).toBe(false);
   });
 
   it('undoScope and redoScope stay null on a store without steps', () => {
@@ -492,7 +492,7 @@ describe('typing into a field (criterion 4)', () => {
     run(store, setValue('web', 'h1', ['title'], 'Lis'));
     store.getState().undo();
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('Li');
-    expect(store.getState().contractsDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(false);
   });
 
   it('the save of the schema does not close the merging of the contracts', () => {
@@ -658,7 +658,7 @@ describe('the phases of the contracts (criterion 5)', () => {
       kind: 'ready',
       doc: emptyContractsFile(abcSchema().id),
     });
-    expect(store.getState().contractsDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(false);
   });
 
   it('an index that is no count (−3, 0, a text) does not promise contracts', () => {
@@ -724,8 +724,8 @@ describe('the phases of the contracts (criterion 5)', () => {
     expect(store.getState().contracts).toEqual({ kind: 'unloaded' });
     expect(store.getState()).toMatchObject({
       canUndo: false,
-      schemaDirty: false,
-      contractsDirty: false,
+      hasUnsavedSchema: false,
+      hasUnsavedContracts: false,
     });
   });
 });
@@ -784,8 +784,8 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
       after.canUndo,
       after.canRedo,
       after.isDirty,
-      after.schemaDirty,
-      after.contractsDirty,
+      after.hasUnsavedSchema,
+      after.hasUnsavedContracts,
     ]).toEqual([false, false, false, false, false]);
     expect([after.undoScope, after.redoScope]).toEqual([null, null]);
     expect(after.schema).not.toBe(state.schema);
@@ -810,7 +810,11 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
       true,
       false,
     ]);
-    expect([after.isDirty, after.schemaDirty, after.contractsDirty]).toEqual([true, true, false]);
+    expect([after.isDirty, after.hasUnsavedSchema, after.hasUnsavedContracts]).toEqual([
+      true,
+      true,
+      false,
+    ]);
     expect(after.undoScope).toBe(state.undoScope);
     // the steps still walk: both undos reach the first state and the index stays reconciled
     store.getState().undo();
@@ -886,7 +890,7 @@ describe('releaseContracts (criterion 7)', () => {
 
     run(store, setValue('web', 'h1', ['title'], 'X'));
     store.getState().markSaved('contracts');
-    expect(store.getState().contractsDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(false);
     expect(store.getState().releaseContracts()).toBe(false);
     store.getState().undo();
     expect(contractsOfEdge(store, 'web')[0]!['title']).toBe('List');
@@ -911,7 +915,7 @@ describe('releaseContracts (criterion 7)', () => {
       run(store, { type: 'moveNodes', moves: [{ id: 'order', x: i, y: i }] });
     }
 
-    expect(store.getState().contractsDirty).toBe(true);
+    expect(store.getState().hasUnsavedContracts).toBe(true);
     const held = store.getState().contracts;
 
     expect(store.getState().releaseContracts()).toBe(false);
@@ -986,7 +990,7 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
       expect(store.getState().contracts).toBe(before);
       expect(readyDoc(store)).toBe((before as { doc: ContractsFile }).doc);
       expect(store.getState().contractsRev).toBe(rev);
-      expect(store.getState().contractsDirty).toBe(false);
+      expect(store.getState().hasUnsavedContracts).toBe(false);
       expect(store.getState().undoScope).toEqual({ kind: 'schema' });
       store.getState().undo();
       store.getState().redo();
@@ -1016,7 +1020,7 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
     expect(contractsOfEdge(store, 'web')).toHaveLength(2);
     store.getState().undo();
     expect(store.getState().schema.edges.find((e) => e.id === 'web')?.contractCount).toBe(2);
-    expect(store.getState().schemaDirty).toBe(false);
+    expect(store.getState().hasUnsavedSchema).toBe(false);
   });
 
   it('removing a node takes its edges, the contracts stay; the undo of the whole step brings them all back', () => {
@@ -1070,7 +1074,7 @@ describe('the index after an undo or a redo while the document is held (С-18)',
     expect(after.schemaRev).not.toBe(before.schemaRev);
     expect(after.contractsRev).toBe(before.contractsRev);
     expect([after.canUndo, after.canRedo]).toEqual([false, true]);
-    expect([after.schemaDirty, after.contractsDirty]).toEqual([true, false]);
+    expect([after.hasUnsavedSchema, after.hasUnsavedContracts]).toEqual([true, false]);
     expect(after.redoScope).toEqual({ kind: 'schema' });
     // the redo takes the edge away again, and a second undo brings it back right as before
     store.getState().redo();
@@ -1169,11 +1173,11 @@ describe('the store is what persistence reads (7.6)', () => {
     run(store, setValue('web', 'h1', ['title'], 'X'));
     const edited = persistable.getState();
 
-    expect(edited).toMatchObject({ schemaDirty: false, contractsDirty: true });
+    expect(edited).toMatchObject({ hasUnsavedSchema: false, hasUnsavedContracts: true });
     expect(edited.contractsRev).not.toBe(state.contractsRev);
     expect(edited.schemaRev).toBe(state.schemaRev);
     edited.markSaved('contracts');
-    expect(persistable.getState().contractsDirty).toBe(false);
+    expect(persistable.getState().hasUnsavedContracts).toBe(false);
   });
 
   it('a revision of a part is not moved by an edit outside the history, a dirty flag neither', () => {
@@ -1182,7 +1186,7 @@ describe('the store is what persistence reads (7.6)', () => {
 
     store.setState({ schema: { ...before.schema } });
     expect(store.getState().schemaRev).toBe(before.schemaRev);
-    expect(store.getState().schemaDirty).toBe(false);
+    expect(store.getState().hasUnsavedSchema).toBe(false);
   });
 });
 

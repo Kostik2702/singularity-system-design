@@ -35,7 +35,7 @@ describe('a reversal started during the wait', () => {
   const WAYS: To[] = ['open Beta', 'to the projects'];
   const broken = (ids: { alpha: string }) => contractsText(ids.alpha, { form: 'from the future' });
   const rest = (t: Stand) => {
-    const { busy, unlocked } = t.session.getSnapshot();
+    const { isBusy: busy, isUnlocked: unlocked } = t.session.getSnapshot();
 
     expect([busy, unlocked === true]).toEqual([false, false]);
   };
@@ -62,7 +62,7 @@ describe('a reversal started during the wait', () => {
       await t.answer(o.earlier);
     }
 
-    expect([t.taken(to), t.session.getSnapshot().unlocked]).toEqual([false, true]);
+    expect([t.taken(to), t.session.getSnapshot().isUnlocked]).toEqual([false, true]);
     const read = await t.wait();
 
     return { t, read, taken: () => t.taken(to) };

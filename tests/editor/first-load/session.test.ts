@@ -288,7 +288,7 @@ it('S-10 X was clicked twice while it is being read', async () => {
   expect(t.disk.readsOf('/x.json')).toBe(1);
   expect(t.openings).toEqual([X.id]);
   expect(t.names()).toContain('N');
-  expect(t.session.getSnapshot().busy).toBe(false);
+  expect(t.session.getSnapshot().isBusy).toBe(false);
   expect(t.now()).toEqual(quiet(X.id));
 });
 

@@ -52,8 +52,8 @@ export function chainRow(
     edgeId: pubEdge.id,
     read,
     description,
-    duplicateId: isDuplicateIdRead(read),
-    duplicateMessage: duplicatesOf(pubEdge).has(index),
+    hasDuplicateId: isDuplicateIdRead(read),
+    isDuplicateMessage: duplicatesOf(pubEdge).has(index),
     lanes,
     steps,
     role: QUEUE_ROLE.publishes,
@@ -98,7 +98,7 @@ function chainSteps(label: string, isOnFirst: boolean): ContractRowStep[] {
 }
 
 function chainStep({ key, from, to, label, role }: ChainArrow): ContractRowStep {
-  return { key, from, to, label, dashed: true, stream: false, role, tags: [] };
+  return { key, from, to, label, isDashed: true, isStream: false, role, tags: [] };
 }
 
 function peerOf(reader: QueueCopy): ContractPeerCopy {

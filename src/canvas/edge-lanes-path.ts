@@ -15,7 +15,7 @@ const MOST_SHIFT = NODE_HEIGHT / 2 - SNAP_STEP / 2;
  * To the right hand of a line running from source to target, in px. An even group is centred with half a step
  * either way: the handle does not lie on a grid line. See docs/code/canvas-lines.md.
  */
-export function laneShift({ index, count, reversed }: EdgeLane): number {
+export function laneShift({ index, count, isReversed }: EdgeLane): number {
   const lane = Math.max(-MOST_SHIFT, Math.min(MOST_SHIFT, (index - (count - 1) / 2) * SNAP_STEP));
 
   if (lane === 0) {
@@ -23,7 +23,7 @@ export function laneShift({ index, count, reversed }: EdgeLane): number {
   }
 
   // the same lines are on the other hand of an edge that runs the other way
-  return reversed ? -lane : lane;
+  return isReversed ? -lane : lane;
 }
 
 const LANE_LABEL_STEPS = 7;
@@ -41,16 +41,16 @@ function labelSlot(height: number | undefined): number {
 
 /** The corners stay corners. `null` when a leg would shrink or turn inside out, or the line turns back on itself. */
 export function offsetPolyline(points: readonly Point[], shift: number): Point[] | null {
-  const n = points.length;
+  const count = points.length;
 
-  if (n < 2) {
+  if (count < 2) {
     return null;
   }
 
   const headings = legHeadings(points);
   const out = headings === null ? null : movedCorners(points, headings, shift);
 
-  if (headings === null || out === null || !keepsHeadings(out, headings)) {
+  if (headings === null || out === null || !hasKeptHeadings(out, headings)) {
     return null;
   }
 
@@ -91,7 +91,7 @@ function movedCorners(
     const leaving = i < count - 1 ? right(headings[i]!) : { x: 0, y: 0 };
     const isInner = i > 0 && i < count - 1;
 
-    if (isInner && areOpposite(arriving, leaving)) {
+    if (isInner && isOpposite(arriving, leaving)) {
       return null;
     }
 
@@ -104,11 +104,11 @@ function movedCorners(
   return out;
 }
 
-function areOpposite(one: Point, other: Point): boolean {
+function isOpposite(one: Point, other: Point): boolean {
   return one.x === -other.x && one.y === -other.y;
 }
 
-function keepsHeadings(moved: readonly Point[], headings: readonly Point[]): boolean {
+function hasKeptHeadings(moved: readonly Point[], headings: readonly Point[]): boolean {
   for (let i = 1; i < moved.length; i++) {
     const heading = headings[i - 1]!;
 
@@ -161,8 +161,10 @@ function spreadNames(
   const order = middles
     .map((_, index) => index)
     .sort(
-      (a, b) =>
-        middles[a]!.labelY - middles[b]!.labelY || middles[a]!.labelX - middles[b]!.labelX || a - b,
+      (left, right) =>
+        middles[left]!.labelY - middles[right]!.labelY ||
+        middles[left]!.labelX - middles[right]!.labelX ||
+        left - right,
     );
   const spread = new Map<number, number>();
   let floor = -Infinity;

@@ -1,7 +1,7 @@
 // @vitest-environment node
 // SSD-798, stage A (tester), from SSD-855: the entry of X comes back to project.json only with its contracts in place.
-// S-29, S-30, S-32, S-35 of the ticket, `written` after a repeat (K-3), and the base `unsure` on the storage. What other
-// programs do comes right after the write of the contracts: before the second read of project.json.
+// S-29, S-30, S-32, S-35 of the ticket, `isWritten` after a repeat (K-3), and the base `unsure` on the storage.
+// What other programs do comes right after the write of the contracts: before the second read of project.json.
 import { describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { loadContracts, openProject } from '@/storage/projects';
@@ -79,7 +79,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
     const r = await one.contracts(X.id, '/edit');
 
     expect(r).toMatchObject({ ok: true, restored: [X.id], value: { aside: null } });
-    expect(r).not.toHaveProperty('lost');
+    expect(r).not.toHaveProperty('isLost');
     expect((await w.entries()).find((e) => e.id === X.id)).toMatchObject({
       file: X.file,
       name: X.name,
@@ -134,7 +134,7 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
       expect(JSON.parse(await w.get(XC))).toMatchObject({ schemaId: X.id, edges: {} });
       expect(await readAnew(w)).toBeNull();
     } else {
-      expect(r).toMatchObject({ ok: false, written: false, aside, error: { code } });
+      expect(r).toMatchObject({ ok: false, isWritten: false, aside, error: { code } });
       expect(await w.fileOf(X.id)).toBeUndefined();
       expect(await w.get(XC)).toBe(there);
     }
@@ -178,7 +178,7 @@ describe('S-30 "Start over" under the same interference: an empty file and one c
 
     expect(r).toMatchObject({
       ok: false,
-      written: false,
+      isWritten: false,
       error: { code: 'io', path: w.path('project.json') },
     });
     expect(await w.fileOf(X.id)).toBeUndefined();
@@ -218,8 +218,8 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
       expect(await readAnew(w)).toBe('/edit');
       expect(await w.fileOf(X.id)).toBe(X.file);
     } else {
-      expect(r).toMatchObject({ ok: false, written: false, aside: null, error: { code } });
-      expect((r as { error: object }).error).not.toHaveProperty('schemaLost');
+      expect(r).toMatchObject({ ok: false, isWritten: false, aside: null, error: { code } });
+      expect((r as { error: object }).error).not.toHaveProperty('isSchemaLost');
       expect(all).toEqual([]);
       expect(await w.get(XC)).toBe(there);
       expect(await w.fileOf(X.id)).toBeUndefined();
@@ -381,15 +381,15 @@ describe('the answer of a repeat says what lies on the disk (`written`)', () => 
       });
       const r = await act(one);
 
-      // `repeated`: another program had a hand in it, so the session trusts nothing it knew (G-39)
-      expect(r).toMatchObject({ ok: false, written, repeated: true, error: { code } });
+      // `isRepeated`: another program had a hand in it, so the session trusts nothing it knew (G-39)
+      expect(r).toMatchObject({ ok: false, isWritten: written, isRepeated: true, error: { code } });
       const there = (await w.has(XC)) && (await w.get(XC)).includes(mark);
 
       expect(there).toBe(written);
 
       // no half of it is told lost: x.json is of X, or the path is another's
       if (code !== 'contracts_path_conflict') {
-        expect((r as unknown as { error: object }).error).not.toHaveProperty('schemaLost');
+        expect((r as unknown as { error: object }).error).not.toHaveProperty('isSchemaLost');
         expect(Object.values(await w.snap())).toContain(first[X.file]);
       }
 
@@ -426,7 +426,7 @@ describe('base `unsure` reads the place before the write', () => {
       expect(await Promise.all(all.map((n) => w.get(`schemas/${n}`)))).toEqual([there]);
       expect(await readAnew(w)).toBe('/edit');
     } else {
-      expect(r).toMatchObject({ ok: false, written: false, error: { code } });
+      expect(r).toMatchObject({ ok: false, isWritten: false, error: { code } });
       expect(await w.snap()).toEqual(before);
     }
   });
@@ -447,7 +447,7 @@ describe('base `unsure` reads the place before the write', () => {
 
     expect(await one.contracts(X.id, '/edit', UNSURE)).toMatchObject({
       ok: false,
-      written: false,
+      isWritten: false,
       error: { code: 'io', path: w.path(XC) },
     });
     expect(await w.snap()).toEqual(before);
@@ -514,8 +514,8 @@ describe('a refusal of the first pass is no refusal of a repeat', () => {
       await arrange(w, one);
       const r = await act(one);
 
-      expect(r).toMatchObject({ ok: false, written, error: { code } });
-      expect(r).not.toHaveProperty('repeated');
+      expect(r).toMatchObject({ ok: false, isWritten: written, error: { code } });
+      expect(r).not.toHaveProperty('isRepeated');
     }
   });
 });

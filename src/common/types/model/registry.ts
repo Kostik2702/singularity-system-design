@@ -30,9 +30,9 @@ export interface NodeTypeDef {
   readonly icon: NodeIconName;
   readonly colorToken: ColorTokenName;
   /** False only for a note: a note does not go into the spec. */
-  readonly semantic: boolean;
+  readonly isSemantic: boolean;
   /** False only for a note: no edge may start or end at it. */
-  readonly takesEdges: boolean;
+  readonly canTakeEdges: boolean;
   readonly fields: readonly FieldDef[];
 }
 
@@ -46,9 +46,9 @@ export interface EdgeTypeDef {
 
 /** What a node type of the registry says about itself where it differs from most: all three are true by default. */
 export interface NodeTypeOptions {
-  semantic?: boolean;
-  takesEdges?: boolean;
-  tech?: boolean;
+  isSemantic?: boolean;
+  canTakeEdges?: boolean;
+  hasTech?: boolean;
 }
 
 export interface NodeTypeTraits extends NodeTypeOptions {

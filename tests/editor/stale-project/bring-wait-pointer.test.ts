@@ -84,7 +84,7 @@ const opened = async (s: Stage, nothing = false) => {
   const wrote = nothing ? [] : await plainSave();
 
   await until(() => expect(isOpen(s)).toBe(Y.id));
-  await until(() => expect(s.session.getSnapshot().busy).toBe(false));
+  await until(() => expect(s.session.getSnapshot().isBusy).toBe(false));
   expect(writes(s)).toEqual(wrote);
   expect(s.question()).toBeNull();
   expect(s.session.getSnapshot().notice).toBeNull();
@@ -160,7 +160,7 @@ describe('a button down in the header while X is written', () => {
     release();
     void s.save();
     write.fail();
-    await until(() => expect(s.session.getSnapshot().busy).toBe(false));
+    await until(() => expect(s.session.getSnapshot().isBusy).toBe(false));
     expect(isOpen(s)).toBe(X.id);
     expect(s.status()).toBe('error');
     s.st.mend();
@@ -216,7 +216,7 @@ describe('a creation, a button down in the header while the contracts of X are w
   const created = async ({ s, done, name }: Creating) => {
     expect(await done).toEqual({ ok: true });
     await until(() => expect(name()).toBe('N'));
-    expect(s.session.getSnapshot()).toMatchObject({ busy: false, notice: null });
+    expect(s.session.getSnapshot()).toMatchObject({ isBusy: false, notice: null });
     expect(s.question()).toBeNull();
   };
 
@@ -348,7 +348,7 @@ describe('a creation, a button down in the header while the contracts of X are w
     expect(await done).toEqual({ ok: true });
     expect(s.open()).not.toBe(x);
     expect(await s.nodeOnDisk()).toEqual(before);
-    expect(s.session.getSnapshot()).toMatchObject({ busy: false, notice: null });
+    expect(s.session.getSnapshot()).toMatchObject({ isBusy: false, notice: null });
   });
 
   it('the window is closed while the button is down: it waits for the write and for no more than the limit', async () => {

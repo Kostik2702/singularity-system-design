@@ -78,7 +78,7 @@ async function setup(prepare: (base: SchemaFile) => SchemaFile, autosave = false
   const project: Project = saved.value;
   const getAutosave = () => autosave;
   const hook = renderHook(() =>
-    useEditorSession({ storage, initial: project, getAutosave, onLeave: vi.fn() }),
+    useEditorSession({ storage, initial: project, isAutosaveOn: getAutosave, onLeave: vi.fn() }),
   );
 
   await waitFor(() => expect(hook.result.current.session).not.toBeNull());

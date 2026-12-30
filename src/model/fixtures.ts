@@ -95,16 +95,16 @@ export function bigSchema(
     schema.layout.nodes[idOf(i)] = { x: (i % 25) * 240, y: Math.floor(i / 25) * 160 };
   }
 
-  for (let j = 0; j < edgeCount; j++) {
-    const to = j === 0 ? 0 : (j * 7 + 13) % linked;
+  for (let edgeIndex = 0; edgeIndex < edgeCount; edgeIndex++) {
+    const to = edgeIndex === 0 ? 0 : (edgeIndex * 7 + 13) % linked;
 
     schema.edges.push({
-      id: `e${j}`,
+      id: `e${edgeIndex}`,
       type: EDGE_TYPE.http,
-      from: { node: idOf(j % linked) },
+      from: { node: idOf(edgeIndex % linked) },
       to: { node: idOf(to) },
     });
-    schema.layout.edges[`e${j}`] = { waypoints: [] };
+    schema.layout.edges[`e${edgeIndex}`] = { waypoints: [] };
   }
 
   return schema;

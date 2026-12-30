@@ -4,7 +4,7 @@
 // after it. By FR-8 of SSD-789 an entry whose file is there and is its own is not lost: the next write of project.json
 // puts it back. "Saved" after an edit of X made anew means that X is in the project.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { barStands } from '@/features/editor/screen/project-session';
+import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { D, X, Z } from '@tests/storage/stale-project/support';
 import { MANIFEST, allWrites, discardBy, docOf, takeOut } from './move';
 import { edited, until } from './stage';
@@ -13,7 +13,7 @@ import type { Stage } from './stage';
 afterEach(() => vi.useRealTimers());
 
 const listed = (s: Stage) => s.session.getSnapshot().project.manifest.schemas.map((e) => e.id);
-const bar = (s: Stage) => barStands(s.session.getSnapshot(), false);
+const bar = (s: Stage) => isLostBarShown(s.session.getSnapshot(), false);
 
 /** The files named and the entry of X are gone; X is edited, the save is refused, "Don't save" on the way to Z. */
 async function givenUp(files: readonly string[]) {

@@ -10,7 +10,7 @@ export interface ContractListEmptyProps {
   /**
    * On entry the focus goes to the title; in edit mode the "Add" button from `children` takes it.
    */
-  focusOnTitle?: boolean;
+  shouldFocusTitle?: boolean;
   children?: ReactNode;
 }
 

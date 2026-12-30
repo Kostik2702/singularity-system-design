@@ -18,14 +18,14 @@ export function useExportWish(session: Session | null, model: EditorSession) {
   // come
   const [isExportWaiting, setExportWaiting] = useState(false);
 
-  if (model.switching) {
+  if (model.isSwitching) {
     if (isExportOpen && !isExportWaiting) {
       setExportWaiting(true);
     }
   } else if (isExportWaiting) {
     setExportWaiting(false);
 
-    if (model.missed) {
+    if (model.isMissed) {
       onExportOpen(false);
     }
   }

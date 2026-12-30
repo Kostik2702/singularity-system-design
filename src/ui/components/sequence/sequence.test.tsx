@@ -12,7 +12,7 @@ const lanes: SequenceLane[] = [
 ];
 const steps: SequenceStep[] = [
   { key: '1', from: 0, to: 1, label: 'POST /x', caption: 'body', srLabel: 'Client → Server:' },
-  { key: '2', from: 2, to: 0, label: '200', dashed: true },
+  { key: '2', from: 2, to: 0, label: '200', isDashed: true },
 ];
 
 describe('Sequence', () => {

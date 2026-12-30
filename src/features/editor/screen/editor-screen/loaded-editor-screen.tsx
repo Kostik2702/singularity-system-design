@@ -38,9 +38,9 @@ export function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScr
   useEffect(() => {
     autosave.current = settings.autosave;
   }, [settings.autosave]);
-  const getAutosave = useCallback(() => autosave.current, []);
+  const isAutosaveOn = useCallback(() => autosave.current, []);
 
-  const model = useEditorSession({ storage, initial, getAutosave, onLeave: onBack });
+  const model = useEditorSession({ storage, initial, isAutosaveOn, onLeave: onBack });
   const { session, report, unsavedWork } = model;
 
   // The guard of the window flushes by itself: unmounting the screen only disposes the persistence.
@@ -91,7 +91,7 @@ export function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScr
       <SessionView
         model={model}
         session={session}
-        autosave={settings.autosave}
+        isAutosaveOn={settings.autosave}
         onToggleAutosave={handleToggleAutosave}
       >
         <EditorLayout
@@ -114,7 +114,7 @@ export function LoadedEditorScreen({ project: initial, onBack }: LoadedEditorScr
           }
           center={
             <NoSession
-              kind={noSessionKind(model.loading, schemas.length)}
+              kind={noSessionKind(model.isLoading, schemas.length)}
               onCreateFirst={() => model.create(t('editor.screen.firstDiagramName'))}
               onBack={model.leave}
             />

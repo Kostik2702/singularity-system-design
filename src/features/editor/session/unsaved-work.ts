@@ -3,7 +3,7 @@ import type { WriteHold } from '@/common/types/features/app-context/app-context'
 import type { SessionUnsavedWork } from '@/common/types/features/editor/project-session';
 import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-request';
 import { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
-import { answerLeave, halfSaved } from './leave-question';
+import { answerLeave, hasHalfSaved } from './leave-question';
 import { supersede } from './operations';
 import { sayIfUntold } from './pending-reversal';
 import { setState } from './session-context';
@@ -18,17 +18,17 @@ export function createUnsavedWork(context: SessionContext): SessionUnsavedWork {
     hasUnsavedChanges: () => hasUnsavedChanges(context),
     lastError: () => context.state.session?.persistence.lastError ?? null,
     failure: () => context.state.session?.persistence.failure ?? null,
-    linkedHalfSaved: () => halfSaved(context),
+    hasHalfSavedLink: () => hasHalfSaved(context),
     holdWrites: () => holdWrites(context),
     onWritesEnd: (listener) => context.state.session?.persistence.onSaveEnd(listener) ?? (() => {}),
     flush: () => flush(context),
     save: () => save(context),
     operationError: () => context.operations.failure,
     freeze: () => {
-      context.sessions.frozen = true;
+      context.sessions.isFrozen = true;
     },
     unfreeze: () => {
-      context.sessions.frozen = false;
+      context.sessions.isFrozen = false;
     },
   };
 }
@@ -36,12 +36,12 @@ export function createUnsavedWork(context: SessionContext): SessionUnsavedWork {
 function holdDrafts(context: SessionContext): void {
   // the close of the window is a way out: a second "+" is not opened under its question
   supersede(context, { isClosing: true });
-  setState(context, { closing: true });
+  setState(context, { isClosing: true });
   context.unsaved.flushDrafts?.(DRAFT_FLUSH_REQUEST.hold);
 }
 
 function releaseDrafts(context: SessionContext): void {
-  setState(context, { closing: false });
+  setState(context, { isClosing: false });
   context.unsaved.flushDrafts?.(DRAFT_FLUSH_REQUEST.release);
 }
 

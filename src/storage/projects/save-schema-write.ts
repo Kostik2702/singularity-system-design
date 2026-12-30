@@ -13,33 +13,33 @@ export async function writeTarget(
   target: SaveTarget,
 ): Promise<ProjectResult<Project>> {
   const { adapter, project, schema } = save;
-  const { index, file, recordOnly } = target;
+  const { index, file, isRecordOnly } = target;
   const path = adapter.join(project.dir, file);
 
-  save.kept = recordOnly;
+  save.isKept = isRecordOnly;
 
-  if (!recordOnly) {
+  if (!isRecordOnly) {
     const written = await writeSchema(adapter, path, schema);
 
     if (!written.ok) {
       return written;
     }
 
-    save.wrote = true;
+    save.hasWritten = true;
   }
 
-  save.filled = target.absent;
-  save.movedAway = false;
+  save.isFilled = target.isAbsent;
+  save.isMovedAway = false;
   const now = timestamp(save.options);
-  const schemas = project.manifest.schemas.map((e, i) =>
-    i === index ? { ...e, file, name: schema.name, updatedAt: now } : e,
+  const schemas = project.manifest.schemas.map((entry, i) =>
+    i === index ? { ...entry, file, name: schema.name, updatedAt: now } : entry,
   );
   const next = touched(project, { schemas }, now);
 
   const saved = await writeChangedManifest({ adapter, dir: project.dir }, next, {
     own: ownEntryOf(save, target),
     onTaken: (fresh) =>
-      retakeName(save, { known: target.known, recordOnly: target.recordOnly, path }, fresh),
+      retakeName(save, { known: target.known, isRecordOnly: target.isRecordOnly, path }, fresh),
   });
 
   return saved;
@@ -50,7 +50,9 @@ export function freeFileOf(
   now: Project['manifest'],
   known: string,
 ): Promise<ProjectResult<FreeSchemaFile>> {
-  const others = [...now.schemas, ...project.manifest.schemas].filter((e) => e.id !== schema.id);
+  const others = [...now.schemas, ...project.manifest.schemas].filter(
+    (entry) => entry.id !== schema.id,
+  );
 
   return freeFileFor(
     { adapter, dir: project.dir },
@@ -58,36 +60,39 @@ export function freeFileOf(
   );
 }
 
-function ownEntryOf(save: SchemaSave, { recordOnly, seen, moved }: SaveTarget): ManifestOwnEntry {
+function ownEntryOf(
+  save: SchemaSave,
+  { isRecordOnly, hasSeenEntry, moved }: SaveTarget,
+): ManifestOwnEntry {
   const { id } = save.schema;
 
   // the entry alone takes no `moved`: its repeat would remove the file of the first run, not written by this save
-  if (recordOnly) {
-    return { id, sets: ['name', 'updatedAt'], fileAlone: true };
+  if (isRecordOnly) {
+    return { id, sets: ['name', 'updatedAt'], isFileAlone: true };
   }
 
   return {
     id,
     sets: ['name', 'updatedAt'],
-    fileAlone: true,
+    isFileAlone: true,
     moved: (wrote) => {
-      save.movedAway = true;
+      save.isMovedAway = true;
 
       return moved(wrote);
     },
-    seen,
+    hasSeenEntry,
   };
 }
 
 /** `onTaken`: the path went to another schema between the two reads of `project.json`. */
 async function retakeName(
   save: SchemaSave,
-  { known, recordOnly, path }: RetakenTarget,
+  { known, isRecordOnly, path }: RetakenTarget,
   fresh: Project['manifest'],
 ): Promise<ProjectResult<string>> {
   const { adapter, project, schema } = save;
 
-  save.lost = true;
+  save.isLost = true;
   const free = await freeFileOf(save, fresh, known);
 
   if (!free.ok) {
@@ -101,8 +106,8 @@ async function retakeName(
     return moved;
   }
 
-  if (recordOnly) {
-    save.wrote = true;
+  if (isRecordOnly) {
+    save.hasWritten = true;
   } else {
     await removeIfOwnedBy(adapter, path, { key: 'id', schemaId: schema.id });
   }

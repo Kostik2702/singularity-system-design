@@ -52,7 +52,7 @@ export function useChangeHandlers(
       handleConnectionEnd(
         {
           from: state.fromNode?.id ?? null,
-          onHandle: state.toHandle !== null,
+          isOnHandle: state.toHandle !== null,
           over: nodeIdAtRelease(event),
         },
         connectDeps,

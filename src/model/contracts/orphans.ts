@@ -12,6 +12,6 @@ export function dropOrphans(doc: ContractsFile, known: ReadonlySet<string>): Con
 }
 
 /** Whether a write of the document would erase contracts of an edge that is not in `known`. */
-export function holdsOrphans(doc: ContractsFile, known: ReadonlySet<string>): boolean {
+export function hasOrphans(doc: ContractsFile, known: ReadonlySet<string>): boolean {
   return Object.entries(doc.edges).some(([id, list]) => list.length > 0 && !known.has(id));
 }

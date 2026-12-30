@@ -75,7 +75,7 @@ export function addEdge(draft: SchemaFile, args: AddEdgeArgs): void {
   });
 
   for (const end of ends) {
-    if (!getNodeType(end.type).takesEdges) {
+    if (!getNodeType(end.type).canTakeEdges) {
       throw new ModelError(
         MODEL_OP_ERROR.noteEdge,
         `Edge "${args.id}" cannot end at "${end.id}": its type takes no edges`,

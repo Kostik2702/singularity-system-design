@@ -74,7 +74,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     const { store, fn, writer, afterWrite } = setup();
 
     reverse(store);
-    expect(store.getState().linkedUnsaved).toBe(true);
+    expect(store.getState().hasUnsavedLink).toBe(true);
 
     writer.start(afterWrite);
     expect(fn.log).toEqual(['contracts']);
@@ -82,14 +82,14 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     fn.finish();
     await flushMicrotasks();
     expect(fn.log).toEqual(['contracts', 'schema']);
-    expect(store.getState().linkedHalfSaved).toBe(true);
+    expect(store.getState().hasHalfSavedLink).toBe(true);
     fn.finish();
 
     await expect(writer.inFlight).resolves.toBe(true);
     expect(store.getState()).toMatchObject({
       isDirty: false,
-      linkedUnsaved: false,
-      linkedHalfSaved: false,
+      hasUnsavedLink: false,
+      hasHalfSavedLink: false,
     });
     expect(writer.lastError).toBeNull();
   });
@@ -107,10 +107,10 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     expect(afterWrite).toHaveBeenCalledWith(false);
     expect(writer.lastError?.message).toBe('disk full');
     expect(store.getState()).toMatchObject({
-      schemaDirty: true,
-      contractsDirty: true,
-      linkedUnsaved: true,
-      linkedHalfSaved: false,
+      hasUnsavedSchema: true,
+      hasUnsavedContracts: true,
+      hasUnsavedLink: true,
+      hasHalfSavedLink: false,
     });
   });
 
@@ -160,10 +160,10 @@ describe('a linked step: the contracts first, the schema only after them', () =>
 
     expect(writer.lastError?.message).toBe('no space');
     expect(store.getState()).toMatchObject({
-      contractsDirty: false,
-      schemaDirty: true,
-      linkedUnsaved: true,
-      linkedHalfSaved: true,
+      hasUnsavedContracts: false,
+      hasUnsavedSchema: true,
+      hasUnsavedLink: true,
+      hasHalfSavedLink: true,
     });
 
     // the repeat has nothing of the contracts to write: only the schema
@@ -174,8 +174,8 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     expect(writer.lastError).toBeNull();
     expect(store.getState()).toMatchObject({
       isDirty: false,
-      linkedUnsaved: false,
-      linkedHalfSaved: false,
+      hasUnsavedLink: false,
+      hasHalfSavedLink: false,
     });
   });
 
@@ -191,7 +191,7 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     await writer.inFlight;
     expect(fn.saveSchema).not.toHaveBeenCalled();
     expect(store.getState().schema).toBe(schema);
-    expect(store.getState().schemaDirty).toBe(true);
+    expect(store.getState().hasUnsavedSchema).toBe(true);
   });
 
   it('a contracts edit during the contracts write: the schema waits for the next cycle, which writes the contracts first', async () => {
@@ -204,8 +204,8 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     fn.finish();
     await expect(writer.inFlight).resolves.toBe(true);
     expect(fn.log).toEqual(['contracts']);
-    expect(writer.diskStale).toBe(true);
-    expect(store.getState()).toMatchObject({ contractsDirty: true, schemaDirty: true });
+    expect(writer.isDiskStale).toBe(true);
+    expect(store.getState()).toMatchObject({ hasUnsavedContracts: true, hasUnsavedSchema: true });
 
     writer.start(afterWrite);
     expect(fn.log).toEqual(['contracts', 'contracts']);
@@ -229,9 +229,9 @@ describe('a linked step: the contracts first, the schema only after them', () =>
     fn.finish();
     await writer.inFlight;
 
-    expect(writer.diskStale).toBe(true);
-    expect(store.getState().schemaDirty).toBe(true);
-    expect(store.getState().contractsDirty).toBe(false);
+    expect(writer.isDiskStale).toBe(true);
+    expect(store.getState().hasUnsavedSchema).toBe(true);
+    expect(store.getState().hasUnsavedContracts).toBe(false);
   });
 });
 
@@ -247,8 +247,8 @@ describe('what the disk holds is known to the store (С-27)', () => {
     await expect(writer.inFlight).resolves.toBe(true);
 
     expect(fn.log).toEqual(['contracts']);
-    expect(store.getState()).toMatchObject({ linkedHalfSaved: true, linkedUnsaved: true });
-    expect(writer.diskStale).toBe(true);
+    expect(store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedLink: true });
+    expect(writer.isDiskStale).toBe(true);
 
     // the next cycle writes the contracts without the reversal and the pair agrees again
     writer.start(afterWrite);
@@ -256,11 +256,11 @@ describe('what the disk holds is known to the store (С-27)', () => {
     await expect(writer.inFlight).resolves.toBe(true);
     expect(fn.log).toEqual(['contracts', 'contracts']);
     expect(store.getState()).toMatchObject({
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
       isDirty: false,
     });
-    expect(writer.diskStale).toBe(false);
+    expect(writer.isDiskStale).toBe(false);
   });
 
   it('F2: a contracts edit during the contracts write also leaves linkedHalfSaved set', async () => {
@@ -271,7 +271,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     editContracts(store, 'Edited');
     fn.finish();
     await writer.inFlight;
-    expect(store.getState()).toMatchObject({ linkedHalfSaved: true, contractsDirty: true });
+    expect(store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedContracts: true });
   });
 
   it('F2: without a reversal nothing is half saved after an edit during the write', async () => {
@@ -282,7 +282,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     editContracts(store, 'Two');
     fn.finish();
     await writer.inFlight;
-    expect(store.getState()).toMatchObject({ linkedHalfSaved: false, linkedUnsaved: false });
+    expect(store.getState()).toMatchObject({ hasHalfSavedLink: false, hasUnsavedLink: false });
   });
 
   it('F1: the contracts file written and only the stamp failed: half saved, the schema not written, the stamp repeated by the next cycle', async () => {
@@ -291,16 +291,16 @@ describe('what the disk holds is known to the store (С-27)', () => {
     reverse(store);
 
     writer.start(afterWrite);
-    fn.calls[0]!.reject(Object.assign(new Error('stamp'), { contractsWritten: true }));
+    fn.calls[0]!.reject(Object.assign(new Error('stamp'), { hasWrittenContracts: true }));
     await expect(writer.inFlight).resolves.toBe(false);
 
     expect(fn.saveSchema).not.toHaveBeenCalled();
     expect(writer.lastError?.message).toBe('stamp');
     expect(store.getState()).toMatchObject({
-      linkedHalfSaved: true,
-      linkedUnsaved: true,
-      contractsDirty: true,
-      schemaDirty: true,
+      hasHalfSavedLink: true,
+      hasUnsavedLink: true,
+      hasUnsavedContracts: true,
+      hasUnsavedSchema: true,
     });
 
     writer.start(afterWrite);
@@ -311,8 +311,8 @@ describe('what the disk holds is known to the store (С-27)', () => {
     fn.finish();
     await expect(writer.inFlight).resolves.toBe(true);
     expect(store.getState()).toMatchObject({
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
       isDirty: false,
     });
   });
@@ -322,9 +322,9 @@ describe('what the disk holds is known to the store (С-27)', () => {
 
     reverse(store);
     writer.start(afterWrite);
-    fn.calls[0]!.reject(Object.assign(new Error('refused'), { contractsWritten: false }));
+    fn.calls[0]!.reject(Object.assign(new Error('refused'), { hasWrittenContracts: false }));
     await writer.inFlight;
-    expect(store.getState().linkedHalfSaved).toBe(false);
+    expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
   it('F3: a refused manifest writes no byte of either part to the disk', async () => {
@@ -357,7 +357,7 @@ describe('a cycle begun before the reversal', () => {
 
     renameSchema(store, 'R1');
     editContracts(store, 'Edited');
-    expect(store.getState().linkedUnsaved).toBe(false);
+    expect(store.getState().hasUnsavedLink).toBe(false);
 
     writer.start(afterWrite);
     expect(fn.log).toEqual(['schema']);
@@ -367,9 +367,9 @@ describe('a cycle begun before the reversal', () => {
     expect(fn.log).toEqual(['schema']);
     expect(fn.saveContracts).not.toHaveBeenCalled();
     expect(store.getState()).toMatchObject({
-      contractsDirty: true,
-      schemaDirty: true,
-      linkedUnsaved: true,
+      hasUnsavedContracts: true,
+      hasUnsavedSchema: true,
+      hasUnsavedLink: true,
     });
 
     writer.start(afterWrite);
@@ -381,8 +381,8 @@ describe('a cycle begun before the reversal', () => {
     await expect(writer.inFlight).resolves.toBe(true);
     expect(store.getState()).toMatchObject({
       isDirty: false,
-      linkedUnsaved: false,
-      linkedHalfSaved: false,
+      hasUnsavedLink: false,
+      hasHalfSavedLink: false,
     });
   });
 
@@ -412,12 +412,12 @@ describe('a cycle begun before the reversal', () => {
     fn.finish();
     await expect(writer.inFlight).resolves.toBe(false);
     expect(writer.lastError?.message).toBe('no space');
-    expect(store.getState()).toMatchObject({ schemaDirty: true, contractsDirty: false });
+    expect(store.getState()).toMatchObject({ hasUnsavedSchema: true, hasUnsavedContracts: false });
   });
 });
 
 describe('the part follows the disk after a write whose stamp failed (F5, F6)', () => {
-  const stampFailure = () => Object.assign(new Error('stamp'), { contractsWritten: true });
+  const stampFailure = () => Object.assign(new Error('stamp'), { hasWrittenContracts: true });
 
   it('F5: a reversal written, the stamp failed, the reversal undone: the next save writes the contracts back', async () => {
     const dir = await fsp.mkdtemp(path.join(tmpdir(), 'ssd729-f5-'));
@@ -470,7 +470,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
       failStamp = true;
       writer.start(vi.fn());
       await expect(writer.inFlight).resolves.toBe(false);
-      expect(store.getState()).toMatchObject({ linkedHalfSaved: true, linkedUnsaved: true });
+      expect(store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedLink: true });
       expect(await direction()).not.toEqual(before);
 
       failStamp = false;
@@ -478,8 +478,8 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
       // the contracts on the disk are the reversed ones: the part is dirty although the state is the saved one
       expect(store.getState()).toMatchObject({
         isDirty: true,
-        contractsDirty: true,
-        schemaDirty: false,
+        hasUnsavedContracts: true,
+        hasUnsavedSchema: false,
       });
 
       calls.length = 0;
@@ -492,10 +492,10 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
       expect(await fsp.readFile(cFile, 'utf8')).toBe(c0);
       expect(store.getState()).toMatchObject({
         isDirty: false,
-        schemaDirty: false,
-        contractsDirty: false,
-        linkedUnsaved: false,
-        linkedHalfSaved: false,
+        hasUnsavedSchema: false,
+        hasUnsavedContracts: false,
+        hasUnsavedLink: false,
+        hasHalfSavedLink: false,
       });
     } finally {
       await fsp.rm(dir, { recursive: true, force: true });
@@ -508,11 +508,11 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
     reverse(store);
     writer.start(afterWrite);
     store.getState().undo();
-    expect(store.getState().contractsDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(false);
     fn.calls[0]!.reject(stampFailure());
     await expect(writer.inFlight).resolves.toBe(false);
 
-    expect(store.getState()).toMatchObject({ contractsDirty: true, isDirty: true });
+    expect(store.getState()).toMatchObject({ hasUnsavedContracts: true, isDirty: true });
 
     writer.start(afterWrite);
     expect(fn.log).toEqual(['contracts', 'contracts']);
@@ -521,8 +521,8 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
     expect(fn.saveSchema).not.toHaveBeenCalled();
     expect(store.getState()).toMatchObject({
       isDirty: false,
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
     });
   });
 
@@ -533,7 +533,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
     writer.start(afterWrite);
     fn.calls[0]!.reject(stampFailure());
     await writer.inFlight;
-    expect(store.getState()).toMatchObject({ contractsDirty: true, linkedHalfSaved: true });
+    expect(store.getState()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: true });
 
     writer.start(afterWrite);
     fn.finish();
@@ -541,7 +541,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
     fn.finish();
     await expect(writer.inFlight).resolves.toBe(true);
     expect(fn.log).toEqual(['contracts', 'contracts', 'schema']);
-    expect(store.getState()).toMatchObject({ isDirty: false, linkedHalfSaved: false });
+    expect(store.getState()).toMatchObject({ isDirty: false, hasHalfSavedLink: false });
   });
 
   it('a refusal that wrote nothing does not move the saved position: an undo leaves the part clean', async () => {
@@ -549,10 +549,10 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
 
     reverse(store);
     writer.start(afterWrite);
-    fn.calls[0]!.reject(Object.assign(new Error('refused'), { contractsWritten: false }));
+    fn.calls[0]!.reject(Object.assign(new Error('refused'), { hasWrittenContracts: false }));
     await writer.inFlight;
     store.getState().undo();
-    expect(store.getState()).toMatchObject({ isDirty: false, contractsDirty: false });
+    expect(store.getState()).toMatchObject({ isDirty: false, hasUnsavedContracts: false });
   });
 
   it('F6: the schema replaced during the contracts write that then failed after the file: the new schema has no linked flags', async () => {
@@ -565,8 +565,8 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
     await writer.inFlight;
 
     expect(store.getState()).toMatchObject({
-      linkedHalfSaved: false,
-      linkedUnsaved: false,
+      hasHalfSavedLink: false,
+      hasUnsavedLink: false,
       isDirty: false,
     });
   });
@@ -636,7 +636,7 @@ describe('the saved halves of a linked step on a real disk, in either direction 
       const reversed = await h.pair();
 
       expect(reversed).not.toEqual(forward);
-      expect(h.store.getState().linkedHalfSaved).toBe(false);
+      expect(h.store.getState().hasHalfSavedLink).toBe(false);
 
       h.store.getState().undo();
       h.fail.schema = true;
@@ -647,7 +647,7 @@ describe('the saved halves of a linked step on a real disk, in either direction 
 
       expect(split.dir).toBe(forward.dir);
       expect(split.from).toBe(reversed.from);
-      expect(h.store.getState()).toMatchObject({ linkedHalfSaved: true, linkedUnsaved: true });
+      expect(h.store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedLink: true });
 
       h.fail.schema = false;
       h.calls.length = 0;
@@ -656,8 +656,8 @@ describe('the saved halves of a linked step on a real disk, in either direction 
       expect(await h.pair()).toEqual(forward);
       expect(h.store.getState()).toMatchObject({
         isDirty: false,
-        linkedHalfSaved: false,
-        linkedUnsaved: false,
+        hasHalfSavedLink: false,
+        hasUnsavedLink: false,
       });
     } finally {
       await fsp.rm(h.dir, { recursive: true, force: true });
@@ -670,11 +670,11 @@ describe('the saved halves of a linked step on a real disk, in either direction 
     try {
       reverse(h.store);
       await expect(h.save()).resolves.toBe(true);
-      expect(h.store.getState().linkedHalfSaved).toBe(false);
+      expect(h.store.getState().hasHalfSavedLink).toBe(false);
       h.store.getState().undo();
-      expect(h.store.getState().linkedHalfSaved).toBe(false);
+      expect(h.store.getState().hasHalfSavedLink).toBe(false);
       await expect(h.save()).resolves.toBe(true);
-      expect(h.store.getState()).toMatchObject({ isDirty: false, linkedHalfSaved: false });
+      expect(h.store.getState()).toMatchObject({ isDirty: false, hasHalfSavedLink: false });
     } finally {
       await fsp.rm(h.dir, { recursive: true, force: true });
     }
@@ -689,7 +689,7 @@ describe('the saved halves of a linked step on a real disk, in either direction 
       h.store.getState().undo();
       h.fail.schema = true;
       await expect(h.save()).resolves.toBe(false);
-      expect(h.store.getState().linkedHalfSaved).toBe(false);
+      expect(h.store.getState().hasHalfSavedLink).toBe(false);
 
       h.fail.schema = false;
       reverse(h.store);
@@ -697,9 +697,9 @@ describe('the saved halves of a linked step on a real disk, in either direction 
       h.store.getState().undo();
       h.fail.schema = true;
       await expect(h.save()).resolves.toBe(false);
-      expect(h.store.getState().linkedHalfSaved).toBe(true);
+      expect(h.store.getState().hasHalfSavedLink).toBe(true);
       h.store.getState().replaceSchema({ ...contractsSchema(), name: 'Other' });
-      expect(h.store.getState()).toMatchObject({ linkedHalfSaved: false, linkedUnsaved: false });
+      expect(h.store.getState()).toMatchObject({ hasHalfSavedLink: false, hasUnsavedLink: false });
     } finally {
       await fsp.rm(h.dir, { recursive: true, force: true });
     }
@@ -721,7 +721,7 @@ describe('the persistence over a linked step', () => {
       store,
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
     });
 
     reverse(store);
@@ -754,7 +754,7 @@ describe('the persistence over a linked step', () => {
       store,
       saveSchema: fn.saveSchema,
       saveContracts: fn.saveContracts,
-      getAutosave: () => true,
+      isAutosaveOn: () => true,
     });
 
     renameSchema(store, 'R1');

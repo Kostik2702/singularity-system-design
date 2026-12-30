@@ -32,7 +32,7 @@ export function PickDialog({ groups, queueName, t, onConfirm, onClose }: PickDia
       title={t('queue.pickTitle')}
       description={t('queue.pickText', { queue: queueName })}
       data-testid="pick-message-dialog"
-      scrollBody={groups.length > 0}
+      isBodyScrollable={groups.length > 0}
       actions={
         <>
           <DialogClose asChild>

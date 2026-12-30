@@ -298,7 +298,7 @@ describe('S-4: the save passed not at once: one window, and only after it', () =
       await is('error');
       await settle();
       expect(seen.windows).toEqual([]);
-      expect(store().schemaDirty || store().contractsDirty).toBe(true);
+      expect(store().hasUnsavedSchema || store().hasUnsavedContracts).toBe(true);
     }
 
     tap.mend();

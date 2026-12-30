@@ -224,7 +224,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
     // nothing was published: the very same state object, so neither the documents, the revisions nor the flags moved
     expect(store.getState()).toBe(state);
     expect(store.getState().canUndo).toBe(false);
-    expect(store.getState().contractsDirty).toBe(false);
+    expect(store.getState().hasUnsavedContracts).toBe(false);
   });
 
   it('after a refusal the next right command works as usual', () => {
@@ -727,7 +727,7 @@ describe('the store refuses a list or an object the form cannot read (SSD-518)',
 
       expect(store.getState()).toBe(state);
       expect(store.getState().canUndo).toBe(false);
-      expect(store.getState().contractsDirty).toBe(false);
+      expect(store.getState().hasUnsavedContracts).toBe(false);
     },
   );
 
@@ -1279,7 +1279,7 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
           without,
           ...VALUES.map((value) => ({ ...BASE[form], [key]: value })),
         ]) {
-          const known = readContract(structuredClone(contract)).known;
+          const known = readContract(structuredClone(contract)).isKnown;
           const error = refusal(add(contract));
 
           if (error === null) {

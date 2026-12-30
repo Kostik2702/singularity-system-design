@@ -5,7 +5,7 @@
 // many windows «saved separately» each schema gets. The window is played by the test: it takes the oldest of
 // `returned` when nothing is in the way, as the screen does. A save with nothing edited changes no sheet that lies there.
 import { expect, it } from 'vitest';
-import { barStands, createProjectSession } from '@/features/editor/screen/project-session';
+import { isLostBarShown, createProjectSession } from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
 import { memoryWorld } from '@tests/storage/stale-project/support';
 import type { RawEntry, Seed } from '@tests/storage/stale-project/support';
@@ -78,7 +78,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   const session = createProjectSession({
     storage: st,
     initial: project,
-    getAutosave: () => autosave,
+    isAutosaveOn: () => autosave,
     onLeave: () => undefined,
   });
 
@@ -89,7 +89,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
       const { length } = st.log;
 
       await turn();
-      const { busy, session: open } = now();
+      const { isBusy: busy, session: open } = now();
 
       calm =
         st.log.length === length && !busy && open?.persistence.status !== 'saving' ? calm + 1 : 0;
@@ -285,7 +285,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
   };
 
   const openId = () => now().session?.schemaId ?? null;
-  const dirtyNow = () => (now().session?.store.getState().schemaDirty ? openId() : null);
+  const dirtyNow = () => (now().session?.store.getState().hasUnsavedSchema ? openId() : null);
   const settleQuestion = async () => {
     await quiet();
 
@@ -419,7 +419,8 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
           return;
         }
 
-        const pressed = dirtyNow() === null && barStands(now(), autosave) ? current.schemaId : null;
+        const pressed =
+          dirtyNow() === null && isLostBarShown(now(), autosave) ? current.schemaId : null;
 
         await saveAsked(() => current.persistence.save(), pressed);
 
@@ -427,7 +428,7 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
       }
 
       case 'button': {
-        if (now().session === null || !barStands(now(), autosave)) {
+        if (now().session === null || !isLostBarShown(now(), autosave)) {
           return;
         }
 

@@ -11,9 +11,9 @@ export const PickFieldView = memoByValue(function PickFieldView({
   path,
   label,
   options,
-  hideLabel,
+  isLabelHidden,
   value,
-  first,
+  isFirst,
   warnings,
   commands,
 }: PickFieldViewProps) {
@@ -21,10 +21,10 @@ export const PickFieldView = memoByValue(function PickFieldView({
     <div className="flex flex-col gap-1">
       <Select
         label={label}
-        hideLabel={hideLabel}
+        isLabelHidden={isLabelHidden}
         options={[...options]}
         value={value}
-        {...focusMarkOf(first)}
+        {...focusMarkOf(isFirst)}
         // Focus also lands on the list after a delete, and a held Enter must not open it.
         onKeyDown={noEnterRepeat}
         onValueChange={(next) => commands.set(path, next)}

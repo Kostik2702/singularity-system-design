@@ -5,14 +5,14 @@ import { ProjectOpError } from '@/features/editor/screen/errors';
 
 /** The writer of the persistence reads the flags by name. */
 export class ContractsWriteError extends ProjectOpError {
-  readonly contractsWritten: boolean;
-  readonly schemaLost: boolean;
-  readonly foreignProject: boolean;
+  readonly hasWrittenContracts: boolean;
+  readonly isSchemaLost: boolean;
+  readonly isForeignProject: boolean;
 
   constructor(error: ProjectError, failure: ContractsWriteFailure | undefined) {
     super(error);
-    this.contractsWritten = failure?.written === true;
-    this.schemaLost = error.schemaLost === true;
-    this.foreignProject = error.code === PROJECT_ERROR.projectMismatch;
+    this.hasWrittenContracts = failure?.isWritten === true;
+    this.isSchemaLost = error.isSchemaLost === true;
+    this.isForeignProject = error.code === PROJECT_ERROR.projectMismatch;
   }
 }

@@ -31,14 +31,14 @@ export function useStandingAction(
   dismiss: () => void,
 ): void {
   useLayoutEffect(() => {
-    const stands = action?.stands;
+    const isStillValid = action?.isStillValid;
 
-    if (stands === undefined) {
+    if (isStillValid === undefined) {
       return;
     }
 
     const check = () => {
-      if (!stands()) {
+      if (!isStillValid()) {
         dismiss();
       }
     };

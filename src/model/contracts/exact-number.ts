@@ -31,18 +31,20 @@ function significant(token: string): string {
 }
 
 /**
- * The sign of zero included. `n` is the same for both texts, so equal digits mean an equal power of ten
+ * The sign of zero included. `parsed` is the same for both texts, so equal digits mean an equal power of ten
  * too: another one would be another number.
  */
-function keptByNumber(token: string): boolean {
-  const n = Number(token);
-  const written = String(n);
+function isKeptByNumber(token: string): boolean {
+  const parsed = Number(token);
+  const written = String(parsed);
 
   if (written === token) {
     return true;
   }
 
-  return Number.isFinite(n) && !Object.is(n, -0) && significant(token) === significant(written);
+  return (
+    Number.isFinite(parsed) && !Object.is(parsed, -0) && significant(token) === significant(written)
+  );
 }
 
 const NUMBER = /[-+.eE\d]+/y;
@@ -66,7 +68,7 @@ export function markExactNumbers(json: string): string {
     } else if (code === MINUS_CODE || (code >= ZERO_CODE && code <= NINE_CODE)) {
       const token = requireNumberToken(json, i);
 
-      if (!keptByNumber(token)) {
+      if (!isKeptByNumber(token)) {
         marked += `${json.slice(done, i)}{"\\u0000n":"${token}"}`;
         done = i + token.length;
       }

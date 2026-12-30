@@ -28,7 +28,7 @@ export function assertJson(value: unknown, key: string, top: string | null = key
 }
 
 /** A revoked or a throwing proxy makes the check throw, which is a "no". */
-export function holds(check: () => boolean): boolean {
+export function isPassing(check: () => boolean): boolean {
   try {
     return check();
   } catch {
@@ -38,7 +38,7 @@ export function holds(check: () => boolean): boolean {
 
 /** No inherited enumerable key: the file keeps only own keys. */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return holds(() => {
+  return isPassing(() => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       return false;
     }

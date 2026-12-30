@@ -5,7 +5,7 @@ import type { ProjectError, ProjectResult } from '@/common/types/storage/project
 import type { ProjectPlace } from '@/common/types/storage/project-place';
 import { MANIFEST_ENTRY_STATE } from '@/common/constants/storage/manifest-entry-state';
 import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
-import { heldBySchema, namedByOwnId, schemaFileOwner } from './contracts-sweep';
+import { heldBySchema, isNamedByOwnId, schemaFileOwner } from './contracts-sweep';
 import { fail } from './result';
 import { isSchemaPath } from './schema-path';
 
@@ -43,12 +43,12 @@ export async function lostSchemas(
   return lost;
 }
 
-/** A refusal with what was found lost for it; `removed` when `asked`, the schema of the call, is among them. */
-export function withLost<R extends ProjectResult<unknown>>(
-  result: R,
+/** A refusal with what was found lost for it; `isRemoved` when `asked`, the schema of the call, is among them. */
+export function withLost<Result extends ProjectResult<unknown>>(
+  result: Result,
   gone: readonly string[],
   asked?: string,
-): R | ProjectResult<never> {
+): Result | ProjectResult<never> {
   if (result.ok || gone.length === 0) {
     return result;
   }
@@ -56,7 +56,7 @@ export function withLost<R extends ProjectResult<unknown>>(
   const error: ProjectError = { ...result.error, gone };
 
   if (asked !== undefined && gone.includes(asked)) {
-    error.removed = true;
+    error.isRemoved = true;
   }
 
   return fail(error);
@@ -78,17 +78,17 @@ export async function missingEntry(
 
   const owner = await schemaFileOwner(adapter, adapter.join(dir, entry.file), entry.id);
   // a name given by the id proves nothing: the entry comes back only with its own file
-  const byId = namedByOwnId(entry);
+  const isNamedById = isNamedByOwnId(entry);
 
   if (!owner.ok) {
-    return byId ? MANIFEST_ENTRY_STATE.gone : MANIFEST_ENTRY_STATE.back;
+    return isNamedById ? MANIFEST_ENTRY_STATE.gone : MANIFEST_ENTRY_STATE.back;
   }
 
   if (owner.value.kind === SCHEMA_OWNER.absent) {
     return MANIFEST_ENTRY_STATE.gone;
   }
 
-  if (byId && owner.value.kind === SCHEMA_OWNER.unknown) {
+  if (isNamedById && owner.value.kind === SCHEMA_OWNER.unknown) {
     return MANIFEST_ENTRY_STATE.foreign;
   }
 
