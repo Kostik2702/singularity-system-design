@@ -6,11 +6,11 @@ import type {
   OnNodesChange,
 } from '@xyflow/react';
 import { useCallback } from 'react';
-import type { SchemaFlowNode } from '@/common/types/canvas/flow-nodes';
+import type { SchemaFlowNode } from '@/common/types/canvas/flow-conversion/flow-nodes';
 import type { ChangeWiring, DragWiring } from '@/common/types/canvas/sheet-controller';
 import { canConnect, handleConnect, handleConnectionEnd } from '@/canvas/connect';
 import { nodeIdAtRelease } from '@/canvas/connection-end';
-import { handleNodeChanges } from '@/canvas/node-moves';
+import { handleNodeChanges } from '@/canvas/node/node-moves';
 import { handleEdgeChanges } from '@/canvas/selection-changes';
 
 export function useChangeHandlers(

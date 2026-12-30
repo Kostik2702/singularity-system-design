@@ -1,5 +1,5 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { LaterNode } from '@/common/types/features/editor/project-session';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { LaterNode } from '@/common/types/features/editor/session/project-session';
 import { hasWorked } from './session-context';
 
 export function canTakeLater(context: SessionContext): boolean {

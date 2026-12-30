@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// The world of create-held.spec.ts and create-held-window.spec.ts. The checks hold the disk themselves, so «before the
+// The world of create/held.spec.ts and create/held-window.spec.ts. The checks hold the disk themselves, so «before the
 // creation ends» does not depend on the speed of the machine.
 import { expect, type Page } from '@playwright/test';
 import { nodes } from '@tests/e2e/editor/support';

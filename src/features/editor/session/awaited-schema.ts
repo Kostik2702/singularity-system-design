@@ -1,4 +1,7 @@
-import type { AwaitingStop, SessionContext } from '@/common/types/features/editor/session-context';
+import type {
+  AwaitingStop,
+  SessionContext,
+} from '@/common/types/features/editor/session/session-context';
 import { setState } from './session-context';
 
 /**

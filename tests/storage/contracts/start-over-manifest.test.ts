@@ -5,7 +5,7 @@ import os from 'node:os';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { blankSchema } from '@/model/fixtures';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';

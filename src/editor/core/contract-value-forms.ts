@@ -3,7 +3,7 @@ import type { ContractPath } from '@/common/types/model/contracts/contract-path'
 import { CONTRACT_VALUE_KIND } from '@/common/constants/editor/contract-value-kind';
 import { EDGE_END } from '@/common/constants/model/edge-end';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
 import { isPassing, isPlainObject } from './contract-value-json';
 import { FIELD_BLOCKS, keyOf } from './contract-value-kinds';
 

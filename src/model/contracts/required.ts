@@ -2,7 +2,7 @@ import type { ContractFormKey } from '@/common/types/model/contracts/contract';
 import type { ContractPartKind, ContractPathStep } from '@/common/types/model/contracts/required';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import type { ValueOf } from '@/common/types/shared/value-of';
-import { REQUIREMENT } from '@/common/constants/model/requirement';
+import { REQUIREMENT } from '@/common/constants/model/contracts/requirement';
 import { CONTRACT_FORM_KEYS } from './keys';
 
 // A contract without a required key is read as "unknown", so `setContractValue` writes `''` there instead of

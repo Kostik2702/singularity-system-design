@@ -5,10 +5,10 @@ import type {
   ContractWarning,
 } from '@/common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
-import { GRPC_CALL } from '@/common/constants/model/grpc-call';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
-import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
-import { CONTRACT_WARNING } from '@/common/constants/model/contract-warning';
+import { GRPC_CALL } from '@/common/constants/model/contracts/grpc-call';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
+import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contracts/contract-flow-tone';
+import { CONTRACT_WARNING } from '@/common/constants/model/contracts/contract-warning';
 import { GRPC_STATUSES } from '@/model/contracts/keys';
 import { partsWithSteps } from '@/model/contracts/part-step';
 import { commonShape, GrpcErrorSchema, GrpcPartSchema, OptionalFields } from './parts';

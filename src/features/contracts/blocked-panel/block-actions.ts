@@ -2,7 +2,7 @@ import type {
   BlockCode,
   BlockedPanelActions,
 } from '@/common/types/features/contracts/blocked-panel';
-import { START_OVER_COPY } from '@/common/constants/features/start-over-copy';
+import { START_OVER_COPY } from '@/common/constants/features/contracts/start-over-copy';
 
 /**
  * No "Start over" for `conflict`, where it cannot help: the path belongs to another schema.

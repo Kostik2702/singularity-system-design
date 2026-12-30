@@ -1,4 +1,4 @@
-import type { DataTableProps } from '@/common/types/ui/data-table';
+import type { DataTableProps } from '@/common/types/ui/components/data-table';
 import { joinClassNames, focusRing } from '@/ui/components/styles';
 import { DataTableRowView } from './data-table-row';
 

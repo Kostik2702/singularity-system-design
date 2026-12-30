@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import type { SavedApartDialogProps } from '@/common/types/features/editor/saved-apart';
+import type { SavedApartDialogProps } from '@/common/types/features/editor/screen/saved-apart';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Dialog } from '@/ui/components/dialog';

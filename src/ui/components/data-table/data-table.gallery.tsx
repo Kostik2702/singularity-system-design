@@ -1,4 +1,4 @@
-import type { DataTableColumn, DataTableRow } from '@/common/types/ui/data-table';
+import type { DataTableColumn, DataTableRow } from '@/common/types/ui/components/data-table';
 import type { GalleryDefinition } from '@/common/types/ui/gallery';
 import { Icon } from '@/ui/components/icon';
 import { DataTable } from './data-table';

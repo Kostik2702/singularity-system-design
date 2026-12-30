@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { LeftColumnProps } from '@/common/types/features/editor/left-column';
-import type { SchemaOperationResult } from '@/common/types/features/editor/project-session';
+import type { LeftColumnProps } from '@/common/types/features/editor/screen/left-column';
+import type { SchemaOperationResult } from '@/common/types/features/editor/session/project-session';
 import { useTranslation } from '@/i18n';
 import { Palette, SchemaList } from '@/features/editor/left-panel';
 

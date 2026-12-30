@@ -1,12 +1,16 @@
 import type {
   LostSchemaSets,
   SessionContext,
-} from '@/common/types/features/editor/session-context';
+} from '@/common/types/features/editor/session/session-context';
 import type {
   LostBarOptions,
   ProjectSessionState,
-} from '@/common/types/features/editor/project-session';
-import type { ProjectFailure, ProjectResult, ProjectSuccess } from '@/common/types/storage/project';
+} from '@/common/types/features/editor/session/project-session';
+import type {
+  ProjectFailure,
+  ProjectResult,
+  ProjectSuccess,
+} from '@/common/types/storage/projects/project';
 import { setState } from './session-context';
 
 /** `hasWritten` is that of the queue's `onAnswer`. */

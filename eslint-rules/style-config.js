@@ -61,11 +61,7 @@ const FOREIGN_CALLS = [
 ];
 
 /** Support of tests that the length limits of `eslint.config.js` do not name. */
-const MORE_TEST_SUPPORT = [
-  'src/storage/testing/**',
-  'src/**/fake-*.{ts,tsx}',
-  'src/**/fixtures/**',
-];
+const MORE_TEST_SUPPORT = ['src/**/fake-*.{ts,tsx}', 'src/**/fixtures/**'];
 
 /** Yes/no names somebody else chose: see the reason at each. */
 const FOREIGN_NAMES = [
@@ -132,11 +128,7 @@ const NOT_FOREIGN_IN_TESTS = { ...NOT_FOREIGN, regex: `^(__.*|${FOREIGN_NAMES.jo
 const TEST_NAMING = NAMING.map((option) => ({ ...option, filter: NOT_FOREIGN_IN_TESTS }));
 
 /** The loops of the line geometry read indexes computed on the line above. */
-const HOT_LOOP_FILES = [
-  'src/canvas/edge-path*.ts',
-  'src/canvas/edge-lanes*.ts',
-  'src/canvas/waypoint-edit*.ts',
-];
+const HOT_LOOP_FILES = ['src/canvas/edge-path/**/*.ts', 'src/canvas/waypoints/waypoint-edit*.ts'];
 
 const EVERY_FILE = {
   files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],

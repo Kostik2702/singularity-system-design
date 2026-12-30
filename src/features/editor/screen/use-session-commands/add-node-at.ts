@@ -4,7 +4,7 @@ import type { Point } from '@/common/types/canvas/point';
 import type {
   AddNodeContext,
   SessionCommandsInput,
-} from '@/common/types/features/editor/session-commands';
+} from '@/common/types/features/editor/screen/session-commands';
 import { addNodeCommand } from '@/features/editor/screen/add-node';
 
 function middleOf(rect: DOMRect | undefined): Point {

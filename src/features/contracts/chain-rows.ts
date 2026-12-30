@@ -9,9 +9,9 @@ import type { ContractsSlice, EdgeEndInfo } from '@/common/types/features/contra
 import type { ChainItem } from '@/common/types/model/contracts/chain';
 import type { ContractRead } from '@/common/types/model/contracts/contract-read';
 import type { QueueCopy } from '@/common/types/model/contracts/queue';
-import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import { QUEUE_ROLE } from '@/common/constants/model/contracts/queue-role';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
 import { CONTRACT_FORMS, describeContract } from '@/model/contracts/forms';
 import {
   contractIdOf,

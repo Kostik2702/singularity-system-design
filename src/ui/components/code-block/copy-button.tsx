@@ -1,4 +1,4 @@
-import type { CopyButtonProps } from '@/common/types/ui/code-block';
+import type { CopyButtonProps } from '@/common/types/ui/components/code-block';
 import { Button } from '@/ui/components/button';
 
 export function CopyButton({ copyLabel, copyName, feedback, message, onClick }: CopyButtonProps) {

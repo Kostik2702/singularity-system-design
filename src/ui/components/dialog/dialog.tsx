@@ -6,7 +6,7 @@ import type {
   DialogIds,
   DialogProps,
   DialogWindowParts,
-} from '@/common/types/ui/dialog';
+} from '@/common/types/ui/components/dialog';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 
 /** A button inside the window that closes it is wrapped as `<DialogClose asChild>`. */

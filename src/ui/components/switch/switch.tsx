@@ -1,6 +1,6 @@
 import * as RadixSwitch from '@radix-ui/react-switch';
 import type { KeyboardEvent } from 'react';
-import type { SwitchSize, SwitchProps } from '@/common/types/ui/switch';
+import type { SwitchSize, SwitchProps } from '@/common/types/ui/components/switch';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { joinClassNames, focusRing } from '@/ui/components/styles';
 

@@ -12,9 +12,9 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import type { ContractsBlock, EditorStore } from '@/common/types/editor/store';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import type { EditorProvider } from '@/editor';
 import {
   DEFAULT_PROJECTS_ROOT,

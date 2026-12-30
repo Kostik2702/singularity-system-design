@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { KeptFile, ProjectError } from '@/common/types/storage/project';
+import type { KeptFile, ProjectError } from '@/common/types/storage/projects/project';
 import { i18n, initI18n, setLanguage } from '@/i18n';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { unwrap } from '@/storage/testing/results';

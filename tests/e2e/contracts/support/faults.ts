@@ -1,4 +1,4 @@
-// Helpers shared by the suites on failed writes of the contracts file: faults-states and faults-stamp*.
+// Helpers shared by the suites on failed writes of the contracts file: faults/states and faults/stamp*.
 import { expect, type Page } from '@playwright/test';
 import { enterAuth, put, schemaIdOf, setAutosave } from '@tests/fixtures/contracts/states';
 import { tokenWorld } from '@tests/fixtures/contracts/two-files';

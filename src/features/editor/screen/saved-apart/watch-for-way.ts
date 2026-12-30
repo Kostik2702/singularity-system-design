@@ -1,7 +1,7 @@
 import { isOverlayOpen } from '@/canvas';
 import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
-import type { EditorSession } from '@/common/types/features/editor/editor-session';
-import type { SavedApartWatch } from '@/common/types/features/editor/saved-apart';
+import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
+import type { SavedApartWatch } from '@/common/types/features/editor/screen/saved-apart';
 import { isPointerIdle } from '@/features/editor/screen/project-session';
 
 /** A waiting window comes within 500 ms of its way being clear. */

@@ -1,8 +1,11 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { SchemaOperationResult } from '@/common/types/features/editor/project-session';
-import type { NeighbourSearch, SchemaRemoval } from '@/common/types/features/editor/schema-removal';
-import type { DeleteSchemaOptions, Project } from '@/common/types/storage/project';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { SchemaOperationResult } from '@/common/types/features/editor/session/project-session';
+import type {
+  NeighbourSearch,
+  SchemaRemoval,
+} from '@/common/types/features/editor/session/schema-removal';
+import type { DeleteSchemaOptions, Project } from '@/common/types/storage/projects/project';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { deleteSchema } from '@/storage/projects';
 import { headFor, isAlreadyDeleted } from '@/features/editor/session/awaited-schema';
 import { bringContracts, install, open } from '@/features/editor/session/open-session';

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts/session-contracts-context';
 import { createEditorStore } from '@/editor/core/store';
 import { contractsSchema } from '@/editor/core/test-support';
 import { emptyContractsFile } from '@/model/contracts';

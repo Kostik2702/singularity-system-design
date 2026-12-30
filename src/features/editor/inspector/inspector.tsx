@@ -1,5 +1,5 @@
-import { INSPECTOR_MODE } from '@/common/constants/features/inspector-mode';
-import type { InspectorProps } from '@/common/types/features/editor/inspector';
+import { INSPECTOR_MODE } from '@/common/constants/features/editor/inspector-mode';
+import type { InspectorProps } from '@/common/types/features/editor/inspector/inspector';
 import { useTranslation } from '@/i18n';
 import { EdgePanel } from './edge-panel';
 import { InspectorAside } from './inspector-aside';

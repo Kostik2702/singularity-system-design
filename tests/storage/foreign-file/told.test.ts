@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import type { ProjectError } from '@/common/types/storage/project';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import { noticeText } from '@/features/editor/screen/errors';
 import { i18n, initI18n } from '@/i18n';
 import { deleteSchema, loadSchema, openProject, renameSchema } from '@/storage/projects';

@@ -2,8 +2,8 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { sampleSchema } from '@/canvas/fixtures';
-import { mountSheet, stubSheetDom } from '@/canvas/fixtures-dom';
+import { sampleSchema } from '@/canvas/testing/fixtures';
+import { mountSheet, stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';

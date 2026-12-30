@@ -6,7 +6,7 @@ import type {
   PositionStepsProps,
 } from '@/common/types/features/contracts/contracts-screen';
 import type { Translate } from '@/common/types/features/contracts/translate';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
 import { Button } from '@/ui/components/button';
 import { Icon } from '@/ui/components/icon';
 import { IconButton } from '@/ui/components/icon-button';

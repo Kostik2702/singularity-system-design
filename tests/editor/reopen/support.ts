@@ -5,7 +5,7 @@ import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { StorageError } from '@/storage/errors';

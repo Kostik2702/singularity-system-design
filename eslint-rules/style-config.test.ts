@@ -15,7 +15,7 @@ const CODE = 'src/app/App/App.tsx';
 const TEST = 'src/app/close-twice.test.tsx';
 const SCRIPT = 'scripts/check-index-size.mjs';
 const RULE = 'eslint-rules/declared-names.js';
-const SUITE = 'tests/e2e/editor/edge-lanes-names.spec.ts';
+const SUITE = 'tests/e2e/editor/edges/lanes-names.spec.ts';
 const DOM_SUITE = 'tests/editor/contracts/list-filter-focus.test.tsx';
 const EVERY_KIND = [CODE, TEST, SCRIPT, RULE, SUITE, DOM_SUITE];
 
@@ -249,7 +249,7 @@ describe('the style checks of the config', { timeout: TYPED_LINT_TIMEOUT }, () =
     expect(await reportsOf(rule, file, good)).toBe(0);
   });
 
-  it.each(['edge-path', 'edge-lanes', 'waypoint-edit'])(
+  it.each(['edge-path/edge-path', 'edge-path/edge-lanes', 'waypoints/waypoint-edit'])(
     'frees %s from the ban of `!` and from nothing else',
     async (name) => {
       const file = `src/canvas/${name}.ts`;
@@ -262,9 +262,9 @@ describe('the style checks of the config', { timeout: TYPED_LINT_TIMEOUT }, () =
 
   // Read from the config: the probe holds for a file that is not there yet
   it.each([
-    ['src/canvas/edge-path-search.ts', 0],
-    ['src/canvas/edge-path.test.ts', 2],
-    ['src/canvas/flow-edge/flow-edge.tsx', 2],
+    ['src/canvas/edge-path/search.ts', 0],
+    ['src/canvas/edge-path/edge-path.test.ts', 2],
+    ['src/canvas/edge/flow-edge/flow-edge.tsx', 2],
   ])('gives the ban of `!` in %s the severity %i', async (file, severity) => {
     const config = await eslint.calculateConfigForFile(path.join(root, file));
 

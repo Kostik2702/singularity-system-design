@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import type { CloseRequestHandler, Platform } from '@/common/types/app/platform';
 import type { CanvasProps } from '@/common/types/canvas/canvas';
 import type { EditorStore } from '@/common/types/editor/store';

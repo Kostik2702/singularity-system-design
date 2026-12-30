@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import type { InputProps } from '@/common/types/ui/input';
+import type { InputProps } from '@/common/types/ui/components/input';
 import { joinClassNames, fieldClass } from '@/ui/components/styles';
 
 export function Input({ label, isLabelHidden = false, id, className, ...rest }: InputProps) {

@@ -1,11 +1,14 @@
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { FormatResult, FormatFailure } from '@/common/types/storage/format-error';
+import type {
+  FormatResult,
+  FormatFailure,
+} from '@/common/types/storage/serialization/format-error';
 import type {
   ProjectError,
   ProjectResult,
   FileReadResult,
   ProjectFailure,
-} from '@/common/types/storage/project';
+} from '@/common/types/storage/projects/project';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
 import { FORMAT_ERROR } from '@/common/constants/storage/format-error';

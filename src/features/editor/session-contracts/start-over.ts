@@ -1,18 +1,24 @@
 import type { ContractsBlock } from '@/common/types/editor/store';
 import type { ContractsStartOverResult } from '@/common/types/features/contracts/contracts-screen';
-import type { AsideCopy, SeenWriteFailure } from '@/common/types/features/editor/session-contracts';
+import type {
+  AsideCopy,
+  SeenWriteFailure,
+} from '@/common/types/features/editor/session-contracts/session-contracts';
 import type {
   LandedStartOver,
   SessionContractsContext,
-} from '@/common/types/features/editor/session-contracts-context';
-import type { ContractsWriteFailure, SetAsideValue } from '@/common/types/storage/contracts';
-import type { ProjectError, ProjectResult } from '@/common/types/storage/project';
+} from '@/common/types/features/editor/session-contracts/session-contracts-context';
+import type {
+  ContractsWriteFailure,
+  SetAsideValue,
+} from '@/common/types/storage/projects/contracts/contracts';
+import type { ProjectError, ProjectResult } from '@/common/types/storage/projects/project';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { CONTRACTS_LOAD_RESULT } from '@/common/constants/editor/contracts-load-result';
 import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
-import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/contracts-aside-cause';
+import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/editor/contracts-aside-cause';
 import { emptyContractsFile } from '@/model/contracts/light';
 import { setAsideContracts } from '@/storage/projects';
 import { ProjectOpError } from '@/features/editor/screen/errors';

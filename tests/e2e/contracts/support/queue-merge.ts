@@ -1,4 +1,4 @@
-// Helpers of the suites on merging queue messages (edit-queue-merge*.spec.ts).
+// Helpers of the suites on merging queue messages (edit/queue-merge*.spec.ts).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { editor, rows, type ContractsFile } from '@tests/fixtures/contracts/two-files';

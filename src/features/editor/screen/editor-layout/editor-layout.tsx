@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { createPortal } from 'react-dom';
-import type { EditorLayoutProps } from '@/common/types/features/editor/editor-layout';
+import type { EditorLayoutProps } from '@/common/types/features/editor/screen/editor-layout';
 import { FrameSlotsContext } from './frame-slots-context';
 import { RightColumn } from './right-column';
 

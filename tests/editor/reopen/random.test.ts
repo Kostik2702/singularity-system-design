@@ -3,8 +3,11 @@
 // deleted, and a final save has landed before an open gives its result or has been told of.
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
-import type { Session, ProjectSession } from '@/common/types/features/editor/project-session';
-import type { Project, ProjectResult } from '@/common/types/storage/project';
+import type {
+  Session,
+  ProjectSession,
+} from '@/common/types/features/editor/session/project-session';
+import type { Project, ProjectResult } from '@/common/types/storage/projects/project';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
 import { contractsFileOf, loadContracts, loadSchema, openProject } from '@/storage/projects';
@@ -28,7 +31,7 @@ const met = {
 beforeAll(async () => {
   // The lazy parts are loaded beforehand, so a run takes the same course every time
   await import('@/features/editor/screen/session-contracts');
-  await import('@/storage/projects/contracts');
+  await import('@/storage/projects/contracts/contracts');
 });
 
 beforeEach(() => {

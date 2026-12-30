@@ -1,8 +1,8 @@
 import type { ContractsLoadResult } from '@/common/types/editor/store';
-import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts/session-contracts-context';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import type { ContractsLoad } from '@/common/types/storage/contracts';
-import type { Project, ProjectResult } from '@/common/types/storage/project';
+import type { ContractsLoad } from '@/common/types/storage/projects/contracts/contracts';
+import type { Project, ProjectResult } from '@/common/types/storage/projects/project';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';

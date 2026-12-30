@@ -5,8 +5,8 @@ import type {
 } from '@/common/types/features/contracts/contracts-screen';
 import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
-import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contracts/contract-list-kind';
 import { PickDialog } from '@/features/contracts/pick-dialog';
 import { SidesHeader } from '@/features/contracts/sides-header';
 import { ActionRow } from './action-row';

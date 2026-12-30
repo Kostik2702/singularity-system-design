@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';

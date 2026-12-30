@@ -28,7 +28,7 @@ import {
 } from './support';
 
 // The notice for a schema removed from outside, with a real mouse, keys and focus; the session-level cases are in
-// tests/editor/stale-project/apart-*. Expected texts are typed by hand from the agreed mock-up, not read from code.
+// tests/editor/stale-project/apart/. Expected texts are typed by hand from the agreed mock-up, not read from code.
 
 test.use({ locale: 'en-US' });
 

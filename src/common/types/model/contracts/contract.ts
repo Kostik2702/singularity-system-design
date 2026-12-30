@@ -1,7 +1,7 @@
 import type { ValueOf } from '@/common/types/shared/value-of';
 import type { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import type { EDGE_END } from '@/common/constants/model/edge-end';
-import type { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import type { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
 
 export type ContractFormKey = ValueOf<typeof EDGE_TYPE>;
 

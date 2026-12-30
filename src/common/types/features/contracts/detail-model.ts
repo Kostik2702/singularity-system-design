@@ -8,7 +8,7 @@ import type {
   ContractFlowTone,
   ContractOfForm,
 } from '@/common/types/model/contracts/contract-form';
-import type { DETAIL_ITEM_KIND } from '@/common/constants/features/detail-item-kind';
+import type { DETAIL_ITEM_KIND } from '@/common/constants/features/contracts/detail-item-kind';
 
 /**
  * A part of the detail as data. The `BUILDERS` table, not a `switch`, gives each form its sections.

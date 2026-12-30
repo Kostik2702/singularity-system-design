@@ -1,4 +1,4 @@
-import type { IconName, IconProps } from '@/common/types/ui/icon';
+import type { IconName, IconProps } from '@/common/types/ui/components/icon';
 import { joinClassNames } from '@/ui/components/styles';
 
 /** A 16x16 grid, line 1.5, round caps; an icon is a list of paths. */

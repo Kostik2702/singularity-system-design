@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect } from 'vitest';
-import type { ProjectSession } from '@/common/types/features/editor/project-session';
+import type { ProjectSession } from '@/common/types/features/editor/session/project-session';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { STORAGE_OP } from '@/common/constants/storage/storage-op';
 

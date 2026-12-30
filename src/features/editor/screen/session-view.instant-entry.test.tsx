@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '@/common/types/features/editor/editor-session';
-import type { Session } from '@/common/types/features/editor/project-session';
+import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
+import type { Session } from '@/common/types/features/editor/session/project-session';
 import { ignoreCall } from '@/features/editor/test-support';
 
 // "Loaded" lives in the module of the screen: every test takes a fresh one, so none depends on another.

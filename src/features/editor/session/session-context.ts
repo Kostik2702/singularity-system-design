@@ -1,12 +1,12 @@
 import type {
   OperationsContext,
   SessionContext,
-} from '@/common/types/features/editor/session-context';
+} from '@/common/types/features/editor/session/session-context';
 import type {
   ProjectSessionOptions,
   ProjectSessionState,
-} from '@/common/types/features/editor/project-session';
-import type { Project, ProjectResult } from '@/common/types/storage/project';
+} from '@/common/types/features/editor/session/project-session';
+import type { Project, ProjectResult } from '@/common/types/storage/projects/project';
 import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
 
 export function createSessionContext(

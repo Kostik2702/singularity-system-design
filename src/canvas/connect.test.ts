@@ -9,7 +9,7 @@ import {
   handleConnectionEnd,
   isConnectTarget,
 } from './connect';
-import { sampleSchema } from './fixtures';
+import { sampleSchema } from './testing/fixtures';
 
 describe('canConnect', () => {
   const pair = (source: string, target: string) => canConnect(sampleSchema(), { source, target });

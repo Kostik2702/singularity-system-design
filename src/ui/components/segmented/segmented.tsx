@@ -1,5 +1,5 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
-import type { SegmentedControlProps } from '@/common/types/ui/segmented';
+import type { SegmentedControlProps } from '@/common/types/ui/components/segmented';
 import { joinClassNames, focusRing } from '@/ui/components/styles';
 
 // Windows high contrast removes the fill that shows the choice: without `forced-color-adjust: none`

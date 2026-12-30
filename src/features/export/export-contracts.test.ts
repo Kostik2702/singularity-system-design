@@ -3,7 +3,7 @@ import type { ExportScope, SheetRenderer } from '@/common/types/features/export/
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ProjectFile } from '@/common/types/model/schema/project-file';
 import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';
-import type { Project, ProjectError, ProjectResult } from '@/common/types/storage/project';
+import type { Project, ProjectError, ProjectResult } from '@/common/types/storage/projects/project';
 import { exportSchemaMarkdown } from '@/export/markdown';
 import { initI18n } from '@/i18n';
 import { emptyContractsFile } from '@/model/contracts';

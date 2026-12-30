@@ -1,4 +1,4 @@
-import type { SchemaRowProps } from '@/common/types/features/editor/schema-row';
+import type { SchemaRowProps } from '@/common/types/features/editor/left-panel/schema-row';
 import { useTranslation } from '@/i18n';
 import { Icon } from '@/ui/components/icon';
 import { IconButton } from '@/ui/components/icon-button';

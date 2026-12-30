@@ -1,0 +1,108 @@
+import { DOM_EVENT } from '@/common/constants/shared/dom-event';
+import { POINTER_TYPE } from '@/common/constants/shared/pointer-type';
+import type {
+  SheetPress,
+  SheetWatch,
+  SheetWatchState,
+} from '@/common/types/canvas/waypoints/waypoint-handles';
+
+/**
+ * While a drag is on, the other buttons are not the sheet's. Heard in the capture phase: d3-zoom listens for
+ * `mousedown` inside the sheet, and React, on the root, comes too late. See docs/code/canvas-lines.md.
+ */
+export function watchSheet(
+  { sheet, handle }: SheetPress,
+  { pointerId, buttons }: Pick<globalThis.PointerEvent, 'pointerId' | 'buttons'>,
+  stray: (event: globalThis.PointerEvent) => void,
+): SheetWatch {
+  const listeners = new AbortController();
+  const options = { capture: true, signal: listeners.signal };
+  const state: SheetWatchState = {
+    handle,
+    pointerId,
+    stray,
+    remove: () => listeners.abort(),
+    held: buttons,
+    changed: 0,
+    isOver: false,
+  };
+  const onPointer = (event: Event) => handlePointer(state, event as globalThis.PointerEvent);
+
+  for (const type of [
+    DOM_EVENT.pointerdown,
+    DOM_EVENT.pointermove,
+    DOM_EVENT.pointerup,
+    DOM_EVENT.pointercancel,
+  ]) {
+    sheet.addEventListener(type, onPointer, options);
+  }
+
+  sheet.addEventListener(DOM_EVENT.mousedown, handleMouseDown, options);
+  sheet.addEventListener(DOM_EVENT.contextmenu, (event) => event.preventDefault(), options);
+
+  return { remove: state.remove, end: () => endWatch(state, sheet) };
+}
+
+function removeWhenFree({ isOver, held, changed, remove }: SheetWatchState): void {
+  if (!isOver || (held & ~1) !== 0) {
+    return;
+  }
+
+  // The menu of a release of the secondary button comes after its events, in the same task
+  if (changed === 2) {
+    setTimeout(remove);
+  } else {
+    remove();
+  }
+}
+
+function handlePointer(state: SheetWatchState, pointer: globalThis.PointerEvent): void {
+  const isOwn = pointer.pointerId === state.pointerId;
+
+  if (pointer.type === DOM_EVENT.pointerdown) {
+    // A finger (a palm by the pen) that comes down during the drag changes nothing
+    if (!isOwn && !state.isOver && pointer.pointerType === POINTER_TYPE.touch) {
+      return;
+    }
+
+    state.remove();
+    state.stray(pointer);
+
+    return;
+  }
+
+  if (!isOwn) {
+    return;
+  }
+
+  state.held = pointer.buttons;
+  state.changed = pointer.button;
+
+  if (!state.handle.contains(pointer.target as Node)) {
+    state.stray(pointer);
+  }
+
+  removeWhenFree(state);
+}
+
+/** A press of any button but the left one does nothing to the sheet while it is watched. */
+function handleMouseDown(event: Event): void {
+  if ((event as globalThis.MouseEvent).button === 0) {
+    return;
+  }
+
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+/** The drag is over: the buttons that are still down stay held until they are up. */
+function endWatch(state: SheetWatchState, sheet: Element): void {
+  state.isOver = true;
+
+  // A sheet that is gone has nothing left to be kept from
+  if (sheet.isConnected) {
+    removeWhenFree(state);
+  } else {
+    state.remove();
+  }
+}

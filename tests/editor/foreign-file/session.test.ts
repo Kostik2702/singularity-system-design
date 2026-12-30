@@ -1,7 +1,7 @@
 // The session of a project over a storage in memory, with files changed past the window after it has opened the
 // project.
 import { describe, expect, it, vi } from 'vitest';
-import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { EditorNotice } from '@/common/types/features/editor/screen/screen-notices';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { deferred } from '@/features/app-context/test-support';
 import type { World } from '@tests/storage/stale-project/support';

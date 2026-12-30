@@ -1,10 +1,10 @@
-import type { IconName } from '@/common/types/ui/icon';
+import type { IconName } from '@/common/types/ui/components/icon';
 import type {
   NoticeTone,
   NoticeProps,
   NoticeBarClasses,
   NoticePanelClasses,
-} from '@/common/types/ui/notice';
+} from '@/common/types/ui/components/notice';
 import { IconButton } from '@/ui/components/icon-button';
 import { CONTROL_SIZE_PX } from '@/ui/components/icon-button/size';
 import { Icon } from '@/ui/components/icon';

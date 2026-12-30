@@ -1,12 +1,12 @@
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { NewProject } from '@/common/types/storage/create-project';
-import type { ClockOptions, Project, ProjectResult } from '@/common/types/storage/project';
+import type { NewProject } from '@/common/types/storage/projects/create-project';
+import type { ClockOptions, Project, ProjectResult } from '@/common/types/storage/projects/project';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { ID_PREFIX, PROJECT_FORMAT_VERSION, newId } from '@/model';
-import { timestamp, writeManifest } from './manifest';
+import { timestamp, writeManifest } from './manifest/manifest';
 import { cleanName, lowerNames, slugify, uniqueName } from './naming';
 import { attempt, fail, invalidName } from './result';
-import { SCHEMAS_DIR } from './schema-path';
+import { SCHEMAS_DIR } from './schema/schema-path';
 
 export async function createProject(
   adapter: StorageAdapter,

@@ -1,6 +1,6 @@
 import type { DragEvent, KeyboardEvent } from 'react';
 import { NODE_TYPE_MIME } from '@/canvas';
-import type { PaletteProps } from '@/common/types/features/editor/palette';
+import type { PaletteProps } from '@/common/types/features/editor/left-panel/palette';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { useTranslation } from '@/i18n';
 import { NODE_TYPES } from '@/model/registry';

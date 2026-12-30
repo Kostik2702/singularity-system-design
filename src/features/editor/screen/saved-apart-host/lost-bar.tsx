@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { SavedApartLostBarProps } from '@/common/types/features/editor/saved-apart';
+import type { SavedApartLostBarProps } from '@/common/types/features/editor/screen/saved-apart';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { useAppContext } from '@/features/app-context';

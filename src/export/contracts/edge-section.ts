@@ -11,9 +11,9 @@ import type { ContractDescription } from '@/common/types/model/contracts/descrip
 import type { QueueRole } from '@/common/types/model/contracts/queue';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import { EDGE_END } from '@/common/constants/model/edge-end';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
-import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import { QUEUE_ROLE } from '@/common/constants/model/contracts/queue-role';
 import { contractsOf } from '@/model/contracts';
 import { describeContract, readContract } from '@/model/contracts/forms';
 import { edgeArrow, getEdgeType } from '@/model/registry';

@@ -1,5 +1,5 @@
 import { Position, type NodeHandle } from '@xyflow/react';
-import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import type { PathAnchor } from '@/common/types/canvas/edge-path/edge-path';
 import type { SheetBounds, SelfLoopGeometry, FacingSides } from '@/common/types/canvas/geometry';
 import type { Point } from '@/common/types/canvas/point';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
@@ -12,8 +12,8 @@ import {
   SELF_LOOP_REACH,
   snapToGrid,
 } from './metrics';
-import { orthogonalPath } from './edge-path';
-import { nodeHeight } from './node-look';
+import { orthogonalPath } from './edge-path/edge-path';
+import { nodeHeight } from './node/node-look';
 
 const ORIGIN: Point = { x: 0, y: 0 };
 

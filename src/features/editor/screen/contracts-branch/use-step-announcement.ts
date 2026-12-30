@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { HISTORY_STEP } from '@/common/constants/editor/history-step';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { Announcement } from '@/common/types/features/contracts/announcer';
-import type { HistoryStep } from '@/common/types/features/editor/session-view';
+import type { HistoryStep } from '@/common/types/features/editor/screen/session-view';
 import { useTranslation } from '@/i18n';
 import { edgesLabel } from '@/features/editor/screen/edges-label';
 

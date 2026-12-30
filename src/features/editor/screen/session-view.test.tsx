@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '@/common/types/features/editor/editor-session';
-import type { LeftColumnProps } from '@/common/types/features/editor/left-column';
-import type { Session } from '@/common/types/features/editor/project-session';
+import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
+import type { LeftColumnProps } from '@/common/types/features/editor/screen/left-column';
+import type { Session } from '@/common/types/features/editor/session/project-session';
 import type { StatusBarProps } from '@/common/types/features/editor/status-bar';
 import type { TopBarProps } from '@/common/types/features/editor/top-bar';
 import type { ExportDialogProps } from '@/common/types/features/export/export-dialog';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { EditorSelection } from '@/common/types/editor/editor-selection';
 import { createEditorStore } from '@/editor';

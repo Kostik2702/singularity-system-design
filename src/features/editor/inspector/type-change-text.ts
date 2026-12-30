@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { NODE_TYPE } from '@/common/constants/model/node-type';
-import type { TypeChange } from '@/common/types/features/editor/change-type-dialog';
+import type { TypeChange } from '@/common/types/features/editor/inspector/change-type-dialog';
 import { getNodeType } from '@/model/registry';
 import { otherEndOf } from './edge-ends';
 

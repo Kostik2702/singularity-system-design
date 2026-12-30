@@ -1,4 +1,4 @@
-import type { InspectorTypeFieldsProps } from '@/common/types/features/editor/inspector-fields';
+import type { InspectorTypeFieldsProps } from '@/common/types/features/editor/inspector/inspector-fields';
 import type { SchemaNode } from '@/common/types/model/schema/schema';
 import { useTranslation } from '@/i18n';
 import { TextField } from './text-field';

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
-import type { LeaveDialogProps } from '@/common/types/features/editor/leave-dialog';
-import type { LeaveQuestion } from '@/common/types/features/editor/project-session';
-import { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
+import type { LeaveDialogProps } from '@/common/types/features/editor/screen/leave-dialog';
+import type { LeaveQuestion } from '@/common/types/features/editor/session/project-session';
+import { LEAVE_ANSWER } from '@/common/constants/features/editor/leave-answer';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Dialog } from '@/ui/components/dialog';

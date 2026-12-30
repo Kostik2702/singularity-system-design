@@ -1,14 +1,14 @@
 // The folder of an open project holds another project by now, one of the same folder name.
 import { describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
 import { createStoredDoc } from '@/storage/testing/contracts-docs';
 import { loadSchema, createProject, createSchema, deleteSchema } from './projects';
 import { renameSchema, saveSchema } from './projects';
-import { saveContracts, setAsideContracts } from './contracts';
+import { saveContracts, setAsideContracts } from './contracts/contracts';
 
 const DIR = '/p/chat';
 const MANIFEST = `${DIR}/project.json`;

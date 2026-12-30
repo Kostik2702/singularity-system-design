@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { EditorStore } from '@/common/types/editor/store';
-import { isBendDragged, subscribeBendDrag } from './bend-drag';
+import { isBendDragged, subscribeBendDrag } from './waypoints/bend-drag';
 import { countBeyondLimit } from './sheet-limit';
 
 /** The number of each store as of its last finished edit. */

@@ -1,7 +1,7 @@
 import type { OnBeforeDelete, useReactFlowStoreApi } from '@xyflow/react';
 import { useCallback } from 'react';
 import type { CommandDeps } from '@/common/types/canvas/command-deps';
-import type { SchemaFlowNode } from '@/common/types/canvas/flow-nodes';
+import type { SchemaFlowNode } from '@/common/types/canvas/flow-conversion/flow-nodes';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { handleDelete } from '@/canvas/delete';
 import { isOverlayOpen, isSheetUnavailable } from '@/canvas/delete-keys';

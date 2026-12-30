@@ -10,10 +10,10 @@ import {
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
-import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { EditorNotice } from '@/common/types/features/editor/screen/screen-notices';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { EditorProvider, useEditor } from '@/editor';
 import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';

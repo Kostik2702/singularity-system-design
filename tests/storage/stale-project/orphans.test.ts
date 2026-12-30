@@ -2,7 +2,7 @@
 // `saveContracts` over a file with contracts of an edge the caller does not know. X has the edge `e_1`; `e_9` lies in
 // the file alone.
 import { expect, it } from 'vitest';
-import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { contractsFileOf, saveContracts } from '@/storage/projects';
 import { latin } from '@tests/storage/other-branch/support';
 import { SCHEMA_X, SCHEMA_Z, at, contractsOf, memoryWorld, toJsonText } from './support';

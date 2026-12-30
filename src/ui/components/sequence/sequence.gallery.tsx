@@ -1,5 +1,5 @@
 import type { GalleryDefinition } from '@/common/types/ui/gallery';
-import type { SequenceLane, SequenceStep } from '@/common/types/ui/sequence';
+import type { SequenceLane, SequenceStep } from '@/common/types/ui/components/sequence';
 import { Tag } from '@/ui/components/tag';
 import { TypeTile } from '@/ui/components/type-tile';
 import { Sequence } from './sequence';

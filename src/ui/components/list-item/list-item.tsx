@@ -1,4 +1,4 @@
-import type { ListItemProps } from '@/common/types/ui/list-item';
+import type { ListItemProps } from '@/common/types/ui/components/list-item';
 import { joinClassNames, focusRing } from '@/ui/components/styles';
 
 const sizeClass = { md: 'h-control-md', auto: 'min-h-control-md py-2' } as const;

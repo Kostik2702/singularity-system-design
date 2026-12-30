@@ -1,7 +1,7 @@
 import type { RawRecord } from '@/common/types/shared/raw-record';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import type { ValueOf } from '@/common/types/shared/value-of';
-import type { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import type { QUEUE_ROLE } from '@/common/constants/model/contracts/queue-role';
 import type { EdgeContractRef, EdgeEndKey } from './contract';
 
 export type QueueRole = ValueOf<typeof QUEUE_ROLE>;

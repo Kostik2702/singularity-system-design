@@ -1,4 +1,4 @@
-import type { KeyedTaskQueue } from '@/common/types/storage/encode-sliced';
+import type { KeyedTaskQueue } from '@/common/types/storage/serialization/encode-sliced';
 import { pathKey } from '@/storage/adapters/encode-sliced';
 
 // Every change of one path goes one after another in the order of the calls, though a long text takes longer to

@@ -4,7 +4,7 @@
 import { promises as fs } from 'node:fs';
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { EditorNotice } from '@/common/types/features/editor/screen/screen-notices';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { setup } from './hook';

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import {
   alerts,
   askDelete,
@@ -10,7 +10,7 @@ import {
   send,
   shut,
   toContracts,
-} from '@tests/editor/stale-project/gone-room';
+} from '@tests/editor/stale-project/gone/room';
 import { saveStatusState } from '@/features/app-context/test-support';
 import { ORDERS, PAYMENTS, STOCK, STOCK_CONTRACTS, dropEntry, putPaymentsOverOrders } from './room';
 

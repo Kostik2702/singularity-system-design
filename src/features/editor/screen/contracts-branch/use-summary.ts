@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
-import type { ContractsCount } from '@/common/types/features/editor/contracts-branch';
+import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contracts/contract-entry-kind';
+import type { ContractsCount } from '@/common/types/features/editor/screen/contracts-branch';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import type { SchemaFile } from '@/common/types/model/schema/schema';

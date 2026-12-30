@@ -2,7 +2,7 @@
 // Random actions that do not overlap, of windows and of another program. The files are checked after every action,
 // without the application; a failing run is cut down.
 import { describe, expect, it } from 'vitest';
-import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { contractsFileOf, openProject } from '@/storage/projects';
 import type { FileTexts } from '@/storage/testing/file-texts';
 import { FIRST_DAY, FAR_FUTURE_DAY, HOLIDAY } from '@/storage/testing/clock';

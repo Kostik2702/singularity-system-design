@@ -11,8 +11,8 @@ import type {
   ContractFlowTone,
   MissingContractPart,
 } from '@/common/types/model/contracts/contract-form';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
-import { CONTRACT_WARNING } from '@/common/constants/model/contract-warning';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
+import { CONTRACT_WARNING } from '@/common/constants/model/contracts/contract-warning';
 import { partsWithSteps } from '@/model/contracts/part-step';
 
 export function isBlank(content: string | undefined): boolean {

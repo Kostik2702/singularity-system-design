@@ -2,7 +2,7 @@
 // instead, W and V are the others. Expectations come from the required behaviour, never from the code.
 import { vi, expect } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
-import type { ProjectSessionState } from '@/common/types/features/editor/project-session';
+import type { ProjectSessionState } from '@/common/types/features/editor/session/project-session';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { createSchema, openProject } from '@/storage/projects';
 import {

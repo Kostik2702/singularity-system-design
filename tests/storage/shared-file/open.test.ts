@@ -1,7 +1,7 @@
 // @vitest-environment node
 // What a project with several entries of one schema file opens as, and when it does not open.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ProjectOpenResult, ProjectListing } from '@/common/types/storage/project';
+import type { ProjectOpenResult, ProjectListing } from '@/common/types/storage/projects/project';
 import { listProjects, openProject } from '@/storage/projects';
 import { Tap, contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';

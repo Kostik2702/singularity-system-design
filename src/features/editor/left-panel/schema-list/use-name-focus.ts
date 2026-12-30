@@ -4,7 +4,7 @@ import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import type {
   NameFieldFocus,
   NameFieldSelection,
-} from '@/common/types/features/editor/name-editor';
+} from '@/common/types/features/editor/left-panel/name-editor';
 import { isFocusFree } from '@/features/editor/left-panel/focus-row';
 
 export function useNameFocus(isPending: boolean): NameFieldFocus {

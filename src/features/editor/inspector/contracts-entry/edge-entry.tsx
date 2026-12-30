@@ -1,4 +1,4 @@
-import type { EdgeEntryProps } from '@/common/types/features/editor/contracts-entry';
+import type { EdgeEntryProps } from '@/common/types/features/editor/inspector/contracts-entry';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Icon } from '@/ui/components/icon';

@@ -1,4 +1,8 @@
-import type { TypeTileSize, TypeTileProps, TypeTileClasses } from '@/common/types/ui/type-tile';
+import type {
+  TypeTileSize,
+  TypeTileProps,
+  TypeTileClasses,
+} from '@/common/types/ui/components/type-tile';
 import { Icon } from '@/ui/components/icon';
 
 const sizeClass: Record<TypeTileSize, TypeTileClasses> = {

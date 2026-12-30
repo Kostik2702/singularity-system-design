@@ -5,8 +5,8 @@ import type {
 } from '@/common/types/features/contracts/contracts-screen';
 import type { FocusTarget } from '@/common/types/features/contracts/focus';
 import type { ContractListRow } from '@/common/types/features/contracts/rows';
-import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { FOCUS_TARGET } from '@/common/constants/features/contracts/focus-target';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
 import { listPlaces } from '@/features/contracts/focus';
 import { listNav } from './use-screen-view';
 

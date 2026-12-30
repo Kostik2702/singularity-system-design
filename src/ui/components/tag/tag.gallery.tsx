@@ -1,5 +1,5 @@
 import type { GalleryDefinition } from '@/common/types/ui/gallery';
-import type { TagSample } from '@/common/types/ui/tag';
+import type { TagSample } from '@/common/types/ui/components/tag';
 import { Tag } from './tag';
 
 const tones: TagSample[] = [

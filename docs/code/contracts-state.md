@@ -5,7 +5,7 @@ document, the view state, the session interface) is in
 [contracts/architecture.md](../contracts/architecture.md). This file holds what the types rely on and
 that document does not spell out.
 
-The types live in `src/common/types/features/editor/session-contracts.ts` and
+The types live in `src/common/types/features/editor/session-contracts/session-contracts.ts` and
 `session-contracts-context.ts`.
 
 ## `SessionContracts.leave`

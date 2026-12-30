@@ -2,7 +2,7 @@
 // A failed write in the middle of a project operation does not spoil the old files, and the manifest never points
 // at a missing file. The k-th write fails with `io`, on memory and on disk.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import {
   createProject,
   createSchema,

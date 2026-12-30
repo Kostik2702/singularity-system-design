@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { ReverseEdgeHookInput } from '@/common/types/features/editor/session-commands';
+import type { ReverseEdgeHookInput } from '@/common/types/features/editor/screen/session-commands';
 import { startReversal } from './reverse-edge';
 import { useReversalGate } from './use-reversal-gate';
 

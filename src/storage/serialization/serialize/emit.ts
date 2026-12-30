@@ -1,4 +1,4 @@
-import type { EmittedMembers, JsonEmitter } from '@/common/types/storage/serialize';
+import type { EmittedMembers, JsonEmitter } from '@/common/types/storage/serialization/serialize';
 import { isKeyedObject } from '@/storage/serialization/keyed-object';
 
 // Own emitter instead of JSON.stringify over a rebuilt object: a JS object lists integer-like

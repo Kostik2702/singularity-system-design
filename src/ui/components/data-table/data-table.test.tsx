@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { DataTableColumn, DataTableRow } from '@/common/types/ui/data-table';
+import type { DataTableColumn, DataTableRow } from '@/common/types/ui/components/data-table';
 import { DataTable } from './data-table';
 
 afterEach(cleanup);

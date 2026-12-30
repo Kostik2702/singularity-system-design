@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import type { Persistence } from '@/common/types/editor/persistence';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { createEditorStore, MERGE_WINDOW_MS } from '@/editor/core/store';
 import { AUTOSAVE_DELAY_MS, createPersistence } from '@/editor/persistence';
 import { ProjectOpError } from '@/features/editor/screen/errors';

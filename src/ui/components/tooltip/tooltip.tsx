@@ -1,6 +1,6 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import { useEffect, type FocusEvent } from 'react';
-import type { TooltipProps } from '@/common/types/ui/tooltip';
+import type { TooltipProps } from '@/common/types/ui/components/tooltip';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContractsCorruptReason } from '@/common/types/editor/store';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { blankSchema } from '@/model/fixtures';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { StorageError } from '@/storage/errors';

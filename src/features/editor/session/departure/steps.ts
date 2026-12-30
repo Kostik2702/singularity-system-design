@@ -1,6 +1,6 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { Session } from '@/common/types/features/editor/project-session';
-import type { DepartureStep } from '@/common/types/features/editor/session-departure';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { Session } from '@/common/types/features/editor/session/project-session';
+import type { DepartureStep } from '@/common/types/features/editor/session/session-departure';
 import {
   headToSchema,
   isStillHeading,

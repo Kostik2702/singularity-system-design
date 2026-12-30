@@ -1,4 +1,4 @@
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { contractsFileOf, loadSchema } from '@/storage/projects';
 import type { useAppContext } from '@/features/app-context';
 

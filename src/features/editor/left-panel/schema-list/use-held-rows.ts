@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import type { HeldRows, HeldRowsOptions } from '@/common/types/features/editor/held-rows';
-import type { HeldSchemaRow } from '@/common/types/features/editor/schema-list';
+import type {
+  HeldRows,
+  HeldRowsOptions,
+} from '@/common/types/features/editor/left-panel/held-rows';
+import type { HeldSchemaRow } from '@/common/types/features/editor/left-panel/schema-list';
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import { neighbours } from '@/features/editor/left-panel/focus-row';
 import { passFocusOn } from './row-focus';

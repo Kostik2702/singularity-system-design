@@ -3,7 +3,7 @@ import type {
   AskedSavedApartSchema,
   SavedApartSchema,
   SavedApartWindowProps,
-} from '@/common/types/features/editor/saved-apart';
+} from '@/common/types/features/editor/screen/saved-apart';
 import { useAppContext } from '@/features/app-context';
 import { watchForWay } from './watch-for-way';
 

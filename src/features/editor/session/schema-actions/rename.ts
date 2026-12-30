@@ -1,6 +1,6 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { SchemaOperationResult } from '@/common/types/features/editor/project-session';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { SchemaOperationResult } from '@/common/types/features/editor/session/project-session';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { renameSchema } from '@/storage/projects';
 import { bringContracts } from '@/features/editor/session/open-session';
 import { attempt, failOperation, inTurn, outcome } from '@/features/editor/session/operations';

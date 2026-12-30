@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MigrationTable } from '@/common/types/storage/migrations';
+import type { MigrationTable } from '@/common/types/storage/serialization/migrations';
 import { parseContractsFile } from './index';
 
 const BOM = String.fromCharCode(0xfeff);

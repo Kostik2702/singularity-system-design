@@ -1,7 +1,7 @@
 // @vitest-environment node
 // broken JSON, a missing field, a repeated id, a dangling link and a newer version are refused with a clear error
 import { describe, expect, it } from 'vitest';
-import type { FormatErrorCode } from '@/common/types/storage/format-error';
+import type { FormatErrorCode } from '@/common/types/storage/serialization/format-error';
 import { SCHEMA_FORMAT_VERSION } from '@/model';
 import { parseProjectFile, parseSchemaFile } from '@/storage/serialization';
 import { appErrors, kindOf, listDir, readFixture } from './support';

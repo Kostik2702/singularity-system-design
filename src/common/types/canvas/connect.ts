@@ -1,6 +1,6 @@
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { CommandDeps } from './command-deps';
-import type { PlacedNode } from './palette-drop';
+import type { PlacedNode } from './node/palette-drop';
 import type { Point } from './point';
 
 /** What React Flow gives of a finished connection; the sides it was dragged between are not stored. */

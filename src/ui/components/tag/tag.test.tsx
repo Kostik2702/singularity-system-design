@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TokenMap } from '@/common/types/ui/read-tokens';
-import type { TagTone } from '@/common/types/ui/tag';
+import type { TagTone } from '@/common/types/ui/components/tag';
 import { contrastRatio } from '@/ui/tokens/contrast';
 import { darkTokens, lightTokens } from '@/ui/tokens/read-tokens';
 import { Tag } from './tag';

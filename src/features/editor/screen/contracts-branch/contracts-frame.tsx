@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
-import type { ContractsBranchFrameProps } from '@/common/types/features/editor/contracts-branch';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
+import type { ContractsBranchFrameProps } from '@/common/types/features/editor/screen/contracts-branch';
 import { useEditor } from '@/editor';
 import { useTranslation } from '@/i18n';
 import { selectionEdges } from '@/model/contracts';

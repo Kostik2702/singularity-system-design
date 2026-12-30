@@ -1,7 +1,7 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { SchemaOperationResult } from '@/common/types/features/editor/project-session';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { SchemaOperationResult } from '@/common/types/features/editor/session/project-session';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { createSchema } from '@/storage/projects';
 import { depart } from '@/features/editor/session/departure';
 import { hand } from '@/features/editor/session/later-nodes';

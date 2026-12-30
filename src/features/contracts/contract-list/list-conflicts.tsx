@@ -1,5 +1,5 @@
 import type { ListConflictsProps } from '@/common/types/features/contracts/contract-list';
-import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contracts/contract-list-kind';
 import { ChainConflicts } from './chain-conflicts';
 
 export function ListConflicts({ model, edges, t, onOpenEdge }: ListConflictsProps) {

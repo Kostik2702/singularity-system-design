@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { SharedFilesProviderProps } from '@/common/types/features/editor/frame-alerts';
-import type { SharedSchemaFile } from '@/common/types/storage/project';
+import type { SharedFilesProviderProps } from '@/common/types/features/editor/screen/frame-alerts';
+import type { SharedSchemaFile } from '@/common/types/storage/projects/project';
 import { SharedFiles } from './shared-files-context';
 
 /**

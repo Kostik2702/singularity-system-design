@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ContractsFrameParts } from '@/common/types/features/contracts/contracts-screen';
-import type { ContractsBranchProps } from '@/common/types/features/editor/contracts-branch';
+import type { ContractsBranchProps } from '@/common/types/features/editor/screen/contracts-branch';
 import { createEditorStore, EditorProvider } from '@/editor';
 import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';

@@ -4,7 +4,7 @@ import type {
   CreateProjectDialogProps,
   NameFieldNotes,
 } from '@/common/types/features/projects/create-project-dialog';
-import type { ProjectError } from '@/common/types/storage/project';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { Dialog } from '@/ui/components/dialog';
 import { Input, isComposingKey } from '@/ui/components/input';

@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { HISTORY_STEP } from '@/common/constants/editor/history-step';
 import type { Point } from '@/common/types/canvas/point';
-import type { SessionCommandsInput } from '@/common/types/features/editor/session-commands';
-import type { HistoryStep } from '@/common/types/features/editor/session-view';
+import type { SessionCommandsInput } from '@/common/types/features/editor/screen/session-commands';
+import type { HistoryStep } from '@/common/types/features/editor/screen/session-view';
 import { DuplicateEdgeError } from '@/canvas';
 import { createCommandRunner, useEditor } from '@/editor';
 import type { ModelError } from '@/model/ops';

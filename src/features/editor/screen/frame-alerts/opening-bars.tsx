@@ -1,5 +1,8 @@
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
-import type { OpeningBar, OpeningBarsProps } from '@/common/types/features/editor/frame-alerts';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
+import type {
+  OpeningBar,
+  OpeningBarsProps,
+} from '@/common/types/features/editor/screen/frame-alerts';
 import { useTranslation } from '@/i18n';
 import { noticeText } from '@/features/editor/screen/errors';
 import { StoreBar } from './store-bar';

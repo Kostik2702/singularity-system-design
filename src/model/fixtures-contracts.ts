@@ -1,6 +1,6 @@
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
-import { HTTP_METHOD } from '@/common/constants/model/http-method';
+import { HTTP_METHOD } from '@/common/constants/model/contracts/http-method';
 
 export type RawEdgeLists = Record<string, unknown[]>;
 

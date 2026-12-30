@@ -4,7 +4,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { serializeContracts } from '@/storage/serialization';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
-import { saveContracts } from '@/storage/projects/contracts';
+import { saveContracts } from '@/storage/projects/contracts/contracts';
 import { createProject, createSchema } from '@/storage/projects/projects';
 import { FIRST_DAY, clockAt, mockSlowClock } from '@/storage/testing/clock';
 

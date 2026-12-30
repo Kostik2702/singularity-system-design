@@ -4,8 +4,8 @@ import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { ContractsBase } from '@/common/types/storage/contracts';
-import type { Project } from '@/common/types/storage/project';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
+import type { Project } from '@/common/types/storage/projects/project';
 import { dropOrphans } from '@/model/contracts';
 import { isTempFileName } from '@/storage/adapters/temp-file-name';
 import {

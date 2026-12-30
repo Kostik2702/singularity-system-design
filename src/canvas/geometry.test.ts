@@ -1,7 +1,7 @@
 import { Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import type { Point } from '@/common/types/canvas/point';
-import { sampleSchema } from './fixtures';
+import { sampleSchema } from './testing/fixtures';
 import { NODE_HANDLES, NO_DRAG, layoutPosition } from './geometry';
 import { HANDLE_SIZE, NODE_HEIGHT, NODE_WIDTH } from './metrics';
 

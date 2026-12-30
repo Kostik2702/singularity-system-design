@@ -1,5 +1,5 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
-import type { RadioCardProps } from '@/common/types/ui/radio-card';
+import type { RadioCardProps } from '@/common/types/ui/components/radio-card';
 import { joinClassNames } from '@/ui/components/styles';
 import { RadioCardItem } from './radio-card-item';
 

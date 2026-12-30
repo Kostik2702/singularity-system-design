@@ -1,5 +1,5 @@
 // The page of the project screen stands still: the left column, the right panel, the list of projects. The contracts
-// view is in contracts/ssd901-page-still.spec.ts.
+// view is in contracts/page-still.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
 import {
   areaToEnd,

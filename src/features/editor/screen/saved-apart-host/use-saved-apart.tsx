@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { EditorSession } from '@/common/types/features/editor/editor-session';
-import type { SavedApartViews } from '@/common/types/features/editor/saved-apart';
+import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
+import type { SavedApartViews } from '@/common/types/features/editor/screen/saved-apart';
 import { lacksContracts } from './lacks-contracts';
 import { LostBar } from './lost-bar';
 import { TextBar } from './text-bar';

@@ -3,7 +3,7 @@ import type {
   MigrationPlan,
   RawFile,
   MigrateResult,
-} from '@/common/types/storage/migrations';
+} from '@/common/types/storage/serialization/migrations';
 import { MIGRATION_ERROR } from '@/common/constants/storage/migration-error';
 import { CONTRACTS_FORMAT_VERSION, PROJECT_FORMAT_VERSION, SCHEMA_FORMAT_VERSION } from '@/model';
 

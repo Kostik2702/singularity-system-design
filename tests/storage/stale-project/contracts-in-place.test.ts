@@ -2,7 +2,7 @@
 // The entry of X comes back to project.json only with its contracts in place. What other programs do comes right after
 // the write of the contracts: before the second read of project.json.
 import { describe, expect, it } from 'vitest';
-import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { loadContracts, openProject } from '@/storage/projects';
 import { FIRST_DAY } from '@/storage/testing/clock';
 import {

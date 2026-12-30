@@ -4,8 +4,8 @@ import type {
   ProjectErrorPhase,
   ReservedFormatError,
 } from '@/common/types/features/app-context/project-error-text';
-import type { FormatError } from '@/common/types/storage/format-error';
-import type { ProjectError } from '@/common/types/storage/project';
+import type { FormatError } from '@/common/types/storage/serialization/format-error';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import { MODEL_ERROR } from '@/common/constants/model/model-error';
 import { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';

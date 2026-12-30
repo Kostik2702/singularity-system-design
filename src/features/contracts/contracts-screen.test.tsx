@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContractsBlock } from '@/common/types/editor/store';
 import type { Contract } from '@/common/types/model/contracts/contract';
-import type { ProjectError } from '@/common/types/storage/project';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import { ProjectOpError } from '@/features/app-context';
 import { withinStatus } from '@/features/app-context/test-support';
 import { http, mount, newStore, rowButton, webApi } from './test-support';

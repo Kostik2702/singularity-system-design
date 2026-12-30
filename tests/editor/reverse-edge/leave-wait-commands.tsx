@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import type { ProjectSession } from '@/common/types/features/editor/project-session';
+import type { ProjectSession } from '@/common/types/features/editor/session/project-session';
 import { useReversalGate, useSessionCommands } from '@/features/editor/screen/use-session-commands';
 
 export type Commands = ReturnType<typeof useSessionCommands>;

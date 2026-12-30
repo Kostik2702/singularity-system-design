@@ -2,9 +2,9 @@ import * as zod from 'zod/mini';
 import type { DataContract } from '@/common/types/model/contracts/contract';
 import type { ContractFormDefinition } from '@/common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
-import { DATA_OPERATION } from '@/common/constants/model/data-operation';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
-import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
+import { DATA_OPERATION } from '@/common/constants/model/contracts/data-operation';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
+import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contracts/contract-flow-tone';
 import { CodeItemSchema, commonShape, OptionalText, OptionalFields } from './parts';
 import {
   blocksWarnings,

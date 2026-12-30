@@ -3,7 +3,7 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';
-import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { EditorNotice } from '@/common/types/features/editor/screen/screen-notices';
 import { EditorProvider } from '@/editor';
 import { useSessionCommands } from '@/features/editor/screen/use-session-commands';
 import { createWorld, type WorldOptions } from './support';

@@ -1,8 +1,8 @@
 // The session of a project over a storage in memory. "Past the window" is a write straight to the folder,
 // which the session learns of only from its own next write.
 import { expect, vi } from 'vitest';
-import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
-import type { ProjectSession } from '@/common/types/features/editor/project-session';
+import type { EditorNotice } from '@/common/types/features/editor/screen/screen-notices';
+import type { ProjectSession } from '@/common/types/features/editor/session/project-session';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
 import {

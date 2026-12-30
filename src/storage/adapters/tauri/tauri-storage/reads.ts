@@ -1,6 +1,6 @@
 import { exists as fsExists, readDir, readFile, readTextFile, stat } from '@tauri-apps/plugin-fs';
 import type { StorageEntry, StorageEntryKind } from '@/common/types/storage/adapter';
-import type { KeyedTaskQueue } from '@/common/types/storage/encode-sliced';
+import type { KeyedTaskQueue } from '@/common/types/storage/serialization/encode-sliced';
 import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
 import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
 import { compareCodeUnits } from '@/storage/adapter';

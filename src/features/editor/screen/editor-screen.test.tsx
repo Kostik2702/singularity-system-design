@@ -4,7 +4,7 @@ import { Component, StrictMode, useEffect, useState, type ReactNode } from 'reac
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasProps } from '@/common/types/canvas/canvas';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import type { Settings } from '@/common/types/storage/settings';
 import { AUTOSAVE_DELAY_MS, useEditor } from '@/editor';
 import { initI18n } from '@/i18n';

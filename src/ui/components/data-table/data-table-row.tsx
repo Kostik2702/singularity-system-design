@@ -3,7 +3,7 @@ import type {
   DataTableColumn,
   DataTableRow,
   DataTableRowViewProps,
-} from '@/common/types/ui/data-table';
+} from '@/common/types/ui/components/data-table';
 import { joinClassNames } from '@/ui/components/styles';
 
 /** 10px is `px-2.5`; each level of nesting adds 16px, four steps of the grid. */

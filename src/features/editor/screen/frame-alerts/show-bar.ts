@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, type RefObject } from 'react';
-import type { EditorNotice as ScreenNotice } from '@/common/types/features/editor/screen-notices';
+import type { EditorNotice as ScreenNotice } from '@/common/types/features/editor/screen/screen-notices';
 
 /** Called by a bar that has just appeared or got a new message; does nothing outside the area. */
 export const ShowBar = createContext<(bar: HTMLElement) => void>(() => {});

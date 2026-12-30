@@ -3,7 +3,7 @@ import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import type {
   FocusAfterDeletion,
   SchemaDeletion,
-} from '@/common/types/features/editor/schema-deletion';
+} from '@/common/types/features/editor/left-panel/schema-deletion';
 import { focusRow, neighbours, screenOf } from '@/features/editor/left-panel/focus-row';
 
 export async function deleteSchema({ entry, rows, section, onDelete }: SchemaDeletion) {

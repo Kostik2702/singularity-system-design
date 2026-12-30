@@ -1,12 +1,12 @@
 import type { Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
 import type { ContractsBlock, EditorStore } from '@/common/types/editor/store';
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
-import type { ProjectError } from '@/common/types/storage/project';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import type { ValueOf } from '@/common/types/shared/value-of';
-import type { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import type { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
 import type { HISTORY_STEP } from '@/common/constants/editor/history-step';
 import type { AnnouncementAction, Announcer, HistoryStepNotice } from './announcer';
-import type { ContractEditActions } from './edit-actions';
+import type { ContractEditActions } from './edit/edit-actions';
 import type { ContractListPlaces, FocusTarget } from './focus';
 import type {
   ContractDetailModel,

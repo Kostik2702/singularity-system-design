@@ -1,7 +1,7 @@
 import type { ContractFormKey } from '@/common/types/model/contracts/contract';
 import type { UncheckedContract } from '@/common/types/model/contracts/contract-read';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import type { JsonEmitter } from '@/common/types/storage/serialize';
+import type { JsonEmitter } from '@/common/types/storage/serialization/serialize';
 import {
   CONTRACTS_FILE_KEYS,
   CONTRACT_FORM_WRITE_KEYS,

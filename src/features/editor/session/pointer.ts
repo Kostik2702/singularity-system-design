@@ -1,4 +1,4 @@
-import type { ReleaseWait } from '@/common/types/features/editor/release-wait';
+import type { ReleaseWait } from '@/common/types/features/editor/session/release-wait';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { DOM_SELECTOR } from '@/common/constants/shared/dom-selector';
 

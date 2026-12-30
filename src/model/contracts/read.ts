@@ -1,7 +1,7 @@
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractRead, UncheckedContract } from '@/common/types/model/contracts/contract-read';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import { CONTRACT_READ_ERROR } from '@/common/constants/model/contract-read-error';
+import { CONTRACT_READ_ERROR } from '@/common/constants/model/contracts/contract-read-error';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { isExactNumber } from './exact-number';
 import { CONTRACT_FORMS, isFormKey } from './forms/registry';

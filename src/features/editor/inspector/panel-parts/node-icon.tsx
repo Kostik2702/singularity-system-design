@@ -1,4 +1,4 @@
-import type { NodeIconProps } from '@/common/types/features/editor/panel-parts';
+import type { NodeIconProps } from '@/common/types/features/editor/inspector/panel-parts';
 import { getNodeType } from '@/model/registry';
 import { TypeTile } from '@/ui/components/type-tile';
 

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import type { ReversalGate } from '@/common/types/features/editor/session-commands';
+import type { ReversalGate } from '@/common/types/features/editor/screen/session-commands';
 
 export function useReversalGate(): ReversalGate {
   const isHeldRef = useRef(false);

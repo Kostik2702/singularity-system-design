@@ -5,7 +5,7 @@ import type { EditorState } from '@/common/types/editor/store';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { CommandDeps } from './command-deps';
 import type { ConnectDeps } from './connect';
-import type { NodeChangeDeps } from './node-moves';
+import type { NodeChangeDeps } from './node/node-moves';
 import type { Point } from './point';
 import type { SelectionDeps } from './selection-changes';
 

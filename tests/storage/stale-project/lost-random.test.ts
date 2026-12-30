@@ -2,7 +2,7 @@
 // Random runs: one window works while another program changes the entry and the two files of X before any call, and any
 // call may fail. Events alone judge it (`Meddler`); a failing run is cut down.
 import { expect, it } from 'vitest';
-import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { contractsFileOf } from '@/storage/projects';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { seededRandom } from '@/model/fixtures-random';

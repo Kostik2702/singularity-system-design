@@ -1,9 +1,9 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { OperationOptions } from '@/common/types/features/editor/project-session';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { OperationOptions } from '@/common/types/features/editor/session/project-session';
 import type {
   DepartureStep,
   SessionDeparture,
-} from '@/common/types/features/editor/session-departure';
+} from '@/common/types/features/editor/session/session-departure';
 import { headToSchema, stopAwaiting } from '@/features/editor/session/awaited-schema';
 import { supersede } from '@/features/editor/session/operations';
 import { tellRefusalSince } from '@/features/editor/session/pending-reversal';

@@ -2,7 +2,7 @@
 // Writes of a project opened with entries left out: the answer of a call, the disk after it and the files it must not
 // touch.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { contractsOf, markOf, ok, toJsonText } from '@tests/storage/stale-project/support';
 import type { Seed, Window, World } from '@tests/storage/stale-project/support';
 import { HOLIDAY } from '@/storage/testing/clock';

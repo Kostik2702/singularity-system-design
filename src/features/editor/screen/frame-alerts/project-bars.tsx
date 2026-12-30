@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { ProjectBarsProps } from '@/common/types/features/editor/frame-alerts';
+import type { ProjectBarsProps } from '@/common/types/features/editor/screen/frame-alerts';
 import { BarArea } from './bar-area';
 import { OpeningBars } from './opening-bars';
 import { SharedFileBars } from './shared-file-bars';

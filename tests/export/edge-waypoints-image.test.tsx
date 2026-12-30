@@ -2,9 +2,9 @@
 // orthogonalPath. The DOM snapshot is faked: the test reads d of the edge paths at the moment of shooting.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { orthogonalPath } from '@/canvas/edge-path';
-import { sampleSchema } from '@/canvas/fixtures';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { orthogonalPath } from '@/canvas/edge-path/edge-path';
+import { sampleSchema } from '@/canvas/testing/fixtures';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import { EDGE_CORNER_RADIUS } from '@/canvas/metrics';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { initI18n } from '@/i18n';

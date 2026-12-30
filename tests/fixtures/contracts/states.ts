@@ -1,5 +1,5 @@
 // Helpers of contracts file states and export for the export and compatibility tests (web build, ?storage=session).
-// They repeat the techniques of faults-states.spec.ts; the expectations are in the tests.
+// They repeat the techniques of faults/states.spec.ts; the expectations are in the tests.
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';

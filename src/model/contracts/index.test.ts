@@ -49,7 +49,9 @@ const HEAVY = [
 ];
 
 // What the first load must not carry
-const LAZY = ['ops', 'queue', 'chain', 'required'].map((name) => `${ROOT}/contracts/${name}.ts`);
+const LAZY = ['ops/ops', 'queue', 'chain', 'required'].map(
+  (name) => `${ROOT}/contracts/${name}.ts`,
+);
 
 describe('the light entry point of contracts', () => {
   const graph = [...reachable(`${ROOT}/contracts/light.ts`)];

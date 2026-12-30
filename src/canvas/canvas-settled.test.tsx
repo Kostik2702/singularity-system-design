@@ -7,8 +7,8 @@ import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
 import { Canvas } from './canvas';
 import { CanvasProvider } from './canvas-api';
-import { sampleSchema } from './fixtures';
-import { stubSheetDom } from './fixtures-dom';
+import { sampleSchema } from './testing/fixtures';
+import { stubSheetDom } from './testing/fixtures-dom';
 
 beforeAll(() => {
   initI18n('en');

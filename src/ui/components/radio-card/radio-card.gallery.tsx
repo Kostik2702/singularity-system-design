@@ -1,5 +1,5 @@
 import type { GalleryDefinition } from '@/common/types/ui/gallery';
-import type { RadioCardOption } from '@/common/types/ui/radio-card';
+import type { RadioCardOption } from '@/common/types/ui/components/radio-card';
 import { RadioCard } from './radio-card';
 
 const options: RadioCardOption[] = [

@@ -7,7 +7,7 @@ import { afterEach, expect, vi } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { contractsDoc, contractsSchema } from '@/editor/core/test-support';
 import {
   createProject,

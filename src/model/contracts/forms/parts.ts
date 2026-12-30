@@ -1,5 +1,5 @@
 import * as zod from 'zod/mini';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
 // Side effect first: format.ts sets `zod.config({ jitless: true })`, which must run before the first schema is
 // built (the window's CSP forbids eval), also when the heavy entry point is the first thing that loads.
 import '@/model/schema/format';

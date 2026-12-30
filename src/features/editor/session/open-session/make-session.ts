@@ -1,18 +1,18 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { Session } from '@/common/types/features/editor/project-session';
-import type { AsideCopy } from '@/common/types/features/editor/session-contracts';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { Session } from '@/common/types/features/editor/session/project-session';
+import type { AsideCopy } from '@/common/types/features/editor/session-contracts/session-contracts';
 import type {
   ContractsAsideNotice,
   ContractsStartedOverNotice,
   EditorNotice,
-} from '@/common/types/features/editor/screen-notices';
+} from '@/common/types/features/editor/screen/screen-notices';
 import type { Persistence } from '@/common/types/editor/persistence';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { ValueOf } from '@/common/types/shared/value-of';
 import { SCHEMA_COMMAND } from '@/common/constants/editor/schema-command';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
-import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/contracts-aside-cause';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
+import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/editor/contracts-aside-cause';
 import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
 import { createEditorStore, createPersistence } from '@/editor';
 import { createLazySessionContracts } from '@/features/editor/screen/lazy-session-contracts';

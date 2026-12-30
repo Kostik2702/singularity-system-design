@@ -3,4 +3,4 @@
  * The editor frame may still `import type` from here.
  */
 export { ContractsScreen } from './contracts-screen';
-export { flushContractDrafts } from './draft-flush';
+export { flushContractDrafts } from './edit/draft-flush';

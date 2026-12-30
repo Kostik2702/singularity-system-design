@@ -1,7 +1,7 @@
 // @vitest-environment node
 // The first write of the contracts of a schema over those of another one.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Tap, Window, World } from '@tests/storage/stale-project/support';
 import { backupCopies } from '@tests/storage/stale-project/observe';

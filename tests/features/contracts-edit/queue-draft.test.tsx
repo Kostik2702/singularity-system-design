@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContractsScreen } from '@/features/contracts/contracts-screen';
-import { flushContractDrafts } from '@/features/contracts/draft-flush';
+import { flushContractDrafts } from '@/features/contracts/edit/draft-flush';
 import {
   frame,
   mount,

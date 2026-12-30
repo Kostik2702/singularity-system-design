@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Project, ProjectResult } from '@/common/types/storage/project';
+import type { Project, ProjectResult } from '@/common/types/storage/projects/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, openProject } from '@/storage/projects';
 import { makeOldDate } from '@/storage/testing/clock';

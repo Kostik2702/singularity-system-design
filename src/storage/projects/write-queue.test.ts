@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage, createScriptedStorage } from '@/storage/testing/scripted-storage';
 import { nextTask } from '@/storage/testing/tasks';

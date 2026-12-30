@@ -1,5 +1,5 @@
 import type { NodeTypeDefinition } from '@/common/types/model/registry';
-import type { SelectOption } from '@/common/types/ui/select';
+import type { SelectOption } from '@/common/types/ui/components/select';
 
 export function typeOptions(
   definitions: readonly Pick<NodeTypeDefinition, 'key' | 'label'>[],

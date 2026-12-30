@@ -2,10 +2,10 @@ import type { ContractFlowTag } from '@/common/types/model/contracts/contract-fo
 import type { ContractRead } from '@/common/types/model/contracts/contract-read';
 import type { ContractDescription } from '@/common/types/model/contracts/description';
 import type { QueueCopy, QueueRole } from '@/common/types/model/contracts/queue';
-import type { QUEUE_GROUP } from '@/common/constants/features/queue-group';
-import type { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import type { QUEUE_GROUP } from '@/common/constants/features/contracts/queue-group';
+import type { QUEUE_ROLE } from '@/common/constants/model/contracts/queue-role';
 import type { ValueOf } from '@/common/types/shared/value-of';
-import type { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import type { CONTRACT_LIST_KIND } from '@/common/constants/features/contracts/contract-list-kind';
 import type { EdgeEndInfo } from './slice';
 
 export interface ContractRowStep {

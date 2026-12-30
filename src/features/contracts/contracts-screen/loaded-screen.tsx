@@ -4,7 +4,7 @@ import type {
   ContractsRetryContext,
   ContractsScreenFullProps,
 } from '@/common/types/features/contracts/contracts-screen';
-import { useDraftFlushTriggers } from '@/features/contracts/draft-flush';
+import { useDraftFlushTriggers } from '@/features/contracts/edit/draft-flush';
 import {
   useBlock,
   useContractsSlice,
@@ -12,7 +12,7 @@ import {
   useSchemaName,
 } from '@/features/contracts/slice';
 import { useAnnouncer } from '@/features/contracts/use-announcer';
-import { useEditActions } from '@/features/contracts/use-edit-actions';
+import { useEditActions } from '@/features/contracts/edit/use-edit-actions';
 import { useTranslate } from '@/features/contracts/use-t';
 import { bodyOf } from './screen-body';
 import { contentOf } from './screen-content';

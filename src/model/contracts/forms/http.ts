@@ -12,10 +12,10 @@ import type {
   ContractFlowTone,
 } from '@/common/types/model/contracts/contract-form';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
-import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
-import { HTTP_METHOD } from '@/common/constants/model/http-method';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
-import { CONTRACT_WARNING } from '@/common/constants/model/contract-warning';
+import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contracts/contract-flow-tone';
+import { HTTP_METHOD } from '@/common/constants/model/contracts/http-method';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
+import { CONTRACT_WARNING } from '@/common/constants/model/contracts/contract-warning';
 import { partsWithSteps } from '@/model/contracts/part-step';
 import { commonShape, HttpResponseSchema, OptionalText, OptionalFields } from './parts';
 import {

@@ -7,7 +7,7 @@ import {
   nodeDeselected,
   nodeDragging,
   nodeSelected,
-} from './fixtures-changes';
+} from './testing/fixtures-changes';
 import { applySelectionChanges, handleEdgeChanges } from './selection-changes';
 
 describe('applySelectionChanges', () => {

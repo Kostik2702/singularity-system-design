@@ -1,5 +1,5 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { ReversalEnd } from '@/common/types/features/editor/project-session';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { ReversalEnd } from '@/common/types/features/editor/session/project-session';
 import { stopAwaiting } from './awaited-schema';
 import { setState } from './session-context';
 

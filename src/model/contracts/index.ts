@@ -14,7 +14,7 @@ export {
   removeContractPart,
   reverseEdgeContracts,
   setContractValue,
-} from './ops';
+} from './ops/ops';
 export { partAddresses, partKeys, partStep } from './part-step';
 export {
   directionFor,

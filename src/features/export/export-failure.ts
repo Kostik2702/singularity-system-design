@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { EXPORT_STAGE } from '@/common/constants/features/export-stage';
+import { EXPORT_STAGE } from '@/common/constants/features/export/export-stage';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { CONTRACTS_NAMESPACE } from '@/i18n';
 import { errorReason, failedPathText, ProjectOpError } from '@/features/app-context';

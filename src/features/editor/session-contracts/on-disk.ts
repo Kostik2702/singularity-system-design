@@ -1,14 +1,14 @@
 import type {
   ContractsWriteWatch,
   SessionContractsContext,
-} from '@/common/types/features/editor/session-contracts-context';
+} from '@/common/types/features/editor/session-contracts/session-contracts-context';
 import type {
   ContractsBase,
   ContractsWriteResult,
   ContractsWriteValue,
-} from '@/common/types/storage/contracts';
-import type { SeenWriteFailure } from '@/common/types/features/editor/session-contracts';
-import type { Project, ProjectResult } from '@/common/types/storage/project';
+} from '@/common/types/storage/projects/contracts/contracts';
+import type { SeenWriteFailure } from '@/common/types/features/editor/session-contracts/session-contracts';
+import type { Project, ProjectResult } from '@/common/types/storage/projects/project';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { contractsFileOf } from '@/storage/projects';
 

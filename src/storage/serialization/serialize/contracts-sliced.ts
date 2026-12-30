@@ -1,6 +1,6 @@
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import type { EncodeSlicedOptions } from '@/common/types/storage/encode-sliced';
-import type { GlobalWithScheduler } from '@/common/types/storage/serialize';
+import type { EncodeSlicedOptions } from '@/common/types/storage/serialization/encode-sliced';
+import type { GlobalWithScheduler } from '@/common/types/storage/serialization/serialize';
 import { CONTRACTS_FILE_KEYS, unmarkExactNumbers } from '@/model';
 import { isKeyedObject } from '@/storage/serialization/keyed-object';
 import { emitContract, serializeContracts } from './contracts-file';

@@ -1,0 +1,76 @@
+import type { RefObject } from 'react';
+import { CONTRACT_COMMAND } from '@/common/constants/editor/contract-command';
+import type { ContractCommand } from '@/common/types/editor/contract-commands';
+import type {
+  EditActionsContext,
+  MessageFix,
+} from '@/common/types/features/contracts/edit/edit-actions';
+import type { ContractEditCommands } from '@/common/types/features/contracts/edit/edit-context';
+import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
+import {
+  announceJoined,
+  announceMerged,
+  contentOf,
+  copiesBefore,
+  copiesNow,
+  dispatchOrAnnounce,
+  runCounting,
+} from './run-command';
+
+// Commands outlive a render (memoised cells and draft flushers hold them),
+// so they use the context of the latest commit (`latest.current`).
+export function createEditCommands(
+  latest: RefObject<EditActionsContext>,
+  edgeId: string,
+  contractId: string,
+): ContractEditCommands {
+  const ids = { edgeId, contractId };
+  const dispatch = (command: ContractCommand) => dispatchNow(latest.current, command, ids);
+
+  return {
+    set: (path, value) =>
+      dispatch({ type: CONTRACT_COMMAND.setContractValue, ...ids, path, value }),
+    addPart: (path, part) =>
+      dispatch({ type: CONTRACT_COMMAND.addContractPart, ...ids, path, part }),
+    removePart: (path, partId) =>
+      dispatch({ type: CONTRACT_COMMAND.removeContractPart, ...ids, path, partId }),
+    movePart: (path, partId, to) =>
+      dispatch({ type: CONTRACT_COMMAND.moveContractPart, ...ids, path, partId, to }),
+    fixMessage: (path, value) => fixMessage(latest.current, ids, { path, value }),
+  };
+}
+
+function dispatchNow(
+  now: EditActionsContext,
+  command: ContractCommand,
+  { edgeId, contractId }: EdgeContractRef,
+): void {
+  const queueEnd = now.slice.edges.find((edge) => edge.id === edgeId)?.queueEnd ?? null;
+
+  runCounting(now, command, { edge: { id: edgeId, queueEnd }, contractId });
+}
+
+// A rename and a filled-in description are one command, hence one undo step.
+function fixMessage(
+  now: EditActionsContext,
+  ids: EdgeContractRef,
+  { path, value }: MessageFix,
+): void {
+  const { edgeId, contractId } = ids;
+
+  now.setJoined(null);
+  const before = copiesBefore(now, edgeId, contractId);
+  const content = contentOf(now, edgeId, contractId);
+
+  if (!dispatchOrAnnounce(now, { type: CONTRACT_COMMAND.joinQueueMessage, ...ids, path, value })) {
+    return;
+  }
+
+  if (contentOf(now, edgeId, contractId) !== content) {
+    announceJoined(now, contractId);
+
+    return;
+  }
+
+  announceMerged(now, { before, after: copiesNow(now, edgeId, contractId) }, edgeId);
+}

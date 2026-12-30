@@ -2,7 +2,7 @@ import type { ChainMessages, SortableChainItem } from '@/common/types/model/cont
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { QueueMember } from '@/common/types/model/contracts/queue';
 import type { SchemaGraph, ChainContractSelection } from '@/common/types/model/contracts/selection';
-import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import { QUEUE_ROLE } from '@/common/constants/model/contracts/queue-role';
 import { compareCodePoints, isNamed, queueMembers, hasSameContent } from './queue';
 
 /**

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { InspectorEntry } from '@/common/types/features/editor/inspector-view';
+import type { InspectorEntry } from '@/common/types/features/editor/inspector/inspector-view';
 import { initI18n, setLanguage } from '@/i18n';
 import { ContractsEntry } from './contracts-entry';
 

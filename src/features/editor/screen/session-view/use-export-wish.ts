@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { EditorSession } from '@/common/types/features/editor/editor-session';
-import type { Session } from '@/common/types/features/editor/project-session';
+import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
+import type { Session } from '@/common/types/features/editor/session/project-session';
 import { somethingBegun } from '@/features/editor/screen/project-session';
 
 export function useExportWish(session: Session | null, model: EditorSession) {

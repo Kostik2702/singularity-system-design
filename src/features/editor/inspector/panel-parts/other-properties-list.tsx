@@ -1,4 +1,4 @@
-import type { OtherPropertiesProps } from '@/common/types/features/editor/panel-parts';
+import type { OtherPropertiesProps } from '@/common/types/features/editor/inspector/panel-parts';
 import { useTranslation } from '@/i18n';
 
 export function OtherProperties({ items }: OtherPropertiesProps) {

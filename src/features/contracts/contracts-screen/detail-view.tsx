@@ -6,11 +6,11 @@ import type {
 import type { ContractListRow } from '@/common/types/features/contracts/rows';
 import type { SliceEdge } from '@/common/types/features/contracts/slice';
 import type { ContractFormKey } from '@/common/types/model/contracts/contract';
-import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
-import { CONTRACT_ROLE } from '@/common/constants/features/contract-role';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
-import { ContractDetail } from '@/features/contracts/contract-detail';
-import { EditorHost } from '@/features/contracts/contract-editor';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contracts/contract-list-kind';
+import { CONTRACT_ROLE } from '@/common/constants/features/contracts/contract-role';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
+import { ContractDetail } from '@/features/contracts/detail/contract-detail';
+import { EditorHost } from '@/features/contracts/edit/contract-editor';
 import { rolesOf } from '@/features/contracts/roles';
 import { participantOf } from '@/features/contracts/rows';
 import { selectionKey } from '@/features/contracts/slice';

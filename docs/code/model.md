@@ -91,7 +91,7 @@ an object) cannot be cleared. The sets equal the Zod schemas of `forms/**` (`req
 
 ## Operations on contracts
 
-Each operation of `ops*.ts` is the body of an Immer recipe over the draft of the contracts document:
+Each operation of `contracts/ops/*.ts` is the body of an Immer recipe over the draft of the contracts document:
 `produce(doc, (d) => op(d, graph, args))`. The schema (`graph`) is only read. All checks run before
 the first write, so a `ModelError` leaves the draft untouched; a plain object works too. The ids
 come from the caller.

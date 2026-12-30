@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReversalEnd } from '@/common/types/features/editor/project-session';
-import type { Project } from '@/common/types/storage/project';
+import type { ReversalEnd } from '@/common/types/features/editor/session/project-session';
+import type { Project } from '@/common/types/storage/projects/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, loadSchema } from '@/storage/projects';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';

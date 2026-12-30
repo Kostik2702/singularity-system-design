@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { ExportState } from '@/common/types/features/export/export-dialog';
 import type { ExportFormat, ExportScope } from '@/common/types/features/export/export-files';
-import { EXPORT_SCOPE } from '@/common/constants/features/export-scope';
-import { EXPORT_FORMAT } from '@/common/constants/features/export-format';
+import { EXPORT_SCOPE } from '@/common/constants/features/export/export-scope';
+import { EXPORT_FORMAT } from '@/common/constants/features/export/export-format';
 
 export function useExportState(savedFolder: string | undefined): ExportState {
   const [scope, setScope] = useState<ExportScope>(EXPORT_SCOPE.currentDiagram);

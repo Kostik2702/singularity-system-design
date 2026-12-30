@@ -1,6 +1,9 @@
-import { NODE_EDGE_DIRECTION } from '@/common/constants/features/node-edge-direction';
+import { NODE_EDGE_DIRECTION } from '@/common/constants/features/editor/node-edge-direction';
 import { EDGE_ARROWS } from '@/common/constants/model/edge-arrows';
-import type { NodeEdgeDirection, NodeEdgesProps } from '@/common/types/features/editor/node-panel';
+import type {
+  NodeEdgeDirection,
+  NodeEdgesProps,
+} from '@/common/types/features/editor/inspector/node-panel';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import { useTranslation } from '@/i18n';
 import { getEdgeType } from '@/model/registry';

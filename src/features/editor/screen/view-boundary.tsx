@@ -2,7 +2,7 @@ import { Component } from 'react';
 import type {
   ViewBoundaryProps,
   ViewBoundaryState,
-} from '@/common/types/features/editor/view-boundary';
+} from '@/common/types/features/editor/screen/view-boundary';
 
 /**
  * A chunk that does not load or a view that fails to draw must not take the editor down: the user

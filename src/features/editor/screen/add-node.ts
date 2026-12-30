@@ -16,8 +16,8 @@ import type {
   NewNodePlacing,
   NewNodeSpot,
   RowSearch,
-} from '@/common/types/features/editor/add-node';
-import type { PlacedNode } from '@/common/types/canvas/palette-drop';
+} from '@/common/types/features/editor/screen/add-node';
+import type { PlacedNode } from '@/common/types/canvas/node/palette-drop';
 import type { Point } from '@/common/types/canvas/point';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { SchemaFile } from '@/common/types/model/schema/schema';

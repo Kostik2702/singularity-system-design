@@ -10,10 +10,10 @@ import type { CanvasProps } from '@/common/types/canvas/canvas';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { useTranslation } from '@/i18n';
 import type { ModelError } from '@/model/ops';
-import { releaseLaneCache } from '@/canvas/edge-lanes';
-import { FlowEdge } from '@/canvas/flow-edge';
-import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE } from '@/canvas/flow-edges';
-import { FLOW_NODE_TYPE } from '@/canvas/flow-nodes';
+import { releaseLaneCache } from '@/canvas/edge-path/edge-lanes';
+import { FlowEdge } from '@/canvas/edge/flow-edge';
+import { FLOW_EDGE_TYPE, LOOP_EDGE_TYPE } from '@/canvas/flow-conversion/flow-edges';
+import { FLOW_NODE_TYPE } from '@/canvas/flow-conversion/flow-nodes';
 import {
   EDGE_STROKE_SELECTED,
   FIT_VIEW_MAX_ZOOM,
@@ -22,8 +22,8 @@ import {
   ZOOM_MIN,
 } from '@/canvas/metrics';
 import { PanHint, usePanHint } from '@/canvas/pan-hint';
-import { SchemaNode } from '@/canvas/schema-node';
-import { SelfLoopEdge } from '@/canvas/self-loop-edge';
+import { SchemaNode } from '@/canvas/node/schema-node';
+import { SelfLoopEdge } from '@/canvas/edge/self-loop-edge';
 import { useSheetController } from '@/canvas/sheet-controller';
 import { SheetContextProvider } from '@/canvas/sheet-context';
 import { SettledSignal } from './settled-signal';

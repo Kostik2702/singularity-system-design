@@ -5,7 +5,7 @@ import os from 'node:os';
 import nodePath from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {
   contractsFileOf,
@@ -294,7 +294,7 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 }
 
-// The rule of the copy name lives in three places (freeAsidePath, ASIDE_TAIL, contracts-sweep ASIDE_NAME). For the
+// The rule of the copy name lives in three places (freeAsidePath, ASIDE_TAIL, contracts/sweep ASIDE_NAME). For the
 // names freeAsidePath can make (stamp as compactStamp writes it, -n with n >= 2) they must agree: reuse keeps the
 // name and the sweep keeps it reserved.
 describe('C1 the name rule of reuse and of the sweep agree on the names freeAsidePath makes', () => {

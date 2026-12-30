@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { isTempFileName } from '@/storage/adapters/temp-file-name';
 import { fake, fsModule, ipc } from '@/storage/adapters/tauri/fake-plugin-fs';
 import { createTauriStorage } from '@/storage/adapters/tauri';

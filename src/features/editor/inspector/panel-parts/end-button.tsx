@@ -1,4 +1,4 @@
-import type { EdgeEndButtonProps } from '@/common/types/features/editor/panel-parts';
+import type { EdgeEndButtonProps } from '@/common/types/features/editor/inspector/panel-parts';
 import { getNodeType } from '@/model/registry';
 import { Icon } from '@/ui/components/icon';
 import { ListItem } from '@/ui/components/list-item';

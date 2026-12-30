@@ -1,7 +1,7 @@
 import type {
   NavigatorWithBrands,
   LabelledShortcut,
-} from '@/common/types/features/editor/shortcut-label';
+} from '@/common/types/features/editor/screen/shortcut-label';
 
 const SHORTCUT_PLATFORM = {
   other: 'other',

@@ -1,10 +1,10 @@
 import type { TFunction } from 'i18next';
 import { useCallback, useMemo, useState } from 'react';
 import type { DrawnState } from '@/common/types/canvas/sheet-controller';
-import { labelLayer as labelLayerOf } from '@/canvas/edge-style';
-import { createFlowEdges } from '@/canvas/flow-edges';
-import { createFlowNodes } from '@/canvas/flow-nodes';
-import { spokenNames } from '@/canvas/spoken-names';
+import { labelLayer as labelLayerOf } from '@/canvas/edge/edge-style';
+import { createFlowEdges } from '@/canvas/flow-conversion/flow-edges';
+import { createFlowNodes } from '@/canvas/flow-conversion/flow-nodes';
+import { spokenNames } from '@/canvas/flow-conversion/spoken-names';
 
 /** `resync` hands nodes to React Flow anew. */
 export function useSheetElements(t: TFunction, { schema, selection, dragged }: DrawnState) {

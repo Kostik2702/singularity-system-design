@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import type { MaybeSessionViewProps } from '@/common/types/features/editor/session-view';
+import type { MaybeSessionViewProps } from '@/common/types/features/editor/screen/session-view';
 import { EditorProvider } from '@/editor';
 import { EditorFrame } from '@/features/editor/screen/editor-layout';
 import { SessionColumn } from './session-column';
 import { useExportWish } from './use-export-wish';
 import { useKeptFocus } from './use-kept-focus';
-import { ViewSwitch } from './view-switch';
+import { ViewSwitch } from './view-switch/view-switch';
 
 /**
  * The key starts every opening from a clean subtree. The left column and the wish to export stand

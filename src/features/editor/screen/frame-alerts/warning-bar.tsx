@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { WarningBarProps } from '@/common/types/features/editor/frame-alerts';
+import type { WarningBarProps } from '@/common/types/features/editor/screen/frame-alerts';
 import { useTranslation } from '@/i18n';
 import { Notice } from '@/ui/components/notice';
 import { focusAfterBar, handOnFocus } from './bar-focus';

@@ -4,8 +4,8 @@ import type {
 } from '@/common/types/features/contracts/contracts-screen';
 import type { ContractsSlice, SliceEdge } from '@/common/types/features/contracts/slice';
 import type { Translate } from '@/common/types/features/contracts/translate';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
-import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contracts/contract-list-kind';
 import { edgeArrow, getEdgeType } from '@/model/registry';
 import { rowTitle } from '@/features/contracts/contract-row';
 import { participantOf } from '@/features/contracts/rows';

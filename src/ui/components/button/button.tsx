@@ -4,7 +4,7 @@ import type {
   ButtonSize,
   ButtonProps,
   ButtonSizeClasses,
-} from '@/common/types/ui/button';
+} from '@/common/types/ui/components/button';
 import { joinClassNames, focusRing } from '@/ui/components/styles';
 
 /** A button under `aria-disabled` keeps the focus and looks like a `disabled` one: no hover colours either. */

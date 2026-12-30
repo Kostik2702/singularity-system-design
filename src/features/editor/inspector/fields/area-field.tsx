@@ -1,5 +1,5 @@
 import type { ChangeEvent } from 'react';
-import type { InspectorAreaFieldProps } from '@/common/types/features/editor/inspector-fields';
+import type { InspectorAreaFieldProps } from '@/common/types/features/editor/inspector/inspector-fields';
 import { Textarea } from '@/ui/components/textarea';
 import {
   useBlurOnOverlayOpen,

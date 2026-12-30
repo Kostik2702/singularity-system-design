@@ -1,7 +1,7 @@
 import type {
   ProjectSession,
   ProjectSessionOptions,
-} from '@/common/types/features/editor/project-session';
+} from '@/common/types/features/editor/session/project-session';
 import { holdFirst } from '@/features/editor/session/first-schema-hold';
 import { addLater, takeLater, canTakeLater } from '@/features/editor/session/later-nodes';
 import { answerLeave } from '@/features/editor/session/leave-question';

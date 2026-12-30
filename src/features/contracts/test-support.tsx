@@ -12,14 +12,14 @@ import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { CONTRACTS_LOAD_RESULT } from '@/common/constants/editor/contracts-load-result';
 import { NODE_TYPE } from '@/common/constants/model/node-type';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
-import { HTTP_METHOD } from '@/common/constants/model/http-method';
+import { HTTP_METHOD } from '@/common/constants/model/contracts/http-method';
 import type { ValueOf } from '@/common/types/shared/value-of';
 import { LANGUAGE } from '@/common/constants/shared/language';
 import { createEditorStore } from '@/editor';
 import { initI18n } from '@/i18n';
 import { emptyContractsFile } from '@/model';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
 import { createNode } from '@/model/fixtures-graph';
 import { ContractsScreen } from './contracts-screen';
 

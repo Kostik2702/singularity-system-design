@@ -3,7 +3,7 @@ import type {
   ExportErrorDetails,
 } from '@/common/types/features/export/export-files';
 import type { ValueOf } from '@/common/types/shared/value-of';
-import type { EXPORT_STAGE } from '@/common/constants/features/export-stage';
+import type { EXPORT_STAGE } from '@/common/constants/features/export/export-stage';
 
 /**
  * `read`: a schema file of the project, or (with `contracts`) the contracts file of a schema; `write`: the export

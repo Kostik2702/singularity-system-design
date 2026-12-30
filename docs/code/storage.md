@@ -308,7 +308,7 @@ after the repeated run succeeds, if it still is of this schema and is not the ne
 
 ## File names and owners
 
-### `pathKey` (in `contracts-sweep/names.ts`)
+### `pathKey` (in `contracts/sweep/names.ts`)
 
 The key two paths are compared by. One pass of the fold APFS applies to a name is Unicode NFC, then case. It is wider
 than `toLowerCase`: `ß` is `ss` (`toUpperCase` gives `SS`) and `ſ` is `s`. The final NFC puts the result back into one
@@ -398,7 +398,7 @@ ids of the live entries are taken at the first path that has an id, so a pass wi
 
 ## Contracts files
 
-### Lazy code: `contracts-lazy.ts`
+### Lazy code: `contracts/lazy.ts`
 
 Reading and writing a contracts file is behind `import()`: the barrel of the storage must not import `./contracts`
 statically, or its code would be part of the first load. All callers of the barrel come here, the editor session
@@ -406,7 +406,7 @@ included. Only the calls made before the code is loaded wait for it; they share 
 they were made. A failure is not kept. Once the code is loaded this is a plain call: an `import()` of a loaded module is
 still a task of its own in the browser, and a frame fits between the click that asks for an export and its result.
 
-The part that the operations on schemas and the writes of `project.json` need (`contracts-sweep/`: the naming of the
+The part that the operations on schemas and the writes of `project.json` need (`contracts/sweep/`: the naming of the
 files, whose a file is, the removal of the files of a deleted schema) stays in the first load.
 
 ### `loadContracts`

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // What every storage answer says of schemas taken out of the project, in memory and in a real folder. The screens of
-// the same cases are in tests/editor/stale-project/gone-*.test.tsx.
+// the same cases are in tests/editor/stale-project/gone/*.test.*.
 import { afterEach, describe, expect, it } from 'vitest';
 import { ACTS, createScene, cleanup as cleanupScene } from '@tests/storage/foreign-project/support';
 import { idsIn } from '@tests/storage/shared-file/support';

@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from '@/i18n';
 import { LazyWindow } from '@/features/app-context';
-import type { ExportHostProps } from '@/common/types/features/editor/export-host';
+import type { ExportHostProps } from '@/common/types/features/editor/screen/export-host';
 
 function subscribeToNothing() {
   return () => {};

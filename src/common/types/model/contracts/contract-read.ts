@@ -1,5 +1,5 @@
 import type { ValueOf } from '@/common/types/shared/value-of';
-import type { CONTRACT_READ_ERROR } from '@/common/constants/model/contract-read-error';
+import type { CONTRACT_READ_ERROR } from '@/common/constants/model/contracts/contract-read-error';
 import type { Contract } from './contract';
 
 export type ContractRead = KnownContractRead | UnknownContractRead;

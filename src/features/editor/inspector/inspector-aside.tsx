@@ -1,4 +1,4 @@
-import type { InspectorAsideProps } from '@/common/types/features/editor/inspector-aside';
+import type { InspectorAsideProps } from '@/common/types/features/editor/inspector/inspector-aside';
 import { useTranslation } from '@/i18n';
 
 const panelClass = 'flex min-w-75 flex-1 flex-col gap-3.5 border-l border-border bg-panel p-3';

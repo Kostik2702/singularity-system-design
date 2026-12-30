@@ -275,7 +275,9 @@ test.describe('en', () => {
       setup: async (page) => {
         const { contractsPath } = await openWorld(page, tokenWorld());
 
-        await page.route('**/src/storage/projects/contracts.ts*', (route) => route.abort());
+        await page.route('**/src/storage/projects/contracts/contracts.ts*', (route) =>
+          route.abort(),
+        );
 
         return contractsPath;
       },

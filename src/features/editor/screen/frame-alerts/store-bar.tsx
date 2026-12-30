@@ -1,5 +1,5 @@
 import { useReducer } from 'react';
-import type { StoreBarProps } from '@/common/types/features/editor/frame-alerts';
+import type { StoreBarProps } from '@/common/types/features/editor/screen/frame-alerts';
 import { WarningBar } from './warning-bar';
 
 /** A store lives for one opening of a schema: a bar closed for it stays closed that long. */

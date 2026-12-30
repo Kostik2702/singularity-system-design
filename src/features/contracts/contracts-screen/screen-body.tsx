@@ -10,7 +10,7 @@ import type { ContractListModel } from '@/common/types/features/contracts/rows';
 import type { SliceEdge } from '@/common/types/features/contracts/slice';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
-import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contracts/contract-list-kind';
 import { BlockedPanel } from '@/features/contracts/blocked-panel';
 import { ContractList } from '@/features/contracts/contract-list';
 import { LoadingPlaceholder } from '@/features/contracts/loading-placeholder';

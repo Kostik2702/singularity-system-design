@@ -1,5 +1,5 @@
-import type { LeaveDialogProps } from '@/common/types/features/editor/leave-dialog';
-import { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
+import type { LeaveDialogProps } from '@/common/types/features/editor/screen/leave-dialog';
+import { LEAVE_ANSWER } from '@/common/constants/features/editor/leave-answer';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 

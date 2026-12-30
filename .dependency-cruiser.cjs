@@ -10,6 +10,15 @@ function layerPath(layer) {
 
 const SHARED = '^src/common/(?:types|constants)/shared/';
 
+const TESTING_AT_ANY_DEPTH = '(testing/|.*/testing/)';
+/** Helpers of tests: a `testing/` folder of any layer. */
+const TESTING = `^src/${TESTING_AT_ANY_DEPTH}`;
+const TESTING_FOLDER = '(^|/)testing/';
+
+function testingOf(layer) {
+  return `^src/${layer}/${TESTING_AT_ANY_DEPTH}`;
+}
+
 function onlyLayers(layer, allowed, exempt = []) {
   return {
     name: `layer-${layer}-allowed-imports`,
@@ -41,19 +50,14 @@ function onlyEntryPoints(layer, entryPoints, testOnly = []) {
   };
 }
 
-function onlyForTests(name, testPath) {
+function onlyForTests(name, testPath, testData = []) {
   return {
     name,
     severity: 'error',
-    comment: `${testPath} is test data: only *.test.ts(x), src/canvas/fixtures*, */test-support.ts(x) and the folder itself import it.`,
+    comment: `${testPath} is test data: only *.test.ts(x), */test-support.ts(x), a testing/ folder, ${['the folder itself', ...testData].join(', ')} import it.`,
     from: {
       path: '^src/',
-      pathNot: [
-        testPath,
-        '\\.test\\.tsx?$',
-        '^src/canvas/fixtures[^/]*$',
-        '(^|/)test-support\\.tsx?$',
-      ],
+      pathNot: [testPath, '\\.test\\.tsx?$', TESTING, '(^|/)test-support\\.tsx?$', ...testData],
     },
     to: { path: testPath },
   };
@@ -154,19 +158,12 @@ module.exports = {
       name: 'canvas-only-through-index',
       severity: 'error',
       comment:
-        'Outside src/canvas, src/** imports the canvas only through src/canvas/index.ts. Only *.test.ts(x) may take src/canvas/fixtures*. src/common/types/canvas is a part of the canvas.',
+        'Outside src/canvas, src/** imports the canvas only through src/canvas/index.ts and its testing/ folders (see testing-only-for-tests). src/common/types/canvas is a part of the canvas.',
       from: { path: '^src/', pathNot: layerPath('canvas') },
       to: {
         path: '^src/canvas/',
-        pathNot: ['^src/canvas/index\\.ts$', '^src/canvas/fixtures[^/]*$'],
+        pathNot: ['^src/canvas/index\\.ts$', testingOf('canvas')],
       },
-    },
-    {
-      name: 'canvas-fixtures-only-for-tests',
-      severity: 'error',
-      comment: 'src/canvas/fixtures* is test data: outside src/canvas only *.test.ts(x) import it.',
-      from: { path: '^src/', pathNot: ['^src/canvas/', '\\.test\\.tsx?$'] },
-      to: { path: '^src/canvas/fixtures[^/]*$' },
     },
     onlyEntryPoints(
       'model',
@@ -180,7 +177,7 @@ module.exports = {
         '^src/model/contracts/light\\.ts$',
         '^src/model/contracts/forms/index\\.ts$',
       ],
-      ['^src/model/fixtures'],
+      ['^src/model/fixtures', testingOf('model')],
     ),
     onlyEntryPoints(
       'storage',
@@ -191,7 +188,7 @@ module.exports = {
         '^src/storage/adapters/memory/memory-storage\\.ts$',
         '^src/storage/adapters/tauri/index\\.ts$',
       ],
-      ['^src/storage/testing/'],
+      [testingOf('storage')],
     ),
     onlyEntryPoints(
       'export',
@@ -200,7 +197,7 @@ module.exports = {
         '^src/export/markdown/index\\.ts$',
         '^src/export/contracts/index\\.ts$',
       ],
-      [EXPORT_LABELS_FIXTURE],
+      [EXPORT_LABELS_FIXTURE, testingOf('export')],
     ),
     {
       // The locale test takes the label keys from the export fixture, not from a literal list. The layer and
@@ -213,7 +210,7 @@ module.exports = {
       to: { path: EXPORT_LABELS_FIXTURE },
     },
     onlyForTests('model-fixtures-only-for-tests', '^src/model/fixtures'),
-    onlyForTests('storage-testing-only-for-tests', '^src/storage/testing/'),
+    onlyForTests('testing-only-for-tests', TESTING, ['^src/model/fixtures', '\\.fixture\\.tsx?$']),
     onlyLayers('storage', ['model']),
     onlyLayers('export', ['model']),
     onlyLayers('editor', ['model', 'storage']),
@@ -230,16 +227,16 @@ module.exports = {
     featureOnlyThroughIndex({
       name: 'feature-only-through-index',
       comment:
-        'A feature takes another one only through its index.ts. The exception use-change-projects-folder.ts imports app-context itself, so an export through index would be a cycle. For */test-support.ts(x) see feature-only-through-index-tests.',
+        'A feature takes another one only through its index.ts. The exception use-change-projects-folder.ts imports app-context itself, so an export through index would be a cycle. For */test-support.ts(x) and */testing/ see feature-only-through-index-tests.',
       from: { path: '^src/features/([^/]+)/', pathNot: '\\.test\\.tsx?$' },
       allowed: [],
     }),
     featureOnlyThroughIndex({
       name: 'feature-only-through-index-tests',
       comment:
-        'The same rule for tests (*.test.ts(x)), which may also take */test-support.ts(x) of another feature; use-change-projects-folder.ts is excepted here too.',
+        'The same rule for tests (*.test.ts(x)), which may also take */test-support.ts(x) and */testing/ of another feature; use-change-projects-folder.ts is excepted here too.',
       from: { path: '^src/features/([^/]+)/.*\\.test\\.tsx?$' },
-      allowed: ['(^|/)test-support\\.tsx?$'],
+      allowed: ['(^|/)test-support\\.tsx?$', TESTING_FOLDER],
     }),
     // `no-circular` lives in `.dependency-cruiser.cycles.cjs`: it needs a graph without `src/common/types`.
   ],

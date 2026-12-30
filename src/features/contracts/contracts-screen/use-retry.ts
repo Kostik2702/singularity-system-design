@@ -6,9 +6,9 @@ import type {
   ContractsRetryState,
 } from '@/common/types/features/contracts/contracts-screen';
 import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
-import type { ProjectError } from '@/common/types/storage/project';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
+import { FOCUS_TARGET } from '@/common/constants/features/contracts/focus-target';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { ProjectOpError } from '@/features/app-context';
 

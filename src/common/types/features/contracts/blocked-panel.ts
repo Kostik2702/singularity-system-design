@@ -1,7 +1,7 @@
 import type { ContractsBlock } from '@/common/types/editor/store';
-import type { ProjectError } from '@/common/types/storage/project';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import type { ValueOf } from '@/common/types/shared/value-of';
-import type { START_OVER_COPY } from '@/common/constants/features/start-over-copy';
+import type { START_OVER_COPY } from '@/common/constants/features/contracts/start-over-copy';
 import type { Translate } from './translate';
 
 export type BlockCode = ContractsBlock['code'];

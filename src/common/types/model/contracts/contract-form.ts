@@ -1,7 +1,7 @@
 import type * as zod from 'zod/mini';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import type { ValueOf } from '@/common/types/shared/value-of';
-import type { CONTRACT_FLOW_TONE } from '@/common/constants/model/contract-flow-tone';
+import type { CONTRACT_FLOW_TONE } from '@/common/constants/model/contracts/contract-flow-tone';
 import type { EdgeEndKey, MessageDirection, Contract, ContractFormKey } from './contract';
 import type { ContractPath } from './contract-path';
 

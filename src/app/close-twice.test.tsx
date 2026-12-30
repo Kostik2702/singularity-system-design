@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '@/canvas/fixtures';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { sampleSchema } from '@/canvas/testing/fixtures';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import type { CloseRequest } from '@/common/types/app/platform';
 import type { CanvasProps } from '@/common/types/canvas/canvas';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';

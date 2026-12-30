@@ -1,7 +1,7 @@
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { PERSISTENCE_STATUS } from '@/common/constants/editor/persistence-status';
-import type { FrameAlertsProps } from '@/common/types/features/editor/frame-alerts';
-import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { FrameAlertsProps } from '@/common/types/features/editor/screen/frame-alerts';
+import type { EditorNotice } from '@/common/types/features/editor/screen/screen-notices';
 import { useTranslation } from '@/i18n';
 import { AlertBar } from '@/features/editor/screen/alert-bar';
 import { noticeText } from '@/features/editor/screen/errors';

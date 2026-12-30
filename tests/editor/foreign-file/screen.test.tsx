@@ -4,7 +4,7 @@ import { act, cleanup, configure, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import type { Platform } from '@/common/types/app/platform';
 import { AppContextProvider } from '@/features/app-context';
 import {

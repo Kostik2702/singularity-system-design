@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-request';
-import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/contracts/draft-flush-request';
+import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
 
 // A half-typed name of a queue message must reach the document before the window goes away. See
 // docs/code/editor-state.md.

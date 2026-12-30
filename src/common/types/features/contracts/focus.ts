@@ -1,4 +1,4 @@
-import type { FOCUS_TARGET } from '@/common/constants/features/focus-target';
+import type { FOCUS_TARGET } from '@/common/constants/features/contracts/focus-target';
 
 /** A request for the focus: it runs once, against what is on the screen then. */
 export type FocusTarget = (

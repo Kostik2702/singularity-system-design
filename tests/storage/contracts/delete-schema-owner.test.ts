@@ -4,7 +4,7 @@
 import { promises as fs } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createTauriStorage } from '@/storage/adapters/tauri';
 import { fake } from '@/storage/adapters/tauri/fake-plugin-fs';

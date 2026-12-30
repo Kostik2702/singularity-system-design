@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '@/common/types/features/editor/editor-session';
-import type { Session } from '@/common/types/features/editor/project-session';
-import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
+import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
+import type { Session } from '@/common/types/features/editor/session/project-session';
+import type { EditorNotice } from '@/common/types/features/editor/screen/screen-notices';
 import { createEditorStore, EditorProvider } from '@/editor';
 import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';

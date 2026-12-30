@@ -167,7 +167,7 @@ test.describe('Редактор: операции на листе', () => {
     expect((await counts(page)).edges).toBe(1);
   });
 
-  // A link from a node to itself is allowed, see tests/e2e/editor/self-loop.spec.ts.
+  // A link from a node to itself is allowed, see tests/e2e/editor/edges/self-loop.spec.ts.
 
   test('E8, E9, E10, П4: правка в панели свойств сразу видна на листе', async ({ page }) => {
     await openEmptySheet(page);

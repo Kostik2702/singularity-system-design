@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { SelectOption } from '@/common/types/ui/select';
+import type { SelectOption } from '@/common/types/ui/components/select';
 import { focusRing } from '@/ui/components/styles';
 import { Select } from './select';
 

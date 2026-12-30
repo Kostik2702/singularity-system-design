@@ -1,5 +1,5 @@
 import { useId, type ReactElement } from 'react';
-import type { TextareaProps } from '@/common/types/ui/textarea';
+import type { TextareaProps } from '@/common/types/ui/components/textarea';
 import { joinClassNames, fieldClass } from '@/ui/components/styles';
 
 /**

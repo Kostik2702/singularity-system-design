@@ -1,6 +1,6 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { Session } from '@/common/types/features/editor/project-session';
-import type { ProjectResult } from '@/common/types/storage/project';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { Session } from '@/common/types/features/editor/session/project-session';
+import type { ProjectResult } from '@/common/types/storage/projects/project';
 import { setState } from '@/features/editor/session/session-context';
 
 export function install(context: SessionContext, next: Session | null): void {

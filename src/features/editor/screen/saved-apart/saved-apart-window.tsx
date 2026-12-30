@@ -1,4 +1,4 @@
-import type { SavedApartWindowProps } from '@/common/types/features/editor/saved-apart';
+import type { SavedApartWindowProps } from '@/common/types/features/editor/screen/saved-apart';
 import { DeleteSchemaDialog } from '@/features/editor/left-panel';
 import { afterTwoTicks } from '@/features/app-context';
 import { SavedApartDialog } from './saved-apart-dialog';

@@ -3,8 +3,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EditorStore } from '@/common/types/editor/store';
 import { createEditorStore } from '@/editor';
 import { initI18n } from '@/i18n';
-import { bigSchema } from './fixtures';
-import { mountSheet, stubSheetDom } from './fixtures-dom';
+import { bigSchema } from './testing/fixtures';
+import { mountSheet, stubSheetDom } from './testing/fixtures-dom';
 
 // How often the body of a node, the line of an edge and the name of an edge are drawn: one `Icon`
 // per node (the nodes of this sheet are not notes), one `FlowEdge` or `SelfLoopEdge` per edge, one
@@ -24,8 +24,8 @@ vi.mock('@/ui/components/icon/icon', async (importOriginal) => {
   };
 });
 
-vi.mock('./flow-edge', async (importOriginal) => {
-  const original = await importOriginal<typeof import('./flow-edge')>();
+vi.mock('./edge/flow-edge', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./edge/flow-edge')>();
 
   return {
     ...original,
@@ -37,8 +37,8 @@ vi.mock('./flow-edge', async (importOriginal) => {
   };
 });
 
-vi.mock('./self-loop-edge', async (importOriginal) => {
-  const original = await importOriginal<typeof import('./self-loop-edge')>();
+vi.mock('./edge/self-loop-edge', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./edge/self-loop-edge')>();
 
   return {
     ...original,
@@ -50,8 +50,8 @@ vi.mock('./self-loop-edge', async (importOriginal) => {
   };
 });
 
-vi.mock('./edge-label', async (importOriginal) => {
-  const original = await importOriginal<typeof import('./edge-label')>();
+vi.mock('./edge/edge-label', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./edge/edge-label')>();
 
   return {
     ...original,

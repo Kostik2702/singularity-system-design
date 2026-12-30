@@ -1,4 +1,6 @@
 /* global module */
+const TESTING_FOLDER = '(^|/)testing/';
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -25,10 +27,11 @@ module.exports = {
           '^src/editor/core/contract-commands\\.ts$',
           '\\.test\\.tsx?$',
           '(^|/)test-support\\.tsx?$',
+          TESTING_FOLDER,
         ],
       },
       to: {
-        path: '^src/model/contracts/(index|ops|queue|chain|required)\\.ts$',
+        path: '^src/model/contracts/(index|ops/ops|queue|chain|required)\\.ts$',
         dependencyTypesNot: ['type-only'],
       },
     },
@@ -39,7 +42,12 @@ module.exports = {
         'The Markdown renderer of contracts (src/export/contracts) is loaded only by dynamic import() (and import type): it takes the full model/contracts barrel. npm run check:size checks the size of index.',
       from: {
         path: '^src/',
-        pathNot: ['^src/export/contracts/', '\\.test\\.tsx?$', '(^|/)test-support\\.tsx?$'],
+        pathNot: [
+          '^src/export/contracts/',
+          '\\.test\\.tsx?$',
+          '(^|/)test-support\\.tsx?$',
+          TESTING_FOLDER,
+        ],
       },
       to: {
         path: '^src/export/contracts/',
@@ -68,6 +76,7 @@ module.exports = {
           '^src/features/editor/screen/(session-contracts\\.ts$|contracts-branch/)',
           '\\.test\\.tsx?$',
           '(^|/)test-support\\.tsx?$',
+          TESTING_FOLDER,
         ],
       },
       to: {
@@ -86,6 +95,7 @@ module.exports = {
           '^src/features/(export|settings)/',
           '\\.test\\.tsx?$',
           '(^|/)test-support\\.tsx?$',
+          TESTING_FOLDER,
         ],
       },
       to: {

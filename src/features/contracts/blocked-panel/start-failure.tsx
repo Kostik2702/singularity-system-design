@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { StartFailureProps } from '@/common/types/features/contracts/blocked-panel';
 import type { Translate } from '@/common/types/features/contracts/translate';
-import type { ProjectError } from '@/common/types/storage/project';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import { I18N_NAMESPACE } from '@/common/constants/i18n/i18n-namespace';
 import { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
 import { projectErrorText } from '@/features/app-context';

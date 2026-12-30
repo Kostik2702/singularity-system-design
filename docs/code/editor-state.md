@@ -1,7 +1,7 @@
 # Editor state
 
 What the editor keeps about the open project and who changes it. The types are in
-`src/common/types/features/editor/project-session.ts` and `session-context.ts`.
+`src/common/types/features/editor/session/project-session.ts` and `session-context.ts`.
 
 ## `ProjectSession.leave`
 

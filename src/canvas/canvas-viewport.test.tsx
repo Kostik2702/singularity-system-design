@@ -7,9 +7,9 @@ import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';
 import { Canvas } from './canvas';
 import { CanvasProvider, useCanvasApi } from './canvas-api';
-import { laneAssignments, laneCacheSize } from './edge-lanes';
-import { sampleSchema } from './fixtures';
-import { stubSheetDom } from './fixtures-dom';
+import { laneAssignments, laneCacheSize } from './edge-path/edge-lanes';
+import { sampleSchema } from './testing/fixtures';
+import { stubSheetDom } from './testing/fixtures-dom';
 
 // ReactFlow keeps its real behaviour; the stub only writes down the props it was given
 const flow = vi.hoisted(() => ({ props: null as unknown }));

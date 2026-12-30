@@ -364,9 +364,9 @@ describe('код вида: без выбора по форме, ключи пе�
   it('нет выбора по форме: сравнений с ключом формы нет сверх названных', () => {
     // The comparisons that already exist: the queue message (`async`) and the name of the error code field (`grpc`).
     const KNOWN: Record<string, number> = {
-      'detail-model.ts grpc': 1,
+      'detail/detail-model.ts grpc': 1,
       'rows.ts async': 1,
-      'use-edit-actions.ts async': 3,
+      'edit/use-edit-actions.ts async': 3,
     };
     const key = `['"\\x60](http|grpc|websocket|async|data|generic)['"\\x60]`;
     const comparison = new RegExp(`[=!]==?\\s*${key}|${key}\\s*[=!]==?`, 'g');

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SavedApartTextBarProps } from '@/common/types/features/editor/saved-apart';
+import type { SavedApartTextBarProps } from '@/common/types/features/editor/screen/saved-apart';
 import { useTranslation } from '@/i18n';
 import { useAppContext } from '@/features/app-context';
 import { WarningBar } from '@/features/editor/screen/frame-alerts';

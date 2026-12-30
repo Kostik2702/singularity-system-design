@@ -1,6 +1,6 @@
 import type { ExportScopeProps } from '@/common/types/features/export/export-dialog';
 import type { ExportScope } from '@/common/types/features/export/export-files';
-import { EXPORT_SCOPE } from '@/common/constants/features/export-scope';
+import { EXPORT_SCOPE } from '@/common/constants/features/export/export-scope';
 import { useTranslation } from '@/i18n';
 import { SegmentedControl } from '@/ui/components/segmented';
 import { labelClass } from './label-class';

@@ -1,8 +1,8 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
 import type { WriteHold } from '@/common/types/features/app-context/app-context';
-import type { SessionUnsavedWork } from '@/common/types/features/editor/project-session';
-import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/draft-flush-request';
-import { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
+import type { SessionUnsavedWork } from '@/common/types/features/editor/session/project-session';
+import { DRAFT_FLUSH_REQUEST } from '@/common/constants/features/contracts/draft-flush-request';
+import { LEAVE_ANSWER } from '@/common/constants/features/editor/leave-answer';
 import { answerLeave, hasHalfSaved } from './leave-question';
 import { supersede } from './operations';
 import { sayIfUntold } from './pending-reversal';

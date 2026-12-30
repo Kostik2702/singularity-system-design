@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import type { LoadedEditorScreenProps } from '@/common/types/features/editor/editor-screen';
-import { NO_SESSION_KIND } from '@/common/constants/features/no-session-kind';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import type { LoadedEditorScreenProps } from '@/common/types/features/editor/screen/editor-screen';
+import { NO_SESSION_KIND } from '@/common/constants/features/editor/no-session-kind';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { useTranslation } from '@/i18n';
 import { useAppContext } from '@/features/app-context';
 import { TopBar } from '@/features/editor/top-bar';

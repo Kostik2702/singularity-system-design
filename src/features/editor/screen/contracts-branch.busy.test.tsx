@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ContractsBranchProps } from '@/common/types/features/editor/contracts-branch';
+import type { ContractsBranchProps } from '@/common/types/features/editor/screen/contracts-branch';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import '@/editor/core/contract-commands';
 import { createEditorStore, EditorProvider } from '@/editor';

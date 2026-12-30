@@ -1,11 +1,11 @@
-import type { FormatError, FormatFailure } from '@/common/types/storage/format-error';
-import type { MigrateFailure, RawFile } from '@/common/types/storage/migrations';
+import type { FormatError, FormatFailure } from '@/common/types/storage/serialization/format-error';
+import type { MigrateFailure, RawFile } from '@/common/types/storage/serialization/migrations';
 import type {
   EnvelopeResult,
   JsonTextResult,
   RawFormat,
   RawReadResult,
-} from '@/common/types/storage/parse';
+} from '@/common/types/storage/serialization/parse';
 import { FORMAT_ERROR } from '@/common/constants/storage/format-error';
 import { MODEL_ERROR } from '@/common/constants/model/model-error';
 import { MIGRATION_ERROR } from '@/common/constants/storage/migration-error';

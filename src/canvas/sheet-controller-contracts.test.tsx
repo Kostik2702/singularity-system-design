@@ -4,13 +4,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore } from '@/editor';
 import type { DispatchOptions, EditorCommand } from '@/common/types/editor/editor-command';
 import { initI18n } from '@/i18n';
-import { sampleSchema } from './fixtures';
-import { mountSheet } from './fixtures-dom';
+import { sampleSchema } from './testing/fixtures';
+import { mountSheet } from './testing/fixtures-dom';
 
 const flow = vi.hoisted(() => ({ props: null as unknown }));
 
 vi.mock('@xyflow/react', async (importOriginal) => {
-  const { withCapturedReactFlow } = await import('./fixtures-dom');
+  const { withCapturedReactFlow } = await import('./testing/fixtures-dom');
 
   return withCapturedReactFlow(await importOriginal<typeof import('@xyflow/react')>(), flow);
 });

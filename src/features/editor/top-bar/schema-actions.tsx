@@ -1,5 +1,5 @@
 import type { TopBarSchemaAbsent, TopBarSchemaProps } from '@/common/types/features/editor/top-bar';
-import { SHORTCUT_ACTION } from '@/common/constants/features/shortcut-action';
+import { SHORTCUT_ACTION } from '@/common/constants/features/editor/shortcut-action';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Icon } from '@/ui/components/icon';

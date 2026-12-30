@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AddNodeContext } from '@/common/types/features/editor/session-commands';
+import type { AddNodeContext } from '@/common/types/features/editor/screen/session-commands';
 import type { Point } from '@/common/types/canvas/point';
 import { NODE_WIDTH, nodeCornerAt, nodeHeight, placedNodes } from '@/canvas';
 import { createEditorStore } from '@/editor';

@@ -3,7 +3,7 @@
 // See docs/code/storage.md, "Operations on a project".
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project, ProjectListing } from '@/common/types/storage/project';
+import type { Project, ProjectListing } from '@/common/types/storage/projects/project';
 import {
   createProject,
   createSchema,

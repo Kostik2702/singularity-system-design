@@ -1,6 +1,6 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ContractsBranchProps } from '@/common/types/features/editor/contracts-branch';
+import type { ContractsBranchProps } from '@/common/types/features/editor/screen/contracts-branch';
 import { createEditorStore, EditorProvider } from '@/editor';
 import { initI18n } from '@/i18n';
 import { blankSchema } from '@/model/fixtures';

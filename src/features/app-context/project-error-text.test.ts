@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ProjectErrorPhase } from '@/common/types/features/app-context/project-error-text';
-import type { ProjectError, ProjectErrorCode } from '@/common/types/storage/project';
+import type { ProjectError, ProjectErrorCode } from '@/common/types/storage/projects/project';
 import { i18n, initI18n, setLanguage } from '@/i18n';
 import {
   errorReason,

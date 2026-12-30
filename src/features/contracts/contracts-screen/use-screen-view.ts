@@ -13,7 +13,7 @@ import type {
 } from '@/common/types/features/contracts/rows';
 import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
 import { buildDetailModel, buildListModel } from '@/features/contracts/rows';
 import { selectionKey } from '@/features/contracts/slice';
 

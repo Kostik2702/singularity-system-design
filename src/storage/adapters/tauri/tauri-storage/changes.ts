@@ -1,5 +1,5 @@
 import { mkdir as fsMkdir } from '@tauri-apps/plugin-fs';
-import type { KeyedTaskQueue } from '@/common/types/storage/encode-sliced';
+import type { KeyedTaskQueue } from '@/common/types/storage/serialization/encode-sliced';
 import { STORAGE_ERROR } from '@/common/constants/storage/storage-error';
 import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
 import { StorageError } from '@/storage/errors';

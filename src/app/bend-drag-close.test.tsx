@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '@/canvas/fixtures';
-import { stubSheetDom, toClientPoint } from '@/canvas/fixtures-dom';
+import { sampleSchema } from '@/canvas/testing/fixtures';
+import { stubSheetDom, toClientPoint } from '@/canvas/testing/fixtures-dom';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
@@ -12,7 +12,7 @@ import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createProject, createSchema, saveSchema } from '@/storage/projects';
 import { DEFAULT_SETTINGS } from '@/storage/settings';
 import type { Point } from '@/common/types/canvas/point';
-import { bendOnScreen, bendHandle } from '@/canvas/fixtures-bend';
+import { bendOnScreen, bendHandle } from '@/canvas/testing/fixtures-bend';
 import { createCloseGuard } from './close-guard';
 import { CloseGuardDialog } from './close-guard-dialog';
 

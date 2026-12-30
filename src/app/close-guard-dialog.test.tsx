@@ -2,10 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '@/canvas/fixtures';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { sampleSchema } from '@/canvas/testing/fixtures';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
-import type { Project, ProjectErrorCode } from '@/common/types/storage/project';
+import type { Project, ProjectErrorCode } from '@/common/types/storage/projects/project';
 import { AUTOSAVE_DELAY_MS } from '@/editor';
 import { AppContextProvider, ProjectOpError } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';

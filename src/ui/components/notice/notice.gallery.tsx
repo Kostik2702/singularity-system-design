@@ -1,5 +1,5 @@
 import type { GalleryDefinition } from '@/common/types/ui/gallery';
-import type { NoticeSample, NoticeView } from '@/common/types/ui/notice';
+import type { NoticeSample, NoticeView } from '@/common/types/ui/components/notice';
 import { Button } from '@/ui/components/button';
 import { Notice } from './notice';
 

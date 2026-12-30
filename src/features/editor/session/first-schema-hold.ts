@@ -1,4 +1,4 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
 import { pointerReleased } from './pointer';
 
 export function holdFirst(context: SessionContext): () => void {

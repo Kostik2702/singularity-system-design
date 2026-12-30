@@ -1,4 +1,4 @@
-import type { ProjectError } from '@/common/types/storage/project';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { ProjectOpError } from '@/features/editor/screen/errors';
 

@@ -1,5 +1,5 @@
 import type { SliceEdge } from '@/common/types/features/contracts/slice';
-import { CONTRACT_ROLE } from '@/common/constants/features/contract-role';
+import { CONTRACT_ROLE } from '@/common/constants/features/contracts/contract-role';
 import { EDGE_END } from '@/common/constants/model/edge-end';
 
 const GENERIC_ROLES = [CONTRACT_ROLE.initiator, CONTRACT_ROLE.provider] as const;

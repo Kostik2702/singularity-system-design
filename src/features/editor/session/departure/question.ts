@@ -1,14 +1,14 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { ChosenWayOut } from '@/common/types/features/editor/project-session';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { ChosenWayOut } from '@/common/types/features/editor/session/project-session';
 import type {
   AnsweredDeparture,
   DepartureStep,
   LeaveReply,
   SessionDeparture,
-} from '@/common/types/features/editor/session-departure';
+} from '@/common/types/features/editor/session/session-departure';
 import type { Persistence } from '@/common/types/editor/persistence';
-import { LEAVE_ANSWER } from '@/common/constants/features/leave-answer';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+import { LEAVE_ANSWER } from '@/common/constants/features/editor/leave-answer';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { callOff, stopAwaiting } from '@/features/editor/session/awaited-schema';
 import { askLeave, hasHalfSaved } from '@/features/editor/session/leave-question';
 import { attempt } from '@/features/editor/session/operations';

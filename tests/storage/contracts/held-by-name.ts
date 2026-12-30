@@ -3,7 +3,7 @@
 // A deletion leaves the contracts of other schemas, so its twin names the deleted schema; the open leaves every file.
 import { expect } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { StorageError } from '@/storage/errors';
 import { deleteSchema, openProject } from '@/storage/projects';
 

@@ -1,6 +1,6 @@
 import { useBeyondLimit } from '@/canvas';
 import type { EditorStore } from '@/common/types/editor/store';
-import type { OpeningBarsProps } from '@/common/types/features/editor/frame-alerts';
+import type { OpeningBarsProps } from '@/common/types/features/editor/screen/frame-alerts';
 import { useTranslation } from '@/i18n';
 import { StoreBar } from './store-bar';
 

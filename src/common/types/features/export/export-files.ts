@@ -3,10 +3,10 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project, ProjectResult } from '@/common/types/storage/project';
+import type { Project, ProjectResult } from '@/common/types/storage/projects/project';
 import type { ValueOf } from '@/common/types/shared/value-of';
-import type { EXPORT_SCOPE } from '@/common/constants/features/export-scope';
-import type { EXPORT_FORMAT } from '@/common/constants/features/export-format';
+import type { EXPORT_SCOPE } from '@/common/constants/features/export/export-scope';
+import type { EXPORT_FORMAT } from '@/common/constants/features/export/export-format';
 import type { CONTRACTS_READ_FAILURE } from '@/common/constants/editor/contracts-read-failure';
 
 export type ExportScope = ValueOf<typeof EXPORT_SCOPE>;

@@ -1,4 +1,4 @@
-import type { IconButtonProps } from '@/common/types/ui/icon-button';
+import type { IconButtonProps } from '@/common/types/ui/components/icon-button';
 import { buttonBaseClass, buttonVariantClass } from '@/ui/components/button/button';
 import { Icon } from '@/ui/components/icon';
 import { joinClassNames } from '@/ui/components/styles';

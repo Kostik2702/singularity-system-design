@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
 import { readyStore } from '@/editor/core/test-support';
 import { initI18n } from '@/i18n';
 import { DEFAULT_SETTINGS } from '@/storage/settings';

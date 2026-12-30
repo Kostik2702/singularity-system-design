@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020';
 import type { ProjectFile } from '@/common/types/model/schema/project-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { FormatError, FormatResult } from '@/common/types/storage/format-error';
+import type { FormatError, FormatResult } from '@/common/types/storage/serialization/format-error';
 import { parseProjectFile, parseSchemaFile } from '@/storage/serialization';
 import type { RawRecord } from '@/common/types/shared/raw-record';
 

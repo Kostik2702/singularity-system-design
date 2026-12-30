@@ -1,4 +1,4 @@
-import type { ChangeTypeDialogProps } from '@/common/types/features/editor/change-type-dialog';
+import type { ChangeTypeDialogProps } from '@/common/types/features/editor/inspector/change-type-dialog';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Dialog } from '@/ui/components/dialog';

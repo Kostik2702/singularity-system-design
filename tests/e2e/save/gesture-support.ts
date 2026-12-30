@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// The world and gestures of create-gesture.spec.ts and rename-gesture.spec.ts: X is open, Y is second, Z gets created.
+// The world and gestures of create/gesture.spec.ts and rename-gesture.spec.ts: X is open, Y is second, Z gets created.
 import { expect, type Page } from '@playwright/test';
 import { blank, nodes, type NodeType, nameField } from '@tests/e2e/editor/support';
 import { openWorld, viewOf } from '@tests/e2e/contracts/support/world';

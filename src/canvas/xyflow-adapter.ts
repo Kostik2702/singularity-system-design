@@ -1,5 +1,5 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
-import type { PathAnchor } from '@/common/types/canvas/edge-path';
+import type { PathAnchor } from '@/common/types/canvas/edge-path/edge-path';
 import type { Point } from '@/common/types/canvas/point';
 import { SIDE } from '@/common/constants/canvas/side';
 

@@ -1,5 +1,8 @@
-import type { ListActions, ListActionsOptions } from '@/common/types/features/editor/list-actions';
-import type { HeldSchemaRow } from '@/common/types/features/editor/schema-list';
+import type {
+  ListActions,
+  ListActionsOptions,
+} from '@/common/types/features/editor/left-panel/list-actions';
+import type { HeldSchemaRow } from '@/common/types/features/editor/left-panel/schema-list';
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import { somethingBegun } from '@/features/editor/screen/project-session';
 import { deleteSchema } from './delete-schema';

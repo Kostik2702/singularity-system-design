@@ -10,8 +10,8 @@ import type {
 import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
 import type { Translate } from '@/common/types/features/contracts/translate';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
-import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { FOCUS_TARGET } from '@/common/constants/features/contracts/focus-target';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contracts/contract-list-kind';
 import { rowTitle } from '@/features/contracts/contract-row';
 import { useStandingAction, useStepsHeard } from '@/features/contracts/status-line';
 import { goBack } from './navigation';

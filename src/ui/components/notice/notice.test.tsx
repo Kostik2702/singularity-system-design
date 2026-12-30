@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NoticeTone, NoticeView } from '@/common/types/ui/notice';
+import type { NoticeTone, NoticeView } from '@/common/types/ui/components/notice';
 import { Notice } from './notice';
 
 afterEach(cleanup);

@@ -1,16 +1,16 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
 import type {
   CleanedSchema,
   FirstTurn,
   SchemaOpening,
-} from '@/common/types/features/editor/schema-opening';
+} from '@/common/types/features/editor/session/schema-opening';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type {
   OrphanLayoutNote,
   ProjectError,
   ProjectSuccess,
-} from '@/common/types/storage/project';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+} from '@/common/types/storage/projects/project';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { dropNoteEdges } from '@/model';
 import { loadSchema } from '@/storage/projects';
 import { learnRefusal } from '@/features/editor/session/lost-schemas';

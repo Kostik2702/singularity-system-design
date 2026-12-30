@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { EditorScreenProps, ProjectRead } from '@/common/types/features/editor/editor-screen';
+import type {
+  EditorScreenProps,
+  ProjectRead,
+} from '@/common/types/features/editor/screen/editor-screen';
 import { LOAD_STATUS } from '@/common/constants/features/load-status';
 import { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
 import { useTranslation } from '@/i18n';

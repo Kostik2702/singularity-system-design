@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import type { WarningBarProps } from '@/common/types/features/editor/frame-alerts';
+import type { WarningBarProps } from '@/common/types/features/editor/screen/frame-alerts';
 import { ShowBar } from './show-bar';
 
 /**

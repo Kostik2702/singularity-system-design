@@ -2,11 +2,14 @@ import type {
   ContractsPartWrite,
   SeenWriteFailure,
   SessionContractsParts,
-} from '@/common/types/features/editor/session-contracts';
-import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
+} from '@/common/types/features/editor/session-contracts/session-contracts';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts/session-contracts-context';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import type { ContractsBase, ContractsWriteFailure } from '@/common/types/storage/contracts';
-import type { ProjectError } from '@/common/types/storage/project';
+import type {
+  ContractsBase,
+  ContractsWriteFailure,
+} from '@/common/types/storage/projects/contracts/contracts';
+import type { ProjectError } from '@/common/types/storage/projects/project';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { CONTRACTS_FILE_KEYS } from '@/model/contracts/light';

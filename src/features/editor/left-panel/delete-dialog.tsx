@@ -1,7 +1,7 @@
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 import { Dialog, DialogClose } from '@/ui/components/dialog';
-import type { DeleteSchemaDialogProps } from '@/common/types/features/editor/delete-dialog';
+import type { DeleteSchemaDialogProps } from '@/common/types/features/editor/left-panel/delete-dialog';
 
 /** Apart from the list: it is opened outside of it too. */
 export function DeleteSchemaDialog({

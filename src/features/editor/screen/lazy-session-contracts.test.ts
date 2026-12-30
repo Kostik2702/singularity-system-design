@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   SessionContractsOptions,
   SessionContractsParts,
-} from '@/common/types/features/editor/session-contracts';
+} from '@/common/types/features/editor/session-contracts/session-contracts';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 
 // The factory of a mock runs when its module is first evaluated, so it counts the loads of the chunk.

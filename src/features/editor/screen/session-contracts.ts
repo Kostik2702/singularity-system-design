@@ -1,8 +1,8 @@
 import type {
   SessionContractsOptions,
   SessionContractsParts,
-} from '@/common/types/features/editor/session-contracts';
-import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
+} from '@/common/types/features/editor/session-contracts/session-contracts';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts/session-contracts-context';
 import { CONTRACTS_OWNERSHIP } from '@/common/constants/storage/contracts-ownership';
 // First, so the contract commands of the store are registered before the document of this chunk can
 // be `ready`.

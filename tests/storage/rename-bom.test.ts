@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { SLICED_ABOVE_CHARS } from '@/storage/adapters/encode-sliced';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { createTauriStorage } from '@/storage/adapters/tauri';

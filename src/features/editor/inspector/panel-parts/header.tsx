@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import type { PanelHeaderProps } from '@/common/types/features/editor/panel-parts';
+import type { PanelHeaderProps } from '@/common/types/features/editor/inspector/panel-parts';
 import { PanelIdContext } from './panel-id';
 
 export function Header({ icon, title, caption }: PanelHeaderProps) {

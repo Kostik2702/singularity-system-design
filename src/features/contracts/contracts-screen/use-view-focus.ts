@@ -9,8 +9,8 @@ import type {
 import type { FocusTarget } from '@/common/types/features/contracts/focus';
 import type { ContractsPhaseKind } from '@/common/types/features/contracts/slice';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { FOCUS_TARGET } from '@/common/constants/features/contracts/focus-target';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
 import { backTarget, isEscapeTaken, findTarget, returnToList } from '@/features/contracts/focus';

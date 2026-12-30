@@ -59,6 +59,7 @@ const ANY_LENGTH = [
   'tests/**',
   '**/*.test.*',
   '**/test-support.*',
+  'src/**/testing/**',
   '**/*fixture*',
   '**/vitest-setup.ts',
   'src/storage/adapters/contract.ts',
@@ -78,7 +79,7 @@ const TYPES_STAY = [
   'src/**/fake-*.{ts,tsx}',
   'src/**/test-support.{ts,tsx}',
   'src/**/vitest-setup.ts',
-  'src/storage/testing/**',
+  'src/**/testing/**',
   'src/storage/adapters/contract.ts',
   'src/**/*.d.ts',
   'src/common/**',
@@ -240,7 +241,7 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/common/constants/**', 'src/**/*.test.{ts,tsx}'],
+    ignores: ['src/common/constants/**', 'src/**/*.test.{ts,tsx}', 'src/**/testing/**'],
     // The expected type of a place decides which map a string belongs to
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },

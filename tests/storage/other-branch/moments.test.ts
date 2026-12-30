@@ -3,7 +3,7 @@
 // bytes end up at the place or in a copy. The moments where they are lost are typed by hand, and no other may appear:
 // the operation has read the place already, or does not read it at all.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { contractsOf, ok, schemaOf, toJsonText } from '@tests/storage/stale-project/support';
 import type { Op, Window, World } from '@tests/storage/stale-project/support';
 import {

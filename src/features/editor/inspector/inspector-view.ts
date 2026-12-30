@@ -8,14 +8,14 @@ import type {
   InspectorSchema,
   InspectorView,
   LastInspectorSnapshot,
-} from '@/common/types/features/editor/inspector-view';
+} from '@/common/types/features/editor/inspector/inspector-view';
 import type {
   ChainContractSelection,
   EdgeContractEntry,
   HintContractEntry,
 } from '@/common/types/model/contracts/selection';
 import type { SchemaFile, SchemaNode } from '@/common/types/model/schema/schema';
-import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
+import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contracts/contract-entry-kind';
 import { contractEntry } from '@/model';
 import { linksOf, otherEndOf } from './edge-ends';
 

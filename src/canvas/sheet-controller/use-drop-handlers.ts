@@ -2,8 +2,8 @@ import { useCallback, type DragEvent, type RefObject } from 'react';
 import type { Point } from '@/common/types/canvas/point';
 import type { DropWiring } from '@/common/types/canvas/sheet-controller';
 import { ID_PREFIX, newId } from '@/model';
-import { placeClear } from '@/canvas/keep-clear';
-import { canAcceptNodeDrag, handleDrop } from '@/canvas/palette-drop';
+import { placeClear } from '@/canvas/node/keep-clear';
+import { canAcceptNodeDrag, handleDrop } from '@/canvas/node/palette-drop';
 import { useLatest } from './use-latest';
 
 /** `keepClearOf` lies over the sheet. */

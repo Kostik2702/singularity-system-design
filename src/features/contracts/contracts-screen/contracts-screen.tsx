@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import type { ContractsScreenFullProps } from '@/common/types/features/contracts/contracts-screen';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
 import { useHeldKeyGuard } from '@/features/app-context';
 import { LoadedScreen } from './loaded-screen';
 import { useIsNamespaceReady } from './use-namespace';

@@ -7,7 +7,7 @@ import type { ContractSelection } from '@/common/types/model/contracts/selection
 import { emptyContractsFile } from '@/model';
 import { withinStatus } from '@/features/app-context/test-support';
 import { createNode } from '@/model/fixtures-graph';
-import { stepCaptions } from './detail-model';
+import { stepCaptions } from './detail/detail-model';
 import { ContractsScreen } from './contracts-screen';
 import { createEdge, frame, http, mount, newStore, rowButton, webApi } from './test-support';
 

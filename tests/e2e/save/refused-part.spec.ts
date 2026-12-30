@@ -19,7 +19,7 @@ import {
 } from './support';
 
 // The red bar speaks of the write that was refused, not of what was edited. The rest:
-// tests/editor/stale-project/refused-part.test.tsx; texts from docs/contracts/ux.md, the English column.
+// tests/editor/stale-project/apart/refused-part.test.tsx; texts from docs/contracts/ux.md, the English column.
 
 test.use({ locale: 'en-US' });
 

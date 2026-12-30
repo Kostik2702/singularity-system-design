@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EditorSession } from '@/common/types/features/editor/editor-session';
+import type { EditorSession } from '@/common/types/features/editor/session/editor-session';
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import { initI18n } from '@/i18n';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';

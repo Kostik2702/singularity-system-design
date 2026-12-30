@@ -18,7 +18,7 @@ import type {
   MessageDirection,
   WebSocketContract,
 } from '@/common/types/model/contracts/contract';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import {
   byStatus,

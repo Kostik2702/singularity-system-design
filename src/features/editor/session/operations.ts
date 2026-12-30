@@ -2,15 +2,15 @@ import type {
   SchemaChangeKind,
   SessionContext,
   SupersedeOptions,
-} from '@/common/types/features/editor/session-context';
+} from '@/common/types/features/editor/session/session-context';
 import type {
   AttemptOptions,
   OperationPress,
   OperationRun,
-} from '@/common/types/features/editor/session-operation';
-import type { SchemaOperationResult } from '@/common/types/features/editor/project-session';
-import type { ProjectError } from '@/common/types/storage/project';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+} from '@/common/types/features/editor/session/session-operation';
+import type { SchemaOperationResult } from '@/common/types/features/editor/session/project-session';
+import type { ProjectError } from '@/common/types/storage/projects/project';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { ProjectOpError } from '@/features/editor/screen/errors';
 import { arrive, callOff } from './awaited-schema';
 import { hand } from './later-nodes';

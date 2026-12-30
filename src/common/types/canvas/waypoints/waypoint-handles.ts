@@ -1,0 +1,67 @@
+import type { ReactFlowInstance } from '@xyflow/react';
+import type { RefObject } from 'react';
+import type { Point } from '@/common/types/canvas/point';
+import type { WaypointCommandSender } from '@/common/types/canvas/sheet-context';
+
+export interface WaypointDrag {
+  pointerId: number;
+  gesture: string;
+  index: number;
+  /** The bends as they were when the pointer went down: every move is made from them, not from the last move. */
+  start: readonly Point[];
+  /** What the drag has sent and `waypoints` has not shown yet: any other change of the bends is not its own. */
+  sent: (readonly Point[])[];
+  /** Whether the pointer has moved since it went down: only then is the line drawn plain (`onMoving`). */
+  isMoving: boolean;
+  /** Where the pointer was in the last event of the drag, in client px. */
+  x: number;
+  y: number;
+}
+
+export interface WaypointHandlesProps {
+  edgeId: string;
+  waypoints: readonly Point[];
+  send: WaypointCommandSender;
+  /** Told when a drag starts to move a bend and when it ends: the line is not looked for round the nodes meanwhile. */
+  onMoving: (isMoving: boolean) => void;
+}
+
+export interface SheetPress {
+  sheet: Element;
+  handle: Element;
+}
+
+export interface SheetWatch {
+  /** Takes the listeners off at once. */
+  remove: () => void;
+  /** The drag is over: the listeners stay while another button is down. */
+  end: () => void;
+}
+
+export interface SheetWatchState {
+  readonly handle: Element;
+  readonly pointerId: number;
+  readonly stray: (event: PointerEvent) => void;
+  readonly remove: () => void;
+  /** The buttons that are down, as `PointerEvent.buttons`. */
+  held: number;
+  /** The button of the last event, as `PointerEvent.button`. */
+  changed: number;
+  isOver: boolean;
+}
+
+/** What a handler reads of a pointer event: of React or of the sheet. */
+export type DragPointer = Pick<PointerEvent, 'pointerId' | 'buttons' | 'clientX' | 'clientY'>;
+
+/** What the handlers of the bends of one edge are given, made at each render. */
+export interface BendDragContext {
+  readonly drag: RefObject<WaypointDrag | null>;
+  readonly sheetWatch: RefObject<SheetWatch | null>;
+  readonly edgeId: string;
+  readonly waypoints: readonly Point[];
+  readonly send: WaypointCommandSender;
+  readonly onMoving: (isMoving: boolean) => void;
+  readonly screenToFlowPosition: ReactFlowInstance['screenToFlowPosition'];
+  /** The bends as last rendered. */
+  readonly shown: RefObject<readonly Point[]>;
+}

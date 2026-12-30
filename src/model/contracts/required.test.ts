@@ -16,7 +16,7 @@ import { GrpcContractSchema } from './forms/grpc';
 import { HttpContractSchema } from './forms/http';
 import { WebSocketContractSchema } from './forms/websocket';
 import { CONTRACT_FORM_KEYS } from './keys';
-import { setContractValue } from './ops';
+import { setContractValue } from './ops/ops';
 import {
   isRequiredKey,
   REQUIRED_CONTRACT_KEYS,

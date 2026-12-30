@@ -1,8 +1,11 @@
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { ProjectFile } from '@/common/types/model/schema/project-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { FormatFailure, FormatResult } from '@/common/types/storage/format-error';
-import type { MigrationTable } from '@/common/types/storage/migrations';
+import type {
+  FormatFailure,
+  FormatResult,
+} from '@/common/types/storage/serialization/format-error';
+import type { MigrationTable } from '@/common/types/storage/serialization/migrations';
 import { MODEL_ERROR } from '@/common/constants/model/model-error';
 import {
   EXACT_NUMBER_KEY,

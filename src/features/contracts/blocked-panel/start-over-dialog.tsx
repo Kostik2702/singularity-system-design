@@ -1,5 +1,5 @@
 import type { StartOverDialogProps } from '@/common/types/features/contracts/blocked-panel';
-import { START_OVER_COPY } from '@/common/constants/features/start-over-copy';
+import { START_OVER_COPY } from '@/common/constants/features/contracts/start-over-copy';
 import { I18N_NAMESPACE } from '@/common/constants/i18n/i18n-namespace';
 import { Button } from '@/ui/components/button';
 import { Dialog, DialogClose } from '@/ui/components/dialog';

@@ -5,7 +5,7 @@ import type {
   TakenNames,
 } from '@/common/types/features/export/export-files';
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
-import { EXPORT_FORMAT } from '@/common/constants/features/export-format';
+import { EXPORT_FORMAT } from '@/common/constants/features/export/export-format';
 import { schemaFileStem } from '@/export/markdown';
 import { pathKey } from '@/storage/projects';
 

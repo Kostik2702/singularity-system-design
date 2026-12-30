@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CopyFeedback, CodeBlockProps } from '@/common/types/ui/code-block';
+import type { CopyFeedback, CodeBlockProps } from '@/common/types/ui/components/code-block';
 import { COPY_FEEDBACK } from '@/common/constants/ui/copy-feedback';
 import { Tag } from '@/ui/components/tag';
 import { joinClassNames } from '@/ui/components/styles';

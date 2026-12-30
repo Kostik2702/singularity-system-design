@@ -1,4 +1,7 @@
-import type { EncodeSlicedOptions, KeyedTaskQueue } from '@/common/types/storage/encode-sliced';
+import type {
+  EncodeSlicedOptions,
+  KeyedTaskQueue,
+} from '@/common/types/storage/serialization/encode-sliced';
 import { yieldToEventLoop } from '@/storage/serialization/serialize';
 
 /**

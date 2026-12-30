@@ -1,4 +1,4 @@
-import type { TagTone, TagProps } from '@/common/types/ui/tag';
+import type { TagTone, TagProps } from '@/common/types/ui/components/tag';
 import { joinClassNames } from '@/ui/components/styles';
 
 const toneClass: Record<TagTone, string> = {

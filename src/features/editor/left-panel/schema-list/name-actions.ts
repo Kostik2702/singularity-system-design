@@ -1,7 +1,7 @@
 import type { FocusEvent, KeyboardEvent, RefObject } from 'react';
 import { isOverlayOpen } from '@/canvas';
 import { KEYBOARD_KEY } from '@/common/constants/shared/keyboard-key';
-import type { NameEditorContext } from '@/common/types/features/editor/name-editor';
+import type { NameEditorContext } from '@/common/types/features/editor/left-panel/name-editor';
 import { isComposingKey } from '@/ui/components/input';
 import { isPointerPressed, whenReleased } from '@/features/editor/screen/project-session';
 

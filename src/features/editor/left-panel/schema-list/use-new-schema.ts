@@ -4,7 +4,7 @@ import type {
   NewSchema,
   NewSchemaContext,
   NewSchemaOptions,
-} from '@/common/types/features/editor/new-schema';
+} from '@/common/types/features/editor/left-panel/new-schema';
 import { somethingBegun } from '@/features/editor/screen/project-session';
 import { useSchemaHolds } from './use-schema-holds';
 

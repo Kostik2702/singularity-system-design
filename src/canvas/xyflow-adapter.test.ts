@@ -1,7 +1,7 @@
 import { getSmoothStepPath, Position } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
-import type { PathAnchor } from '@/common/types/canvas/edge-path';
-import { at } from './fixtures-dom';
+import type { PathAnchor } from '@/common/types/canvas/edge-path/edge-path';
+import { at } from './testing/fixtures-dom';
 import { smoothStepCorners } from './xyflow-adapter';
 
 /** What the library writes for an edge without rounding: the string the adapter reads back. */

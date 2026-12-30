@@ -2,7 +2,7 @@
 // Run: npx tsx tests/fixtures/performance/generate-big-sheet-bends.ts, then prettier --write tests/fixtures/performance
 import { writeFileSync } from 'node:fs';
 import type { Point } from '@/common/types/canvas/point';
-import { padIndex } from '@/canvas/fixtures-format';
+import { padIndex } from '@/canvas/testing/fixtures-format';
 
 const COLUMNS = 25;
 const ROWS = 20;

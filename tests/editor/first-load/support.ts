@@ -17,7 +17,7 @@ import {
   putProject,
 } from '@tests/editor/reopen/support';
 import type { Held } from '@tests/editor/reopen/support';
-import type { ProjectSession } from '@/common/types/features/editor/project-session';
+import type { ProjectSession } from '@/common/types/features/editor/session/project-session';
 
 export { DIR, CONTRACTS_PATH_X, CONTRACTS_PATH_Y, arrive, calm, folder, ok };
 export type { Held };

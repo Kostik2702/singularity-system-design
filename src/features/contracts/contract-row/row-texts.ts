@@ -2,7 +2,7 @@ import type { ContractListRow, ContractRowStep } from '@/common/types/features/c
 import type { SliceEdge } from '@/common/types/features/contracts/slice';
 import type { Translate } from '@/common/types/features/contracts/translate';
 import type { EdgeEndNames } from '@/common/types/features/contracts/contract-detail';
-import { rowWarningTexts } from '@/features/contracts/detail-model';
+import { rowWarningTexts } from '@/features/contracts/detail/detail-model';
 import { rowMarks } from '@/features/contracts/marks';
 import { rowSides, trimTags } from '@/features/contracts/rows';
 

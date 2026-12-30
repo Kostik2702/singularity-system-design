@@ -7,8 +7,8 @@ import type { RawRecord } from '@/common/types/shared/raw-record';
 import { isRawRecord } from '@/model/raw-record';
 import { NODE_TYPE } from '@/common/constants/model/node-type';
 import { EDGE_END } from '@/common/constants/model/edge-end';
-import { MESSAGE_DIRECTION } from '@/common/constants/model/message-direction';
-import { QUEUE_ROLE } from '@/common/constants/model/queue-role';
+import { MESSAGE_DIRECTION } from '@/common/constants/model/contracts/message-direction';
+import { QUEUE_ROLE } from '@/common/constants/model/contracts/queue-role';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { contractsOf } from './file';
 

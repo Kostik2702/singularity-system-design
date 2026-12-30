@@ -7,7 +7,7 @@ import type {
   SchemaOperationResult,
   Session,
   ProjectSession,
-} from '@/common/types/features/editor/project-session';
+} from '@/common/types/features/editor/session/project-session';
 import { createProjectSession, somethingBegun } from '@/features/editor/screen/project-session';
 import { createSchema, deleteSchema, openProject } from '@/storage/projects';
 import { putProject } from '@tests/editor/reopen/support';
@@ -58,7 +58,7 @@ const rare = { clickedADeleted: 0, deletedUnderTheQuestionBehind: 0 };
 beforeAll(async () => {
   // The lazy parts are loaded beforehand, so a run takes the same course every time
   await import('@/features/editor/screen/session-contracts');
-  await import('@/storage/projects/contracts');
+  await import('@/storage/projects/contracts/contracts');
 });
 
 beforeEach(() => {

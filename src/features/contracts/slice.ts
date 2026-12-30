@@ -13,7 +13,7 @@ import type { QueueCopy, QueueKey, QueueMessageGroup } from '@/common/types/mode
 import type { ContractSelection, SchemaGraph } from '@/common/types/model/contracts/selection';
 import { EDGE_END } from '@/common/constants/model/edge-end';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
+import { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contracts/contract-entry-kind';
 import { contractsOf, queueEndOf, queueMessages } from '@/model/contracts';
 
 export function selectionKey(selection: ContractSelection): string {

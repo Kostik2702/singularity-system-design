@@ -1,6 +1,6 @@
 import { HISTORY_STEP } from '@/common/constants/editor/history-step';
-import type { ContractsHistoryInput } from '@/common/types/features/editor/contracts-branch';
-import type { HistoryStep } from '@/common/types/features/editor/session-view';
+import type { ContractsHistoryInput } from '@/common/types/features/editor/screen/contracts-branch';
+import type { HistoryStep } from '@/common/types/features/editor/screen/session-view';
 import { isInScope, useEditor } from '@/editor';
 
 export function useContractsHistory(input: ContractsHistoryInput) {

@@ -1,5 +1,5 @@
 import type { StorageAdapter } from '@/common/types/storage/adapter';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import { unwrap } from '@/storage/testing/results';
 import { openProject, createSchema } from '@/storage/projects/index';
 import { clockAt, FIRST_DAY } from '@/storage/testing/clock';

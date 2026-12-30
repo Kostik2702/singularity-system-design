@@ -1,6 +1,9 @@
-import type { AsideCopy, MadeCopy } from '@/common/types/features/editor/session-contracts';
-import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts-context';
-import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/contracts-aside-cause';
+import type {
+  AsideCopy,
+  MadeCopy,
+} from '@/common/types/features/editor/session-contracts/session-contracts';
+import type { SessionContractsContext } from '@/common/types/features/editor/session-contracts/session-contracts-context';
+import { CONTRACTS_ASIDE_CAUSE } from '@/common/constants/features/editor/contracts-aside-cause';
 
 /**
  * The copy of a call that failed before the contracts were written waits for the call that passes.

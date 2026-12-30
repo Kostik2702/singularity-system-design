@@ -1,4 +1,4 @@
-import type { SessionColumnProps } from '@/common/types/features/editor/session-view';
+import type { SessionColumnProps } from '@/common/types/features/editor/screen/session-view';
 import { LeftColumn } from '@/features/editor/screen/left-column';
 
 /** The left column outlives a change of the schema. */

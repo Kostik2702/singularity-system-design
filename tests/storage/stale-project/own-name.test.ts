@@ -3,7 +3,7 @@
 // under such names. Names are typed in; files are read past the application.
 import { describe, expect, it } from 'vitest';
 import { StorageError } from '@/storage/errors';
-import { fileByOwnId, isNamedByOwnId } from '@/storage/projects/contracts-sweep';
+import { fileByOwnId, isNamedByOwnId } from '@/storage/projects/contracts/sweep';
 import {
   SCHEMA_Q,
   Window,

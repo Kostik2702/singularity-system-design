@@ -63,7 +63,7 @@ table, a single count, and `takesEdges` taken from the registry. The expectation
 
 ## tests/e2e/editor: windows over the inspector
 
-`inspector-overlay-undo.spec.ts` holds that the native undo of a text field in a modal window changes neither the
+`inspector/overlay-undo.spec.ts` holds that the native undo of a text field in a modal window changes neither the
 inspector fields behind it nor the model. No window of the product has a text field, so the suite plants one, in four
 ways: inside the real settings window (a Radix dialog: `role=dialog`, `aria-modal`, `aria-hidden` on siblings, focus
 trap); in a block added to `body` beforehand and turned into a window by attributes (`role=dialog`, `aria-modal`,
@@ -275,7 +275,7 @@ series too, so that a slowdown of 1.3 times does not pass it by chance.
 
 ## tests/e2e/contracts: the height of a description
 
-`ssd816-height.spec.ts`: the minimum width of a description is a number of the code, not the width of a one-line field
+`description-height.spec.ts`: the minimum width of a description is a number of the code, not the width of a one-line field
 in the browser, which differs by machine (164 px in Chromium on macOS, 184 px on Linux). A substituted one-line field
 is the measure of the columns: the table adds no shift to the description beyond the difference of the fields.
 
@@ -308,12 +308,12 @@ for; a counter under its threshold means the runs no longer reach that case. The
 The other suites of the folder script one loss each: another program moves, erases or replaces the files of the open schema X
 at a named call of the storage, and what lies on the disk is read past the application. The stages are shared: `stage.ts`
 (a project in memory), `move.ts` and `whole.ts` (both files of X wherever they lie), `loss.ts` and `undone.ts` (an edit
-undone while the loss is found), `orphan-room.ts` (a real folder whose contracts file has an edge the sheet lacks).
+undone while the loss is found), `orphan/room.ts` (a real folder whose contracts file has an edge the sheet lacks).
 A helper that only checks is named `expect…`.
 
 ## tests/e2e: the page stays still
 
-`contracts/ssd901-page-still.spec.ts` and `editor/page-still.spec.ts`, with the shared measures of
+`contracts/page-still.spec.ts` and `editor/page-still.spec.ts`, with the shared measures of
 `contracts/support/page-still.ts`. In the contracts view only its own area scrolls: the page is no taller and no wider
 than the window, is not scrolled, and the header stays at the top. A measure is taken after eight still frames, and
 each check of the page has a control that the area itself does scroll, or it would prove nothing.

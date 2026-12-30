@@ -1,5 +1,5 @@
-import type { OtherProperty } from '@/common/types/features/editor/other-properties';
-import { PROPERTY_ORIGIN } from '@/common/constants/features/property-origin';
+import type { OtherProperty } from '@/common/types/features/editor/inspector/other-properties';
+import { PROPERTY_ORIGIN } from '@/common/constants/features/editor/property-origin';
 import { EDGE_KEYS, NODE_KEYS, unmarkExactNumbers } from '@/model';
 
 const KNOWN_NODE_KEYS: ReadonlySet<string> = new Set(NODE_KEYS);

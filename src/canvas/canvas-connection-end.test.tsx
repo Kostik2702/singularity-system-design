@@ -4,14 +4,14 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { EditorStore } from '@/common/types/editor/store';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { initI18n } from '@/i18n';
-import { mountSheet, appendInsideNode } from './fixtures-dom';
+import { mountSheet, appendInsideNode } from './testing/fixtures-dom';
 
 // `jsdom` cannot make React Flow raise a connection and has no `elementsFromPoint`: `ReactFlow` is a stub
 // that keeps its props, and `elementsFromPoint` answers what the browser would list at the point.
 const flow = vi.hoisted(() => ({ props: null as unknown }));
 
 vi.mock('@xyflow/react', async (importOriginal) => {
-  const { withCapturedReactFlow } = await import('./fixtures-dom');
+  const { withCapturedReactFlow } = await import('./testing/fixtures-dom');
 
   return withCapturedReactFlow(await importOriginal<typeof import('@xyflow/react')>(), flow);
 });

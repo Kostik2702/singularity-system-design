@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
-import type { NoSessionProps } from '@/common/types/features/editor/no-session';
-import { NO_SESSION_TARGET } from '@/common/constants/features/no-session-target';
-import { NO_SESSION_KIND } from '@/common/constants/features/no-session-kind';
+import type { NoSessionProps } from '@/common/types/features/editor/screen/no-session';
+import { NO_SESSION_TARGET } from '@/common/constants/features/editor/no-session-target';
+import { NO_SESSION_KIND } from '@/common/constants/features/editor/no-session-kind';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nodeIdAtRelease, releasePoint, topNodeId } from './connection-end';
-import { appendInsideNode } from './fixtures-dom';
+import { appendInsideNode } from './testing/fixtures-dom';
 
 function plain(): HTMLElement {
   const element = document.createElement('div');

@@ -9,9 +9,9 @@ import type {
   PlainNotice,
   RejectedEditNotice,
   SchemaNotice,
-} from '@/common/types/features/editor/screen-notices';
-import type { Project, ProjectError } from '@/common/types/storage/project';
-import { NOTICE_KIND } from '@/common/constants/features/notice-kind';
+} from '@/common/types/features/editor/screen/screen-notices';
+import type { Project, ProjectError } from '@/common/types/storage/projects/project';
+import { NOTICE_KIND } from '@/common/constants/features/editor/notice-kind';
 import { PROJECT_ERROR_PHASE } from '@/common/constants/features/project-error-phase';
 import { SCHEMA_OWNER } from '@/common/constants/storage/schema-owner';
 import { MODEL_OP_ERROR } from '@/common/constants/model/model-op-error';

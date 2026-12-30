@@ -137,7 +137,7 @@ This table binds every `StorageAdapter` implementation. `describeStorageContract
 
 These are not errors: `mkdir` on an existing directory (no-op), `remove` of a non-empty directory (it removes the whole subtree), and `exists` on anything (it never throws for a missing path, including a path below a file).
 
-## `storage/project.ts`
+## `storage/projects/project.ts`
 
 ### `ProjectErrorCode` and `ContractsErrorCode`
 
@@ -155,7 +155,7 @@ The writers add `manifest_unreadable`: `project.json` is there but cannot be rea
 
 The writers, and a failed `loadSchema`, give `project_mismatch`: the `project.json` in the folder has another `id`, so another project lies there (`path` is that file). Nothing in the folder is written, created or removed. Only what an operation wrote before that file appeared stays.
 
-The contracts functions (`storage/projects/contracts.ts`) add two codes. `ContractsErrorCode` keeps them apart from `ProjectErrorCode`.
+The contracts functions (`src/storage/projects/contracts/contracts.ts`) add two codes. `ContractsErrorCode` keeps them apart from `ProjectErrorCode`.
 
 - `contracts_path_conflict`: the path of the contracts file of the schema is the file of a schema of `project.json` (`path`, `ownerName`; `ownerFile` too for a shared contracts file). No file of the schema is left changed. "Start over" gives this code without `ownerName` when the file it was told about is another one by now.
 - `schema_mismatch`, with nothing written. Either `doc.schemaId` is not the schema that the call is for (`path` is the contracts file, `schemaId` the id in the document), or the schema file holds another schema (`path` is that file, `schemaId` the id there), or the contracts file that the write moved to is that of another schema (`path`, `schemaId` its owner).
@@ -178,7 +178,7 @@ The save of an unedited schema that the window holds as removed. Only what the d
 - Both answers, passed or failed, carry `isSheetKept`: the file stays as it lay.
 - A file that does not say whose it is is not its own: the schema is saved as without `shouldWriteOnlyMissing`.
 
-## `storage/contracts.ts`
+## `storage/projects/contracts/contracts.ts`
 
 ### `ContractsBase`
 
@@ -210,7 +210,7 @@ What this build could not use from the settings file. It is kept outside the `Se
 
 The latest `loadSettings` of a path replaces the note. `owned` holds the keys that the user has taken over; a key never goes back once owned.
 
-## `canvas/edge-label-sizes.ts`: `EdgeLabelHeights`
+## `canvas/edge/edge-label-sizes.ts`: `EdgeLabelHeights`
 
 The measured heights of the names of the edges of one sheet, by edge id. The names of the edges of a pair are put apart by how high each is, and a name of several lines is higher than a name of one line.
 

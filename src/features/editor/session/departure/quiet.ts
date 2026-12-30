@@ -1,5 +1,5 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
-import type { QuietDeparture } from '@/common/types/features/editor/session-departure';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
+import type { QuietDeparture } from '@/common/types/features/editor/session/session-departure';
 import { attempt, shouldStay } from '@/features/editor/session/operations';
 import { tellRefusalSince } from '@/features/editor/session/pending-reversal';
 import { laterPressesReleased } from '@/features/editor/session/pointer';

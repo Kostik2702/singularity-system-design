@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react';
-import type { DeleteAnswerInput } from '@/common/types/features/editor/saved-apart';
+import type { DeleteAnswerInput } from '@/common/types/features/editor/screen/saved-apart';
 import { focusRow, neighbours, screenOf } from '@/features/editor/left-panel';
 import { afterTwoTicks } from '@/features/app-context';
 

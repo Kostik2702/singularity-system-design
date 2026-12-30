@@ -1,4 +1,4 @@
-import type { SessionContext } from '@/common/types/features/editor/session-context';
+import type { SessionContext } from '@/common/types/features/editor/session/session-context';
 import { trackProjectWrite } from '@/storage/projects';
 import { depart } from '@/features/editor/session/departure';
 import { countBegun } from '@/features/editor/session/pointer';

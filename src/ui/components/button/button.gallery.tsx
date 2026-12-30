@@ -1,4 +1,4 @@
-import type { ButtonVariant } from '@/common/types/ui/button';
+import type { ButtonVariant } from '@/common/types/ui/components/button';
 import type { GalleryDefinition } from '@/common/types/ui/gallery';
 import { Button } from './button';
 

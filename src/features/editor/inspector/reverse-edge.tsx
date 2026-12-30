@@ -1,4 +1,4 @@
-import type { ReverseEdgeProps } from '@/common/types/features/editor/edge-panel';
+import type { ReverseEdgeProps } from '@/common/types/features/editor/inspector/edge-panel';
 import { useTranslation } from '@/i18n';
 import { Button } from '@/ui/components/button';
 

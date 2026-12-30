@@ -15,7 +15,7 @@ import { createCommandRunner } from '@/editor';
 import { ModelError } from '@/model/ops';
 import { getEdgeType } from '@/model/registry';
 import { NODE_WIDTH } from './metrics';
-import { nodeHeight, canTakeEdges } from './node-look';
+import { nodeHeight, canTakeEdges } from './node/node-look';
 
 /** The type is changed later, in the properties panel. */
 const NEW_EDGE_TYPE = EDGE_TYPE.generic;

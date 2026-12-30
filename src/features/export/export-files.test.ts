@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '@/canvas/fixtures';
+import { sampleSchema } from '@/canvas/testing/fixtures';
 import type { ExportFormat, SheetRenderer } from '@/common/types/features/export/export-files';
 import type { ProjectFile } from '@/common/types/model/schema/project-file';
 import type { SchemaEdge, SchemaFile } from '@/common/types/model/schema/schema';

@@ -4,8 +4,8 @@ import { expect } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { StorageAdapter, StorageEntry } from '@/common/types/storage/adapter';
-import type { ContractsBase } from '@/common/types/storage/contracts';
-import type { Project } from '@/common/types/storage/project';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
+import type { Project } from '@/common/types/storage/projects/project';
 import { StorageError } from '@/storage/errors';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import {

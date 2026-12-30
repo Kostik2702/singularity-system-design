@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCloseGuard } from '@/app/close-guard';
 import { CloseGuardDialog } from '@/app/close-guard-dialog';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import type { EditorStore } from '@/common/types/editor/store';
 import type { UnsavedWork } from '@/common/types/features/app-context/app-context';
 import type { TopBarProps } from '@/common/types/features/editor/top-bar';

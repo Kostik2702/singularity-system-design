@@ -15,9 +15,9 @@ import {
 import { SchemaList } from '@/features/editor/left-panel/schema-list';
 import { initI18n } from '@/i18n';
 import { DEFAULT_SETTINGS, saveSettings } from '@/storage/settings';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import { TempDisk, calm, putProject } from './reopen/support';
-import { mouse } from './stale-project/create-edit';
+import { mouse } from './stale-project/create/edit';
 import { settleScreen } from './settle';
 
 const probe: { store: EditorStore | null } = { store: null };

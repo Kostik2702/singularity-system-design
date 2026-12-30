@@ -11,8 +11,8 @@ import type {
 import type { ContractRowPlaceFocusTarget } from '@/common/types/features/contracts/focus';
 import type { SliceEdge } from '@/common/types/features/contracts/slice';
 import type { EdgeContractRef } from '@/common/types/model/contracts/contract';
-import { FOCUS_TARGET } from '@/common/constants/features/focus-target';
-import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts-level';
+import { FOCUS_TARGET } from '@/common/constants/features/contracts/focus-target';
+import { CONTRACTS_LEVEL } from '@/common/constants/features/contracts/contracts-level';
 import { placeAmong } from '@/features/contracts/focus';
 import { buildListModel, isAddressable } from '@/features/contracts/rows';
 import { openContract } from './navigation';

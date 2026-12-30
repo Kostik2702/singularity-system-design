@@ -3,7 +3,7 @@ import { createEditorStore } from '@/editor';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { ModelError } from '@/model/ops';
 import { handleDelete } from './delete';
-import { sampleSchema } from './fixtures';
+import { sampleSchema } from './testing/fixtures';
 
 describe('handleDelete', () => {
   it('removes all selected nodes with one command', () => {

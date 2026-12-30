@@ -4,21 +4,21 @@ import type {
   ProjectListing,
   ProjectOpenResult,
   ProjectResult,
-} from '@/common/types/storage/project';
+} from '@/common/types/storage/projects/project';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { STORAGE_ENTRY_KIND } from '@/common/constants/storage/storage-entry-kind';
 import { removeLeftoverTempFiles } from './leftovers';
-import { manifestPath, readProject } from './manifest';
+import { manifestPath, readProject } from './manifest/manifest';
 import { attempt, ok } from './result';
-import { SCHEMAS_DIR } from './schema-path';
+import { SCHEMAS_DIR } from './schema/schema-path';
 import { enqueueWrite, writesInProgress } from './write-queue';
 
 export { createProject } from './create-project';
-export { createSchema } from './create-schema';
-export { deleteSchema } from './delete-schema';
-export { loadSchema } from './load-schema';
-export { renameSchema } from './rename-schema';
-export { saveSchema } from './save-schema';
+export { createSchema } from './schema/create-schema';
+export { deleteSchema } from './schema/delete-schema';
+export { loadSchema } from './schema/load-schema';
+export { renameSchema } from './schema/rename-schema';
+export { saveSchema } from './schema/save-schema';
 
 /**
  * Waits for the writes queued for the project, then clears leftover temporary files in the same

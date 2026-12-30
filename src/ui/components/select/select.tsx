@@ -1,6 +1,6 @@
 import * as RadixSelect from '@radix-ui/react-select';
 import { useId } from 'react';
-import type { SelectProps } from '@/common/types/ui/select';
+import type { SelectProps } from '@/common/types/ui/components/select';
 import { Icon } from '@/ui/components/icon';
 import { joinClassNames, labelledRowClass } from '@/ui/components/styles';
 

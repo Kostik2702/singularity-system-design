@@ -2,7 +2,7 @@
 // The `updatedAt` of a schema entry in project.json, against literals of fixed clocks, on memory and on disk.
 // See docs/code/storage.md, "`project.json`".
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { Project } from '@/common/types/storage/project';
+import type { Project } from '@/common/types/storage/projects/project';
 import {
   createProject,
   createSchema,

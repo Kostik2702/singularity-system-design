@@ -1,6 +1,6 @@
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
 import { useId } from 'react';
-import type { RadioCardItemProps } from '@/common/types/ui/radio-card';
+import type { RadioCardItemProps } from '@/common/types/ui/components/radio-card';
 import { focusRing } from '@/ui/components/styles';
 
 // Windows high contrast removes shadows, so the choice is a 2px border and a dot;

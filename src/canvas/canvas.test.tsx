@@ -19,10 +19,10 @@ import { initI18n, setLanguage } from '@/i18n';
 import { darkTokens } from '@/ui/tokens/read-tokens';
 import { Canvas } from './canvas';
 import { CanvasProvider, useCanvasApi } from './canvas-api';
-import { sampleSchema } from './fixtures';
-import { mountSheet, stubSheetDom } from './fixtures-dom';
-import { EDGE_RAISE } from './edge-style';
-import { NODE_TYPE_MIME } from './palette-drop';
+import { sampleSchema } from './testing/fixtures';
+import { mountSheet, stubSheetDom } from './testing/fixtures-dom';
+import { EDGE_RAISE } from './edge/edge-style';
+import { NODE_TYPE_MIME } from './node/palette-drop';
 import { NODE_HEIGHT, NODE_WIDTH, NOTE_HEIGHT, SNAP_STEP } from './metrics';
 
 beforeAll(() => {

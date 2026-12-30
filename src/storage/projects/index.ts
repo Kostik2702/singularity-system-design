@@ -1,5 +1,5 @@
-export { contractsFileOf, isReservedContractsName, pathKey } from './contracts-sweep';
-export { loadContracts, saveContracts, setAsideContracts } from './contracts-lazy';
+export { contractsFileOf, isReservedContractsName, pathKey } from './contracts/sweep';
+export { loadContracts, saveContracts, setAsideContracts } from './contracts/lazy';
 export {
   createProject,
   createSchema,
@@ -10,5 +10,5 @@ export {
   renameSchema,
   saveSchema,
 } from './projects';
-export { readManifestOnDisk } from './manifest';
+export { readManifestOnDisk } from './manifest/manifest';
 export { trackProjectWrite } from './write-queue';

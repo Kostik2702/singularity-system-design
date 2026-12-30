@@ -1,4 +1,4 @@
-import type { SchemaListProps } from '@/common/types/features/editor/schema-list';
+import type { SchemaListProps } from '@/common/types/features/editor/left-panel/schema-list';
 import type { ProjectSchemaEntry } from '@/common/types/model/schema/project-file';
 import { useTranslation } from '@/i18n';
 import { IconButton } from '@/ui/components/icon-button';

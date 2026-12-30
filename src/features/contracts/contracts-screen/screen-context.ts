@@ -4,7 +4,7 @@ import type {
 } from '@/common/types/features/contracts/contracts-screen';
 import type { ContractListModel } from '@/common/types/features/contracts/rows';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import { CONTRACT_LIST_KIND } from '@/common/constants/features/contract-list-kind';
+import { CONTRACT_LIST_KIND } from '@/common/constants/features/contracts/contract-list-kind';
 import { filterModel } from '@/features/contracts/rows';
 
 /** Drawing the list and picking the focus after a removal must filter alike. */

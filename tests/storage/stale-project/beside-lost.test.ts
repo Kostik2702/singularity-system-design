@@ -2,7 +2,7 @@
 // What a write of the contracts does in the storage when the schema is gone from the project: with no edits of the
 // window's own and with the former bytes put back in the middle of it. Files are read past the application.
 import { describe, expect, it } from 'vitest';
-import type { ContractsBase } from '@/common/types/storage/contracts';
+import type { ContractsBase } from '@/common/types/storage/projects/contracts/contracts';
 import { saveContracts } from '@/storage/projects';
 import {
   SCHEMA_X,

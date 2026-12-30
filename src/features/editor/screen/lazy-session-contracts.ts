@@ -1,12 +1,12 @@
 import type { ContractsPhase } from '@/common/types/editor/store';
-import type { LazySessionContractsContext } from '@/common/types/features/editor/lazy-session-contracts-context';
+import type { LazySessionContractsContext } from '@/common/types/features/editor/session-contracts/lazy-session-contracts-context';
 import type {
   SessionContracts,
   SessionContractsOptions,
   SessionContractsParts,
-} from '@/common/types/features/editor/session-contracts';
+} from '@/common/types/features/editor/session-contracts/session-contracts';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
-import type { ProjectResult } from '@/common/types/storage/project';
+import type { ProjectResult } from '@/common/types/storage/projects/project';
 import { PROJECT_ERROR } from '@/common/constants/storage/project-error';
 import { contractsFileOf } from '@/storage/projects';
 

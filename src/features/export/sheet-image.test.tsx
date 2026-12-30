@@ -1,7 +1,7 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { sampleSchema } from '@/canvas/fixtures';
-import { stubSheetDom } from '@/canvas/fixtures-dom';
+import { sampleSchema } from '@/canvas/testing/fixtures';
+import { stubSheetDom } from '@/canvas/testing/fixtures-dom';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { initI18n } from '@/i18n';
 import { denseFrame, domSheetRenderer, paneSize, settle, SETTLE_TIMEOUT_MS } from './sheet-image';

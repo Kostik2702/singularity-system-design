@@ -1,8 +1,8 @@
 import type { SchemaFile } from '@/common/types/model/schema/schema';
-import type { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contract-entry-kind';
+import type { CONTRACT_ENTRY_KIND } from '@/common/constants/model/contracts/contract-entry-kind';
 import type { ValueOf } from '@/common/types/shared/value-of';
-import type { CHAIN_REFUSAL } from '@/common/constants/model/chain-refusal';
-import type { CONTRACT_ENTRY_REASON } from '@/common/constants/model/contract-entry-reason';
+import type { CHAIN_REFUSAL } from '@/common/constants/model/contracts/chain-refusal';
+import type { CONTRACT_ENTRY_REASON } from '@/common/constants/model/contracts/contract-entry-reason';
 
 export type ContractSelection = EdgeContractSelection | ChainContractSelection;
 
