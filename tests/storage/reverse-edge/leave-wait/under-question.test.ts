@@ -41,15 +41,15 @@ describe('"Don\'t save" after Ctrl+S under the open question', () => {
     ['fails at S', 'S', 'held', HALF],
     ['fails at S', 'S', 'ended', HALF],
   ];
-  // The same text `%o` gave for each pair, so the names of the tests stay
+  // The pair in words: the name of each test says where the direction goes
   const PAIR_LABELS = new Map([
-    [REVERSED, "{ from: 'billing', …(2) }"],
-    [STRAIGHT, "{ from: 'orders', dir: 'forward', …(1) }"],
-    [HALF, "{ from: 'orders', …(2) }"],
+    [REVERSED, 'the direction back from billing, the files agree'],
+    [STRAIGHT, 'the direction forward from orders, the files agree'],
+    [HALF, 'the direction back from orders, half-saved, the files disagree'],
   ]);
   const rows = ends.flatMap(([save, point, when, pair]) =>
     WAYS.map((way) => {
-      const title = `the save ${save} (${point}), answered while it is ${when}: ${PAIR_LABELS.get(pair)}, ${way}`;
+      const title = `the save ${save}, answered while it is ${when}: ${PAIR_LABELS.get(pair)}, ${way}`;
 
       return [title, { point, when, pair, way }] as const;
     }),

@@ -186,21 +186,24 @@ const ROWS: Row[] = [
 ];
 
 describe('a reversal, and what the answers of the storage make of it', () => {
-  it.each(ROWS)('$row', async ({ schema, contracts, writes, then, next }) => {
-    const stage = setup(schema, contracts);
+  it.each(ROWS.map((row) => [row.row, row] as const))(
+    '%s',
+    async (_row, { schema, contracts, writes, then, next }) => {
+      const stage = setup(schema, contracts);
 
-    stage.reverse();
-    expect(await stage.save()).toEqual(writes);
-    expect(stage.seen()).toEqual({ status: 'error', ...then });
-    expect(await stage.save()).toEqual(next);
-    expect(stage.seen()).toEqual({
-      status: 'saved',
-      reason: null,
-      hasContracts: false,
-      isHalf: false,
-    });
-    expect(await stage.save()).toEqual([]);
-  });
+      stage.reverse();
+      expect(await stage.save()).toEqual(writes);
+      expect(stage.seen()).toEqual({ status: 'error', ...then });
+      expect(await stage.save()).toEqual(next);
+      expect(stage.seen()).toEqual({
+        status: 'saved',
+        reason: null,
+        hasContracts: false,
+        isHalf: false,
+      });
+      expect(await stage.save()).toEqual([]);
+    },
+  );
 
   it('6 beside 4: `schemaMoved` is stronger than `schemaLost`, the contracts are not asked for', async () => {
     const stage = setup([{ fail: { ...WRITTEN, ...MOVED, ...LOST } }], []);

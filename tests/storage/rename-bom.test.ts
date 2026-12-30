@@ -167,22 +167,25 @@ describe('renameSchema on a real disk', () => {
     },
   ];
 
-  describe.each(REFUSALS)('$refusal', ({ run, error }) => {
-    it.each(FILES)('a schema file with $file is put back byte for byte', async ({ make }) => {
-      const original = make(id);
+  describe.each(REFUSALS.map((entry) => [entry.refusal, entry] as const))(
+    '%s',
+    (_refusal, { run, error }) => {
+      it.each(FILES)('a schema file with $file is put back byte for byte', async ({ make }) => {
+        const original = make(id);
 
-      await fs.writeFile(file, original);
+        await fs.writeFile(file, original);
 
-      const result = await run();
+        const result = await run();
 
-      expect(result).toEqual({ ok: false, error: error() });
-      expect([...(await fs.readFile(file))]).toEqual([...original]);
-      // The file really was replaced and put back; it was read before the write and again before the rollback
-      expect(writesOn(file)).toHaveLength(2);
-      expect(readsOn(file)).toHaveLength(2);
-      expect(await fs.readdir(path.dirname(file))).toEqual(['alpha.json']);
-    });
-  });
+        expect(result).toEqual({ ok: false, error: error() });
+        expect([...(await fs.readFile(file))]).toEqual([...original]);
+        // The file really was replaced and put back; it was read before the write and again before the rollback
+        expect(writesOn(file)).toHaveLength(2);
+        expect(readsOn(file)).toHaveLength(2);
+        expect(await fs.readdir(path.dirname(file))).toEqual(['alpha.json']);
+      });
+    },
+  );
 
   it('the rollback of a file with a BOM fails too: the original error, a whole document, the queue goes on', async () => {
     await fs.writeFile(file, Buffer.concat([BOM, plain(id)]));

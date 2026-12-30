@@ -265,7 +265,7 @@ describe('the way out goes last, the latest one counts', () => {
     },
   ];
 
-  it.each(ROWS)('$name', async (row) => {
+  it.each(ROWS.map((entry) => [entry.name, entry] as const))('%s', async (_name, row) => {
     const world = await four();
 
     await row.prepare?.(world);

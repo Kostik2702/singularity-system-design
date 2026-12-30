@@ -267,22 +267,25 @@ describe('what stays one series', () => {
     },
   ];
 
-  it.each(cases)('$title', async ({ from = POINT_A, act: does, to }) => {
-    const env = withPrior(from);
-    const { store } = env;
+  it.each(cases.map((entry) => [entry.title, entry] as const))(
+    '%s',
+    async (_title, { from = POINT_A, act: does, to }) => {
+      const env = withPrior(from);
+      const { store } = env;
 
-    await does(env);
-    expect(firstBend(store)).toEqual(to);
-    undoInAct(store);
-    expect(firstBend(store)).toEqual(from);
-    expect(nodeName(store)).toBe('Renamed');
-    redoInAct(store);
-    expect(firstBend(store)).toEqual(to);
-    undoInAct(store);
-    undoInAct(store);
-    expect(nodeName(store)).toBe('Chat UI');
-    expect(store.getState().canUndo).toBe(false);
-  });
+      await does(env);
+      expect(firstBend(store)).toEqual(to);
+      undoInAct(store);
+      expect(firstBend(store)).toEqual(from);
+      expect(nodeName(store)).toBe('Renamed');
+      redoInAct(store);
+      expect(firstBend(store)).toEqual(to);
+      undoInAct(store);
+      undoInAct(store);
+      expect(nodeName(store)).toBe('Chat UI');
+      expect(store.getState().canUndo).toBe(false);
+    },
+  );
 
   it('an edge with one bend: a series on it is one step', () => {
     const { store, clock } = setup();

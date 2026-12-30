@@ -337,18 +337,18 @@ describe('useEditorShortcuts', () => {
 
   describe('the page’s own zoom keys are cancelled everywhere in the editor, the sheet is moved only outside fields and dialogs', () => {
     const zoomKeys = [
-      { key: '=', code: 'Equal', ctrlKey: true },
-      { key: '+', code: 'Equal', metaKey: true, shiftKey: true },
-      { key: '+', code: 'NumpadAdd', ctrlKey: true },
-      { key: '-', code: 'Minus', ctrlKey: true },
-      { key: '-', code: 'NumpadSubtract', metaKey: true },
-      { key: '0', code: 'Digit0', ctrlKey: true },
-      { key: '0', code: 'Numpad0', metaKey: true },
-    ];
+      ['"Ctrl+="', { key: '=', code: 'Equal', ctrlKey: true }],
+      ['"Cmd+Shift+=" (the "+" key)', { key: '+', code: 'Equal', metaKey: true, shiftKey: true }],
+      ['"+" on the keypad with Ctrl', { key: '+', code: 'NumpadAdd', ctrlKey: true }],
+      ['"Ctrl+-"', { key: '-', code: 'Minus', ctrlKey: true }],
+      ['"-" on the keypad with Cmd', { key: '-', code: 'NumpadSubtract', metaKey: true }],
+      ['"Ctrl+0"', { key: '0', code: 'Digit0', ctrlKey: true }],
+      ['"0" on the keypad with Cmd', { key: '0', code: 'Numpad0', metaKey: true }],
+    ] as const;
     const noneCalled = (handlers: ReturnType<typeof createHandlers>) =>
       Object.values(handlers).forEach((handler) => expect(handler).not.toHaveBeenCalled());
 
-    it.each(zoomKeys)('in a field: %o', (init) => {
+    it.each(zoomKeys)('in a field: %s', (_label, init) => {
       const handlers = createHandlers();
 
       renderHook(() => useEditorShortcuts(handlers));
@@ -359,7 +359,7 @@ describe('useEditorShortcuts', () => {
       noneCalled(handlers);
     });
 
-    it.each(zoomKeys)('under a dialog: %o', (init) => {
+    it.each(zoomKeys)('under a dialog: %s', (_label, init) => {
       const handlers = createHandlers();
 
       renderHook(() => useEditorShortcuts(handlers));

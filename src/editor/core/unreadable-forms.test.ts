@@ -452,14 +452,26 @@ describe('the store refuses a whole contract the form cannot read', () => {
 
   it.each([
     ['no edge, no contract', null, { at: { edgeId: 'ghost' }, code: 'not_found' }],
-    ['no edge, a wrong contract', NO_PATH, { at: { edgeId: 'ghost' }, code: 'not_found' }],
-    ['wrong contents and a blank id', { ...NO_PATH, id: '' }, { at: {}, code: 'invalid_path' }],
-    ['wrong contents and a taken id', { ...NO_PATH, id: 'h1' }, { at: {}, code: 'invalid_path' }],
-    ['wrong contents and no such after', NO_PATH, { at: { after: 'zz' }, code: 'invalid_path' }],
+    ['no edge, a contract without a path', NO_PATH, { at: { edgeId: 'ghost' }, code: 'not_found' }],
+    [
+      'a contract without a path and a blank id',
+      { ...NO_PATH, id: '' },
+      { at: {}, code: 'invalid_path' },
+    ],
+    [
+      'a contract without a path and a taken id',
+      { ...NO_PATH, id: 'h1' },
+      { at: {}, code: 'invalid_path' },
+    ],
+    [
+      'a contract without a path and no such after',
+      NO_PATH,
+      { at: { after: 'zz' }, code: 'invalid_path' },
+    ],
     ['a blank id', { ...BASE.http, id: '' }, { at: {}, code: 'invalid_id' }],
     ['a taken id', { ...BASE.http, id: 'h1' }, { at: { after: 'zz' }, code: 'duplicate_id' }],
     ['no such after', BASE.http, { at: { after: 'zz' }, code: 'contract_not_found' }],
-  ] as [string, unknown, AddedCase][])('%s: %s', (_name, contract, { at, code }) => {
+  ] as [string, unknown, AddedCase][])('%s', (_name, contract, { at, code }) => {
     expect(codeOf(add(contract, at))).toBe(code);
   });
 });

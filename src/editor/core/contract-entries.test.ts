@@ -172,26 +172,29 @@ const CASES: Case[] = [
 ];
 
 describe('contract commands: one history entry with the parts they change', () => {
-  it.each(CASES)('$name', ({ command, doc, isSchemaStep, scope }) => {
-    const { store } = readyStore(doc ?? contractsDoc());
-    const before = written(store);
-    const revs = [store.getState().schemaRevision, store.getState().contractsRevision];
+  it.each(CASES.map((entry) => [entry.name, entry] as const))(
+    '%s',
+    (_name, { command, doc, isSchemaStep, scope }) => {
+      const { store } = readyStore(doc ?? contractsDoc());
+      const before = written(store);
+      const revs = [store.getState().schemaRevision, store.getState().contractsRevision];
 
-    run(store, command);
-    const after = written(store);
-    const state = store.getState();
+      run(store, command);
+      const after = written(store);
+      const state = store.getState();
 
-    expect(state.contractsRevision).not.toBe(revs[1]);
-    expect(state.schemaRevision !== revs[0]).toBe(isSchemaStep);
-    expect(after.contracts).not.toBe(before.contracts);
-    expect(after.schema !== before.schema).toBe(isSchemaStep);
-    expect(state.hasUnsavedContracts).toBe(true);
-    expect(state.hasUnsavedSchema).toBe(isSchemaStep);
-    expect(state.isDirty).toBe(true);
-    expect(state.undoScope?.kind).toBe('contracts');
-    expect([...scopeEdges(state.undoScope)].sort()).toEqual([...scope].sort());
-    expectSingleHistoryEntry(store, before, after);
-  });
+      expect(state.contractsRevision).not.toBe(revs[1]);
+      expect(state.schemaRevision !== revs[0]).toBe(isSchemaStep);
+      expect(after.contracts).not.toBe(before.contracts);
+      expect(after.schema !== before.schema).toBe(isSchemaStep);
+      expect(state.hasUnsavedContracts).toBe(true);
+      expect(state.hasUnsavedSchema).toBe(isSchemaStep);
+      expect(state.isDirty).toBe(true);
+      expect(state.undoScope?.kind).toBe('contracts');
+      expect([...scopeEdges(state.undoScope)].sort()).toEqual([...scope].sort());
+      expectSingleHistoryEntry(store, before, after);
+    },
+  );
 
   it('the index of the schema follows the document: add, remove, the last contract of an edge', () => {
     const { store } = readyStore();

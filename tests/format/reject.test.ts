@@ -187,36 +187,39 @@ describe('plainly bad files are rejected with a clear error', () => {
     expect(BAD.map((badCase) => badCase.file).sort()).toEqual(listDir('bad'));
   });
 
-  it.each(BAD)('$file', ({ file, codes, path, mentions }) => {
-    const text = readFixture('bad', file);
-    const kind = kindOf(file);
-    const parse = kind === 'schema' ? parseSchemaFile : parseProjectFile;
+  it.each(BAD.map((entry) => [entry.file, entry] as const))(
+    '%s',
+    (_file, { file, codes, path, mentions }) => {
+      const text = readFixture('bad', file);
+      const kind = kindOf(file);
+      const parse = kind === 'schema' ? parseSchemaFile : parseProjectFile;
 
-    expect(() => parse(text)).not.toThrow();
+      expect(() => parse(text)).not.toThrow();
 
-    const errors = appErrors(kind, text);
+      const errors = appErrors(kind, text);
 
-    expect(errors.length).toBeGreaterThanOrEqual(1);
+      expect(errors.length).toBeGreaterThanOrEqual(1);
 
-    for (const error of errors) {
-      expect(typeof error.message).toBe('string');
-      expect(error.message.trim().length).toBeGreaterThan(0);
-    }
+      for (const error of errors) {
+        expect(typeof error.message).toBe('string');
+        expect(error.message.trim().length).toBeGreaterThan(0);
+      }
 
-    const first = errors[0]!;
+      const first = errors[0]!;
 
-    expect(codes).toContain(first.code);
+      expect(codes).toContain(first.code);
 
-    for (const mention of mentions) {
-      expect(errors.map((error) => `${error.path ?? ''} ${error.message}`).join('\n')).toContain(
-        mention,
-      );
-    }
+      for (const mention of mentions) {
+        expect(errors.map((error) => `${error.path ?? ''} ${error.message}`).join('\n')).toContain(
+          mention,
+        );
+      }
 
-    if (path !== undefined) {
-      expect(errors.map((error) => error.path)).toContain(path);
-    }
-  });
+      if (path !== undefined) {
+        expect(errors.map((error) => error.path)).toContain(path);
+      }
+    },
+  );
 });
 
 describe('the format version boundary', () => {

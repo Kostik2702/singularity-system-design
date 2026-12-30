@@ -66,19 +66,21 @@ describe('the platform counts the commands to close the window', () => {
     return { platform, asked, failed, off, request };
   }
 
-  it.each([
-    { was: 'command 1 is in flight', before: 1, prepare: () => {} },
-    {
-      was: 'command 1 refused, command 2 in flight',
-      before: 2,
-      prepare: () => commands[0]!.refuse(),
-    },
-    {
-      was: 'command 1 accepted, the window is still there',
-      before: 1,
-      prepare: () => commands[0]!.accept(),
-    },
-  ])('$was: a new request sends exactly one more', async ({ before, prepare }) => {
+  it.each(
+    [
+      { was: 'command 1 is in flight', before: 1, prepare: () => {} },
+      {
+        was: 'command 1 refused, command 2 in flight',
+        before: 2,
+        prepare: () => commands[0]!.refuse(),
+      },
+      {
+        was: 'command 1 accepted, the window is still there',
+        before: 1,
+        prepare: () => commands[0]!.accept(),
+      },
+    ].map((entry) => [entry.was, entry] as const),
+  )('%s: a new request sends exactly one more', async (_was, { before, prepare }) => {
     const { asked, failed, request } = await subscribed();
 
     for (let i = 0; i < before; i += 1) {

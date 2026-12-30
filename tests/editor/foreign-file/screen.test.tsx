@@ -220,17 +220,17 @@ describe('exporting the whole project', () => {
 
   const rows: Row[] = [
     [
-      'whole B',
+      'the whole file of schema B',
       whole(SCHEMA_B.id, SCHEMA_B.name),
       { format: 'markdown', language: 'ru', told: foreign('ru') },
     ],
     [
-      'broken B',
+      'a broken file of schema B',
       broken(SCHEMA_B.id, SCHEMA_B.name),
       { format: 'svg', language: 'en', told: foreign('en') },
     ],
     [
-      'whole outsider',
+      'the whole file of an outside schema',
       whole('sch_z', 'Чужая'),
       {
         format: 'svg',
@@ -239,12 +239,12 @@ describe('exporting the whole project', () => {
       },
     ],
     [
-      'contracts of B',
+      'the contracts file of schema B',
       contracts(SCHEMA_B.id),
       { format: 'markdown', language: 'ru', told: say('schemaFileNotThis', 'ru', { path: PATH }) },
     ],
     [
-      'broken A',
+      'a broken file of schema A',
       broken(SCHEMA_A.id, SCHEMA_A.name),
       {
         format: 'markdown',
@@ -254,7 +254,7 @@ describe('exporting the whole project', () => {
     ],
   ];
 
-  it.each(rows)('%s, %s', async (_name, content, { format, language, told }) => {
+  it.each(rows)('%s', async (_name, content, { format, language, told }) => {
     initI18n(language);
     const world = await shop();
     const { storage, project } = await world.open();

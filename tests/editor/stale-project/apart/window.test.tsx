@@ -162,7 +162,11 @@ describe('X came back with edits: one window, the edits on the disk', () => {
     },
   ];
 
-  it.each(ROWS)('$what (autosave $autosave)', async (row) => {
+  const titled = ROWS.map(
+    (entry) => [`${entry.what} (autosave ${entry.autosave})`, entry] as const,
+  );
+
+  it.each(titled)('%s', async (_name, row) => {
     const room = await enter({ autosave: row.autosave });
     const isContractEdit = row.what.startsWith('edits a contract');
 
