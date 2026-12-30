@@ -281,10 +281,18 @@ jobs:
           bash scripts/ci-retry.sh 240 sudo sh -c 'apt-get update &&
             apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils dbus xvfb openbox wmctrl'
 
+      # The cache only saves time: a restore that hangs is dropped, and nothing is built on what it left behind.
       - name: Cache cargo
+        id: cargo-cache
         uses: Swatinem/rust-cache@v2
+        timeout-minutes: 5
+        continue-on-error: true
         with:
           workspaces: src-tauri
+
+      - name: Drop a half-restored cache
+        if: steps.cargo-cache.outcome == 'failure'
+        run: cargo clean --manifest-path src-tauri/Cargo.toml
 
       # tauri::generate_context! requires frontendDist (../dist) to exist at compile time;
       # the Rust checks do not need the real frontend bundle, so an empty page is enough.
