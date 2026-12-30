@@ -1,6 +1,6 @@
 // @vitest-environment node
 import path from 'node:path';
-import { RuleTester } from 'eslint';
+import { RuleTester, type Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, it, vi } from 'vitest';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
@@ -52,7 +52,7 @@ export interface Loading {
 }`;
 }
 
-tester.run('no-literal-of-constant: a map of numbers among the maps', rule, {
+tester.run('no-literal-of-constant: a map of numbers among the maps', rule as Rule.RuleModule, {
   valid: [
     {
       code: 'export const ROW = 30;',

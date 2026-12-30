@@ -117,6 +117,11 @@ const PROBES: Probe[] = [
 
 async function reportsOf(rule: string, file: string, code: string) {
   const [result] = await eslint.lintText(code, { filePath: path.join(root, file) });
+
+  if (result === undefined) {
+    throw new Error(`ESLint gave no result for ${file}`);
+  }
+
   const fatal = result.messages.filter((message) => message.fatal);
 
   expect(fatal).toEqual([]);
@@ -148,6 +153,10 @@ describe('the style checks of the config', { timeout: 60_000 }, () => {
     ['src/canvas/flow-edge/flow-edge.tsx', 2],
   ])('gives the ban of `!` in %s the severity %i', async (file, severity) => {
     const config = await eslint.calculateConfigForFile(path.join(root, file));
+
+    if (config?.rules?.['@typescript-eslint/no-non-null-assertion'] === undefined) {
+      throw new Error(`No ban of \`!\` in the config of ${file}`);
+    }
 
     expect(config.rules['@typescript-eslint/no-non-null-assertion'][0]).toBe(severity);
   });

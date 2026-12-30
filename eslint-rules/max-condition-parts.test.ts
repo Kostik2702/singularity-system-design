@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { RuleTester } from 'eslint';
+import { RuleTester, type Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, it } from 'vitest';
 import rule from './max-condition-parts.js';
@@ -12,7 +12,7 @@ const tooMany = (count: number) => ({ messageId: 'tooManyParts', data: { count, 
 
 const ruleTester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 
-ruleTester.run('max-condition-parts', rule, {
+ruleTester.run('max-condition-parts', rule as Rule.RuleModule, {
   valid: [
     'if (a) {}',
     'if (a && b && c) {}',

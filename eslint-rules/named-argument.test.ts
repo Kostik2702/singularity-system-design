@@ -1,11 +1,12 @@
 // @vitest-environment node
+import type { Rule } from 'eslint';
 import rule from './named-argument.js';
 import { ruleTester } from './rule-tester.js';
 
 const options = [{ foreign: ['toggle', 'JSON.stringify'] }];
 const bare = { messageId: 'bare' };
 
-ruleTester.run('named-argument', rule, {
+ruleTester.run('named-argument', rule as Rule.RuleModule, {
   valid: [
     { code: 'setOpen(true);', options },
     { code: 'open(next, { isQuiet: true });', options },

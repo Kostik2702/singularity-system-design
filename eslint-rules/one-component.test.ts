@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { Rule } from 'eslint';
 import rule from './one-component.js';
 import { ruleTester } from './rule-tester.js';
 
@@ -6,7 +7,7 @@ function another(name: string) {
   return { messageId: 'another', data: { name } };
 }
 
-ruleTester.run('one-component', rule, {
+ruleTester.run('one-component', rule as Rule.RuleModule, {
   valid: [
     'export function Row() { return null; }\nfunction toLabel() {}',
     'export function Row() {}\nconst MAX_ROWS = () => 1;',

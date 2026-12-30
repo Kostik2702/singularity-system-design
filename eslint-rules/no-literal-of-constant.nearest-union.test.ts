@@ -1,6 +1,6 @@
 // @vitest-environment node
 import path from 'node:path';
-import { RuleTester } from 'eslint';
+import { RuleTester, type Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, it, vi } from 'vitest';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
@@ -53,7 +53,7 @@ export interface Unloaded {
 }`;
 }
 
-tester.run('no-literal-of-constant: two «or»s above one variant', rule, {
+tester.run('no-literal-of-constant: two «or»s above one variant', rule as Rule.RuleModule, {
   valid: [],
   invalid: [
     {

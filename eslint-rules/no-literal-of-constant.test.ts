@@ -1,6 +1,6 @@
 // @vitest-environment node
 import path from 'node:path';
-import { RuleTester } from 'eslint';
+import { RuleTester, type Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, it, vi } from 'vitest';
 import { LINKED_COMMAND } from '@/common/constants/editor/linked-command';
@@ -78,7 +78,7 @@ function inFile(code: string, extra: object = {}, filename = 'rule-case.ts') {
 const USE = { messageId: 'useConstant' };
 const SEVERAL = { messageId: 'severalMaps' };
 
-tester.run('no-literal-of-constant', rule, {
+tester.run('no-literal-of-constant', rule as Rule.RuleModule, {
   valid: [
     // the same word in another list of values
     inFile(`export const a: 'ready' | 'done' = 'ready';`),

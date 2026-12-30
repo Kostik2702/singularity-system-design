@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { Rule } from 'eslint';
 import { ruleTester } from './rule-tester.js';
 import rules from './test-size-rules.js';
 
@@ -17,7 +18,7 @@ function testOf(body: string, name = 'it') {
 const tooLong = [{ messageId: 'tooLong', data: { count: 41, max: 40 } }];
 const tooMany = [{ messageId: 'tooMany', data: { count: 11, max: 10 } }];
 
-ruleTester.run('max-test-lines', rules['max-test-lines'], {
+ruleTester.run('max-test-lines', rules['max-test-lines'] as Rule.RuleModule, {
   valid: [
     testOf(statements(40)),
     // blank lines and comments are no code
@@ -34,7 +35,7 @@ ruleTester.run('max-test-lines', rules['max-test-lines'], {
   ],
 });
 
-ruleTester.run('max-test-expects', rules['max-test-expects'], {
+ruleTester.run('max-test-expects', rules['max-test-expects'] as Rule.RuleModule, {
   valid: [
     testOf(checks(10)),
     testOf(`${checks(10)}\n  expectSaved(expect.any(String));`),

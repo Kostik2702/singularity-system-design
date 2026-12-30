@@ -1,11 +1,12 @@
 // @vitest-environment node
+import type { Rule } from 'eslint';
 import { ruleTester } from './rule-tester.js';
 import rules from './selector-rules.js';
 
 const found = [{ messageId: 'found' }];
 
 function run(name: string, valid: string[], invalid: string[]) {
-  ruleTester.run(name, rules[name], {
+  ruleTester.run(name, rules[name] as Rule.RuleModule, {
     valid,
     invalid: invalid.map((code) => ({ code, errors: found })),
   });

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { Rule } from 'eslint';
 import rule from './await-in-condition.js';
 import { ruleTester } from './rule-tester.js';
 
@@ -8,7 +9,7 @@ function inAsync(code: string) {
   return `async function run() { ${code} }`;
 }
 
-ruleTester.run('no-await-in-condition', rule, {
+ruleTester.run('no-await-in-condition', rule as Rule.RuleModule, {
   valid: [
     'const isSaved = await save(); if (isSaved) {}',
     'if (isHeld) { await save(); }',

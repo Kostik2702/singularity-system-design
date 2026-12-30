@@ -1,10 +1,11 @@
 // @vitest-environment node
+import type { Rule } from 'eslint';
 import rule from './nested-ternary.js';
 import { ruleTester } from './rule-tester.js';
 
 const nested = [{ messageId: 'nested' }];
 
-ruleTester.run('no-nested-ternary', rule, {
+ruleTester.run('no-nested-ternary', rule as Rule.RuleModule, {
   valid: [
     'const x = isA ? first : second;',
     'const x = (isA ? 1 : 2) + (isB ? 3 : 4);',

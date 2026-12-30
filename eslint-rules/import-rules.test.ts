@@ -1,11 +1,12 @@
 // @vitest-environment node
+import type { Rule } from 'eslint';
 import rules from './import-rules.js';
 import { ruleTester } from './rule-tester.js';
 
 const order = [{ messageId: 'order' }];
 const parent = [{ messageId: 'parent' }];
 
-ruleTester.run('import-groups', rules['import-groups'], {
+ruleTester.run('import-groups', rules['import-groups'] as Rule.RuleModule, {
   valid: [
     "import a from 'a';\nimport b from '@/b';\nimport c from '@tests/c';\nimport d from './d';",
     "import a from '@radix-ui/a';\nimport b from '@/b';",
@@ -24,7 +25,7 @@ ruleTester.run('import-groups', rules['import-groups'], {
   ],
 });
 
-ruleTester.run('no-parent-module', rules['no-parent-module'], {
+ruleTester.run('no-parent-module', rules['no-parent-module'] as Rule.RuleModule, {
   valid: [
     "await import('@/a');",
     "vi.mock('./a');",

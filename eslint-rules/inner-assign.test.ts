@@ -1,10 +1,11 @@
 // @vitest-environment node
+import type { Rule } from 'eslint';
 import rule from './inner-assign.js';
 import { ruleTester } from './rule-tester.js';
 
 const inner = [{ messageId: 'inner' }];
 
-ruleTester.run('no-inner-assign', rule, {
+ruleTester.run('no-inner-assign', rule as Rule.RuleModule, {
   valid: [
     'total = 0;',
     'cache ??= build();',
