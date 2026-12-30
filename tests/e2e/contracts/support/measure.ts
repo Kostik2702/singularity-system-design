@@ -70,11 +70,11 @@ export async function timeTo(
 
     testWindow.__nfrDone = new Promise<number>((resolve) => {
       const start = () => {
-        const t0 = performance.now();
+        const startedAt = performance.now();
         const tick = () => {
           if (isReached()) {
             requestAnimationFrame(() =>
-              requestAnimationFrame(() => resolve(performance.now() - t0)),
+              requestAnimationFrame(() => resolve(performance.now() - startedAt)),
             );
           } else {
             requestAnimationFrame(tick);

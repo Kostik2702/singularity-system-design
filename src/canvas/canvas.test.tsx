@@ -613,9 +613,9 @@ describe('Canvas names of edges', () => {
         .match(/-?\d+(\.\d+)?/g)!
         .map(Number);
     // e_1 is a straight line from the right side of one node to the left side of the next
-    const [x0 = NaN, y0 = NaN, x1 = NaN, y1 = NaN] = points('e_1');
+    const [startX = NaN, startY = NaN, endX = NaN, endY = NaN] = points('e_1');
 
-    expect(at('e_1')).toEqual({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
+    expect(at('e_1')).toEqual({ x: (startX + endX) / 2, y: (startY + endY) / 2 });
     const loop = points('e_loop');
 
     expect(at('e_loop').y).toBe(Math.min(...loop.filter((_, i) => i % 2 === 1)));

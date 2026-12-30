@@ -381,9 +381,11 @@ describe('queues (FR-106)', () => {
   });
 
   it('queue sub-sections follow the order of the nodes of the schema', () => {
-    const q2 = createNode('n_q2', 'queue', 'Alpha Queue');
-    const e2 = createEdge('e_q2', 'async', { from: 'n_order', to: 'n_q2' });
-    const out = run([...EDGES, e2], { ...DOC, e_q2: [publisher('z', { name: 'Other' })] }, [q2]);
+    const queue = createNode('n_q2', 'queue', 'Alpha Queue');
+    const queueEdge = createEdge('e_q2', 'async', { from: 'n_order', to: 'n_q2' });
+    const out = run([...EDGES, queueEdge], { ...DOC, e_q2: [publisher('z', { name: 'Other' })] }, [
+      queue,
+    ]);
 
     expect(out.indexOf('### Очередь Orders Queue')).toBeLessThan(
       out.indexOf('### Очередь Alpha Queue'),
@@ -431,16 +433,16 @@ describe('queues (FR-106)', () => {
   });
 
   it('SSD-533: anchors are unique in the document and every link leads to the anchor of its group', () => {
-    const q2 = createNode('n_q2', 'queue', 'Alpha Queue');
-    const e2 = createEdge('e_q2', 'async', { from: 'n_order', to: 'n_q2' });
+    const queue = createNode('n_q2', 'queue', 'Alpha Queue');
+    const queueEdge = createEdge('e_q2', 'async', { from: 'n_order', to: 'n_q2' });
     const out = run(
-      [...EDGES, e2],
+      [...EDGES, queueEdge],
       {
         ...DOC,
         e_i: [publisher('b', { payload: [] })],
         e_q2: [publisher('a2'), publisher('q2n', { name: '' })],
       },
-      [q2],
+      [queue],
     );
     const ids = anchors(out);
 

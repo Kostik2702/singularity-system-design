@@ -133,13 +133,16 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
     expect(isReversed).toBe(true);
     expect(relativePaths(world, world.adapter.writes)).toEqual(['S', 'project.json', 'FAIL C']);
     expect(world.open().store.getState().isDirty).toBe(true);
-    const s1 = (await bytes(world)).schemaText;
+    const schemaTextBefore = (await bytes(world)).schemaText;
 
     expect((await direction(world)).from).toBe('orders');
     expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(contractsBefore);
     world.adapter.failWrite = null;
     await discard(world);
-    expect(await bytes(world)).toEqual({ schemaText: s1, contracts: contractsBefore });
+    expect(await bytes(world)).toEqual({
+      schemaText: schemaTextBefore,
+      contracts: contractsBefore,
+    });
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
   });
 

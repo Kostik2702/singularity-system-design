@@ -57,7 +57,7 @@ export function simSlowdown(): number {
 
 /** runs inside the page, so the function is self-contained: synchronous work of plain JS and of DOM with layout */
 export function speedProbe(): number {
-  const t0 = performance.now();
+  const startedAt = performance.now();
   let accumulated = 0;
 
   for (let round = 0; round < 5; round++) {
@@ -105,7 +105,7 @@ export function speedProbe(): number {
     box.remove();
   }
 
-  return performance.now() - t0 + (accumulated < 0 ? 1 : 0);
+  return performance.now() - startedAt + (accumulated < 0 ? 1 : 0);
 }
 
 /**
@@ -118,7 +118,7 @@ export function speedProbeParts(): { script: number; dom: number } {
   let accumulated = 0;
 
   for (let round = 0; round < 5; round++) {
-    const t0 = performance.now();
+    const scriptStartedAt = performance.now();
     const items: { id: number; name: string; x: number; y: number; tags: string[] }[] = [];
 
     for (let i = 0; i < 12000; i++) {
@@ -138,7 +138,7 @@ export function speedProbeParts(): { script: number; dom: number } {
       accumulated += it.tags.join('|').length + it.name.length;
     }
 
-    const t1 = performance.now();
+    const domStartedAt = performance.now();
     const box = document.createElement('div');
 
     box.style.cssText = 'position:fixed;left:-5000px;top:0;width:900px;contain:layout;';
@@ -162,8 +162,8 @@ export function speedProbeParts(): { script: number; dom: number } {
     }
 
     box.remove();
-    script += t1 - t0;
-    dom += performance.now() - t1;
+    script += domStartedAt - scriptStartedAt;
+    dom += performance.now() - domStartedAt;
   }
 
   return { script: script + (accumulated < 0 ? 1 : 0), dom };

@@ -258,29 +258,29 @@ describe('SSD-608: генератор пар S+C', () => {
     expect(second.contracts === null ? null : sha256(second.contracts)).toBe(
       first.contracts === null ? null : sha256(first.contracts),
     );
-    const d1 = mkdtempSync(join(tmpdir(), 'ssd608-a-'));
-    const d2 = mkdtempSync(join(tmpdir(), 'ssd608-b-'));
+    const firstDir = mkdtempSync(join(tmpdir(), 'ssd608-a-'));
+    const secondDir = mkdtempSync(join(tmpdir(), 'ssd608-b-'));
 
-    dirs.push(d1, d2);
-    const w1 = writeFixture(name, d1);
-    const w2 = writeFixture(name, d2);
+    dirs.push(firstDir, secondDir);
+    const firstFixture = writeFixture(name, firstDir);
+    const secondFixture = writeFixture(name, secondDir);
     const fileSha = (path: string) => sha256(readFileSync(path, 'utf8'));
 
-    expect(fileSha(w2.schemaPath)).toBe(fileSha(w1.schemaPath));
-    expect(w2.schemaSha).toBe(w1.schemaSha);
-    expect(w2.contractsSha).toBe(w1.contractsSha);
+    expect(fileSha(secondFixture.schemaPath)).toBe(fileSha(firstFixture.schemaPath));
+    expect(secondFixture.schemaSha).toBe(firstFixture.schemaSha);
+    expect(secondFixture.contractsSha).toBe(firstFixture.contractsSha);
     // control: the hash is of the file on disk and of what is in memory, not of nothing
-    expect(fileSha(w1.schemaPath)).toBe(w1.schemaSha);
-    expect(w1.schemaSha).toBe(sha256(first.schema));
+    expect(fileSha(firstFixture.schemaPath)).toBe(firstFixture.schemaSha);
+    expect(firstFixture.schemaSha).toBe(sha256(first.schema));
 
-    if (w1.contractsPath !== null) {
-      expect(fileSha(w2.contractsPath!)).toBe(fileSha(w1.contractsPath));
-      expect(fileSha(w1.contractsPath)).toBe(w1.contractsSha);
-      expect(w1.contractsSha).toBe(sha256(first.contracts!));
+    if (firstFixture.contractsPath !== null) {
+      expect(fileSha(secondFixture.contractsPath!)).toBe(fileSha(firstFixture.contractsPath));
+      expect(fileSha(firstFixture.contractsPath)).toBe(firstFixture.contractsSha);
+      expect(firstFixture.contractsSha).toBe(sha256(first.contracts!));
     }
 
     sizes.push(
-      `${name}: S ${w1.schemaBytes} B, C ${w1.contractsBytes} B (одной строкой ${w1.compactBytes} B), контрактов ${w1.contractTotal}, sha S ${w1.schemaSha.slice(0, 12)} C ${w1.contractsSha?.slice(0, 12) ?? '-'}`,
+      `${name}: S ${firstFixture.schemaBytes} B, C ${firstFixture.contractsBytes} B (одной строкой ${firstFixture.compactBytes} B), контрактов ${firstFixture.contractTotal}, sha S ${firstFixture.schemaSha.slice(0, 12)} C ${firstFixture.contractsSha?.slice(0, 12) ?? '-'}`,
     );
   });
 

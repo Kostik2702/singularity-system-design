@@ -482,8 +482,8 @@ describe('K3 loadContracts outcomes and file untouched', () => {
     project = ok(await openProject(storage, '/w/p'));
     storage.log.length = 0;
     const id = project.manifest.schemas[0]!.id;
-    const e1 = error(await loadContracts({ adapter: storage, project }, id));
-    const e2 = error(
+    const loadFailure = error(await loadContracts({ adapter: storage, project }, id));
+    const saveFailure = error(
       await saveContracts(
         { adapter: storage, project },
         {
@@ -494,9 +494,9 @@ describe('K3 loadContracts outcomes and file untouched', () => {
         at(T1),
       ),
     );
-    const e3 = error(await setAsideContracts({ adapter: storage, project }, id, at(T1)));
+    const asideFailure = error(await setAsideContracts({ adapter: storage, project }, id, at(T1)));
 
-    for (const failure of [e1, e2, e3]) {
+    for (const failure of [loadFailure, saveFailure, asideFailure]) {
       expect(failure.code).toBe('contracts_path_conflict');
       expect(failure.ownerName).toBe('Holder');
     }
@@ -581,7 +581,7 @@ describe('K4 saveContracts base and copy (С-21)', () => {
     const { inner, storage, project, idA, idB, contractsPathA } = await one();
 
     await inner.writeText(contractsPathA, contractsText('sch_gone'));
-    const r1 = ok(
+    const firstSave = ok(
       await saveContracts(
         { adapter: storage, project },
         { schemaId: idA, doc: doc(idA), base: { kind: 'leftover', ownerId: 'sch_gone' } },
@@ -589,10 +589,10 @@ describe('K4 saveContracts base and copy (С-21)', () => {
       ),
     );
 
-    expect(r1.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}.bak.json`);
-    expect(await inner.readText(r1.aside!)).toBe(contractsText('sch_gone'));
+    expect(firstSave.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}.bak.json`);
+    expect(await inner.readText(firstSave.aside!)).toBe(contractsText('sch_gone'));
     await inner.writeText(contractsPathA, contractsText(idB));
-    const r2 = ok(
+    const secondSave = ok(
       await saveContracts(
         { adapter: storage, project },
         { schemaId: idA, doc: doc(idA), base: { kind: 'leftover', ownerId: 'sch_gone' } },
@@ -600,9 +600,9 @@ describe('K4 saveContracts base and copy (С-21)', () => {
       ),
     );
 
-    expect(r2.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}-2.bak.json`);
-    expect(await inner.readText(r2.aside!)).toBe(contractsText(idB));
-    expect(await inner.readText(r1.aside!)).toBe(contractsText('sch_gone'));
+    expect(secondSave.aside).toBe(`/w/p/schemas/a.contracts.${STAMP}-2.bak.json`);
+    expect(await inner.readText(secondSave.aside!)).toBe(contractsText(idB));
+    expect(await inner.readText(firstSave.aside!)).toBe(contractsText('sch_gone'));
   });
   it('absent base, a corrupt file appeared -> copy keeps its bytes before C is written', async () => {
     const { inner, storage, project, idA, contractsPathA } = await one();

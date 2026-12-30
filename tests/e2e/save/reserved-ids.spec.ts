@@ -146,15 +146,15 @@ interface Drag {
 
 async function expectDragUndoable(page: Page, { target, from, to }: Drag): Promise<void> {
   await byTestId(page, 'btn-undo').click();
-  const b2 = (await target.boundingBox())!;
+  const boxUndone = (await target.boundingBox())!;
 
-  expect(Math.round(b2.x - from.x)).toBe(0);
-  expect(Math.round(b2.y - from.y)).toBe(0);
+  expect(Math.round(boxUndone.x - from.x)).toBe(0);
+  expect(Math.round(boxUndone.y - from.y)).toBe(0);
   await byTestId(page, 'btn-redo').click();
-  const b3 = (await target.boundingBox())!;
+  const boxRedone = (await target.boundingBox())!;
 
-  expect(Math.round(b3.x - from.x)).toBe(60);
-  expect(Math.round(b3.y - from.y)).toBe(Math.round(to.y - from.y));
+  expect(Math.round(boxRedone.x - from.x)).toBe(60);
+  expect(Math.round(boxRedone.y - from.y)).toBe(Math.round(to.y - from.y));
 }
 
 async function expectDeleteUndoable(page: Page, { target, from }: Drag): Promise<void> {
@@ -164,9 +164,9 @@ async function expectDeleteUndoable(page: Page, { target, from }: Drag): Promise
   await byTestId(page, 'btn-undo').click();
   await expect(nodes(page)).toHaveCount(4);
   await expect(edges(page)).toHaveCount(2);
-  const b4 = (await target.boundingBox())!;
+  const boxRestored = (await target.boundingBox())!;
 
-  expect(Math.round(b4.x - from.x)).toBe(60);
+  expect(Math.round(boxRestored.x - from.x)).toBe(60);
   await byTestId(page, 'btn-redo').click();
   await expect(nodes(page)).toHaveCount(3);
   await byTestId(page, 'btn-undo').click();
@@ -206,20 +206,24 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   }
 
   const target = byId(page, 'hasOwnProperty');
-  const b0 = (await target.boundingBox())!;
+  const boxBefore = (await target.boundingBox())!;
 
-  await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2);
+  await page.mouse.move(boxBefore.x + boxBefore.width / 2, boxBefore.y + boxBefore.height / 2);
   await page.mouse.down();
-  await page.mouse.move(b0.x + b0.width / 2 + 60, b0.y + b0.height / 2 + 40, { steps: 20 });
+  await page.mouse.move(
+    boxBefore.x + boxBefore.width / 2 + 60,
+    boxBefore.y + boxBefore.height / 2 + 40,
+    { steps: 20 },
+  );
   await page.mouse.up();
-  const b1 = (await target.boundingBox())!;
+  const boxAfter = (await target.boundingBox())!;
 
-  expect(Math.round(b1.x - b0.x)).toBe(60);
-  expect(Math.round(b1.y - b0.y)).toBeGreaterThan(0);
+  expect(Math.round(boxAfter.x - boxBefore.x)).toBe(60);
+  expect(Math.round(boxAfter.y - boxBefore.y)).toBeGreaterThan(0);
 
-  await expectDragUndoable(page, { target, from: b0, to: b1 });
+  await expectDragUndoable(page, { target, from: boxBefore, to: boxAfter });
 
-  await expectDeleteUndoable(page, { target, from: b0, to: b1 });
+  await expectDeleteUndoable(page, { target, from: boxBefore, to: boxAfter });
   await expectState(page, 'saved', 8000);
   expect(errors).toEqual([]);
 

@@ -237,30 +237,30 @@ function addToSelection(element: Locator) {
 test.describe('UX-13 п.5: разбивка множественного выделения (Cmd/Ctrl+клик)', () => {
   test('S1: 3 узла и 2 связи; 2 узла; 1 узел и 1 связь; 2 связи', async ({ page }) => {
     await connectThreeNodes(page);
-    const [n1, n2, n3] = await nodes(page).all();
-    const [e1, e2] = await edges(page).all();
+    const [firstNode, secondNode, thirdNode] = await nodes(page).all();
+    const [firstEdge, secondEdge] = await edges(page).all();
 
-    await n1!.click();
-    await addToSelection(n2!);
-    await addToSelection(n3!);
-    await clickEdge(page, e1!, { isAdding: true });
-    await clickEdge(page, e2!, { isAdding: true });
+    await firstNode!.click();
+    await addToSelection(secondNode!);
+    await addToSelection(thirdNode!);
+    await clickEdge(page, firstEdge!, { isAdding: true });
+    await clickEdge(page, secondEdge!, { isAdding: true });
     await expect(inspector(page)).toHaveAttribute('data-mode', 'multiple');
     await expect(getCount(page)).toHaveText('Выбрано: 3 узла, 2 связи');
 
     await blank(page);
-    await n1!.click();
-    await addToSelection(n2!);
+    await firstNode!.click();
+    await addToSelection(secondNode!);
     await expect(getCount(page)).toHaveText('Выбрано: 2 узла');
 
     await blank(page);
-    await n1!.click();
-    await clickEdge(page, e2!, { isAdding: true });
+    await firstNode!.click();
+    await clickEdge(page, secondEdge!, { isAdding: true });
     await expect(getCount(page)).toHaveText('Выбрано: 1 узел, 1 связь');
 
     await blank(page);
-    await clickEdge(page, e1!, { isAdding: false });
-    await clickEdge(page, e2!, { isAdding: true });
+    await clickEdge(page, firstEdge!, { isAdding: false });
+    await clickEdge(page, secondEdge!, { isAdding: true });
     await expect(getCount(page)).toHaveText('Выбрано: 2 связи');
   });
 });
@@ -272,10 +272,10 @@ async function meanLuma(
   box: { x: number; y: number; width: number; height: number },
 ): Promise<number> {
   return page.evaluate(
-    async ({ b64, box }) => {
+    async ({ pngBase64, box }) => {
       const image = new Image();
 
-      image.src = `data:image/png;base64,${b64}`;
+      image.src = `data:image/png;base64,${pngBase64}`;
       await image.decode();
       const canvas = document.createElement('canvas');
 
@@ -307,7 +307,7 @@ async function meanLuma(
 
       return sum / count;
     },
-    { b64: png.toString('base64'), box },
+    { pngBase64: png.toString('base64'), box },
   );
 }
 

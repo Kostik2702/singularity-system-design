@@ -116,13 +116,13 @@ async function measureNodeDrag(page: Page) {
   const y = box.y + box.height / 2;
 
   await startFrames(page);
-  const t0 = Date.now();
+  const startedAt = Date.now();
 
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x - 150, y - 100, { steps: 120 });
   await page.mouse.up();
-  const drag = await stopFrames(page, Date.now() - t0);
+  const drag = await stopFrames(page, Date.now() - startedAt);
   const moved = (await target.boundingBox())!;
 
   return { drag, box, moved };
@@ -138,23 +138,23 @@ async function turnWheel(page: Page, deltaY: number): Promise<void> {
 /** 40 steps of the wheel with Ctrl forward (the scale grows) and as many back. */
 async function measureWheelZoom(page: Page) {
   const level = byTestId(page, 'zoom-level');
-  const z0 = await numberIn(level);
+  const zoomBefore = await numberIn(level);
   const bounds = (await byTestId(page, 'canvas').boundingBox())!;
 
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.keyboard.down('Control');
   await startFrames(page);
-  const t1 = Date.now();
+  const startedAt = Date.now();
 
   await turnWheel(page, -60);
   const topZoom = await numberIn(level);
 
   await turnWheel(page, 60);
-  const zoom = await stopFrames(page, Date.now() - t1);
+  const zoom = await stopFrames(page, Date.now() - startedAt);
 
   await page.keyboard.up('Control');
 
-  return { zoom, z0, topZoom };
+  return { zoom, zoomBefore, topZoom };
 }
 
 /**
@@ -181,12 +181,19 @@ test.describe('Редактор: 100 узлов', () => {
     const { drag, box, moved } = await measureNodeDrag(page);
 
     expect(Math.abs(moved.x - box.x) + Math.abs(moved.y - box.y)).toBeGreaterThan(20);
-    const { zoom, z0, topZoom } = await measureWheelZoom(page);
+    const { zoom, zoomBefore, topZoom } = await measureWheelZoom(page);
 
     // control that it was the zoom that was measured: the scale changed and all nodes are still there
-    expect(topZoom).toBeGreaterThan(z0);
+    expect(topZoom).toBeGreaterThan(zoomBefore);
     await expect(nodes(page)).toHaveCount(100);
-    console.log('PERF drag', JSON.stringify(drag), 'zoom', JSON.stringify(zoom), z0, topZoom);
+    console.log(
+      'PERF drag',
+      JSON.stringify(drag),
+      'zoom',
+      JSON.stringify(zoom),
+      zoomBefore,
+      topZoom,
+    );
     expectSmooth('перетаскивание', drag);
     expectSmooth('масштаб', zoom);
   });
@@ -229,12 +236,12 @@ async function openBigSheet(page: Page, file: URL = BIG_FILE): Promise<void> {
 }
 
 async function timed(page: Page, act: () => Promise<void>): Promise<number> {
-  const t0 = Date.now();
+  const startedAt = Date.now();
 
   await act();
   await settle(page);
 
-  return Date.now() - t0;
+  return Date.now() - startedAt;
 }
 
 /** Longer than the autosave timer of the product, so no postponed work is left on the sheet before a calibration. */
@@ -372,7 +379,7 @@ async function busyVerdict(
   { name, limit, what }: Verdict,
   series: (seriesNumber: number) => Promise<number[]>,
 ): Promise<void> {
-  const t0 = Date.now();
+  const startedAt = Date.now();
   const first = await series(1);
   const stretch1 = MACHINE.stretch;
 
@@ -382,7 +389,7 @@ async function busyVerdict(
 
   // The second series takes as long as the first (minutes when a cache is broken), so that a check, not a timeout,
   // decides.
-  test.info().setTimeout(test.info().timeout + 2 * (Date.now() - t0) + 30_000);
+  test.info().setTimeout(test.info().timeout + 2 * (Date.now() - startedAt) + 30_000);
   await page.waitForTimeout(PAUSE_MS);
   MACHINE = await calibrateCpu(page, CPU);
   const second = await series(2);
@@ -406,14 +413,14 @@ interface Sample {
 async function measureMoves(page: Page, move: (step: number) => Promise<void>): Promise<Sample> {
   await settle(page);
   await startLongTasks(page);
-  const b0 = await busyMs(CPU.cdp);
+  const busyBefore = await busyMs(CPU.cdp);
   const lat: number[] = [];
 
   for (let step = 1; step <= STEPS; step++) {
     lat.push(await timed(page, () => move(step)));
   }
 
-  const busy = (await busyMs(CPU.cdp)) - b0;
+  const busy = (await busyMs(CPU.cdp)) - busyBefore;
 
   return { lat, busy, longs: await stopLongTasks(page) };
 }
@@ -492,7 +499,7 @@ async function selectOnce(page: Page, run: number) {
   const { x, y } = await centreOf(nodes(page).nth(index));
 
   await startLongTasks(page);
-  const b0 = await busyMs(CPU.cdp);
+  const busyBefore = await busyMs(CPU.cdp);
   const nodeMs = await timed(page, async () => {
     await page.mouse.click(x, y);
     await expect(target).toHaveAttribute('data-selected', 'true');
@@ -504,7 +511,7 @@ async function selectOnce(page: Page, run: number) {
     await row.click();
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
   });
-  const busy = (await busyMs(CPU.cdp)) - b0;
+  const busy = (await busyMs(CPU.cdp)) - busyBefore;
 
   return { nodeMs, edgeMs, busy, longs: await stopLongTasks(page) };
 }
@@ -711,14 +718,14 @@ async function typeName(page: Page, run: number, suffix: string): Promise<Sample
   await page.keyboard.press('Delete');
   await settle(page);
   await startLongTasks(page);
-  const b0 = await busyMs(CPU.cdp);
+  const busyBefore = await busyMs(CPU.cdp);
   const lat: number[] = [];
 
   for (const char of text) {
     lat.push(await timed(page, () => page.keyboard.type(char)));
   }
 
-  const busy = (await busyMs(CPU.cdp)) - b0;
+  const busy = (await busyMs(CPU.cdp)) - busyBefore;
   const longs = await stopLongTasks(page);
 
   await expect(field).toHaveValue(text);

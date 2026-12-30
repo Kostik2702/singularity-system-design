@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { guardOf } from './move';
 import { edited } from './stage';
-import { P1, SCHEMA_X, busy, listed, mouse, openName, place, shift } from './create-edit';
+import { MOVED_PLACE, SCHEMA_X, busy, listed, mouse, openName, place, shift } from './create-edit';
 import type { Stage } from './create-edit';
 
 function pass(ms: number) {
@@ -122,7 +122,7 @@ describe('several pointers: the release is told by the pointer of the latest pre
     expect(busy(stage)).toBe(false);
     expect(await done).toEqual({ ok: true });
     expect(openName(stage)).toBe('x');
-    expect(place(stage)).toEqual(P1);
+    expect(place(stage)).toEqual(MOVED_PLACE);
   });
 
   it('a pen has a new number at every press: the lost release of the second one is noticed', async () => {
@@ -191,5 +191,5 @@ it('the window is closed while a long drag is waited for: the question of the wi
   expect(closing.stopped()).toBe(true);
   expect(await done).toEqual({ ok: true });
   expect(openName(stage)).toBe('x');
-  expect(place(stage)).toEqual(P1);
+  expect(place(stage)).toEqual(MOVED_PLACE);
 });

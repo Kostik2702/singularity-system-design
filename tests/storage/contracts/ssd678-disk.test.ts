@@ -69,9 +69,9 @@ async function createWorld(name = 'Orders'): Promise<World> {
 
   roots.push(root);
   const adapter = new Hooked();
-  const p0 = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
-  const created = ok(await createSchema({ adapter, project: p0 }, name, at(T0)));
-  const project = ok(await openProject(adapter, p0.dir));
+  const emptyProject = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
+  const created = ok(await createSchema({ adapter, project: emptyProject }, name, at(T0)));
+  const project = ok(await openProject(adapter, emptyProject.dir));
   const entry = project.manifest.schemas.find(
     (listedEntry) => listedEntry.id === created.schema.id,
   )!;
@@ -212,22 +212,25 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
   }
 
   it('NFD spelling of a non-ASCII C path (one file on APFS) / saveContracts base ours', async () => {
-    const w0 = await createWorld();
+    const renamedWorld = await createWorld();
     // createSchema keeps ASCII only, so the entry gets a non-ASCII (NFC) file by an edit of project.json, then a reopen
-    const manifest = JSON.parse(await fs.readFile(w0.manifestAbsolutePath, 'utf8'));
+    const manifest = JSON.parse(await fs.readFile(renamedWorld.manifestAbsolutePath, 'utf8'));
     const schemaPathNfc = 'schemas/café.json';
 
-    await fs.rename(path.join(w0.dir, w0.schemaFile), path.join(w0.dir, schemaPathNfc));
+    await fs.rename(
+      path.join(renamedWorld.dir, renamedWorld.schemaFile),
+      path.join(renamedWorld.dir, schemaPathNfc),
+    );
     manifest.schemas[0].file = schemaPathNfc;
-    await fs.writeFile(w0.manifestAbsolutePath, JSON.stringify(manifest, null, 2) + '\n');
-    const project = ok(await openProject(w0.adapter, w0.dir));
+    await fs.writeFile(renamedWorld.manifestAbsolutePath, JSON.stringify(manifest, null, 2) + '\n');
+    const project = ok(await openProject(renamedWorld.adapter, renamedWorld.dir));
     const contractsFile = 'schemas/café.contracts.json';
     const world: World = {
-      ...w0,
+      ...renamedWorld,
       project,
       schemaFile: schemaPathNfc,
       contractsFile,
-      contractsAbsolutePath: path.join(w0.dir, contractsFile),
+      contractsAbsolutePath: path.join(renamedWorld.dir, contractsFile),
     };
     const nfd = world.contractsFile.normalize('NFD');
 
@@ -299,18 +302,18 @@ describe('Q1-Q3 the write queue', () => {
     };
 
     const doc1 = { ...emptyContractsFile(world.schemaId) };
-    const p1 = saveContracts(
+    const queuedContracts = saveContracts(
       { adapter: world.adapter, project: world.project },
       { schemaId: world.schemaId, doc: doc1, base: { kind: 'absent' } },
       at(T0),
     );
-    const p2 = writeOurs(world); // queued with the same stale project
-    const [r1, r2] = await Promise.all([p1, p2]);
+    const queuedOurs = writeOurs(world); // queued with the same stale project
+    const [contractsResult, oursResult] = await Promise.all([queuedContracts, queuedOurs]);
 
     expect(hasFired).toBe(true);
-    expect(r1.ok).toBe(true);
-    expect(r2.ok).toBe(false);
-    expect((r2 as { error: unknown }).error).toMatchObject({
+    expect(contractsResult.ok).toBe(true);
+    expect(oursResult.ok).toBe(false);
+    expect((oursResult as { error: unknown }).error).toMatchObject({
       code: 'contracts_path_conflict',
       ownerId: 'sch_ext',
     });
@@ -333,11 +336,15 @@ describe('Q1-Q3 the write queue', () => {
       at(T0),
     );
     const ours = writeOurs(world);
-    const s2 = saveSchema({ adapter: world.adapter, project: world.project }, schema, at(T0));
+    const secondSchemaSave = saveSchema(
+      { adapter: world.adapter, project: world.project },
+      schema,
+      at(T0),
+    );
     const [schemaResult, contractsResult, secondSchemaResult] = await Promise.all([
       schemaFile,
       ours,
-      s2,
+      secondSchemaSave,
     ]);
 
     expect(schemaResult.ok).toBe(true);

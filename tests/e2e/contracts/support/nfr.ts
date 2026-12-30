@@ -55,11 +55,11 @@ export async function measure(
 ): Promise<Sample> {
   await startLongTasks(page);
   const baseline = await busyMs(cdp);
-  const t0 = Date.now();
+  const startedAt = Date.now();
 
   await act();
   await settle(page);
-  const ms = Date.now() - t0;
+  const ms = Date.now() - startedAt;
   const busy = (await busyMs(cdp)) - baseline;
   const longs = await stopLongTasks(page, 'keep');
 
@@ -231,7 +231,7 @@ export async function verdict(options: {
 }): Promise<{ machine: Machine; first: number[]; second: number[] | null; value: number }> {
   const { page, cdp, name, limit, what, series } = options;
   const label = options.label ?? 'NFR';
-  const t0 = Date.now();
+  const startedAt = Date.now();
   const first = await series(1);
   const stretch1 = options.machine.stretch;
 
@@ -244,7 +244,7 @@ export async function verdict(options: {
     return { machine: options.machine, first, second: null, value: median(first) };
   }
 
-  test.info().setTimeout(test.info().timeout + 2 * (Date.now() - t0) + 30_000);
+  test.info().setTimeout(test.info().timeout + 2 * (Date.now() - startedAt) + 30_000);
   const machine = await calibrateClean(page, cdp, { label });
   const second = await series(2);
   const all = [...first, ...second];

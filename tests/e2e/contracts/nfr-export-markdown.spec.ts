@@ -29,8 +29,8 @@ const LIMIT_AGAINST_010 = 1.05;
 const BIG = readFileSync(join(ROOT, 'tests/fixtures/performance/big-500-700.schema.json'), 'utf8');
 
 interface ExportClock {
-  t0?: number;
-  t1?: number;
+  startedAt?: number;
+  finishedAt?: number;
 }
 
 /** The page takes the time itself: the clock of the test side is quantised at about 15 ms and cannot tell 5 %. */
@@ -55,7 +55,7 @@ async function exportOnce(
     document.querySelector('[data-testid=export-run]')!.addEventListener(
       'click',
       () => {
-        clock.t0 = performance.now();
+        clock.startedAt = performance.now();
       },
       {
         capture: true,
@@ -63,11 +63,11 @@ async function exportOnce(
       },
     );
     const observer = new MutationObserver(() => {
-      if (clock.t0 === undefined || !document.querySelector(done)) {
+      if (clock.startedAt === undefined || !document.querySelector(done)) {
         return;
       }
 
-      clock.t1 = performance.now();
+      clock.finishedAt = performance.now();
       observer.disconnect();
     });
 
@@ -81,13 +81,13 @@ async function exportOnce(
   });
   const clock = await page.evaluate(() => (window as unknown as { __nfr08: ExportClock }).__nfr08);
 
-  expect(clock.t0, 'часы страницы: нажатие «Экспорт»').toBeDefined();
-  expect(clock.t1, 'часы страницы: появление результата').toBeDefined();
+  expect(clock.startedAt, 'часы страницы: нажатие «Экспорт»').toBeDefined();
+  expect(clock.finishedAt, 'часы страницы: появление результата').toBeDefined();
   await expect(byTestId(page, 'export-error')).toHaveCount(0);
   await byTestId(page, 'export-cancel').click();
   await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
 
-  return Math.round((clock.t1! - clock.t0!) * 10) / 10;
+  return Math.round((clock.finishedAt! - clock.startedAt!) * 10) / 10;
 }
 
 test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 с', async ({ page }) => {

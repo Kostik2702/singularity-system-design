@@ -147,7 +147,7 @@ function signsOf(left: Point, right: Point): [number, number] {
 }
 
 /** No 180° turn and no two segments of one straight line sharing a part. Returns what breaks this. */
-function p3(points: Point[]): string[] {
+function shapeBreaksOf(points: Point[]): string[] {
   return [...diagonalsOf(points), ...turnsOf(points), ...overlapsOf(points)];
 }
 
@@ -183,9 +183,13 @@ interface Segment {
   end: Point;
 }
 
-function isRangeShared([a1, a2]: [number, number], [b1, b2]: [number, number]): boolean {
+function isRangeShared(
+  [firstFrom, firstTo]: [number, number],
+  [secondFrom, secondTo]: [number, number],
+): boolean {
   return (
-    Math.min(Math.max(a1, a2), Math.max(b1, b2)) > Math.max(Math.min(a1, a2), Math.min(b1, b2))
+    Math.min(Math.max(firstFrom, firstTo), Math.max(secondFrom, secondTo)) >
+    Math.max(Math.min(firstFrom, firstTo), Math.min(secondFrom, secondTo))
   );
 }
 
@@ -270,7 +274,7 @@ function strictlyIn(point: Point, box: Box, margin = 2) {
 }
 
 /** How many screen points of the line lie inside a node rectangle; a routed line has none. */
-async function p2(page: Page, boxes: Box[], id?: string): Promise<number> {
+async function countPointsInside(page: Page, boxes: Box[], id?: string): Promise<number> {
   const samples = await readSamples(page, id);
 
   return samples.filter((point) => boxes.some((box) => strictlyIn(point, box))).length;
@@ -388,14 +392,16 @@ async function expectClickOnLegKeepsShape(page: Page, { first, legs, i, log }: L
       continue;
     }
 
-    const n0 = await shownHandles(page).count();
+    const handlesBefore = await shownHandles(page).count();
 
-    expect(n0, 'every handle in the DOM is on screen').toBe(await bendHandles(page).count());
+    expect(handlesBefore, 'every handle in the DOM is on screen').toBe(
+      await bendHandles(page).count(),
+    );
     await page.mouse.dblclick(point.x, point.y);
     // extra bends at corners are allowed, the shape of the line must stay
     await expect
       .poll(() => shownHandles(page).count(), `ручек после щелчка по отрезку ${i}`)
-      .toBeGreaterThan(n0);
+      .toBeGreaterThan(handlesBefore);
     const now = await pathDataOf(page);
 
     log.push(
@@ -433,10 +439,11 @@ test.describe('UX-02: маршрут связи после изломов', () =
     const sourceBox = await nodeBox(page, 'Src');
 
     expect(await entersFromOutside(page, targetBox), `вход в Service, d=${pathData}`).toBe('ok');
-    expect(await p2(page, [sourceBox, targetBox]), `точек линии внутри узлов, d=${pathData}`).toBe(
-      0,
-    );
-    expect(p3(parseCorners(pathData)), `P3, d=${pathData}`).toEqual([]);
+    expect(
+      await countPointsInside(page, [sourceBox, targetBox]),
+      `точек линии внутри узлов, d=${pathData}`,
+    ).toBe(0);
+    expect(shapeBreaksOf(parseCorners(pathData)), `P3, d=${pathData}`).toEqual([]);
     await expect(edges(page).first().locator('.react-flow__edge-path').first()).toHaveAttribute(
       'marker-end',
       /url/,
@@ -466,11 +473,14 @@ test.describe('UX-02: маршрут связи после изломов', () =
     const pathData = await pathDataOf(page);
     const corners = parseCorners(pathData);
 
-    expect(p3(corners), `P3, d=${pathData}`).toEqual([]);
+    expect(shapeBreaksOf(corners), `P3, d=${pathData}`).toEqual([]);
     const databaseBox = await nodeBox(page, 'Database');
 
     expect(await entersFromOutside(page, databaseBox), `d=${pathData}`).toBe('ok');
-    expect(await p2(page, [await nodeBox(page, 'Tgt'), databaseBox]), `d=${pathData}`).toBe(0);
+    expect(
+      await countPointsInside(page, [await nodeBox(page, 'Tgt'), databaseBox]),
+      `d=${pathData}`,
+    ).toBe(0);
     // the line went around instead of staying straight: some point is to the right of both nodes
     const samples = await readSamples(page);
 
@@ -521,10 +531,12 @@ test.describe('UX-02: маршрут связи после изломов', () =
 
     expect(pathData).not.toContain('NaN');
     expect(parseCorners(pathData).length).toBeGreaterThan(1);
-    const diagonals = p3(parseCorners(pathData)).filter((name) => name.startsWith('diag'));
+    const diagonals = shapeBreaksOf(parseCorners(pathData)).filter((name) =>
+      name.startsWith('diag'),
+    );
 
     expect(diagonals, pathData).toEqual([]);
-    const inside = await p2(page, [await nodeBox(page, 'Alpha'), bounds]);
+    const inside = await countPointsInside(page, [await nodeBox(page, 'Alpha'), bounds]);
 
     console.log(
       'ANN',
@@ -549,8 +561,8 @@ test.describe('UX-02: маршрут связи после изломов', () =
     const pathData = await pathDataOf(page);
     const bounds = await nodeBox(page, 'Beta');
 
-    expect(p3(parseCorners(pathData)), pathData).toEqual([]);
-    expect(await p2(page, [await nodeBox(page, 'Alpha'), bounds]), pathData).toBe(0);
+    expect(shapeBreaksOf(parseCorners(pathData)), pathData).toEqual([]);
+    expect(await countPointsInside(page, [await nodeBox(page, 'Alpha'), bounds]), pathData).toBe(0);
     expect(await entersFromOutside(page, bounds), pathData).toBe('ok');
     const corners = parseCorners(pathData);
     const onLine = (point: Point) =>
@@ -575,8 +587,8 @@ test.describe('UX-02: маршрут связи после изломов', () =
     ] as const) {
       const pathData = await pathDataOf(page, id);
 
-      expect(p3(parseCorners(pathData)), `${id} d=${pathData}`).toEqual([]);
-      expect(await p2(page, [firstBox, bounds], id), `${id} d=${pathData}`).toBe(0);
+      expect(shapeBreaksOf(parseCorners(pathData)), `${id} d=${pathData}`).toEqual([]);
+      expect(await countPointsInside(page, [firstBox, bounds], id), `${id} d=${pathData}`).toBe(0);
       expect(await entersFromOutside(page, target, id), `${id} d=${pathData}`).toBe('ok');
     }
   });
@@ -661,9 +673,9 @@ test.describe('UX-02: линия при перетаскивании', () => {
   }) => {
     await openWith(page, NODE_A_AND_NODE_B, OVER_TARGET);
     const bounds = await nodeBox(page, 'Beta');
-    const d0 = await pathDataOf(page);
+    const pathBefore = await pathDataOf(page);
 
-    expect(await p2(page, [bounds]), 'открытый лист: в обход цели').toBe(0);
+    expect(await countPointsInside(page, [bounds]), 'открытый лист: в обход цели').toBe(0);
     const near = await lineAt(page, 0.04);
 
     await page.mouse.click(near.x, near.y);
@@ -673,22 +685,23 @@ test.describe('UX-02: линия при перетаскивании', () => {
 
     await page.mouse.move(centre.x, centre.y);
     await page.mouse.down();
-    expect(await pathDataOf(page), 'нажатие без хода линию не меняет').toBe(d0);
+    expect(await pathDataOf(page), 'нажатие без хода линию не меняет').toBe(pathBefore);
 
     for (let step = 1; step <= 3; step++) {
       await page.mouse.move(centre.x + 3 * step, centre.y + 4 * step);
       await pathDataOf(page);
-      expect(await p2(page, [bounds]), `ход ${step}: старым способом, сквозь цель`).toBeGreaterThan(
-        0,
-      );
+      expect(
+        await countPointsInside(page, [bounds]),
+        `ход ${step}: старым способом, сквозь цель`,
+      ).toBeGreaterThan(0);
     }
 
     await page.mouse.up();
     const up = await pathDataOf(page);
 
-    expect(await p2(page, [bounds]), 'после отпускания: в обход цели').toBe(0);
+    expect(await countPointsInside(page, [bounds]), 'после отпускания: в обход цели').toBe(0);
     await byTestId(page, 'btn-undo').click();
-    expect(await pathDataOf(page), 'одна отмена возвращает линию').toBe(d0);
+    expect(await pathDataOf(page), 'одна отмена возвращает линию').toBe(pathBefore);
     await expect(byTestId(page, 'btn-undo'), 'перетаскивание — один шаг истории').toBeDisabled();
     await byTestId(page, 'btn-redo').click();
     expect(await pathDataOf(page)).toBe(up);
@@ -711,13 +724,16 @@ test.describe('UX-02: линия при перетаскивании', () => {
 
       // the first move only starts the drag in React Flow
       if (step > 1) {
-        expect(await p2(page, [bounds]), `ход ${step}: старым способом`).toBeGreaterThan(0);
+        expect(
+          await countPointsInside(page, [bounds]),
+          `ход ${step}: старым способом`,
+        ).toBeGreaterThan(0);
       }
     }
 
     await page.mouse.up();
     await pathDataOf(page);
-    expect(await p2(page, [bounds]), 'после отпускания узла: в обход цели').toBe(0);
+    expect(await countPointsInside(page, [bounds]), 'после отпускания узла: в обход цели').toBe(0);
 
     const near = await lineAt(page, 0.04);
 
@@ -729,12 +745,14 @@ test.describe('UX-02: линия при перетаскивании', () => {
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2 + 6, box.y + box.height / 2 + 8, { steps: 2 });
     await pathDataOf(page);
-    expect(await p2(page, [bounds]), 'ход ручки: старым способом').toBeGreaterThan(0);
+    expect(await countPointsInside(page, [bounds]), 'ход ручки: старым способом').toBeGreaterThan(
+      0,
+    );
     await page.keyboard.press('Escape');
     await expect(bendHandles(page), 'Esc снимает выделение: ручек нет').toHaveCount(0);
     await pathDataOf(page);
     expect(
-      await p2(page, [bounds]),
+      await countPointsInside(page, [bounds]),
       'после Esc посреди хода: в обход, старый способ не залип',
     ).toBe(0);
     await page.mouse.up();
@@ -745,15 +763,15 @@ test.describe('UX-02: линия при перетаскивании', () => {
   }) => {
     await openWith(page, NODE_A_AND_NODE_B, OVER_TARGET);
     const bounds = await nodeBox(page, 'Beta');
-    const d0 = await pathDataOf(page);
+    const pathBefore = await pathDataOf(page);
 
     await nodeByName(page, 'Alpha').click();
-    const seen = new Set([d0]);
+    const seen = new Set([pathBefore]);
 
     for (const key of ['ArrowDown', 'ArrowDown', 'ArrowLeft']) {
       await page.keyboard.press(key);
       seen.add(await pathDataOf(page));
-      expect(await p2(page, [bounds]), `${key}: в обход цели`).toBe(0);
+      expect(await countPointsInside(page, [bounds]), `${key}: в обход цели`).toBe(0);
     }
 
     expect(seen.size, 'контроль: узел сдвинулся, линия менялась').toBeGreaterThan(1);

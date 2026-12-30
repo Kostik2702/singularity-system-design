@@ -236,10 +236,10 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
 
   for (let round = 1; round <= 2; round++) {
     await startLongTasks(page);
-    const t0 = Date.now();
+    const startedAt = Date.now();
 
     await pass(1);
-    const wall = Date.now() - t0;
+    const wall = Date.now() - startedAt;
     const longs = await stopLongTasks(page, 'keep');
 
     await expect.poll(top, 'прокрутка дошла до конца списка').toBeGreaterThanOrEqual(max - 2);

@@ -6,8 +6,8 @@ import { CONTRACTS_PATH_X, edited } from './stage';
 import {
   MANIFEST,
   NEW,
-  P0,
-  P1,
+  START_PLACE,
+  MOVED_PLACE,
   SCHEMA_X,
   busy,
   creating,
@@ -284,7 +284,7 @@ it('S-5 a type chosen while X is written before the creation goes to Z', async (
   await pass(50);
   expect(isKept).toBe(true);
   expect([openName(stage), types(stage)]).toEqual(['new', ['queue']]);
-  expect((await onDisk(stage)).place).toEqual(P1);
+  expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
   expect(await typesIn(stage, SCHEMA_X.file)).toEqual(OF_X);
 });
 
@@ -310,7 +310,7 @@ it('S-15 autosave, every write of X is refused: asked once, at the release; "Sav
   await pass(50);
   expect(await done).toEqual({ ok: true });
   expect([openName(stage), types(stage), asked()]).toEqual(['new', ['queue'], 1]);
-  expect((await onDisk(stage)).place).toEqual(P1);
+  expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
 });
 
 it.each([
@@ -568,7 +568,7 @@ describe('S-26, S-30 the journal of the storage', () => {
       expect(stage.calls()).toEqual([...before, ...CREATE, ...sheetWriteLog(NEW)]);
       expect(await typesIn(stage, NEW)).toEqual(['queue']);
       expect(await typesIn(stage, SCHEMA_X.file)).toEqual(OF_X);
-      expect((await onDisk(stage)).place).toEqual(isOther ? P1 : P0);
+      expect((await onDisk(stage)).place).toEqual(isOther ? MOVED_PLACE : START_PLACE);
 
       if (!isOther) {
         expect(await stage.world.get(SCHEMA_X.file)).toBe(textX);
@@ -763,9 +763,9 @@ describe('FR-7 no autosave, the press that began the creation went to "Save"', (
       expect([openName(stage), unsaved(stage)]).toEqual(['x', true]);
       stage.session.answerLeave('discard');
       await pass(100);
-      expect((await onDisk(stage)).place).toEqual(P0);
+      expect((await onDisk(stage)).place).toEqual(START_PLACE);
     } else {
-      expect((await onDisk(stage)).place).toEqual(P1);
+      expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
     }
 
     expect([openName(stage), busy(stage)]).toEqual(['new', false]);

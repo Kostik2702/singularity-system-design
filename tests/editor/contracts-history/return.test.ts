@@ -316,7 +316,7 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
         // a real step before: the refusal must not add a phantom one on top of it
         ok(store, set({ edgeId: 'plain', contractId: id }, ['description'], 'before'));
         const before = store.getState();
-        const p0 = positionOf(store);
+        const positionBefore = positionOf(store);
         const result = store
           .getState()
           .dispatch(set({ edgeId: 'plain', contractId: id }, testCase.path, value));
@@ -324,7 +324,7 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
         expect(result.ok).toBe(false);
         expect(result.ok ? null : result.error.code).toBe('invalid_path');
         expect(store.getState()).toBe(before); // no publish at all
-        expect(positionOf(store)).toEqual(p0);
+        expect(positionOf(store)).toEqual(positionBefore);
         store.getState().undo();
         expect((docOf(store).edges.plain![0] as Record<string, unknown>)['description']).toBe(
           (SAMPLES[testCase.form]! as Record<string, unknown>)['description'],
@@ -420,7 +420,7 @@ describe('R2 return item 1: right values pass as before', () => {
     it(`${testCase.name}: one step, value lands, undo returns it`, () => {
       const store = loadedWith(sampleDoc(testCase.form));
       const id = SAMPLES[testCase.form]!['id'] as string;
-      const d0 = docOf(store);
+      const docBefore = docOf(store);
       const result = store
         .getState()
         .dispatch(set({ edgeId: 'plain', contractId: id }, testCase.path, testCase.value));
@@ -443,7 +443,7 @@ describe('R2 return item 1: right values pass as before', () => {
       expect(node).toEqual(testCase.expect);
       expect(store.getState().hasUnsavedContracts).toBe(true);
       store.getState().undo();
-      expect(docOf(store)).toEqual(d0);
+      expect(docOf(store)).toEqual(docBefore);
       expect(store.getState().canUndo).toBe(false);
     });
   }
@@ -647,15 +647,15 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     const ticket = store.getState().beginContractsLoad();
 
     store.getState().settleContractsLoad(ticket, { kind: 'doc', doc: disk });
-    const p0 = positionOf(store);
+    const positionBefore = positionOf(store);
 
     store.getState().redo();
     expect(countOf(store.getState().schema, 'fresh')).toBe(3);
     // outside the history: the same positions as a plain redo would give
-    const p1 = positionOf(store);
+    const positionAfter = positionOf(store);
 
-    expect([p1[2], p1[3]]).toEqual([true, false]);
-    expect(p1[1]).toBe(p0[1]); // contractsRev unchanged by a schema-only step
+    expect([positionAfter[2], positionAfter[3]]).toEqual([true, false]);
+    expect(positionAfter[1]).toBe(positionBefore[1]); // contractsRev unchanged by a schema-only step
   });
   it('unloaded: undo returns the stale index (no document), the next load reconciles it', () => {
     const store = createEditorStore(buildSchema({ ...DEFAULT_COUNTS, web: 5 }));

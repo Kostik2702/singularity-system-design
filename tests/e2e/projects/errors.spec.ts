@@ -15,7 +15,7 @@ async function seedStorage(page: Page, entries: Seed): Promise<void> {
         return;
       }
 
-      const b64 = (text: string) => {
+      const toBase64 = (text: string) => {
         let bin = '';
 
         for (const byte of new TextEncoder().encode(text)) {
@@ -36,7 +36,7 @@ async function seedStorage(page: Page, entries: Seed): Promise<void> {
         }
 
         if (typeof value === 'string') {
-          nodes.push({ path, kind: 'file', data: b64(value) });
+          nodes.push({ path, kind: 'file', data: toBase64(value) });
         } else {
           dirs.add(path);
         }
@@ -258,14 +258,17 @@ async function contrastOf(locator: Locator): Promise<number> {
       return 0.2126 * linearize(red) + 0.7152 * linearize(green) + 0.0722 * linearize(blue);
     };
 
-    const L1 = lum(
+    const textLuminance = lum(
       mix(foreground.r, background.r),
       mix(foreground.g, background.g),
       mix(foreground.b, background.b),
     );
-    const L2 = lum(background.r, background.g, background.b);
+    const backgroundLuminance = lum(background.r, background.g, background.b);
 
-    return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    return (
+      (Math.max(textLuminance, backgroundLuminance) + 0.05) /
+      (Math.min(textLuminance, backgroundLuminance) + 0.05)
+    );
   });
 }
 

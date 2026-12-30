@@ -23,7 +23,7 @@ async function seedFiles(page: Page, files: Record<string, string>): Promise<voi
         return;
       }
 
-      const b64 = (text: string) => {
+      const toBase64 = (text: string) => {
         let bin = '';
 
         for (const byte of new TextEncoder().encode(text)) {
@@ -43,7 +43,7 @@ async function seedFiles(page: Page, files: Record<string, string>): Promise<voi
           dirs.add(parts.slice(0, i).join('/'));
         }
 
-        nodes.push({ path: filePath, kind: 'file', data: b64(text) });
+        nodes.push({ path: filePath, kind: 'file', data: toBase64(text) });
       }
 
       const all = [...[...dirs].map((folder) => ({ path: folder, kind: 'dir' })), ...nodes];
@@ -74,7 +74,7 @@ async function order(page: Page, names: string[]): Promise<(string | undefined)[
   return (await rowNames(page)).map((text) => names.find((name) => text.startsWith(name)));
 }
 
-const C3 = ['Аналитика', 'Авторизация', 'Биллинг', 'CRM'];
+const PROJECT_NAMES = ['Аналитика', 'Авторизация', 'Биллинг', 'CRM'];
 
 async function openCreateDialog(page: Page) {
   await byTestId(page, 'create-project').click();
@@ -91,26 +91,41 @@ test.describe('UX-08: порядок «недавние сверху»', () => {
   }) => {
     await gotoProjects(page, PERSIST_URL);
 
-    for (const name of C3) {
+    for (const name of PROJECT_NAMES) {
       await createProject(page, name);
       await backToProjects(page);
     }
 
     await expect(rows(page)).toHaveCount(4);
     // the order by folders would be exactly the reverse
-    expect(await order(page, C3)).toEqual(['CRM', 'Биллинг', 'Авторизация', 'Аналитика']);
+    expect(await order(page, PROJECT_NAMES)).toEqual([
+      'CRM',
+      'Биллинг',
+      'Авторизация',
+      'Аналитика',
+    ]);
 
     await row(page, 'Аналитика').click();
     await openSheet(page);
     await place(page, { type: 'service', name: 'Edit-1', x: 300, y: 200 });
     await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
     await backToProjects(page);
-    await expect.poll(async () => (await order(page, C3))[0]).toBe('Аналитика');
-    expect(await order(page, C3)).toEqual(['Аналитика', 'CRM', 'Биллинг', 'Авторизация']);
+    await expect.poll(async () => (await order(page, PROJECT_NAMES))[0]).toBe('Аналитика');
+    expect(await order(page, PROJECT_NAMES)).toEqual([
+      'Аналитика',
+      'CRM',
+      'Биллинг',
+      'Авторизация',
+    ]);
 
     await page.reload();
     await expect(rows(page)).toHaveCount(4);
-    expect(await order(page, C3)).toEqual(['Аналитика', 'CRM', 'Биллинг', 'Авторизация']);
+    expect(await order(page, PROJECT_NAMES)).toEqual([
+      'Аналитика',
+      'CRM',
+      'Биллинг',
+      'Авторизация',
+    ]);
   });
 
   test('C1/C3-: сломанный проект и проект новой версии видны и стоят в конце, даже если их папки по имени первые', async ({

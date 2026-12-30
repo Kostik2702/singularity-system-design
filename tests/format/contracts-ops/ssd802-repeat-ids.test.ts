@@ -1065,8 +1065,8 @@ describe('SSD-802: место на экране равно месту в фай�
       e1: [message({ id: 'm1', name: 'Order', content: 'd' }, { payload: noId })],
       e2: [message({ id: 'm2', name: 'Order', content: 'd' }, { payload: parts('p:A p:B') })],
     });
-    const at2 = { edgeId: 'e2', contractId: 'm2', path: ['payload'], partId: 1 };
-    const next = run(doc, (draft) => removeContractPart(draft, graph, at2));
+    const inSecondEdge = { edgeId: 'e2', contractId: 'm2', path: ['payload'], partId: 1 };
+    const next = run(doc, (draft) => removeContractPart(draft, graph, inSecondEdge));
 
     expect(at(next, 'e1')['payload']).toEqual([noId[0]]);
     expect(show(at(next, 'e2')['payload'])).toBe('p:A');

@@ -205,19 +205,19 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
     expect(second.textContent).toContain('F2 @ orders · publishes');
   });
 
-  for (const { a1, a2, b1, b2, to } of [
-    { a1: 'x', a2: 'x', b1: 'r1', b2: 'r2', to: 'e1' },
-    { a1: 'x', a2: 'x', b1: 'r1', b2: 'r2', to: 'e2' },
-    { a1: 'p1', a2: 'p2', b1: 'x', b2: 'x', to: 'e2' },
-    { a1: 'x', a2: 'x', b1: 'x', b2: 'x', to: 'e1' },
-    { a1: 'x', a2: 'x', b1: 'x', b2: 'x', to: 'e2' },
+  for (const { firstIdOfE1, secondIdOfE1, firstIdOfE2, secondIdOfE2, to } of [
+    { firstIdOfE1: 'x', secondIdOfE1: 'x', firstIdOfE2: 'r1', secondIdOfE2: 'r2', to: 'e1' },
+    { firstIdOfE1: 'x', secondIdOfE1: 'x', firstIdOfE2: 'r1', secondIdOfE2: 'r2', to: 'e2' },
+    { firstIdOfE1: 'p1', secondIdOfE1: 'p2', firstIdOfE2: 'x', secondIdOfE2: 'x', to: 'e2' },
+    { firstIdOfE1: 'x', secondIdOfE1: 'x', firstIdOfE2: 'x', secondIdOfE2: 'x', to: 'e1' },
+    { firstIdOfE1: 'x', secondIdOfE1: 'x', firstIdOfE2: 'x', secondIdOfE2: 'x', to: 'e2' },
   ] as const) {
-    it(`S-2 e1 [${a1}, ${a2}], e2 [${b1}, ${b2}]: переход на ${to}`, async () => {
+    it(`S-2 e1 [${firstIdOfE1}, ${secondIdOfE1}], e2 [${firstIdOfE2}, ${secondIdOfE2}]: переход на ${to}`, async () => {
       // the copies differ in content, to tell a record of one connection from a record of the other
       const reader = (id: string, name: string) => message(id, name, { mark: `${name}-e2` });
       const { user } = show({
-        e1: [createFirstMessage(a1), createSecondMessage(a2)],
-        e2: [reader(b1, 'F1'), reader(b2, 'F2')],
+        e1: [createFirstMessage(firstIdOfE1), createSecondMessage(secondIdOfE1)],
+        e2: [reader(firstIdOfE2, 'F1'), reader(secondIdOfE2, 'F2')],
       });
 
       await openRow(user, 1);

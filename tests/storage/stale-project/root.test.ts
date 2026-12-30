@@ -168,7 +168,7 @@ function counts(list: string[]) {
 }
 
 const MADE = 'made by the action';
-const X9 = { ...ENTRY_X, updatedAt: T9 };
+const TOUCHED_ENTRY_X = { ...ENTRY_X, updatedAt: T9 };
 
 type Act = (one: Window) => Promise<{ ok: boolean }>;
 /** The six actions of the ticket and the entries they leave. */
@@ -178,11 +178,23 @@ const SIX: [string, Act, object[]][] = [
     (one) => one.create('v'),
     [...BOTH, { id: MADE, file: 'schemas/v.json', name: 'v', updatedAt: T9 }],
   ],
-  ['saves X', (one) => one.save(SCHEMA_X.id, 'edit'), [X9, ENTRY_Z]],
-  ['renames X', (one) => one.rename(SCHEMA_X.id, 'New'), [{ ...X9, name: 'New' }, ENTRY_Z]],
+  ['saves X', (one) => one.save(SCHEMA_X.id, 'edit'), [TOUCHED_ENTRY_X, ENTRY_Z]],
+  [
+    'renames X',
+    (one) => one.rename(SCHEMA_X.id, 'New'),
+    [{ ...TOUCHED_ENTRY_X, name: 'New' }, ENTRY_Z],
+  ],
   ['deletes Z', (one) => one.drop(SCHEMA_Z.id), [ENTRY_X]],
-  ['writes the contracts of X', (one) => one.contracts(SCHEMA_X.id, '/edit'), [X9, ENTRY_Z]],
-  ['starts the contracts of X over', (one) => one.startOver(SCHEMA_X.id), [X9, ENTRY_Z]],
+  [
+    'writes the contracts of X',
+    (one) => one.contracts(SCHEMA_X.id, '/edit'),
+    [TOUCHED_ENTRY_X, ENTRY_Z],
+  ],
+  [
+    'starts the contracts of X over',
+    (one) => one.startOver(SCHEMA_X.id),
+    [TOUCHED_ENTRY_X, ENTRY_Z],
+  ],
 ];
 
 /** The text of project.json, the id the action made put as `MADE`. */
@@ -212,7 +224,7 @@ describe('S-1 the action keeps the root of the other program and puts its own da
 
       await world.put('project.json', file(FOREIGN, [ENTRY_Z]));
       ok(await one.save(SCHEMA_X.id, 'edit'));
-      expect(await manifest(world)).toBe(file(now(FOREIGN), [ENTRY_Z, X9]));
+      expect(await manifest(world)).toBe(file(now(FOREIGN), [ENTRY_Z, TOUCHED_ENTRY_X]));
       expect(rootOf(one)).toStrictEqual(inWindow(now(FOREIGN)));
     });
   });
@@ -277,7 +289,7 @@ describe('S-5 the file of another project does not become the one that is open',
     // no file at all: the one written is made of what the window holds, and that is its own root
     await world.remove('project.json');
     ok(await one.save(SCHEMA_X.id, 'edit'));
-    expect(await manifest(world)).toBe(file(now(OPENED), [X9, ENTRY_Z]));
+    expect(await manifest(world)).toBe(file(now(OPENED), [TOUCHED_ENTRY_X, ENTRY_Z]));
     expect(rootOf(one)).toStrictEqual(inWindow(now(OPENED)));
   });
 
@@ -377,7 +389,7 @@ describe('S-7 the name and the value of an unknown key do not matter', () => {
 
       await world.put('project.json', file(theirs, BOTH));
       ok(await one.save(SCHEMA_X.id, 'edit'));
-      expect(await manifest(world)).toBe(file(now(theirs), [X9, ENTRY_Z]));
+      expect(await manifest(world)).toBe(file(now(theirs), [TOUCHED_ENTRY_X, ENTRY_Z]));
       expect(rootOf(one)).toStrictEqual({ ...inWindow({ ...now(OPENED), more: {} }), ...held });
     }
   });
@@ -397,7 +409,7 @@ describe('S-8 the name and the date of creation are taken as they are', () => {
 
     await world.put('project.json', file(theirs, BOTH));
     ok(await one.save(SCHEMA_X.id, 'edit'));
-    expect(await manifest(world)).toBe(file(now(theirs), [X9, ENTRY_Z]));
+    expect(await manifest(world)).toBe(file(now(theirs), [TOUCHED_ENTRY_X, ENTRY_Z]));
     expect(rootOf(one)).toStrictEqual(inWindow(now(theirs)));
   });
 });
@@ -417,7 +429,7 @@ it.each([LATE, 'не дата', ''])(
     await world.inner.writeText('/work/near/project.json', file(near, []));
     await world.put('project.json', file({ ...FOREIGN, updatedAt }, BOTH));
     ok(await one.save(SCHEMA_X.id, 'edit'));
-    expect(await manifest(world)).toBe(file(now(FOREIGN), [X9, ENTRY_Z]));
+    expect(await manifest(world)).toBe(file(now(FOREIGN), [TOUCHED_ENTRY_X, ENTRY_Z]));
     const list = ok(await listProjects(new Tap(world.inner), '/work'));
 
     expect(
@@ -483,7 +495,7 @@ describe('S-12 project.json is gone: the root is that of the window', () => {
       ok(await one.save(SCHEMA_X.id, 'first'));
       await world.remove('project.json');
       ok(await one.save(SCHEMA_X.id, 'second'));
-      expect(await manifest(world)).toBe(file(now(FOREIGN), [X9, ENTRY_Z]));
+      expect(await manifest(world)).toBe(file(now(FOREIGN), [TOUCHED_ENTRY_X, ENTRY_Z]));
       expect(rootOf(one)).toStrictEqual(inWindow(now(FOREIGN)));
     },
   );
@@ -504,7 +516,7 @@ describe('S-12 project.json is gone: the root is that of the window', () => {
       }
 
       ok(await one.save(SCHEMA_X.id, 'edit'));
-      expect(await manifest(world)).toBe(file(now(OPENED), [X9, ENTRY_Z]));
+      expect(await manifest(world)).toBe(file(now(OPENED), [TOUCHED_ENTRY_X, ENTRY_Z]));
       expect(rootOf(one)).toStrictEqual(inWindow(now(OPENED)));
     },
   );

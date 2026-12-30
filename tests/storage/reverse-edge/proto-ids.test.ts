@@ -247,11 +247,11 @@ describe('№5: reserved ids are refused — a command with one changes nothing,
     it(`reverseEdge "${id}" on an open session: refused, S and C bytes and flags unchanged, prototype clean`, async () => {
       const world = await createWorld();
       const bytesBefore = await bytes(world);
-      const f0 = flags(world);
+      const flagsBefore = flags(world);
       const result = reverseId(world, id);
 
       expect(result.ok).toBe(false);
-      expect(flags(world)).toEqual(f0);
+      expect(flags(world)).toEqual(flagsBefore);
       await save(world);
       expect(await bytes(world)).toEqual(bytesBefore);
       protoIntact();

@@ -244,7 +244,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     it('deleteSchema не меняет даты остальных схем', async () => {
       const stage = await setup(name);
       const model = unwrap(await loadSchema(stage.backend.adapter, stage.project, stage.idA));
-      const p1 = unwrap(
+      const savedProject = unwrap(
         await saveSchema(
           { adapter: stage.backend.adapter, project: stage.project },
           model,
@@ -252,7 +252,11 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
         ),
       );
       const third = unwrap(
-        await createSchema({ adapter: stage.backend.adapter, project: p1 }, 'Gamma', CLOCK_4),
+        await createSchema(
+          { adapter: stage.backend.adapter, project: savedProject },
+          'Gamma',
+          CLOCK_4,
+        ),
       );
 
       expect(await datesOnDisk({ backend: stage.backend, project: third.project })).toEqual([
@@ -467,7 +471,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
         nodes: [{ id: 'n_ui', type: 'client', name: 'Chat UI' }],
         layout: { nodes: { n_ui: { x: 72, y: 268 } }, edges: {} },
       };
-      const p1 = unwrap(
+      const savedProject = unwrap(
         await saveSchema(
           { adapter: stage.backend.adapter, project: stage.project },
           model,
@@ -480,7 +484,9 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect(json(first)['nodes']).toEqual([{ id: 'n_ui', type: 'client', name: 'Chat UI' }]);
       expect(await datesOnDisk(stage)).toEqual([ISO_3, ISO_2]);
 
-      unwrap(await saveSchema({ adapter: stage.backend.adapter, project: p1 }, model, CLOCK_5));
+      unwrap(
+        await saveSchema({ adapter: stage.backend.adapter, project: savedProject }, model, CLOCK_5),
+      );
       expect(await stage.backend.readRaw(path)).toBe(first);
       // and the date moved, so the difference of the clocks really reached the product
       expect(await datesOnDisk(stage)).toEqual([ISO_5, ISO_2]);

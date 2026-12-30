@@ -156,20 +156,20 @@ for (const kind of ['memory', 'disk'] as const) {
       await world.storage.inner.writeText(world.contractsPath, appeared);
       world.failContracts();
       const doc = docOf(world.alphaId, { e1: [http('n1')] });
-      const a1 = await saveContracts(
+      const firstSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
 
-      expect(a1).toMatchObject({ ok: false, isWritten: false });
+      expect(firstSave).toMatchObject({ ok: false, isWritten: false });
       const copies = await world.backups();
 
       expect(copies).toHaveLength(1);
-      const aside = (a1 as { aside: string | null }).aside;
+      const aside = (firstSave as { aside: string | null }).aside;
 
       expect(aside).toBe(copies[0]);
-      const a2 = await saveContracts(
+      const secondSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         {
@@ -178,9 +178,9 @@ for (const kind of ['memory', 'disk'] as const) {
         },
       );
 
-      expect(a2.ok).toBe(true);
+      expect(secondSave.ok).toBe(true);
       expect(await world.backups()).toEqual(copies);
-      expect((a2 as { value: { aside: string | null } }).value.aside).toBe(copies[0]);
+      expect((secondSave as { value: { aside: string | null } }).value.aside).toBe(copies[0]);
       expect(await world.raw(copies[0]!)).toBe(appeared);
       expect(JSON.parse(await world.raw(world.contractsPath)).edges.e1[0].id).toBe('n1');
     });
@@ -207,7 +207,7 @@ for (const kind of ['memory', 'disk'] as const) {
         reuse = (result as { aside: string | null }).aside;
       }
 
-      const r3 = await saveContracts(
+      const asideResult = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         {
@@ -216,29 +216,29 @@ for (const kind of ['memory', 'disk'] as const) {
         },
       );
 
-      expect(r3.ok).toBe(true);
+      expect(asideResult.ok).toBe(true);
       expect(await world.backups()).toEqual([reuse]);
     });
 
     it('RU2 boundary: C changed by one byte (same length) between the attempts — a new copy of the new bytes, the first copy intact', async () => {
       const world = await createWorld(kind, null);
-      const v1 = appearedText(world.alphaId);
-      const v2 = v1.replace('"z"', '"y"');
+      const originalText = appearedText(world.alphaId);
+      const changedText = originalText.replace('"z"', '"y"');
 
-      expect(v2.length).toBe(v1.length);
-      expect(v2).not.toBe(v1);
-      await world.storage.inner.writeText(world.contractsPath, v1);
+      expect(changedText.length).toBe(originalText.length);
+      expect(changedText).not.toBe(originalText);
+      await world.storage.inner.writeText(world.contractsPath, originalText);
       world.failContracts();
       const doc = docOf(world.alphaId, { e1: [http('n1')] });
-      const a1 = await saveContracts(
+      const firstSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
-      const first = (a1 as { aside: string }).aside;
+      const first = (firstSave as { aside: string }).aside;
 
-      await world.storage.inner.writeText(world.contractsPath, v2);
-      const a2 = await saveContracts(
+      await world.storage.inner.writeText(world.contractsPath, changedText);
+      const secondSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         {
@@ -247,34 +247,34 @@ for (const kind of ['memory', 'disk'] as const) {
         },
       );
 
-      expect(a2.ok).toBe(true);
+      expect(secondSave.ok).toBe(true);
       const copies = await world.backups();
 
       expect(copies).toHaveLength(2);
-      const second = (a2 as { value: { aside: string } }).value.aside;
+      const second = (secondSave as { value: { aside: string } }).value.aside;
 
       expect(second).not.toBe(first);
       expect(copies).toContain(second);
-      expect(await world.raw(first)).toBe(v1);
-      expect(await world.raw(second)).toBe(v2);
+      expect(await world.raw(first)).toBe(originalText);
+      expect(await world.raw(second)).toBe(changedText);
     });
 
     it('RU2b boundary: C grew by one byte between the attempts — a new copy', async () => {
       const world = await createWorld(kind, null);
-      const v1 = appearedText(world.alphaId);
+      const originalText = appearedText(world.alphaId);
 
-      await world.storage.inner.writeText(world.contractsPath, v1);
+      await world.storage.inner.writeText(world.contractsPath, originalText);
       world.failContracts();
       const doc = docOf(world.alphaId, { e1: [http('n1')] });
-      const a1 = await saveContracts(
+      const firstSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
-      const first = (a1 as { aside: string }).aside;
+      const first = (firstSave as { aside: string }).aside;
 
-      await world.storage.inner.writeText(world.contractsPath, `${v1} `);
-      const a2 = await saveContracts(
+      await world.storage.inner.writeText(world.contractsPath, `${originalText} `);
+      const secondSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         {
@@ -283,28 +283,28 @@ for (const kind of ['memory', 'disk'] as const) {
         },
       );
 
-      expect((a2 as { value: { aside: string } }).value.aside).not.toBe(first);
+      expect((secondSave as { value: { aside: string } }).value.aside).not.toBe(first);
       expect(await world.backups()).toHaveLength(2);
-      expect(await world.raw(first)).toBe(v1);
+      expect(await world.raw(first)).toBe(originalText);
     });
 
     it('RU3 the copy was deleted between the attempts — a new copy that holds C, the write passes', async () => {
       const world = await createWorld(kind, null);
-      const v1 = appearedText(world.alphaId);
+      const originalText = appearedText(world.alphaId);
 
-      await world.storage.inner.writeText(world.contractsPath, v1);
+      await world.storage.inner.writeText(world.contractsPath, originalText);
       world.failContracts();
       const doc = docOf(world.alphaId, { e1: [http('n1')] });
-      const a1 = await saveContracts(
+      const firstSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
-      const first = (a1 as { aside: string }).aside;
+      const first = (firstSave as { aside: string }).aside;
 
       await world.storage.inner.remove(first);
       expect(await world.backups()).toEqual([]);
-      const a2 = await saveContracts(
+      const secondSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         {
@@ -313,31 +313,31 @@ for (const kind of ['memory', 'disk'] as const) {
         },
       );
 
-      expect(a2.ok).toBe(true);
+      expect(secondSave.ok).toBe(true);
       const copies = await world.backups();
 
       expect(copies).toHaveLength(1);
-      expect((a2 as { value: { aside: string } }).value.aside).toBe(copies[0]);
-      expect(await world.raw(copies[0]!)).toBe(v1);
+      expect((secondSave as { value: { aside: string } }).value.aside).toBe(copies[0]);
+      expect(await world.raw(copies[0]!)).toBe(originalText);
     });
 
     it('RU4 the copy was damaged between the attempts — a new copy; the damaged one is not overwritten', async () => {
       const world = await createWorld(kind, null);
-      const v1 = appearedText(world.alphaId);
+      const originalText = appearedText(world.alphaId);
 
-      await world.storage.inner.writeText(world.contractsPath, v1);
+      await world.storage.inner.writeText(world.contractsPath, originalText);
       world.failContracts();
       const doc = docOf(world.alphaId, { e1: [http('n1')] });
       // the same clock: the new copy has to take the -2 name, not the damaged one's
-      const a1 = await saveContracts(
+      const firstSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
-      const first = (a1 as { aside: string }).aside;
+      const first = (firstSave as { aside: string }).aside;
 
       await world.storage.inner.writeText(first, 'damaged');
-      const a2 = await saveContracts(
+      const secondSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         {
@@ -345,30 +345,30 @@ for (const kind of ['memory', 'disk'] as const) {
           reuseAside: first,
         },
       );
-      const second = (a2 as { value: { aside: string } }).value.aside;
+      const second = (secondSave as { value: { aside: string } }).value.aside;
 
       expect(second).not.toBe(first);
       expect(await world.backups()).toHaveLength(2);
       expect(await world.raw(first)).toBe('damaged');
-      expect(await world.raw(second)).toBe(v1);
+      expect(await world.raw(second)).toBe(originalText);
     });
 
     it('RU5 the copy cannot be read between the attempts — a new copy, the old one untouched', async () => {
       const world = await createWorld(kind, null);
-      const v1 = appearedText(world.alphaId);
+      const originalText = appearedText(world.alphaId);
 
-      await world.storage.inner.writeText(world.contractsPath, v1);
+      await world.storage.inner.writeText(world.contractsPath, originalText);
       world.failContracts();
       const doc = docOf(world.alphaId, { e1: [http('n1')] });
-      const a1 = await saveContracts(
+      const firstSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
-      const first = (a1 as { aside: string }).aside;
+      const first = (firstSave as { aside: string }).aside;
 
       world.storage.failOn('readBytes', { match: (path) => path === first });
-      const a2 = await saveContracts(
+      const secondSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         {
@@ -377,13 +377,13 @@ for (const kind of ['memory', 'disk'] as const) {
         },
       );
 
-      expect(a2.ok).toBe(true);
-      const second = (a2 as { value: { aside: string } }).value.aside;
+      expect(secondSave.ok).toBe(true);
+      const second = (secondSave as { value: { aside: string } }).value.aside;
 
       expect(second).not.toBe(first);
       expect(await world.backups()).toHaveLength(2);
-      expect(await world.raw(first)).toBe(v1);
-      expect(await world.raw(second)).toBe(v1);
+      expect(await world.raw(first)).toBe(originalText);
+      expect(await world.raw(second)).toBe(originalText);
     });
 
     it('RU7 «Start over» fails at the empty C twice, then passes — one copy, the result names it', async () => {
@@ -406,7 +406,7 @@ for (const kind of ['memory', 'disk'] as const) {
         expect(await world.raw(world.contractsPath)).toBe('not json');
       }
 
-      const r3 = await setAsideContracts(
+      const asideResult = await setAsideContracts(
         { adapter: world.storage, project: world.project },
         world.alphaId,
         {
@@ -415,17 +415,17 @@ for (const kind of ['memory', 'disk'] as const) {
         },
       );
 
-      expect(r3.ok).toBe(true);
+      expect(asideResult.ok).toBe(true);
       expect(await world.backups()).toEqual([reuse]);
-      expect((r3 as { value: { aside: string | null } }).value.aside).toBe(reuse);
+      expect((asideResult as { value: { aside: string | null } }).value.aside).toBe(reuse);
       expect(await world.raw(reuse!)).toBe('not json');
     });
 
     it('RU9 regression: without reuseAside every conflicting write copies as before (two copies of the same bytes)', async () => {
       const world = await createWorld(kind, null);
-      const v1 = appearedText(world.alphaId);
+      const originalText = appearedText(world.alphaId);
 
-      await world.storage.inner.writeText(world.contractsPath, v1);
+      await world.storage.inner.writeText(world.contractsPath, originalText);
       world.failContracts();
       const doc = docOf(world.alphaId, { e1: [http('n1')] });
 
@@ -434,13 +434,13 @@ for (const kind of ['memory', 'disk'] as const) {
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         { now: at(1) },
       );
-      const a2 = await saveContracts(
+      const secondSave = await saveContracts(
         { adapter: world.storage, project: world.project },
         { schemaId: world.alphaId, doc, base: { kind: 'absent' } },
         { now: at(2) },
       );
 
-      expect(a2.ok).toBe(true);
+      expect(secondSave.ok).toBe(true);
       expect(await world.backups()).toHaveLength(2);
     });
   });
@@ -479,16 +479,16 @@ for (const kind of ['memory', 'disk'] as const) {
       const session = await world.openSession();
 
       await session.open().contracts.enter();
-      const v1 = appearedText(world.alphaId);
+      const originalText = appearedText(world.alphaId);
 
-      await world.storage.inner.writeText(world.contractsPath, v1);
+      await world.storage.inner.writeText(world.contractsPath, originalText);
       addContract(session.open, 'n1');
       world.failContracts();
       await session.open().persistence.save();
       const [first] = await world.backups();
-      const v2 = v1.replace('"z"', '"y"');
+      const changedText = originalText.replace('"z"', '"y"');
 
-      await world.storage.inner.writeText(world.contractsPath, v2);
+      await world.storage.inner.writeText(world.contractsPath, changedText);
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
       const copies = await world.backups();
@@ -496,8 +496,8 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(copies).toHaveLength(2);
       const second = copies.find((copy) => copy !== first)!;
 
-      expect(await world.raw(first!)).toBe(v1);
-      expect(await world.raw(second)).toBe(v2);
+      expect(await world.raw(first!)).toBe(originalText);
+      expect(await world.raw(second)).toBe(changedText);
       expect(session.session.getSnapshot().notice).toEqual({
         kind: 'contractsAside',
         path: second,

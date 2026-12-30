@@ -264,10 +264,10 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
 
   it('PP3.5 between the first write (old revision) and the second: the part stays dirty, no "saved"', async () => {
     const stage = setup();
-    const g1 = deferred();
-    const g2 = deferred();
+    const firstGate = deferred();
+    const secondGate = deferred();
 
-    stage.gate.contracts = g1.promise;
+    stage.gate.contracts = firstGate.promise;
     stage.ok(setDescription('x'));
     const statuses: string[] = [];
 
@@ -276,15 +276,15 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
 
     await Promise.resolve();
     stage.ok(setDescription('y', 'c2', 'e2'));
-    stage.gate.contracts = g2.promise; // the second write waits here
-    g1.resolve();
+    stage.gate.contracts = secondGate.promise; // the second write waits here
+    firstGate.resolve();
     await vi.waitFor(() => expect(stage.log).toEqual(['contracts']));
     // the disk holds 'x' only; the store holds 'y' as well
     expect(stage.disk.contracts).not.toContain('"y"');
     expect(stage.store.getState().hasUnsavedContracts).toBe(true);
     expect(stage.persistence.hasSettledContracts()).toBe(false);
     expect(statuses).not.toContain('saved');
-    g2.resolve();
+    secondGate.resolve();
     await saving;
     expect(stage.log).toEqual(['contracts', 'contracts']);
     expect(stage.store.getState().hasUnsavedContracts).toBe(false);

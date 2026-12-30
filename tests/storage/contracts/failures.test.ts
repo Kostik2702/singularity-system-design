@@ -684,7 +684,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
     it('С-20 variant 1: "schemas/a.json" and a schema with file "schemas/a.contracts.json": open keeps both, both load, the three functions of a refuse', async () => {
       const world = await createWorld(kind);
-      const p0 = await manifestWith(world, ['schemas/a.json', 'schemas/a.contracts.json']);
+      const seeded = await manifestWith(world, ['schemas/a.json', 'schemas/a.contracts.json']);
       const before = await namesIn(world);
       const mark = world.storage.log.length;
       const project = ok(await openProject(world.storage, world.dir));
@@ -698,7 +698,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
       ok(await loadSchema(world.storage, project, world.idA));
       ok(await loadSchema(world.storage, project, idHolder));
-      expect(p0.manifest.schemas[1]!.name).toBe('S1');
+      expect(seeded.manifest.schemas[1]!.name).toBe('S1');
       await threeRefuse(world, project, { id: world.idA, held: world.contractsPathA, owner: 'S1' });
       await expectNameKeepsAtOpen(world.storage, world.dir, world.contractsPathA);
     });
@@ -718,16 +718,16 @@ for (const kind of ['memory', 'disk'] as const) {
     });
     it('С-20 variant 2b: plus an entry "schemas/foo" whose C path is that file: the three functions of foo refuse', async () => {
       const world = await createWorld(kind);
-      const p0 = await manifestWith(world, ['schemas/foo.contracts.json', 'schemas/foo']);
+      const seeded = await manifestWith(world, ['schemas/foo.contracts.json', 'schemas/foo']);
       const project = ok(await openProject(world.storage, world.dir));
 
       expect(await namesIn(world)).toEqual(['foo', 'foo.contracts.json']);
       const held = world.storage.join(world.schemas, 'foo.contracts.json');
 
       await threeRefuse(world, project, {
-        id: p0.manifest.schemas[1]!.id,
+        id: seeded.manifest.schemas[1]!.id,
         held,
-        owner: p0.manifest.schemas[0]!.name,
+        owner: seeded.manifest.schemas[0]!.name,
       });
       await expectNameKeepsAtOpen(world.storage, world.dir, held);
     });

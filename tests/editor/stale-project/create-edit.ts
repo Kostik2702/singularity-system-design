@@ -13,11 +13,11 @@ export function until(check: () => void | Promise<void>) {
 }
 
 export const NEW = 'schemas/new.json';
-export const P0 = { x: 0, y: 0 };
-export const P1 = { x: 96, y: 96 };
+export const START_PLACE = { x: 0, y: 0 };
+export const MOVED_PLACE = { x: 96, y: 96 };
 
 export function shift(stage: Stage) {
-  stage.dispatch({ type: 'moveNodes', moves: [{ id: 'n_1', ...P1 }] });
+  stage.dispatch({ type: 'moveNodes', moves: [{ id: 'n_1', ...MOVED_PLACE }] });
 }
 
 export function place(stage: Stage) {

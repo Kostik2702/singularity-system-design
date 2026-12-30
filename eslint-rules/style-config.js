@@ -5,6 +5,7 @@ import commentRules from './comment-rules.js';
 import importRules, { PARENT_PATH } from './import-rules.js';
 import innerAssign from './inner-assign.js';
 import letterMeaning from './letter-meaning.js';
+import letterNumber from './letter-number.js';
 import maxTernaryLines from './max-ternary-lines.js';
 import namedArgument from './named-argument.js';
 import nestedTernary from './nested-ternary.js';
@@ -27,6 +28,7 @@ export const STYLE_RULES = {
   'one-component': oneComponent,
   'whole-words': wholeWords,
   'letter-meaning': letterMeaning,
+  'letter-number': letterNumber,
   'yes-no-value': yesNoValue,
 };
 
@@ -213,7 +215,7 @@ function wholeNames(root) {
   return [
     {
       files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}', ...scripts],
-      rules: { 'local/whole-words': 'error' },
+      rules: { 'local/whole-words': 'error', 'local/letter-number': 'error' },
     },
     // the types of the other files of `src/**` come from the block of typed files above
     { files: ['src/**/*.{ts,tsx}'], rules: typedNames },

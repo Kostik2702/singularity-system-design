@@ -95,7 +95,7 @@ export async function seedProjects(page: Page, projects: SeedProject[]): Promise
         return;
       }
 
-      const b64 = (text: string) => {
+      const toBase64 = (text: string) => {
         const bytes = new TextEncoder().encode(text);
         let bin = '';
 
@@ -116,7 +116,7 @@ export async function seedProjects(page: Page, projects: SeedProject[]): Promise
           dirs.add(parts.slice(0, i).join('/'));
         }
 
-        nodes.push({ path: filePath, kind: 'file', data: b64(text) });
+        nodes.push({ path: filePath, kind: 'file', data: toBase64(text) });
       }
 
       const all = [...[...dirs].map((folder) => ({ path: folder, kind: 'dir' })), ...nodes];

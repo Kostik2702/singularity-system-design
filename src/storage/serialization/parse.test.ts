@@ -278,7 +278,7 @@ describe('warnings', () => {
 
 describe('migrations through parse', () => {
   // Artificial step 0 -> 1: version 0 files call the schema name "title".
-  const v0: MigrationTable = {
+  const fromVersionZero: MigrationTable = {
     0: (raw) => {
       const { title, ...rest } = raw;
 
@@ -288,7 +288,7 @@ describe('migrations through parse', () => {
 
   it('a version 0 file is migrated and read as version 1', () => {
     const text = schemaJson({ formatVersion: 0, title: 'Old' }, ['name']);
-    const result = parseSchemaFile(text, v0);
+    const result = parseSchemaFile(text, fromVersionZero);
 
     if (!result.ok) {
       throw new Error(JSON.stringify(result.errors));
@@ -326,9 +326,9 @@ describe('migrations through parse', () => {
   });
 
   it('a newer version is rejected even when a migration table is given', () => {
-    expect(errorsOf(parseSchemaFile(schemaJson({ formatVersion: 2 }), v0))[0]?.code).toBe(
-      'newer_version',
-    );
+    expect(
+      errorsOf(parseSchemaFile(schemaJson({ formatVersion: 2 }), fromVersionZero))[0]?.code,
+    ).toBe('newer_version');
   });
 
   it('without the step the artificial version 0 is not readable', () => {

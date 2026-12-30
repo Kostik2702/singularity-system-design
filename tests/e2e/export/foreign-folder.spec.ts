@@ -134,7 +134,7 @@ for (const language of ['ru', 'uk', 'en'] as const) {
   }
 }
 
-const S2 = [
+const EXPORT_CASES = [
   { format: 'markdown', isWholeProject: false, isSeeded: true, how: 'мышью' },
   { format: 'png', isWholeProject: false, isSeeded: false, how: 'пробелом' },
   { format: 'svg', isWholeProject: false, isSeeded: false, how: 'удержанным Enter' },
@@ -173,7 +173,7 @@ async function expectNothingWritten(
   expect(await onDisk(page, EXPORT)).toBe(isSeeded);
 }
 
-for (const row of S2) {
+for (const row of EXPORT_CASES) {
   test(`S-2 ${row.format}${row.isWholeProject ? ', весь проект' : ''}: проект подменили под открытым окном, нажали ${row.how}`, async ({
     page,
   }) => {
@@ -248,7 +248,7 @@ for (const pick of [OUT, `${DIR}/docs`]) {
   });
 }
 
-const S4 = [
+const REMEMBERED_FOLDERS = [
   { folder: OUT, warns: false },
   { folder: `${DIR}-export`, warns: false },
   { folder: ROOT, warns: false },
@@ -257,7 +257,7 @@ const S4 = [
   { folder: `${ROOT}/CHAT/docs`, warns: true },
 ];
 
-for (const { folder, warns } of S4) {
+for (const { folder, warns } of REMEMBERED_FOLDERS) {
   test(`S-4: запомнена ${folder}, предупреждение ${warns ? 'есть' : 'нет'}`, async ({ page }) => {
     await start(page, 'ru', { exportFolders: { [DIR]: folder } });
     await swap(page, NEW);

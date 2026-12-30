@@ -105,15 +105,15 @@ describe('history by parts: stamps', () => {
     history.record({ patches: onlyContracts(1), merge: null, time: 0, scope: edges('e1') });
     expect(history.revision('contracts')).not.toBe(contractsRevisionBefore);
     expect(history.revision('schema')).toBe(schemaRevisionBefore);
-    const c1 = history.revision('contracts');
+    const revisionOfContracts = history.revision('contracts');
 
     history.record({ patches: both(2), merge: null, time: 0, scope: edges('e1') });
     expect(history.revision('schema')).not.toBe(schemaRevisionBefore);
-    expect(history.revision('contracts')).not.toBe(c1);
+    expect(history.revision('contracts')).not.toBe(revisionOfContracts);
     history.undo();
     expect([history.revision('schema'), history.revision('contracts')]).toEqual([
       schemaRevisionBefore,
-      c1,
+      revisionOfContracts,
     ]);
     history.redo();
     history.undo();

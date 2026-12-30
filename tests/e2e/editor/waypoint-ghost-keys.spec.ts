@@ -16,12 +16,12 @@ test('K1: a ghost whose place did not change is the same DOM node while a neighb
   const line = await onLine(page, 0.2);
 
   await page.mouse.click(line.x, line.y);
-  const q1 = await onLine(page, 0.35);
+  const firstPoint = await onLine(page, 0.35);
 
-  await page.mouse.dblclick(q1.x, q1.y);
-  const q2 = await onLine(page, 0.85);
+  await page.mouse.dblclick(firstPoint.x, firstPoint.y);
+  const secondPoint = await onLine(page, 0.85);
 
-  await page.mouse.dblclick(q2.x, q2.y);
+  await page.mouse.dblclick(secondPoint.x, secondPoint.y);
   await expect(bendHandles(page)).toHaveCount(2);
   const before = await ghosts(page).evaluateAll((elements) =>
     elements.map((element) => {

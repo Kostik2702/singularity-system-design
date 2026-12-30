@@ -6,8 +6,8 @@ import { docOf, jsonAt, takeOut } from './move';
 import {
   MANIFEST,
   NEW,
-  P0,
-  P1,
+  START_PLACE,
+  MOVED_PLACE,
   SCHEMA_X,
   busy,
   creating,
@@ -40,7 +40,12 @@ interface Creation {
 
 describe('S-4 an edit at any moment of the creation leaves X open', () => {
   const titleOf = (stage: Stage) => (docOf(stage)!.edges.e_1![0] as { title?: string }).title;
-  const moved = { act: shift, has: place, after: P1 as unknown, before: P0 as unknown };
+  const moved = {
+    act: shift,
+    has: place,
+    after: MOVED_PLACE as unknown,
+    before: START_PLACE as unknown,
+  };
   const titled = {
     act: (stage: Stage) => stage.retitle('renamed'),
     has: titleOf as (stage: Stage) => unknown,
@@ -99,7 +104,7 @@ describe('S-5 the entry of X came back and X was edited', () => {
     await idle(stage);
 
     expect(stage.open()).toBe(opened);
-    expect(place(stage)).toEqual(P1);
+    expect(place(stage)).toEqual(MOVED_PLACE);
     expect(await listed(stage)).toContain('new');
 
     if (outcome === 'refused') {
@@ -112,7 +117,7 @@ describe('S-5 the entry of X came back and X was edited', () => {
     await until(() => expect(stage.status()).toBe('saved'));
     expect(unsaved(stage)).toBe(false);
     expect(await jsonAt(stage, CONTRACTS_PATH_X)).toEqual(contracts);
-    expect((await onDisk(stage)).place).toEqual(P1);
+    expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
   });
 });
 
@@ -130,22 +135,22 @@ it('S-6 the write of X that stayed is refused: the error is of X, not of the cre
   expect(stage.open()).toBe(opened);
   await until(() => expect(stage.status()).toBe('error'));
   expect(stage.error()).toMatchObject({ code: expect.any(String) as string });
-  expect(place(stage)).toEqual(P1);
+  expect(place(stage)).toEqual(MOVED_PLACE);
   expect(unsaved(stage)).toBe(true);
   expect(stage.session.getSnapshot().notice).toBeNull();
   expect((await listed(stage)).filter((name) => name === 'new')).toHaveLength(1);
 
   stage.storage.mend();
   await stage.save();
-  expect((await onDisk(stage)).place).toEqual(P1);
+  expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
   expect(unsaved(stage)).toBe(false);
 });
 
 describe('S-7 the node is dropped under the open question', () => {
   const ANSWERS = [
-    ['cancel', 'x', { name: 'Of sch_x', place: P0 }, false],
-    ['save', 'new', { name: 'Edited', place: P1 }, true],
-    ['discard', 'new', { name: 'Of sch_x', place: P0 }, true],
+    ['cancel', 'x', { name: 'Of sch_x', place: START_PLACE }, false],
+    ['save', 'new', { name: 'Edited', place: MOVED_PLACE }, true],
+    ['discard', 'new', { name: 'Of sch_x', place: START_PLACE }, true],
   ] as const;
 
   it.each(ANSWERS.map(([answer, open, file, isMade]) => [answer, { open, file, isMade }] as const))(
@@ -172,7 +177,11 @@ describe('S-7 the node is dropped under the open question', () => {
 
       if (answer === 'cancel') {
         expect(stage.open()).toBe(opened);
-        expect([nodeName(stage), place(stage), unsaved(stage)]).toEqual(['Edited', P1, true]);
+        expect([nodeName(stage), place(stage), unsaved(stage)]).toEqual([
+          'Edited',
+          MOVED_PLACE,
+          true,
+        ]);
       }
     },
   );
@@ -195,14 +204,14 @@ it('S-8 an edit after "Don\'t save": X stays with both edits, and the next way o
   await idle(stage);
 
   expect(stage.open()).toBe(opened);
-  expect([nodeName(stage), place(stage), unsaved(stage)]).toEqual(['Edited', P1, true]);
-  expect(await onDisk(stage)).toEqual({ name: 'Of sch_x', place: P0 });
+  expect([nodeName(stage), place(stage), unsaved(stage)]).toEqual(['Edited', MOVED_PLACE, true]);
+  expect(await onDisk(stage)).toEqual({ name: 'Of sch_x', place: START_PLACE });
   expect(asked()).toBe(1);
 
   expect((await stage.leave()).name).toBe('x');
   stage.session.answerLeave('save');
   await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
-  expect(await onDisk(stage)).toEqual({ name: 'Edited', place: P1 });
+  expect(await onDisk(stage)).toEqual({ name: 'Edited', place: MOVED_PLACE });
 });
 
 describe('S-11 what the person did not change does not keep X, and the calls are what they were', () => {
@@ -248,7 +257,7 @@ describe('S-11 what the person did not change does not keep X, and the calls are
 
       shift(stage);
       expect(await stage.session.create('new')).toEqual({ ok: true });
-      expect((await onDisk(stage)).place).toEqual(P1);
+      expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
 
       return stage;
     },
@@ -338,7 +347,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     await idle(stage);
     expect(stage.onLeave).toHaveBeenCalledTimes(1);
-    expect((await onDisk(stage)).place).toEqual(P1);
+    expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
     await once(stage);
   });
   it('"Back to projects", no autosave: the question about X, "Don\'t save" leaves once', async () => {
@@ -350,14 +359,14 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     expect(stage.onLeave).not.toHaveBeenCalled();
     stage.session.answerLeave('discard');
     await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
-    expect((await onDisk(stage)).place).toEqual(P0);
+    expect((await onDisk(stage)).place).toEqual(START_PLACE);
     await once(stage);
   });
   it('the schema Y, autosave: Y is open, the shift is in the file', async () => {
     const { stage } = await during({ autosave: true, click: toY });
 
     await until(() => expect(stage.open().schemaId).toBe(SCHEMA_A.id));
-    expect((await onDisk(stage)).place).toEqual(P1);
+    expect((await onDisk(stage)).place).toEqual(MOVED_PLACE);
     await once(stage);
   });
   it('the schema Y, no autosave: the question about X, "Cancel" keeps the shift', async () => {
@@ -368,7 +377,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     stage.session.answerLeave('cancel');
     await idle(stage);
     expect(stage.open()).toBe(opened);
-    expect(place(stage)).toEqual(P1);
+    expect(place(stage)).toEqual(MOVED_PLACE);
     await once(stage);
   });
   it('the schema X itself, no autosave: X as it is, no question, its file is not read', async () => {
@@ -379,7 +388,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
 
     await idle(scene);
     expect(scene.open()).toBe(opened);
-    expect(place(scene)).toEqual(P1);
+    expect(place(scene)).toEqual(MOVED_PLACE);
     expect(scene.question()).toBeNull();
     expect(scene.calls().filter((call) => call === `readText ${SCHEMA_X.file}`)).toEqual([]);
     await once(scene);
@@ -406,14 +415,14 @@ describe('S-13 Z is not created after the shift', () => {
     expect(result).toMatchObject({ ok: false, error: { code: expect.any(String) as string } });
     expect(stage.session.getSnapshot().notice).toMatchObject({ kind: 'create' });
     expect(stage.open()).toBe(opened);
-    expect(place(stage)).toEqual(P1);
+    expect(place(stage)).toEqual(MOVED_PLACE);
     expect(await listed(stage)).not.toContain('new');
 
     if (autosave) {
-      await until(async () => expect((await onDisk(stage)).place).toEqual(P1));
+      await until(async () => expect((await onDisk(stage)).place).toEqual(MOVED_PLACE));
     } else {
       expect(unsaved(stage)).toBe(true);
-      expect((await onDisk(stage)).place).toEqual(P0);
+      expect((await onDisk(stage)).place).toEqual(START_PLACE);
     }
   });
 });
@@ -438,5 +447,7 @@ it('S-15 the shift comes while X is written before the creation: X stays', async
 
   expect(stage.open()).toBe(opened);
   expect(await listed(stage)).toContain('new');
-  await until(async () => expect(await onDisk(stage)).toEqual({ name: 'Edited', place: P1 }));
+  await until(async () =>
+    expect(await onDisk(stage)).toEqual({ name: 'Edited', place: MOVED_PLACE }),
+  );
 });

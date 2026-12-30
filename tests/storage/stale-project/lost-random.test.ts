@@ -494,27 +494,30 @@ function wrongLostWrite(view: View, lastRead: Event | undefined): string | null 
     return 'lost, and something came back';
   }
 
-  const w2 = last(contracts);
+  const lastWrite = last(contracts);
 
-  if (w2 === undefined) {
+  if (lastWrite === undefined) {
     return 'lost, and nothing was written';
   }
 
-  const schema = w2.path.replace('.contracts.json', '.json');
+  const schema = lastWrite.path.replace('.contracts.json', '.json');
 
-  if (last(reads(view, schema, { from: start - 1, to: w2.at }))?.before !== null) {
+  if (last(reads(view, schema, { from: start - 1, to: lastWrite.at }))?.before !== null) {
     return 'lost, but the schema file was seen';
   }
 
   // another file may lie there by the next look: that one is copied, as everywhere
-  const looks = reads(view, w2.path, { from: lastRead.at, to: w2.at });
+  const looks = reads(view, lastWrite.path, { from: lastRead.at, to: lastWrite.at });
   const seen = looks.filter((event) => !event.hasFailed);
 
   if (!seen.some((event) => keysIn(event.before).schemaId === SCHEMA_X.id)) {
     return 'lost, and the contracts of X were not seen at the path';
   }
 
-  if (!isTouchedAfter(view, w2.path, w2.at) && files.get(w2.path) !== w2.after) {
+  if (
+    !isTouchedAfter(view, lastWrite.path, lastWrite.at) &&
+    files.get(lastWrite.path) !== lastWrite.after
+  ) {
     return 'lost, and the contracts are not there';
   }
 
@@ -535,16 +538,18 @@ interface Accepted {
 /** The contracts file under the entry of an accepted write, and the look the write gave it. */
 interface Under {
   path: string;
-  w2: Event;
+  lastWrite: Event;
   check: Event | undefined;
   isListedBefore: boolean;
 }
 
-function wrongUnder(view: View, { path, w2, check, isListedBefore }: Under): string | null {
+function wrongUnder(view: View, { path, lastWrite, check, isListedBefore }: Under): string | null {
   const there = view.files.get(path) ?? null;
 
-  if (!isTouchedAfter(view, w2.path, w2.at)) {
-    return path !== w2.path || there !== w2.after ? 'accepted, the contracts are not there' : null;
+  if (!isTouchedAfter(view, lastWrite.path, lastWrite.at)) {
+    return path !== lastWrite.path || there !== lastWrite.after
+      ? 'accepted, the contracts are not there'
+      : null;
   }
 
   if (isListedBefore) {
@@ -555,7 +560,7 @@ function wrongUnder(view: View, { path, w2, check, isListedBefore }: Under): str
     note(view, 'the check could not be read');
   } else if (isTouchedAfter(view, path, check.at)) {
     note(view, 'limit: after the check');
-  } else if (there !== w2.after) {
+  } else if (there !== lastWrite.after) {
     return `the entry is back, the contracts are not`;
   }
 
@@ -564,10 +569,10 @@ function wrongUnder(view: View, { path, w2, check, isListedBefore }: Under): str
 
 function wrongContractsThere(view: View, { entry, had, stamp, lastRead }: Accepted): string | null {
   const path = view.world.path(contractsFileOf(entry.file));
-  const w2 = last(view.contracts)!;
+  const lastWrite = last(view.contracts)!;
   const check = last(reads(view, path, { from: lastRead.at, to: stamp.at }));
   const isListedBefore = had.has(SCHEMA_X.id);
-  const wrong = wrongUnder(view, { path, w2, check, isListedBefore });
+  const wrong = wrongUnder(view, { path, lastWrite, check, isListedBefore });
 
   if (wrong !== null) {
     return wrong;
@@ -645,16 +650,16 @@ function wrongAccepted(view: View, { stamp, lastRead, isFilled }: Looks): string
 
 /** The last write of contracts, and whether its bytes are on the disk. */
 function lastContracts({ contracts, files }: View) {
-  const w2 = last(contracts);
-  const path = w2?.path ?? '';
-  const isThere = w2 !== undefined && files.get(path) === w2.after;
+  const lastWrite = last(contracts);
+  const path = lastWrite?.path ?? '';
+  const isThere = lastWrite !== undefined && files.get(path) === lastWrite.after;
 
-  return { w2, path, isThere };
+  return { lastWrite, path, isThere };
 }
 
 function wrongWritten(view: View): string | null {
   const { otherSaid } = view;
-  const { w2, path, isThere } = lastContracts(view);
+  const { lastWrite, path, isThere } = lastContracts(view);
 
   if (otherSaid.isWritten === undefined) {
     return 'a refusal without `written`';
@@ -666,11 +671,11 @@ function wrongWritten(view: View): string | null {
     return isDenied ? 'the first pass wrote, and said it did not' : null;
   }
 
-  if (!isThere && !isTouchedAfter(view, path, w2?.at ?? 0)) {
+  if (!isThere && !isTouchedAfter(view, path, lastWrite?.at ?? 0)) {
     return 'said to be written, not on the disk';
   }
 
-  return w2 === undefined ? 'said to be written, never was' : null;
+  return lastWrite === undefined ? 'said to be written, never was' : null;
 }
 
 // after a repeat the answer is what lies on the disk

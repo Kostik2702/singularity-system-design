@@ -209,7 +209,7 @@ function outlineOf(autosaveSwitch: Locator) {
   });
 }
 
-const S1 = [
+const SWITCH_STATES = [
   { title: 'включён', isChecked: true, state: 'normal', want: ON },
   { title: 'выключен', isChecked: false, state: 'normal', want: OFF },
   { title: 'включён и недоступен', isChecked: true, state: 'disabled', want: DISABLED },
@@ -224,7 +224,7 @@ for (const theme of THEMES) {
     });
 
     for (const size of SIZES) {
-      for (const { title, isChecked, state, want } of S1) {
+      for (const { title, isChecked, state, want } of SWITCH_STATES) {
         test(`S-1 ${size.size}, ${title}: рамка ${want.frame}, дорожка ${want.track}, кружок ${want.thumb}`, async ({
           page,
         }) => {

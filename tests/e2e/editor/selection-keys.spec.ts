@@ -155,10 +155,10 @@ test.describe('UX-04: рамка и плашка', () => {
     const box = (await canvasOf(page).boundingBox())!;
     const firstBox = (await first.boundingBox())!;
     const bounds = (await second.boundingBox())!;
-    const x0 = firstBox.x - 40;
-    const y0 = firstBox.y - 40;
+    const startX = firstBox.x - 40;
+    const startY = firstBox.y - 40;
 
-    await page.mouse.move(x0, y0);
+    await page.mouse.move(startX, startY);
     await page.keyboard.down('Shift');
     await page.mouse.down();
     await page.mouse.move(bounds.x + bounds.width + 40, bounds.y + bounds.height + 40, {
@@ -309,25 +309,25 @@ test.describe('UX-04: Cmd/Ctrl+A', () => {
 test.describe('UX-04: масштаб с клавиатуры', () => {
   test('К10: Cmd/Ctrl+= / − / 0 и Shift+1, страница не масштабируется', async ({ page }) => {
     await threeNodes(page);
-    const p0 = await pageZoom(page);
-    const z0 = await zoom(page);
+    const pageZoomBefore = await pageZoom(page);
+    const zoomBefore = await zoom(page);
 
     await page.keyboard.press('ControlOrMeta+=');
-    await expect.poll(() => zoom(page)).toBeGreaterThan(z0);
+    await expect.poll(() => zoom(page)).toBeGreaterThan(zoomBefore);
     const zoomedIn = await zoom(page);
 
     await page.keyboard.press('ControlOrMeta+-');
     await expect.poll(() => zoom(page)).toBeLessThan(zoomedIn);
     await page.keyboard.press('ControlOrMeta+-');
     await page.keyboard.press('ControlOrMeta+-');
-    await expect.poll(() => zoom(page)).toBeLessThan(z0);
+    await expect.poll(() => zoom(page)).toBeLessThan(zoomBefore);
     await page.keyboard.press('ControlOrMeta+0');
     await expect.poll(() => zoom(page)).toBe(100);
     await page.keyboard.press('ControlOrMeta+=');
     await expect.poll(() => zoom(page)).toBeGreaterThan(100);
     await page.keyboard.press('Shift+1');
     await expect.poll(() => zoom(page)).toBeLessThanOrEqual(100);
-    expect(await pageZoom(page)).toEqual(p0);
+    expect(await pageZoom(page)).toEqual(pageZoomBefore);
   });
 
   test('К10 (раскладка): code=Equal/Minus/Digit0 при key кириллицы или иной', async ({ page }) => {
@@ -361,8 +361,8 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     const { first } = await threeNodes(page);
 
     await selectNode(page, first);
-    const p0 = await pageZoom(page);
-    const z0 = await zoom(page);
+    const pageZoomBefore = await pageZoom(page);
+    const zoomBefore = await zoom(page);
     const name = byTestId(page, 'inspector-name');
 
     await name.click();
@@ -387,10 +387,10 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
       await page.keyboard.press(keyName);
     }
 
-    expect(await zoom(page)).toBe(z0);
-    expect(await pageZoom(page)).toEqual(p0);
+    expect(await zoom(page)).toBe(zoomBefore);
+    expect(await pageZoom(page)).toEqual(pageZoomBefore);
     await page.keyboard.press('Shift+1');
-    expect(await zoom(page)).toBe(z0);
+    expect(await zoom(page)).toBe(zoomBefore);
     expect(await name.inputValue()).toMatch(/1$/); // In a field Shift+1 types a digit.
     await byTestId(page, 'btn-settings').click();
     await expect(byTestId(page, 'settings-dialog')).toBeVisible();
@@ -399,8 +399,8 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
       await page.keyboard.press(keyName);
     }
 
-    expect(await zoom(page)).toBe(z0);
-    expect(await pageZoom(page)).toEqual(p0);
+    expect(await zoom(page)).toBe(zoomBefore);
+    expect(await pageZoom(page)).toEqual(pageZoomBefore);
   });
 
   test('К11: границы 25 % и 200 %: «−»/«+» отключаются', async ({ page }) => {
@@ -519,12 +519,12 @@ test.describe('UX-04: выделение всего на большом лист
     await expect(byTestId(page, 'title-block')).toBeVisible();
     await expect(byTestId(page, 'node-count')).toContainText('500', { timeout: 30_000 });
     await canvasOf(page).click({ position: { x: 5, y: 5 } });
-    const t0 = Date.now();
+    const startedAt = Date.now();
 
     await page.keyboard.press('ControlOrMeta+a');
     await expect(byTestId(page, 'inspector-count')).toContainText('500');
     await expect(byTestId(page, 'inspector-count')).toContainText('700');
-    console.log('SELECT-ALL 500/700 ms', Date.now() - t0);
+    console.log('SELECT-ALL 500/700 ms', Date.now() - startedAt);
     expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('');
   });
 });

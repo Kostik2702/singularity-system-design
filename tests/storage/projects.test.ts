@@ -235,10 +235,10 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     it('openProject: нет папки — not_found с путём; папка без project.json — not_found', async () => {
       const { backend, root } = await fresh(create);
       const missing = backend.adapter.join(root, 'nothing');
-      const r1 = await openProject(backend.adapter, missing);
+      const openOfMissing = await openProject(backend.adapter, missing);
 
-      expect(errorOf(r1).code).toBe('not_found');
-      expect(errorOf(r1).path).toBe(backend.adapter.join(missing, 'project.json'));
+      expect(errorOf(openOfMissing).code).toBe('not_found');
+      expect(errorOf(openOfMissing).path).toBe(backend.adapter.join(missing, 'project.json'));
       await backend.adapter.mkdir(missing);
       expect(errorOf(await openProject(backend.adapter, missing)).code).toBe('not_found');
     });
@@ -357,7 +357,9 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
 
     it('project.json с более новой версией формата: newer_version, соседи открываются', async () => {
       const { backend, root } = await fresh(create);
-      const ok1 = unwrap(await createProject(backend.adapter, { root, name: 'Old' }, CLOCK_1));
+      const oldProject = unwrap(
+        await createProject(backend.adapter, { root, name: 'Old' }, CLOCK_1),
+      );
       const future = unwrap(
         await createProject(backend.adapter, { root, name: 'Future' }, CLOCK_1),
       );
@@ -377,25 +379,33 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       const entry = listing.find((project) => project.dir === future.dir);
 
       expect(entry && 'error' in entry ? entry.error.code : 'ok').toBe('newer_version');
-      expect(manifestEntries(listing)).toEqual([{ dir: ok1.dir, name: 'Old' }]);
+      expect(manifestEntries(listing)).toEqual([{ dir: oldProject.dir, name: 'Old' }]);
     });
 
     it('файл схемы повреждён: loadSchema — corrupt, остальные схемы проекта читаются', async () => {
       const { backend, root } = await fresh(create);
       let project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
-      const s1 = unwrap(await createSchema({ adapter: backend.adapter, project }, 'One', CLOCK_1));
-      const s2 = unwrap(
-        await createSchema({ adapter: backend.adapter, project: s1.project }, 'Two', CLOCK_1),
+      const firstCreated = unwrap(
+        await createSchema({ adapter: backend.adapter, project }, 'One', CLOCK_1),
+      );
+      const secondCreated = unwrap(
+        await createSchema(
+          { adapter: backend.adapter, project: firstCreated.project },
+          'Two',
+          CLOCK_1,
+        ),
       );
 
-      project = s2.project;
+      project = secondCreated.project;
       const file1 = project.manifest.schemas[0]?.file ?? '';
 
       await backend.adapter.writeText(backend.adapter.join(project.dir, file1), '{ truncated');
-      expect(errorOf(await loadSchema(backend.adapter, project, s1.schema.id)).code).toBe(
+      expect(errorOf(await loadSchema(backend.adapter, project, firstCreated.schema.id)).code).toBe(
         'corrupt',
       );
-      expect(unwrap(await loadSchema(backend.adapter, project, s2.schema.id)).name).toBe('Two');
+      expect(unwrap(await loadSchema(backend.adapter, project, secondCreated.schema.id)).name).toBe(
+        'Two',
+      );
     });
 
     it('файл схемы удалён вручную: loadSchema — not_found', async () => {

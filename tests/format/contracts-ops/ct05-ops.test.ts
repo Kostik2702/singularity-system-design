@@ -319,13 +319,13 @@ function isLoop(edge: Edge): boolean {
 }
 
 function outcomeThrough(queueId: string, first: Edge, second: Edge): string {
-  const [o1, o2] = [otherEnd(first, queueId), otherEnd(second, queueId)];
+  const [firstOtherEnd, secondOtherEnd] = [otherEnd(first, queueId), otherEnd(second, queueId)];
 
-  if (o1 === o2) {
+  if (firstOtherEnd === secondOtherEnd) {
     return 'sameParticipant';
   }
 
-  if (isQueueId(o1) || isQueueId(o2)) {
+  if (isQueueId(firstOtherEnd) || isQueueId(secondOtherEnd)) {
     return 'otherIsQueue';
   }
 

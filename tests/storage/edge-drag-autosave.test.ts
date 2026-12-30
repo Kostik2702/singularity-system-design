@@ -29,12 +29,12 @@ type Doc = Record<string, unknown>;
 
 const FIXTURE = readFixture('good', 'edge-waypoints.schema.json');
 const EDGE = 'e_1';
-const W0: Point = { x: 200, y: 0 };
-const W2: Point = { x: 0.1 + 0.2, y: 1e-7 };
+const FIRST_BEND: Point = { x: 200, y: 0 };
+const LAST_BEND: Point = { x: 0.1 + 0.2, y: 1e-7 };
 
 /** The bends after step i of dragging the middle handle; P(0) is what the file has. */
 function pointsAt(i: number): Point[] {
-  return [W0, { x: 200 + 10 * i, y: -150.5 + i }, W2];
+  return [FIRST_BEND, { x: 200 + 10 * i, y: -150.5 + i }, LAST_BEND];
 }
 
 const opened: Backend[] = [];

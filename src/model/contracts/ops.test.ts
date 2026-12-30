@@ -2057,10 +2057,10 @@ describe('attachQueueMessage (FR-72)', () => {
   });
 
   it('a message without a channel stays without one; the content is a copy, not shared', () => {
-    const d1 = docOf({
+    const doc = docOf({
       out: [messageContract('a', 'M', { direction: 'forward', extra: content })],
     });
-    const next = run(d1, (draft) => attach('in', 'reads', { contractsDoc: draft }));
+    const next = run(doc, (draft) => attach('in', 'reads', { contractsDoc: draft }));
 
     expect(Object.keys(list(next, 'in')[0]!)).not.toContain('channel');
     expect(list(next, 'in')[0]!['payload']).not.toBe(list(next, 'out')[0]!['payload']);

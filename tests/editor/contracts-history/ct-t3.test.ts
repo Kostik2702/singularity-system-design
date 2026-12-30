@@ -212,15 +212,15 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
     expect(store.getState().hasUnsavedContracts).toBe(true);
     expect(store.getState().hasUnsavedSchema).toBe(false);
     store.getState().undo();
-    const s2 = store.getState();
+    const afterUndo = store.getState();
 
     expect(docText(store)).toBe(text0);
-    expect(s2.hasUnsavedContracts).toBe(false);
-    expect(s2.isDirty).toBe(false);
-    expect(s2.hasUnsavedSchema).toBe(false);
-    expect(s2.schema).toBe(schemaBefore.schema);
-    expect(s2.schemaRevision).toBe(schemaBefore.schemaRevision);
-    expect(s2.contractsRevision).toBe(schemaBefore.contractsRevision);
+    expect(afterUndo.hasUnsavedContracts).toBe(false);
+    expect(afterUndo.isDirty).toBe(false);
+    expect(afterUndo.hasUnsavedSchema).toBe(false);
+    expect(afterUndo.schema).toBe(schemaBefore.schema);
+    expect(afterUndo.schemaRevision).toBe(schemaBefore.schemaRevision);
+    expect(afterUndo.contractsRevision).toBe(schemaBefore.contractsRevision);
   });
 
   it('H2.2 negative: saved AFTER the edit, then undo -> the part is dirty (the disk holds the edit)', () => {

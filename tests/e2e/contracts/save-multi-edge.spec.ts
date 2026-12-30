@@ -26,7 +26,7 @@ const POST = http('c_post', {
   path: '/entries',
   description: 'ledger',
 });
-const C0: Record<string, UnknownRecord[]> = {
+const INITIAL_CONTRACTS: Record<string, UnknownRecord[]> = {
   e1_web_auth: [TOKEN],
   e2_auth_bill: [LIST, PAY],
   e3_bill_ledger: [POST],
@@ -45,7 +45,7 @@ const WORLD: World = {
     { id: 'e3_bill_ledger', type: 'http', from: 'n_bill', to: 'n_ledger' },
     { id: 'e4_web_ledger', type: 'http', from: 'n_web', to: 'n_ledger' },
   ],
-  contracts: C0,
+  contracts: INITIAL_CONTRACTS,
 };
 /** An edge, its source node, the other node and the titles of the contracts in its list. */
 const EDGES: [string, string, string, string[]][] = [
@@ -109,7 +109,7 @@ test('S-16.2 Ctrl+S правка контракта первой из трёх �
   await editFirst(page, { from: 'Web App', to: 'Auth Service' }, 'Новое');
   await page.keyboard.press(SAVE);
   await saved(page);
-  const expected = { ...C0, e1_web_auth: [{ ...TOKEN, description: 'Новое' }] };
+  const expected = { ...INITIAL_CONTRACTS, e1_web_auth: [{ ...TOKEN, description: 'Новое' }] };
 
   await expect
     .poll(async () => (await readContracts(page, contractsPath))?.edges, { timeout: 5_000 })
@@ -135,7 +135,7 @@ test('S-16.1 автосохранение правки контракта пос
 
   await setAutosave(page, { isOn: true });
   await editFirst(page, { from: 'Billing', to: 'Ledger' }, 'Новое');
-  const expected = { ...C0, e3_bill_ledger: [{ ...POST, description: 'Новое' }] };
+  const expected = { ...INITIAL_CONTRACTS, e3_bill_ledger: [{ ...POST, description: 'Новое' }] };
 
   await expect
     .poll(async () => (await readContracts(page, contractsPath))?.edges, { timeout: 15_000 })

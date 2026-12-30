@@ -211,12 +211,12 @@ describe('S-3: what lies on the disk at the moment of the write is copied', () =
   });
   it('project.json gave the schema another file name: the copy is of the file that is written', async () => {
     const room = await editedRoom();
-    const C2 = 'schemas/moved.contracts.json';
+    const MOVED_CONTRACTS_PATH = 'schemas/moved.contracts.json';
     const theirs = fileOf({ ...BOTH, e2: [createCall('c2', 'in the new place')] });
 
     await room.world.move(SCHEMA_X.file, 'schemas/moved.json');
     await room.world.remove(CONTRACTS_PATH_X);
-    await room.world.put(C2, theirs);
+    await room.world.put(MOVED_CONTRACTS_PATH, theirs);
     await room.world.edit((all) =>
       all.map((entry) =>
         entry.id === SCHEMA_X.id ? { ...entry, file: 'schemas/moved.json' } : entry,
@@ -224,7 +224,11 @@ describe('S-3: what lies on the disk at the moment of the write is copied', () =
     );
     await room.save();
     expect(room.status()).toBe('saved');
-    await expectKeptOnce(room, { was: latin(theirs), titles: { e1: ['mine'] }, relativePath: C2 });
+    await expectKeptOnce(room, {
+      was: latin(theirs),
+      titles: { e1: ['mine'] },
+      relativePath: MOVED_CONTRACTS_PATH,
+    });
     expect((await room.copyNames())[0]).toMatch(/^schemas\/moved\.contracts\./);
     expect(await room.world.has(CONTRACTS_PATH_X)).toBe(false);
   });

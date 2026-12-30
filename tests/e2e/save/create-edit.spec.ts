@@ -30,7 +30,7 @@ interface Point {
   x: number;
   y: number;
 }
-const P0: Record<Thing, Point> = { node: { x: 120, y: 120 }, bend: { x: 384, y: 240 } };
+const START_PLACE: Record<Thing, Point> = { node: { x: 120, y: 120 }, bend: { x: 384, y: 240 } };
 
 function by(point: Point, offset: number): Point {
   return { x: point.x + offset, y: point.y + offset };
@@ -46,8 +46,8 @@ const SHEET = JSON.stringify({
   ],
   edges: [{ id: 'e_1', type: 'http', from: { node: 'n_a' }, to: { node: 'n_b' } }],
   layout: {
-    nodes: { n_a: P0.node, n_b: { x: 600, y: 420 } },
-    edges: { e_1: { waypoints: [P0.bend] } },
+    nodes: { n_a: START_PLACE.node, n_b: { x: 600, y: 420 } },
+    edges: { e_1: { waypoints: [START_PLACE.bend] } },
   },
 });
 
@@ -232,11 +232,11 @@ for (const [what, autosave] of [
     await expectMoved(page, what, { from: place, offset: 96 });
 
     if (autosave) {
-      await expect.poll(() => written(page, file, what)).toEqual(by(P0[what], 96));
+      await expect.poll(() => written(page, file, what)).toEqual(by(START_PLACE[what], 96));
       await expectState(page, 'saved');
     } else {
       await expectState(page, 'dirty');
-      await holds(2000, () => written(page, file, what), P0[what]);
+      await holds(2000, () => written(page, file, what), START_PLACE[what]);
       await expectState(page, 'dirty');
     }
 
@@ -254,7 +254,7 @@ for (const [what, autosave] of [
     }
 
     await expectMoved(page, what, { from: place, offset: 96 });
-    expect(await written(page, file, what)).toEqual(by(P0[what], 96));
+    expect(await written(page, file, what)).toEqual(by(START_PLACE[what], 96));
     expect(await names(page)).toEqual(['Diagram 1', 'Diagram 2']);
     await items(page).nth(1).getByText('Diagram 2').click();
     await expect(items(page).nth(1)).toHaveAttribute('data-active', 'true');
@@ -309,11 +309,11 @@ for (const [what, autosave, delay, how] of [
 
     if (!autosave) {
       await expectState(page, 'dirty');
-      expect(await written(page, file, what)).toEqual(P0[what]);
+      expect(await written(page, file, what)).toEqual(START_PLACE[what]);
       await saveButton(page).click();
     }
 
-    await expect.poll(() => written(page, file, what)).toEqual(by(P0[what], 96));
+    await expect.poll(() => written(page, file, what)).toEqual(by(START_PLACE[what], 96));
     expect(await shownX(page)).toBe('Diagram 1');
   });
 }
@@ -394,7 +394,7 @@ for (const isRefused of [false, true]) {
     await page.mouse.down();
     await lead(page, { from: at, to: by(at, 96 * zoom), ms: 300 });
     await page.mouse.up();
-    await expect.poll(() => written(page, file, 'node')).toEqual(by(P0.node, 96));
+    await expect.poll(() => written(page, file, 'node')).toEqual(by(START_PLACE.node, 96));
     await expectState(page, 'saved');
     expect(await shownX(page)).toBe('Diagram 1');
 
@@ -414,7 +414,7 @@ for (const isRefused of [false, true]) {
     await expect.poll(() => shownX(page)).toBe(all.at(-1));
     expect(await names(page)).toEqual(all);
     await expect(nodes(page)).toHaveCount(0);
-    expect(await written(page, file, 'node')).toEqual(by(P0.node, 96));
+    expect(await written(page, file, 'node')).toEqual(by(START_PLACE.node, 96));
   });
 }
 
@@ -437,7 +437,7 @@ test('S-16 (мышь): вторая кнопка посреди перетаск
   await page.mouse.up();
   await expect(items(page)).toHaveCount(2);
   await expect(field(page)).toHaveCount(0);
-  await expect.poll(() => written(page, file, 'node')).toEqual(by(P0.node, 48));
+  await expect.poll(() => written(page, file, 'node')).toEqual(by(START_PLACE.node, 48));
   expect(await shownX(page)).toBe('Diagram 1');
 });
 

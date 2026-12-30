@@ -35,9 +35,9 @@ async function shot(page: Page, name: string): Promise<void> {
 test.use({ locale: 'ru-RU' });
 test.describe.configure({ timeout: 90_000 });
 
-const N1 = 'Запрос';
-const N2 = 'Синхронный запрос профиля пользователя со всеми полями и вложениями';
-const N3 =
+const SHORT_NAME = 'Запрос';
+const LONG_NAME = 'Синхронный запрос профиля пользователя со всеми полями и вложениями';
+const VERY_LONG_NAME =
   'Асинхронная доставка событий об изменении профиля пользователя всем подписчикам с повторной отправкой при временной недоступности получателя и журналом аудита';
 
 interface Spec {
@@ -155,51 +155,51 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
   {
     tag: 'v1 2 связи 3стр+2стр',
     specs: [
-      { dir: 'ab', name: N3, type: 'HTTP' },
-      { dir: 'ab', name: N2 },
+      { dir: 'ab', name: VERY_LONG_NAME, type: 'HTTP' },
+      { dir: 'ab', name: LONG_NAME },
     ],
     isZoomed: true,
   },
   {
     tag: 'v2 2 связи 1стр+3стр',
     specs: [
-      { dir: 'ab', name: N1, type: 'HTTP' },
-      { dir: 'ab', name: N3 },
+      { dir: 'ab', name: SHORT_NAME, type: 'HTTP' },
+      { dir: 'ab', name: VERY_LONG_NAME },
     ],
     isZoomed: false,
   },
   {
     tag: 'v3 2 связи 3стр+1стр',
     specs: [
-      { dir: 'ab', name: N3, type: 'HTTP' },
-      { dir: 'ab', name: N1 },
+      { dir: 'ab', name: VERY_LONG_NAME, type: 'HTTP' },
+      { dir: 'ab', name: SHORT_NAME },
     ],
     isZoomed: true,
   },
   {
     tag: 'v4 3 связи 3стр,1стр,2стр + встречная',
     specs: [
-      { dir: 'ab', name: N3, type: 'HTTP' },
-      { dir: 'ab', name: N1 },
-      { dir: 'ba', name: N2 },
+      { dir: 'ab', name: VERY_LONG_NAME, type: 'HTTP' },
+      { dir: 'ab', name: SHORT_NAME },
+      { dir: 'ba', name: LONG_NAME },
     ],
     isZoomed: true,
   },
   {
     tag: 'v5 3 связи 2стр,3стр,3стр встречные',
     specs: [
-      { dir: 'ab', name: N2, type: 'HTTP' },
-      { dir: 'ba', name: N3 },
-      { dir: 'ab', name: N3 + ' bis' },
+      { dir: 'ab', name: LONG_NAME, type: 'HTTP' },
+      { dir: 'ba', name: VERY_LONG_NAME },
+      { dir: 'ab', name: VERY_LONG_NAME + ' bis' },
     ],
     isZoomed: true,
   },
   {
     tag: 'v6 3 связи 1стр,1стр,3стр',
     specs: [
-      { dir: 'ab', name: N1, type: 'HTTP' },
+      { dir: 'ab', name: SHORT_NAME, type: 'HTTP' },
       { dir: 'ba', name: 'Ответ' },
-      { dir: 'ab', name: N3 },
+      { dir: 'ab', name: VERY_LONG_NAME },
     ],
     isZoomed: true,
   },

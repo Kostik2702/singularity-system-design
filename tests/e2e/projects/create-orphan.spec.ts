@@ -35,13 +35,13 @@ test('O1: сбой записи → нет папки-сироты → повт�
         return;
       }
 
-      const b64 = btoa(settings);
+      const settingsBase64 = btoa(settings);
 
       sessionStorage.setItem(
         key,
         JSON.stringify({
           version: 1,
-          nodes: [{ path: '/settings.json', kind: 'file', data: b64 }],
+          nodes: [{ path: '/settings.json', kind: 'file', data: settingsBase64 }],
         }),
       );
     },

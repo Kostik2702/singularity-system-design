@@ -232,13 +232,13 @@ export async function createWorld(options: WorldOptions = {}) {
 
   roots.push(root);
   const adapter = new Switched();
-  const p0 = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
-  const created = ok(await createSchema({ adapter, project: p0 }, 'Orders', at(T0)));
+  const emptyProject = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
+  const created = ok(await createSchema({ adapter, project: emptyProject }, 'Orders', at(T0)));
   const id = created.schema.id;
   const otherId = options.hasOtherSchema ? await addOther(adapter, created.project) : null;
-  const thirdId = options.hasThirdSchema ? await addThird(adapter, p0.dir) : null;
+  const thirdId = options.hasThirdSchema ? await addThird(adapter, emptyProject.dir) : null;
 
-  let project: Project = ok(await openProject(adapter, p0.dir));
+  let project: Project = ok(await openProject(adapter, emptyProject.dir));
   const schema = (options.schema ?? ((stage) => stage))(baseSchema(id));
 
   project = ok(await saveSchema({ adapter, project }, schema, at(T0)));

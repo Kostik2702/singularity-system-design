@@ -55,7 +55,7 @@ function text(schemas: ReturnType<typeof expected>[]): string {
 const SHEET_PATH_A = expected('sch_a', 'schemas/a.json');
 const SHEET_PATH_B = expected('sch_b', 'schemas/b.json');
 const SHEET_PATH_C = expected('sch_c', 'schemas/c.json');
-const A2 = expected('sch_a', 'schemas/a-disk.json', 'A on disk');
+const SHEET_A_ON_DISK = expected('sch_a', 'schemas/a-disk.json', 'A on disk');
 
 interface Case {
   label: string;
@@ -83,9 +83,9 @@ const CASES: Case[] = [
   // the same id on disk with another file and name: the operation is not about it, the disk wins; C is added
   {
     label: 'an entry of memory differs on disk',
-    disk: text([A2, SHEET_PATH_C]),
+    disk: text([SHEET_A_ON_DISK, SHEET_PATH_C]),
     memory: base([SHEET_PATH_A]),
-    written: [A2, SHEET_PATH_C],
+    written: [SHEET_A_ON_DISK, SHEET_PATH_C],
   },
   // B is on disk but deleted by the caller: not brought back
   {

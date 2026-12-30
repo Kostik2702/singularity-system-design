@@ -474,11 +474,14 @@ for (const kind of ['memory', 'disk'] as const) {
         world.dir,
         world.adapter.join(world.schemas, 'orders.contracts.json'),
       );
-      const p2 = ok(await deleteSchema({ adapter: world.adapter, project }, top.id, at(T1)));
-
-      expect(ok(await loadContracts({ adapter: world.adapter, project: p2 }, nested)).kind).toBe(
-        'ours',
+      const projectAfterDelete = ok(
+        await deleteSchema({ adapter: world.adapter, project }, top.id, at(T1)),
       );
+
+      expect(
+        ok(await loadContracts({ adapter: world.adapter, project: projectAfterDelete }, nested))
+          .kind,
+      ).toBe('ours');
     });
     it('RN2 delete the nested one: the top-level C stays', async () => {
       const world = await createWorld(kind);

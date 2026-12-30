@@ -19,9 +19,11 @@ const RESERVED = ['constructor', 'prototype', '__proto__'];
 async function setup() {
   const storage = new MemoryStorage();
   const project = unwrap(await createProject(storage, { root: ROOT, name: 'Chat' }));
-  const { project: p2, schema } = unwrap(await createSchema({ adapter: storage, project }, 'S1'));
+  const { project: projectWithSchema, schema } = unwrap(
+    await createSchema({ adapter: storage, project }, 'S1'),
+  );
 
-  return { storage, project: p2, schema };
+  return { storage, project: projectWithSchema, schema };
 }
 
 function badSchema(id: string, role: 'node' | 'edge', schemaId: string) {
@@ -178,8 +180,8 @@ describe('SSD-190: файл с зарезервированным id откло�
     // Ids of nodes, edges and schemas are reserved; the id of the project is never used as a key.
     expect(reopened.ok).toBe(true);
     const next = unwrap(reopened);
-    const s2 = unwrap(await createSchema({ adapter: storage, project: next }, 'S2'));
+    const secondSchema = unwrap(await createSchema({ adapter: storage, project: next }, 'S2'));
 
-    expect(s2.schema.id.startsWith('sch_')).toBe(true);
+    expect(secondSchema.schema.id.startsWith('sch_')).toBe(true);
   });
 });

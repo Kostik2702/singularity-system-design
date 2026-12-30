@@ -90,11 +90,21 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
       }
 
       // The title block: the bottom 112 css px of the sheet (28 * 4), at pixelRatio 2 that is 224 px, the right third.
-      const inkIn = ({ x0, y0, x1, y1 }: { x0: number; y0: number; x1: number; y1: number }) => {
+      const inkIn = ({
+        left,
+        top,
+        right,
+        bottom,
+      }: {
+        left: number;
+        top: number;
+        right: number;
+        bottom: number;
+      }) => {
         let count = 0;
 
-        for (let y = y0; y < y1; y += 1) {
-          for (let x = x0; x < x1; x += 1) {
+        for (let y = top; y < bottom; y += 1) {
+          for (let x = left; x < right; x += 1) {
             const i = (y * width + x) * 4;
 
             if (!near(i, cssVariables!, 12)) {
@@ -125,7 +135,7 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
       }
 
       const band = 224;
-      const x0 = Math.floor((width * 2) / 3);
+      const stampLeft = Math.floor((width * 2) / 3);
 
       return {
         width,
@@ -141,10 +151,10 @@ async function analyse(page: Page, bytes: number[], canvas: Rgb): Promise<Analys
           return [px[i]!, px[i + 1]!, px[i + 2]!] as Rgb;
         }),
         darkShare: dark / (width * height),
-        gridInk: inkIn({ x0: 0, y0: 0, x1: 100, y1: 100 }),
+        gridInk: inkIn({ left: 0, top: 0, right: 100, bottom: 100 }),
         gridDot: gridDot as Rgb,
-        stampInk: inkIn({ x0, y0: height - band, x1: width, y1: height }),
-        controlInk: inkIn({ x0: 0, y0: height - 20, x1: 20, y1: height }),
+        stampInk: inkIn({ left: stampLeft, top: height - band, right: width, bottom: height }),
+        controlInk: inkIn({ left: 0, top: height - 20, right: 20, bottom: height }),
       };
     },
     [bytes, canvas] as const,

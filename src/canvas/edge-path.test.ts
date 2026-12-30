@@ -1335,15 +1335,24 @@ function hairpinOf(leg: Leg, other: Leg): string | null {
 }
 
 function isCross(leg: Leg, other: Leg): boolean {
-  const [[h0, h1], [v0, v1]] = leg[0].y === leg[1].y ? [leg, other] : [other, leg];
+  const [[horizontalStart, horizontalEnd], [verticalStart, verticalEnd]] =
+    leg[0].y === leg[1].y ? [leg, other] : [other, leg];
 
-  if (h0.y !== h1.y || v0.x !== v1.x) {
+  if (horizontalStart.y !== horizontalEnd.y || verticalStart.x !== verticalEnd.x) {
     return false;
   }
 
   return (
-    isBetween(v0.x, Math.min(h0.x, h1.x), Math.max(h0.x, h1.x)) &&
-    isBetween(h0.y, Math.min(v0.y, v1.y), Math.max(v0.y, v1.y))
+    isBetween(
+      verticalStart.x,
+      Math.min(horizontalStart.x, horizontalEnd.x),
+      Math.max(horizontalStart.x, horizontalEnd.x),
+    ) &&
+    isBetween(
+      horizontalStart.y,
+      Math.min(verticalStart.y, verticalEnd.y),
+      Math.max(verticalStart.y, verticalEnd.y),
+    )
   );
 }
 

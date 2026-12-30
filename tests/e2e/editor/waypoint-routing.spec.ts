@@ -88,10 +88,10 @@ function isOnLine(points: Point[], point: Point): boolean {
 }
 
 test('W1: излом рисуется ортогонально через точки', async ({ page }) => {
-  const w1 = { x: 350, y: 60 },
-    w2 = { x: 350, y: 400 };
+  const topBend = { x: 350, y: 60 },
+    bottomBend = { x: 350, y: 400 };
 
-  await openWith(page, [w1, w2]);
+  await openWith(page, [topBend, bottomBend]);
   const pathData = await pathOf(page);
   const points = pointsOf(pathData);
 
@@ -101,17 +101,17 @@ test('W1: излом рисуется ортогонально через точ
   expect(pathData).toMatch(/Q/);
   expect(pathData).not.toContain('NaN');
   expect(isAxisAligned(points), 'все отрезки H/V').toBe(true);
-  expect(points).toContainEqual(w1);
-  expect(points).toContainEqual(w2);
+  expect(points).toContainEqual(topBend);
+  expect(points).toContainEqual(bottomBend);
   expect(points.length).toBeGreaterThanOrEqual(4);
 });
 
 test('W2: сдвиг узла мышью — изломы на месте, конец второго узла на месте', async ({ page }) => {
-  const w1 = { x: 350, y: 60 },
-    w2 = { x: 350, y: 400 };
+  const topBend = { x: 350, y: 60 },
+    bottomBend = { x: 350, y: 400 };
 
-  await openWith(page, [w1, w2]);
-  const p0 = pointsOf(await pathOf(page));
+  await openWith(page, [topBend, bottomBend]);
+  const pointsBefore = pointsOf(await pathOf(page));
   const alpha = byTestId(page, 'canvas-node').filter({ hasText: 'Alpha' });
   const box = (await alpha.boundingBox())!;
 
@@ -119,13 +119,15 @@ test('W2: сдвиг узла мышью — изломы на месте, ко�
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2 + 40, { steps: 12 });
   await page.mouse.up();
-  const p1 = pointsOf(await pathOf(page));
+  const pointsAfter = pointsOf(await pathOf(page));
 
-  expect(isAxisAligned(p1)).toBe(true);
-  expect(p1).toContainEqual(w1);
-  expect(p1).toContainEqual(w2);
-  expect(p1[0], 'ручка источника сместилась').not.toEqual(p0[0]);
-  expect(p1[p1.length - 1], 'ручка второго узла на месте').toEqual(p0[p0.length - 1]);
+  expect(isAxisAligned(pointsAfter)).toBe(true);
+  expect(pointsAfter).toContainEqual(topBend);
+  expect(pointsAfter).toContainEqual(bottomBend);
+  expect(pointsAfter[0], 'ручка источника сместилась').not.toEqual(pointsBefore[0]);
+  expect(pointsAfter[pointsAfter.length - 1], 'ручка второго узла на месте').toEqual(
+    pointsBefore[pointsBefore.length - 1],
+  );
 });
 
 test('W3: waypoints [] — автомаршрут (smoothstep)', async ({ page }) => {

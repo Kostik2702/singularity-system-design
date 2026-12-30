@@ -143,10 +143,12 @@ async function open(isStrict = false, contractsText?: string) {
       edges: { e1: { waypoints: [] }, e4: { waypoints: [] } },
     },
   });
-  const p1 = unwrap(
+  const savedProject = unwrap(
     await saveSchema({ adapter: storage, project: first.project }, schema, { now }),
   );
-  const second = unwrap(await createSchema({ adapter: storage, project: p1 }, 'Beta', { now }));
+  const second = unwrap(
+    await createSchema({ adapter: storage, project: savedProject }, 'Beta', { now }),
+  );
   const project = unwrap(
     await saveSchema(
       { adapter: storage, project: second.project },

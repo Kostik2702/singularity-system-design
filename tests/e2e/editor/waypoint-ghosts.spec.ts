@@ -138,8 +138,8 @@ test.describe('UX-03 заготовки изломов', () => {
   for (const target of ['лист', 'подпись', 'линия+5px'] as const) {
     test(`G1 (кр.1): двойной щелчок — ${target} — не зумит`, async ({ page }) => {
       await twoNodes(page);
-      const z0 = await zoom(page);
-      const v0 = await viewportStyle(page);
+      const zoomBefore = await zoom(page);
+      const viewportBefore = await viewportStyle(page);
       let point: Point;
 
       if (target === 'лист') {
@@ -157,15 +157,15 @@ test.describe('UX-03 заготовки изломов', () => {
       await page.mouse.dblclick(point.x, point.y);
       await frames(page, 30);
       expect(await viewportStyle(page), `${target}: transform листа после двойного щелчка`).toBe(
-        v0,
+        viewportBefore,
       );
-      expect(await zoom(page), `${target}: zoom-level`).toBe(z0);
+      expect(await zoom(page), `${target}: zoom-level`).toBe(zoomBefore);
     });
   }
 
   test('G2 (кр.2): двойной щелчок по подписи — ровно один излом, форма та же', async ({ page }) => {
     await twoNodes(page);
-    const d0 = await tokens(page);
+    const tokensBefore = await tokens(page);
 
     await expect(bendHandles(page)).toHaveCount(0);
     const point = await centreOf(labelOf(page));
@@ -174,7 +174,7 @@ test.describe('UX-03 заготовки изломов', () => {
     await expect(bendHandles(page), 'двойной щелчок по подписи добавил излом').toHaveCount(1);
     await pause(page, CLICK_WINDOW);
     await expect(bendHandles(page), 'ровно один излом').toHaveCount(1);
-    expect(await tokens(page), 'форма до и после').toEqual(d0);
+    expect(await tokens(page), 'форма до и после').toEqual(tokensBefore);
     expect(await zoom(page)).toBe('100%');
   });
 
@@ -226,7 +226,7 @@ test.describe('UX-03 заготовки изломов', () => {
   }) => {
     await twoNodes(page);
     await selectEdge(page);
-    const d0 = await tokens(page);
+    const tokensBefore = await tokens(page);
     const spot = await firstLegGhostSpot(page);
     const want = await bendAtFirstLeg(page, spot);
     const point = await toScreen(page, spot);
@@ -240,7 +240,7 @@ test.describe('UX-03 заготовки изломов', () => {
     expect(await handlePoints(page), 'излом в точке заготовки, углы Z на месте').toEqual(want);
     await pressUndo(page);
     await expect(bendHandles(page)).toHaveCount(0);
-    expect(await tokens(page), 'Ctrl+Z вернул линию').toEqual(d0);
+    expect(await tokens(page), 'Ctrl+Z вернул линию').toEqual(tokensBefore);
     await expect(edges(page)).toHaveCount(1);
   });
 
@@ -249,7 +249,7 @@ test.describe('UX-03 заготовки изломов', () => {
   }) => {
     await twoNodes(page);
     await selectEdge(page);
-    const d0 = await tokens(page);
+    const tokensBefore = await tokens(page);
     const spot = await firstLegGhostSpot(page);
 
     await expect(ghosts(page).first(), 'заготовка первого отрезка на месте').toHaveAttribute(
@@ -267,7 +267,7 @@ test.describe('UX-03 заготовки изломов', () => {
     expect(await zoom(page)).toBe('100%');
     await pressUndo(page);
     await expect(bendHandles(page), 'один Ctrl+Z убрал излом').toHaveCount(0);
-    expect(await tokens(page)).toEqual(d0);
+    expect(await tokens(page)).toEqual(tokensBefore);
   });
 
   test('G4c (задержка): два одиночных клика с паузой > 250 мс в одну точку', async ({ page }) => {

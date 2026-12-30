@@ -43,7 +43,7 @@ test('контроль расчёта: контраст известных па�
   expect(contrast([0x76, 0x76, 0x76], [255, 255, 255])).toBeCloseTo(4.54, 2);
 });
 
-const S1: [title: string, name: Name][] = [
+const BORDERED_FIELDS: [title: string, name: Name][] = [
   ['правка контракта, однострочное поле', 'input'],
   ['правка контракта, многострочное поле', 'textarea'],
   ['правка контракта, закрытый список', 'select'],
@@ -53,7 +53,7 @@ const S1: [title: string, name: Name][] = [
   ['экспорт, невыбранная карточка', 'card'],
   ['список схем, поле переименования', 'rename'],
 ];
-const S2: [title: string, place: Place, at: (page: Page) => Locator][] = [
+const UNCHANGED_LINES: [title: string, place: Place, at: (page: Page) => Locator][] = [
   ['обычная кнопка', 'export', (page) => byTestId(page, 'export-choose-folder')],
   ['строка палитры', 'edge', (page) => byTestId(page, 'palette-item').first()],
   ['кнопка узла в панели связи', 'edge', (page) => byTestId(page, 'inspector-from')],
@@ -80,7 +80,7 @@ const S2: [title: string, place: Place, at: (page: Page) => Locator][] = [
     (page) => page.getByRole('article').getByText('application/json', { exact: true }),
   ],
 ];
-const S3: [title: string, name: Name][] = [
+const HOVERED_FIELDS: [title: string, name: Name][] = [
   ['однострочное поле', 'input'],
   ['многострочное поле', 'textarea'],
   ['закрытый список', 'select'],
@@ -104,7 +104,7 @@ for (const theme of THEMES) {
   const old = OLD[theme];
 
   test.describe(`тема ${theme}`, () => {
-    for (const [title, name] of S1) {
+    for (const [title, name] of BORDERED_FIELDS) {
       test(`S-1 ${title}: рамка не меньше 3:1`, async ({ page }) => {
         const look = await lookOf(await rest(page, name, theme));
 
@@ -119,7 +119,7 @@ for (const theme of THEMES) {
       });
     }
 
-    for (const [title, place, at] of S2) {
+    for (const [title, place, at] of UNCHANGED_LINES) {
       test(`S-2 ${title}: линия прежняя`, async ({ page }) => {
         await openPlace(page, place, theme);
         await expect(at(page)).toHaveCount(1);
@@ -152,7 +152,7 @@ for (const theme of THEMES) {
       expect([look.kind, look.frame]).toEqual(['border', old.border]);
     });
 
-    for (const [title, name] of S3) {
+    for (const [title, name] of HOVERED_FIELDS) {
       test(`S-3 ${title}: под мышью рамка заметнее`, async ({ page }) => {
         const element = await rest(page, name, theme);
         const before = await lookOf(element);
@@ -262,7 +262,7 @@ for (const theme of THEMES) {
   });
 }
 
-const S5 = [
+const SWITCH_CASES = [
   {
     size: 'обычный',
     place: 'settings',
@@ -353,7 +353,7 @@ async function expectPressArea(
   }
 }
 
-for (const { size, place, id, width, height, on, grow } of S5) {
+for (const { size, place, id, width, height, on, grow } of SWITCH_CASES) {
   test(`S-5 выключатель ${size}: дорожка ${width} x ${height}, кружок на месте, область нажатия ${width} x ${height + 2 * grow}`, async ({
     page,
   }) => {
@@ -366,7 +366,7 @@ for (const { size, place, id, width, height, on, grow } of S5) {
 }
 
 // Window of 1440 x 900 on macOS: places depend on the width of letters and differ on other platforms.
-const S6: Record<
+const EXPECTED_PLACES: Record<
   'edit' | 'settings dark' | 'settings light' | 'export',
   [string, number, number, number, number][]
 > = {
@@ -433,7 +433,7 @@ for (const theme of THEMES) {
       );
       await openPlace(page, place, theme);
       // The selected segment is bold, so in the settings the widths of segments depend on the theme.
-      const was = S6[place === 'settings' ? (`settings ${theme}` as const) : place];
+      const was = EXPECTED_PLACES[place === 'settings' ? (`settings ${theme}` as const) : place];
       const moved = async () => {
         const got = await inputBoxes(page);
 

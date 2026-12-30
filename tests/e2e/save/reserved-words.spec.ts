@@ -212,7 +212,7 @@ async function exportWhole(page: Page, language: Language, format: Format): Prom
   await byTestId(page, 'export-run').click();
 }
 
-const S1: Record<string, { word: string; section: Section; text: string }> = {
+const RESERVED_WORD_CASES: Record<string, { word: string; section: Section; text: string }> = {
   'узел constructor': {
     word: 'constructor',
     section: 'nodes',
@@ -229,7 +229,7 @@ const S1: Record<string, { word: string; section: Section; text: string }> = {
     text: pay((sheet) => renameNode(sheet, 1, PROTO_KEY)),
   },
 };
-const S4: Record<string, { section: Section; text: string }> = {
+const PROTO_KEY_CASES: Record<string, { section: Section; text: string }> = {
   'в layout.nodes, узла с таким id нет': {
     section: 'layout',
     text: pay((sheet) => {
@@ -262,7 +262,7 @@ for (const language of LANGUAGES) {
   test.describe(language, () => {
     test.use({ locale: LOCALE[language] });
 
-    for (const [where, row] of Object.entries(S1)) {
+    for (const [where, row] of Object.entries(RESERVED_WORD_CASES)) {
       test(`S-1 ${language}, ${where}: названы раздел, слово и путь, файл прежний, «Главная» открыта`, async ({
         page,
       }) => {
@@ -331,7 +331,7 @@ for (const language of LANGUAGES) {
       });
     }
 
-    for (const [where, row] of Object.entries(S4)) {
+    for (const [where, row] of Object.entries(PROTO_KEY_CASES)) {
       test(`S-4 ${language}, ключ __proto__ ${where}: раздел по месту слова`, async ({ page }) => {
         await start(page, row.text);
         await openMain(page);
@@ -399,7 +399,7 @@ for (const language of LANGUAGES) {
 test.describe('прежние тексты', () => {
   test.use({ locale: LOCALE.ru });
 
-  const S6: Record<string, string> = {
+  const OLD_TEXT_FILES: Record<string, string> = {
     'узел constructor и связь на несуществующий узел': pay((sheet) => {
       renameNode(sheet, 1, 'constructor');
       sheet.edges[0]!.to = { node: 'ghost' };
@@ -426,7 +426,7 @@ test.describe('прежние тексты', () => {
     'метка больших чисел на месте id узла': pay((sheet) => renameNode(sheet, 1, MARK)),
   };
 
-  for (const [trouble, body] of Object.entries(S6)) {
+  for (const [trouble, body] of Object.entries(OLD_TEXT_FILES)) {
     test(`S-6 ${trouble}: при открытии и при экспорте прежний текст`, async ({ page }) => {
       await start(page, body);
       await openMain(page);
@@ -464,13 +464,13 @@ test.describe('прежние тексты', () => {
       schemas: [{ id: schemaId, file: 'schemas/pay.json', name: PAY }],
       ...more,
     });
-  const S8: Record<string, string> = {
+  const MANIFEST_CASES: Record<string, string> = {
     'схема с id constructor': manifest('constructor'),
     'ключ __proto__ в разделе layout': manifest('sch_pay', { layout: { [PROTO_KEY]: {} } }),
     'ключ __proto__ в разделе edges': manifest('sch_pay', { edges: { [PROTO_KEY]: {} } }),
   };
 
-  for (const [what, body] of Object.entries(S8)) {
+  for (const [what, body] of Object.entries(MANIFEST_CASES)) {
     test(`S-8 project.json, ${what}: сам проект и список говорят по-прежнему`, async ({ page }) => {
       await start(page, pay());
       const row = byTestId(page, 'project-row').filter({ hasText: 'Shop' });

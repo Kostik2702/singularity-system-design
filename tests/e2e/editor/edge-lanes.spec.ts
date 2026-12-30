@@ -118,8 +118,8 @@ test('L1: одиночная связь — линия как до SSD-355 (пр
 
   await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
-  const [e1] = await edgeIdsOf(page);
-  const straight = await pathDataOf(page, e1!);
+  const [firstEdge] = await edgeIdsOf(page);
+  const straight = await pathDataOf(page, firstEdge!);
   const bounds = (await second.boundingBox())!;
 
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 10);
@@ -127,7 +127,7 @@ test('L1: одиночная связь — линия как до SSD-355 (пр
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 130, { steps: 8 });
   await page.mouse.up();
   await blank(page);
-  const zuluPath = await pathDataOf(page, e1!);
+  const zuluPath = await pathDataOf(page, firstEdge!);
 
   // recorded with this same scenario before the links of one pair got lanes
   expect(straight).toBe('M394 296L654 296');
@@ -139,60 +139,60 @@ async function connectTypedPair(page: Page) {
 
   await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
-  const e1 = (await edgeIdsOf(page))[0]!;
-  const alone = await pathDataOf(page, e1);
+  const firstEdge = (await edgeIdsOf(page))[0]!;
+  const alone = await pathDataOf(page, firstEdge);
 
-  await selectEdgeById(page, first, e1);
+  await selectEdgeById(page, first, firstEdge);
   await setType(page, 'HTTP');
   await blank(page);
   await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(2);
-  const e2 = await newEdge(page, [e1]);
+  const secondEdge = await newEdge(page, [firstEdge]);
 
   await blank(page);
 
-  return { first, second, e1, e2, alone };
+  return { first, second, firstEdge, secondEdge, alone };
 }
 
 test('L2: пара из двух связей разных типов: полосы, подписи, удаление, undo/redo', async ({
   page,
 }) => {
-  const { first, e1, e2, alone } = await connectTypedPair(page);
+  const { first, firstEdge, secondEdge, alone } = await connectTypedPair(page);
 
-  const pair = await expectLanes(page, [e1, e2]);
+  const pair = await expectLanes(page, [firstEdge, secondEdge]);
 
-  expect(pair[e1], 'первая связь пары сдвинута').not.toBe(alone);
-  await expectLabelsApart(page, [e1, e2]);
+  expect(pair[firstEdge], 'первая связь пары сдвинута').not.toBe(alone);
+  await expectLabelsApart(page, [firstEdge, secondEdge]);
 
   // with the second one removed the first is single again, byte for byte
-  await selectEdgeById(page, first, e2);
+  await selectEdgeById(page, first, secondEdge);
   await page.keyboard.press('Delete');
   await expect(edges(page)).toHaveCount(1);
-  await expect.poll(() => pathDataOf(page, e1)).toBe(alone);
+  await expect.poll(() => pathDataOf(page, firstEdge)).toBe(alone);
   // undo: the pair comes back to its lanes
   await blank(page);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(edges(page)).toHaveCount(2);
-  await expect.poll(() => pathDataOf(page, e1)).toBe(pair[e1]);
-  await expect.poll(() => pathDataOf(page, e2)).toBe(pair[e2]);
+  await expect.poll(() => pathDataOf(page, firstEdge)).toBe(pair[firstEdge]);
+  await expect.poll(() => pathDataOf(page, secondEdge)).toBe(pair[secondEdge]);
   // redo: one again
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(edges(page)).toHaveCount(1);
-  await expect.poll(() => pathDataOf(page, e1)).toBe(alone);
+  await expect.poll(() => pathDataOf(page, firstEdge)).toBe(alone);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(edges(page)).toHaveCount(2);
-  await expect.poll(() => pathDataOf(page, e2)).toBe(pair[e2]);
+  await expect.poll(() => pathDataOf(page, secondEdge)).toBe(pair[secondEdge]);
 });
 
 test('L2: излом на второй связи пары: она идёт своим путём, первая становится одиночной', async ({
   page,
 }) => {
-  const { e1, e2, alone } = await connectTypedPair(page);
-  const pair = await expectLanes(page, [e1, e2]);
+  const { firstEdge, secondEdge, alone } = await connectTypedPair(page);
+  const pair = await expectLanes(page, [firstEdge, secondEdge]);
 
   await blank(page);
-  const mid = (await samples(page, e2, 41))[14]!;
-  const at = await lineOf(page, e2).evaluate((element, point) => {
+  const mid = (await samples(page, secondEdge, 41))[14]!;
+  const at = await lineOf(page, secondEdge).evaluate((element, point) => {
     const matrix = (element as unknown as SVGPathElement).getScreenCTM()!;
 
     return {
@@ -202,8 +202,8 @@ test('L2: излом на второй связи пары: она идёт св
   }, mid);
 
   await page.mouse.dblclick(at.x, at.y);
-  await expect.poll(() => pathDataOf(page, e2)).not.toBe(pair[e2]);
-  await expect.poll(() => pathDataOf(page, e1)).toBe(alone);
+  await expect.poll(() => pathDataOf(page, secondEdge)).not.toBe(pair[secondEdge]);
+  await expect.poll(() => pathDataOf(page, firstEdge)).toBe(alone);
 });
 
 test('L3: три связи пары — два типа и встречная; перенос узла (Z); экспорт SVG и PNG', async ({
@@ -213,23 +213,23 @@ test('L3: три связи пары — два типа и встречная; 
 
   await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(1);
-  const e1 = (await edgeIdsOf(page))[0]!;
+  const firstEdge = (await edgeIdsOf(page))[0]!;
 
-  await selectEdgeById(page, first, e1);
+  await selectEdgeById(page, first, firstEdge);
   await setType(page, 'HTTP');
   await blank(page);
   await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
   await expect(edges(page)).toHaveCount(2);
-  const e2 = await newEdge(page, [e1]);
+  const secondEdge = await newEdge(page, [firstEdge]);
 
   await blank(page);
   await connect(page, { node: second, side: 'left' }, { node: first, side: 'right' });
   await expect(edges(page)).toHaveCount(3);
-  const e3 = await newEdge(page, [e1, e2]);
+  const thirdEdge = await newEdge(page, [firstEdge, secondEdge]);
 
   await blank(page);
-  await expectLanes(page, [e1, e2, e3]);
-  await expectLabelsApart(page, [e1, e2, e3]);
+  await expectLanes(page, [firstEdge, secondEdge, thirdEdge]);
+  await expectLabelsApart(page, [firstEdge, secondEdge, thirdEdge]);
 
   // Z shape: Beta 120 px lower, so the middle leg is vertical
   const bounds = (await second.boundingBox())!;
@@ -239,9 +239,9 @@ test('L3: три связи пары — два типа и встречная; 
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 130, { steps: 8 });
   await page.mouse.up();
   await blank(page);
-  const lanes = await expectLanes(page, [e1, e2, e3]);
+  const lanes = await expectLanes(page, [firstEdge, secondEdge, thirdEdge]);
 
-  await expectLabelsApart(page, [e1, e2, e3]);
+  await expectLabelsApart(page, [firstEdge, secondEdge, thirdEdge]);
 
   await runExport(page, 'Текущая схема', 'svg');
   await runExport(page, 'Текущая схема', 'png');
@@ -253,9 +253,9 @@ test('L3: три связи пары — два типа и встречная; 
   const text = asText(svg[0]!);
   const inSvg = [...text.matchAll(/ d="([^"]+)"/g)].map((match) => match[1]!);
 
-  for (const id of [e1, e2, e3]) {
+  for (const id of [firstEdge, secondEdge, thirdEdge]) {
     expect(inSvg, `линия ${id} в SVG`).toContain(lanes[id]);
   }
 
-  expect(new Set([e1, e2, e3].map((id) => lanes[id])).size).toBe(3);
+  expect(new Set([firstEdge, secondEdge, thirdEdge].map((id) => lanes[id])).size).toBe(3);
 });

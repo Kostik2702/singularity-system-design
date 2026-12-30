@@ -301,9 +301,9 @@ test('кр.3: подпись связи <= 240*масштаб, не за лев�
   expect(count, 'контроль: заготовки есть').toBeGreaterThan(0);
   await zoomOutFourSteps(page);
 
-  const r2 = await check('zoomed out');
+  const zoomedOut = await check('zoomed out');
 
-  expect(r2.scale, 'контроль: масштаб изменился').toBeLessThan(0.9);
+  expect(zoomedOut.scale, 'контроль: масштаб изменился').toBeLessThan(0.9);
 });
 
 test('кр.4: title у обрезанных строк проекта и схемы', async ({ page }) => {
@@ -324,11 +324,11 @@ test('кр.4: title у обрезанных строк проекта и схе�
   const item = byTestId(page, 'schema-item').first();
 
   await item.hover();
-  const t2 = item.locator('[title]').first();
+  const schemaTitle = item.locator('[title]').first();
 
-  await expect(t2).toHaveAttribute('title', SCHEMA_NAME_80);
+  await expect(schemaTitle).toHaveAttribute('title', SCHEMA_NAME_80);
   expect(
-    await t2.evaluate((target) => target.scrollWidth > target.clientWidth),
+    await schemaTitle.evaluate((target) => target.scrollWidth > target.clientWidth),
     'контроль: обрезано',
   ).toBe(true);
   // the folder path on the projects screen

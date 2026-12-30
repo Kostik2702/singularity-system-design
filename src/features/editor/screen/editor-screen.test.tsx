@@ -450,10 +450,10 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
     await open();
     expect(screen.getByRole('complementary', { name: 'Project diagrams' })).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Properties' })).toBeTruthy();
-    const h1 = screen.getAllByRole('heading', { level: 1 });
+    const headings = screen.getAllByRole('heading', { level: 1 });
 
-    expect(h1).toHaveLength(1);
-    expect(h1[0]?.textContent).toBe('Diagram “Alpha”, project “Chat”');
+    expect(headings).toHaveLength(1);
+    expect(headings[0]?.textContent).toBe('Diagram “Alpha”, project “Chat”');
   });
 });
 

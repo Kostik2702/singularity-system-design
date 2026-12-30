@@ -304,34 +304,37 @@ test.describe('Ручки изломов', () => {
     await page.keyboard.press('Tab');
     await expect.poll(() => focusedTestId(page)).toBe('canvas-waypoint');
     const handle = bendHandles(page).first();
-    const p0 = await bendOf(handle);
+    const bendAtStart = await bendOf(handle);
 
     await page.keyboard.press('ArrowDown');
-    const p1 = await bendOf(handle);
+    const bendAfterDown = await bendOf(handle);
 
-    expectSnappedDown(p0, p1);
+    expectSnappedDown(bendAtStart, bendAfterDown);
     await page.keyboard.press('ArrowRight');
-    const p2 = await bendOf(handle);
+    const bendAfterRight = await bendOf(handle);
 
-    expect(p2.y).toBe(p1.y);
+    expect(bendAfterRight.y).toBe(bendAfterDown.y);
     await page.keyboard.press('ArrowRight');
-    const p3 = await bendOf(handle);
+    const bendAfterSecondRight = await bendOf(handle);
 
-    expect(p3).toEqual({ x: p2.x + 12, y: p1.y });
+    expect(bendAfterSecondRight).toEqual({ x: bendAfterRight.x + 12, y: bendAfterDown.y });
     await page.keyboard.press('Shift+ArrowDown');
-    const p4 = await bendOf(handle);
+    const bendAfterShiftDown = await bendOf(handle);
 
-    expect(p4).toEqual({ x: p3.x, y: p3.y + 48 });
+    expect(bendAfterShiftDown).toEqual({
+      x: bendAfterSecondRight.x,
+      y: bendAfterSecondRight.y + 48,
+    });
     await page.keyboard.press('Shift+ArrowLeft');
-    const p5 = await bendOf(handle);
+    const bendAfterShiftLeft = await bendOf(handle);
 
-    expect(p5).toEqual({ x: p4.x - 48, y: p4.y });
+    expect(bendAfterShiftLeft).toEqual({ x: bendAfterShiftDown.x - 48, y: bendAfterShiftDown.y });
     expectRightAngled(await lineD(page));
     // the whole series on one handle is one history step
     await pressUndo(page);
-    await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(p0);
+    await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(bendAtStart);
     await pressRedo(page);
-    await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(p5);
+    await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(bendAfterShiftLeft);
   });
 
   test('W4: Delete на ручке удаляет только излом; второй Delete удаляет связь', async ({

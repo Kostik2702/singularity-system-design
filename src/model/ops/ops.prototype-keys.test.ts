@@ -357,13 +357,13 @@ describe('removal without a layout entry keeps the layout map reference', () => 
       const withoutEdge = produce(edge, (draft) => removeEdges(draft, [id]));
 
       expect(withoutEdge.layout.edges).toBe(edge.layout.edges);
-      const e2 = withEdge(id);
+      const extended = withEdge(id);
 
-      e2.edges.at(-1)!.to = { node: 'c' };
-      e2.nodes.push({ id: 'c', type: 'db', name: 'C' });
-      const withoutNode = produce(e2, (draft) => removeNodes(draft, ['c']));
+      extended.edges.at(-1)!.to = { node: 'c' };
+      extended.nodes.push({ id: 'c', type: 'db', name: 'C' });
+      const withoutNode = produce(extended, (draft) => removeNodes(draft, ['c']));
 
-      expect(withoutNode.layout.edges).toBe(e2.layout.edges);
+      expect(withoutNode.layout.edges).toBe(extended.layout.edges);
     });
   }
 });

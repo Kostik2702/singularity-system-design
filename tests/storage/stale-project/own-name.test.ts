@@ -190,28 +190,31 @@ describe('S-5 any stem and any id', () => {
   it.each([
     ['one stem', 'schemas/x.json', 'schemas/sub/x.json'],
     ['two long stems', `schemas/${'a'.repeat(60)}.json`, `schemas/${'a'.repeat(59)}b.json`],
-  ])('two ids of 65 signs that begin alike, %s: two names, both are saved', async (_, f1, f2) => {
-    const long = `sch_${'k'.repeat(60)}`;
-    const seeds = [
-      { id: `${long}1`, name: 'x', file: f1 },
-      { id: `${long}2`, name: 'x', file: f2 },
-    ];
-    const { world, one, names } = await lostNames(seeds);
+  ])(
+    'two ids of 65 signs that begin alike, %s: two names, both are saved',
+    async (_, firstFile, secondFile) => {
+      const long = `sch_${'k'.repeat(60)}`;
+      const seeds = [
+        { id: `${long}1`, name: 'x', file: firstFile },
+        { id: `${long}2`, name: 'x', file: secondFile },
+      ];
+      const { world, one, names } = await lostNames(seeds);
 
-    expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(2);
+      expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(2);
 
-    for (const name of names) {
-      expect(stem(name).length).toBeLessThanOrEqual(60);
-    }
+      for (const name of names) {
+        expect(stem(name).length).toBeLessThanOrEqual(60);
+      }
 
-    // the folder is still not read: each goes to its own name, and neither writes over the other
-    ok(await one.save(seeds[0]!.id, 'first'));
-    ok(await one.save(seeds[1]!.id, 'second'));
-    ok(await one.save(seeds[0]!.id, 'first again'));
-    expect(await world.markIn(seeds[0]!.id)).toBe('first again');
-    expect(await world.markIn(seeds[1]!.id)).toBe('second');
-    await world.healthy();
-  });
+      // the folder is still not read: each goes to its own name, and neither writes over the other
+      ok(await one.save(seeds[0]!.id, 'first'));
+      ok(await one.save(seeds[1]!.id, 'second'));
+      ok(await one.save(seeds[0]!.id, 'first again'));
+      expect(await world.markIn(seeds[0]!.id)).toBe('first again');
+      expect(await world.markIn(seeds[1]!.id)).toBe('second');
+      await world.healthy();
+    },
+  );
 
   it('the file of a like id that no entry knows lies under the name: it stays, the save goes on', async () => {
     const long = `sch_${'k'.repeat(60)}`;

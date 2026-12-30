@@ -149,13 +149,13 @@ interface Side {
 async function ring(page: Page, element: Locator, at: number): Promise<Side[]> {
   const box = await settled(element);
   const view = page.viewportSize()!;
-  const x0 = Math.max(0, Math.floor(box.x) - 5);
-  const y0 = Math.max(0, Math.floor(box.y) - 5);
+  const left = Math.max(0, Math.floor(box.x) - 5);
+  const top = Math.max(0, Math.floor(box.y) - 5);
   const clip = {
-    x: x0,
-    y: y0,
-    width: Math.min(view.width, Math.ceil(box.x + box.width) + 5) - x0,
-    height: Math.min(view.height, Math.ceil(box.y + box.height) + 5) - y0,
+    x: left,
+    y: top,
+    width: Math.min(view.width, Math.ceil(box.x + box.width) + 5) - left,
+    height: Math.min(view.height, Math.ceil(box.y + box.height) + 5) - top,
   };
   const png = await page.screenshot({ clip, animations: 'disabled' });
 

@@ -644,9 +644,9 @@ describe('reverseEdge', () => {
     const source = withDetail();
     const next = reversed('e1', source);
     const { from, to, ...rest } = next.edges[0]!;
-    const { from: f0, to: t0, ...rest0 } = source.edges[0]!;
+    const { from: originalFrom, to: originalTo, ...rest0 } = source.edges[0]!;
 
-    expect({ from, to }).toEqual({ from: t0, to: f0 });
+    expect({ from, to }).toEqual({ from: originalTo, to: originalFrom });
     expect(rest).toEqual(rest0);
     expect(rest).toMatchObject({ name: 'Calls', contractCount: 3, futureEdge: true });
     expect(Object.keys(next.edges[0]!)).toEqual(Object.keys(source.edges[0]!));

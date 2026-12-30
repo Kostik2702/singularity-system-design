@@ -84,6 +84,10 @@ const PROBES: Probe[] = [
   ['local/letter-meaning', SCRIPT, ["const t = 'tone';", 'const t = () => 1;']],
   ['local/letter-meaning', RULE, ["const x = 'left';", 'const x = 1;']],
   ['local/whole-words', TEST, ['const prev = 1;', 'const previous = 1;']],
+  ['local/letter-number', CODE, ['const s1 = 1;', 'const first = 1;']],
+  ['local/letter-number', SCRIPT, ['const t0 = 1;', 'const startedAt = 1;']],
+  ['local/letter-number', RULE, ['function f(n2) {}', 'function f(node) {}']],
+  ['local/letter-number', TEST, ['const d0 = 1;', "const d0 = find('d0');"]],
   [
     'local/whole-words',
     'src/storage/adapters/contract.ts',

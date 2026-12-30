@@ -22,19 +22,19 @@ it('reads of project.json per write of C', async () => {
 
   try {
     const adapter = new Counting();
-    const p0 = await createProject(adapter, { root, name: 'P' });
+    const created = await createProject(adapter, { root, name: 'P' });
 
-    if (!p0.ok) {
+    if (!created.ok) {
       throw new Error('create');
     }
 
-    const result = await createSchema({ adapter, project: p0.value }, 'Orders');
+    const result = await createSchema({ adapter, project: created.value }, 'Orders');
 
     if (!result.ok) {
       throw new Error('schema');
     }
 
-    const project = await openProject(adapter, p0.value.dir);
+    const project = await openProject(adapter, created.value.dir);
 
     if (!project.ok) {
       throw new Error('open');

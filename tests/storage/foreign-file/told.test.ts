@@ -88,7 +88,7 @@ type Row = [
   keyof typeof import('./texts').APPROVED,
   string?,
 ];
-const S1: Row[] = [
+const FOREIGN_FILE_ROWS: Row[] = [
   ['whole B', inSchemaA(whole(SCHEMA_B.id, 'в файле')), 'schemaFileForeign', 'Оплата'],
   ['broken B', inSchemaA(broken(SCHEMA_B.id, 'в файле')), 'schemaFileForeign', 'Оплата'],
   [
@@ -143,7 +143,7 @@ function toCase([name, prepare, key, owner]: Row) {
 }
 
 describe('S-1: opening names the schema in the file and never says to delete it', () => {
-  it.each(S1.map(toCase))('%s', async (_name, { prepare, key, owner }) => {
+  it.each(FOREIGN_FILE_ROWS.map(toCase))('%s', async (_name, { prepare, key, owner }) => {
     const { error } = await refused(prepare);
 
     expect(error.code).toBe('corrupt');

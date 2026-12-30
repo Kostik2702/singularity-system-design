@@ -37,7 +37,7 @@ async function makeHalf(world: World) {
 }
 
 /** reversal and save: the contracts are written, their stamp fails once */
-async function f1(world: World) {
+async function reverseAndFailStamp(world: World) {
   reverse(world);
   failStampOnce(world);
   await world.open().persistence.save();
@@ -245,7 +245,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     const world = await createWorld();
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
-    await f1(world);
+    await reverseAndFailStamp(world);
     world.open().store.getState().undo();
     // the undo makes C dirty (the disk holds the reversed C): the flag that the user sees before Save
     expect({
@@ -267,11 +267,11 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     });
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
     world.adapter.writes.length = 0;
-    const c1 = await fs.readFile(world.contractsAbsolutePath, 'utf8');
+    const contractsBefore = await fs.readFile(world.contractsAbsolutePath, 'utf8');
 
     await world.open().persistence.save();
     expect(relativePaths(world, world.adapter.writes).filter((entry) => entry === 'C')).toEqual([]);
-    expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(c1);
+    expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(contractsBefore);
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
@@ -279,7 +279,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     const world = await createWorld();
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
-    await f1(world);
+    await reverseAndFailStamp(world);
     world.open().store.getState().undo();
     failStampOnce(world);
     await world.open().persistence.save();
@@ -314,7 +314,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
   it('D3 (F5 series): F1 -> undo -> redo -> Save: C first, then S; reversed pair agrees; clean', async () => {
     const world = await createWorld();
 
-    await f1(world);
+    await reverseAndFailStamp(world);
     world.open().store.getState().undo();
     world.open().store.getState().redo();
     expect(flags(world)).toMatchObject({
@@ -432,7 +432,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
   it('X2: F1 -> undo -> redo -> undo -> Save with C file failing -> Save -> clean, saved, agreed', async () => {
     const world = await createWorld();
 
-    await f1(world);
+    await reverseAndFailStamp(world);
     const stateOf = () => world.open().store.getState();
 
     stateOf().undo();
@@ -465,7 +465,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
   it('X3: F1 -> a plain contracts edit -> undo the edit -> undo the reversal -> Save -> clean, forward pair', async () => {
     const world = await createWorld();
 
-    await f1(world);
+    await reverseAndFailStamp(world);
     const stateOf = () => world.open().store.getState();
 
     expect(

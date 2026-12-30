@@ -375,12 +375,12 @@ describe('SSD-190: незнакомые поля и ключи props с имен
     expectNamesKept(parsedOut, NAMES);
 
     // stable: the second round gives the same bytes
-    const r2 = parseSchemaFile(out);
+    const reparsed = parseSchemaFile(out);
 
-    expect(r2.ok).toBe(true);
+    expect(reparsed.ok).toBe(true);
 
-    if (r2.ok) {
-      expect(serializeSchema(r2.data)).toBe(out);
+    if (reparsed.ok) {
+      expect(serializeSchema(reparsed.data)).toBe(out);
     }
   });
 

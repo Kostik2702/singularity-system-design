@@ -67,14 +67,14 @@ async function timeReads([url, texts, count]: readonly [string, string[], number
 
   for (let i = 0; i <= 5; i++) {
     for (const textIndex of [0, 1] as const) {
-      const t0 = performance.now();
+      const startedAt = performance.now();
 
       for (let repeat = 0; repeat < count; repeat++) {
         ok = parseContractsFile(texts[textIndex]!).ok && ok;
       }
 
       if (i > 0) {
-        times[textIndex].push(performance.now() - t0);
+        times[textIndex].push(performance.now() - startedAt);
       }
 
       await new Promise((resolve) => setTimeout(resolve, 0));

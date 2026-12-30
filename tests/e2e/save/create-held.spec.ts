@@ -558,9 +558,9 @@ async function confirm(page: Page, row: string) {
   await expect(dialogs(page)).toHaveCount(0);
 }
 
-const Z4 = 'Diagram 4';
-const RENAMED = ['Нов', DIAGRAM_X, FLOW_THREE, Z4];
-const S4: Record<
+const DIAGRAM_FOUR = 'Diagram 4';
+const RENAMED = ['Нов', DIAGRAM_X, FLOW_THREE, DIAGRAM_FOUR];
+const ACTS_ON_OTHERS_WHILE_CREATING: Record<
   string,
   { act: (page: Page) => Promise<unknown>; list: string[]; open: string; writesOfSchemaA?: number }
 > = {
@@ -581,12 +581,12 @@ const S4: Record<
   },
   'удалили B': {
     act: (page) => confirm(page, FLOW_THREE),
-    list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4],
+    list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR],
     open: DIAGRAM_X,
   },
   'удалили X': {
     act: (page) => confirm(page, DIAGRAM_X),
-    list: [OTHER_DIAGRAM_ONE, FLOW_THREE, Z4],
+    list: [OTHER_DIAGRAM_ONE, FLOW_THREE, DIAGRAM_FOUR],
     open: FLOW_THREE,
   },
   'A переименовали и удалили B': {
@@ -594,12 +594,12 @@ const S4: Record<
       await enterName(page, OTHER_DIAGRAM_ONE),
       await confirm(page, FLOW_THREE)
     ),
-    list: ['Нов', DIAGRAM_X, Z4],
+    list: ['Нов', DIAGRAM_X, DIAGRAM_FOUR],
     open: DIAGRAM_X,
   },
   'удалили X, затем A переименовали': {
     act: async (page) => (await confirm(page, DIAGRAM_X), await enterName(page, OTHER_DIAGRAM_ONE)),
-    list: ['Нов', FLOW_THREE, Z4],
+    list: ['Нов', FLOW_THREE, DIAGRAM_FOUR],
     open: FLOW_THREE,
   },
   'A переименовали и щёлкнули строку B': {
@@ -609,12 +609,12 @@ const S4: Record<
   },
   'удалили B, снова корзина у B и «Удалить»': {
     act: async (page) => (await confirm(page, FLOW_THREE), await confirm(page, FLOW_THREE)),
-    list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4],
+    list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR],
     open: DIAGRAM_X,
   },
 };
 
-for (const [name, row] of Object.entries(S4)) {
+for (const [name, row] of Object.entries(ACTS_ON_OTHERS_WHILE_CREATING)) {
   test(`S-4: ${name}`, async ({ page }) => {
     await openSecond(page, 3);
     const file = await fileOf(page, OTHER_DIAGRAM_ONE);
@@ -663,7 +663,7 @@ test('S-4: второй вопрос о B, «Удалить» нажали, ко
   await confirm(page, FLOW_THREE);
   await trash(page, FLOW_THREE);
   await release(page);
-  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4]);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR]);
   await expect(dialogs(page)).toContainText(FLOW_THREE);
   expect(await focusInDialog(page)).toBe(true);
   await answerDelete(page, 'Delete');
@@ -671,7 +671,7 @@ test('S-4: второй вопрос о B, «Удалить» нажали, ко
   await pause(page, 400);
   expect([await openName(page), await shownNames(page)]).toEqual([
     DIAGRAM_X,
-    [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4],
+    [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR],
   ]);
   await expect(alerts(page)).toHaveCount(0);
 });
@@ -687,14 +687,14 @@ test('S-4: удалили B и печатают имя A дольше удале
   const seen = await watch(page);
 
   await release(page);
-  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4]);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR]);
   await expect(schemaItem(page, FLOW_THREE)).toHaveCount(0);
   await pause(page, 400);
   await page.keyboard.press('Backspace');
   await page.keyboard.type('вое имя', { delay: 60 });
   expect((await seen()).filter((frame) => frame.value === null || !frame.isFocused)).toEqual([]);
   await page.keyboard.press('Enter');
-  await settled(page, ['Новое имя', DIAGRAM_X, Z4]);
+  await settled(page, ['Новое имя', DIAGRAM_X, DIAGRAM_FOUR]);
   expect(await namesEver(page)).not.toContain('Нов');
   expect(await openName(page)).toBe(DIAGRAM_X);
   await expect(alerts(page)).toHaveCount(0);
@@ -719,7 +719,7 @@ test('S-4: запись имени откажет, выбран уход: ухо
   );
   await release(page);
   await expect(alerts(page)).toContainText('Could not rename');
-  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, FLOW_THREE, Z4]);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, FLOW_THREE, DIAGRAM_FOUR]);
   await pause(page, 400);
   expect(await openName(page)).toBe(DIAGRAM_X);
   await expect(field(page)).toHaveValue('Нов');
@@ -734,7 +734,7 @@ async function deletingSchemaB(page: Page) {
   await plusEnter(page);
   await confirm(page, FLOW_THREE);
   await releaseTo(page, `remove .*/${(await fileOf(page, FLOW_THREE)).replace('.', '\\.')}$`);
-  expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4]);
+  expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR]);
 }
 
 test('G-32: удаляется B, Enter в поле имени A: имя записано один раз', async ({ page }) => {
@@ -743,7 +743,7 @@ test('G-32: удаляется B, Enter в поле имени A: имя зап�
 
   await enterName(page, OTHER_DIAGRAM_ONE);
   await release(page);
-  await settled(page, ['Нов', DIAGRAM_X, Z4]);
+  await settled(page, ['Нов', DIAGRAM_X, DIAGRAM_FOUR]);
   await expect(field(page)).toHaveCount(0);
   expect([await writesOf(page, file), await openName(page)]).toEqual([1, DIAGRAM_X]);
   await expect(alerts(page)).toHaveCount(0);
@@ -755,9 +755,9 @@ test('G-32: удаляется B, имя A, затем строка A: имя з
   await enterName(page, DIAGRAM_X);
   await choose(page, OTHER_DIAGRAM_ONE);
   await release(page);
-  await settled(page, [OTHER_DIAGRAM_ONE, 'Нов', Z4]);
+  await settled(page, [OTHER_DIAGRAM_ONE, 'Нов', DIAGRAM_FOUR]);
   await expect.poll(() => openName(page)).toBe(OTHER_DIAGRAM_ONE);
-  expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, 'Нов', Z4]);
+  expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, 'Нов', DIAGRAM_FOUR]);
 });
 test('G-32: удаляется B, имя A, «К проектам»: уход последним', async ({ page }) => {
   await deletingSchemaB(page);
@@ -766,7 +766,7 @@ test('G-32: удаляется B, имя A, «К проектам»: уход п
   await expect(byTestId(page, 'project-row')).toHaveCount(0);
   await release(page);
   await expect(byTestId(page, 'project-row')).toHaveCount(1, { timeout: 15_000 });
-  expect(await onDisk(page)).toEqual(['Нов', DIAGRAM_X, Z4]);
+  expect(await onDisk(page)).toEqual(['Нов', DIAGRAM_X, DIAGRAM_FOUR]);
 });
 test('G-34: удаляется B, Enter в поле новой схемы: поле и имя на месте, следующий Enter создаёт одну', async ({
   page,
@@ -784,13 +784,13 @@ test('G-34: удаляется B, Enter в поле новой схемы: по�
   await expect(field(page)).toHaveValue('Третья');
   await expect(field(page)).toBeFocused();
   await release(page);
-  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4]);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR]);
   await pause(page, 300);
   await expect(field(page)).toHaveValue('Третья');
   await expect(field(page)).toBeFocused();
   await expect(alerts(page)).toHaveCount(0);
   await page.keyboard.press('Enter');
-  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, Z4, 'Третья']);
+  await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR, 'Третья']);
   await expect.poll(() => openName(page)).toBe('Третья');
 });
 
@@ -806,7 +806,7 @@ async function createFailed(page: Page) {
   await expect(alerts(page)).toHaveText(/Could not create the diagram/);
 }
 
-const S5: Record<
+const ACTS_BEFORE_REFUSAL: Record<
   string,
   { act(page: Page): Promise<unknown>; then(page: Page): Promise<unknown> }
 > = {
@@ -865,7 +865,7 @@ function bar(page: Page) {
   return page.locator('[role=alert]').filter({ hasText: 'Could not create' });
 }
 
-for (const [name, row] of Object.entries(S5)) {
+for (const [name, row] of Object.entries(ACTS_BEFORE_REFUSAL)) {
   test(`S-5: создание отказало, ${name}`, async ({ page }) => {
     await refusedCreation(page);
     await plusOpen(page);
@@ -904,7 +904,7 @@ test('S-11: создание отказало, выбранный тип заб�
   expect([await typesIn(page, DIAGRAM_ONE), await typesIn(page, DIAGRAM_THREE)]).toEqual([TWO, []]);
 });
 
-const S6: Record<string, { act(page: Page): Promise<unknown>; asked: number }> = {
+const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; asked: number }> = {
   'щелчок по карандашу у A': {
     act: async (page) => (
       await hold(page),
@@ -973,7 +973,7 @@ async function expectBegunKept(page: Page, name: string): Promise<void> {
   if (own === 1) {
     expect(await focusInDialog(page)).toBe(true);
   } else if (name.includes('второй')) {
-    await expect(field(page)).toHaveValue(Z4);
+    await expect(field(page)).toHaveValue(DIAGRAM_FOUR);
   } else {
     await expect(field(page)).toHaveValue('Нов');
   }
@@ -995,7 +995,7 @@ async function expectSavedByKey(page: Page): Promise<void> {
   expect(await shownNames(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
 }
 
-for (const [name, row] of Object.entries(S6)) {
+for (const [name, row] of Object.entries(ACTS_WITH_X_UNSAVED)) {
   test(`S-6: X не сохранена, ${name}`, async ({ page }) => {
     await start(page, { autosave: false });
     const isWriting = name.includes('Ctrl+S');
@@ -1056,7 +1056,7 @@ const CREATE = [
   'readText project.json',
   'writeText project.json',
 ];
-const S7: Record<
+const CREATIONS_ENDING_ON_NEW: Record<
   string,
   { act(page: Page): Promise<unknown>; open: string; list: string[]; windowReads?: number }
 > = {
@@ -1097,7 +1097,7 @@ const S7: Record<
   },
 };
 
-for (const [name, row] of Object.entries(S7)) {
+for (const [name, row] of Object.entries(CREATIONS_ENDING_ON_NEW)) {
   test(`S-7: ${name}: открыта Z, журнал прежний`, async ({ page }) => {
     await start(page);
     // the folder choice of the export window reads the storage itself: those calls are not of the creation
@@ -1182,7 +1182,7 @@ test('S-8: второй «+»: поле открылось, когда созд�
   await expect(field(page)).toBeEnabled();
   await expect(field(page)).toBeFocused();
   await expect(schemaItem(page, DIAGRAM_THREE)).toBeVisible();
-  await expect(field(page)).toHaveValue(Z4);
+  await expect(field(page)).toHaveValue(DIAGRAM_FOUR);
   const seen = await watch(page);
 
   await page.keyboard.type('Третья', { delay: 80 });
@@ -1195,14 +1195,14 @@ test('S-8: второй «+»: поле открылось, когда созд�
   await expect.poll(() => openName(page)).toBe('Третья');
   await expect(field(page)).toHaveCount(0);
   expect(await shownNames(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE, 'Третья']);
-  expect(await namesEver(page)).not.toContain(Z4);
+  expect(await namesEver(page)).not.toContain(DIAGRAM_FOUR);
 });
 
 function oneField(page: Page) {
   return expect(field(page)).toHaveCount(1);
 }
 
-const S13: Record<
+const LAST_ACT_WINS_CASES: Record<
   string,
   {
     isRefused?: true;
@@ -1271,7 +1271,7 @@ const S13: Record<
   },
 };
 
-for (const [name, row] of Object.entries(S13)) {
+for (const [name, row] of Object.entries(LAST_ACT_WINS_CASES)) {
   test(`S-13: ${name}: действует последнее, лишней схемы нет`, async ({ page }) => {
     await openSecond(page);
 
@@ -1306,7 +1306,7 @@ for (const [name, row] of Object.entries(S13)) {
     await expect(dialogs(page)).toHaveCount(0);
     await pause(page, 300);
     expect([await shownNames(page), await onDisk(page)]).toEqual([list, list]);
-    expect(await namesEver(page)).toEqual(expect.not.arrayContaining([Z4]));
+    expect(await namesEver(page)).toEqual(expect.not.arrayContaining([DIAGRAM_FOUR]));
   });
 }
 
@@ -1359,7 +1359,7 @@ async function expectUndone(page: Page, added: string[]): Promise<void> {
   }
 }
 
-const S10: Record<
+const DROPS_DURING_CREATION: Record<
   string,
   {
     act(page: Page): Promise<Point | unknown>;
@@ -1465,11 +1465,11 @@ async function expectBegun(page: Page, begun: string): Promise<void> {
     await expect(field(page)).toHaveCount(0);
   } else {
     await expect(field(page)).toBeFocused();
-    await expect(field(page)).toHaveValue(begun === 'next' ? Z4 : 'Нов');
+    await expect(field(page)).toHaveValue(begun === 'next' ? DIAGRAM_FOUR : 'Нов');
   }
 }
 
-for (const [name, row] of Object.entries(S10)) {
+for (const [name, row] of Object.entries(DROPS_DURING_CREATION)) {
   test(`S-10: ${name}: узел ${row.into === undefined ? 'в X' : 'в Z'}`, async ({ page }) => {
     await start(page);
     await hold(page);
@@ -1554,12 +1554,12 @@ test('FR-8: «+» с клавиатуры до конца создания - в�
   await byTestId(page, 'create-schema').press('Space');
   await release(page);
   await settled(page, [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE]);
-  await expect(field(page)).toHaveValue(Z4);
+  await expect(field(page)).toHaveValue(DIAGRAM_FOUR);
   await expect(field(page)).toBeFocused();
   expect(await openName(page)).toBe(DIAGRAM_X);
 });
 
-const G40: Record<
+const CLOSED_BEFORE_END_CASES: Record<
   string,
   { begin(page: Page): Promise<unknown>; end(page: Page): Promise<unknown> }
 > = {
@@ -1596,7 +1596,7 @@ async function expectAskedAndSaved(page: Page): Promise<void> {
   expect(await typesIn(page, DIAGRAM_ONE)).toEqual([...TWO, 'queue']);
 }
 
-for (const [name, row] of Object.entries(G40)) {
+for (const [name, row] of Object.entries(CLOSED_BEFORE_END_CASES)) {
   test(`G-40: автосохранения нет, ${name} закрыли до конца создания: правка X на месте, уход спрашивает`, async ({
     page,
   }) => {
@@ -1632,7 +1632,7 @@ test('G-39: вопрос о несохранённом встал над пол�
   await start(page, { autosave: false, total: 3 });
   await getPaletteItem(page, 'queue').click();
   await hold(page);
-  await plusOpen(page, Z4);
+  await plusOpen(page, DIAGRAM_FOUR);
   await pencil(page, DIAGRAM_TWO);
   await expect(field(page)).toHaveValue(DIAGRAM_TWO);
   await choose(page, FLOW_THREE);
@@ -1646,14 +1646,16 @@ test('G-39: вопрос о несохранённом встал над пол�
   await expect(byTestId(page, 'leave-dialog')).toHaveCount(1);
   await pause(page, 400);
   await expect(dialogs(page)).toHaveCount(1);
-  expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, Z4]);
+  expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, DIAGRAM_FOUR]);
   await answer(page, 'cancel');
   await expect(field(page)).toBeFocused();
   await page.keyboard.type('ень');
   await expect(field(page)).toHaveValue('Новеньое');
-  expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, Z4]);
+  expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, FLOW_THREE, DIAGRAM_FOUR]);
   await page.keyboard.press('Enter');
-  await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_ONE, 'Новеньое', FLOW_THREE, Z4]);
+  await expect
+    .poll(() => onDisk(page))
+    .toEqual([DIAGRAM_ONE, 'Новеньое', FLOW_THREE, DIAGRAM_FOUR]);
 });
 
 const PRESS: Record<string, (page: Page) => Promise<unknown>> = {
@@ -1711,8 +1713,8 @@ test('G-40: следующая новая схема после записанн
   expect(await openName(page)).toBe(DIAGRAM_ONE);
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'saved');
-  await plusOpen(page, Z4);
+  await plusOpen(page, DIAGRAM_FOUR);
   await page.keyboard.press('Enter');
-  await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE, Z4]);
-  await expect.poll(() => openName(page)).toBe(Z4);
+  await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE, DIAGRAM_FOUR]);
+  await expect.poll(() => openName(page)).toBe(DIAGRAM_FOUR);
 });

@@ -87,12 +87,12 @@ async function tryToLinkNote(page: Page, { note, first, second }: NoteGestures):
     from: (await noteSpots(note)).right,
     to: (await noteSpots(note)).left,
   });
-  const s1 = await noteSpots(note);
+  const spotsAfterFirstLoop = await noteSpots(note);
 
-  await dragBetween(page, { from: s1.right, to: s1.top });
-  const s2 = await noteSpots(note);
+  await dragBetween(page, { from: spotsAfterFirstLoop.right, to: spotsAfterFirstLoop.top });
+  const spotsAfterSecondLoop = await noteSpots(note);
 
-  await dragBetween(page, { from: s2.mid, to: s2.right });
+  await dragBetween(page, { from: spotsAfterSecondLoop.mid, to: spotsAfterSecondLoop.right });
   await dragBetween(page, {
     from: await handleCentre(second, 'top'),
     to: (await noteSpots(note)).mid,

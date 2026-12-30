@@ -30,7 +30,7 @@ import { byTestId, catchStorageMaps, expectState, isFileLive, schemaItem } from 
 test.use({ locale: 'en-US' });
 
 const OF_CONTRACTS = "Could not save the diagram's contracts.";
-const Y1 = 'Flow 2b';
+const RENAMED_DIAGRAM = 'Flow 2b';
 const ZULU = 'Zulu';
 
 function bar(page: Page) {
@@ -88,27 +88,27 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
     [manifest, JSON.stringify({ ...raw, schemas: rest }), sheet, contractsPath],
   );
   expect(await isFileLive(page, contractsPath)).toBe(false);
-  await rename(page, { from: DIAGRAM_TWO, to: Y1 });
+  await rename(page, { from: DIAGRAM_TWO, to: RENAMED_DIAGRAM });
   await page.keyboard.press('Enter');
   await expect(bar(page)).toBeVisible();
-  await expect.poll(() => onDisk(page)).toEqual([Y1]);
+  await expect.poll(() => onDisk(page)).toEqual([RENAMED_DIAGRAM]);
 
   return { contractsPath, errors };
 }
 
 const WAYS = {
   'щёлкают Y, потом Ctrl+S': {
-    next: Y1,
-    list: [Y1, DIAGRAM_ONE],
+    next: RENAMED_DIAGRAM,
+    list: [RENAMED_DIAGRAM, DIAGRAM_ONE],
     async begin(page: Page) {
       await hold(page, '^read\\w+ .*/more-2\\.json$');
-      await schemaItem(page, Y1).getByText(Y1, { exact: true }).click();
+      await schemaItem(page, RENAMED_DIAGRAM).getByText(RENAMED_DIAGRAM, { exact: true }).click();
     },
     save: (page: Page) => page.keyboard.press('ControlOrMeta+s'),
   },
   'создают N клавишей Enter, потом кнопка полосы': {
     next: ZULU,
-    list: [Y1, ZULU, DIAGRAM_ONE],
+    list: [RENAMED_DIAGRAM, ZULU, DIAGRAM_ONE],
     async begin(page: Page) {
       await hold(page, '^writeText .*/schemas/');
       await byTestId(page, 'create-schema').click();
@@ -166,8 +166,8 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     await expectContractsWritten(page, contractsPath);
 
     // the move that was held back before
-    await schemaItem(page, Y1).getByText(Y1, { exact: true }).click();
-    await expect.poll(() => openName(page)).toBe(Y1);
+    await schemaItem(page, RENAMED_DIAGRAM).getByText(RENAMED_DIAGRAM, { exact: true }).click();
+    await expect.poll(() => openName(page)).toBe(RENAMED_DIAGRAM);
     await expect(alerts(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
