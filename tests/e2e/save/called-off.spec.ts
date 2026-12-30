@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-959: «Экспорт» после того, как выбор схемы отменён отказом, «Отменой» или неудачным чтением, а очередь ещё идёт.
-// Сценарии S-1, S-2, S-3, S-5 тикета, номер в названии. Настоящие мышь и клавиши; диск держит сама проверка
-// (held-support.ts): имя W пишется, пока его не отпустят. Уровень сессии и экрана - tests/editor/switch-begun/called-off.
+// «Export» after the choice of a diagram was called off while the queue still runs; the check holds the disk itself
+// (held-support.ts). Session and screen level: tests/editor/switch-begun/called-off.
 import { expect, test, type Page } from '@playwright/test';
 import {
   answer,
@@ -73,12 +72,11 @@ function failManifest(page: Page) {
   return page.evaluate(() => window.__SSD_TEST__!.failNextWrite('/project.json'));
 }
 
-/** Всё до имени W сделано или отказано, само имя пишется и стоит. */
+/** Everything before the name W is done or refused; the write of the name is parked. */
 async function toName(page: Page) {
   return releaseTo(page, `write\\w+ .*/${(await fileOf(page, FLOW_THREE)).replace('.', '\\.')}`);
 }
 
-/** Файл Y на диске испорчен. */
 async function spoilY(page: Page) {
   const file = await fileOf(page, DIAGRAM_TWO);
 
@@ -92,7 +90,6 @@ async function spoilY(page: Page) {
   }, file);
 }
 
-/** Каждая запись файла X отказывает, пока не снимут. */
 async function refuseXAlways(page: Page) {
   const file = await fileOf(page, DIAGRAM_ONE);
 
@@ -111,7 +108,6 @@ async function refuseXAlways(page: Page) {
     );
 }
 
-/** V удаляется, выбрали Y, подтвердили имя W (и удаление X), удаление V отказало, имя W пишется. */
 async function refusedDeletion(
   page: Page,
   options: { choose?: boolean; early?: boolean; removeX?: boolean } = {},
@@ -143,7 +139,6 @@ async function refusedDeletion(
   await expect(dialogs(page)).toHaveCount(0);
 }
 
-/** Что «Текущая схема» кладёт в файл. */
 async function exported(page: Page): Promise<string> {
   await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
   await byTestId(page, 'export-scope').getByText('Current diagram', { exact: true }).click();
@@ -167,7 +162,7 @@ async function exported(page: Page): Promise<string> {
   });
 }
 
-/** «Экспорт» открывает окно, пока имя W ещё пишется; оно одно и на месте до конца очереди и после неё, в нём X. */
+/** The export window opens while the name W is still being written and keeps X to the end of the queue. */
 async function opensOverX(page: Page): Promise<void> {
   const windows = await countDialogs(page);
 
@@ -212,7 +207,7 @@ test('S-1: запись X отказала, на вопрос ответили �
   await answer(page, 'cancel');
   await expect(dialogs(page)).toHaveCount(0);
   await mend();
-  // своего сообщения отмена не добавляет: стоит прежнее, о самой X
+  // calling off adds no message of its own: the one about X stays
   await expect(alert(page)).toHaveCount(1);
   await expect(alert(page)).toContainText('Could not save the diagram');
   await opensOverX(page);
@@ -258,7 +253,7 @@ for (const [name, again, removeX] of [
     expect(await windows()).toBe(1);
     const during = (await frames()).filter((frame) => frame.window !== '');
 
-    // код окна ещё грузится (window-pending) или уже само окно: под ним всегда Y
+    // the code of the window is still loading or the window is there already: Y is under it in both cases
     expect(during.map((frame) => frame.window)).toContain('export');
     expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([DIAGRAM_TWO]));
     const text = await exported(page);
@@ -291,7 +286,7 @@ test('S-2: удаление X ждёт, «К проектам», затем «Э
 
   expect(during.map((frame) => frame.window)).toContain('export');
   expect(new Set(during.map((frame) => frame.open))).toEqual(new Set([DIAGRAM_TWO]));
-  // «Экспорт» отменил уход: проект открыт
+  // «Export» called off the leaving
   await expect(byTestId(page, 'project-row')).toHaveCount(0);
   const text = await exported(page);
 
@@ -327,7 +322,7 @@ test('F-3: Y читается, «К проектам», затем «Экспо�
   expect(new Set(during.map((frame) => frame.open)), 'под окном всегда одна схема').toEqual(
     new Set([DIAGRAM_TWO]),
   );
-  // «Экспорт» отменил уход: проект открыт
+  // «Export» called off the leaving
   await expect(byTestId(page, 'project-row')).toHaveCount(0);
 });
 

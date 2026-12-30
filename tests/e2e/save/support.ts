@@ -98,6 +98,18 @@ export function saveButton(page: Page): Locator {
   return byTestId(page, 'btn-save');
 }
 
+export function leaveDialog(page: Page): Locator {
+  return byTestId(page, 'leave-dialog');
+}
+
+export function back(page: Page): Locator {
+  return page.getByRole('button', { name: /Back to projects/ });
+}
+
+export function projectRow(page: Page): Locator {
+  return byTestId(page, 'project-row').filter({ hasText: PROJECT });
+}
+
 export function alerts(page: Page): Locator {
   return page.getByRole('alert');
 }

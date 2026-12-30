@@ -1,5 +1,5 @@
-// SSD-374 (проверка SSD-402): под модальным окном Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z и Ctrl+Y не запускают
-// нативный undo/redo браузера, который откатывал поле инспектора за окном и писал это в модель.
+// Under a modal window the undo and redo keys must not reach the native history of the browser: it rolled back the
+// inspector field behind the window and wrote that into the model.
 import { expect, test, type Page } from '@playwright/test';
 import { openExportDialog } from '@tests/e2e/export/support';
 import { blank } from '@tests/e2e/editor/support';
@@ -14,6 +14,7 @@ import {
   startPersistent,
   byTestId,
 } from './support';
+import { inspectorName } from './gesture-support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {
@@ -24,10 +25,6 @@ const UNDO = 'ControlOrMeta+z';
 const REDO = 'ControlOrMeta+Shift+z';
 const CTRL_Y = 'Control+y';
 const NAME = 'Under';
-
-function inspectorName(page: Page) {
-  return byTestId(page, 'inspector-name');
-}
 
 type TestWindow = {
   name: string;
@@ -57,17 +54,14 @@ const WINDOWS: TestWindow[] = [
   },
 ];
 
-/** Имя узла набрано в поле инспектора: у поля есть шаг нативной истории «набор имени». */
+/** The field then has a native history step for the typed name. */
 async function withNativeUndo(page: Page): Promise<void> {
   await startPersistent(page, { isAutosaveOn: false });
   await addSelectedNode(page, NAME);
   await expect(inspectorName(page)).toBeFocused();
 }
 
-/**
- * Имя набрано и тут же отменено нативно, в самом поле: у поля есть шаг нативного повтора, который вернул бы
- * имя NAME. Возвращает имя после отмены (прежнее имя узла).
- */
+/** Typed and undone natively in the field, so a native redo step would bring the name back. Returns the former name. */
 async function withNativeRedo(page: Page): Promise<string> {
   await withNativeUndo(page);
   await page.keyboard.press(UNDO);
@@ -90,7 +84,7 @@ for (const testWindow of WINDOWS) {
       await testWindow.close(page);
       await expect(inspectorName(page)).toHaveValue(NAME);
       await expect(nodeByName(page, NAME)).toHaveCount(1);
-      // контроль: после окна клавиша доходит до листа, отмена листа снимает имя
+      // control: after the window the key reaches the sheet
       await blank(page);
       await page.keyboard.press(UNDO);
       await expect(nodeByName(page, NAME)).toHaveCount(0);

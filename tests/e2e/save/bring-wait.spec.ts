@@ -22,20 +22,12 @@ import {
   rename,
   waitParked,
 } from './held-support';
-import { expectState, schemaItem, byTestId } from './support';
+import { byTestId, catchStorageMaps, expectState, isFileLive, schemaItem } from './support';
 
-// SSD-946, S-9 глазами человека: X убрала другая программа, контракты X только в окне, стоит жёлтая полоса. Человек
-// выбирает другую схему или создаёт новую и, пока диск занят, сохраняет X; запись её контрактов отказывает. X остаётся
-// открытой с красной полосой, и Ctrl+S кладёт контракты на диск. Контроль: без отказа открывается следующая схема.
-// Все строки сценариев - tests/editor/stale-project/bring-wait.test.ts.
+// Another program removes X while its contracts are only in the window. A refused write of them must leave X open and
+// red, not lose them. The rest of the cases: tests/editor/stale-project/bring-wait.test.ts.
 
 test.use({ locale: 'en-US' });
-
-declare global {
-  interface Window {
-    __MAPS__?: Set<Map<unknown, unknown>>;
-  }
-}
 
 const OF_CONTRACTS = "Could not save the diagram's contracts.";
 const Y1 = 'Flow 2b';
@@ -45,28 +37,12 @@ function bar(page: Page) {
   return page.getByRole('button', { name: /^save diagram/i });
 }
 
-/** Файл хранилища страницы, каким его видит приложение: стирания у тестовой ручки нет, файл убирают из карты. */
-function live(page: Page, path: string): Promise<boolean> {
-  return page.evaluate((filePath) => [...window.__MAPS__!].some((map) => map.has(filePath)), path);
-}
-
-/** Контракт X изменён и сохранён, открыт лист; потом X пропала, и окно это узнало по своей записи: Y переименована. */
+/** The window learns that X is gone only from a write of its own, hence the renaming of Y. */
 async function lost(page: Page): Promise<{ contractsPath: string; errors: string[] }> {
   const errors: string[] = [];
 
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript(() => {
-    const maps = (window.__MAPS__ = new Set());
-    const set = Map.prototype.set;
-
-    Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) {
-        maps.add(this);
-      }
-
-      return set.call(this, key, value);
-    };
-  });
+  await catchStorageMaps(page);
   await heldDisk(page);
   await start(page, { autosave: false, contract: true });
   await clickEdge(page, 'e_1');
@@ -80,7 +56,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
   await expectState(page, 'saved');
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
-  // пока виды сменяются, на странице оба, и у каждого своя строка состояния
+  // while the views change both are on the page, each with its own status line
   await expect(byTestId(page, 'save-status')).toHaveCount(1);
   await expect(schemaItem(page, DIAGRAM_TWO)).toBeVisible();
 
@@ -98,7 +74,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
   const sheet = manifest.replace(/project\.json$/, entry!.file);
   const contractsPath = sheet.replace(/\.json$/, '.contracts.json');
 
-  expect(await live(page, contractsPath)).toBe(true);
+  expect(await isFileLive(page, contractsPath)).toBe(true);
   await page.evaluate(
     async ([path, text, ...gone]) => {
       await window.__SSD_TEST__!.putFile(path!, text!);
@@ -111,7 +87,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
     },
     [manifest, JSON.stringify({ ...raw, schemas: rest }), sheet, contractsPath],
   );
-  expect(await live(page, contractsPath)).toBe(false);
+  expect(await isFileLive(page, contractsPath)).toBe(false);
   await rename(page, { from: DIAGRAM_TWO, to: Y1 });
   await page.keyboard.press('Enter');
   await expect(bar(page)).toBeVisible();
@@ -143,6 +119,31 @@ const WAYS = {
   },
 };
 
+interface Unwritten {
+  contractsPath: string;
+  list: string[];
+}
+
+async function expectLeftOpen(page: Page, { contractsPath, list }: Unwritten): Promise<void> {
+  await expectState(page, 'error');
+  await expect.poll(() => onDisk(page)).toEqual(list);
+  await expect(page.locator('main [inert]')).toHaveCount(0);
+  expect(await openName(page)).toBe(DIAGRAM_ONE);
+  await expect(alerts(page).filter({ hasText: OF_CONTRACTS })).toHaveCount(1);
+  await expect(alerts(page)).toHaveCount(1);
+  await expect(alerts(page)).toContainText(contractsPath);
+  await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
+  expect(await isFileLive(page, contractsPath)).toBe(false);
+}
+
+async function expectContractsWritten(page: Page, contractsPath: string): Promise<void> {
+  await expectState(page, 'saved');
+  await expect(alerts(page)).toHaveCount(0);
+  expect(await isFileLive(page, contractsPath)).toBe(true);
+  expect(await fileText(page, contractsPath)).toContain('mine');
+  expect(await openName(page)).toBe(DIAGRAM_ONE);
+}
+
 for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
   test(`S-9: ${name}, запись контрактов отказывает: X открыта, красная полоса, Ctrl+S`, async ({
     page,
@@ -155,28 +156,16 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     await page.evaluate((filePath) => window.__SSD_TEST__!.failNextWrite(filePath), contractsPath);
     await release(page, 20);
 
-    await expectState(page, 'error');
-    await expect.poll(() => onDisk(page)).toEqual(list);
-    await expect(page.locator('main [inert]')).toHaveCount(0);
-    expect(await openName(page)).toBe(DIAGRAM_ONE);
-    await expect(alerts(page).filter({ hasText: OF_CONTRACTS })).toHaveCount(1);
-    await expect(alerts(page)).toHaveCount(1);
-    await expect(alerts(page)).toContainText(contractsPath);
-    await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
-    expect(await live(page, contractsPath)).toBe(false);
+    await expectLeftOpen(page, { contractsPath, list });
 
-    // лист живой: узел берёт выделение и сдвиг, сдвиг отменяется
+    // the sheet is alive under the red bar
     await byTestId(page, 'canvas-node').filter({ hasText: 'Alpha' }).click();
     await expect(byTestId(page, 'inspector-name')).toHaveValue('Alpha');
 
     await page.keyboard.press('ControlOrMeta+s');
-    await expectState(page, 'saved');
-    await expect(alerts(page)).toHaveCount(0);
-    expect(await live(page, contractsPath)).toBe(true);
-    expect(await fileText(page, contractsPath)).toContain('mine');
-    expect(await openName(page)).toBe(DIAGRAM_ONE);
+    await expectContractsWritten(page, contractsPath);
 
-    // и тот же переход теперь уводит
+    // the move that was held back before
     await schemaItem(page, Y1).getByText(Y1, { exact: true }).click();
     await expect.poll(() => openName(page)).toBe(Y1);
     await expect(alerts(page)).toHaveCount(0);
@@ -195,7 +184,7 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     await expect.poll(() => openName(page)).toBe(next);
     await expect.poll(() => onDisk(page)).toEqual(list);
     await expectState(page, 'saved');
-    await expect.poll(() => live(page, contractsPath)).toBe(true);
+    await expect.poll(() => isFileLive(page, contractsPath)).toBe(true);
     expect(await fileText(page, contractsPath)).toContain('mine');
     await expect(alerts(page)).toHaveCount(0);
     await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
@@ -203,7 +192,12 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
   });
 }
 
-/** «Экспорт» - начатое поверх X, и X остаётся под его окном (SSD-905); «Настройки» новую схему не держат. */
+async function expectHeldByButton(page: Page): Promise<void> {
+  expect(await openName(page), 'под нажатой кнопкой схема прежняя').toBe(DIAGRAM_ONE);
+  await expect(dialogs(page)).toHaveCount(0);
+}
+
+/** «Export» begins over X, so X stays under its window; «Settings» does not hold the new diagram back */
 const BUTTONS = [
   { button: 'Export', under: DIAGRAM_ONE },
   { button: 'Settings', under: ZULU },
@@ -233,11 +227,10 @@ for (const { button, under } of BUTTONS) {
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
     await release(page, 10);
-    // меньше предела ожидания в 1 с
-    await expect.poll(() => live(page, contractsPath)).toBe(true);
+    // shorter than the 1 s limit of the wait
+    await expect.poll(() => isFileLive(page, contractsPath)).toBe(true);
     await pause(page, 250);
-    expect(await openName(page), 'под нажатой кнопкой схема прежняя').toBe(DIAGRAM_ONE);
-    await expect(dialogs(page)).toHaveCount(0);
+    await expectHeldByButton(page);
 
     await page.mouse.up();
     await expect(dialogs(page).getByRole('heading', { name: button, exact: true })).toHaveCount(1);

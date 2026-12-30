@@ -6,17 +6,24 @@ import {
   openWorld,
   QUEUE_WORLD,
 } from '@tests/e2e/contracts/support/world';
-import { alerts, expectState, filesOf, saveButton, setAutosave, byTestId } from './support';
+import {
+  alerts,
+  expectState,
+  filesOf,
+  saveButton,
+  setAutosave,
+  byTestId,
+  catchStorageMaps,
+  isFileLive,
+} from './support';
 
-// SSD-938, S-1 (первая строка), S-4 (вторая) и S-7 (первая) глазами человека: красная полоса говорит о той записи,
-// которая отказала, а не о том, что правлено в окне. Остальные строки - tests/editor/stale-project/refused-part.test.tsx.
-// Тексты - из docs/contracts/ux.md («Ошибка сохранения контрактов»), английская колонка.
+// The red bar speaks of the write that was refused, not of what was edited. The rest:
+// tests/editor/stale-project/refused-part.test.tsx; texts from docs/contracts/ux.md, the English column.
 
 test.use({ locale: 'en-US' });
 
 declare global {
   interface Window {
-    __MAPS__?: Set<Map<unknown, unknown>>;
     __REFUSED__?: string[];
   }
 }
@@ -31,17 +38,12 @@ const MESSAGE = {
   direction: 'forward',
 };
 
-/** Две схемы не нужны: запись возвращает переименование самой схемы. Автосохранение выключено. */
+/** One diagram is enough: renaming it brings its entry back. */
 async function start(page: Page) {
   await page.addInitScript(() => {
-    const maps = (window.__MAPS__ = new Set());
     const set = Map.prototype.set;
 
     Map.prototype.set = function (key: unknown, value: unknown) {
-      if (typeof key === 'string' && key.startsWith('/projects')) {
-        maps.add(this);
-      }
-
       if (typeof key === 'string' && window.__REFUSED__?.includes(key)) {
         throw new Error('refused');
       }
@@ -49,6 +51,8 @@ async function start(page: Page) {
       return set.call(this, key, value);
     };
   });
+  // installed second, so a refused write still tells which map holds the files
+  await catchStorageMaps(page);
   const { contractsPath } = await openWorld(page, {
     ...QUEUE_WORLD,
     contracts: { e_oq: [MESSAGE] },
@@ -65,12 +69,7 @@ async function start(page: Page) {
 
 type Paths = Awaited<ReturnType<typeof start>>;
 
-/** Файл хранилища страницы, каким его видит приложение: стирания у тестовой ручки нет, файл убирают из карты. */
-function live(page: Page, path: string): Promise<boolean> {
-  return page.evaluate((filePath) => [...window.__MAPS__!].some((map) => map.has(filePath)), path);
-}
-
-/** Другая программа: записи схемы в project.json нет, её контракты стёрты, лист лежит. */
+/** Another program: the entry of the diagram and its contracts are gone, the sheet stays. */
 async function lose(page: Page, { contractsPath, schemaPath, manifest }: Paths): Promise<void> {
   const raw = JSON.parse((await fileText(page, manifest))!) as { schemas: { file: string }[] };
   const rest = raw.schemas.filter((schema) => !schemaPath.endsWith(schema.file));
@@ -86,10 +85,9 @@ async function lose(page: Page, { contractsPath, schemaPath, manifest }: Paths):
     },
     [manifest, JSON.stringify({ ...raw, schemas: rest }), contractsPath] as const,
   );
-  expect(await live(page, contractsPath)).toBe(false);
+  expect(await isFileLive(page, contractsPath)).toBe(false);
 }
 
-/** Схему переименовали: её запись снова в project.json. */
 async function bringBack(page: Page, { schemaPath, manifest }: Paths): Promise<void> {
   const item = byTestId(page, 'schema-item').first();
 
@@ -105,7 +103,6 @@ async function bringBack(page: Page, { schemaPath, manifest }: Paths): Promise<v
     .toContain(schemaPath.split('/').pop()!);
 }
 
-/** Название сообщения связи `e_oq` правят в «Контрактах», человек возвращается к листу. */
 async function editContract(page: Page): Promise<void> {
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
@@ -118,11 +115,11 @@ async function editContract(page: Page): Promise<void> {
   await expectState(page, 'dirty');
   await page.getByRole('button', { name: 'Back to list' }).click();
   await page.getByRole('button', { name: 'Back to schema' }).click();
-  // пока виды сменяются, на странице оба, и у каждого своя строка состояния
+  // while the views change both are on the page, each with its own status line
   await expect(byTestId(page, 'save-status')).toHaveCount(1);
 }
 
-/** Узел `Inventory` сдвинут стрелкой: правка одного листа. */
+/** an edit of the sheet alone */
 async function nudge(page: Page): Promise<void> {
   await byTestId(page, 'canvas-node').filter({ hasText: 'Inventory' }).click();
   await page.keyboard.press('ArrowRight');
@@ -136,14 +133,13 @@ function refuse(page: Page, end: string) {
   return page.evaluate((suffix) => window.__SSD_TEST__!.failNextWrite(suffix), end);
 }
 
-/** Запись этих файлов отказывает, пока список не сменят: `failNextWrite` помнит только один отказ. */
+/** `failNextWrite` remembers one refusal only. */
 function refuseAll(page: Page, ...files: string[]) {
   return page.evaluate((all) => {
     window.__REFUSED__ = all;
   }, files);
 }
 
-/** Полоса одна: о какой части, какой путь, и другой части в ней нет. */
 async function barIs(page: Page, text: string, path: string): Promise<void> {
   await expectState(page, 'error');
   await expect(alerts(page)).toHaveCount(1);
@@ -180,7 +176,7 @@ test('S-4: отказали обе записи - о схеме; правку л
   await nudge(page);
   await refuseAll(page, paths.schemaPath, paths.contractsPath);
   await saveButton(page).click();
-  // путь того файла, о котором полоса говорит (SSD-943, FR-2)
+  // the path of the very file the bar speaks of
   await barIs(page, OF_SCHEMA, paths.schemaPath);
   await undo(page);
   await barIs(page, OF_SCHEMA, paths.schemaPath);
@@ -204,7 +200,7 @@ test('S-7: контракты разворота отказали, развор�
   await expect(byTestId(page, 'inspector-from')).toContainText('Order Service');
   await lose(page, paths);
   await bringBack(page, paths);
-  await expect.poll(() => live(page, paths.contractsPath)).toBe(true);
+  await expect.poll(() => isFileLive(page, paths.contractsPath)).toBe(true);
   await expectState(page, 'dirty');
   await expect(byTestId(page, 'save-status')).toContainText('Unsaved');
   await expect(alerts(page)).toHaveCount(0);

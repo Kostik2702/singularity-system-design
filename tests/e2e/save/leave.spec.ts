@@ -8,7 +8,6 @@ import {
   failNextWrite,
   FIRST_SCHEMA,
   nodeByName,
-  PROJECT,
   recordDialogs,
   reloadAndReopen,
   reopen,
@@ -17,10 +16,13 @@ import {
   startPersistent,
   status,
   byTestId,
+  back,
+  leaveDialog,
+  projectRow,
 } from './support';
 
-// UX-11 (SSD-351), проверка SSD-367. Ожидания — из спеки docs/ux-review/2026-12-12-ux-epic.md, «### UX-11»
-// (критерии 7–10) и решения владельца C-02 / «UX-11, сбой автозаписи» (§6). Тексты — en.json (`closing.leave*`).
+// Expectations come from the leaving section of docs/ux-review/2026-12-12-ux-epic.md and the owner's decision on a
+// failed autosave; the texts from en.json (`closing.leave*`).
 
 test.use({ locale: 'en-US' });
 
@@ -30,29 +32,17 @@ test.beforeEach(({ page }) => {
 
 const SECOND = 'Second';
 
-function dialog(page: Page) {
-  return byTestId(page, 'leave-dialog');
-}
-
-function back(page: Page) {
-  return page.getByRole('button', { name: /Back to projects/ });
-}
-
-function projectRow(page: Page) {
-  return byTestId(page, 'project-row').filter({ hasText: PROJECT });
-}
-
-/** Уход не случился: экран схемы на месте, списка проектов нет, вопрос открыт. */
+/** The leaving did not happen. */
 async function expectAsked(page: Page, schema: string) {
-  await expect(dialog(page)).toBeVisible();
+  await expect(leaveDialog(page)).toBeVisible();
   await expect(byTestId(page, 'title-block')).toBeVisible();
   await expect(projectRow(page)).toHaveCount(0);
-  await expect(dialog(page).getByRole('heading')).toHaveText('Save changes?');
+  await expect(leaveDialog(page).getByRole('heading')).toHaveText('Save changes?');
   await expect(byTestId(page, 'leave-dialog-text')).toHaveText(
     `Diagram “${schema}” has unsaved changes.`,
   );
-  // те же три ответа и тот же порядок, что у «Закрыть окно?»: Отмена, Не сохранять, Сохранить
-  await expect(dialog(page).locator('button[data-testid^="leave-"]')).toHaveText([
+  // the same three answers in the same order as in «Close the window?»
+  await expect(leaveDialog(page).locator('button[data-testid^="leave-"]')).toHaveText([
     'Cancel',
     "Don't save",
     'Save',
@@ -61,10 +51,10 @@ async function expectAsked(page: Page, schema: string) {
 
 async function answer(page: Page, which: 'cancel' | 'discard' | 'save') {
   await byTestId(page, `leave-${which}`).click();
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(leaveDialog(page)).toHaveCount(0);
 }
 
-/** Новая схема через «+»: имя и Enter, без ожидания результата (может появиться вопрос). */
+/** Does not wait for the result: a question may come up. */
 async function startCreate(page: Page, name: string) {
   await byTestId(page, 'create-schema').click();
   await page.getByRole('textbox', { name: 'Diagram name' }).fill(name);
@@ -89,15 +79,15 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
       }
 
       if (how === 'outside') {
-        // подложка окна
+        // the backdrop of the window
         await page.mouse.click(50, 450);
       }
 
-      await expect(dialog(page)).toHaveCount(0);
+      await expect(leaveDialog(page)).toHaveCount(0);
       await expect(projectRow(page)).toHaveCount(0);
       await expect(nodeByName(page, 'Kept')).toHaveCount(1);
       await expectState(page, 'dirty');
-      // ответ ничего не записал: после перезагрузки правки нет
+      // the answer wrote nothing
       await reloadAndReopen(page);
       await expect(nodeByName(page, 'Kept')).toHaveCount(0);
     });
@@ -138,7 +128,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
     await startPersistent(page, { isAutosaveOn: false });
     await back(page).click();
     await expect(projectRow(page)).toHaveCount(1);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(leaveDialog(page)).toHaveCount(0);
 
     await reopen(page);
     await addSelectedNode(page, 'Written');
@@ -146,7 +136,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
     await expectState(page, 'saved');
     await back(page).click();
     await expect(projectRow(page)).toHaveCount(1);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(leaveDialog(page)).toHaveCount(0);
   });
 
   test('L5 каталог 7.2 п.13: Delete под открытым вопросом не меняет лист', async ({ page }) => {
@@ -156,7 +146,7 @@ test.describe('UX-11 кр. 7: «К проектам» при выключенн�
     await expectAsked(page, FIRST_SCHEMA);
     await page.keyboard.press('Delete');
     await page.keyboard.press('Backspace');
-    await expect(dialog(page)).toBeVisible();
+    await expect(leaveDialog(page)).toBeVisible();
     await answer(page, 'cancel');
     await expect(nodeByName(page, 'Under')).toHaveCount(1);
   });
@@ -194,7 +184,7 @@ test.describe('UX-11 кр. 8: смена схемы при выключенно�
     await expect(schemaItem(page, FIRST_SCHEMA)).toHaveAttribute('data-active', 'true');
     await schemaItem(page, SECOND).click();
     await expect(schemaItem(page, SECOND)).toHaveAttribute('data-active', 'true');
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(leaveDialog(page)).toHaveCount(0);
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
     await reloadAndReopen(page, SECOND);
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
@@ -251,9 +241,8 @@ test.describe('UX-11 кр. 8: создание схемы при выключе�
 });
 
 /**
- * Постоянный сбой записи (диск полон, нет прав): тестовая ручка умеет только «следующая запись падает»,
- * а тихое сохранение ухода пишет дважды (flush, затем save). Ручка взводится заново каждые 5 мс, а
- * каждая операция хранилища ждёт 50 мс таймера, так что флаг снова взведён к каждой записи.
+ * A lasting write failure: the handle only fails the next write, and the silent save of leaving writes twice. So it is
+ * armed every 5 ms, while each storage operation takes 50 ms: the flag is up again for every write.
  */
 async function failAllWrites(page: Page) {
   await setDelay(page, 50);
@@ -267,7 +256,7 @@ async function failAllWrites(page: Page) {
   });
 }
 
-/** Сбой кончился. Последний взвод может остаться: одна следующая запись ещё падает (тихое сохранение повторяет). */
+/** The last arming may remain: one more write fails, and the silent save retries. */
 async function stopFailing(page: Page) {
   await page.evaluate(() =>
     window.clearInterval((window as unknown as { __failId: number }).__failId),
@@ -276,7 +265,7 @@ async function stopFailing(page: Page) {
 }
 
 test.describe('UX-11, решение владельца C-02: автосохранение включено, запись упала', () => {
-  /** Узел 'One' записан; правка 'Two' не записалась; следующая запись (тихое сохранение ухода) тоже падает. */
+  /** The next write, the silent save of leaving, fails too. */
   async function failedThenLeave(page: Page) {
     await startPersistent(page, { isAutosaveOn: true });
     await addSelectedNode(page, 'One');
@@ -287,8 +276,8 @@ test.describe('UX-11, решение владельца C-02: автосохра
     await failAllWrites(page);
     await back(page).click();
     await expectAsked(page, FIRST_SCHEMA);
-    // текст ошибки в окне, как у закрытия окна
-    await expect(dialog(page).getByRole('alert')).toContainText('Could not save the diagram.');
+    // the same error text as on closing the window
+    await expect(leaveDialog(page).getByRole('alert')).toContainText('Could not save the diagram.');
   }
 
   async function expectNoLeftWindow(page: Page) {
@@ -308,8 +297,8 @@ test.describe('UX-11, решение владельца C-02: автосохра
     await failedThenLeave(page);
     await answer(page, 'discard');
     await expect(projectRow(page)).toHaveCount(1);
-    // отброшенная правка не считается «не сохранённой при уходе»: окна «Changes were not saved» нет.
-    // Сначала над списком проектов (там окно закрыло бы строку проекта), потом в открытом заново проекте
+    // a discarded edit does not count as unsaved on leaving. Checked over the project list first (the window would
+    // cover the project row), then in the reopened project.
     await expectNoLeftWindow(page);
     await reopen(page);
     await expect(nodeByName(page, 'One')).toHaveCount(1);
@@ -337,7 +326,6 @@ test.describe('UX-11, решение владельца C-02: автосохра
   });
 });
 
-/** Текст статуса каждые 100 мс, пока идёт `during`, и ещё `tailMs` после. */
 async function pollStatus(page: Page, during: () => Promise<void>, tailMs: number) {
   await page.evaluate(() => {
     const testWindow = window as unknown as { __poll: string[]; __pollId: number };
@@ -350,7 +338,7 @@ async function pollStatus(page: Page, during: () => Promise<void>, tailMs: numbe
     }, 100);
   });
   await during();
-  await page.waitForTimeout(tailMs); // окно наблюдения критерия 9 (3 с), а не ожидание события
+  await page.waitForTimeout(tailMs); // the observation window of 3 s from the criterion, not a wait for an event
 
   return page.evaluate(() => {
     const testWindow = window as unknown as { __poll: string[]; __pollId: number };
@@ -380,7 +368,7 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
     expect(Date.now() - edited).toBeGreaterThanOrEqual(3000);
     expect(seen.length).toBeGreaterThanOrEqual(25);
     expect(seen).not.toContain('Unsaved');
-    // контроль: опрос застал время ожидания записи (условие, при котором раньше горело «Unsaved»)
+    // control: the polling caught the wait for the write, where «Unsaved» used to show
     expect(seen).toContain('Saving');
     expect(seen.at(-1)).toBe('Saved');
   });
@@ -415,12 +403,12 @@ test.describe('UX-11 кр. 9–10: статус сохранения', () => {
         locator.evaluate((element) => getComputedStyle(element).color);
 
       expect(await color(status(page))).not.toBe(await color(label));
-      // контроль: в «Saved» значок другой (галочка), а цвет текста — как у подписи (иначе сравнение ничего не значит)
+      // control: «Saved» has another icon and the text colour of the label, else the comparison means nothing
       await byTestId(page, 'btn-save').click();
       await expectState(page, 'saved');
       expect(await color(status(page))).toBe(await color(label));
 
-      // контраст «Unsaved»: правило color-contrast выполнялось на этом узле и не нашло нарушений
+      // the color-contrast rule ran on this node and found nothing
       await addSelectedNode(page, 'Marked again', { x: 520, y: 320 });
       await expectState(page, 'dirty');
       const results = await new AxeBuilder({ page })

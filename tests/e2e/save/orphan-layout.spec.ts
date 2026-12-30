@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import {
   SNAPSHOT_KEY,
   connect,
@@ -15,10 +15,17 @@ import {
   openSettings,
   themeAttribute,
 } from '@tests/e2e/projects/support';
-import { PERSIST_URL, expectState, failNextWrite, recordDialogs, setAutosave } from './support';
+import {
+  PERSIST_URL,
+  expectState,
+  failNextWrite,
+  recordDialogs,
+  setAutosave,
+  catchStorageMaps,
+} from './support';
 
-// SSD-186: the bar of the removed `layout` entries in a real browser: languages, themes, its place among the other
-// yellow bars and in a 960x600 window. Expectations come from the scenarios of the ticket.
+// The bar of the removed `layout` entries in a real browser: languages, themes, its place among the other yellow bars
+// and in a 960x600 window.
 
 test.beforeEach(({ page }) => {
   recordDialogs(page);
@@ -149,6 +156,243 @@ for (const [language, locale] of [
   }
 }
 
+/** A second entry of the same file and a second schema, to be renamed. */
+async function addSharedAndSecond(page: Page): Promise<void> {
+  await page.evaluate((key) => {
+    const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
+    const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
+    const schema = snap.nodes.find((node) => /\/schemas\/[^/]+\.json$/.test(node.path))!;
+    const raw = JSON.parse(atob(manifest.data!)) as {
+      schemas: { id: string; name: string; file: string }[];
+    };
+
+    raw.schemas.push({ id: 'sch_dup', name: 'Payment', file: raw.schemas[0]!.file });
+    raw.schemas.push({ id: 'sch_z', name: 'Delivery', file: 'schemas/z.json' });
+    manifest.data = btoa(JSON.stringify(raw));
+    snap.nodes.push({
+      ...schema,
+      path: schema.path.replace(/[^/]+$/, 'z.json'),
+      data: btoa(
+        JSON.stringify({
+          ...JSON.parse(atob(schema.data!)),
+          id: 'sch_z',
+          name: 'Delivery',
+        }),
+      ),
+    });
+    sessionStorage.setItem(key, JSON.stringify(snap));
+  }, SNAPSHOT_KEY);
+}
+
+/** The refusal of a creation first, while nothing is unsaved: afterwards a question would come. */
+async function raiseRedBars(page: Page): Promise<void> {
+  await failNextWrite(page);
+  await byTestId(page, 'create-schema').click();
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill('Refused');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await failNextWrite(page);
+  await dropNode(page, 'service', { x: 200, y: 300 });
+  await page.keyboard.press('ControlOrMeta+s');
+  await expectState(page, 'error');
+  await expect(page.getByRole('alert')).toHaveCount(2);
+}
+
+/** Another program leaves only the schema «Delivery» in project.json and erases the other sheets. */
+async function dropAllButDelivery(page: Page): Promise<void> {
+  await page.evaluate(async (key) => {
+    const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
+    const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
+    const raw = JSON.parse(atob(manifest.data!)) as { schemas: { id: string; name: string }[] };
+
+    raw.schemas = raw.schemas.filter((schema) => schema.name === 'Delivery');
+    await window.__SSD_TEST__!.putFile(manifest.path, JSON.stringify(raw));
+
+    const maps = window.__MAPS__;
+
+    if (maps === undefined) {
+      throw new Error('catchStorageMaps was not called before the page loaded');
+    }
+
+    for (const map of maps) {
+      for (const key of [...map.keys()]) {
+        if (String(key).includes('/schemas/') && !String(key).endsWith('z.json')) {
+          map.delete(key);
+        }
+      }
+    }
+  }, SNAPSHOT_KEY);
+}
+
+async function renameDelivery(page: Page): Promise<void> {
+  const row = byTestId(page, 'schema-item').filter({ hasText: 'Delivery' });
+
+  await row.hover();
+  await row.getByRole('button', { name: 'Rename' }).click();
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill('Delivery 2');
+  await page.keyboard.press('Enter');
+}
+
+const BARS_IN_ORDER = [
+  /pointed to the file/,
+  /removed 2 edges attached/,
+  /removed 3 saved positions/,
+  /beyond|limit|outside/i,
+];
+
+/** The yellow bars in their order, the red ones under them, nothing scrolled away; gives the box of the area. */
+async function expectBarsOnTop(page: Page, all: string[]) {
+  BARS_IN_ORDER.forEach((text, at) => expect(all[at]).toMatch(text));
+  const bottom = (await area(page).boundingBox())!;
+
+  for (const red of await page.getByRole('alert').all()) {
+    expect((await red.boundingBox())!.y).toBeGreaterThanOrEqual(bottom.y + bottom.height - 1);
+  }
+
+  expect(bottom.height).toBeLessThanOrEqual(191);
+  expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
+
+  return bottom;
+}
+
+interface Measured {
+  all: string[];
+  area: { x: number; y: number; width: number; height: number };
+}
+
+async function recordBars(page: Page, info: TestInfo, measured: Measured): Promise<void> {
+  info.annotations.push({
+    type: 'measure',
+    description: JSON.stringify({
+      ...measured,
+      canvas: await byTestId(page, 'canvas').boundingBox(),
+    }),
+  });
+  console.log('MEASURE-ALL', info.annotations.at(-1)!.description);
+  await page.screenshot({ path: info.outputPath('all-bars.png') });
+}
+
+async function closeOpeningBars(page: Page, all: string[]): Promise<void> {
+  let left = all;
+
+  for (const own of [BARS_IN_ORDER[2]!, BARS_IN_ORDER[1]!, BARS_IN_ORDER[0]!]) {
+    await yellow(page).filter({ hasText: own }).getByRole('button', { name: 'Dismiss' }).click();
+    left = left.filter((text) => !own.test(text));
+    expect(await yellow(page).allTextContents()).toEqual(left);
+    // the save error stays; the refusal of the creation went with the renaming, as any notice does
+    await expect(page.getByRole('alert')).toHaveCount(1);
+  }
+}
+
+/**
+ * Told by geometry and by what lies on top, not by pixels: with subpixel antialiasing the same text is painted
+ * differently in a box that scrolls and in one that does not.
+ */
+async function expectNoScrollBox(page: Page): Promise<void> {
+  const view = await area(page).evaluate((element) => ({
+    overflow: getComputedStyle(element).overflowY,
+    scrollbar: (element as HTMLElement).offsetWidth - element.clientWidth,
+    bottom: element.getBoundingClientRect().bottom,
+    lastBar: [...element.querySelectorAll('[role=status]')].at(-1)!.getBoundingClientRect().bottom,
+  }));
+
+  // a headless browser hides the scroll bars: `scroll` shows only in the style
+  expect(view.overflow).not.toBe('scroll');
+  expect(view.scrollbar).toBe(0);
+  expect(view.lastBar).toBeCloseTo(view.bottom, 1);
+  expect((await byTestId(page, 'canvas').boundingBox())!.y).toBeCloseTo(view.bottom, 1);
+}
+
+/** On top of every text and button of the two bars there is the bar itself. */
+async function expectNothingCovers(page: Page): Promise<void> {
+  const hits = await area(page).evaluate((element) => {
+    // an overlay that lets the clicks through still hides the bar
+    const style = document.createElement('style');
+
+    style.textContent = '*, *::before, *::after { pointer-events: auto !important }';
+    document.head.append(style);
+    const targets: [Element, DOMRect][] = [];
+    let [texts, buttons] = [0, 0];
+
+    for (const bar of element.querySelectorAll('[role=status]')) {
+      const walker = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
+
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const range = document.createRange();
+
+        range.selectNodeContents(node);
+
+        for (const rect of range.getClientRects()) {
+          targets.push([node.parentElement!, rect]);
+          texts += 1;
+        }
+      }
+
+      for (const button of bar.querySelectorAll('button')) {
+        targets.push([button, button.getBoundingClientRect()]);
+        buttons += 1;
+      }
+    }
+
+    const spots = [0.02, 0.25, 0.5, 0.75, 0.98].flatMap((across) =>
+      [0.2, 0.5, 0.8].map((down) => [across, down] as const),
+    );
+    const covered = targets.flatMap(([own, { left, top, width, height }]) =>
+      spots
+        .map(([across, down]) => [left + width * across, top + height * down] as const)
+        .filter(([x, y]) => !own.contains(document.elementFromPoint(x, y)))
+        .map(([x, y]) => `${Math.round(x)},${Math.round(y)}`),
+    );
+
+    style.remove();
+
+    return { texts, buttons, covered };
+  });
+
+  expect(hits.texts).toBeGreaterThanOrEqual(2);
+  expect(hits.buttons).toBe(2);
+  expect(hits.covered).toEqual([]);
+}
+
+function geometryOf(page: Page) {
+  return page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    const box = ({ x, y, width, height }: DOMRect) => [x, y, width, height];
+    const lines: number[][] = [];
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+
+      range.selectNodeContents(node);
+      lines.push(...[...range.getClientRects()].map(box));
+    }
+
+    return {
+      bars: main.querySelectorAll('[data-testid=warning-bars] [role=status]').length,
+      elements: [...main.querySelectorAll('*')].map((element) =>
+        box(element.getBoundingClientRect()),
+      ),
+      lines,
+    };
+  });
+}
+
+/** Every element and line of text stays where it was when the box no longer cuts anything. */
+async function expectCutsNothing(page: Page): Promise<void> {
+  const before = await geometryOf(page);
+
+  expect(before.bars).toBe(2);
+  await area(page).hover();
+  await page.mouse.wheel(0, 500);
+  expect(await area(page).evaluate((element) => element.scrollTop)).toBe(0);
+  await area(page).evaluate((element) => {
+    element.style.overflow = 'visible';
+  });
+  expect(await geometryOf(page)).toEqual(before);
+}
+
 test.describe('the place of the bars', () => {
   test.use({ locale: 'en-US', colorScheme: 'light' });
 
@@ -173,47 +417,9 @@ test.describe('the place of the bars', () => {
     page,
   }, info) => {
     test.slow();
-    // the handle of the page cannot erase a file: the maps of the storage are caught (as in schema-gone.spec.ts)
-    await page.addInitScript(() => {
-      const testWindow = window as unknown as { maps: Set<Map<unknown, unknown>> };
-
-      testWindow.maps = new Set();
-      const set = Map.prototype.set;
-
-      Map.prototype.set = function (key: unknown, value: unknown) {
-        if (typeof key === 'string' && key.startsWith('/projects')) {
-          testWindow.maps.add(this);
-        }
-
-        return set.call(this, key, value);
-      };
-    });
+    await catchStorageMaps(page);
     await prepare(page, { orphans: 3, noteEdges: 2, beyond: true });
-    // a second entry of the same file (SSD-796) and a second schema, to be renamed
-    await page.evaluate((key) => {
-      const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
-      const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
-      const schema = snap.nodes.find((node) => /\/schemas\/[^/]+\.json$/.test(node.path))!;
-      const raw = JSON.parse(atob(manifest.data!)) as {
-        schemas: { id: string; name: string; file: string }[];
-      };
-
-      raw.schemas.push({ id: 'sch_dup', name: 'Payment', file: raw.schemas[0]!.file });
-      raw.schemas.push({ id: 'sch_z', name: 'Delivery', file: 'schemas/z.json' });
-      manifest.data = btoa(JSON.stringify(raw));
-      snap.nodes.push({
-        ...schema,
-        path: schema.path.replace(/[^/]+$/, 'z.json'),
-        data: btoa(
-          JSON.stringify({
-            ...JSON.parse(atob(schema.data!)),
-            id: 'sch_z',
-            name: 'Delivery',
-          }),
-        ),
-      });
-      sessionStorage.setItem(key, JSON.stringify(snap));
-    }, SNAPSHOT_KEY);
+    await addSharedAndSecond(page);
     await page.setViewportSize({ width: 960, height: 600 });
     await enter(page);
     await expect(yellow(page)).toHaveCount(4);
@@ -222,84 +428,20 @@ test.describe('the place of the bars', () => {
 
     // the edits are made in a wide window, where the properties panel has room
     await page.setViewportSize({ width: 1280, height: 800 });
-    // the refusal of a creation first, while nothing is unsaved: afterwards a question would come
-    await failNextWrite(page);
-    await byTestId(page, 'create-schema').click();
-    await page.getByRole('textbox', { name: 'Diagram name' }).fill('Refused');
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('alert')).toHaveCount(1);
-    await page.keyboard.press('Escape');
-    await failNextWrite(page);
-    await dropNode(page, 'service', { x: 200, y: 300 });
-    await page.keyboard.press('ControlOrMeta+s');
-    await expectState(page, 'error');
-    await expect(page.getByRole('alert')).toHaveCount(2);
+    await raiseRedBars(page);
     await expect(yellow(page)).toHaveCount(4);
 
-    await page.evaluate(async (key) => {
-      const snap = JSON.parse(sessionStorage.getItem(key)!) as Snap;
-      const manifest = snap.nodes.find((node) => node.path.endsWith('/project.json'))!;
-      const raw = JSON.parse(atob(manifest.data!)) as { schemas: { id: string; name: string }[] };
-
-      raw.schemas = raw.schemas.filter((schema) => schema.name === 'Delivery');
-      await window.__SSD_TEST__!.putFile(manifest.path, JSON.stringify(raw));
-      const { maps } = window as unknown as { maps: Set<Map<unknown, unknown>> };
-
-      for (const map of maps) {
-        for (const key of [...map.keys()]) {
-          if (String(key).includes('/schemas/') && !String(key).endsWith('z.json')) {
-            map.delete(key);
-          }
-        }
-      }
-    }, SNAPSHOT_KEY);
-    const row = byTestId(page, 'schema-item').filter({ hasText: 'Delivery' });
-
-    await row.hover();
-    await row.getByRole('button', { name: 'Rename' }).click();
-    await page.getByRole('textbox', { name: 'Diagram name' }).fill('Delivery 2');
-    await page.keyboard.press('Enter');
+    await dropAllButDelivery(page);
+    await renameDelivery(page);
     await expect(yellow(page)).toHaveCount(5);
     await page.setViewportSize({ width: 960, height: 600 });
 
-    const ORDER = [
-      /pointed to the file/,
-      /removed 2 edges attached/,
-      /removed 3 saved positions/,
-      /beyond|limit|outside/i,
-    ];
     const all = await yellow(page).allTextContents();
+    const bottom = await expectBarsOnTop(page, all);
 
-    ORDER.forEach((text, at) => expect(all[at]).toMatch(text));
-    const bottom = (await area(page).boundingBox())!;
+    await recordBars(page, info, { all, area: bottom });
 
-    for (const red of await page.getByRole('alert').all()) {
-      expect((await red.boundingBox())!.y).toBeGreaterThanOrEqual(bottom.y + bottom.height - 1);
-    }
-
-    expect(bottom.height).toBeLessThanOrEqual(191);
-    expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
-    info.annotations.push({
-      type: 'measure',
-      description: JSON.stringify({
-        all,
-        area: bottom,
-        canvas: await byTestId(page, 'canvas').boundingBox(),
-      }),
-    });
-    console.log('MEASURE-ALL', info.annotations.at(-1)!.description);
-    await page.screenshot({ path: info.outputPath('all-bars.png') });
-
-    // the two bars of the opening, one by one: the others stay
-    let left = all;
-
-    for (const own of [ORDER[2]!, ORDER[1]!, ORDER[0]!]) {
-      await yellow(page).filter({ hasText: own }).getByRole('button', { name: 'Dismiss' }).click();
-      left = left.filter((text) => !own.test(text));
-      expect(await yellow(page).allTextContents()).toEqual(left);
-      // the save error stays; the refusal of the creation went with the renaming, as any notice does
-      await expect(page.getByRole('alert')).toHaveCount(1);
-    }
+    await closeOpeningBars(page, all);
   });
 
   test('a bar of a shared file and the two of the opening at 960x600', async ({ page }, info) => {
@@ -348,107 +490,10 @@ test.describe('the place of the bars', () => {
     console.log('MEASURE-TWO', JSON.stringify(measure));
     expect(measure.scroll).toBe(measure.client);
     expect(measure.top).toBe(0);
-    // The look is told by the geometry and by what lies on top, not by the pixels: with subpixel antialiasing the
-    // same text is painted differently in a box that scrolls and in one that does not (SSD-957).
-    const view = await area(page).evaluate((element) => ({
-      overflow: getComputedStyle(element).overflowY,
-      scrollbar: (element as HTMLElement).offsetWidth - element.clientWidth,
-      bottom: element.getBoundingClientRect().bottom,
-      lastBar: [...element.querySelectorAll('[role=status]')].at(-1)!.getBoundingClientRect()
-        .bottom,
-    }));
+    await expectNoScrollBox(page);
 
-    // a headless browser hides the scroll bars: `scroll` shows only in the style
-    expect(view.overflow).not.toBe('scroll');
-    expect(view.scrollbar).toBe(0);
-    expect(view.lastBar).toBeCloseTo(view.bottom, 1);
-    expect((await byTestId(page, 'canvas').boundingBox())!.y).toBeCloseTo(view.bottom, 1);
+    await expectNothingCovers(page);
 
-    // on top of every text and button of the two bars there is the bar itself
-    const hits = await area(page).evaluate((element) => {
-      // an overlay that lets the clicks through still hides the bar
-      const style = document.createElement('style');
-
-      style.textContent = '*, *::before, *::after { pointer-events: auto !important }';
-      document.head.append(style);
-      const targets: [Element, DOMRect][] = [];
-      let [texts, buttons] = [0, 0];
-
-      for (const bar of element.querySelectorAll('[role=status]')) {
-        const walker = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT);
-
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const range = document.createRange();
-
-          range.selectNodeContents(node);
-
-          for (const rect of range.getClientRects()) {
-            targets.push([node.parentElement!, rect]);
-            texts += 1;
-          }
-        }
-
-        for (const button of bar.querySelectorAll('button')) {
-          targets.push([button, button.getBoundingClientRect()]);
-          buttons += 1;
-        }
-      }
-
-      const covered: string[] = [];
-
-      for (const [own, { left, top, width, height }] of targets) {
-        for (const across of [0.02, 0.25, 0.5, 0.75, 0.98]) {
-          for (const down of [0.2, 0.5, 0.8]) {
-            const [x, y] = [left + width * across, top + height * down];
-
-            if (!own.contains(document.elementFromPoint(x, y))) {
-              covered.push(`${Math.round(x)},${Math.round(y)}`);
-            }
-          }
-        }
-      }
-
-      style.remove();
-
-      return { texts, buttons, covered };
-    });
-
-    expect(hits.texts).toBeGreaterThanOrEqual(2);
-    expect(hits.buttons).toBe(2);
-    expect(hits.covered).toEqual([]);
-
-    // every element and line of text stays where it was when the box no longer cuts anything
-    const geometry = () =>
-      page.evaluate(() => {
-        const main = document.querySelector('main')!;
-        const box = ({ x, y, width, height }: DOMRect) => [x, y, width, height];
-        const lines: number[][] = [];
-        const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const range = document.createRange();
-
-          range.selectNodeContents(node);
-          lines.push(...[...range.getClientRects()].map(box));
-        }
-
-        return {
-          bars: main.querySelectorAll('[data-testid=warning-bars] [role=status]').length,
-          elements: [...main.querySelectorAll('*')].map((element) =>
-            box(element.getBoundingClientRect()),
-          ),
-          lines,
-        };
-      });
-    const before = await geometry();
-
-    expect(before.bars).toBe(2);
-    await area(page).hover();
-    await page.mouse.wheel(0, 500);
-    expect(await area(page).evaluate((element) => element.scrollTop)).toBe(0);
-    await area(page).evaluate((element) => {
-      element.style.overflow = 'visible';
-    });
-    expect(await geometry()).toEqual(before);
+    await expectCutsNothing(page);
   });
 });

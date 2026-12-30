@@ -1,8 +1,6 @@
 /// <reference lib="dom" />
-// SSD-943, S-1, S-2 и S-4 глазами человека: окно ухода и окно закрытия называют то, что не записалось, и файл именно
-// этого отказа; полоса рядом говорит о том же. Собранное приложение с поддельным Tauri (../platform/support.ts): только
-// в нём окно закрывают. Все строки сценариев - tests/editor/stale-project/refused-words.test.tsx. Тексты набраны руками
-// из тикета (G-1) и docs/contracts/ux.md.
+// The leave and close windows name what was not written and the file of that refusal, and the bar says the same. Built
+// application with a fake Tauri: only there a window closes. Texts typed by hand from docs/contracts/ux.md.
 import { expect, test, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import {
@@ -16,6 +14,7 @@ import {
   serveBuilt,
 } from '@tests/e2e/platform/support';
 import { alerts, expectState, saveButton, schemaItem, byTestId } from './support';
+import { destroyed } from './foreign-support';
 
 const ROOT = '/home/user/Documents/singularity-system-design';
 const SETTINGS_FILE = '/home/user/.config/com.singularity.systemdesign/settings.json';
@@ -80,7 +79,6 @@ interface Start {
   size?: { width: number; height: number };
 }
 
-/** Проект из одной схемы: связь `e_1` с одним контрактом, открыт её лист. */
 async function start(page: Page, options: Start): Promise<Paths> {
   const { language, autosave, folder = 'chat', file = 'x' } = options;
   const dir = `${ROOT}/${folder}`;
@@ -123,7 +121,7 @@ async function start(page: Page, options: Start): Promise<Paths> {
         edges: { e_1: { waypoints: [] } },
       },
     }),
-    // сторона в контракте: разворот связи меняет оба файла
+    // a side in the contract: reversing the link changes both files
     [paths.contractsPath]: JSON.stringify({
       formatVersion: 1,
       schemaId: 'sch_x',
@@ -169,14 +167,12 @@ async function start(page: Page, options: Start): Promise<Paths> {
   return paths;
 }
 
-/** С этого мига не пишутся ровно эти файлы. */
 function refuse(page: Page, ...files: string[]) {
   return page.evaluate((all) => {
     (window as unknown as Fake).__REFUSED__ = all;
   }, files);
 }
 
-/** Путь контракта правят в «Контрактах», человек возвращается к листу. */
 async function editContract(page: Page, language: Language): Promise<void> {
   await clickEdge(page, 'e_1');
   await enterContracts(page);
@@ -210,18 +206,17 @@ async function go(page: Page, way: Way) {
   return page.getByRole('dialog');
 }
 
-/** Окно и полоса под ним: слова, причина и путь целиком. */
-async function bothTell(
-  page: Page,
-  language: Language,
-  part: 'contracts' | 'schema',
-  path: string,
-) {
+interface Told {
+  part: 'contracts' | 'schema';
+  path: string;
+}
+
+async function bothTell(page: Page, language: Language, { part, path }: Told) {
   const strings = TEXTS[language];
   const alert = page.getByRole('dialog').getByRole('alert');
 
   await expect(alert).toHaveText(`${strings[part]} ${strings.reason}${path}`);
-  // под окном полоса скрыта от чтения с экрана, но видна
+  // under the window the bar is hidden from screen readers but visible
   const bar = page.getByRole('alert', { includeHidden: true }).filter({
     hasText: `${part === 'contracts' ? strings.barContracts : strings.barSchema} ${strings.reason}`,
   });
@@ -229,10 +224,6 @@ async function bothTell(
   await expect(bar).toHaveCount(1);
   await expect(bar).toContainText(path);
   await expect(page.getByRole('alert', { includeHidden: true })).toHaveCount(2);
-}
-
-function destroyed(page: Page) {
-  return page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
 }
 
 for (const language of LANGUAGES) {
@@ -247,7 +238,7 @@ for (const language of LANGUAGES) {
       await expectState(page, 'error', 10_000);
       const dialog = await go(page, way);
 
-      await bothTell(page, language, 'contracts', contractsPath);
+      await bothTell(page, language, { part: 'contracts', path: contractsPath });
       await expect(dialog.getByRole('button')).toHaveText(TEXTS[language].buttons);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
@@ -261,12 +252,12 @@ for (const language of LANGUAGES) {
         },
       );
       await go(page, way);
-      await bothTell(page, language, 'schema', schemaPath);
+      await bothTell(page, language, { part: 'schema', path: schemaPath });
       await expect(dialog.getByRole('button')).toHaveText(TEXTS[language].buttons);
       await byTestId(page, `${ID[way]}-cancel`).click();
       expect(await destroyed(page)).toBe(0);
 
-      // папку починили: «Сохранить» убирает полосу, правки на диске
+      // the folder is repaired
       await refuse(page);
       await saveButton(page).click();
       await expectState(page, 'saved');
@@ -287,10 +278,10 @@ for (const language of LANGUAGES) {
       await expect(dialog.getByRole('alert')).toHaveCount(0);
       await refuse(page, schemaPath, contractsPath);
       await page.keyboard.press('ControlOrMeta+s');
-      await bothTell(page, language, 'schema', schemaPath);
+      await bothTell(page, language, { part: 'schema', path: schemaPath });
       await refuse(page, contractsPath);
       await page.keyboard.press('ControlOrMeta+s');
-      await bothTell(page, language, 'contracts', contractsPath);
+      await bothTell(page, language, { part: 'contracts', path: contractsPath });
       await refuse(page);
       await byTestId(page, `${ID[way]}-save`).click();
 
@@ -306,7 +297,7 @@ for (const language of LANGUAGES) {
   }
 }
 
-// имена папки и файла в 200 знаков без пробела: перенести их по словам нельзя
+// names of 200 characters without a space cannot be wrapped by words
 const LONG = { folder: 'p'.repeat(200), file: 's'.repeat(200) };
 
 for (const way of WAYS) {
@@ -358,7 +349,6 @@ for (const way of WAYS) {
         expect(at.y + at.height).toBeLessThanOrEqual(box.y + box.height);
       }
 
-      // путь не уходит вбок
       expect(
         await alert.evaluate((element) => element.scrollWidth - element.clientWidth),
       ).toBeLessThanOrEqual(0);

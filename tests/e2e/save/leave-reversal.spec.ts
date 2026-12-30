@@ -1,8 +1,6 @@
 /// <reference lib="dom" />
-// SSD-822: уход к другой схеме, пока «⇄ Развернуть» ждёт чтения контрактов. S-16 тикета: лист и правая панель недоступны
-// настоящим клавишам и мыши, из двух уходов действует последний (SSD-949, FR-4). И вопрос лида: «⇄ Развернуть» нельзя
-// нажать, пока новая схема уже создаётся. Остальные сценарии - на уровне сессии и экрана,
-// tests/editor/reverse-edge/leave-*.test.tsx.
+// Leaving for another diagram while «Reverse» waits for the contracts to be read: the sheet and the panel are inert and
+// the last of two leavings wins. Session and screen level: tests/editor/reverse-edge/leave-*.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
 import { AUTH_WORLD, fileText, openWorld, selectEdge } from '@tests/e2e/contracts/support/world';
 import {
@@ -17,6 +15,7 @@ import {
   setName,
   byTestId,
 } from './support';
+import { field } from './gesture-support';
 
 test.use({ locale: 'en-US' });
 
@@ -28,10 +27,6 @@ function reverse(page: Page) {
 
 function inspector(page: Page) {
   return byTestId(page, 'inspector');
-}
-
-function field(page: Page) {
-  return page.getByRole('textbox', { name: 'Diagram name' });
 }
 
 function getEdge(page: Page) {
@@ -55,7 +50,7 @@ async function middle(page: Page, testId: string) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** Alpha с правкой узла (шаг для отмены) записана, Beta и Gamma есть, на листе Alpha выделена связь с контрактами. */
+/** Alpha has a saved edit to undo, and an edge with contracts is selected on it. */
 async function start(page: Page): Promise<string> {
   const { contractsPath } = await openWorld(page, AUTH_WORLD);
 
@@ -73,6 +68,93 @@ async function start(page: Page): Promise<string> {
   return contractsPath.replace(/\.contracts\.json$/, '.json');
 }
 
+function placesOf(page: Page) {
+  return byTestId(page, 'canvas-node').evaluateAll((all) =>
+    all.map(
+      (element) => `${element.textContent} ${JSON.stringify(element.getBoundingClientRect())}`,
+    ),
+  );
+}
+
+/** Where the node and every control of the right panel are before the wait makes them inert. */
+async function spotsOf(page: Page) {
+  const node = (await nodeByName(page, 'Pay').boundingBox())!;
+  const from = await middle(page, 'inspector-from');
+  const reverseSpot = await middle(page, 'inspector-reverse');
+  const buttons = await inspector(page)
+    .locator('button, input, textarea, [role=combobox]')
+    .evaluateAll((all) =>
+      all.map((element) => {
+        const rect = element.getBoundingClientRect();
+
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      }),
+    );
+
+  return { node, from, reverse: reverseSpot, buttons };
+}
+
+async function strikeSheetAndPanel(page: Page, spots: Awaited<ReturnType<typeof spotsOf>>) {
+  for (const key of ['Delete', 'Backspace', 'ArrowRight', 'ArrowDown', 'Shift+ArrowRight']) {
+    await page.keyboard.press(key);
+  }
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await page.mouse.move(spots.node.x + 20, spots.node.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(spots.node.x + 140, spots.node.y + 120, { steps: 5 });
+  await page.mouse.up();
+
+  for (const spot of [spots.from, spots.reverse, ...spots.buttons]) {
+    await page.mouse.click(spot.x, spot.y);
+  }
+
+  await page.keyboard.type('xyz');
+}
+
+interface Untouched {
+  sheet: string[];
+  before: Doc;
+  schemaPath: string;
+}
+
+async function expectUntouched(page: Page, { sheet, before, schemaPath }: Untouched) {
+  expect(await placesOf(page)).toEqual(sheet);
+  await expect(getEdge(page)).toHaveAttribute('aria-label', FORWARD);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(alerts(page)).toHaveCount(0);
+  expect(await docOf(page, schemaPath)).toEqual(before);
+  // all of the above was checked while the read was still going
+  await expect(reverse(page)).toHaveAttribute('aria-busy', 'true');
+  await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
+}
+
+function reversed(doc: Doc) {
+  return doc.edges.map((edge) =>
+    edge.id === 'e_web_auth' ? { ...edge, from: edge.to, to: edge.from } : edge,
+  );
+}
+
+async function expectLeftWithReversal(
+  page: Page,
+  { before, schemaPath }: Omit<Untouched, 'sheet'>,
+) {
+  await expect(schemaItem(page, 'Gamma')).toHaveAttribute('data-active', 'true', {
+    timeout: 20_000,
+  });
+  await expect(alerts(page)).toHaveCount(0);
+  const after = await docOf(page, schemaPath);
+
+  expect({ ...after, updatedAt: null }).toEqual({
+    ...before,
+    updatedAt: null,
+    edges: reversed(before),
+  });
+  await page.waitForLoadState('networkidle');
+  await expect(schemaItem(page, 'Gamma')).toHaveAttribute('data-active', 'true');
+}
+
 test('R1: S-16, пока уход ждёт чтения, клавиши и мышь ничего не меняют, из двух уходов действует последний (SSD-949)', async ({
   page,
 }) => {
@@ -84,75 +166,23 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   await expect.poll(async () => JSON.stringify(await docOf(page, schemaPath))).toContain('"Pay"');
   await expectState(page, 'saved');
   const before = await docOf(page, schemaPath);
-  const places = () =>
-    byTestId(page, 'canvas-node').evaluateAll((all) =>
-      all.map(
-        (element) => `${element.textContent} ${JSON.stringify(element.getBoundingClientRect())}`,
-      ),
-    );
-  const sheet = await places();
-  const at = {
-    node: (await nodeByName(page, 'Pay').boundingBox())!,
-    from: await middle(page, 'inspector-from'),
-    reverse: await middle(page, 'inspector-reverse'),
-  };
-  const buttons = await inspector(page)
-    .locator('button, input, textarea, [role=combobox]')
-    .evaluateAll((all) =>
-      all.map((element) => {
-        const rect = element.getBoundingClientRect();
+  const sheet = await placesOf(page);
+  const spots = await spotsOf(page);
 
-        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-      }),
-    );
-
-  expect(buttons.length).toBeGreaterThan(4);
+  expect(spots.buttons.length).toBeGreaterThan(4);
 
   await setDelay(page, 8000);
   await reverse(page).click();
   await expect(reverse(page)).toHaveAttribute('aria-busy', 'true');
   await schemaItem(page, 'Beta').click();
 
-  for (const key of ['Delete', 'Backspace', 'ArrowRight', 'ArrowDown', 'Shift+ArrowRight']) {
-    await page.keyboard.press(key);
-  }
-
-  await page.keyboard.press('ControlOrMeta+z');
-  await page.keyboard.press('ControlOrMeta+Shift+z');
-  await page.mouse.move(at.node.x + 20, at.node.y + 20);
-  await page.mouse.down();
-  await page.mouse.move(at.node.x + 140, at.node.y + 120, { steps: 5 });
-  await page.mouse.up();
-
-  for (const spot of [at.from, at.reverse, ...buttons]) {
-    await page.mouse.click(spot.x, spot.y);
-  }
-
-  await page.keyboard.type('xyz');
+  await strikeSheetAndPanel(page, spots);
   await schemaItem(page, 'Gamma').click();
 
-  expect(await places()).toEqual(sheet);
-  await expect(getEdge(page)).toHaveAttribute('aria-label', FORWARD);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(alerts(page)).toHaveCount(0);
-  expect(await docOf(page, schemaPath)).toEqual(before);
-  // всё это снято, пока чтение ещё шло
-  await expect(reverse(page)).toHaveAttribute('aria-busy', 'true');
-  await expect(schemaItem(page, ALPHA)).toHaveAttribute('data-active', 'true');
-  await setDelay(page, 20); // чтение уже идёт со своей задержкой, записи после него - с этой
+  await expectUntouched(page, { sheet, before, schemaPath });
+  await setDelay(page, 20); // the read keeps its own delay, the writes after it take this one
 
-  await expect(schemaItem(page, 'Gamma')).toHaveAttribute('data-active', 'true', {
-    timeout: 20_000,
-  });
-  await expect(alerts(page)).toHaveCount(0);
-  const after = await docOf(page, schemaPath);
-  const turned = before.edges.map((edge) =>
-    edge.id === 'e_web_auth' ? { ...edge, from: edge.to, to: edge.from } : edge,
-  );
-
-  expect({ ...after, updatedAt: null }).toEqual({ ...before, updatedAt: null, edges: turned });
-  await page.waitForLoadState('networkidle');
-  await expect(schemaItem(page, 'Gamma')).toHaveAttribute('data-active', 'true');
+  await expectLeftWithReversal(page, { before, schemaPath });
   expect(errors).toEqual([]);
 });
 
@@ -162,6 +192,18 @@ test('R1к: контроль, те же щелчки по доступной п�
   await expect(getEdge(page)).not.toHaveAttribute('aria-label', FORWARD);
 });
 
+async function watchReverse(page: Page): Promise<void> {
+  // every click that reaches the button and every start of the reversal wait
+  await reverse(page).evaluate((element) => {
+    const seen = ((window as unknown as { __seen: string[] }).__seen = []) as string[];
+
+    element.addEventListener('click', () => seen.push('click'), true);
+    new MutationObserver(() => seen.push('busy')).observe(element, {
+      attributeFilter: ['aria-busy'],
+    });
+  });
+}
+
 for (const { id, how, delay } of [
   { id: 'R2', how: 'щелчок, создание ещё пишет', delay: 3000 },
   { id: 'R3', how: 'кнопка мыши нажата дольше, чем идёт создание', delay: 0 },
@@ -170,29 +212,20 @@ for (const { id, how, delay } of [
     const schemaPath = await start(page);
     const before = await docOf(page, schemaPath);
 
-    // каждое нажатие, дошедшее до кнопки, и каждое начало ожидания разворота
-    await reverse(page).evaluate((element) => {
-      const seen = ((window as unknown as { __seen: string[] }).__seen = []) as string[];
-
-      element.addEventListener('click', () => seen.push('click'), true);
-      new MutationObserver(() => seen.push('busy')).observe(element, {
-        attributeFilter: ['aria-busy'],
-      });
-    });
+    await watchReverse(page);
     await byTestId(page, 'create-schema').click();
     await expect(field(page)).toBeFocused();
     await field(page).fill('Delta');
     const spot = await middle(page, 'inspector-reverse');
 
-    // R2: запись держится, пока идут проверки после отпускания, потом задержка снимается
+    // the write is held while the checks after the release run, then the delay is lifted
     await setDelay(page, delay);
     await page.mouse.move(spot.x, spot.y);
     await page.mouse.down();
-    // нажатие без движения дольше 1 с само открывает новую схему (SSD-876): рука дрогнула, и лист ждёт отпускания,
-    // сколько бы ни шли проверки на медленной машине (SSD-889)
+    // a press without movement longer than 1 s opens the new diagram by itself: a twitch of the hand makes the sheet
+    // wait for the release, however long the checks take on a slow machine
     await page.mouse.move(spot.x + 1, spot.y);
-    // то же нажатие увело фокус из поля и начало создание, но панель открыта: начатое действует в прежней схеме
-    // (SSD-878, FR-6; раньше щелчок пропадал, и открывалась новая)
+    // the same press started the creation, but the panel is open: what was begun acts in the former diagram
     expect(await reverse(page).evaluate((element) => element.closest('[inert]') !== null)).toBe(
       false,
     );
@@ -211,15 +244,12 @@ for (const { id, how, delay } of [
     await expect(getEdge(page)).not.toHaveAttribute('aria-label', FORWARD, { timeout: 20_000 });
     await expect(schemaItem(page, 'Delta')).toHaveCount(1, { timeout: 20_000 });
     await expect(field(page)).toHaveCount(0);
-    const turned = before.edges.map((edge) =>
-      edge.id === 'e_web_auth' ? { ...edge, from: edge.to, to: edge.from } : edge,
-    );
 
     await expect
       .poll(async () => ({ ...(await docOf(page, schemaPath)), updatedAt: null }), {
         timeout: 20_000,
       })
-      .toEqual({ ...before, updatedAt: null, edges: turned });
+      .toEqual({ ...before, updatedAt: null, edges: reversed(before) });
     const seen = await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen);
 
     expect(seen.filter((what) => what === 'click')).toEqual(['click']);

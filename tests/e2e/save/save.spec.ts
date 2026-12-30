@@ -22,12 +22,11 @@ import {
 
 test.use({ locale: 'en-US' });
 
-// Сохранение схемы — 4 обращения к диску (чтение project.json, запись схемы, чтение, запись project.json):
-// при задержке 1500 мс это 6 с, больше предела по умолчанию (5 с). Ещё 6 с — запас на машину CI.
+// A save is 4 disk operations, 6 s at a 1500 ms delay, over the default limit of 5 s; 6 s more for a CI machine.
 const SLOW_SAVE_TIMEOUT = 4 * 1500 + 6000;
 
 test.beforeEach(({ page }) => {
-  // reload при несохранённых правках вызывает beforeunload; без обработчика он зависает
+  // a reload with unsaved edits raises beforeunload, and without a handler it hangs
   recordDialogs(page);
 });
 
@@ -48,12 +47,12 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'One');
     await expectState(page, 'dirty');
-    await page.keyboard.press('ControlOrMeta+s'); // фокус остался в поле имени панели свойств
+    await page.keyboard.press('ControlOrMeta+s'); // the focus stayed in the name field of the panel
     await expectState(page, 'saved');
     await setName(page, 'Two');
     await expectState(page, 'dirty');
     await blank(page);
-    await page.keyboard.press('ControlOrMeta+s'); // фокус на листе
+    await page.keyboard.press('ControlOrMeta+s'); // focus on the sheet
     await expectState(page, 'saved');
     await reloadAndReopen(page);
     await expect(nodeByName(page, 'Two')).toHaveCount(1);
@@ -78,25 +77,25 @@ test.describe('Сохранение: состояния и кнопки', () => 
 
     await checkpoint();
 
-    await setName(page, 'One renamed'); // правка в панели свойств
+    await setName(page, 'One renamed'); // an edit in the properties panel
     await expectState(page, 'dirty');
     await checkpoint();
 
-    await setType(page, 'Database'); // смена типа
+    await setType(page, 'Database'); // a change of type
     await expectState(page, 'dirty');
     await checkpoint();
 
-    const two = await dropNode(page, 'cache', { x: 520, y: 300 }); // второй узел
+    const two = await dropNode(page, 'cache', { x: 520, y: 300 });
 
     await expectState(page, 'dirty');
     await checkpoint();
 
-    await connect(page, { node: one, side: 'right' }, { node: two, side: 'left' }); // связь
+    await connect(page, { node: one, side: 'right' }, { node: two, side: 'left' });
     await expect(byTestId(page, 'canvas-edge')).toHaveCount(1);
     await expectState(page, 'dirty');
     await checkpoint();
 
-    const box = (await two.boundingBox())!; // перемещение
+    const box = (await two.boundingBox())!;
 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
@@ -105,7 +104,7 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await expectState(page, 'dirty');
     await checkpoint();
 
-    await selectNode(page, two); // удаление
+    await selectNode(page, two);
     await byTestId(page, 'inspector-delete').click();
     await expect(nodes(page)).toHaveCount(1);
     await expectState(page, 'dirty');
@@ -135,7 +134,7 @@ test.describe('Сохранение: автосохранение и перез�
   }) => {
     await startPersistent(page, { isAutosaveOn: true });
     await addSelectedNode(page, 'Auto');
-    // кнопку не нажимаем: через 1 с автосохранение должно записать само
+    // the button is not pressed: autosave has to write by itself in 1 s
     await expectState(page, 'saved');
     await reloadAndReopen(page);
     await expect(nodeByName(page, 'Auto')).toHaveCount(1);
@@ -148,9 +147,9 @@ test.describe('Сохранение: автосохранение и перез�
     await addSelectedNode(page, 'Lost');
     await expectState(page, 'dirty');
     await reloadAndReopen(page);
-    await expect(nodes(page)).toHaveCount(0); // без сохранения правки нет
+    await expect(nodes(page)).toHaveCount(0);
 
-    // контроль: та же правка, но с сохранением
+    // control: the same edit, but saved
     await addSelectedNode(page, 'Kept');
     await saveButton(page).click();
     await expectState(page, 'saved');
@@ -165,7 +164,7 @@ test.describe('Сохранение: автосохранение и перез�
     await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Quiet');
     await expectState(page, 'dirty');
-    // отрицательная проверка: ждать нечего, нужно просто выдержать срок, втрое больший задержки (1 с)
+    // an absence check: there is nothing to wait for, so sit out three times the autosave delay of 1 s
     await page.waitForTimeout(3000);
     await expectState(page, 'dirty');
     await reloadAndReopen(page);
@@ -205,7 +204,7 @@ test.describe('Сохранение: ошибка записи', () => {
   }) => {
     await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Precious');
-    await expect(alerts(page)).toHaveCount(0); // контроль: до ошибки сообщения нет
+    await expect(alerts(page)).toHaveCount(0); // control: no message before the error
     await failNextWrite(page);
     await saveButton(page).click();
     await expectState(page, 'error');
@@ -214,7 +213,7 @@ test.describe('Сохранение: ошибка записи', () => {
     await expect(nodeByName(page, 'Precious')).toHaveCount(1);
     await expect(byTestId(page, 'inspector-name')).toHaveValue('Precious');
 
-    await saveButton(page).click(); // ошибка была одноразовой
+    await saveButton(page).click(); // the error happens once
     await expectState(page, 'saved');
     await expect(alerts(page)).toHaveCount(0);
     await reloadAndReopen(page);
@@ -231,7 +230,7 @@ test.describe('Сохранение: ошибка записи', () => {
     await expect(alerts(page)).toBeVisible();
     await expect(nodeByName(page, 'First')).toHaveCount(1);
 
-    await dropNode(page, 'cache', { x: 520, y: 300 }); // следующая правка
+    await dropNode(page, 'cache', { x: 520, y: 300 });
     await expectState(page, 'saved');
     await expect(alerts(page)).toHaveCount(0);
     await reloadAndReopen(page);
@@ -281,19 +280,19 @@ test.describe('Сохранение: медленная запись и гонк
     await startPersistent(page, { isAutosaveOn: true });
     await setDelay(page, 1000);
     await addSelectedNode(page, 'One');
-    await expectState(page, 'saving'); // таймер сработал, запись идёт
+    await expectState(page, 'saving'); // the timer fired, the write is going
     await autosaveSwitch(page).click();
     await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'false');
-    await setName(page, 'Two'); // правка 2 при идущей записи правки 1
-    // запись 1 кончилась, правка 2 ждёт; 4 обращения × 1000 мс = 4 с, предел 5 с оставлял меньше 2 с запаса
+    await setName(page, 'Two'); // the second edit while the first is being written
+    // the first write is done, the second edit waits; 4 operations of 1000 ms leave too little under the default 5 s
     await expectState(page, 'dirty', 10_000);
     await setDelay(page, 0);
-    // отрицательная проверка: срок втрое больше задержки автосохранения (1 с)
+    // an absence check: three times the autosave delay of 1 s
     await page.waitForTimeout(3000);
     await expectState(page, 'dirty');
     await reloadAndReopen(page);
-    await expect(nodeByName(page, 'One')).toHaveCount(1); // правка 1 дописана
-    await expect(nodeByName(page, 'Two')).toHaveCount(0); // правка 2 не записана
+    await expect(nodeByName(page, 'One')).toHaveCount(1); // the first edit is written
+    await expect(nodeByName(page, 'Two')).toHaveCount(0); // the second one is not
   });
 
   test('S15b, П2: таймер сработал во время записи, затем автосохранение выключили — запись «по инерции» не повторяется', async ({
@@ -301,18 +300,18 @@ test.describe('Сохранение: медленная запись и гонк
   }) => {
     test.setTimeout(120_000);
     await startPersistent(page, { isAutosaveOn: true });
-    await setDelay(page, 3000); // одна запись идёт дольше 3 с
+    await setDelay(page, 3000); // one write takes over 3 s
     await addSelectedNode(page, 'One');
     await expectState(page, 'saving');
-    await setName(page, 'Two'); // правка 2; таймер автосохранения (1 с) сработает при ещё идущей записи
-    // ожидание фиксированной длины: срабатывание таймера снаружи не видно, запись идёт ≥ 3 с
+    await setName(page, 'Two'); // the autosave timer of this edit (1 s) fires while the write is still going
+    // a fixed wait: the firing of the timer is not visible outside, and the write takes at least 3 s
     await page.waitForTimeout(1500);
     await expectState(page, 'saving');
     await autosaveSwitch(page).click();
     await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'false');
-    await expectState(page, 'dirty', 60_000); // запись 1 кончилась; правка 2 не должна писаться сама
+    await expectState(page, 'dirty', 60_000); // the first write is over; the second edit must not be written by itself
     await setDelay(page, 0);
-    await page.waitForTimeout(3000); // втрое больше задержки автосохранения
+    await page.waitForTimeout(3000); // three times the autosave delay
     await expectState(page, 'dirty');
     await reloadAndReopen(page);
     await expect(nodeByName(page, 'One')).toHaveCount(1);
@@ -327,19 +326,21 @@ test.describe('Сохранение: медленная запись и гонк
     await setDelay(page, 1000);
     await saveButton(page).click();
     await expectState(page, 'saving');
-    await setName(page, 'Two'); // правка 2 при идущей записи правки 1
-    // запись кончается либо записью и правки 2 (saved), либо остатком «не сохранено» (dirty)
+    await setName(page, 'Two'); // the second edit while the first is being written
+    // the write ends either with the second edit too (saved) or with it left over (dirty)
     await expect
       .poll(() => status(page).getAttribute('data-state'), { timeout: 20000 })
       .not.toBe('saving');
     await setDelay(page, 0);
 
-    if ((await status(page).getAttribute('data-state')) === 'dirty') {
+    const settledState = await status(page).getAttribute('data-state');
+
+    if (settledState === 'dirty') {
       await saveButton(page).click();
     }
 
     await expectState(page, 'saved');
-    // инвариант: «сохранено» значит «на диске» — правка 2 после перезагрузки на месте
+    // «saved» has to mean «on disk»
     await reloadAndReopen(page);
     await expect(nodeByName(page, 'Two')).toHaveCount(1);
     await expect(nodeByName(page, 'One')).toHaveCount(0);
@@ -358,7 +359,7 @@ test.describe('Сохранение: уход к списку проектов',
   test('S21, П2: «назад» сразу после правки при автосохранении не теряет её', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: true });
     await addSelectedNode(page, 'Hurry');
-    await back(page).click(); // раньше, чем сработает таймер автосохранения
+    await back(page).click(); // before the autosave timer fires
     await reopenSameSession(page);
     await expect(nodeByName(page, 'Hurry')).toHaveCount(1);
   });
@@ -370,7 +371,7 @@ test.describe('Сохранение: уход к списку проектов',
     await addSelectedNode(page, 'Kept');
     await expectState(page, 'dirty');
     await back(page).click();
-    // C-02: вопрос вместо молчаливой записи (все три ответа — leave.spec.ts)
+    // a question instead of a silent write; all three answers are in leave.spec.ts
     await expect(byTestId(page, 'leave-dialog')).toBeVisible();
     await byTestId(page, 'leave-save').click();
     await reopenSameSession(page);
@@ -384,7 +385,7 @@ test.describe('Сохранение: уход к списку проектов',
     await setDelay(page, 1500);
     await addSelectedNode(page, 'One');
     await expectState(page, 'saving');
-    await setName(page, 'Two'); // правка во время записи правки 1
+    await setName(page, 'Two'); // an edit while the first one is being written
     await back(page).click();
     await setDelay(page, 0);
     await reopenSameSession(page);
@@ -401,7 +402,7 @@ test.describe('Сохранение: страница считается чис�
     await failNextWrite(page);
     await saveButton(page).click();
     await expectState(page, 'error');
-    await setName(page, 'Keep 2'); // новая правка при ошибке: состояние уже не «сохранено»
+    await setName(page, 'Keep 2'); // an edit during an error must already take the state off «saved»
     await expect(status(page)).not.toHaveAttribute('data-state', 'saved');
     await saveButton(page).click();
     await expectState(page, 'saved');

@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-878, повторная проверка: переименование нажатием мимо поля, миг открытия новой схемы, прокрутка и фокус колонки,
-// вопрос о несохранённом, зажатый Enter. Настоящие мышь и клавиши. Ожидания - из FR-2, FR-7, FR-8, FR-11, FR-15, FR-16
-// тикета и правила зажатой клавиши SSD-921. Создание с жестами целиком - create-gesture.spec.ts.
+// Renaming by a press outside the field, scroll and focus of the column, the unsaved question, a held Enter, plus the
+// rules for a held key. Creation with gestures as a whole: create-gesture.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
 import { edges, nodes } from '@tests/e2e/editor/support';
 import {
@@ -14,6 +13,7 @@ import {
   schemaItem,
   setDelay,
   byTestId,
+  alerts,
 } from './support';
 import {
   DIAGRAM_ONE,
@@ -49,10 +49,6 @@ test.use({ locale: 'en-US' });
 const OF_X = ['client', 'database'];
 const NEW_NAME = 'Bills';
 
-function alerts(page: Page) {
-  return page.getByRole('alert');
-}
-
 async function rename(page: Page, from: string, to: string): Promise<void> {
   await schemaItem(page, from).hover();
   await schemaItem(page, from).getByRole('button', { name: 'Rename' }).click();
@@ -61,7 +57,7 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
 
 type Gesture = 'щелчок' | 'двойной' | 'лист' | 'связь';
 
-/** Один жест, начатый из поля названия; `held` идёт под нажатой кнопкой. Ответ: точка броска. */
+/** `held` runs while the button is down. Answers with the drop point. */
 async function gesture(
   page: Page,
   how: Gesture,
@@ -109,7 +105,7 @@ async function gesture(
 
 type Write = 'до' | 'после' | 'отказ до' | 'отказ после';
 type Row = [whose: 'X' | 'Y', how: Gesture, write: Write, autosave: boolean];
-// Попарно: каждая пара значений любых двух столбцов есть хотя бы в одной строке. Полная таблица (64) пройдена разово.
+// Pairwise: every pair of values of any two columns is in some row; the full table of 64 was run once.
 const ROWS: Row[] = [
   ['X', 'щелчок', 'до', true],
   ['Y', 'щелчок', 'после', false],
@@ -129,6 +125,85 @@ const ROWS: Row[] = [
   ['X', 'связь', 'отказ после', true],
 ];
 
+async function namesOnDisk(page: Page): Promise<string[]> {
+  return (await disk(page)).names;
+}
+
+interface Held {
+  isRefused: boolean;
+  isEarly: boolean;
+  renamed: string[];
+}
+
+async function expectWhileHeld(page: Page, { isRefused, isEarly, renamed }: Held): Promise<void> {
+  // the button is still down: the write is over or going
+  if (isRefused) {
+    await expect(alerts(page)).toHaveCount(isEarly ? 1 : 0);
+  } else if (isEarly) {
+    await expect.poll(() => namesOnDisk(page)).toEqual(renamed);
+  } else {
+    expect(await namesOnDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
+  }
+
+  await pause(page, 60);
+}
+
+async function expectRenameRefused(page: Page): Promise<void> {
+  await expect(alerts(page)).toHaveCount(1, { timeout: 10_000 });
+  await expect(field(page)).toHaveValue(NEW_NAME);
+  expect(await namesOnDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
+}
+
+function nodesAddedBy(how: Gesture): number {
+  if (how === 'двойной') {
+    return 2;
+  }
+
+  return how === 'связь' ? 0 : 1;
+}
+
+/** Without autosave the file still holds the former sheet until it is saved by hand. */
+async function saveByHand(page: Page, open: string): Promise<void> {
+  await expectState(page, 'dirty');
+  expect(await typesIn(page, open), 'без автосохранения в файле ещё прежнее').toEqual(OF_X);
+  await saveButton(page).click();
+}
+
+interface Kept {
+  list: string[];
+  open: string;
+  types: string[];
+  links: number;
+}
+
+async function expectKept(page: Page, { list, open, types, links }: Kept): Promise<void> {
+  await expectState(page, 'saved');
+  expect(await typesIn(page, open)).toEqual(types);
+  expect((await disk(page)).sheets[open]!.edges).toHaveLength(links);
+  expect(await typesIn(page, list[1]!)).toEqual([]);
+  await reloadAndReopen(page, open);
+  await expect.poll(() => typesOn(page)).toEqual(types);
+  await expect(edges(page)).toHaveCount(links);
+}
+
+interface Added {
+  types: string[];
+  links: number;
+  at: Point | null;
+}
+
+async function expectAdded(page: Page, { types, links, at }: Added): Promise<void> {
+  await expect.poll(() => typesOn(page)).toEqual(types);
+  await expect(edges(page)).toHaveCount(links);
+
+  if (at) {
+    await under(page, 'queue', at);
+  }
+
+  await pause(page, 400);
+  expect(await typesOn(page), 'позже ничего не добавилось').toEqual(types);
+}
+
 test.describe('FR-11: переименование нажатием мимо поля, жест один и в открытой схеме', () => {
   for (const [whose, how, write, autosave] of ROWS) {
     test(`${whose}, ${how}, запись: ${write}, автосохранение ${autosave ? 'есть' : 'нет'}`, async ({
@@ -139,7 +214,6 @@ test.describe('FR-11: переименование нажатием мимо п�
       const refused = write.startsWith('отказ');
       const early = write.endsWith('до');
       const renamed = whose === 'X' ? [NEW_NAME, DIAGRAM_TWO] : [DIAGRAM_ONE, NEW_NAME];
-      const names = async () => (await disk(page)).names;
 
       await rename(page, old, NEW_NAME);
       await setDelay(page, early ? 0 : SLOW);
@@ -149,52 +223,21 @@ test.describe('FR-11: переименование нажатием мимо п�
       }
 
       const at = await gesture(page, how, async () => {
-        // кнопка ещё нажата: запись кончилась или идёт
-        if (refused) {
-          await expect(alerts(page)).toHaveCount(early ? 1 : 0);
-        } else if (early) {
-          await expect.poll(names).toEqual(renamed);
-        } else {
-          expect(await names()).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
-        }
-
-        await pause(page, 60);
+        await expectWhileHeld(page, { isRefused: refused, isEarly: early, renamed });
       });
 
       if (refused) {
-        await expect(alerts(page)).toHaveCount(1, { timeout: 10_000 });
-        await expect(field(page)).toHaveValue(NEW_NAME);
-        expect(await names()).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
+        await expectRenameRefused(page);
       }
 
       await setDelay(page, 0);
 
-      const addedNodes = () => {
-        if (how === 'двойной') {
-          return 2;
-        }
-
-        if (how === 'связь') {
-          return 0;
-        }
-
-        return 1;
-      };
-
-      const added = addedNodes();
+      const added = nodesAddedBy(how);
 
       const types = [...OF_X, ...Array<string>(added).fill('queue')];
       const links = how === 'связь' ? 1 : 0;
 
-      await expect.poll(() => typesOn(page)).toEqual(types);
-      await expect(edges(page)).toHaveCount(links);
-
-      if (at) {
-        await under(page, 'queue', at);
-      }
-
-      await pause(page, 400);
-      expect(await typesOn(page), 'позже ничего не добавилось').toEqual(types);
+      await expectAdded(page, { types, links, at });
 
       if (refused) {
         await field(page).press('Escape');
@@ -204,24 +247,16 @@ test.describe('FR-11: переименование нажатием мимо п�
 
       const list = refused ? [DIAGRAM_ONE, DIAGRAM_TWO] : renamed;
 
-      expect(await names()).toEqual(list);
+      expect(await namesOnDisk(page)).toEqual(list);
       const open = list[0]!;
 
       expect(await openName(page)).toBe(open);
 
       if (!autosave) {
-        await expectState(page, 'dirty');
-        expect(await typesIn(page, open), 'без автосохранения в файле ещё прежнее').toEqual(OF_X);
-        await saveButton(page).click();
+        await saveByHand(page, open);
       }
 
-      await expectState(page, 'saved');
-      expect(await typesIn(page, open)).toEqual(types);
-      expect((await disk(page)).sheets[open]!.edges).toHaveLength(links);
-      expect(await typesIn(page, list[1]!)).toEqual([]);
-      await reloadAndReopen(page, open);
-      await expect.poll(() => typesOn(page)).toEqual(types);
-      await expect(edges(page)).toHaveCount(links);
+      await expectKept(page, { list, open, types, links });
       await usable(page);
     });
   }
@@ -346,14 +381,14 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
     await expect(alerts(page)).toHaveCount(1, { timeout: 10_000 });
     await setDelay(page, 0);
     await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual([...OF_X, 'queue']);
-    // строка X стоит полем с набранным названием, проект открыт
+    // the row of X is a field with the typed name, the project is open
     await expect(field(page)).toHaveValue(NEW_NAME);
     await expect(byTestId(page, 'title-block')).toContainText(DIAGRAM_ONE);
   });
 });
 
 test.describe('FR-2, FR-15: тип, принятый в последний миг, не теряется', () => {
-  // нажатия клавиши создание не ждёт: одно из них приходится на миг открытия Z, где бы он ни был
+  // the creation does not wait for the presses: one of them falls on the moment Z opens, wherever that is
   for (const delay of [0, 15, 40]) {
     test(`Enter на типе 24 раза подряд, задержка записи ${delay} мс`, async ({ page }) => {
       await start(page);
@@ -465,14 +500,14 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
         const was = await scroll(page);
 
         expect(was).toBeGreaterThan(100);
-        // с предупреждением под полем щелчок один: между двумя поле уходит, и палитра поднимается (предел Q-1)
+        // with a warning under the field one click only: between two the field goes away and the palette moves up
         const clicks = name === DIAGRAM_TWO ? 1 : 2;
 
         await gesture(page, clicks === 1 ? 'щелчок' : 'двойной', () => pause(page, 60));
         await expect.poll(async () => (await disk(page)).names).toHaveLength(29);
         await expect.poll(() => typesOn(page)).toEqual(Array<string>(clicks).fill('queue'));
         expect(await openName(page)).toBe(name);
-        // строка предупреждения ушла вместе с полем, и колонка стала ниже: стоять дальше своего конца она не может
+        // the warning line left with the field, the column got shorter and cannot be scrolled past its new end
         const max = await column(page).evaluate(
           (element) => element.scrollHeight - element.clientHeight,
         );
@@ -516,7 +551,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
 
         if (by === 'Enter') {
           expect(await scroll(page)).toBe(200);
-          // фокус не уходит в палитру: следующий Enter не ставит узел
+          // the focus does not move to the palette, else the next Enter would place a node
           expect(
             await page.evaluate(() => document.activeElement?.closest('[data-node-type]') ?? null),
           ).toBeNull();
@@ -531,7 +566,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
   test('выбрали схему из прокрученного списка, «+» и Enter: прежняя прокрутка не вернулась', async ({
     page,
   }) => {
-    // список короткий, окно низкое: поле видно и без прокрутки, прокручивается только палитра
+    // a short list in a low window: the field is visible without scrolling, only the palette scrolls
     await start(page, { total: 11, viewport: { width: 1100, height: 600 } });
     await roll(page, 40);
     await schemaItem(page, 'Flow 5').click();
@@ -556,7 +591,6 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
   });
 });
 
-/** Каждая запись файла X отказывает, пока не позвали ответ. */
 async function breakX(page: Page): Promise<() => Promise<void>> {
   await page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -575,6 +609,52 @@ async function breakX(page: Page): Promise<() => Promise<void>> {
 
   return () =>
     page.evaluate(() => clearInterval((window as unknown as { __BREAK__: number }).__BREAK__));
+}
+
+interface Asking {
+  was: Awaited<ReturnType<typeof placeOf>>;
+  asked: () => Promise<number>;
+}
+
+/** The question stands, and X stays open and unwritten under it. */
+async function expectAsking(page: Page, { was, asked }: Asking): Promise<void> {
+  await expect(byTestId(page, 'leave-dialog-text')).toContainText(DIAGRAM_ONE, {
+    timeout: 10_000,
+  });
+  await pause(page, 500);
+  expect(await openName(page)).toBe(DIAGRAM_ONE);
+  expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).toEqual(was);
+  expect(await asked()).toBe(1);
+}
+
+interface Move {
+  was: Awaited<ReturnType<typeof placeOf>>;
+  isDropped: boolean;
+}
+
+async function expectMoveKept(page: Page, { was, isDropped }: Move): Promise<void> {
+  if (isDropped) {
+    expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).toEqual(was);
+  } else {
+    expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(was);
+  }
+}
+
+interface Answered extends Asking {
+  write: string;
+  mend: (() => Promise<void>) | null;
+}
+
+async function answerQuestion(page: Page, { was, asked, write, mend }: Answered): Promise<void> {
+  await expectAsking(page, { was, asked });
+  await mend?.();
+
+  if (write === 'отказала') {
+    await pause(page, 50);
+  }
+
+  // the last arming may remain: «Don't save» takes it off, as it does not write X
+  await answer(page, write === 'отказала' ? 'discard' : 'save');
 }
 
 test.describe('FR-7: вопрос есть, когда X закрывают и в ней есть что терять', () => {
@@ -606,7 +686,7 @@ test.describe('FR-7: вопрос есть, когда X закрывают и �
         const asked = await countDialogs(page);
         const point = await pickPoint(page, where);
 
-        // отказ взводят каждые 4 мс: запись длиннее, и повтор мимо него не проскочит
+        // the refusal is armed every 4 ms: the write is longer, so a retry cannot slip past it
         await setDelay(page, { быстрая: 0, медленная: SLOW, отказала: 30 }[write]);
         const mend = write === 'отказала' ? await breakX(page) : null;
 
@@ -615,26 +695,12 @@ test.describe('FR-7: вопрос есть, когда X закрывают и �
         await pause(page, 300);
         expect(await asked(), 'под нажатой кнопкой вопроса нет').toBe(0);
         await page.mouse.up();
-        // «Сохранить» и включённое автосохранение сами пишут X: терять нечего, если запись прошла
+        // «Save» and turning autosave on write X themselves: nothing to lose if the write went through
         const saves = where === 'Сохранить' || where === 'автосохранение';
         const question = !saves || write === 'отказала';
 
         if (question) {
-          await expect(byTestId(page, 'leave-dialog-text')).toContainText(DIAGRAM_ONE, {
-            timeout: 10_000,
-          });
-          await pause(page, 500);
-          expect(await openName(page)).toBe(DIAGRAM_ONE);
-          expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).toEqual(was);
-          expect(await asked()).toBe(1);
-          await mend?.();
-
-          if (write === 'отказала') {
-            await pause(page, 50);
-          }
-
-          // последнее взведение отказа ещё могло остаться: его снимает ответ «Не сохранять», который X не пишет
-          await answer(page, write === 'отказала' ? 'discard' : 'save');
+          await answerQuestion(page, { was, asked, write, mend });
         }
 
         await setDelay(page, 0);
@@ -642,12 +708,9 @@ test.describe('FR-7: вопрос есть, когда X закрывают и �
         await pause(page, 300);
         expect(await asked()).toBe(question ? 1 : 0);
 
-        if (question && write === 'отказала') {
-          expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).toEqual(was);
-        } else {
-          expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(was);
-        }
+        const isMoveDropped = question && write === 'отказала';
 
+        await expectMoveKept(page, { was, isDropped: isMoveDropped });
         expect(await typesOn(page)).toEqual(where === 'палитра' ? ['queue'] : []);
         expect(await typesIn(page, DIAGRAM_ONE)).toEqual(OF_X);
       });

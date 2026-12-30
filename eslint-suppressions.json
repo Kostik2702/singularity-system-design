@@ -2602,190 +2602,47 @@
   },
   "tests/e2e/save/bring-wait.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "no-multi-assign": {
-      "count": 1
+      "count": 11
     }
   },
   "tests/e2e/save/called-off.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 11
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/create-edit.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 14
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 4
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 12
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "tests/e2e/save/create-gesture.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 21
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 7
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "no-multi-assign": {
-      "count": 1
-    },
-    "no-negated-condition": {
-      "count": 1
     }
   },
   "tests/e2e/save/create-held-window.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 10
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/e2e/save/create-held.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-condition-parts": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 7
-    },
-    "local/max-test-lines": {
-      "count": 4
-    },
-    "local/no-russian-comment": {
-      "count": 19
-    },
-    "local/no-ticket-in-comment": {
-      "count": 14
-    },
-    "no-negated-condition": {
-      "count": 1
     }
   },
   "tests/e2e/save/foreign-picker.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/foreign-project.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    }
-  },
-  "tests/e2e/save/foreign-support.ts": {
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/e2e/save/gesture-support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 17
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 15
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/gone-support.ts": {
@@ -2796,181 +2653,51 @@
   "tests/e2e/save/held-support.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "eqeqeq": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 19
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/leave-reversal.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
       "count": 3
     }
   },
   "tests/e2e/save/leave-wait.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 4
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/save/leave.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 16
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "tests/e2e/save/native-history-modal.spec.ts": {
-    "local/no-russian-comment": {
-      "count": 4
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/orphan-layout.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 31
-    },
-    "local/max-test-expects": {
-      "count": 2
-    },
-    "local/max-test-lines": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
-    "max-depth": {
-      "count": 1
     }
   },
   "tests/e2e/save/refused-part.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 11
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "no-multi-assign": {
-      "count": 1
+      "count": 5
     }
   },
   "tests/e2e/save/refused-words.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 10
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/e2e/save/rename-gesture.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 9
-    },
-    "complexity": {
-      "count": 2
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 14
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/e2e/save/reserved-ids.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
     }
   },
   "tests/e2e/save/reserved-words.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 16
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/e2e/save/save.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 35
     }
   },
   "tests/e2e/save/saved-apart.spec.ts": {

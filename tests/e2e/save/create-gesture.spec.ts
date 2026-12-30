@@ -1,8 +1,6 @@
 /// <reference lib="dom" />
-// SSD-878: человек нажал «+» и, не нажимая Enter, взялся за палитру, связь или поле справа. Начатое доводится до конца:
-// тип ложится в новую схему Z, связь и набранное остаются в прежней X, и она остаётся открытой. Настоящие мышь и клавиши.
-// Ожидания - из сценариев S-1…S-32 тикета, номер сценария стоит в названии. Остальное (отказ чужого проекта, потерянный
-// конец перетаскивания, журнал обращений к хранилищу) - tests/editor/stale-project/create-gesture.test.tsx.
+// What was begun is carried through: the type goes to the new Z, the link and the typed text stay in X. The other
+// cases: tests/editor/stale-project/create-gesture.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
 import { edges, expectNodesApart, nodes, type NodeType } from '@tests/e2e/editor/support';
 import { clickEdge, viewOf } from '@tests/e2e/contracts/support/world';
@@ -15,6 +13,7 @@ import {
   setDelay,
   status,
   byTestId,
+  catchStorageMaps,
 } from './support';
 import {
   DIAGRAM_ONE,
@@ -165,7 +164,13 @@ test.describe('S-2: палитра не уезжает под нажатой к�
 
   for (const [name, total, typed, warning, viewport] of ROWS) {
     test(name, async ({ page }) => {
-      await start(page, { total, ...(viewport ? { viewport } : {}) });
+      const options: NonNullable<Parameters<typeof start>[1]> = { total };
+
+      if (viewport) {
+        options.viewport = viewport;
+      }
+
+      await start(page, options);
       await plus(page, `Diagram ${total + 1}`);
 
       if (warning) {
@@ -189,7 +194,7 @@ test.describe('S-2: палитра не уезжает под нажатой к�
       await expect(byTestId(page, 'schema-item')).toHaveCount(total + 1);
       await expect.poll(() => typesOn(page)).toEqual(['queue']);
       await under(page, 'queue', at);
-      // лист X тем же именем: на диске последняя запись - новая схема
+      // a sheet with the same name: the last entry on disk is the new diagram
       await expect.poll(async () => (await disk(page)).names.at(-1)).toBe(typed);
     });
   }
@@ -297,7 +302,7 @@ for (const [speed, delay] of SPEEDS) {
         if (at) {
           await under(page, 'service', at);
         } else {
-          // первый - в середине листа (с точностью до обхода соседей строкой сетки)
+          // the first one is in the middle of the sheet, up to the step aside from its neighbours
           const sheet = middle((await byTestId(page, 'canvas').boundingBox())!);
           const first = await centre(page, nodes(page).first());
 
@@ -387,7 +392,7 @@ test.describe('S-7: нажатие на тип, которое не щелчок
 
       await ended(page, DIAGRAM_THREE);
       await pause(page, 400);
-      // неподвижно удержанный тип ложится в Z: пункт под рукой больше не пересоздаётся (SSD-924, G-16)
+      // a type held still lands in Z: the item under the hand is not rebuilt
       const held = how === 'правой кнопкой' ? [] : ['queue'];
 
       expect(await typesOn(page)).toEqual(held);
@@ -502,6 +507,34 @@ test.describe('S-11: связь не получилась', () => {
   });
 });
 
+/** Types into the focused field letter by letter while the name field of the creation is open, then five more. */
+async function typeUntilEnded(page: Page): Promise<string> {
+  let text = '';
+  const type = async (letter: string) => {
+    text += letter;
+    await page.keyboard.type(letter);
+    await pause(page, 100);
+  };
+
+  for (let i = 0; i < 80; i++) {
+    const openFields = await field(page).count();
+
+    if (openFields === 0) {
+      break;
+    }
+
+    await type('abcdefgh'[i % 8]!);
+  }
+
+  expect(text.length, 'создание длилось дольше трёх букв').toBeGreaterThan(3);
+
+  for (const letter of 'vwxyz') {
+    await type(letter);
+  }
+
+  return text;
+}
+
 test.describe('S-12: набранное в поле справа остаётся в прежней схеме', () => {
   for (const [name, delay] of [
     ['быстро, сразу', 0],
@@ -525,22 +558,7 @@ test.describe('S-12: набранное в поле справа остаётс�
       if (delay === 0) {
         await page.keyboard.type(text);
       } else {
-        text = '';
-        const type = async (letter: string) => {
-          text += letter;
-          await page.keyboard.type(letter);
-          await pause(page, 100);
-        };
-
-        for (let i = 0; i < 80 && (await field(page).count()) > 0; i++) {
-          await type('abcdefgh'[i % 8]!);
-        }
-
-        expect(text.length, 'создание длилось дольше трёх букв').toBeGreaterThan(3);
-
-        for (const letter of 'vwxyz') {
-          await type(letter);
-        }
+        text = await typeUntilEnded(page);
       }
 
       await ended(page, DIAGRAM_ONE);
@@ -662,8 +680,8 @@ test.describe('S-14: вопрос о несохранённом не обрыв�
 });
 
 test.describe('S-15: вопрос по другим причинам тоже ждёт отпускания', () => {
-  // ответ «Сохранить» после снятой помехи - в tests/editor/stale-project/create-gesture.test.ts: хранилище страницы,
-  // раз получив отказ браузера, больше не пишет в снимок
+  // the answer after the fault is gone is in tests/editor/stale-project/create-gesture.test.ts: once refused, the page
+  // storage stops writing to the snapshot
   test('автосохранение включено, каждая запись отказывает', async ({ page }) => {
     await start(page);
     const textX = (await disk(page)).texts[DIAGRAM_ONE];
@@ -998,6 +1016,28 @@ test.describe('S-22: уход сразу после броска, автосох
   }
 });
 
+async function actWhileCreating(page: Page, act: string): Promise<Point | null> {
+  let at: Point | null = null;
+
+  if (act === 'click' || act === 'refused') {
+    await getPaletteItem(page, 'queue').click();
+  }
+
+  if (act === 'drag') {
+    at = await drop(page, 'queue', 400);
+  }
+
+  if (act === 'link') {
+    await link(page, 'точка');
+  }
+
+  if (act === 'name') {
+    await typeInName(page);
+  }
+
+  return at;
+}
+
 test.describe('S-23: уход сразу после броска, автосохранения нет, медленно', () => {
   for (const reply of ['cancel', 'save', 'discard'] as const) {
     test(reply, async ({ page }) => {
@@ -1058,23 +1098,7 @@ for (const [speed, delay] of SPEEDS) {
           await failNextWrite(page);
         }
 
-        let at: Point | null = null;
-
-        if (act === 'click' || act === 'refused') {
-          await getPaletteItem(page, 'queue').click();
-        }
-
-        if (act === 'drag') {
-          at = await drop(page, 'queue', 400);
-        }
-
-        if (act === 'link') {
-          await link(page, 'точка');
-        }
-
-        if (act === 'name') {
-          await typeInName(page);
-        }
+        const at = await actWhileCreating(page, act);
 
         if (act === 'refused') {
           await expect(page.getByRole('alert')).toHaveCount(1, { timeout: 10_000 });
@@ -1244,21 +1268,7 @@ test.describe('S-26: узел записан один раз и в один фа
 
 test.describe('S-27: схема пропала с диска во время жеста', () => {
   const BAR = 'will be gone if you leave without saving';
-  const watchMaps = (page: Page) =>
-    page.addInitScript(() => {
-      const maps = ((window as unknown as { __MAPS__: Set<Map<unknown, unknown>> }).__MAPS__ =
-        new Set());
-      const set = Map.prototype.set;
-
-      Map.prototype.set = function (key: unknown, value: unknown) {
-        if (typeof key === 'string' && key.startsWith('/projects')) {
-          maps.add(this);
-        }
-
-        return set.call(this, key, value);
-      };
-    });
-  /** Другая программа убирает схему: запись из project.json и файл. */
+  /** Another program removes the diagram: its entry in project.json and its file. */
   const takeOut = (page: Page, name: string) =>
     page.evaluate(async (gone) => {
       const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -1273,7 +1283,13 @@ test.describe('S-27: схема пропала с диска во время ж�
       const path = at.path.replace(/project\.json$/, file);
       let deleted = 0;
 
-      for (const map of (window as unknown as { __MAPS__: Set<Map<unknown, unknown>> }).__MAPS__) {
+      const maps = window.__MAPS__;
+
+      if (maps === undefined) {
+        throw new Error('catchStorageMaps was not called before the page loaded');
+      }
+
+      for (const map of maps) {
         if (map.delete(path)) {
           deleted += 1;
         }
@@ -1287,10 +1303,10 @@ test.describe('S-27: схема пропала с диска во время ж�
   test('X убрали снаружи, над листом полоса: узел под рукой, хотя полоса ушла', async ({
     page,
   }) => {
-    await watchMaps(page);
+    await catchStorageMaps(page);
     await start(page);
     await takeOut(page, DIAGRAM_ONE);
-    // запись узнаёт о пропаже: переименовали Y
+    // a write is what tells the window about the loss
     await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Rename' }).click();
     await field(page).fill('Payments');
     await page.keyboard.press('Enter');
@@ -1311,7 +1327,7 @@ test.describe('S-27: схема пропала с диска во время ж�
     await expect.poll(() => typesIn(page, named)).toEqual(['queue']);
   });
   test('X с правками убрали снаружи: окно о ней приходит после создания', async ({ page }) => {
-    await watchMaps(page);
+    await catchStorageMaps(page);
     await start(page);
     await takeOut(page, DIAGRAM_ONE);
     await shiftAlpha(page);
@@ -1331,7 +1347,7 @@ test.describe('S-27: схема пропала с диска во время ж�
     expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
   });
   test('файл и запись Z стёрли до первой записи узла', async ({ page }) => {
-    await watchMaps(page);
+    await catchStorageMaps(page);
     await start(page);
     await plus(page);
     const at = await drop(page, 'queue');
@@ -1453,10 +1469,10 @@ test.describe('FR-16: без жеста колонка не двигается',
       await expect(field(page)).toHaveCount(0);
       await pause(page, 300);
 
-      if (was !== null) {
-        expect(await scroll()).toBe(was);
-      } else {
+      if (was === null) {
         expect(await openName(page)).toBe('Diagram 29');
+      } else {
+        expect(await scroll()).toBe(was);
       }
     });
   }

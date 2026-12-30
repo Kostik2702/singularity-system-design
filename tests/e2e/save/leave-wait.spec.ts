@@ -4,36 +4,25 @@ import {
   expectState,
   filesOf,
   openReversed,
-  PROJECT,
   reopen,
   saveButton,
   setDelay,
   status,
   byTestId,
+  back,
+  leaveDialog,
+  projectRow,
 } from './support';
 
-// SSD-801, часть А: пока уход ждёт идущее сохранение, лист недоступен. Ожидания - из сценариев 13 и 14 тикета и
-// правил FR-7, FR-8, FR-98. Кейсы W1-W4: tests/e2e/save/TEST-CASES.md.
+// While leaving waits for a save in progress the sheet is unavailable. Cases W1-W4: tests/e2e/save/TEST-CASES.md.
 
 test.use({ locale: 'en-US' });
 
-/** Одна запись разворота - восемь операций хранилища, каждая с этой задержкой. */
+/** One write of a reversal is eight storage operations, each with this delay. */
 const DELAY = 800;
-/** W2, W3: имя набирают, пока идёт первая запись (около 2 с при этой задержке), уход ждёт и вторую, с этим именем. */
+/** The name is typed during the first write (about 2 s at this delay); leaving waits for the second one too. */
 const TYPING_DELAY = 250;
 const SAVING = { timeout: 30_000 };
-
-function back(page: Page) {
-  return page.getByRole('button', { name: /Back to projects/ });
-}
-
-function projectRow(page: Page) {
-  return byTestId(page, 'project-row').filter({ hasText: PROJECT });
-}
-
-function dialog(page: Page) {
-  return byTestId(page, 'leave-dialog');
-}
 
 function order(page: Page) {
   return byTestId(page, 'canvas-node').filter({ hasText: 'Order Service' });
@@ -52,6 +41,16 @@ async function drag(page: Page, node: Locator) {
   await page.mouse.down();
   await page.mouse.move(box.x + 140, box.y + 120, { steps: 5 });
   await page.mouse.up();
+}
+
+type Box = Awaited<ReturnType<Locator['boundingBox']>>;
+
+async function expectSheetStill(page: Page, box: Box): Promise<void> {
+  await expect(order(page)).toHaveCount(1);
+  expect(await order(page).boundingBox()).toEqual(box);
+  await expect(edge(page)).toHaveAttribute('aria-label', REVERSED);
+  await expect(leaveDialog(page)).toHaveCount(0);
+  await expect(projectRow(page)).toHaveCount(0);
 }
 
 test('W1: S-13, пока уход ждёт, лист не меняется ни клавишами, ни мышью', async ({ page }) => {
@@ -76,16 +75,12 @@ test('W1: S-13, пока уход ждёт, лист не меняется ни 
 
   await drag(page, order(page));
   await expectState(page, 'saving');
-  await expect(order(page)).toHaveCount(1);
-  expect(await order(page).boundingBox()).toEqual(box);
-  await expect(edge(page)).toHaveAttribute('aria-label', REVERSED);
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(projectRow(page)).toHaveCount(0);
-  // запись всё ещё шла, когда лист проверяли
+  await expectSheetStill(page, box);
+  // the write was still going while the sheet was checked
   await expectState(page, 'saving');
 
   await expect(projectRow(page)).toHaveCount(1, SAVING);
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(leaveDialog(page)).toHaveCount(0);
   await setDelay(page, 0);
   expect(await filesOf(page, paths)).toEqual({ ...before, from: 'n_q', direction: 'backward' });
   await reopen(page);
@@ -132,7 +127,7 @@ for (const { id, two, names } of [
     await expectState(page, 'saving');
     await back(page).click();
     await expect(projectRow(page)).toHaveCount(1, SAVING);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(leaveDialog(page)).toHaveCount(0);
     await setDelay(page, 0);
     expect(await filesOf(page, paths)).toMatchObject({
       from: 'n_q',
@@ -150,12 +145,12 @@ test('W4: «Не сохранять», пока под вопросом идёт
   const paths = await openReversed(page);
 
   await back(page).click();
-  await expect(dialog(page)).toBeVisible();
+  await expect(leaveDialog(page)).toBeVisible();
   await setDelay(page, DELAY);
   await page.keyboard.press('ControlOrMeta+s');
   await expectState(page, 'saving');
   await byTestId(page, 'leave-discard').click();
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(leaveDialog(page)).toHaveCount(0);
   await expect(status(page)).toHaveAttribute('data-state', 'saving');
   await expect(projectRow(page)).toHaveCount(0);
   await page.keyboard.press('Delete');

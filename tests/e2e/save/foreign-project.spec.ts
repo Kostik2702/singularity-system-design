@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-799 (tester): what the person sees when the folder of the open project holds another project: S-15, S-16, S-17,
-// S-19, S-21 and the export. The page is the built application with a fake Tauri (../platform/support.ts), so the folder
-// is taken away whole and the window can be closed. The texts are those the owner approved on 27.12, typed by hand.
+// What the person sees when the folder of the open project holds another project. Built application with a fake Tauri,
+// so the folder can be taken away and the window closed. The texts are typed by hand.
 import { expect, test, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import { diskFiles, expectFakeComplete, requestClose } from '@tests/e2e/platform/support';
@@ -14,8 +13,9 @@ import {
   OLD,
   openOld,
   swap,
-  type Fake,
   type Language,
+  type Files,
+  destroyed,
 } from './foreign-support';
 import { answerPicker } from './foreign-picker';
 import { alerts, expectState, schemaItem, byTestId } from './support';
@@ -80,10 +80,6 @@ async function told(page: Page, language: Language): Promise<void> {
   }
 }
 
-function destroyed(page: Page) {
-  return page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
-}
-
 const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
   async 'двигает узел и ждёт автосохранения'(page) {
     await moveNode(page);
@@ -134,6 +130,59 @@ for (const [language, action] of [
     await expect(byTestId(page, 'schema-item')).toHaveCount(2);
     await expectFakeComplete(page);
   });
+}
+
+async function chooseOwnFolder(page: Page): Promise<void> {
+  await expect(byTestId(page, 'export-foreign-warning')).toBeVisible();
+  await expect(byTestId(page, 'export-folder')).toBeEmpty();
+  await expect(byTestId(page, 'export-run')).toBeDisabled();
+  await byTestId(page, 'export-choose-folder').click();
+  await expect(byTestId(page, 'export-folder')).toHaveText(OUT);
+  await expect(byTestId(page, 'export-foreign-warning')).toHaveCount(0);
+}
+
+interface ExportRun {
+  language: Language;
+  scope: 'whole' | 'current';
+}
+
+async function runExport(page: Page, { language, scope }: ExportRun): Promise<void> {
+  await byTestId(page, 'btn-export').first().click();
+  await expect(byTestId(page, 'export-folder')).toHaveText(OUT);
+  await byTestId(page, 'export-scope').getByText(TEXTS[language][scope]!, { exact: true }).click();
+  await byTestId(page, 'export-format-markdown').click();
+  await byTestId(page, 'export-run').click();
+}
+
+async function addedDocs(page: Page, before: Files): Promise<string[]> {
+  return Object.keys(await diskFiles(page)).filter(
+    (key) => !(key in before) && key.endsWith('.md'),
+  );
+}
+
+async function expectWholeRefused(
+  page: Page,
+  { language, before }: { language: Language; before: Files },
+) {
+  await expect(byTestId(page, 'export-error')).toContainText(
+    `${TEXTS[language].exportFailed} ${TEXTS[language].reason}`,
+    { timeout: 30_000 },
+  );
+  expect((await byTestId(page, 'export-error').innerText()).match(WRONG)).toBeNull();
+  expect(await folder(page)).toEqual(NEW);
+  expect(await addedDocs(page, before)).toEqual([]);
+}
+
+async function expectOpenExported(page: Page, before: Files): Promise<void> {
+  await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
+  await expect(byTestId(page, 'export-error')).toHaveCount(0);
+  const [file, ...rest] = await addedDocs(page, before);
+
+  expect(rest).toEqual([]);
+  expect((await diskFiles(page))[file!]).toContain('/mine');
+  expect(file!.startsWith(`${OUT}/`)).toBe(true);
+  // the other project has exactly what it had: nothing changed and nothing added
+  expect(await folder(page)).toEqual(NEW);
 }
 
 for (const language of LANGUAGES) {
@@ -239,48 +288,16 @@ for (const language of LANGUAGES) {
     await swap(page, NEW);
     const before = await diskFiles(page);
 
-    // SSD-904: the folder inside the other project is not offered; the person names one of their own
+    // the folder inside the other project is not offered; the person names one of their own
     await answerPicker(page, OUT);
     await byTestId(page, 'btn-export').first().click();
-    await expect(byTestId(page, 'export-foreign-warning')).toBeVisible();
-    await expect(byTestId(page, 'export-folder')).toBeEmpty();
-    await expect(byTestId(page, 'export-run')).toBeDisabled();
-    await byTestId(page, 'export-choose-folder').click();
-    await expect(byTestId(page, 'export-folder')).toHaveText(OUT);
-    await expect(byTestId(page, 'export-foreign-warning')).toHaveCount(0);
+    await chooseOwnFolder(page);
     await byTestId(page, 'export-cancel').click();
-    const run = async (scope: string) => {
-      await byTestId(page, 'btn-export').first().click();
-      await expect(byTestId(page, 'export-folder')).toHaveText(OUT);
-      await byTestId(page, 'export-scope')
-        .getByText(TEXTS[language][scope]!, { exact: true })
-        .click();
-      await byTestId(page, 'export-format-markdown').click();
-      await byTestId(page, 'export-run').click();
-    };
-
-    await run('whole');
-    await expect(byTestId(page, 'export-error')).toContainText(
-      `${TEXTS[language].exportFailed} ${TEXTS[language].reason}`,
-      { timeout: 30_000 },
-    );
-    expect((await byTestId(page, 'export-error').innerText()).match(WRONG)).toBeNull();
-    expect(await folder(page)).toEqual(NEW);
-    const added = async () =>
-      Object.keys(await diskFiles(page)).filter((key) => !(key in before) && key.endsWith('.md'));
-
-    expect(await added()).toEqual([]);
+    await runExport(page, { language, scope: 'whole' });
+    await expectWholeRefused(page, { language, before });
     await byTestId(page, 'export-cancel').click();
-    await run('current');
-    await expect(byTestId(page, 'export-result')).toBeVisible({ timeout: 30_000 });
-    await expect(byTestId(page, 'export-error')).toHaveCount(0);
-    const [file, ...rest] = await added();
-
-    expect(rest).toEqual([]);
-    expect((await diskFiles(page))[file!]).toContain('/mine');
-    expect(file!.startsWith(`${OUT}/`)).toBe(true);
-    // the other project has exactly what it had: nothing changed and nothing added
-    expect(await folder(page)).toEqual(NEW);
+    await runExport(page, { language, scope: 'current' });
+    await expectOpenExported(page, before);
     await expectFakeComplete(page);
   });
 

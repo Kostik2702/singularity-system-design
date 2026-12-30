@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// SSD-878: общий мир и жесты create-gesture.spec.ts и rename-gesture.spec.ts. X открыта, Y вторая в списке, Z создаётся.
+// The world and gestures of create-gesture.spec.ts and rename-gesture.spec.ts: X is open, Y is second, Z gets created.
 import { expect, type Page } from '@playwright/test';
 import { blank, nodes, type NodeType } from '@tests/e2e/editor/support';
 import { http, openWorld, viewOf } from '@tests/e2e/contracts/support/world';
@@ -8,7 +8,7 @@ import { expectState, nodeByName, reloadAndReopen, setAutosave, byTestId } from 
 export const DIAGRAM_ONE = 'Diagram 1';
 export const DIAGRAM_TWO = 'Diagram 2';
 export const DIAGRAM_THREE = 'Diagram 3';
-/** Шаг сетки листа. */
+/** The grid step of the sheet. */
 export const STEP = 12;
 export const SLOW = 200;
 export const SPEEDS = [
@@ -57,7 +57,7 @@ export async function centre(page: Page, of: ReturnType<typeof getPaletteItem>):
   return middle((await of.boundingBox())!);
 }
 
-/** Точка пустого места листа: далеко от штампа и от обоих узлов X. */
+/** An empty point of the sheet, away from the stamp and both nodes of X. */
 export async function emptySpot(page: Page): Promise<Point> {
   const box = (await byTestId(page, 'canvas').boundingBox())!;
 
@@ -76,7 +76,6 @@ export async function typesOn(page: Page) {
   ).sort();
 }
 
-/** Что лежит на диске: название схемы -> её лист, по списку project.json. */
 export async function disk(
   page: Page,
 ): Promise<{ names: string[]; sheets: Record<string, Sheet>; texts: Record<string, string> }> {
@@ -114,8 +113,7 @@ export async function typesIn(page: Page, name: string) {
 }
 
 /**
- * Проект из `total` схем: X с узлами Alpha и Beta (`edge` - и связь между ними, `contract` - с одним контрактом),
- * остальные пустые. Открыта X, всё сохранено.
+ * A project of `total` diagrams: X with Alpha and Beta (`edge` links them, `contract` adds a contract), the rest empty.
  */
 export async function start(
   page: Page,
@@ -140,7 +138,7 @@ export async function start(
     } as never,
     options.viewport ? { viewport: options.viewport } : {},
   );
-  // снимок хранилища правят целиком: ручка страницы пишет мимо него, и перезагрузка её записи не помнит
+  // the snapshot is edited whole: the page handle writes past it, and a reload forgets such writes
   await page.evaluate(
     ([total, contracts]) => {
       const key = 'ssd.web-storage.v1';
@@ -207,7 +205,6 @@ export async function plus(page: Page, name = DIAGRAM_THREE): Promise<void> {
   await expect(field(page)).toHaveValue(name);
 }
 
-/** Alpha сдвинут мышью: правка X. */
 export async function shiftAlpha(page: Page): Promise<void> {
   const at = await centre(page, nodeByName(page, 'Alpha'));
 
@@ -222,7 +219,7 @@ export async function placeOf(page: Page, name: string, node: string) {
   return (await disk(page)).sheets[name]!.layout.nodes[node];
 }
 
-/** Берёт тип и ведёт его к точке; кнопка остаётся нажатой. */
+/** The button stays down. */
 export async function carry(
   page: Page,
   type: NodeType,
@@ -297,7 +294,6 @@ export async function selectAlpha(page: Page) {
   await expect(inspectorName(page)).toHaveValue('Alpha');
 }
 
-/** Создание кончилось: поля нет, открыта `name`, в списке и на диске одни и те же схемы. */
 export async function ended(
   page: Page,
   name: string,
@@ -313,7 +309,6 @@ export async function ended(
     .toEqual(list);
 }
 
-/** В Z на листе и, с автосохранением, на диске ровно эти типы; в X по-прежнему двое. */
 export async function nodesOfSheet(
   page: Page,
   types: string[],
@@ -324,7 +319,6 @@ export async function nodesOfSheet(
   expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
 }
 
-/** Лист принимает щелчок, «+» открывает поле. */
 export async function usable(page: Page): Promise<void> {
   await expect(dialogs(page)).toHaveCount(0);
   await expect(page.locator('main [inert]')).toHaveCount(0);
@@ -335,7 +329,6 @@ export async function usable(page: Page): Promise<void> {
   await expect(field(page)).toHaveCount(0);
 }
 
-/** Центр узла не дальше шага сетки от точки экрана. */
 export async function under(page: Page, type: NodeType, at: Point): Promise<void> {
   const { zoom } = await viewOf(page);
   const point = await centre(
@@ -347,7 +340,6 @@ export async function under(page: Page, type: NodeType, at: Point): Promise<void
   expect(Math.abs(point.y - at.y), `y: ${point.y} и ${at.y}`).toBeLessThanOrEqual(STEP * zoom + 1);
 }
 
-/** Кадр за кадром, пока кнопка нажата: где пункт палитры и какая схема открыта. */
 export async function watchPress(
   page: Page,
   type: NodeType,
@@ -423,7 +415,6 @@ export async function watchPress(
   };
 }
 
-/** Сколько раз с этого мига появлялось окно. */
 export async function countDialogs(page: Page): Promise<() => Promise<number>> {
   await page.evaluate(() => {
     const testWindow = window as unknown as { __DIALOGS__: number };
@@ -445,7 +436,7 @@ export async function countDialogs(page: Page): Promise<() => Promise<number>> {
   return () => page.evaluate(() => (window as unknown as { __DIALOGS__: number }).__DIALOGS__);
 }
 
-/** Откажет следующая запись самого файла X; остальные записи её не снимают. */
+/** Other writes do not take this refusal off. */
 export function refuseX(page: Page) {
   return page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {

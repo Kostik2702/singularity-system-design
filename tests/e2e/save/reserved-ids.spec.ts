@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 import {
   edges,
   nodes,
@@ -93,7 +93,7 @@ for (const id of ['constructor', 'prototype']) {
       const { path } = await storedFile(page);
       const section = role === 'node' ? 'Nodes' : 'Edges';
 
-      // SSD-201: the text is the one the owner approved, typed by hand
+      // the text is the one the owner approved, typed by hand
       await expect(alerts(page)).toHaveText([
         `Could not open the diagram “${FIRST_SCHEMA}”. The “${section}” section has the id “${id}”, which is a reserved word. Replace it throughout the file and open the diagram again. Path: ${path}`,
       ]);
@@ -110,7 +110,7 @@ test('control: the same seeding with ordinary ids opens (so the alert above is c
   await prepare(page, { nodes: ['n_a', 'n_b'], edges: ['e_1'] });
   await expect(nodes(page)).toHaveCount(2);
   await expect(edges(page)).toHaveCount(1);
-  // SSD-201: no refusal in any words, not only the former ones
+  // no refusal in any words, not only the former ones
   await expect(alerts(page)).toHaveCount(0);
 });
 
@@ -129,6 +129,56 @@ test('lookalikes ("Constructor", " constructor", zero-width) are ordinary ids: o
   expect(errors).toEqual([]);
 });
 
+function byId(page: Page, id: string) {
+  return page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
+}
+
+interface Drag {
+  target: Locator;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+}
+
+async function expectDragUndoable(page: Page, { target, from, to }: Drag): Promise<void> {
+  await byTestId(page, 'btn-undo').click();
+  const b2 = (await target.boundingBox())!;
+
+  expect(Math.round(b2.x - from.x)).toBe(0);
+  expect(Math.round(b2.y - from.y)).toBe(0);
+  await byTestId(page, 'btn-redo').click();
+  const b3 = (await target.boundingBox())!;
+
+  expect(Math.round(b3.x - from.x)).toBe(60);
+  expect(Math.round(b3.y - from.y)).toBe(Math.round(to.y - from.y));
+}
+
+async function expectDeleteUndoable(page: Page, { target, from }: Drag): Promise<void> {
+  await target.click();
+  await page.keyboard.press('Delete');
+  await expect(nodes(page)).toHaveCount(3);
+  await byTestId(page, 'btn-undo').click();
+  await expect(nodes(page)).toHaveCount(4);
+  await expect(edges(page)).toHaveCount(2);
+  const b4 = (await target.boundingBox())!;
+
+  expect(Math.round(b4.x - from.x)).toBe(60);
+  await byTestId(page, 'btn-redo').click();
+  await expect(nodes(page)).toHaveCount(3);
+  await byTestId(page, 'btn-undo').click();
+  await expect(nodes(page)).toHaveCount(4);
+}
+
+/** The file written by the app is valid and reopens with the same ids. */
+async function expectReopens(page: Page, ids: string[]): Promise<void> {
+  await page.reload();
+  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
+  await expect(nodes(page)).toHaveCount(4);
+
+  for (const id of ids) {
+    await expect(byId(page, id)).toHaveCount(1);
+  }
+}
+
 test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload keeps the file valid', async ({
   page,
 }) => {
@@ -145,14 +195,12 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   await prepare(page, { nodes: ids, edges: ['isPrototypeOf', 'propertyIsEnumerable'] });
   await expect(nodes(page)).toHaveCount(4);
   await expect(edges(page)).toHaveCount(2);
-  const byId = (id: string) => page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
 
   for (const id of ids) {
-    await expect(byId(id)).toHaveCount(1);
+    await expect(byId(page, id)).toHaveCount(1);
   }
 
-  // drag one of them
-  const target = byId('hasOwnProperty');
+  const target = byId(page, 'hasOwnProperty');
   const b0 = (await target.boundingBox())!;
 
   await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2);
@@ -164,44 +212,13 @@ test('Object.prototype keys as ids: open, drag, delete + undo + redo, reload kee
   expect(Math.round(b1.x - b0.x)).toBe(60);
   expect(Math.round(b1.y - b0.y)).toBeGreaterThan(0);
 
-  // undo the drag, redo it
-  await byTestId(page, 'btn-undo').click();
-  const b2 = (await target.boundingBox())!;
+  await expectDragUndoable(page, { target, from: b0, to: b1 });
 
-  expect(Math.round(b2.x - b0.x)).toBe(0);
-  expect(Math.round(b2.y - b0.y)).toBe(0);
-  await byTestId(page, 'btn-redo').click();
-  const b3 = (await target.boundingBox())!;
-
-  expect(Math.round(b3.x - b0.x)).toBe(60);
-  expect(Math.round(b3.y - b0.y)).toBe(Math.round(b1.y - b0.y));
-
-  // delete a node with an attached edge, then undo
-  await target.click();
-  await page.keyboard.press('Delete');
-  await expect(nodes(page)).toHaveCount(3);
-  await byTestId(page, 'btn-undo').click();
-  await expect(nodes(page)).toHaveCount(4);
-  await expect(edges(page)).toHaveCount(2);
-  const b4 = (await byId('hasOwnProperty').boundingBox())!;
-
-  expect(Math.round(b4.x - b0.x)).toBe(60);
-  await byTestId(page, 'btn-redo').click();
-  await expect(nodes(page)).toHaveCount(3);
-  await byTestId(page, 'btn-undo').click();
-  await expect(nodes(page)).toHaveCount(4);
+  await expectDeleteUndoable(page, { target, from: b0, to: b1 });
   await expectState(page, 'saved', 8000);
   expect(errors).toEqual([]);
 
-  // the file written by the app is valid and reopens with the same ids
-  await page.reload();
-  await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
-  await expect(nodes(page)).toHaveCount(4);
-
-  for (const id of ids) {
-    await expect(byId(id)).toHaveCount(1);
-  }
-
-  // SSD-201: no refusal in any words, not only the former ones
+  await expectReopens(page, ids);
+  // no refusal in any words, not only the former ones
   await expect(alerts(page)).toHaveCount(0);
 });

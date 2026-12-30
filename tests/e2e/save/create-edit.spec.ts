@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-876: человек нажал «+» и тем же нажатием, которое увело фокус из поля, начал править открытую схему X.
-// Сценарии S-1, S-2, S-9, S-10 тикета и вторая кнопка мыши (S-16) настоящей мышью; остальные - на уровне сессии,
-// tests/editor/stale-project/create-edit*.test.ts. Ожидания - из требований FR-1…FR-5: P1 = P0 + (96, 96).
+// The press that takes the focus out of the field also starts an edit of the open X. The other cases are at session
+// level: tests/editor/stale-project/create-edit*.test.ts.
 import { expect, test, type Page } from '@playwright/test';
 import { blank, canvasOf, nodes, replaceEmptySheet } from '@tests/e2e/editor/support';
 import { fileText, viewOf } from '@tests/e2e/contracts/support/world';
@@ -19,6 +18,7 @@ import {
   setDelay,
   byTestId,
 } from './support';
+import { field } from './gesture-support';
 
 test.use({ locale: 'en-US' });
 test.beforeEach(({ page }) => {
@@ -56,10 +56,6 @@ function active(page: Page) {
   return page.locator('[data-testid=schema-item][data-active=true]');
 }
 
-function field(page: Page) {
-  return page.getByRole('textbox', { name: 'Diagram name' });
-}
-
 async function names(page: Page) {
   return (await items(page).allInnerTexts()).map((text) => text.trim());
 }
@@ -68,11 +64,14 @@ function bend(page: Page) {
   return byTestId(page, 'canvas-waypoint');
 }
 
-async function start(page: Page, autosave: boolean): Promise<{ file: string }> {
+async function start(
+  page: Page,
+  { isAutosaveOn }: { isAutosaveOn: boolean },
+): Promise<{ file: string }> {
   await openEmptySheet(page, { project: PROJECT, url: PERSIST_URL });
   await replaceEmptySheet(page, SHEET);
   await reloadAndReopen(page);
-  await setAutosave(page, { isOn: autosave });
+  await setAutosave(page, { isOn: isAutosaveOn });
   await expectState(page, 'saved');
   const file = await page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -87,7 +86,6 @@ async function start(page: Page, autosave: boolean): Promise<{ file: string }> {
   return { file };
 }
 
-/** Место в файле схемы X на диске. */
 async function written(page: Page, file: string, what: Thing): Promise<Point> {
   const { layout } = JSON.parse((await fileText(page, file))!) as {
     layout: { nodes: Record<string, Point>; edges: Record<string, { waypoints: Point[] }> };
@@ -102,7 +100,7 @@ async function centre(page: Page, what: Thing): Promise<Point> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-/** Место на листе: сдвиг от неподвижного узла Beta в единицах листа, от сдвига и масштаба вида не зависит. */
+/** Measured from the still node Beta in sheet units, so the pan and the zoom of the view do not matter. */
 async function onSheet(page: Page, what: Thing): Promise<Point> {
   const [thing, beta, { zoom }] = [
     await centre(page, what),
@@ -113,7 +111,12 @@ async function onSheet(page: Page, what: Thing): Promise<Point> {
   return { x: (thing.x - beta.x) / zoom, y: (thing.y - beta.y) / zoom };
 }
 
-async function expectMoved(page: Page, what: Thing, from: Point, offset: number): Promise<void> {
+interface Shift {
+  from: Point;
+  offset: number;
+}
+
+async function expectMoved(page: Page, what: Thing, { from, offset }: Shift): Promise<void> {
   await expect
     .poll(async () => {
       const now = await onSheet(page, what);
@@ -123,9 +126,11 @@ async function expectMoved(page: Page, what: Thing, from: Point, offset: number)
     .toEqual([offset, offset]);
 }
 
-/** Излом виден у выделенной связи: щелчок по её линии. */
+/** The bend shows only on a selected edge, so its line is clicked. */
 async function showBend(page: Page): Promise<void> {
-  if ((await bend(page).count()) > 0) {
+  const shown = await bend(page).count();
+
+  if (shown > 0) {
     return;
   }
 
@@ -149,12 +154,17 @@ async function plus(page: Page): Promise<void> {
   await expect(field(page)).toBeFocused();
 }
 
+interface Lead {
+  from: Point;
+  to: Point;
+  ms: number;
+}
+
 /**
- * Ведёт мышь по прямой из `from` в `to` за `ms`, начиная коротким шагом на 2 px. Лист берёт точку захвата не при
- * нажатии, а на первом движении дальше 1 px, и этот кусок пути в сдвиг не входит: без короткого шага первое движение по
- * времени на медленной машине - десяток px, и сдвиг короче на клетку сетки (SSD-889). 2 px клетка поглощает всегда.
+ * The sheet takes the grab point at the first move over 1 px and drops that stretch, so a 2 px step goes first: on a
+ * slow machine a first timed step of tens of px would cost a grid cell, and 2 px never does.
  */
-async function lead(page: Page, from: Point, to: Point, ms: number): Promise<void> {
+async function lead(page: Page, { from, to, ms }: Lead): Promise<void> {
   await page.mouse.move(from.x + 2, from.y + 2);
   const began = Date.now();
 
@@ -169,7 +179,7 @@ async function lead(page: Page, from: Point, to: Point, ms: number): Promise<voi
   }
 }
 
-/** `ms` подряд: каждое наблюдение даёт одно и то же. */
+/** The observation has to give the same value the whole time, not once. */
 async function holds(ms: number, look: () => Promise<unknown>, expected: unknown): Promise<void> {
   const until = Date.now() + ms;
 
@@ -182,6 +192,13 @@ async function shownX(page: Page) {
   return (await active(page).innerText()).trim();
 }
 
+/** X stays open, with no question and no error. */
+async function expectNothingAsked(page: Page): Promise<void> {
+  expect(await shownX(page)).toBe('Diagram 1');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+}
+
 for (const [what, autosave] of [
   ['node', true],
   ['node', false],
@@ -191,7 +208,7 @@ for (const [what, autosave] of [
   test(`S-1 (${what}, автосохранение ${autosave ? 'включено' : 'выключено'}): быстрый сдвиг после «+» остаётся на открытой схеме`, async ({
     page,
   }) => {
-    const { file } = await start(page, autosave);
+    const { file } = await start(page, { isAutosaveOn: autosave });
 
     if (what === 'bend') {
       await showBend(page);
@@ -203,13 +220,13 @@ for (const [what, autosave] of [
     await plus(page);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
-    await lead(page, at, by(at, 96 * zoom), 300);
+    await lead(page, { from: at, to: by(at, 96 * zoom), ms: 300 });
     await page.mouse.up();
 
     await expect(items(page)).toHaveCount(2);
     await expect(field(page)).toHaveCount(0);
     expect(await names(page)).toEqual(['Diagram 1', 'Diagram 2']);
-    await expectMoved(page, what, place, 96);
+    await expectMoved(page, what, { from: place, offset: 96 });
 
     if (autosave) {
       await expect.poll(() => written(page, file, what)).toEqual(by(P0[what], 96));
@@ -220,9 +237,7 @@ for (const [what, autosave] of [
       await expectState(page, 'dirty');
     }
 
-    expect(await shownX(page)).toBe('Diagram 1');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expectNothingAsked(page);
 
     if (!autosave) {
       await saveButton(page).click();
@@ -235,7 +250,7 @@ for (const [what, autosave] of [
       await showBend(page);
     }
 
-    await expectMoved(page, what, place, 96);
+    await expectMoved(page, what, { from: place, offset: 96 });
     expect(await written(page, file, what)).toEqual(by(P0[what], 96));
     expect(await names(page)).toEqual(['Diagram 1', 'Diagram 2']);
     await items(page).nth(1).getByText('Diagram 2').click();
@@ -252,7 +267,7 @@ for (const [what, autosave, delay, how] of [
   test(`S-2 (${what}, задержка ${delay} мс, ${how}): лист не сменяется под нажатой кнопкой`, async ({
     page,
   }) => {
-    const { file } = await start(page, autosave);
+    const { file } = await start(page, { isAutosaveOn: autosave });
 
     if (what === 'bend') {
       await showBend(page);
@@ -267,25 +282,25 @@ for (const [what, autosave, delay, how] of [
     await page.mouse.down();
     const near = by(at, 48 * zoom);
 
-    await lead(page, at, near, 200);
+    await lead(page, { from: at, to: near, ms: 200 });
 
     if (how.startsWith('неподвижно')) {
       await holds(1500, () => shownX(page), 'Diagram 1');
     } else {
-      await lead(page, near, at, 850);
-      await lead(page, at, near, 850);
+      await lead(page, { from: near, to: at, ms: 850 });
+      await lead(page, { from: at, to: near, ms: 850 });
     }
 
-    // создание уже кончилось на диске, а кнопка ещё нажата
+    // the creation is over on disk while the button is still down
     await expect(items(page)).toHaveCount(2, { timeout: 10_000 });
     await holds(500, () => shownX(page), 'Diagram 1');
-    await expectMoved(page, what, place, 48);
-    await lead(page, near, by(at, 96 * zoom), 200);
+    await expectMoved(page, what, { from: place, offset: 48 });
+    await lead(page, { from: near, to: by(at, 96 * zoom), ms: 200 });
     await page.mouse.up();
 
     await expect(field(page)).toHaveCount(0);
     await setDelay(page, 0);
-    await expectMoved(page, what, place, 96);
+    await expectMoved(page, what, { from: place, offset: 96 });
     await nodeByName(page, 'Beta').click();
     await expect(nodeByName(page, 'Beta')).toHaveAttribute('data-selected', 'true');
 
@@ -311,8 +326,12 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.down('Shift');
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
-    await lead(page, from, { x: beta.x + beta.width + 20, y: beta.y + beta.height + 20 }, 1500);
-    await expect(page.locator('.react-flow__selection')).toHaveCount(1); // рамка в самом деле есть
+    await lead(page, {
+      from,
+      to: { x: beta.x + beta.width + 20, y: beta.y + beta.height + 20 },
+      ms: 1500,
+    });
+    await expect(page.locator('.react-flow__selection')).toHaveCount(1); // control: there is a selection box indeed
     await page.mouse.up();
     await page.keyboard.up('Shift');
   },
@@ -323,9 +342,9 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
 
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
-    await lead(page, at, by(at, 48 * zoom), 200);
-    await expectMoved(page, 'node', place, 48); // узел в самом деле шёл за мышью
-    await lead(page, by(at, 48 * zoom), at, 200);
+    await lead(page, { from: at, to: by(at, 48 * zoom), ms: 200 });
+    await expectMoved(page, 'node', { from: place, offset: 48 }); // control: the node did follow the mouse
+    await lead(page, { from: by(at, 48 * zoom), to: at, ms: 200 });
     await page.mouse.up();
   },
   'кнопка на узле неподвижна 1,5 с': async (page) => {
@@ -333,7 +352,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
 
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
-    // предел нажатия без движения - 1 с: Z открыта ещё до отпускания
+    // a press without movement lasts at most 1 s: Z opens before the release
     await expect.poll(() => shownX(page), { timeout: 2500 }).toBe('Diagram 2');
     await page.mouse.up();
   },
@@ -341,7 +360,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
 
 for (const name of Object.keys(GESTURES)) {
   test(`S-9 (${name}): правки нет, открыта новая схема`, async ({ page }) => {
-    const { file } = await start(page, true);
+    const { file } = await start(page, { isAutosaveOn: true });
     const before = await fileText(page, file);
 
     await plus(page);
@@ -359,7 +378,7 @@ for (const refused of [false, true]) {
   test(`S-10 (${refused ? 'создание отказано' : 'X осталась открытой'}): следующее создание начинается заново`, async ({
     page,
   }) => {
-    const { file } = await start(page, true);
+    const { file } = await start(page, { isAutosaveOn: true });
     const { zoom } = await viewOf(page);
     const at = await centre(page, 'node');
 
@@ -370,7 +389,7 @@ for (const refused of [false, true]) {
     await plus(page);
     await page.mouse.move(at.x, at.y);
     await page.mouse.down();
-    await lead(page, at, by(at, 96 * zoom), 300);
+    await lead(page, { from: at, to: by(at, 96 * zoom), ms: 300 });
     await page.mouse.up();
     await expect.poll(() => written(page, file, 'node')).toEqual(by(P0.node, 96));
     await expectState(page, 'saved');
@@ -399,15 +418,15 @@ for (const refused of [false, true]) {
 test('S-16 (мышь): вторая кнопка посреди перетаскивания не открывает новую схему, сдвиг цел', async ({
   page,
 }) => {
-  const { file } = await start(page, true);
+  const { file } = await start(page, { isAutosaveOn: true });
   const { zoom } = await viewOf(page);
   const at = await centre(page, 'node');
 
   await plus(page);
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
-  await lead(page, at, by(at, 48 * zoom), 200);
-  // отпускание любой кнопки кончает перетаскивание листа и без «+»: дальше мышь не ведём
+  await lead(page, { from: at, to: by(at, 48 * zoom), ms: 200 });
+  // the release of any button ends the drag of the sheet even without «+», so the mouse is not moved further
   await page.mouse.down({ button: 'right' });
   await holds(1300, () => shownX(page), 'Diagram 1');
   await page.mouse.up({ button: 'right' });
@@ -419,12 +438,12 @@ test('S-16 (мышь): вторая кнопка посреди перетаск
   expect(await shownX(page)).toBe('Diagram 1');
 });
 
-// Отпустили первой правую - браузер не присылает `click` и без «+»; первой левую - присылает.
+// With the right button released first the browser sends no `click` even without «+»; with the left one it does.
 for (const first of ['right', 'left'] as const) {
   test(`S-16 (мышь): левая и правая нажаты неподвижно дольше 1 с, первой отпущена ${first === 'right' ? 'правая: открыта новая схема' : 'левая: щелчок «К проектам» не потерян'}`, async ({
     page,
   }) => {
-    await start(page, true);
+    await start(page, { isAutosaveOn: true });
     await plus(page);
     const back = (await byTestId(page, 'btn-back').boundingBox())!;
 

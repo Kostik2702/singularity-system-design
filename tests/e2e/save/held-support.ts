@@ -1,12 +1,12 @@
 /// <reference lib="dom" />
-// SSD-905: общий мир create-held.spec.ts и create-held-window.spec.ts. Диск держат сами проверки: операция хранилища
-// стоит, пока её не отпустят, поэтому «до конца создания» не зависит от скорости машины.
+// The world of create-held.spec.ts and create-held-window.spec.ts. The checks hold the disk themselves, so «before the
+// creation ends» does not depend on the speed of the machine.
 import { expect, type Page } from '@playwright/test';
 import { nodes } from '@tests/e2e/editor/support';
 import { expectState, reloadToProjects, schemaItem, setDelay, byTestId } from './support';
 import { dialogs, field, openName, start } from './gesture-support';
 
-/** Задержка-метка: операция с ней не ждёт по часам, её ведёт `__HELD__`. */
+/** A marker delay: an operation with it does not wait by the clock, `__HELD__` drives it. */
 const PARK = 77_777_777;
 
 type Held = {
@@ -19,7 +19,7 @@ type Held = {
 };
 type Page$ = { __HELD__: Held };
 
-/** Ставить до первой загрузки страницы. */
+/** Has to be installed before the first load of the page. */
 export async function heldDisk(page: Page): Promise<void> {
   await page.addInitScript((park: number) => {
     const real = window.setTimeout.bind(window);
@@ -53,7 +53,6 @@ export async function heldDisk(page: Page): Promise<void> {
 
       return 0;
     }) as typeof window.setTimeout;
-    // каждое название, которое когда-либо лежало в project.json
     const set = Storage.prototype.setItem;
 
     Storage.prototype.setItem = function (key: string, value: string) {
@@ -100,7 +99,6 @@ function tell<Value>(
   ) as Promise<Value>;
 }
 
-/** Журнал с этого мига; операции идут по `ms` каждая. */
 export async function slow(page: Page, ms = 200): Promise<void> {
   await page.evaluate(() => window.__SSD_TEST__!.startLog());
   await tell(page, (held) => {
@@ -121,7 +119,6 @@ export async function slow(page: Page, ms = 200): Promise<void> {
   await setDelay(page, PARK);
 }
 
-/** Операции, чья запись журнала подходит под `what`, стоят до `release`. */
 export async function hold(page: Page, ...what: string[]): Promise<void> {
   await slow(page);
   await tell(
@@ -133,7 +130,6 @@ export async function hold(page: Page, ...what: string[]): Promise<void> {
   );
 }
 
-/** Отпускает всё, дальше каждая операция идёт `ms`. */
 export function release(page: Page, ms = 60) {
   return tell(
     page,
@@ -149,7 +145,7 @@ export function release(page: Page, ms = 60) {
   );
 }
 
-/** Отпускает по одной операции, пока не стоит та, что подходит под `next`: всё до неё сделано, она не начата. */
+/** Stops with everything before `next` done and `next` not started. */
 export async function releaseTo(page: Page, next: string): Promise<void> {
   await expect
     .poll(
@@ -202,7 +198,7 @@ export async function shownNames(page: Page) {
   return (await byTestId(page, 'schema-item').allInnerTexts()).map((text) => text.trim());
 }
 
-/** Список project.json; сами файлы схем не читаются: один из них может быть испорчен. */
+/** The sheets are not read: one of them may be damaged. */
 function entries(page: Page) {
   return page.evaluate(() => {
     const snap = JSON.parse(sessionStorage.getItem('ssd.web-storage.v1')!) as {
@@ -225,11 +221,10 @@ export async function fileOf(page: Page, name: string) {
   return (await entries(page)).find((stage) => stage.name === name)!.file;
 }
 
-/** Открытая схема; пусто - ни одной. */
 export async function openOrNone(page: Page) {
-  return (await page.locator('[data-testid=schema-item][data-active=true]').count()) === 0
-    ? ''
-    : openName(page);
+  const active = await page.locator('[data-testid=schema-item][data-active=true]').count();
+
+  return active === 0 ? '' : openName(page);
 }
 
 async function button(page: Page, row: string, name: string) {
@@ -263,7 +258,6 @@ interface RenameOptions {
   delay?: number;
 }
 
-/** Карандаш и название по буквам; поле в фокусе. */
 export async function rename(page: Page, { from, to, delay = 0 }: RenameOptions): Promise<void> {
   await pencil(page, from);
   await expect(field(page)).toBeFocused();
@@ -273,10 +267,9 @@ export async function rename(page: Page, { from, to, delay = 0 }: RenameOptions)
 }
 
 export function focusInDialog(page: Page) {
-  return page.evaluate(() => document.activeElement?.closest('[role=dialog]') != null);
+  return page.evaluate(() => (document.activeElement?.closest('[role=dialog]') ?? null) !== null);
 }
 
-/** Где фокус: строка списка, поле, окно, кнопка… */
 export function focusAt(page: Page) {
   return page.evaluate(() => {
     const element = document.activeElement;
@@ -305,7 +298,7 @@ export function focusAt(page: Page) {
   });
 }
 
-/** A, X по порядку, открыта X (вторая); `total` 3 - за ней B. Хранилище с журналом, пока без задержки. */
+/** A, then X, with X open; `total` 3 adds B after it. The storage is logged and not yet delayed. */
 export const OTHER_DIAGRAM_ONE = 'Diagram 1';
 export const DIAGRAM_X = 'Diagram 2';
 export const FLOW_THREE = 'Flow 3';
@@ -317,7 +310,7 @@ export async function openSecond(page: Page, total = 2): Promise<void> {
   await expectState(page, 'saved');
 }
 
-/** Проект открыт заново, первая схема ещё читается; `release` её отпустит. */
+/** `release` lets the read of the first diagram finish. */
 export async function openWhileRead(page: Page, total = 2): Promise<void> {
   await start(page, { total });
   const file = await fileOf(page, OTHER_DIAGRAM_ONE);
@@ -333,7 +326,7 @@ export async function openWhileRead(page: Page, total = 2): Promise<void> {
   expect(await openOrNone(page)).toBe('');
 }
 
-/** Файл первой схемы испорчен: проект открыт, ни одной схемы на листе. */
+/** The project is open with no diagram on the sheet. */
 export async function openBroken(page: Page, total = 2): Promise<void> {
   await start(page, { total });
   const file = await fileOf(page, OTHER_DIAGRAM_ONE);
@@ -354,7 +347,7 @@ export async function openBroken(page: Page, total = 2): Promise<void> {
   expect(await openOrNone(page)).toBe('');
 }
 
-/** Поле новой схемы открыто, в нём `name`; Enter начинает создание. */
+/** Enter in this field starts the creation. */
 export async function plusEnter(page: Page): Promise<void> {
   await pressPlus(page);
   await expect(field(page)).toBeFocused();
@@ -362,7 +355,6 @@ export async function plusEnter(page: Page): Promise<void> {
 }
 
 type Frame = { value: string | null; focused: boolean; open: string; window: string; top: number };
-/** Каждое изменение страницы и каждый кадр с этого мига: поле, фокус в нём, открытая схема, окно, прокрутка колонки. */
 export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
   await page.evaluate(() => {
     const seen = new Set<string>();
@@ -419,11 +411,10 @@ export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
     ).map((frame) => JSON.parse(frame) as Frame);
 }
 
-/** Создание кончилось: `list` на диске, экран свободен. */
 export async function settled(page: Page, list: string[]): Promise<void> {
   await expect.poll(() => onDisk(page), { timeout: 15_000 }).toEqual(list);
   await expect(page.locator('main [inert]')).toHaveCount(0);
-  // такты приложения после последней записи
+  // ticks of the application after the last write
   await page.evaluate(async () => {
     for (let i = 0; i < 6; i += 1) {
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));

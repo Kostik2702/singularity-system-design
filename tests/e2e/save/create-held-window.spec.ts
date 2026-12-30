@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// SSD-905, S-9: окно приложения закрывают, пока новая схема Z создаётся. Окно ждёт записей и подтверждённого, но не ответа
-// человека. Tauri поддельный (tests/e2e/platform/support.ts): записи держат руками, закрытие шлют как событие окна.
+// The window is closed while Z is being created: it waits for the writes and the confirmed, not for an answer. Tauri is
+// fake (tests/e2e/platform/support.ts): writes are held by hand, closing is a window event.
 import { expect, test, type Page } from '@playwright/test';
 import {
   diskFiles,
@@ -36,7 +36,6 @@ function destroyed(page: Page) {
   );
 }
 
-/** Названия по project.json; у каждой схемы есть её файл с тем же названием. */
 async function names(page: Page): Promise<string[]> {
   const files = await diskFiles(page);
   const root = Object.keys(files).find((key) => key.endsWith('/project.json'))!;
@@ -51,13 +50,13 @@ async function names(page: Page): Promise<string[]> {
   return schemas.map((schema) => schema.name);
 }
 
-async function open(page: Page, autosave = true): Promise<void> {
+async function open(page: Page, { isAutosaveOn = true } = {}): Promise<void> {
   await fakeTauri(page);
   await page.goto('/');
   await createProject(page, 'Chat');
   await openSheet(page);
   await createSchema(page, XRAY);
-  await setAutosave(page, { isOn: autosave });
+  await setAutosave(page, { isOn: isAutosaveOn });
   await expect.poll(() => names(page)).toEqual([DIAGRAM_ONE, XRAY]);
 }
 
@@ -114,16 +113,14 @@ for (const [name, row] of Object.entries(ROWS)) {
     await expect.poll(() => destroyed(page)).toBe(1);
     await expect(guard(page)).toHaveCount(0);
     expect(await names(page)).toEqual(row.disk);
-    // окно ещё живо в проверке: больше ничего не записано
+    // the window is still alive here: nothing more was written
     await pause(page, 500);
     expect(await names(page)).toEqual(row.disk);
     await expectFakeComplete(page);
   });
 }
 
-// Повторная проверка: G-36, G-39 ------------------------------------------------------------------------
-
-/** Вопрос о закрытии один, поле под ним не открылось и ничего не записало; после «Отмены» экран живой. */
+/** One question, no field under it and nothing written; the screen is alive after «Cancel». */
 async function oneQuestion(page: Page, list: string[]): Promise<void> {
   await expect(guard(page)).toHaveCount(1);
   await pause(page, 600);
@@ -141,10 +138,30 @@ async function oneQuestion(page: Page, list: string[]): Promise<void> {
   expect(await names(page)).toEqual(list);
 }
 
+/** Every later write of the file of X is refused. */
+async function refuseSheetWrites(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    type Invoke = (
+      command: string,
+      payload: unknown,
+      init?: { headers?: Record<string, string> },
+    ) => Promise<unknown>;
+    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+      .__TAURI_INTERNALS__;
+    const real = tauri.invoke;
+
+    tauri.invoke = (command, payload, init) =>
+      command === 'write_file_atomic' &&
+      decodeURIComponent(init?.headers?.['path'] ?? '').endsWith('/diagram-1.json')
+        ? Promise.reject(new Error('no space left'))
+        : real(command, payload, init);
+  });
+}
+
 test('G-36: X не сохранена, автосохранения нет, второй «+», окно закрывают: лишней схемы нет', async ({
   page,
 }) => {
-  await open(page, false);
+  await open(page, { isAutosaveOn: false });
   await getPaletteItem(page, 'queue').click();
   await holdWrites(page);
   await pressPlus(page);
@@ -164,37 +181,54 @@ test('G-36: имя A подтвердили, второй «+», окно зак
   await page.keyboard.press('Enter');
   await pressPlus(page);
   await requestClose(page);
-  await page.evaluate(() => {
-    type Invoke = (
-      command: string,
-      payload: unknown,
-      init?: { headers?: Record<string, string> },
-    ) => Promise<unknown>;
-    const tauri = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
-      .__TAURI_INTERNALS__;
-    const real = tauri.invoke;
-
-    tauri.invoke = (command, payload, init) =>
-      command === 'write_file_atomic' &&
-      decodeURIComponent(init?.headers?.['path'] ?? '').endsWith('/diagram-1.json')
-        ? Promise.reject(new Error('no space left'))
-        : real(command, payload, init);
-  });
+  await refuseSheetWrites(page);
   await releaseWrites(page);
   await expect(guard(page)).toHaveCount(1);
   await pause(page, 600);
-  // поле имени с набранным остаётся: запись отказала
+  // the field keeps its letters because the write was refused
   expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY, DIAGRAM_THREE]);
   await expect(dialogs(page)).toHaveCount(1);
   await expect(byTestId(page, 'leave-dialog')).toHaveCount(0);
 });
+
+/** The text of the name field and its selection. */
+function caretOf(page: Page) {
+  return field(page).evaluate((element: HTMLInputElement) => [
+    element.value,
+    element.selectionStart,
+    element.selectionEnd,
+  ]);
+}
+
+interface Closing {
+  close: string;
+  before: Awaited<ReturnType<typeof caretOf>>;
+}
+
+async function expectAskedAndKept(page: Page, { close, before }: Closing): Promise<void> {
+  await requestClose(page);
+  await expect(guard(page)).toBeVisible();
+  await pause(page, 300);
+  await expect(dialogs(page), close).toHaveCount(1);
+  expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
+
+  if (close === 'мышью') {
+    await byTestId(page, 'close-guard-cancel').click();
+  } else {
+    await page.keyboard.press('Escape');
+  }
+
+  await expect(guard(page)).toHaveCount(0);
+  await expect(field(page)).toBeFocused();
+  await expect.poll(() => caretOf(page)).toEqual(before);
+}
 
 for (const kind of ['новой схемы', 'переименования']) {
   for (const text of ['с буквами', 'нетронутое']) {
     test(`G-39: вопрос о закрытии над полем ${kind}, ${text}: ничего не записано, курсор прежний`, async ({
       page,
     }) => {
-      await open(page, false);
+      await open(page, { isAutosaveOn: false });
       await getPaletteItem(page, 'queue').click();
 
       if (kind === 'новой схемы') {
@@ -204,7 +238,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       }
 
       await expect(field(page)).toBeFocused();
-      // щелчок, которым открыли поле, давно кончился
+      // the click that opened the field is long over
       await pause(page, 300);
 
       if (text === 'с буквами') {
@@ -215,34 +249,14 @@ for (const kind of ['новой схемы', 'переименования']) {
         }
       }
 
-      const now = () =>
-        field(page).evaluate((element: HTMLInputElement) => [
-          element.value,
-          element.selectionStart,
-          element.selectionEnd,
-        ]);
-      const before = await now();
+      const before = await caretOf(page);
 
       for (const close of ['мышью', 'клавишей']) {
-        await requestClose(page);
-        await expect(guard(page)).toBeVisible();
-        await pause(page, 300);
-        await expect(dialogs(page), close).toHaveCount(1);
-        expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
-
-        if (close === 'мышью') {
-          await byTestId(page, 'close-guard-cancel').click();
-        } else {
-          await page.keyboard.press('Escape');
-        }
-
-        await expect(guard(page)).toHaveCount(0);
-        await expect(field(page)).toBeFocused();
-        await expect.poll(now).toEqual(before);
+        await expectAskedAndKept(page, { close, before });
       }
 
       await page.keyboard.type('ю');
-      // нетронутое название выделено целиком, буква заменяет его, как и до вопроса
+      // an untouched name is wholly selected, so a letter replaces it as before the question
       const name = text === 'с буквами' ? 'Новюое' : 'ю';
 
       await expect(field(page)).toHaveValue(name);
@@ -259,13 +273,13 @@ for (const kind of ['новой схемы', 'переименования']) {
   }
 }
 
-// Нажатие в самом поле - не нажатие мимо него: кнопка ещё нажата или только что отпущена, а вопрос встал сам.
+// A press inside the field is not a press outside it, even while the question comes up under it.
 for (const kind of ['новой схемы', 'переименования']) {
   for (const when of ['кнопка нажата в поле', 'сразу после щелчка, которым поле открыли']) {
     test(`G-39: вопрос о закрытии, ${when} ${kind}: ничего не записано, поле прежнее`, async ({
       page,
     }) => {
-      await open(page, false);
+      await open(page, { isAutosaveOn: false });
       await getPaletteItem(page, 'queue').click();
       const held = when.startsWith('кнопка');
 
@@ -278,7 +292,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       if (held) {
         await expect(field(page)).toBeFocused();
         await page.keyboard.type('Новое');
-        // щелчок, которым открыли поле, давно кончился
+        // the click that opened the field is long over
         await pause(page, 300);
         const box = (await field(page).boundingBox())!;
 

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// SSD-799, SSD-904: the open project `chat` and the other project that takes its folder, on the built application with
-// a fake Tauri (../platform/support.ts). Shared by ./foreign-project.spec.ts and ../export/foreign-folder.spec.ts.
+// The open project `chat` and the other project that takes its folder, on the built application with a fake Tauri.
+// Shared by ./foreign-project.spec.ts and ../export/foreign-folder.spec.ts.
 import { expect, type Page } from '@playwright/test';
 import { APP_URL, buildPage, diskFiles, fakeTauri, serveBuilt } from '@tests/e2e/platform/support';
 import { expectState, schemaItem, byTestId } from './support';
@@ -23,7 +23,23 @@ export function project(id: string, schemas: [string, string, string][]) {
   });
 }
 
-export function sheet(id: string, name: string, node: string, contractCount = 0) {
+interface FirstNode {
+  node: string;
+  contractCount?: number;
+}
+
+export function sheet(id: string, name: string, { node, contractCount = 0 }: FirstNode) {
+  const edge: Record<string, unknown> = {
+    id: 'e_1',
+    type: 'http',
+    from: { node: 'n_1' },
+    to: { node: 'n_2' },
+  };
+
+  if (contractCount > 0) {
+    edge.contractCount = contractCount;
+  }
+
   return JSON.stringify({
     formatVersion: 1,
     id,
@@ -33,15 +49,7 @@ export function sheet(id: string, name: string, node: string, contractCount = 0)
       { id: 'n_1', type: 'client', name: node },
       { id: 'n_2', type: 'service', name: 'Billing' },
     ],
-    edges: [
-      {
-        id: 'e_1',
-        type: 'http',
-        from: { node: 'n_1' },
-        to: { node: 'n_2' },
-        ...(contractCount > 0 ? { contractCount } : {}),
-      },
-    ],
+    edges: [edge],
     layout: {
       nodes: { n_1: { x: 120, y: 120 }, n_2: { x: 480, y: 120 } },
       edges: { e_1: { waypoints: [] } },
@@ -62,13 +70,13 @@ export const OLD: Files = {
     ['sch_x', 'Xray', 'schemas/x.json'],
     ['sch_z', 'Zulu', 'schemas/z.json'],
   ]),
-  [`${DIR}/schemas/x.json`]: sheet('sch_x', 'Xray', 'Web App', 1),
+  [`${DIR}/schemas/x.json`]: sheet('sch_x', 'Xray', { node: 'Web App', contractCount: 1 }),
   [`${DIR}/schemas/x.contracts.json`]: contracts('sch_x', '/mine'),
-  [`${DIR}/schemas/z.json`]: sheet('sch_z', 'Zulu', 'Zed'),
+  [`${DIR}/schemas/z.json`]: sheet('sch_z', 'Zulu', { node: 'Zed' }),
 };
 export const NEW: Files = {
   [MANIFEST]: project('prj_new', [['sch_y', 'Yoke', 'schemas/x.json']]),
-  [`${DIR}/schemas/x.json`]: sheet('sch_y', 'Yoke', 'Yard', 1),
+  [`${DIR}/schemas/x.json`]: sheet('sch_y', 'Yoke', { node: 'Yard', contractCount: 1 }),
   [`${DIR}/schemas/x.contracts.json`]: contracts('sch_y', '/theirs'),
 };
 
@@ -81,6 +89,10 @@ let built = '';
 /** Call in `beforeAll` of the spec, before `openOld`. */
 export async function buildOnce(): Promise<void> {
   built = await buildPage();
+}
+
+export function destroyed(page: Page) {
+  return page.evaluate(() => (window as unknown as Fake).__FAKE_TAURI__.destroyed);
 }
 
 export async function folder(page: Page): Promise<Files> {

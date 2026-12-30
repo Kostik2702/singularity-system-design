@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
-// SSD-201 (tester): a schema file refused only for a reserved word names the section, the word and the path; every other
-// refusal keeps its former text. Scenarios S-1 to S-8 of the ticket. The texts are typed by hand from the wording the
-// owner approved (G-1), the former ones from the dictionary of 337899e: the rows of S-6 and S-8 pass there too.
+// A schema file refused only for a reserved word names the section, the word and the path; other refusals keep their
+// text. Texts are typed by hand, the former ones from the dictionary of 337899e.
 import { expect, test, type Page } from '@playwright/test';
 import { enterContracts } from '@tests/e2e/contracts/support/world';
 import { openExportDialog, seedProjects, byTestId } from '@tests/e2e/export/support';
@@ -104,7 +103,7 @@ function toJsonText(doc: unknown): string {
   return JSON.stringify(doc, null, 2).replaceAll(PROTO_KEY, PROTO);
 }
 
-/** The «Оплата» file after `change`. */
+/** The file of the second diagram after `change`. */
 function pay(change: (sheet: Sheet) => void = () => {}, count = 2): string {
   const sheet = buildSheet('sch_pay', PAY, count);
 
@@ -136,7 +135,17 @@ function renameEdge(sheet: Sheet, id: string): void {
   sheet.layout.edges = { [id]: { waypoints: [] } };
 }
 
-async function start(page: Page, payText: string, name = PAY, folder = 'shop', file = 'pay.json') {
+interface PayPlace {
+  name?: string;
+  folder?: string;
+  file?: string;
+}
+
+async function start(
+  page: Page,
+  payText: string,
+  { name = PAY, folder = 'shop', file = 'pay.json' }: PayPlace = {},
+) {
   await seedProjects(page, [
     {
       folder,
@@ -517,7 +526,7 @@ test.describe('знаки разметки и подстановки', () => {
       const sheet = buildSheet('sch_pay', odd);
 
       renameNode(sheet, 1, 'constructor');
-      await start(page, toJsonText(sheet), odd, odd, `${odd}.json`);
+      await start(page, toJsonText(sheet), { name: odd, folder: odd, file: `${odd}.json` });
       await openMain(page);
       const reason = texts.ru.reserved('Узлы', 'constructor', path);
 

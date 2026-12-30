@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// SSD-904: the two things the fake Tauri (../platform/support.ts) does not play or show: the system choice of a folder
-// and the reads of one file (counted, and on demand one of them answered late with what it read when it was asked).
+// What the fake Tauri (../platform/support.ts) does not play: the system choice of a folder, and reads of one file that
+// are counted or answered late with the old text.
 import type { Page } from '@playwright/test';
 
 export interface Probe {
