@@ -17,7 +17,7 @@ class Counting extends NodeFsAdapter {
   }
 }
 
-it('reads of project.json per write of C', async () => {
+it('reads of project.json per write of the contracts', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd684r-'));
 
   try {

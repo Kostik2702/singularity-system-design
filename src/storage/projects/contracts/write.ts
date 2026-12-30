@@ -128,7 +128,7 @@ export async function stampSchema(
     },
   });
 
-  // Another project came between the two reads: C is not taken for saved, whatever landed
+  // Another project came between the two reads: the contracts are not taken for saved, whatever landed
   if (!stamped.ok && stamped.error.code === PROJECT_ERROR.projectMismatch) {
     isWritten = false;
   }

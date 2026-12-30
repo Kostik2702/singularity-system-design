@@ -292,7 +292,7 @@ describe('blocked panels of the six reasons through a real session', () => {
     await waitFor(() => expect(document.activeElement).toBe(rowTarget(rows[0]!)));
   });
 
-  it('start over through the session: confirm, copy on disk, empty C, status names the copy', async () => {
+  it('start over through the session: confirm, copy on disk, empty contracts file, status names the copy', async () => {
     const world = await CASES['corrupt']!.arrange();
     const user = userEvent.setup();
 

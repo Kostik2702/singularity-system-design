@@ -124,7 +124,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     });
   }
 
-  it('keeps P1 to P4 with two bends, in either order, wherever they are outside the nodes', () => {
+  it('keeps every rule of the line with two bends, in either order, wherever they are outside the nodes', () => {
     const corners = [targetCorners[1]!, targetCorners[4]!, targetCorners[6]!];
     const cases = corners.flatMap(twoBendCases);
     const tried = cases.length;
@@ -173,7 +173,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     });
   }
 
-  it('keeps P1 to P4 with three bends', () => {
+  it('keeps every rule of the line with three bends', () => {
     const cases = threeBendCases(targetCorners[1]!);
     const tried = cases.length;
 
@@ -219,7 +219,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     });
   }
 
-  it('keeps P1 to P4 for every pair of sides, position of the nodes and bend', () => {
+  it('keeps every rule of the line for every pair of sides, position of the nodes and bend', () => {
     const cases = targetCorners.flatMap(oneBendCases);
     const tried = cases.length;
 
@@ -321,7 +321,7 @@ describe('orthogonalPath keeps every line that already kept the rules', () => {
       },
     ],
     [
-      'export W1',
+      'export, bends far above',
       {
         source: node(0, 0, 'right'),
         target: node(480, 0, 'left'),
@@ -333,7 +333,7 @@ describe('orthogonalPath keeps every line that already kept the rules', () => {
       },
     ],
     [
-      'export W2',
+      'export, bends far below',
       {
         source: node(0, 0, 'right'),
         target: node(480, 0, 'left'),
@@ -345,7 +345,7 @@ describe('orthogonalPath keeps every line that already kept the rules', () => {
       },
     ],
     [
-      'export W3',
+      'export, bends far to the left',
       {
         source: node(0, 0, 'bottom'),
         target: node(0, 400, 'top'),
@@ -357,7 +357,7 @@ describe('orthogonalPath keeps every line that already kept the rules', () => {
       },
     ],
     [
-      'export W4',
+      'export, bends far to the right',
       {
         source: node(0, 0, 'bottom'),
         target: node(0, 400, 'top'),
@@ -401,7 +401,7 @@ describe('orthogonalPath keeps every line that already kept the rules', () => {
     });
   }
 
-  it('draws the old line, point for point, wherever it keeps P1 to P4, and another only where it does not', () => {
+  it('draws the old line, point for point, wherever it keeps every rule, and another only where it does not', () => {
     const corners = [
       { x: 480, y: 0 },
       { x: 480, y: 300 },

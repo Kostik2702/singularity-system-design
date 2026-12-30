@@ -49,7 +49,7 @@ function prototypeClean(page: Page) {
   });
 }
 
-test('a __proto__ key in edges: "Contracts file is damaged", prototype not polluted, a sheet edit writes no C', async ({
+test('a __proto__ key in edges: "Contracts file is damaged", prototype not polluted, a sheet edit writes no contracts', async ({
   page,
 }) => {
   const raw = `{"formatVersion":1,"schemaId":"x","edges":{"__proto__":[${JSON.stringify(TOKEN)}]}}`;
@@ -76,7 +76,7 @@ test('a __proto__ key in edges: "Contracts file is damaged", prototype not pollu
   expect(await fileText(page, contractsPath)).toBe(contractsBefore);
 });
 
-test('a constructor key in edges is an orphan: the live edge list is intact, the first write of C removes it', async ({
+test('a constructor key in edges is an orphan: the live edge list is intact, the first write of the contracts removes it', async ({
   page,
 }) => {
   const ghost = createHttpEntry('c_ghost', { title: 'Ghost call' });

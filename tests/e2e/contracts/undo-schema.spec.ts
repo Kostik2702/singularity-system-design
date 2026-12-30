@@ -81,7 +81,7 @@ async function settle(
   };
 }
 
-test('deleting an edge with 5 contracts shows no dialog, one undo: S and C match byte for byte as before', async ({
+test('deleting an edge with 5 contracts shows no dialog, one undo: both files match byte for byte as before', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld(FIVE));
@@ -356,7 +356,7 @@ test('a node becomes a note: confirmation, one undo brings back the edge and 2 c
   await expect(rows(page)).toHaveCount(2);
 });
 
-test('(Should) the text of the change to Note dialog names how many contracts will be deleted', async ({
+test('the text of the change to Note dialog names how many contracts will be deleted', async ({
   page,
 }) => {
   // The warning counts both the edges and their contracts
@@ -393,7 +393,7 @@ test('renaming a node: the path and the detail use the new name', async ({ page 
   await expect(page.getByRole('article')).not.toContainText('Auth Service');
 });
 
-test('an unknown form from a new version: its record in C is not changed, "unknown form" in the list, read only', async ({
+test('an unknown form from a new version: its record in the contracts file is not changed, "unknown form" in the list, read only', async ({
   page,
 }) => {
   const GRAPHQL: UnknownRecord = {

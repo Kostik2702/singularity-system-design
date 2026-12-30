@@ -401,7 +401,7 @@ describe('a press of a held button does nothing', () => {
     ['btn-redo', 'mouse'],
     ['btn-redo', '{Enter}'],
     ['btn-redo', ' '],
-  ] as const)('%s, %s: the schema, the history, the bytes of S and C', async (id, way) => {
+  ] as const)('%s, %s: the schema, the history, the bytes of both files', async (id, way) => {
     const world = await open();
     const user = userEvent.setup();
     const press = async () => {

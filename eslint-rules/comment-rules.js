@@ -2,7 +2,7 @@
  * A comment gives a reason: in English, without numbers of tasks and requirements, up to three lines of 120.
  * Consecutive `//` lines are one comment; the lines that hold only `/**` or the closing mark do not count.
  */
-import { REFERENCE } from './text-marks.js';
+import { hasInnerCode, REFERENCE } from './text-marks.js';
 
 const MAX_LINES = 3;
 const MAX_WIDTH = 120;
@@ -170,8 +170,8 @@ const blockCommentShape = {
 export default {
   'block-comment-shape': blockCommentShape,
   'no-ticket-in-comment': commentRule(
-    'No task or requirement number in a comment: give the reason itself.',
-    (group) => REFERENCE.test(textOf(group)),
+    'No number of a task or a case and no letter for a file in a comment: give the reason itself.',
+    (group) => REFERENCE.test(textOf(group)) || hasInnerCode(textOf(group)),
   ),
   'no-russian-comment': commentRule('Write the comment in English.', (group) =>
     RUSSIAN.test(textOf(group)),

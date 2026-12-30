@@ -25,7 +25,11 @@ const WORDS = [
   'C1 control characters are dropped',
   'x1 moves down',
   'PERF500 opens in time',
-  'the edge E1 is removed',
+  'the edge "E1" is removed',
+  'Ctrl+C copies, Shift+F10 opens, V8 compiles',
+  'the colour #E2 is kept since version 0.1.0 (WCAG 1.4.10)',
+  'the schema "S" and `C` are data names',
+  'a PERF500-C file of EDGE200',
   '45 drops keep the stamp',
   'the button "Сохранить" is focused',
   'the toast "Удалить «Заказы»?" is shown',
@@ -44,6 +48,16 @@ const CODES = [
   'the draft stays (SSD-905)',
   'the draft stays (crit 1, M5)',
   'the draft stays (1)–(3)',
+  'B: the draft stays',
+  'witness K8.5 of the draft',
+  'the table of K-2 holds',
+  'picks the A2 text',
+  'keeps P1 to P4',
+  'R-A deleteSchema keeps the file',
+  'the example of 3.2.3 is accepted',
+  'the rows of table 3.2.6',
+  'CT-T2 criterion 5 holds',
+  'removes S and C; other files stay',
 ];
 
 ruleTester.run('test-text', testText as Rule.RuleModule, {
@@ -57,7 +71,7 @@ ruleTester.run('test-text', testText as Rule.RuleModule, {
     'console.log("NFR-07 замер");',
     'send("Отмена");',
     // The code at the start is a fault of a title only
-    'new Error("E1 is missing");',
+    'new Error("B: is missing");',
     'it(row.name, f);',
   ],
   invalid: [
@@ -81,5 +95,7 @@ ruleTester.run('test-text', testText as Rule.RuleModule, {
     russian('throw new Error("no «Отмена»");'),
     guillemets('it("the toast «Saved» is shown", f);'),
     numbered('expect(a, "kept (SSD-1)").toBe(1);'),
+    numbered('expect(a, "C is not read").toBe(1);'),
+    numbered('throw new Error("no write of S");'),
   ],
 });

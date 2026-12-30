@@ -176,7 +176,7 @@ describe('the contracts of the current schema (3.6)', () => {
     ['io', 'io'],
     ['contracts_path_conflict', 'conflict'],
   ] as const)(
-    '%s of the session is the reason %s, with the path of C and no file',
+    '%s of the session is the reason %s, with the path of the contracts file and no file',
     async (code, reason) => {
       const storage = new MemoryStorage();
       const made = await makeProject(storage, ['Orders']);

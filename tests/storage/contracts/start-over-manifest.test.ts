@@ -162,7 +162,7 @@ describe('session "Start over" with an unreadable project.json', () => {
     });
   }
 
-  it('negative: project.json readable, the write of C refused (folder read-only): null, as before', async () => {
+  it('negative: project.json readable, the contracts write refused (folder read-only): null, as before', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();

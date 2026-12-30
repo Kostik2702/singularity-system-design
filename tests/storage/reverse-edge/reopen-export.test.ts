@@ -112,7 +112,7 @@ function expectQueueEdgeReversed(markdown: string) {
   expect(markdown).not.toContain('Responsibility: billing (publishes)');
 }
 
-describe('A: reversal -> Save -> reopen -> export', () => {
+describe('reversal -> Save -> reopen -> export', () => {
   it('control before the reversal: the export says order → billing and keeps each responsibility under its node', async () => {
     const world = await createWorld({ schema: withPorts, doc: withResponsibility });
     const markdown = await exportMarkdown(await reopen(world), path.join(world.dir, '..', 'out0'));

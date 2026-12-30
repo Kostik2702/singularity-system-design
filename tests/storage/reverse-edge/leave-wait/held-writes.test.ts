@@ -58,7 +58,7 @@ async function expectAutosaveOnNextEdit(world: World) {
 }
 
 describe('the changes given up are not written while the next schema opens', () => {
-  /** Autosave on; the save failed at C, the question is open, one more edit came in under it. */
+  /** Autosave on; the save failed at the contracts, the question is open, one more edit came in under it. */
   async function givenUp(way: Way) {
     const world = await createWorld({ autosave: true, hasOtherSchema: true });
 

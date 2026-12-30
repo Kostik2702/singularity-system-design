@@ -226,7 +226,7 @@ test('EDGE200 writes one and two with contracts of an edge not in the schema (pr
   }
 });
 
-test('HEAVY1 measurement (500 contracts on one edge, prod): numbers without a threshold, only C is written', async ({
+test('HEAVY1 measurement (500 contracts on one edge, prod): numbers without a threshold, only the contracts file is written', async ({
   page,
 }) => {
   const runs = await writeRuns(page, 'HEAVY1', 500);

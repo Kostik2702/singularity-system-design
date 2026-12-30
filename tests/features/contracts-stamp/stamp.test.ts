@@ -54,7 +54,7 @@ async function rootOf(kind: StampBackend): Promise<{ inner: StorageAdapter; root
   return { inner: new NodeFsAdapter(), root };
 }
 
-/** A project with schema Alpha (edges e1, e2; `index` = contractCount), C as given, a session over ScriptedStorage. */
+/** A project with schema Alpha (edges e1, e2; `index` = contractCount), given contracts, a ScriptedStorage session. */
 async function createWorld(
   kind: StampBackend,
   contract: ContractsFile | string | null,
@@ -111,7 +111,7 @@ async function createWorld(
       .sort()
       .map((name) => storage.join(schemasDir, name));
   /**
-   * The stamp of C fails: the next `times` writes of project.json that come right after a write of C. A write of
+   * The contracts stamp fails: the next `times` writes of project.json right after a contracts write. A write of
    * project.json by the schema part (index) is not touched.
    */
   const failStamp = (times = 1, error?: Error) => {
@@ -173,7 +173,7 @@ async function createWorld(
 }
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] storage: only the stamp failed after C`, () => {
+  describe(`[${kind}] storage: only the stamp failed after the contracts`, () => {
     it('saveContracts, base absent, a file appeared: failure with written=true and the aside of the copy on disk', async () => {
       const world = await createWorld(kind, null);
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
@@ -216,7 +216,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.backups()).toEqual([]);
     });
 
-    it('saveContracts, C itself failed after the copy: written=false, aside = the copy, C as it was', async () => {
+    it('saveContracts, the write itself failed after the copy: written=false, aside = the copy, the file as it was', async () => {
       const world = await createWorld(kind, null);
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
@@ -238,7 +238,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(world.contractsPath)).toBe(appeared);
     });
 
-    it('setAsideContracts with a file: written=true, aside = copy of the old bytes, C empty', async () => {
+    it('setAsideContracts with a file: written=true, aside = copy of the old bytes, the file empty', async () => {
       const world = await createWorld(kind, 'not json');
 
       world.failStamp();
@@ -258,7 +258,7 @@ for (const kind of ['memory', 'disk'] as const) {
       });
     });
 
-    it('setAsideContracts without a file: written=true, aside=null, C empty', async () => {
+    it('setAsideContracts without a file: written=true, aside=null, the file empty', async () => {
       const world = await createWorld(kind, null);
 
       world.failStamp();
@@ -272,7 +272,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(JSON.parse(await world.raw(world.contractsPath)).edges).toEqual({});
     });
 
-    it('setAsideContracts, C itself failed after the copy: written=false, aside named, C as it was', async () => {
+    it('setAsideContracts, the write itself failed after the copy: written=false, aside named, the file as it was', async () => {
       const world = await createWorld(kind, 'not json');
 
       world.storage.failOn('writeText', { match: (path) => path === world.contractsPath });
@@ -398,7 +398,7 @@ for (const kind of ['memory', 'disk'] as const) {
       await session.open().persistence.save();
       expect(session.open().persistence.lastError).toBeNull();
       expect(await world.backups()).toEqual(backups);
-      // No false second «file appeared» about our own C
+      // No false second «file appeared» about our own contracts file
       expect(session.session.getSnapshot().notice).toBeNull();
     });
 
@@ -450,7 +450,7 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 
   describe(`[${kind}] session: "Start over"`, () => {
-    it('corrupt C, only the stamp failed: done by the disk ({copy}, ready and empty); a new session reads the same disk', async () => {
+    it('corrupt contracts, only the stamp failed: done by the disk ({copy}, ready and empty); a new session reads the same disk', async () => {
       const world = await createWorld(kind, 'not json');
       const session = await world.openSession();
 
@@ -504,7 +504,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(session.phase().kind).toBe('ready');
     });
 
-    it('negative: the empty C itself failed after the copy: null, blocked as before, C byte for byte', async () => {
+    it('negative: the empty file itself failed after the copy: null, blocked as before, the file byte for byte', async () => {
       const world = await createWorld(kind, 'not json');
       const session = await world.openSession();
 
@@ -518,7 +518,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(session.session.getSnapshot().notice).toBeNull();
     });
 
-    it('after a stamp-only start the first edit saves clean: no second copy, C has the edit, project.json stamped', async () => {
+    it('after a stamp-only start the first edit saves clean: no second copy, the file has the edit, project.json stamped', async () => {
       const world = await createWorld(kind, 'not json');
       const session = await world.openSession();
 

@@ -108,7 +108,7 @@ function stamp() {
 }
 
 describe('writer: marks after a failed contracts write', () => {
-  it('the epoch changes during a C write that fails with contractsWritten:true, contracts ready → no mark', async () => {
+  it('the epoch changes during a contracts write that fails with contractsWritten:true, contracts ready → no mark', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -125,7 +125,7 @@ describe('writer: marks after a failed contracts write', () => {
     expect(stage.flags()).toMatchObject({ half: false });
   });
 
-  it('contracts leave ready during the C write, same epoch → no mark', async () => {
+  it('contracts leave ready during the contracts write, same epoch → no mark', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -141,7 +141,7 @@ describe('writer: marks after a failed contracts write', () => {
     expect(stage.flags()).toMatchObject({ half: false });
   });
 
-  it('same epoch, contracts ready → the mark applies (half on, C dirty)', async () => {
+  it('same epoch, contracts ready → the mark applies (half on, contracts dirty)', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -156,7 +156,7 @@ describe('writer: marks after a failed contracts write', () => {
     expect(stage.flags()).toEqual({ half: true, linked: true, s: true, hasUnsavedContracts: true });
   });
 
-  it('contracts written, stamp fails, no undo → C dirty, isDirty; markSaved clears it after a good cycle', async () => {
+  it('contracts written, stamp fails, no undo → contracts dirty, isDirty; markSaved clears it after a good cycle', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -181,7 +181,7 @@ describe('writer: marks after a failed contracts write', () => {
     });
   });
 
-  it('contracts written, stamp fails → undo → C dirty, S clean; the next cycle writes only C, all is clean', async () => {
+  it('contracts written, stamp fails → undo → contracts dirty, schema clean; the next cycle writes only them, all is clean', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -206,7 +206,7 @@ describe('writer: marks after a failed contracts write', () => {
     });
   });
 
-  it('the written state is the pre-undo one → C dirty, next cycle writes C back', async () => {
+  it('the written state is the pre-undo one → contracts dirty, next cycle writes them back', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -236,7 +236,7 @@ describe('writer: marks after a failed contracts write', () => {
     });
   });
 
-  it('(negative, no written): the part changed during a good C write (no throw) → dirty positions stay', async () => {
+  it('(negative, no written): the part changed during a good contracts write (no throw) → dirty positions stay', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -247,11 +247,11 @@ describe('writer: marks after a failed contracts write', () => {
     stage.store.getState().undo();
     gate.resolve();
     await run;
-    // After the undo the current C equals the saved C of before the cycle; with no `isWritten` it stays clean by stamp
+    // After the undo the contracts equal those saved before the cycle; with no `isWritten` they stay clean by stamp
     expect(stage.flags()).toMatchObject({ half: true, hasUnsavedContracts: false });
   });
 
-  it('(reset): C left unrecorded, then the schema is replaced → the new one is clean (no phantom dirty)', async () => {
+  it('(reset): contracts left unrecorded, then the schema is replaced → the new one is clean (no phantom dirty)', async () => {
     const stage = setup();
 
     stage.reverse();

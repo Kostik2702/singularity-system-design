@@ -89,7 +89,7 @@ function indexOnly(): World {
 }
 
 test.describe('0.1.0 round trip', () => {
-  test('0.1.0 round trip: S with the index written by HEAD is byte for byte the same after the 0.1.0 serializer', () => {
+  test('0.1.0 round trip: the schema file with the index written by HEAD is byte for byte the same after the 0.1.0 serializer', () => {
     const head = fixture('token.head.json');
     const v010 = fixture('token.v010.json');
 
@@ -97,7 +97,7 @@ test.describe('0.1.0 round trip', () => {
     expect(v010).toBe(head);
   });
 
-  test('0.1.0 round trip: the fixture is live: the HEAD app writes S of the token world byte for byte as token.head.json', async ({
+  test('0.1.0 round trip: the fixture is live: the HEAD app writes the schema file of the token world byte for byte as token.head.json', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld());
@@ -128,7 +128,7 @@ test.describe('0.1.0 round trip', () => {
     expect(content).toBe(withId(fixture('token.head.json'), id));
   });
 
-  test('0.1.0 round trip: after S 0.1.0 + C the contracts are in place (index, list), a sheet edit leaves C alone', async ({
+  test('0.1.0 round trip: after 0.1.0 wrote the schema, the contracts are in place (index, list), a sheet edit leaves their file alone', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, indexOnly());
@@ -159,7 +159,7 @@ test.describe('0.1.0 round trip', () => {
   });
 });
 
-test('a schema without contracts written by 0.1.0: move a node, move back, save: byte for byte; no C appeared', async ({
+test('a schema without contracts written by 0.1.0: move a node, move back, save: byte for byte; no contracts file appeared', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
@@ -223,7 +223,9 @@ async function deleteContractEdge(page: Page): Promise<DeletedEdge> {
   return { contractsPath, schemaPath, contractsFile };
 }
 
-test('a deleted edge: C is not read or rewritten until the next session', async ({ page }) => {
+test('a deleted edge: the contracts file is not read or rewritten until the next session', async ({
+  page,
+}) => {
   const { contractsPath, schemaPath, contractsFile } = await deleteContractEdge(page);
   const log = await takeLog(page);
 
@@ -244,7 +246,7 @@ test('a deleted edge: C is not read or rewritten until the next session', async 
   expect(markdown).not.toContain('/oauth/token');
 });
 
-test('a deleted edge: the first write of C removes its entry', async ({ page }) => {
+test('a deleted edge: the first write of the contracts removes its entry', async ({ page }) => {
   const { contractsPath, contractsFile } = await deleteContractEdge(page);
 
   await reopenChat(page);
@@ -263,7 +265,7 @@ test('a deleted edge: the first write of C removes its entry', async ({ page }) 
   await keptBeside(page, contractsPath, { was: contractsFile });
 });
 
-test('an edge with contracts deleted in the app: no question, one step, C untouched; "Undo" returns it with contracts', async ({
+test('an edge with contracts deleted in the app: no question, one step, contracts file untouched; "Undo" returns it with contracts', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, indexOnly());
@@ -340,7 +342,9 @@ test('orphans from deletion in 0.1.0: nothing is visible (view, counter, export)
   await expect(page.getByText('Ghost call')).toHaveCount(0);
 });
 
-test('orphans from deletion in 0.1.0: leave with the first write of C', async ({ page }) => {
+test('orphans from deletion in 0.1.0: leave with the first write of the contracts', async ({
+  page,
+}) => {
   const { contractsPath, contractsBefore } = await saveBesideOrphans(page);
 
   await selectEdge(page, 'Web App', 'Auth Service');

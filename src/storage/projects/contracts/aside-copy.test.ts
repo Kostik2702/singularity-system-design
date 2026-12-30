@@ -203,7 +203,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
     }
   };
 
-  /** The project with a broken C ('old') and a file at `reuse` that holds the very same bytes. */
+  /** The project with a broken contracts file ('old') and a file at `reuse` that holds the very same bytes. */
   async function withLookalike(reuse: string) {
     const fixture = await setup();
 
@@ -271,7 +271,7 @@ describe('reuseAside is accepted only for a copy of the contracts file of this s
     });
   });
 
-  it('a lookalike in the project folder after a real failure: the failed copy of C is not mistaken for it', async () => {
+  it('a lookalike in the project folder after a real failure: the failed copy of the contracts file is not mistaken for it', async () => {
     const { storage, project, schema, contractsPath } = await setup();
 
     await put(storage, contractsPath, 'old');

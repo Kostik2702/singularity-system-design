@@ -26,7 +26,7 @@ function failSchema(world: World) {
   world.adapter.failWrite = (path) => path === world.schemaAbsolutePath;
 }
 
-/** The real chain: reversal, Save; C lands, S fails (autosave off). */
+/** The real chain: reversal, Save; the contracts land, the schema fails (autosave off). */
 async function makeHalf(world: World) {
   reverse(world);
   failSchema(world);
@@ -48,7 +48,7 @@ async function reverseAndFailStamp(world: World) {
   world.adapter.writes.length = 0;
 }
 
-describe('D: C written, S failed — the flag, the leave question without "Don\'t save", Save completes the pair', () => {
+describe('contracts written, schema failed — the flag, the leave question without "Don\'t save", Save completes the pair', () => {
   it('leave, autosave off: question with the flag; discard ignored (no write); cancel keeps the flag and both files', async () => {
     const world = await createWorld();
 
@@ -72,7 +72,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     expect(await bytes(world)).toEqual(bytesBefore);
   });
 
-  it('leave: Save fails again → same question with the error; Save works → S written, leaves, pair agrees, flag off', async () => {
+  it('leave: Save fails again → same question with the error; Save works → schema written, leaves, pair agrees, flag off', async () => {
     const world = await createWorld();
 
     await makeHalf(world);
@@ -94,7 +94,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     expect(await direction(world)).toEqual({ from: 'billing', dir: 'backward', agree: true });
   });
 
-  it('mirror: saved reversal, undo, C written back, S fails → leave asks with the flag; Save → leaves, agreed', async () => {
+  it('mirror: saved reversal, undo, contracts written back, the schema fails → leave asks with the flag; Save → leaves, agreed', async () => {
     const world = await createWorld();
 
     reverse(world);
@@ -135,7 +135,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     expect(await direction(world)).toEqual({ from: 'billing', dir: 'backward', agree: true });
   });
 
-  it('control: a plain edit with S failing (no linked step) → the usual question, discard leaves', async () => {
+  it('control: a plain edit with the schema write failing (no linked step) → the usual question, discard leaves', async () => {
     const world = await createWorld();
 
     world.open().store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
@@ -151,7 +151,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
 });
 
 describe('the close guard over the real unsaved work', () => {
-  it('usual question (nothing on disk yet) → Save writes C, S fails → asked again WITH the flag; discard ignored', async () => {
+  it('usual question (nothing on disk yet) → Save writes contracts, schema fails → asked again WITH the flag; discard ignored', async () => {
     const world = await createWorld();
 
     reverse(world);
@@ -182,7 +182,7 @@ describe('the close guard over the real unsaved work', () => {
 });
 
 describe('symmetric half flag on the real disk', () => {
-  it('saved reversal, undo, Save: C written back, S fails → flag set; the next Save writes S, agreed; reopen agrees', async () => {
+  it('saved reversal, undo, Save: contracts written back, schema fails → flag set; the next Save writes it, agreed; reopen agrees', async () => {
     const world = await createWorld();
 
     reverse(world);
@@ -241,13 +241,13 @@ describe('symmetric half flag on the real disk', () => {
 });
 
 describe('on the real disk through the session', () => {
-  it('failed stamp → undo → Save: writes [C, project.json], S untouched, clean, saved; a second Save writes nothing', async () => {
+  it('failed stamp → undo → Save: writes [contracts, project.json], schema untouched, clean, saved; a second Save writes nothing', async () => {
     const world = await createWorld();
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
     await reverseAndFailStamp(world);
     world.open().store.getState().undo();
-    // The undo makes C dirty (the disk holds the reversed C): the flag that the user sees before Save
+    // The undo makes the contracts dirty (the disk holds the reversed ones): the flag that the user sees before Save
     expect({
       isDirty: world.open().store.getState().isDirty,
       c: flags(world).hasUnsavedContracts,
@@ -275,7 +275,7 @@ describe('on the real disk through the session', () => {
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
-  it('failed stamp → undo → Save, stamp fails again → pair agrees, half off, C still dirty; next Save records it', async () => {
+  it('failed stamp → undo → Save, stamp fails again → pair agrees, half off, contracts still dirty; next Save records it', async () => {
     const world = await createWorld();
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
@@ -311,7 +311,7 @@ describe('on the real disk through the session', () => {
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
-  it('failed stamp → undo → redo → Save: C first, then S; reversed pair agrees; clean', async () => {
+  it('failed stamp → undo → redo → Save: contracts first, then the schema; reversed pair agrees; clean', async () => {
     const world = await createWorld();
 
     await reverseAndFailStamp(world);
@@ -340,7 +340,7 @@ describe('on the real disk through the session', () => {
     });
   });
 
-  it('(negative): the C FILE write fails (nothing on disk) → undo leaves everything clean, no flag, disk untouched', async () => {
+  it('(negative): the contracts FILE write fails (nothing on disk) → undo leaves everything clean, no flag, disk untouched', async () => {
     const world = await createWorld();
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
     const contractsBefore = await fs.readFile(world.contractsAbsolutePath, 'utf8');
@@ -374,13 +374,13 @@ describe('on the real disk through the session', () => {
     expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(contractsBefore);
   });
 
-  it('failed stamp → undo → the autosave by itself writes C back; S untouched; clean', async () => {
+  it('failed stamp → undo → the autosave by itself writes the contracts back; schema untouched; clean', async () => {
     const world = await createWorld({ autosave: true });
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
     reverse(world);
     failStampOnce(world);
-    // The undo comes the moment the half flag appears (F1 recorded), before any retry can run
+    // The undo comes the moment the half flag appears (`F1` recorded), before any retry can run
     let isUndone = false;
     const unsub = world.open().store.subscribe((state) => {
       if (state.hasHalfSavedLink && !isUndone) {
@@ -414,7 +414,7 @@ describe('on the real disk through the session', () => {
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
-  it('undo DURING a good C write → after a second Save the pair agrees', async () => {
+  it('undo DURING a good contracts write → after a second Save the pair agrees', async () => {
     const world = await createWorld();
 
     reverse(world);
@@ -432,7 +432,7 @@ describe('on the real disk through the session', () => {
     expect((await snap(world)).disk.agree).toBe(true);
   });
 
-  it('failed stamp → undo → redo → undo → Save with C file failing → Save → clean, saved, agreed', async () => {
+  it('failed stamp → undo → redo → undo → Save with the contracts file failing → Save → clean, saved, agreed', async () => {
     const world = await createWorld();
 
     await reverseAndFailStamp(world);

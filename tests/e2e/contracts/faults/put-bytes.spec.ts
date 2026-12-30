@@ -38,7 +38,7 @@ const CP1251 = [
   0xf2,
   ...ascii('"}'),
 ];
-// A PNG header, then NUL, 0xFF, an invalid UTF-8 pair (C3 28), a lone continuation byte and 0xFE
+// A PNG header, then NUL, 0xFF, an invalid UTF-8 pair (0xC3 0x28), a lone continuation byte and 0xFE
 const BINARY = [
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0xc3, 0x28, 0x00, 0x80, 0xfe,
 ];
@@ -64,11 +64,11 @@ function parsed(content: string | null): ContractsFile | null {
   try {
     return content === null ? null : (JSON.parse(content) as ContractsFile);
   } catch {
-    return null; // The placed C is not JSON (binary) until the app writes its own
+    return null; // The placed contracts file is not JSON (binary) until the app writes its own
   }
 }
 
-/** Waits until C on the «disk» is JSON that satisfies `until`; the placed non-JSON bytes do not stop the wait. */
+/** Waits until the contracts file on the «disk» is JSON that satisfies `until`; non-JSON bytes do not stop it. */
 async function waitForContracts(
   page: Page,
   contractsPath: string,
@@ -83,7 +83,7 @@ async function waitForContracts(
   return parsed(text)!;
 }
 
-/** No C at the read, autosave on, the contracts of Web App → Auth Service open; then `bytes` appear as C. */
+/** No contracts file at the read, autosave on, contracts of Web App → Auth Service open; then `bytes` appear as it. */
 async function appearAfterRead(page: Page, bytes: number[]): Promise<{ contractsPath: string }> {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
 
@@ -128,7 +128,7 @@ for (const [name, bytes] of [
   ['cp1251', CP1251],
   ['binary with NUL and invalid UTF-8', BINARY],
 ] as const) {
-  test(`a C (${name}) appeared after the read: the copy is byte for byte, then C from the app`, async ({
+  test(`a contracts file (${name}) appeared after the read: the copy is byte for byte, then the file from the app`, async ({
     page,
   }) => {
     const { contractsPath } = await appearAfterRead(page, [...bytes]);
@@ -155,7 +155,7 @@ for (const [name, bytes] of [
   });
 }
 
-test('a cp1251 C appeared, the copy fails: save error, C byte for byte as it was, no copy', async ({
+test('a cp1251 contracts file appeared, the copy fails: save error, the file byte for byte as it was, no copy', async ({
   page,
 }) => {
   const { contractsPath } = await appearAfterRead(page, CP1251);

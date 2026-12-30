@@ -184,7 +184,7 @@ describe('readForExport when a chunk does not come', () => {
     },
   } as unknown as SessionContractsOptions;
 
-  it('the chunk of the session part: an io error with the path of C, not an exception; the next call works', async () => {
+  it('the chunk of the session part: an io error with the path of the contracts file, not an exception; the next call works', async () => {
     fake.failNext = true;
     const { contracts } = createLazySessionContracts(exportOptions);
 

@@ -21,7 +21,7 @@ import { writeSchemaFile } from './folder-world';
 import { createProjectWithFiles } from './support';
 import { listNames } from './list-names';
 
-// Hand-computed from T1 by 3.2.2: <YYYYMMDDTHHmmssZ>, UTC, no colons
+// Hand-computed from the time of the test clock: <YYYYMMDDTHHmmssZ>, UTC, no colons
 const STAMP = '20261218T102030Z';
 
 function error(result: { ok: boolean; error?: { code: string } } & object): {
@@ -76,7 +76,7 @@ async function createWorld(
 
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] openProject leaves every contracts file`, () => {
-    it('C of a schema that is not in the project (no entry, no X.json) stays whole, live schema C too', async () => {
+    it('the contracts of a schema that is not in the project (no entry, no X.json) stay whole, those of a live schema too', async () => {
       const world = await createWorld(kind);
       const project = await createProjectWithFiles(world, ['schemas/live.json']);
 
@@ -135,7 +135,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await listNames(world)).toEqual(['bar.contracts.json', 'foo.contracts.json']);
     });
 
-    it('contractsFileOf of an entry: entry "schemas/foo" (no.json) and "schemas/Baz" keep their C', async () => {
+    it('contractsFileOf of an entry: entry "schemas/foo" (no ".json") and "schemas/Baz" keep their contracts', async () => {
       const world = await createWorld(kind);
 
       await createProjectWithFiles(world, ['schemas/foo', 'schemas/Baz']);
@@ -150,7 +150,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ]);
     });
 
-    it('an entry points at X.json whose file is missing: C stays', async () => {
+    it('an entry points at X.json whose file is missing: the contracts file stays', async () => {
       const world = await createWorld(kind);
 
       await createProjectWithFiles(world, ['schemas/lost.json'], [false]);
@@ -200,7 +200,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ]);
     });
 
-    it('nested: C of a live nested schema stays; C of a deleted nested schema is not touched by the top-level rule', async () => {
+    it('nested: contracts of a live nested schema stay; those of a deleted nested schema are not touched by the top-level rule', async () => {
       const world = await createWorld(kind);
 
       await createProjectWithFiles(world, ['schemas/sub/foo.json']);
@@ -220,7 +220,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ]);
     });
 
-    it('a temp file of a C write is removed on open', async () => {
+    it('a temp file of a contracts write is removed on open', async () => {
       const world = await createWorld(kind);
 
       await createProjectWithFiles(world, ['schemas/a.json']);
@@ -230,8 +230,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] K8 deleteSchema`, () => {
-    it('removes S and C; other files stay', async () => {
+  describe(`[${kind}] deleteSchema and the contracts file`, () => {
+    it('removes the schema file and its contracts; other files stay', async () => {
       const world = await createWorld(kind);
       const project = await createProjectWithFiles(world, ['schemas/a.json', 'schemas/b.json']);
 
@@ -284,7 +284,7 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 }
 
-describe('deleteSchema: a failed C removal does not fail the delete; C stays for good', () => {
+describe('deleteSchema: a failed removal of the contracts does not fail the delete; the file stays for good', () => {
   it('memory, ScriptedStorage fails remove of *.contracts.json', async () => {
     const inner = new MemoryStorage();
     const storage = new ScriptedStorage(inner);
@@ -318,8 +318,8 @@ describe('deleteSchema: a failed C removal does not fail the delete; C stays for
   });
 });
 
-describe('createSchema does not hand out a name taken by a C or an entry', () => {
-  it('C on disk (written after open) blocks "untitled"-like name; case-insensitive', async () => {
+describe('createSchema does not hand out a name taken by a contracts file or an entry', () => {
+  it('a contracts file on disk (written after open) blocks "untitled"-like name; case-insensitive', async () => {
     const world = await createWorld('memory');
     let project = await createProjectWithFiles(world, []);
 
@@ -524,7 +524,7 @@ describe('saveContracts base and copy', () => {
     edges: { e_9: [{ id: 'c_9', form: 'generic' }] },
   });
 
-  it('Gherkin 3: absent base, file appeared -> copy with old text, aside = copy path, C written, updatedAt', async () => {
+  it('absent base, file appeared -> copy with old text, aside = copy path, contracts written, updatedAt', async () => {
     const { inner, storage, project, idA, contractsPathA } = await one();
     const old = contractsText(idA, '-appeared');
 
@@ -594,7 +594,7 @@ describe('saveContracts base and copy', () => {
     expect(await inner.readText(firstSave.aside!)).toBe(contractsText('sch_gone'));
   });
 
-  it('absent base, a corrupt file appeared -> copy keeps its bytes before C is written', async () => {
+  it('absent base, a corrupt file appeared -> copy keeps its bytes before the contracts are written', async () => {
     const { inner, storage, project, idA, contractsPathA } = await one();
 
     await inner.writeText(contractsPathA, '{не json');
@@ -609,7 +609,7 @@ describe('saveContracts base and copy', () => {
     expect(await inner.readText(written.aside!)).toBe('{не json');
   });
 
-  it('copy write fails -> error, C and project.json unchanged', async () => {
+  it('copy write fails -> error, the contracts and project.json unchanged', async () => {
     const { inner, storage, project, idA, contractsPathA } = await one();
 
     await inner.writeText(contractsPathA, contractsText(idA, '-x'));
@@ -634,7 +634,7 @@ describe('saveContracts base and copy', () => {
     ]);
   });
 
-  it('C write fails -> error, project.json unchanged', async () => {
+  it('contracts write fails -> error, project.json unchanged', async () => {
     const { inner, storage, project, idA } = await one();
     const projectJson = await inner.readText('/w/p/project.json');
 
@@ -709,7 +709,7 @@ describe('setAsideContracts', () => {
     };
   }
 
-  it('copy, then -2, then -3; C is the empty file', async () => {
+  it('copy, then -2, then -3; the contracts file is the empty one', async () => {
     const { inner, storage, project, id, contractsPathA } = await one();
     const empty = `{\n  "formatVersion": 1,\n  "schemaId": ${JSON.stringify(id)},\n  "edges": {}\n}\n`;
     const asides: string[] = [];
@@ -751,7 +751,7 @@ describe('setAsideContracts', () => {
     expect((await inner.list('/w/p/schemas')).map((entry) => entry.name).sort()).toEqual(before);
   });
 
-  it('no C → aside null, empty C written', async () => {
+  it('no contracts file → aside null, an empty one written', async () => {
     const { inner, storage, project, id, contractsPathA } = await one();
     const setAside = unwrap(
       await setAsideContracts({ adapter: storage, project }, id, clockAt(LATER_DAY)),

@@ -37,7 +37,7 @@ async function edgeDash(page: Page, type: EdgeType): Promise<string> {
     .evaluate((element) => getComputedStyle(element).strokeDasharray);
 }
 
-/** Four nodes and three edges; the edge B-C is of type Data. */
+/** Four nodes and three edges; the edge `B-C` is of type Data. */
 async function buildLinkedSheet(page: Page) {
   await openEmptySheet(page);
   const first = await place(page, { type: 'client', name: 'Alpha', x: 60, y: 200 });
@@ -45,9 +45,9 @@ async function buildLinkedSheet(page: Page) {
   const third = await place(page, { type: 'database', name: 'Gamma', x: 740, y: 200 });
   const fourth = await place(page, { type: 'queue', name: 'Delta', x: 400, y: 480 });
 
-  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' }); // A-B
-  await connect(page, { node: second, side: 'right' }, { node: third, side: 'left' }); // B-C
-  await connect(page, { node: fourth, side: 'top' }, { node: first, side: 'bottom' }); // D-A, which does not touch Beta
+  await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' }); // `A-B`
+  await connect(page, { node: second, side: 'right' }, { node: third, side: 'left' }); // `B-C`
+  await connect(page, { node: fourth, side: 'top' }, { node: first, side: 'bottom' }); // `D-A` misses Beta
   await expect(edges(page)).toHaveCount(3);
   await selectEdgeVia(page, second, 'Gamma');
   await setType(page, 'Data');
@@ -267,7 +267,7 @@ test.describe('Editor: operations on the sheet', () => {
 
     await selectNode(page, second);
     await byTestId(page, 'inspector-delete').click();
-    await expectSheetCounts(page, { nodes: 3, edges: 1 }); // Only D-A is left
+    await expectSheetCounts(page, { nodes: 3, edges: 1 }); // Only `D-A` is left
     await expectCounters(page, { nodes: '3', edges: '1' });
     await expect(nodeByName(page, 'Beta')).toHaveCount(0);
     await selectNode(page, first);

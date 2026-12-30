@@ -433,7 +433,7 @@ describe('the order of elements is kept', () => {
       ),
     ]);
 
-  it('nodes added as C,B,A are written as C,B,A and stay so after a write → read round trip', () => {
+  it('nodes added as "C,B,A" are written in that order and stay so after a write → read round trip', () => {
     const written = order(['n_c', 'n_b', 'n_a'], ['e_2', 'e_1']);
 
     expect(nodeIds(written)).toEqual(['n_c', 'n_b', 'n_a']);
@@ -446,7 +446,7 @@ describe('the order of elements is kept', () => {
     expect(edgeIds(reread)).toEqual(['e_2', 'e_1']);
   });
 
-  it('A,B,C and C,B,A are different models: the bytes differ, each is stable over the round trip', () => {
+  it('"A,B,C" and "C,B,A" are different models: the bytes differ, each is stable over the round trip', () => {
     const abc = order(['n_a', 'n_b', 'n_c'], ['e_1', 'e_2']);
     const cba = order(['n_c', 'n_b', 'n_a'], ['e_1', 'e_2']);
 

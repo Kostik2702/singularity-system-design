@@ -1,4 +1,4 @@
-// Generator of the fixture pairs for the contract measurements: schema S with contractCount and contracts file C, made
+// Generator of the fixture pairs for the contract measurements: a schema with contractCount and a contracts file, made
 // from the PERF500 reference; see docs/contracts/architecture.md.
 // Deterministic: a fixed seed per fixture, no dates, no Math.random, nothing from src.
 import { createHash } from 'node:crypto';
@@ -335,8 +335,8 @@ function appendCount(out: string[], count: number | undefined): void {
 }
 
 /**
- * Inserts contractCount as the last key of a link straight into the reference text, so S differs from PERF500 only by
- * insertions. A link there is either one line or a block that ends with " }".
+ * Inserts contractCount as the last key of a link straight into the reference text, so the schema differs from PERF500
+ * only by insertions. A link there is either one line or a block that ends with " }".
  */
 function withIndex(text: string, counts: Readonly<Record<string, number>>): string {
   const lines = text.split('\n');
@@ -380,11 +380,11 @@ export interface Pair {
   counts: Readonly<Record<string, number>>;
   contractTotal: number;
   hot: { edgeId: string; from: string; to: string };
-  /** Size of C as one line without indentation, in bytes */
+  /** Size of the contracts file as one line without indentation, in bytes */
   compactBytes: number;
 }
 
-/** `schemaId` goes into both S and C */
+/** `schemaId` goes into both files */
 export function buildFixture(name: FixtureName, schemaId: string = DEFAULT_SCHEMA_ID): Pair {
   const sheet = JSON.parse(perf500Text()) as Sheet;
   const hotEdge = sheet.edges.find((edge) => edge.id === HOT_EDGE)!;

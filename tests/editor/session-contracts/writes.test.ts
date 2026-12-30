@@ -31,7 +31,7 @@ describe('contracts are not touched without need', () => {
     expect(contractsCalls(world).length).toBeGreaterThan(0);
   });
 
-  it('a sheet edit with loaded and clean contracts writes 0 times C', async () => {
+  it('a sheet edit with loaded and clean contracts writes the contracts 0 times', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -40,15 +40,15 @@ describe('contracts are not touched without need', () => {
     await world.open().persistence.save();
     expect(world.schemaWriteCalls()).toHaveLength(1);
     expect(world.contractsWriteCalls()).toEqual([]);
-    // Control: a contracts edit is a write of C
+    // Control: a contracts edit is a write of the contracts file
     editTitle(world, 'T');
     await world.open().persistence.save();
     expect(world.contractsWriteCalls()).toHaveLength(1);
   });
 });
 
-describe('entering right after Ctrl+S while S is written', () => {
-  it('no "unsaved" (dirty) and no second write of S; the read waits for the S write', async () => {
+describe('entering right after Ctrl+S while the schema file is written', () => {
+  it('no "unsaved" (dirty) and no second write of the schema; the read waits for it', async () => {
     const world = await createWorld({ autosave: true });
     const persistence = world.open().persistence;
 
@@ -78,7 +78,7 @@ describe('entering right after Ctrl+S while S is written', () => {
     expect(world.contractsWriteCalls()).toEqual([]);
   });
 
-  it('also when the entry reconciles the index: no "dirty", one write of S, the read waits', async () => {
+  it('also when the entry reconciles the index: no "dirty", one write of the schema, the read waits', async () => {
     const world = await createWorld({
       autosave: true,
       contracts: ({ alpha }) => docOf(alpha, { e1: [http('c1')] }),
@@ -107,7 +107,7 @@ describe('entering right after Ctrl+S while S is written', () => {
     expect(world.schemaWriteCalls()).toHaveLength(1);
   });
 
-  it('control: the same counter sees a second write of S and the same recorder sees "dirty"', async () => {
+  it('control: the same counter sees a second write of the schema and the same recorder sees "dirty"', async () => {
     const world = await createWorld();
     const persistence = world.open().persistence;
 
@@ -131,7 +131,7 @@ describe('entering right after Ctrl+S while S is written', () => {
 });
 
 describe('the contracts phase does not change while contractsSettled is false', () => {
-  it('leave during the write of C keeps the document; an edited document stays for the session', async () => {
+  it('leave during the contracts write keeps the document; an edited document stays for the session', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -153,7 +153,7 @@ describe('the contracts phase does not change while contractsSettled is false', 
     expect(edges['e1']![0]!.title).toBe('Kept');
   });
 
-  it('undo to saved during the write, redo cut: leave keeps C until the write ends, then disk = memory', async () => {
+  it('undo to saved during the write, redo cut: leave keeps the contracts until the write ends, then disk = memory', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -196,7 +196,7 @@ describe('the contracts phase does not change while contractsSettled is false', 
 });
 
 describe('end to end: the parts are independent', () => {
-  it('the write of C fails: S still written, status error, edits kept; the next save writes C', async () => {
+  it('the contracts write fails: the schema still written, status error, edits kept; the next save writes them', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -222,7 +222,7 @@ describe('end to end: the parts are independent', () => {
     expect(edges['e1']![0]!.title).toBe('C1');
   });
 
-  it('the write of S fails: C still written, status error; the next save writes S', async () => {
+  it('the schema write fails: contracts still written, status error; the next save writes the schema', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();

@@ -99,7 +99,7 @@ async function enterContracts() {
   await screen.findAllByTestId('contract-row');
 }
 
-/** The application with P open, N and C not written yet, the write of the schema file held. */
+/** The application with `P` open, `N` and `C` not written yet, the write of the schema file held. */
 async function editing(language: 'ru' | 'en' | 'uk' = 'en') {
   const disk = new TempDisk();
 

@@ -59,7 +59,7 @@ function playStep(world: World): void {
 
 // The last test adds up what the seeds did, so the order inside this block is fixed
 describe(
-  'H properties on random sequences (own generator), CT-T2 criterion 5',
+  'properties of the operations on random sequences (own generator)',
   { shuffle: false },
   () => {
     let blankSplitTotal = 0;

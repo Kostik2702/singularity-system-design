@@ -97,7 +97,7 @@ describe('autosave writes only the dirty parts, the schema first', () => {
 });
 
 describe('a failed part does not stop the other', () => {
-  it('saveContracts fails after saveSchema: the schema is saved, the contracts stay dirty, the error is C', async () => {
+  it('saveContracts fails after saveSchema: the schema is saved, the contracts stay dirty, the error is that of the contracts', async () => {
     const { editSchema, editContracts, get, mocks, persistence } = setup();
 
     editSchema();
@@ -127,7 +127,7 @@ describe('a failed part does not stop the other', () => {
     expect(mocks.saveSchema).toHaveBeenCalledTimes(1);
   });
 
-  it('saveSchema fails: the contracts are written anyway, the error is S, the next cycle writes S only', async () => {
+  it('saveSchema fails: the contracts are written anyway, the error is that of the schema, the next cycle writes only it', async () => {
     const { editSchema, editContracts, get, mocks, persistence } = setup();
 
     editSchema();
@@ -175,7 +175,7 @@ describe('a failed part does not stop the other', () => {
     const store = partsStore();
     const saveSchema = vi.fn(() => Promise.resolve());
     const saveContracts = vi.fn((): Promise<unknown> => {
-      throw new Error('sync C');
+      throw new Error('sync contracts');
     });
     const persistence = createPersistence({
       store: store.store,
@@ -187,7 +187,7 @@ describe('a failed part does not stop the other', () => {
     store.editContracts();
     await advanceTime(AUTOSAVE_DELAY_MS);
     expect(persistence.status).toBe('error');
-    expect(persistence.lastError?.message).toBe('sync C');
+    expect(persistence.lastError?.message).toBe('sync contracts');
     expect(store.get().hasUnsavedContracts).toBe(true);
   });
 });

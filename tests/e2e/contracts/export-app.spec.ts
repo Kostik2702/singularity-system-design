@@ -54,7 +54,7 @@ const CHARGE = createHttpEntry('c_charge', {
 test.describe('ru', () => {
   test.use({ locale: 'ru-RU' });
 
-  test('ru: from the schema view, C never opened: "Contracts" after "Connections", fields, codes', async ({
+  test('ru: from the schema view, contracts never opened: "Contracts" after "Connections", fields, codes', async ({
     page,
   }) => {
     await openWorld(page, tokenWorld());
@@ -81,7 +81,7 @@ test.describe('ru', () => {
     expect(tail).toMatch(/\b401\b/);
   });
 
-  test('ru: from the schema view, C never opened: export does not write C, the phase is unchanged', async ({
+  test('ru: from the schema view, contracts never opened: export does not write them, the phase is unchanged', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld());
@@ -171,7 +171,7 @@ for (const key of [
 test.describe('en', () => {
   test.use({ locale: 'en-US' });
 
-  test('export from the schema view reads C, a later sheet write does not write C; the entry is the same list', async ({
+  test('export from the schema view reads the contracts, a later sheet write does not write them; the entry is the same list', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld());
@@ -189,7 +189,7 @@ test.describe('en', () => {
     await expect(rows(page)).toHaveCount(1);
   });
 
-  test('an unsaved description gets into the spec from the contracts and schema views; C on disk is unchanged', async ({
+  test('an unsaved description gets into the spec from the contracts and schema views; the contracts file on disk is unchanged', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld(), { schemaName: 'Overview' });
@@ -297,7 +297,7 @@ test.describe('en', () => {
   ];
 
   for (const key of blocked) {
-    test(`${key.state}: an export error with the C path, no spec, C untouched`, async ({
+    test(`${key.state}: an export error with the path of the contracts file, no spec, file untouched`, async ({
       page,
     }) => {
       const contractsPath = await key.setup(page);
@@ -436,7 +436,7 @@ test.describe('en', () => {
     await plain.context().close();
   });
 
-  test('whole project, C of the second schema damaged: an error with its C path, no success and no files', async ({
+  test('whole project, contracts of the second schema damaged: an error with the file path, no success and no files', async ({
     page,
   }) => {
     const contractsPath = await twoSchemas(page, {
@@ -469,7 +469,7 @@ test.describe('en', () => {
     return result;
   };
 
-  test('PNG and SVG: with a damaged C the same bytes as with contracts, no error', async ({
+  test('PNG and SVG: with a damaged contracts file the same bytes as with contracts, no error', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld());

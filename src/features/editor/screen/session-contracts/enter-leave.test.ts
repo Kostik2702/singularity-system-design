@@ -510,8 +510,8 @@ describe('both parts at leaving and closing', () => {
   });
 });
 
-describe('entering right after Ctrl+S while S is written', () => {
-  it('no "Unsaved" and no second write of S', async () => {
+describe('entering right after Ctrl+S while the schema file is written', () => {
+  it('no "Unsaved" and no second write of the schema file', async () => {
     // The document holds two contracts for e1 while the index says one: the load changes the index of the schema
     const world = await createWorld({
       contracts: ({ alpha }) =>

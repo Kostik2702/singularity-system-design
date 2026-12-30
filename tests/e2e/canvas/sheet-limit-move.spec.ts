@@ -505,7 +505,7 @@ test('an old schema is brought back inside the limit in one move: distances are 
     label: 'still past the limit: at the limit',
   });
 
-  // Dragged until C stands at -600: C is inside the limit and follows the pointer exactly
+  // Dragged until `C` stands at -600: `C` is inside the limit and follows the pointer exactly
   await expect(async () => {
     x += (-600 - (await nodeAt(page, 'C')).x) * 0.48;
     await page.mouse.move(x, point.y);

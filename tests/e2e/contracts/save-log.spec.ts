@@ -51,7 +51,7 @@ function isWrite(entry: StorageLogEntry): boolean {
   return /^write/.test(entry.op);
 }
 
-/** ['S', 'C'] means the schema file first, then the contracts file. */
+/** `['S', 'C']` means the schema file first, then the contracts file. */
 function writeOrder(contractsPath: string, log: StorageLogEntry[]): Kind[] {
   const sequence: Kind[] = [];
 
@@ -100,7 +100,9 @@ async function settle(
   };
 }
 
-test('a sheet edit (C not loaded) writes S and neither reads nor writes C', async ({ page }) => {
+test('a sheet edit (contracts not loaded) writes the schema and neither reads nor writes the contracts', async ({
+  page,
+}) => {
   const { contractsPath } = await openWorld(page, tokenWorld());
   const schemaBefore = await fileText(page, schemaPathOf(contractsPath));
 
@@ -125,7 +127,7 @@ test('a sheet edit (C not loaded) writes S and neither reads nor writes C', asyn
   await expect(rows(page)).toHaveCount(1);
 });
 
-test('a sheet edit after entering the contracts (C loaded) does not write C, its bytes are unchanged', async ({
+test('a sheet edit after entering the contracts (contracts loaded) does not write them, its bytes are unchanged', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld());
@@ -150,7 +152,7 @@ test('a sheet edit after entering the contracts (C loaded) does not write C, its
   expect(await fileText(page, contractsPath)).toBe(before.contractsText);
 });
 
-test('editing the description of a contract on an edge with 2 contracts writes C, S does not change', async ({
+test('editing the description of a contract on an edge with 2 contracts writes the contracts, the schema file does not change', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld([TOKEN, PROFILE]));
@@ -185,7 +187,9 @@ test('editing the description of a contract on an edge with 2 contracts writes C
   ]);
 });
 
-test('adding a contract writes S, then C; the index in S = 2', async ({ page }) => {
+test('adding a contract writes the schema, then the contracts; the index in the schema = 2', async ({
+  page,
+}) => {
   const { contractsPath } = await openWorld(page, tokenWorld());
 
   await settle(page, contractsPath);
@@ -209,7 +213,9 @@ test('adding a contract writes S, then C; the index in S = 2', async ({ page }) 
   expect(schema.edges.find((edge) => edge.id === 'e_auth_bill')!.contractCount).toBeUndefined();
 });
 
-test('deleting a contract writes S, then C; the index in S = 1', async ({ page }) => {
+test('deleting a contract writes the schema, then the contracts; the index in the schema = 1', async ({
+  page,
+}) => {
   const { contractsPath } = await openWorld(page, tokenWorld([TOKEN, PROFILE]));
 
   await settle(page, contractsPath);
@@ -233,7 +239,7 @@ test('deleting a contract writes S, then C; the index in S = 1', async ({ page }
   expect(schema.edges.find((edge) => edge.id === 'e_web_auth')!.contractCount).toBe(1);
 });
 
-test('a failed write of C after S is written: an error, C unsaved; "Save" writes only C', async ({
+test('a failed contracts write after the schema is written: an error, contracts unsaved; "Save" writes only them', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld());

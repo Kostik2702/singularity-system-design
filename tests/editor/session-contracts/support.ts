@@ -30,9 +30,9 @@ export function docOf(schemaId: string, edges?: Record<string, Contract[]>): Con
 
 export interface WorldOptions {
   autosave?: boolean;
-  /** `contractCount` per edge in S. Default e1 = 1, e2 = 2. */
+  /** `contractCount` per edge in the schema. Default e1 = 1, e2 = 2. */
   index?: Record<string, number>;
-  /** What lies at the C path of Alpha before the session starts: a document, a text, or nothing (null). */
+  /** What lies at the contracts path of Alpha before the session starts: a document, a text, or nothing (null). */
   contracts?:
     | ContractsFile
     | string
@@ -48,7 +48,7 @@ function counted(count: number | undefined) {
   return count === undefined || count === 0 ? {} : { contractCount: count };
 }
 
-/** What lies at the C path of Alpha before the session starts. */
+/** What lies at the contracts path of Alpha before the session starts. */
 function contractsBefore(options: WorldOptions, ids: { alpha: string; beta: string }) {
   const { contracts: given, hasConflict = false } = options;
 

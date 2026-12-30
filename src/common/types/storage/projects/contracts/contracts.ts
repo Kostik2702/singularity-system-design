@@ -144,7 +144,7 @@ export interface ContractsPlace {
   path: string;
 }
 
-/** The place of C for a write, and what the check of its owner needs from the `project.json` read for it. */
+/** The place of the contracts file for a write, and what its owner check needs from the `project.json` read for it. */
 export interface ContractsWritePlace extends ContractsPlace {
   /** The `file` of the schema: the one of `project.json`, of memory when it has no entry there. */
   schemaFile: string;

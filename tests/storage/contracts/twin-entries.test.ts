@@ -87,7 +87,7 @@ function projectJsonPath(world: World) {
   return world.adapter.join(world.dir, 'project.json');
 }
 
-/** Schemas made through the product (names S0, S1, ...), then their `file` fields rewritten by hand. */
+/** Schemas made through the product (names `S0`, `S1`, ...), then their `file` fields rewritten by hand. */
 async function projectWith(world: World, files: string[]): Promise<Project> {
   let project = unwrap(await openProject(world.adapter, world.dir));
 
@@ -129,7 +129,7 @@ function io(world: World) {
   return world.storage.log.map((call) => `${call.op} ${call.path}`);
 }
 
-/** Every operation on C for one id: all must be refused. */
+/** Every operation on the contracts of one id: all must be refused. */
 async function allOps(world: World, project: Project, id: string) {
   return [
     await loadContracts({ adapter: world.adapter, project }, id),
@@ -178,7 +178,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
             { id: string; name: string; file: string },
           ];
 
-          // C lies on disk under the first entry's name and claims the first entry
+          // The contracts file lies on disk under the first entry's name and claims the first entry
           await world.adapter.writeText(
             world.adapter.join(world.dir, ...contractsPathOf(entryA.file).split('/')),
             contractsText(entryA.id),
@@ -209,7 +209,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
       }
 
       for (const gone of [0, 1] as const) {
-        it(`after the refusal, deleting entry #${gone} keeps C of the other; it then reads, writes and reloads C`, async () => {
+        it(`after the refusal, deleting entry #${gone} keeps the contracts of the other; it then reads, writes and reloads them`, async () => {
           const world = await createWorld(kind);
           const { adapter } = world;
           const project = await projectWith(world, [fileA, fileB]);
@@ -325,7 +325,7 @@ for (const kind of ['memory', 'disk'] as const) {
       unwrap(await setAsideContracts({ adapter: world.adapter, project }, id, clockAt(LATER_DAY)));
     });
 
-    it('schemas/a.json + schemas/sub/a: different folders, different C, no conflict', async () => {
+    it('schemas/a.json + schemas/sub/a: different folders, different contracts files, no conflict', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json', 'schemas/sub/a']);
 
@@ -336,7 +336,7 @@ for (const kind of ['memory', 'disk'] as const) {
       }
     });
 
-    it('old conflict (C is the schema file of another entry) has no clash field', async () => {
+    it('old conflict (the contracts path is the schema file of another entry) has no clash field', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/x.json', 'schemas/x.contracts.json']);
       const [schemaX, schemaZ] = project.manifest.schemas;

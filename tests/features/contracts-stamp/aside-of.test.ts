@@ -62,12 +62,12 @@ async function createWorld(kind: StampBackend) {
   const betaFile = project.manifest.schemas.find((entry) => entry.id === beta.schema.id)!.file;
   const schemasDir = storage.join(project.dir, 'schemas');
   const contractsPath = storage.join(project.dir, contractsFileOf(alphaFile));
-  // `<stem>` of the copies of Alpha's C and of Beta's C, as the criteria define it (the name of C without `.json`)
+  // `<stem>` of the copies of the contracts of Alpha and of Beta, as the criteria define it (file name without `.json`)
   const stemOf = (file: string) =>
     contractsFileOf(file).split('/').pop()!.slice(0, -'.json'.length);
   const alphaStem = stemOf(alphaFile);
   const betaStem = stemOf(betaFile);
-  // An unseen C (no base): any write of it sets it aside first
+  // An unseen contracts file (no base): any write of it sets it aside first
   const unseenContracts = serializeContracts(docOf(alpha.schema.id, { e1: [http('z')] }));
 
   await storage.inner.writeText(contractsPath, unseenContracts);
@@ -76,7 +76,7 @@ async function createWorld(kind: StampBackend) {
       .map((entry) => entry.name)
       .filter((name) => BACKUP.test(name))
       .sort();
-  /** A file at `path` that holds the very bytes of C now. */
+  /** A file at `path` that holds the very bytes of the contracts file now. */
   const lookalike = async (path: string) => {
     await storage.inner.mkdir(path.slice(0, path.lastIndexOf('/')));
     await storage.inner.writeText(path, unseenContracts);
@@ -119,7 +119,7 @@ function asideOf(result: unknown): string | null {
 }
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] reuseAside is a copy of this schema's C`, () => {
+  describe(`[${kind}] reuseAside is a copy of this schema's contracts`, () => {
     const accepted: Array<[string, (world: World) => string]> = [
       ['own copy', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}.bak.json`],
       ['own copy -2', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}-2.bak.json`],

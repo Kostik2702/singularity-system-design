@@ -122,7 +122,7 @@ async function moveNodeAndSave(page: Page, placed: Placed): Promise<StorageLogEn
   return untilSchemaSaved(page, placed);
 }
 
-/** Edits the first contract, waits for the write of C and returns to the list. */
+/** Edits the first contract, waits for the write of the contracts and returns to the list. */
 async function editContract(page: Page, placed: Placed): Promise<void> {
   await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
   await page.getByRole('button', { name: 'Edit' }).click();
@@ -138,7 +138,7 @@ async function editContract(page: Page, placed: Placed): Promise<void> {
           (entry) => entry.op === 'writeText' && entry.path === placed.contractsPath,
         ).length;
       },
-      { timeout: 30_000, message: 'write of C after a contract edit' },
+      { timeout: 30_000, message: 'write of the contracts after a contract edit' },
     )
     .toBeGreaterThan(0);
 
@@ -146,7 +146,9 @@ async function editContract(page: Page, placed: Placed): Promise<void> {
   await page.getByRole('button', { name: 'Back to list' }).click();
 }
 
-test('a sheet edit with contracts loaded and clean writes C zero times', async ({ page }) => {
+test('a sheet edit with contracts loaded and clean writes the contracts zero times', async ({
+  page,
+}) => {
   test.setTimeout(180_000);
   const placed = await putPair(page, 'PERF500-C');
 
@@ -162,7 +164,7 @@ test('a sheet edit with contracts loaded and clean writes C zero times', async (
 
   expect(
     onContractsPath(after1).filter((entry) => entry.op !== 'readText'),
-    'after viewing: a sheet edit does not write C',
+    'after viewing: a sheet edit does not write the contracts',
   ).toEqual([]);
 
   // The file is written and clean, the document is held for undo: still no write
@@ -176,7 +178,9 @@ test('a sheet edit with contracts loaded and clean writes C zero times', async (
   );
   expect(
     onContractsPath(after2).filter((entry) => entry.op !== 'readText'),
-    'C is loaded and clean: a sheet edit does not write C',
+    'contracts loaded and clean: a sheet edit does not write them',
   ).toEqual([]);
-  expect(onContractsPath(after2), 'the document is held: C is not read again').toEqual([]);
+  expect(onContractsPath(after2), 'the document is held: the contracts are not read again').toEqual(
+    [],
+  );
 });

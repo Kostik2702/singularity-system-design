@@ -366,7 +366,7 @@ describe('manifest_unreadable', () => {
   });
 
   it.each(['corrupt', 'newer_version', 'io'] as const)(
-    'reason %s with the schema file written picks the A2 text',
+    'reason %s with the schema file written picks the text that says the schema file is written',
     (reason) => {
       expect(
         projectErrorText(

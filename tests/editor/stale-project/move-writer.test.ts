@@ -184,7 +184,7 @@ const ROWS: Row[] = [
   },
 ];
 
-describe('the table of K-2: a reversal, and what the answers of the storage make of it', () => {
+describe('a reversal, and what the answers of the storage make of it', () => {
   it.each(ROWS)('$row', async ({ schema, contracts, writes, then, next }) => {
     const stage = setup(schema, contracts);
 

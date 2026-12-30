@@ -141,7 +141,7 @@ function appearedText(id: string) {
 
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] storage: reuseAside`, () => {
-    it('probe 1→2: C fails after the copy, the repeat with that aside passes: one copy, the result names it', async () => {
+    it('probe 1→2: the contracts write fails after the copy, the repeat with that aside passes: one copy, the result names it', async () => {
       const world = await createWorld(kind, null);
       const appeared = appearedText(world.alphaId);
 
@@ -212,7 +212,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.backups()).toEqual([reuse]);
     });
 
-    it('boundary: C changed by one byte (same length) between attempts: a new copy of the new bytes, the first one intact', async () => {
+    it('boundary: the file changed by one byte (same length) between attempts: a new copy of the new bytes, the first one intact', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
       const changedText = originalText.replace('"z"', '"y"');
@@ -251,7 +251,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(second)).toBe(changedText);
     });
 
-    it('boundary: C grew by one byte between the attempts: a new copy', async () => {
+    it('boundary: the file grew by one byte between the attempts: a new copy', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
 
@@ -280,7 +280,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(first)).toBe(originalText);
     });
 
-    it('the copy was deleted between the attempts: a new copy that holds C, the write passes', async () => {
+    it('the copy was deleted between the attempts: a new copy that holds the contracts, the write passes', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
 
@@ -378,7 +378,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(second)).toBe(originalText);
     });
 
-    it('"Start over" fails at the empty C twice, then passes: one copy, the result names it', async () => {
+    it('"Start over" fails at the empty file twice, then passes: one copy, the result names it', async () => {
       const world = await createWorld(kind, 'not json');
       let reuse: string | null = null;
 
@@ -438,7 +438,7 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 
   describe(`[${kind}] session: the repeat reuses the copy`, () => {
-    it('a C appeared, writing C fails after the copy: no notice yet; the repeat saves: one copy, the notice names it', async () => {
+    it('a contracts file appeared, writing it fails after the copy: no notice yet; the repeat saves: one copy, the notice names it', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 
@@ -466,7 +466,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(copies[0]!)).toBe(appeared);
     });
 
-    it('boundary: C changed between the attempts: a second copy, the notice names the new one, the first is intact', async () => {
+    it('boundary: the file changed between the attempts: a second copy, the notice names the new one, the first is intact', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 

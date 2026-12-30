@@ -157,7 +157,7 @@ function fitToSideLimit(canvas: HTMLCanvasElement): void {
   }
 }
 
-// The last step of `toPng` of html-to-image 1.11.13, done here: the library has no rejection branch on
+// The last step of `toPng` of html-to-image `1.11.13`, done here: the library has no rejection branch on
 // `decode`, so a picture the browser refuses would never settle. The same steps keep the same bytes.
 async function drawPng(svgUrl: string, backgroundColor: string | undefined): Promise<string> {
   const picture = await loadPicture(svgUrl);

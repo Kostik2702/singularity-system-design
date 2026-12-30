@@ -285,7 +285,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
     expect(ends(openedSession.open().store, 'e1')).toBe('a>b');
   });
 
-  it('a contract of an unknown form: refused whole, S and C as they were, no step in the history, the document is let go', async () => {
+  it('a contract of an unknown form: refused whole, both files as they were, no step in the history, the document is let go', async () => {
     const world = await createWorld({
       contracts: (id) =>
         serializeContracts({

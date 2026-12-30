@@ -86,7 +86,7 @@ describe('the first write of the contracts', () => {
       .open()
       .store.getState()
       .dispatch({ type: 'addContract', edgeId: 'e1', contract: createHttpEntry('n1') as never });
-    // The manifest is written first by the schema part (the index changed), then by the stamp of C: fail the second
+    // The manifest is written first by the schema part (index changed), then by the contracts stamp: fail the second
     let manifestWrites = 0;
     const original = world.storage.writeText.bind(world.storage);
 
@@ -112,7 +112,7 @@ describe('the first write of the contracts', () => {
     expect((await world.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual([]);
   });
 
-  /** Fails the stamp of C (the second write of `project.json`: the first is the index of the schema part). */
+  /** Fails the contracts stamp (the second write of `project.json`: the first is the index of the schema part). */
   const failStamp = (world: World, error?: Error) => {
     let manifestWrites = 0;
     const original = world.storage.writeText.bind(world.storage);
@@ -158,7 +158,7 @@ describe('the first write of the contracts', () => {
     expect(world.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
   });
 
-  it('the stamp error names the folder, not project.json: C still counts as written, the repeat makes no copy', async () => {
+  it('the stamp error names the folder, not project.json: the contracts still count as written, the repeat makes no copy', async () => {
     const world = await createWorld({ contracts: null, index: noIndex });
     const { contracts, persistence, store } = world.open();
 
@@ -273,7 +273,7 @@ describe('the first write of the contracts', () => {
     expect(await world.storage.readText(named)).toBe(changed);
   });
 
-  it('a failed copy: C is not written, the error is the error of the write, the edit stays in memory', async () => {
+  it('a failed copy: the contracts file is not written, the error is the error of the write, the edit stays in memory', async () => {
     const world = await createWorld({ contracts: null, index: noIndex });
     const { contracts, persistence, store } = world.open();
 

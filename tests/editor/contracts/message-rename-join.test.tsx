@@ -392,7 +392,7 @@ describe('editing parts and the merge announcement', () => {
 });
 
 describe('quick confirmations of the name and the channel are not merged', () => {
-  it('renaming New → X → M → M2 with 300 ms between them: three undos', () => {
+  it('renaming New → X → M → "M2" with 300 ms between them: three undos', () => {
     let time = 1_000;
     const store = storeOf({ e1: [message('a', 'New')], e2: [messageFixture('b')] }, () => {
       time += 300;

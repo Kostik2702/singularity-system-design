@@ -25,8 +25,8 @@ const BACKUP = /\.contracts\.\d{8}T\d{6}Z\.bak\.json$/;
 const BROKEN = '{"formatVersion": 1, "edges": "oops"}';
 
 /**
- * Arms the stamp failure for the write of C that comes next: the storage log is watched, and once a write of the
- * contracts file has started (the storage is slowed so the stamp comes later) the next write of project.json fails.
+ * Arms the stamp failure for the next contracts write: the storage log is watched, and once a write of the contracts
+ * file has started (the storage is slowed so the stamp comes later) the next write of project.json fails.
  */
 function armStampFailure(page: Page): Promise<void> {
   return page.evaluate(async () => {
@@ -50,11 +50,11 @@ function armStampFailure(page: Page): Promise<void> {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
 
-    throw new Error('no write of C seen');
+    throw new Error('no write of the contracts seen');
   });
 }
 
-test('a C appeared, the save fails at the stamp: the copy is named at once; the repeat keeps it, one copy', async ({
+test('a contracts file appeared, the save fails at the stamp: the copy is named at once; the repeat keeps it, one copy', async ({
   page,
 }) => {
   const { contractsPath } = await addOverAppearedFile(page);
@@ -62,7 +62,7 @@ test('a C appeared, the save fails at the stamp: the copy is named at once; the 
 
   await page.keyboard.press('ControlOrMeta+s');
   await armed;
-  // C is ours on disk (the write went through), the save is reported as failed: the failure was the stamp
+  // The contracts file is ours on disk (the write went through), the save reports a failure: that of the stamp
   await contractsOnDisk(
     page,
     contractsPath,
@@ -105,7 +105,7 @@ async function reopenAuthContracts(page: Page): Promise<void> {
   await expect(buttonNamed(page, 'Add contract')).toBeVisible();
 }
 
-test('"Start over" on a damaged C with a failed stamp: empty list per the disk, one copy; a reload opens the disk', async ({
+test('"Start over" on a damaged contracts file with a failed stamp: empty list per the disk, one copy; a reload opens the disk', async ({
   page,
 }) => {
   const { contractsPath } = await startOverWithFailedStamp(page);

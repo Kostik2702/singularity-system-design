@@ -63,7 +63,7 @@ function set(
   };
 }
 
-/** Each of the 10 commands; `count` — whether it changes the number of contracts (criterion 1). */
+/** Each of the 10 commands; `count` — whether it changes the number of contracts (the index follows). */
 const COMMANDS: { name: string; command: ContractCommand; isCounted: boolean }[] = [
   {
     name: 'addContract',

@@ -72,8 +72,8 @@ async function untouched(
   expect(contracts).toBe(bytesBefore.contracts);
 }
 
-describe('B: the states of C at the click, one by one, on the real disk', () => {
-  it('ready, the edge has records: two-part step, held; Save writes C then S, the pair reversed', async () => {
+describe('the states of the contracts at the click, one by one, on the real disk', () => {
+  it('ready, the edge has records: two-part step, held; Save writes the contracts, then the schema, the pair reversed', async () => {
     const { world, report, click } = await setup({ isEntered: true });
 
     await click('in');
@@ -94,7 +94,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     });
   });
 
-  it('ready, the edge has no records: a schema-only step; Save writes S, the C bytes stay', async () => {
+  it('ready, the edge has no records: a schema-only step; Save writes the schema, the contracts bytes stay', async () => {
     const { world, report, click } = await setup({ isEntered: true });
     const contractsBefore = (await bytes(world)).contracts;
 
@@ -114,7 +114,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(contractsBefore);
   });
 
-  it('unloaded, index > 0: the loader reads C, two-part step, C is held; Save → reversed pair', async () => {
+  it('unloaded, index > 0: the loader reads the contracts, two-part step, they are held; Save → reversed pair', async () => {
     const { world, report, click, reads } = await setup({ isEntered: false });
 
     expect(openState(world).contracts.kind).toBe('unloaded');
@@ -134,7 +134,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     expect(openState(world).contracts.kind).toBe('ready');
   });
 
-  it('unloaded, index 0, no records: C IS read, a schema-only step, C released; C bytes stay', async () => {
+  it('unloaded, index 0, no records: contracts ARE read, a schema-only step, released; their bytes stay', async () => {
     const { world, report, click, reads } = await setup({ isEntered: false });
     const contractsBefore = (await bytes(world)).contracts;
 
@@ -157,7 +157,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(contractsBefore);
   });
 
-  it('unloaded, index 0 in S but records in C: C is read and both parts are reversed', async () => {
+  it('unloaded, index 0 in the schema but records in the contracts file: it is read and both parts are reversed', async () => {
     const zero = (schema: SchemaFile): SchemaFile => ({
       ...schema,
       edges: schema.edges.map((edge) => (edge.id === 'in' ? { ...edge, contractCount: 0 } : edge)),
@@ -165,7 +165,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     const { world, report, click } = await setup({
       isEntered: false,
       before: async ({ schemaAbsolutePath }) => {
-        // The index of `in` in S is wrong (0) while C keeps its record: the file is edited from outside
+        // The index of `in` in the schema is wrong (0) while the contracts file keeps its record: an outside edit
         const schema = JSON.parse(await fs.readFile(schemaAbsolutePath, 'utf8')) as SchemaFile;
 
         await fs.writeFile(schemaAbsolutePath, JSON.stringify(zero(schema), null, 2), 'utf8');
@@ -218,7 +218,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   ];
 
   for (const [code, before, notice] of blocked) {
-    it(`blocked ${code}: refused for an edge with records AND without; S and C bytes untouched`, async () => {
+    it(`blocked ${code}: refused for an edge with records AND without; both files untouched`, async () => {
       const { world, report, click } = await setup({ isEntered: false, before });
       const bytesBefore = await bytes(world);
 
@@ -248,7 +248,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     });
   });
 
-  it('no C file, index > 0 (missing): refused, no C file appears, S untouched', async () => {
+  it('no contracts file, index > 0 (missing): refused, none appears, schema untouched', async () => {
     const { world, report, click } = await setup({
       isEntered: false,
       before: async ({ contractsAbsolutePath }) => fs.rm(contractsAbsolutePath),
@@ -264,7 +264,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     await untouched(world, { schemaText: schemaBefore, contracts: null });
   });
 
-  it('no C file, every index 0 (absent): a schema-only step and release; no C file appears', async () => {
+  it('no contracts file, every index 0 (absent): a schema-only step and release; none appears', async () => {
     const noIndex = (schema: SchemaFile): SchemaFile => ({
       ...schema,
       edges: schema.edges.map((edge) => {
@@ -289,7 +289,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
     expect((await diskOf(world)).plain).toBe('billing>order');
   });
 
-  it('contracts of an unknown form on the edge: refused whole, nothing changes, C released', async () => {
+  it('contracts of an unknown form on the edge: refused whole, nothing changes, contracts released', async () => {
     const unknown = (doc: ContractsFile): ContractsFile => ({
       ...doc,
       edges: { ...doc.edges, in: [{ id: 'u1', form: 'telepathy', name: 'X' } as never] },

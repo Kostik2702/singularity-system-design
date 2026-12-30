@@ -30,7 +30,7 @@ function spreadAxis([first, second]: Leg, [third, fourth]: Leg): 'x' | 'y' | nul
 
 /**
  * The legs that run in opposite directions, closer than a grid step, with a stretch of the way in common.
- * Legs on one line (gap 0) are P3, not this.
+ * Legs on one line (gap 0) are not a hairpin: the line runs over itself, and another rule counts that.
  */
 function hairpins(points: readonly Point[]): string[] {
   const legs = legsOf(points);
@@ -206,7 +206,7 @@ describe('orthogonalPath does not go out and back along two legs closer than a g
         pointsOf('190,32 214,32 214,-30 900,-30 900,-300 212,-300 212,56 214,56 214,32 234,32'),
       ),
     ).toEqual(['x 214/212', 'x 212/214']);
-    // A grid step apart is not a hairpin; legs one on the other are P3, not this
+    // A grid step apart is not a hairpin, and neither are legs that lie one on the other
     expect(hairpins(pointsOf('0,0 0,100 12,100 12,0'))).toEqual([]);
     expect(hairpins(pointsOf('0,0 0,100 0,50'))).toEqual([]);
   });

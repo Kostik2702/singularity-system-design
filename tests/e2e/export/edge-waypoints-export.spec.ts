@@ -383,8 +383,8 @@ test.describe('export: an edge with bends outside the nodes', () => {
 
       expectPane(pane, testCase);
 
-      // Where to look for emptiness in the control: 300 px farther from the nodes than the segment (or where W1 would
-      // be)
+      // Where to look for emptiness in the control: 300 px farther from the nodes than the segment (or than where the
+      // segment of the first case is)
       const segment = testCase.segment ?? { axis: 'row' as const, at: 40, from: 371, to: 555 };
       const span = segment.axis === 'row' ? testCase.height : testCase.width;
       const away = segment.at < span / 2 ? -1 : 1;
@@ -412,7 +412,7 @@ test.describe('export: an edge with bends outside the nodes', () => {
           expectSegmentDrawn(scan, segment, `${kind} ${testCase.id}`);
         }
       } else {
-        // Detector control: in W5 and W6 there is no long run on row 40 (only grid dots)
+        // Detector control: in the cases with no drawn segment there is no long run on row 40 (only grid dots)
         expect(
           pngScan.best.cover,
           `${testCase.id}: there is no line on row 40 (grid dots give ~0.1)`,

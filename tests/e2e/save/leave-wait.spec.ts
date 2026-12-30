@@ -15,7 +15,7 @@ import {
 } from './support';
 import { queueEdge } from './list-actions';
 
-// While leaving waits for a save in progress the sheet is unavailable. Cases W1-W4: tests/e2e/save/TEST-CASES.md.
+// While leaving waits for a save in progress the sheet is unavailable. The cases: tests/e2e/save/TEST-CASES.md.
 
 test.use({ locale: 'en-US' });
 

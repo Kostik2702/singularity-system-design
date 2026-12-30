@@ -59,7 +59,7 @@ export async function schemaIdOf(page: Page, contractsPath: string): Promise<str
   return (JSON.parse(content!) as { id: string }).id;
 }
 
-/** A world where the index of link 2 in the schema promises contracts and file C is absent. */
+/** A world where the index of link 2 in the schema promises contracts and the contracts file is absent. */
 export function promised(): World {
   return {
     ...tokenWorld(),

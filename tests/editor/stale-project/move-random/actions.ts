@@ -144,7 +144,7 @@ function isSeenBack({ meddler }: Run, at: number, from: number) {
 
 async function judgeCreated(run: Run, turn: Turn): Promise<string | null> {
   const { from, isSettled, doc } = turn;
-  // K-8: X is not on the screen any more, so what came back with this action has its contracts
+  // `X` is not on the screen any more, so what came back with this action has its contracts
   const entry = (await run.room.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id);
   const at = last(returns(run))?.at ?? 0;
 

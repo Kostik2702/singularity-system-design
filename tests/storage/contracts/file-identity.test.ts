@@ -157,7 +157,7 @@ describe.runIf(IS_GREEK_FOLDED)('Greek aliases on APFS', () => {
       [letter, folded],
       [folded, letter],
     ] as const) {
-      it(`open: C written as "a${other}.contracts.json" of the entry "a${entry}.json" stays, also after a reopen`, async () => {
+      it(`open: contracts written as "a${other}.contracts.json" of the entry "a${entry}.json" stay, also after a reopen`, async () => {
         const world = await createWorld();
 
         await projectWith(world, [`a${entry}.json`]);
@@ -176,7 +176,7 @@ describe.runIf(IS_GREEK_FOLDED)('Greek aliases on APFS', () => {
         expect(await listing(world)).toEqual(before);
       });
 
-      it(`deleteSchema of the entry "a${other}.json" keeps S and C of the live entry "a${entry}.json"`, async () => {
+      it(`deleteSchema of the entry "a${other}.json" keeps both files of the live entry "a${entry}.json"`, async () => {
         const world = await createWorld();
         const project = await projectWith(
           world,
@@ -225,7 +225,7 @@ describe.runIf(IS_GREEK_FOLDED)('Greek aliases on APFS', () => {
 });
 
 describe('identity on any POSIX disk: a hard link is one file with two names', () => {
-  it('open: a contracts file that is a hard link of a live C is kept', async () => {
+  it('open: a contracts file that is a hard link of a live contracts file is kept', async () => {
     const world = await createWorld();
 
     await projectWith(world, ['a.json']);
@@ -238,7 +238,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     expect(await listing(world)).toEqual(['a.contracts.json', 'a.json', 'zz.contracts.json']);
   });
 
-  it('open: a contracts file that is a hard link of a live S is kept', async () => {
+  it('open: a contracts file that is a hard link of a live schema file is kept', async () => {
     const world = await createWorld();
 
     await projectWith(world, ['a.json']);
@@ -254,7 +254,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     expect(await listing(world)).toEqual(['a.json', 'zz.contracts.json']);
   });
 
-  it('open: C of no schema (a file of its own, no entry, no S) stays', async () => {
+  it('open: contracts of no schema (a file of its own, no entry, no schema file) stay', async () => {
     const world = await createWorld();
 
     await projectWith(world, ['a.json']);
@@ -264,7 +264,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     expect(await listing(world)).toEqual(['a.contracts.json', 'a.json', 'gone.contracts.json']);
   });
 
-  it('deleteSchema of one of two entries whose files differ in case only keeps that S and its C (a key holds them)', async () => {
+  it('deleteSchema of one of two entries whose files differ in case only keeps that schema file and its contracts (a key holds them)', async () => {
     const world = await createWorld();
     const project = await projectWith(world, ['a.json', 'A.json'], ['a.json']);
     const own = contractsText(project.manifest.schemas[1]!.id);
@@ -307,7 +307,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     },
   );
 
-  it('regression: deleteSchema of an ordinary entry removes its S and C and leaves the other entry whole', async () => {
+  it('regression: deleteSchema of an ordinary entry removes both its files and leaves the other entry whole', async () => {
     const world = await createWorld();
     const project = await projectWith(world, ['a.json', 'b.json']);
 
@@ -346,7 +346,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     ]);
   });
 
-  it('cost: an open with the contracts of three other schemas asks for no id, a deletion asks each live S and C once at most', async () => {
+  it('cost: an open with the contracts of three other schemas asks for no id, a deletion asks each live file once at most', async () => {
     const world = await createWorld();
     const project = await projectWith(world, ['a.json', 'b.json', 'c.json']);
     const others = ['x', 'y', 'z'].map((name) => `${name}.contracts.json`);

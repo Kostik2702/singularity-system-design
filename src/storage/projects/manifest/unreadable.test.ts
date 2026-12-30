@@ -221,7 +221,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
   ] as const)('saveContracts (base %s): nothing written, no copy', async (_, base) => {
     const { storage, project, schema, good } = await setup();
 
-    // A file of C is on disk: with a base other than `ours` it would be copied aside before the write
+    // A contracts file is on disk: with a base other than `ours` it would be copied aside before the write
     await storage.writeText(CONTRACTS_PATH, serializeContracts(createStoredDoc(schema.id)));
     await apply(storage, good);
     const before = await snapshot(storage);
@@ -246,7 +246,7 @@ describe.each(BREAKAGES)('project.json is unreadable: $name', ({ reason, apply }
     ).toEqual([]);
   });
 
-  it('setAsideContracts: no copy, the file of C keeps its bytes', async () => {
+  it('setAsideContracts: no copy, the contracts file keeps its bytes', async () => {
     const { storage, project, schema, good } = await setup();
 
     await storage.writeText(CONTRACTS_PATH, serializeContracts(createStoredDoc(schema.id)));
@@ -360,15 +360,15 @@ describe('a project.json that can be read or is not there is still written', () 
   });
 });
 
-describe('the stamp after C (the manifest breaks between the check and the stamp)', () => {
-  it('C is written, the stamp is refused: written is still true', async () => {
+describe('the stamp after the contracts file (the manifest breaks between the check and the stamp)', () => {
+  it('the contracts file is written, the stamp is refused: written is still true', async () => {
     const { storage, project, schema } = await setup();
     const inner = storage.inner;
     const read = storage.readText.bind(storage);
     let manifestReads = 0;
 
     storage.readText = async (path: string) => {
-      // 1st read: the check before C; 2nd: the stamp after C
+      // 1st read: the check before the contracts; 2nd: the stamp after them
       if (path === MANIFEST && ++manifestReads === 2) {
         await inner.writeText(MANIFEST, '{bad');
       }

@@ -26,7 +26,7 @@ import { FIRST_DAY, LATER_DAY, clockAt } from '@/storage/testing/clock';
 import { unwrap } from '@/storage/testing/results';
 import { expectNameKeepsAtOpen } from './held-by-name';
 
-// Hand-computed from T1 by 3.2.2: <YYYYMMDDTHHmmssZ>, UTC, no colons
+// Hand-computed from the time of the test clock: <YYYYMMDDTHHmmssZ>, UTC, no colons
 const STAMP = '20261218T102030Z';
 
 function error<Value>(result: { ok: true; value: Value } | { ok: false; error: unknown }): {
@@ -172,8 +172,8 @@ function callsOn(world: World, path: string, from: number) {
 }
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] a failed write of S keeps the schema before it, index included`, () => {
-    it('S with contractCount 1; the next write (count 2) fails and leaves a temp file; open removes the temp, S is the old one', async () => {
+  describe(`[${kind}] a failed schema write keeps the schema before it, index included`, () => {
+    it('a schema with contractCount 1; the next write (count 2) fails and leaves a temp file; open removes the temp, the schema is the old one', async () => {
       const world = await createWorld(kind);
       const project = unwrap(
         await saveSchema(
@@ -209,8 +209,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] a failed write of C keeps the contracts before it`, () => {
-    it('C written once; the next write fails and leaves ".a.contracts.json.<nonce>.tmp"; open removes it, C is the old one', async () => {
+  describe(`[${kind}] a failed contracts write keeps the previous contracts`, () => {
+    it('contracts written once; the next write fails and leaves ".a.contracts.json.<nonce>.tmp"; open removes it, the contracts are the old ones', async () => {
       const world = await createWorld(kind);
 
       unwrap(
@@ -234,7 +234,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ).toBeTruthy();
       const temp = '.a.contracts.json.0p7q.tmp';
 
-      // The temp name of a C write fits the pattern 0.1.0 and this version clean up
+      // The temp name of a contracts write fits the pattern 0.1.0 and this version clean up
       expect(isTempFileName(temp)).toBe(true);
       await putRaw(world, world.storage.join(world.schemas, temp), '{"formatVersion":1,"sch');
       const reopened = unwrap(await openProject(world.storage, world.dir));
@@ -251,14 +251,14 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] a failed C after a written S of one cycle`, () => {
-    it('Gherkin: S is new after reopen, C is the last good one; the index may disagree with C until loaded', async () => {
+  describe(`[${kind}] a failed contracts write after a written schema of one cycle`, () => {
+    it('the schema is new after reopen, the contracts are the last good ones; the index may disagree until loaded', async () => {
       const world = await createWorld(kind);
       const seeded = await saveFirstCycle(world);
       let { project } = seeded;
       const readGoodContracts = seeded.contracts;
 
-      // The cycle: S with two contracts on e_1, then C with two
+      // The cycle: the schema with two contracts on e_1, then the contracts file with two
       project = unwrap(
         await saveSchema(
           { adapter: world.storage, project },
@@ -291,7 +291,7 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] no C, empty index`, () => {
+  describe(`[${kind}] no contracts file, empty index`, () => {
     it('loadContracts is absent and writes nothing; the first write creates the file without a copy', async () => {
       const world = await createWorld(kind);
       const project = unwrap(
@@ -326,7 +326,7 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] a damaged C is never overwritten; "Start over" copies it first`, () => {
+  describe(`[${kind}] a damaged contracts file is never overwritten; "Start over" copies it first`, () => {
     const VARIANTS: [string, (world: World) => Promise<string>][] = [
       ['not JSON', async () => '{"formatVersion": 1, "schemaId": '],
       [
@@ -345,7 +345,7 @@ for (const kind of ['memory', 'disk'] as const) {
     ];
 
     for (const [label, text] of VARIANTS) {
-      it(`${label}: loadContracts → corrupt with the path, bytes kept; Start over → copy, then empty C`, async () => {
+      it(`${label}: loadContracts → corrupt with the path, bytes kept; Start over → copy, then an empty file`, async () => {
         const world = await createWorld(kind);
         const bad = await text(world);
 
@@ -406,7 +406,7 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] C of a newer version is never written`, () => {
+  describe(`[${kind}] contracts of a newer version are never written`, () => {
     it('load → newer_version; save on any base and Start over refuse; no copy, no write on the path', async () => {
       const world = await createWorld(kind);
       const newer = contractsText(world.idA, '/future', 2);
@@ -451,8 +451,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] orphans of C`, () => {
-    it('storage reads the orphan record as it is; dropped in memory, it leaves the disk with the first write of C', async () => {
+  describe(`[${kind}] orphans in the contracts file`, () => {
+    it('storage reads the orphan record as it is; dropped in memory, it leaves the disk with the first write of the contracts', async () => {
       const world = await createWorld(kind);
       const project = unwrap(
         await saveSchema(
@@ -488,7 +488,7 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] C left by a deleted schema reads as absent`, () => {
+  describe(`[${kind}] contracts left by a deleted schema read as absent`, () => {
     it('Gherkin: a schemaId not in project.json → leftover with its ownerId; the first write copies, then replaces it', async () => {
       const world = await createWorld(kind);
 
@@ -524,8 +524,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] C of another live schema`, () => {
-    it('foreign with the owner id, nothing written; Start over copies it aside and writes an own empty C', async () => {
+  describe(`[${kind}] contracts of another live schema`, () => {
+    it('foreign with the owner id, nothing written; Start over copies it aside and writes its own empty file', async () => {
       const world = await createWorld(kind);
       const madeSchemaB = unwrap(
         await createSchema(
@@ -564,8 +564,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] C that a deletion left stays at open`, () => {
-    it('deletion whose C removal failed keeps the delete; the next open leaves C and the live C', async () => {
+  describe(`[${kind}] contracts that a deletion left stay at open`, () => {
+    it('deletion whose contracts removal failed keeps the delete; the next open leaves them and the live contracts', async () => {
       const world = await createWorld(kind);
       const madeSchemaB = unwrap(
         await createSchema(
@@ -608,7 +608,7 @@ for (const kind of ['memory', 'disk'] as const) {
       );
     });
 
-    it('deleted by 0.1.0 (entry and S gone, C left) → C stays byte for byte', async () => {
+    it('deleted by 0.1.0 (entry and schema gone, contracts left) → the contracts file stays byte for byte', async () => {
       const world = await createWorld(kind);
 
       unwrap(
@@ -632,8 +632,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] the path of C is held by another schema`, () => {
-    /** Rewrites project.json by hand: the given files for the schemas, S text copied to each. */
+  describe(`[${kind}] the contracts path is held by another schema`, () => {
+    /** Rewrites project.json by hand: the given files for the schemas, the schema text copied to each. */
     async function manifestWith(world: World, files: string[]): Promise<Project> {
       let project = world.project;
 
@@ -727,7 +727,7 @@ for (const kind of ['memory', 'disk'] as const) {
       );
     });
 
-    it('plus an entry "schemas/foo" whose C path is that file: the three functions of foo refuse', async () => {
+    it('plus an entry "schemas/foo" whose contracts path is that file: the three functions of foo refuse', async () => {
       const world = await createWorld(kind);
       const seeded = await manifestWith(world, ['schemas/foo.contracts.json', 'schemas/foo']);
       const project = unwrap(await openProject(world.storage, world.dir));
@@ -744,7 +744,7 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] a C that appeared before the first write`, () => {
+  describe(`[${kind}] a contracts file that appeared before the first write`, () => {
     const copyName = `a.contracts.${STAMP}.bak.json`;
     const appeared = (world: World) => contractsText(world.idA, '/from-git');
 
@@ -756,7 +756,7 @@ for (const kind of ['memory', 'disk'] as const) {
       );
     }
 
-    it('absent: copy with the bytes that appeared, then C; aside is the copy', async () => {
+    it('absent: copy with the bytes that appeared, then the contracts; aside is the copy', async () => {
       const world = await createWorld(kind);
 
       expect(
@@ -771,7 +771,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await readRaw(world, world.contractsPathA)).toContain('"/from-app"');
     });
 
-    it('leftover: the owner changed → copy, then C', async () => {
+    it('leftover: the owner changed → copy, then the contracts', async () => {
       const world = await createWorld(kind);
 
       await putRaw(world, world.contractsPathA, contractsText('sch_gone'));
@@ -791,7 +791,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await readRaw(world, world.contractsPathA)).toContain('"/from-app"');
     });
 
-    it('missing + Start over: the index promised contracts, C was absent, then appeared → copy, then the empty C', async () => {
+    it('missing + Start over: the index promised contracts, the file was absent, then appeared → copy, then the empty file', async () => {
       const world = await createWorld(kind);
       const project = unwrap(
         await saveSchema(
@@ -831,7 +831,7 @@ for (const kind of ['memory', 'disk'] as const) {
     ];
 
     for (const [label, act] of failing) {
-      it(`${label}: the copy fails → C is not written, the error is returned, project.json unchanged`, async () => {
+      it(`${label}: the copy fails → the contracts are not written, the error is returned, project.json unchanged`, async () => {
         const world = await createWorld(kind);
         const there = contractsText('sch_other', '/pulled');
 

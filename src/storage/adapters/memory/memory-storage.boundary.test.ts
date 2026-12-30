@@ -7,7 +7,7 @@ import { MemoryStorage } from './memory-storage';
 
 const LIMIT = 10 * 1024 * 1024;
 
-// Cases B, B2 and C write and reload a file at the limit (about 7.8 MB of bytes). Their time is the storage's own
+// The one-node and nested-folder cases write and reload a file at the limit (about 7.8 MB). Their time is the storage's
 // base64 encoding and decoding, one pass per write or reload, with no pauses; every pass is checked, so none can go.
 // On a slow or busy machine they took up to 6.7 s, over the default 5 s; throttled to the slow cores, up to 51 s.
 vi.setConfig({ testTimeout: 60_000 });
@@ -111,7 +111,7 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
     return storage;
   }
 
-  it('A: estimate LIMIT + 1 (path one character longer than the one written at exactly LIMIT) is refused without trace', async () => {
+  it('estimate LIMIT + 1 (path one character longer than the one written at exactly LIMIT) is refused without trace', async () => {
     const store = new Store();
     const storage = await setUpFileA(store);
 
@@ -123,7 +123,7 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
   // Set B: one file '/xyz' (P=4): 40 + 44 + 4c; c = 2 621 419 -> LIMIT. Remainders 1 and 2 round up to c.
   const FILE_B_TRIPLES = 2_621_419;
 
-  it('B: one node, bytes 3c-1 and 3c-2 (rounded up) are LIMIT and written', async () => {
+  it('one node, bytes 3c-1 and 3c-2 (rounded up) are LIMIT and written', async () => {
     expect(40 + 4 + 40 + 4 * FILE_B_TRIPLES).toBe(LIMIT);
 
     for (const size of [3 * FILE_B_TRIPLES - 1, 3 * FILE_B_TRIPLES - 2]) {
@@ -157,7 +157,7 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
 
   const FILE_C_TRIPLES = 2_621_397;
 
-  it('C: nested folders, exactly LIMIT written, LIMIT + 1 (/p/q/rr) refused', async () => {
+  it('nested folders, exactly LIMIT written, LIMIT + 1 (/p/q/rr) refused', async () => {
     expect(40 + 42 + 44 + 46 + 4 * FILE_C_TRIPLES).toBe(LIMIT);
     const store = new Store();
     const storage = open(store);

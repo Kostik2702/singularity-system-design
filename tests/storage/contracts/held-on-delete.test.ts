@@ -75,9 +75,9 @@ async function names(world: World) {
   return (await world.adapter.list(world.schemas)).map((entry) => entry.name).sort();
 }
 
-describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
+describe('deleteSchema: contracts held by a live schema stay', () => {
   for (const kind of ['memory', 'disk'] as const) {
-    it(`[${kind}] R-A1 delete "schemas/foo", live "schemas/foo.json": foo.contracts.json stays, still ours`, async () => {
+    it(`[${kind}] delete "schemas/foo", live "schemas/foo.json": foo.contracts.json stays, still ours`, async () => {
       const world = await createWorld(kind);
       const project = await createProjectWithFiles(world, ['schemas/foo', 'schemas/foo.json']);
       const live = project.manifest.schemas[1]!.id;
@@ -103,7 +103,7 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
       ).toBe('ours');
     });
 
-    it(`[${kind}] R-A1n control: delete "schemas/foo.json" with no other holder removes its C`, async () => {
+    it(`[${kind}] control: delete "schemas/foo.json" with no other holder removes its contracts`, async () => {
       const world = await createWorld(kind);
       const project = await createProjectWithFiles(world, ['schemas/foo.json', 'schemas/bar.json']);
 
@@ -123,7 +123,7 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
     });
   }
 
-  it('[memory] R-A2 case: live "schemas/FOO.json", delete "schemas/foo" -> foo.contracts.json stays', async () => {
+  it('[memory] case of letters: live "schemas/FOO.json", delete "schemas/foo" -> foo.contracts.json stays', async () => {
     const world = await createWorld('memory');
     const project = await createProjectWithFiles(world, ['schemas/foo', 'schemas/FOO.json']);
 
@@ -148,7 +148,7 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
     expect((await names(world)).includes('foo.contracts.json')).toBe(true);
   });
 
-  it('[memory] R-A3 Unicode: live NFC "schemas/café.json", delete NFD "schemas/café" -> NFD C stays', async () => {
+  it('[memory] Unicode: live NFC "schemas/café.json", delete NFD "schemas/café" -> NFD contracts stay', async () => {
     const world = await createWorld('memory');
     const project = await createProjectWithFiles(world, [`schemas/${NFD}`, `schemas/${NFC}.json`]);
 
@@ -177,11 +177,11 @@ describe('R-A deleteSchema: a C held by a live schema stays (A)+(E)', () => {
 const CAFE = [`${NFC}.contracts.json`, `${NFD}.contracts.json`] as const;
 const LONG_ESS = ['ſ.contracts.json', 's.contracts.json'] as const;
 
-describe('R-E the open leaves C under any spelling of the name (E)', () => {
+describe('the open leaves contracts under any spelling of the name', () => {
   // A store that tells the two spellings apart (ext4; memory always) has no contracts file for the schema,
   // and the file with the other spelling still must not be removed: the key errs to the safe side.
   for (const kind of ['memory', 'disk'] as const) {
-    it(`[${kind}] R-E1 entry NFC, C written with an NFD name: ours before and after open (absent where the names differ), never removed`, async () => {
+    it(`[${kind}] entry NFC, contracts written with an NFD name: ours before and after open (absent where the names differ), never removed`, async () => {
       const world = await createWorld(kind);
       const isFolding = await foldsNames(world.adapter, world.schemas, CAFE);
       const project = await createProjectWithFiles(world, [`schemas/${NFC}.json`]);
@@ -214,7 +214,7 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
     );
   });
 
-  it('[memory] R-E2 entry NFC, file C named NFD (distinct strings in memory): kept', async () => {
+  it('[memory] entry NFC, contracts file named NFD (distinct strings in memory): kept', async () => {
     const world = await createWorld('memory');
     const project = await createProjectWithFiles(world, [`schemas/${NFC}.json`]);
 
@@ -233,7 +233,7 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
   });
 
   for (const kind of ['memory', 'disk'] as const) {
-    it(`[${kind}] an NFD-named C with no live entry stays too`, async () => {
+    it(`[${kind}] an NFD-named contracts file with no live entry stays too`, async () => {
       const world = await createWorld(kind);
       const project = await createProjectWithFiles(world, ['schemas/live.json']);
 
@@ -259,7 +259,7 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
   }
 });
 
-describe('R-D createSchema never takes a name whose C a live entry holds (D)', () => {
+describe('createSchema never takes a name whose contracts a live entry holds', () => {
   for (const held of ['schemas/orders', 'schemas/ORDERS']) {
     it(`entry "${held}" → new "Orders" is not schemas/orders.json`, async () => {
       const world = await createWorld('memory');
@@ -309,7 +309,7 @@ async function scripted() {
   };
 }
 
-describe('R-B saveContracts refuses a document of another schema (B)', () => {
+describe('saveContracts refuses a document of another schema', () => {
   for (const base of [{ kind: 'ours' }, { kind: 'absent' }] as const) {
     it(`base ${base.kind}: schema_mismatch, no read, no write, bytes the same`, async () => {
       const {
@@ -355,14 +355,14 @@ describe('R-B saveContracts refuses a document of another schema (B)', () => {
   });
 });
 
-describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(F)', () => {
+describe('a NEWER file that appeared is never copied over nor replaced', () => {
   const cases = [
     { base: { kind: 'absent' } as const, label: 'absent' },
     { base: { kind: 'leftover', ownerId: 'gone' } as const, label: 'leftover' },
   ];
 
   for (const { base, label } of cases) {
-    it(`base ${label}, formatVersion 2 appeared → newer_version; no.bak; C and project.json the same`, async () => {
+    it(`base ${label}, formatVersion 2 appeared → newer_version; no ".bak"; contracts and project.json the same`, async () => {
       const { inner, storage, project, a: firstId, contractsPathA, projectJson } = await scripted();
       const newer = contractsText(firstId, 2);
 
@@ -439,8 +439,8 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
   });
 });
 
-describe('R-S long s (catalog 6): APFS folds U+017F to s, the key NFC+toLowerCase does not', () => {
-  it('[disk] probe: entry "schemas/ſ.json", C stored as "s.contracts.json" is read as ours (absent where the disk tells the names apart); open must keep it', async () => {
+describe('long s: APFS folds U+017F to s, the key NFC+toLowerCase does not', () => {
+  it('[disk] probe: entry "schemas/ſ.json", contracts stored as "s.contracts.json" is read as ours (absent where the disk tells the names apart); open must keep it', async () => {
     const world = await createWorld('disk');
     const isFolding = await foldsNames(world.adapter, world.schemas, LONG_ESS);
     const project = await createProjectWithFiles(world, ['schemas/ſ.json']);

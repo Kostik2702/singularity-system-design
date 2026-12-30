@@ -504,7 +504,7 @@ async function cancelledRead(opened: Opened): Promise<number> {
 
         return reads;
       },
-      { message: 'reading of C has started' },
+      { message: 'reading of the contracts has started' },
     )
     .toBe(1);
 
@@ -585,9 +585,10 @@ test('heap after a cancelled read is no bigger than before entry plus the after-
       `S-01.13 page=${pageIndex + 1} warm=${list(warm)} before=${list(before)} after=${list(after)} diff=${megabytes(diffs[pageIndex]!)} text-control=${preciseMegabytes(control)} text-diff=${preciseMegabytes(textDiffs[pageIndex]!)}`,
     );
     // Control: without it a zero difference means nothing
-    expect(control, 'control: the bytes of a full C are visible to the counter').toBeGreaterThan(
-      NFR22_LIMIT,
-    );
+    expect(
+      control,
+      'control: the bytes of a full contracts file are visible to the counter',
+    ).toBeGreaterThan(NFR22_LIMIT);
 
     if (pageIndex === PAGES - 1) {
       await enterAgain(opened.page);

@@ -40,7 +40,7 @@ const BINARY = [
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00, 0xc3, 0x28, 0x00, 0x80, 0xfe,
 ];
 
-/** Opens the world, puts `bytes` on the place of C in the snapshot, reloads, opens the project and the contracts. */
+/** Opens the world, puts `bytes` on the place of the contracts file, reloads, opens project and contracts. */
 async function openWithBytes(page: Page, bytes: number[]): Promise<{ contractsPath: string }> {
   const { contractsPath } = await openWorld(page, promised());
 
@@ -75,7 +75,7 @@ for (const [name, bytes] of [
   ['UTF-8 with a BOM, not JSON', BOM_BROKEN],
   ['binary with NUL and invalid UTF-8', BINARY],
 ] as const) {
-  test(`"Start over" on a damaged C (${name}): the copy is byte for byte, C empty, list empty`, async ({
+  test(`"Start over" on a damaged contracts file (${name}): the copy is byte for byte, the file empty, list empty`, async ({
     page,
   }) => {
     const { contractsPath } = await openWithBytes(page, [...bytes]);
@@ -100,7 +100,7 @@ for (const [name, bytes] of [
   });
 }
 
-test('"Start over" with a failed copy: error shown, C byte for byte as before, no copy', async ({
+test('"Start over" with a failed copy: error shown, the contracts file byte for byte as before, no copy', async ({
   page,
 }) => {
   const { contractsPath } = await openWithBytes(page, CP1251);
@@ -114,7 +114,7 @@ test('"Start over" with a failed copy: error shown, C byte for byte as before, n
   expect(await backupPaths(page)).toEqual([]);
 });
 
-test('a C with a BOM appeared after the read: the copy keeps the BOM, C from the app', async ({
+test('a contracts file with a BOM appeared after the read: the copy keeps the BOM, the file is from the app', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });

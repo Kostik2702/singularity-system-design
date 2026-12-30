@@ -335,7 +335,7 @@ describe('what the disk holds is known to the store', () => {
     const disk = { schema: 'S0', contracts: 'C0' };
     const writer = createWriter({
       store,
-      // The stand-in of the real order: the manifest is read before the bytes of C are written
+      // The stand-in of the real order: the manifest is read before the bytes of the contracts file are written
       saveContracts: async () => {
         throw new Error('manifest_unreadable');
       },

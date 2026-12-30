@@ -2,7 +2,13 @@
  * What a run of the tests prints is read by people: titles, steps, messages of checks and of errors are in
  * English and carry no numbers of tasks. A label that reaches a title through a variable is not followed.
  */
-import { hasGuillemets, hasLeadingCode, hasNumber, hasRussian } from './text-marks.js';
+import {
+  hasGuillemets,
+  hasInnerCode,
+  hasLeadingCode,
+  hasNumber,
+  hasRussian,
+} from './text-marks.js';
 
 const TITLE_ROOTS = new Set(['it', 'test', 'describe']);
 /** Members of `it`, `test` and `describe` whose first argument is not a title. */
@@ -92,7 +98,9 @@ function faultOf(text, isTitle) {
     return 'guillemets';
   }
 
-  if (hasNumber(text) || (isTitle && hasLeadingCode(text))) {
+  const isNumbered = hasNumber(text) || hasInnerCode(text);
+
+  if (isNumbered || (isTitle && hasLeadingCode(text))) {
     return 'number';
   }
 
@@ -106,7 +114,8 @@ export default {
     messages: {
       russian: 'Write the title or the message of a test in English.',
       guillemets: 'Quote a label or a piece of data in "…", not in «…».',
-      number: 'No task or case number in a title or a message of a test: say what is checked.',
+      number:
+        'No number of a task or a case and no letter for a file in a title or a message: use words.',
     },
   },
   create(context) {

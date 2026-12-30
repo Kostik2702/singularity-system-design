@@ -257,7 +257,7 @@ test.describe('Editor: history and counters', () => {
     const states = await expectEveryActionToChange(page, actions);
     const final = states[20]!;
 
-    // A, B, D, E and the one edge A-B: C is deleted
+    // `A`, `B`, `D`, `E` and the one edge `A-B`: `C` is deleted
     expect({ nodes: final.nodes.length, edges: final.edges.length }).toEqual({
       nodes: 4,
       edges: 1,

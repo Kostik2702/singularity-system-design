@@ -127,7 +127,7 @@ function raw(world: World, name: string) {
 // `deleteSchema` never removes a path that a live schema holds, its file or its contracts file
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] (A) deleteSchema`, () => {
-    it('entries a.json + a: C belongs to "a" (no .json); both refused while paired, deleting a.json keeps it', async () => {
+    it('entries a.json + a: the contracts file belongs to "a" (no ".json"); both refused while paired, deleting a.json keeps it', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json', 'schemas/a']);
       const dead = project.manifest.schemas[0]!.id;
@@ -165,7 +165,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ).toBe('ours');
     });
 
-    it('entries a.json + a: C belongs to a.json; deleting "a" keeps it', async () => {
+    it('entries a.json + a: the contracts file belongs to a.json; deleting "a" keeps it', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json', 'schemas/a']);
       const live = project.manifest.schemas[0]!.id;
@@ -191,7 +191,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ).toBe('ours');
     });
 
-    it('control: the only schema a.json, its C is removed with it', async () => {
+    it('control: the only schema a.json, its contracts file is removed with it', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json']);
 
@@ -263,7 +263,7 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
     );
   });
 
-  it('entries café.json (NFC) + café (NFD): both refused while paired, deleting the NFC one keeps the C of the NFD one', async () => {
+  it('entries café.json (NFC) + café (NFD): both refused while paired, deleting the NFC one keeps the contracts of the NFD one', async () => {
     const world = await createWorld('disk');
     const project = await projectWith(world, [`schemas/${NFC}.json`, `schemas/${NFD}`]);
     const dead = project.manifest.schemas[0]!.id;
@@ -304,8 +304,8 @@ describe('[disk APFS] (A/E) deleteSchema by the NFC + case key', () => {
 // Where the store tells the two spellings apart (ext4; memory always) the NFD file is not the contracts of the NFC
 // entry. The deletion removes only the paths of the schema, so that file stays byte for byte, after the next open too.
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] (A/E) NFC entry, NFD-named C`, () => {
-    it("control: café.json alone (NFC entry, NFD-named C): deletion removes its C (another name's file stays, after open too)", async () => {
+  describe(`[${kind}] NFC entry, NFD-named contracts file`, () => {
+    it("control: café.json alone (NFC entry, NFD-named contracts): deletion removes them (another name's file stays, after open too)", async () => {
       const world = await createWorld(kind);
       const isFolding = await foldsNames(world.adapter, world.schemas, CAFE);
       const project = await projectWith(world, [`schemas/${NFC}.json`]);
@@ -343,8 +343,8 @@ describe('[disk] control of the probe', () => {
   });
 });
 
-describe('[disk APFS] (E) openProject', () => {
-  it('entry NFD, C stored NFC: survives open (ours; absent where the disk tells the names apart)', async () => {
+describe('[disk APFS] openProject', () => {
+  it('entry NFD, contracts stored NFC: survives open (ours; absent where the disk tells the names apart)', async () => {
     const world = await createWorld('disk');
     const isFolding = await foldsNames(world.adapter, world.schemas, CAFE);
     const kind = isFolding ? 'ours' : 'absent';
@@ -363,7 +363,7 @@ describe('[disk APFS] (E) openProject', () => {
     await expectNameKeepsAtOpen(world.adapter, world.dir, contractsPath);
   });
 
-  it('C of a non-ASCII schema that is not in the project (no entry, no S) stays', async () => {
+  it('contracts of a non-ASCII schema that is not in the project (no entry, no schema file) stay', async () => {
     const world = await createWorld('disk');
 
     await projectWith(world, ['schemas/keep.json']);
@@ -379,7 +379,7 @@ describe('[disk APFS] (E) openProject', () => {
     expect(await fs.readFile(contractsPath, 'utf8')).toBe(contractsText('sch_gone'));
   });
 
-  it('condition: S file "café.json" on disk in NFD (no entry), C named NFC → kept', async () => {
+  it('condition: schema file "café.json" on disk in NFD (no entry), contracts named NFC → kept', async () => {
     const world = await createWorld('disk');
 
     await projectWith(world, ['schemas/keep.json']);
@@ -389,7 +389,7 @@ describe('[disk APFS] (E) openProject', () => {
     expect(await has(world, `${NFC}.contracts.json`)).toBe(true);
   });
 
-  it('condition by entry: entry at "schemas/café.json" (NFD), C is NFC "café.contracts.json" of another id → kept', async () => {
+  it('condition by entry: entry at "schemas/café.json" (NFD), the contracts file is NFC "café.contracts.json" of another id → kept', async () => {
     const world = await createWorld('disk');
 
     await projectWith(world, [`schemas/${NFD}.json`]);
@@ -404,7 +404,7 @@ describe('[disk APFS] (E) openProject', () => {
 });
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] (D) createSchema`, () => {
+  describe(`[${kind}] createSchema`, () => {
     for (const entry of ['schemas/orders', 'schemas/ORDERS', 'schemas/Orders.json']) {
       it(`entry "${entry}": new "Orders" does not get orders.json`, async () => {
         const world = await createWorld(kind);
@@ -434,7 +434,7 @@ for (const kind of ['memory', 'disk'] as const) {
 
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] nested entry "schemas/sub/orders" vs new top-level "orders.json"`, () => {
-    it('both C live side by side through save, open, delete of either', async () => {
+    it('both contracts files live side by side through save, open, delete of either', async () => {
       const world = await createWorld(kind);
       let project = await projectWith(world, ['schemas/sub/orders']);
       const nested = project.manifest.schemas[0]!.id;
@@ -480,7 +480,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ).toBe('ours');
     });
 
-    it('delete the nested one: the top-level C stays', async () => {
+    it('delete the nested one: the top-level contracts stay', async () => {
       const world = await createWorld(kind);
       let project = await projectWith(world, ['schemas/sub/orders']);
       const nested = project.manifest.schemas[0]!.id;
@@ -511,7 +511,7 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 }
 
-describe('(B) saveContracts schema_mismatch', () => {
+describe('saveContracts schema_mismatch', () => {
   for (const base of [
     { kind: 'ours' },
     { kind: 'absent' },
@@ -565,7 +565,7 @@ describe('(B) saveContracts schema_mismatch', () => {
 });
 
 // A newer version that appeared is refused; a file of our version is copied and written over
-describe('(C/F) saveContracts with a file that appeared', () => {
+describe('saveContracts with a file that appeared', () => {
   const newer = (id: string) => `{"formatVersion":2,"schemaId":${JSON.stringify(id)},"edges":{}}`;
 
   async function setup() {
@@ -686,7 +686,7 @@ describe('(C/F) saveContracts with a file that appeared', () => {
   });
 });
 
-describe('(G) copy names', () => {
+describe('copy names', () => {
   it('saveContracts: base name taken (only it) → exactly -2', async () => {
     const world = await createWorld('memory');
     const project = await projectWith(world, ['schemas/a.json']);

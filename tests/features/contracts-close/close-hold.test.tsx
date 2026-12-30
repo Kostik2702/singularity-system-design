@@ -117,7 +117,7 @@ interface SetupOptions {
   peer: string;
 }
 
-/** The project "Chat" with the schema A -e2-> Q -e3-> C saved in the storage. */
+/** The project "Chat" with the schema `A -e2-> Q -e3-> C` saved in the storage. */
 async function saveQueueSchema(storage: ScriptedStorage) {
   let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
   const added = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));
@@ -242,7 +242,7 @@ async function dirtySchema(user: User) {
   await user.click(await screen.findByTestId('dirty-schema'));
 }
 
-/** A -e2-> Q -e3-> C. peer === 'OrderCreated' -> a group of two (same name and body). */
+/** `A -e2-> Q -e3-> C`. peer === 'OrderCreated' -> a group of two (same name and body). */
 async function setup({ autosave, peer }: SetupOptions) {
   const storage = new ScriptedStorage(new MemoryStorage());
   const saved = await saveQueueSchema(storage);
@@ -387,7 +387,7 @@ describe('group > 1, the close question is asked', () => {
     expect(rig.writes).toEqual([]);
   });
 
-  it('"Save and close": the schema is saved, the window destroyed, the draft is not in file C', async () => {
+  it('"Save and close": the schema is saved, the window destroyed, the draft is not in the contracts file', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
 
@@ -525,7 +525,7 @@ describe('no question / group of one', () => {
     await waitFor(() => expect(nameField().value).toBe('OrderCreated'));
   });
 
-  it('group of one with a schema change: "Save and close" writes the typed name to C', async () => {
+  it('group of one with a schema change: "Save and close" writes the typed name to the contracts', async () => {
     const rig = await setup({ autosave: false, peer: 'Other' });
 
     await rig.dirtySchema();
@@ -606,7 +606,7 @@ describe('exploratory: keyboard, overlay, repeated close, autosave on', () => {
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
   });
 
-  it('autosave on, schema change, group of two: schema written, no question, destroyed, draft not in C', async () => {
+  it('autosave on, schema change, group of two: schema written, no question, destroyed, draft not in the contracts', async () => {
     const rig = await setup({ autosave: true, peer: 'OrderCreated' });
 
     await rig.dirtySchema();

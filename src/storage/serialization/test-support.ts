@@ -23,7 +23,7 @@ const METHODS = [
 ] as const;
 
 /**
- * The shape of PERF500-C of S0 (docs/measurements/contracts-s0.md, section 2): 700 edges, 5 HTTP contracts
+ * The shape of PERF500-C of the first measurement (docs/measurements/contracts-s0.md): 700 edges, 5 HTTP contracts
  * on each, 10 body fields, an example of 20 lines in the response; about 14 MB of text.
  */
 export function perf500Contracts(): ContractsFile {

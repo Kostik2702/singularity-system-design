@@ -22,7 +22,7 @@ interface RenamingOptions {
 
 /**
  * Edge `source` (default `in`) becomes `edge`; with `node` also the queue node `orders` becomes `node` (and the channel
- * of C).
+ * of the contracts).
  */
 function createRenaming(edge: string, { node, source = 'in' }: RenamingOptions = {}) {
   return {
@@ -171,7 +171,7 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
       protoIntact();
     });
 
-    it(`${label}: C written, S refused -> half flag set, discard not offered; Save again clears it, pair agrees`, async () => {
+    it(`${label}: contracts written, schema refused -> half flag set, discard not offered; Save again clears it, pair agrees`, async () => {
       const world = await createWorld({ schema: renamed.schema, doc: renamed.doc });
 
       expect(reverseId(world, edge)).toEqual({ ok: true });
@@ -196,9 +196,10 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
     });
   }
 
-  // The edge has NO entry in C and none in the layout: a plain lookup by id would find Object.prototype's member.
+  // The edge has no entry in the contracts file nor in the layout:
+  // a lookup by id would find a member of Object.prototype.
   for (const id of PLAIN) {
-    it(`edge ${id} WITHOUT contracts and layout: reversed, saved, reopened; no key appears in C or in the layout, prototype clean`, async () => {
+    it(`edge ${id} WITHOUT contracts and layout: reversed, saved, reopened; no key appears in the contracts or in the layout, prototype clean`, async () => {
       const renamed = createRenaming(id, { source: 'plain' });
       const world = await createWorld({ schema: renamed.schema, doc: renamed.doc });
       const contractsBefore = JSON.parse(
@@ -246,7 +247,7 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
 
 describe('№5: reserved ids are refused — a command with one changes nothing, a file with one is not opened', () => {
   for (const id of RESERVED) {
-    it(`reverseEdge "${id}" on an open session: refused, S and C bytes and flags unchanged, prototype clean`, async () => {
+    it(`reverseEdge "${id}" on an open session: refused, file bytes and flags unchanged, prototype clean`, async () => {
       const world = await createWorld();
       const bytesBefore = await bytes(world);
       const flagsBefore = flags(world);

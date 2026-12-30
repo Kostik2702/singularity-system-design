@@ -28,7 +28,7 @@ import { createProjectWriteQueue } from '@/features/editor/screen/project-write-
 import { createSessionContracts } from '@/features/editor/screen/session-contracts';
 
 describe('a throwing read', () => {
-  it('a throwing loadContracts ends blocked io with the C path; retry then loads', async () => {
+  it('a throwing loadContracts ends blocked io with the contracts path; retry then loads', async () => {
     const storage = new MemoryStorage();
     let project = unwrap(await createProject(storage, { root: '/p', name: 'P' }));
     const made = unwrap(await createSchema({ adapter: storage, project }, 'Alpha'));

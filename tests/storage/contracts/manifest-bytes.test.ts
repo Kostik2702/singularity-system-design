@@ -72,14 +72,14 @@ const CASES: Case[] = [
     memory: base([SHEET_PATH_A, SHEET_PATH_B]),
     written: [SHEET_PATH_A, SHEET_PATH_B],
   },
-  // Two entries added on disk, in disk order after ours (the disk lists C before B)
+  // Two entries added on disk, in disk order after ours (the disk lists `C` before `B`)
   {
     label: 'disk adds two',
     disk: text([SHEET_PATH_A, SHEET_PATH_C, SHEET_PATH_B]),
     memory: base([SHEET_PATH_A]),
     written: [SHEET_PATH_A, SHEET_PATH_C, SHEET_PATH_B],
   },
-  // The same id on disk with another file and name: the operation is not about it, the disk wins; C is added
+  // The same id on disk with another file and name: the operation is not about it, the disk wins; `C` is added
   {
     label: 'an entry of memory differs on disk',
     disk: text([SHEET_A_ON_DISK, SHEET_PATH_C]),

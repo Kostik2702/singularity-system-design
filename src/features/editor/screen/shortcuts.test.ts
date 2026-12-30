@@ -20,7 +20,7 @@ function field(html: string) {
 }
 
 describe('shortcutFor', () => {
-  it('maps Ctrl and Cmd with Z, Shift+Z and S outside a field', () => {
+  it('maps Ctrl+Z, Ctrl+Shift+Z, Ctrl+S and the same with Cmd outside a field', () => {
     expect(shortcutFor(press({ key: 'z', ctrlKey: true }))).toBe('undo');
     expect(shortcutFor(press({ key: 'z', metaKey: true }))).toBe('undo');
     expect(shortcutFor(press({ key: 'Z', ctrlKey: true, shiftKey: true }))).toBe('redo');

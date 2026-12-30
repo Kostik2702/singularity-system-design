@@ -31,7 +31,7 @@ function expectClashFields(error: object, { clash, file }: ClashFields) {
   }
 }
 
-describe('a write of C counts the entries another writer added to project.json', () => {
+describe('a write of the contracts counts the entries another writer added to project.json', () => {
   const MANIFEST = `${DIR}/project.json`;
 
   /** The entry `entry` appears in `project.json` on disk, while `project` in memory does not know it. */
@@ -140,7 +140,7 @@ describe('a write of C counts the entries another writer added to project.json',
   });
 
   it.each(['{не json', '', '{"formatVersion":1,"id":"prj_1","name":"P"}'])(
-    'a project.json on disk that cannot be read as a manifest (%j): the write is refused before C, nothing is written',
+    'a project.json on disk on disk that cannot be read as a manifest (%j): the write is refused before the contracts file, nothing is written',
     async (garbage) => {
       const { storage, project, schema, contractsPath } = await setup();
 
@@ -167,7 +167,7 @@ describe('a write of C counts the entries another writer added to project.json',
     },
   );
 
-  it('a project.json that fails to read: the write is refused before C, nothing is written', async () => {
+  it('a project.json that fails to read: the write is refused before the contracts file, nothing is written', async () => {
     const { storage, project, schema, contractsPath } = await setup();
 
     storage.failOn('readText', { match: MANIFEST });

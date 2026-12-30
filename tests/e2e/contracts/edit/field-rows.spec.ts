@@ -113,7 +113,7 @@ test('next to a contract with identical fields, editing name, type and delete ch
   await expect.poll(disk).toEqual(['a/string,b1/string', 'a2/string']);
 });
 
-test('type, required and description of one row change on screen and in C, undo returns them', async ({
+test('type, required and description of one row change on screen and in the file, undo returns them', async ({
   page,
 }) => {
   const contractsPath = await openEditor(page, FOUR, 4);

@@ -373,7 +373,7 @@ it.each<[string, (one: Window) => Promise<{ ok: boolean }>]>([
   });
 });
 
-it('the entry was corrected before the write and dropped in the middle of it: it comes back where C is', async () => {
+it('the entry was corrected before the write and dropped in the middle of it: it comes back where the contracts are', async () => {
   const world = await memoryWorld([SCHEMA_A, SCHEMA_B]);
   const one = await world.open();
 

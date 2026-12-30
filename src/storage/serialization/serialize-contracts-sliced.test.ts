@@ -49,11 +49,11 @@ function entries(count: number): Record<string, unknown[]> {
 }
 
 describe('serializeContractsSliced: the same bytes', () => {
-  it('PERF500-C of S0: the text of serializeContracts, in slices of 8 ms', async () => {
+  it('PERF500-C as first measured: the text of serializeContracts, in slices of 8 ms', async () => {
     const doc = perf500Contracts();
     const expected = serializeContracts(doc);
 
-    // Control: the sample is the size S0 measured (about 14 MB), not a small stand-in
+    // Control: the sample is the size the first measurement recorded (about 14 MB), not a small stand-in
     expect(expected.length).toBeGreaterThan(12_000_000);
     expect(expected.length).toBeLessThan(16_000_000);
 

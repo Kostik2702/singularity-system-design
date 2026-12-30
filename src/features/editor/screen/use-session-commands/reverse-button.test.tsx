@@ -304,7 +304,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
       await waitFor(() => expect(ends(probe.store!, 'e1')).toBe('b>a'));
     });
 
-    it('a file of a newer version already known: refused at once, the file is not read again, S and C are as they were', async () => {
+    it('a file of a newer version already known: refused at once, not read again, the schema and contracts are as they were', async () => {
       const world = await openScreen({
         contracts: (id) => JSON.stringify({ formatVersion: 99, schemaId: id, edges: {} }),
       });

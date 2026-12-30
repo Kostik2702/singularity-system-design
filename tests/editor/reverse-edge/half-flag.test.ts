@@ -45,12 +45,12 @@ function setup() {
     save,
     reverse,
     failSchema: (isOn: boolean) => {
-      schemaFailure = isOn ? new Error('S fails') : null;
+      schemaFailure = isOn ? new Error('schema write fails') : null;
 
       return schemaFailure;
     },
     failContracts: (isOn: boolean) => {
-      contractsFailure = isOn ? new Error('C fails') : null;
+      contractsFailure = isOn ? new Error('contracts write fails') : null;
 
       return contractsFailure;
     },
@@ -58,7 +58,7 @@ function setup() {
 }
 
 describe('symmetric linkedHalfSaved', () => {
-  it('saved reversal undone, C written back, S fails → true; next Save writes S only → false, clean', async () => {
+  it('saved reversal undone, contracts written back, schema fails → true; next Save writes only the schema → false, clean', async () => {
     const stage = setup();
 
     stage.reverse('in');
@@ -116,7 +116,7 @@ describe('symmetric linkedHalfSaved', () => {
     expect(seen).toEqual([false, false, false, false, false, false]);
   });
 
-  it('(no false flag): reversing an edge without contracts is a schema step: S or C fails, flag false', async () => {
+  it('(no false flag): reversing an edge without contracts is a schema step: either write fails, flag false', async () => {
     const stage = setup();
 
     stage.reverse('plain');
@@ -157,7 +157,7 @@ describe('symmetric linkedHalfSaved', () => {
     }
   });
 
-  it('(sets of equal size, different elements): C={r2}, S={r1} → true; good Save → false', async () => {
+  it('(sets of equal size, different elements): contracts {r2}, schema {r1} → true; good Save → false', async () => {
     const stage = setup();
 
     stage.reverse('in');
@@ -190,7 +190,7 @@ describe('symmetric linkedHalfSaved', () => {
     expect(stage.half()).toBe(false);
   });
 
-  it('(both directions by the marks): only S marked → true; only C marked → true; both → false', () => {
+  it('(both directions by the marks): only the schema marked → true; only contracts marked → true; both → false', () => {
     for (const first of ['schema', 'contracts'] as const) {
       const stage = setup();
 

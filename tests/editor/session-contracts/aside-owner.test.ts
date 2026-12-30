@@ -590,7 +590,7 @@ describe('"Start over" says whose contracts were in the file', () => {
     ['foreign', (knownIds) => whole(knownIds.beta)],
   ];
 
-  /** The part alone over a world whose edge e1 promises a contract and whose C file holds a stray one. */
+  /** The part alone over a world whose edge e1 promises a contract and whose contracts file holds a stray one. */
   async function enteredPart() {
     const stray = (id: string) => serializeContracts(docOf(id, { gone: [http('x')] }));
     const world = await createWorld({

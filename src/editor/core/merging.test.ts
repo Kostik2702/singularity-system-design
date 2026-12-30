@@ -337,7 +337,7 @@ describe('merging', () => {
     run(store, addServiceNode('d'));
     clock.advance(100);
     undo(store);
-    run(store, rename('R2')); // After undo the rename R1 must stay a separate entry
+    run(store, rename('R2')); // After undo the rename to `R1` must stay a separate entry
     undo(store);
     expect(store.getState().schema.name).toBe('R1');
 

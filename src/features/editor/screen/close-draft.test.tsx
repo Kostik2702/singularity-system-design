@@ -48,7 +48,7 @@ function message(id: string, name: string, extra: Record<string, unknown> = {}) 
   };
 }
 
-/** A -e2-> Q -e3-> C; `peer`: the name of the message of e3 (the same name and body make a group of two). */
+/** `A -e2-> Q -e3-> C`; `peer`: the name of the message of e3 (the same name and body make a group of two). */
 async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
   const storage = new MemoryStorage();
   let project = unwrap(await createProject(storage, { root: '/p', name: 'Chat' }));
@@ -93,7 +93,7 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
 
   let work: UnsavedWork | null = null;
   // The guard of the window listens first, and in Chrome the listeners of the window run in the order they were
-  // added whatever the phase (probe T547b-E7), so the test puts its listener the way that order is seen: the same
+  // added whatever the phase (seen in a probe), so the test puts its listener the way that order is seen: the same
   // phase as the one of the contracts view, earlier.
   const unload = (event: Event) => {
     if (work?.hasUnsavedChanges()) {
@@ -171,7 +171,7 @@ describe('closing the window with a queue message name draft', () => {
     }
   });
 
-  it('group of 1, Tauri window, autosave: after the close request the name is in file C, nothing unsaved', async () => {
+  it('group of 1, Tauri window, autosave: after the close request the name is in the contracts file, nothing unsaved', async () => {
     const world = await open({ autosave: true, peer: 'Other' });
 
     try {

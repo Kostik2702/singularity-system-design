@@ -386,7 +386,7 @@ export interface ScreenOptions {
   autosave: boolean;
   disk?: TempDisk;
   dir?: string;
-  /** The contracts view of X is entered, so C can be edited. */
+  /** The contracts view of X is entered, so its contracts can be edited. */
   shouldEnter?: boolean;
 }
 

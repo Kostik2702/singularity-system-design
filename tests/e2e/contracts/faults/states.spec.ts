@@ -1,5 +1,5 @@
 // States and write failures of the contracts file. "The file is unchanged" is proven by the storage log (no write to
-// its path) and by its bytes in the snapshot. See docs/contracts/architecture.md, 3.2.6.
+// its path) and by its bytes in the snapshot. See docs/contracts/architecture.md.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
@@ -83,7 +83,7 @@ test('file not found: path and number 2, "Try again"/"Start over", no adding; fi
   await expect(buttonNamed(page, 'Add contract')).toHaveCount(1);
 });
 
-test('damaged file: the path and the first error; the schema is saved, C byte for byte as before', async ({
+test('damaged file: the path and the first error; the schema is saved, the contracts byte for byte as before', async ({
   page,
 }) => {
   const { contractsPath } = await openCorrupt(page);
@@ -142,7 +142,7 @@ test('"Start over" with a copy: the copy is byte for byte, empty list, "Contract
   await expect(byTestId(page, 'contracts-entry')).toHaveText(/Contracts\s*0$/);
 });
 
-test('"Start over": "Cancel" changes nothing; a failed copy gives an error, C unchanged, no empty file', async ({
+test('"Start over": "Cancel" changes nothing; a failed copy gives an error, the file unchanged, no empty file', async ({
   page,
 }) => {
   const { contractsPath } = await openCorrupt(page);
@@ -171,7 +171,7 @@ test('"Start over": "Cancel" changes nothing; a failed copy gives an error, C un
   expect(await diskPaths(page, BACKUP)).toEqual([]);
 });
 
-test('file not found: "Start over" without a copy: an empty C, no copy, "Contracts 0"', async ({
+test('file not found: "Start over" without a copy: an empty contracts file, no copy, "Contracts 0"', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, promised());
@@ -193,7 +193,7 @@ test('file not found: "Start over" without a copy: an empty C, no copy, "Contrac
   await expect(byTestId(page, 'contracts-entry')).toHaveText(/Contracts\s*0$/);
 });
 
-test.describe('other states: neither autosave nor "Save" changes C', () => {
+test.describe('other states: neither autosave nor "Save" changes the contracts file', () => {
   const cases = [
     {
       state: 'belongs to another schema',
@@ -281,7 +281,7 @@ test.describe('other states: neither autosave nor "Save" changes C', () => {
   });
 });
 
-test('the C path is taken by schema "Payments": only "Back to schema"; schema saves, "Payments" file unchanged', async ({
+test('the contracts file path is taken by schema "Payments": only "Back to schema"; schema saves, "Payments" file unchanged', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld());
@@ -309,7 +309,9 @@ test('the C path is taken by schema "Payments": only "Back to schema"; schema sa
   expect(await fileText(page, contractsPath)).toBe(held);
 });
 
-test("a schema's own valid C does not count as a taken path: a plain list", async ({ page }) => {
+test("a schema's own valid contracts file does not count as a taken path: a plain list", async ({
+  page,
+}) => {
   await openWorld(
     page,
     tokenWorld([TOKEN, { id: 'c_p', form: 'http', method: 'GET', path: '/me' }]),
@@ -321,7 +323,7 @@ test("a schema's own valid C does not count as a taken path: a plain list", asyn
 
 const WITHOUT_CONTRACTS: World = { ...tokenWorld(), contracts: null };
 
-test('the file appeared after the read: byte-for-byte copy, C from the app, one-time bar, focus in place', async ({
+test('the file appeared after the read: byte-for-byte copy, the contracts from the app, one-time bar, focus in place', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
@@ -386,7 +388,7 @@ test('the file did not appear: no copy and no bar', async ({ page }) => {
   expect(await diskPaths(page, /\.contracts\.json$/)).toEqual([contractsPath]);
 });
 
-test('the file appeared, the copy failed: save error, C on disk unchanged, the edit kept in memory', async ({
+test('the file appeared, the copy failed: save error, contracts on disk unchanged, the edit kept in memory', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
@@ -452,7 +454,7 @@ test.describe('failure of one of two writes: the error is visible, no more than 
     await expect(editor(page)).toBeVisible();
   }
 
-  test('writing S fails on Ctrl+S: C written, S unchanged, error; S was tried once', async ({
+  test('the schema write fails on Ctrl+S: contracts written, schema unchanged, error; the schema was tried once', async ({
     page,
   }) => {
     const { contractsPath, schemaPath } = await tokenEdit(page, { isAutosaveOn: false });
@@ -487,7 +489,7 @@ test.describe('failure of one of two writes: the error is visible, no more than 
     expect(writesTo(log, contractsPath)).toHaveLength(1);
   });
 
-  test('writing C fails on autosave: error, C unchanged, no more than two writes of C', async ({
+  test('the contracts write fails on autosave: error, file unchanged, no more than two writes of it', async ({
     page,
   }) => {
     const { contractsPath, schemaPath } = await tokenEdit(page, { isAutosaveOn: true });
@@ -667,7 +669,7 @@ test('written:true (stamp fails): the bar with the copy is shown, no error', asy
   expect((await contractsOnDisk(page, contractsPath, () => true)).edges).toEqual({});
 });
 
-test('written:false (C write fails): no bar; on repeat the bar names the single copy', async ({
+test('written:false (the contracts write fails): no bar; on repeat the bar names the single copy', async ({
   page,
 }) => {
   await openCorrupt(page);

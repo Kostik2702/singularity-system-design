@@ -35,7 +35,7 @@ async function discard(world: World) {
 }
 
 describe('"Don\'t save" → both parts on disk are the old ones', () => {
-  it('the C write fails → S is not written, lastError, unsaved; "Don\'t save" leaves the old S and C (bytes)', async () => {
+  it('the contracts write fails → the schema is not written, lastError, unsaved; "Don\'t save" leaves both old files (bytes)', async () => {
     const world = await createWorld();
     const bytesBefore = await bytes(world);
 
@@ -56,7 +56,7 @@ describe('"Don\'t save" → both parts on disk are the old ones', () => {
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
   });
 
-  it('(autosave on): the quiet write on leave fails on C → the question (no flag), "Don\'t save" leaves the old pair', async () => {
+  it('(autosave on): the quiet write on leave fails on the contracts → the question (no flag), "Don\'t save" leaves the old pair', async () => {
     const world = await createWorld({ autosave: true, isEntered: true });
     const bytesBefore = await bytes(world);
 
@@ -73,7 +73,7 @@ describe('"Don\'t save" → both parts on disk are the old ones', () => {
   });
 
   for (const damage of ['corrupt', 'io'] as const) {
-    it(`(${damage} project.json): neither S nor C of the linked step reaches the disk; "Don't save" leaves both old`, async () => {
+    it(`(${damage} project.json): neither file of the linked step reaches the disk; "Don't save" leaves both old`, async () => {
       const world = await createWorld();
       const bytesBefore = await bytes(world);
 
@@ -112,7 +112,7 @@ describe('"Don\'t save" → both parts on disk are the old ones', () => {
     expect((await bytes(world)).schemaText).not.toBe(bytesBefore.schemaText);
   });
 
-  it('reversal during the S write of a plain edit: that cycle writes no C, the next fails; "Don\'t save" → C old, S unreversed', async () => {
+  it('reversal during the schema write of a plain edit: that cycle writes no contracts, the next fails; "Don\'t save" → old contracts, schema not reversed', async () => {
     const world = await createWorld();
     const contractsBefore = (await bytes(world)).contracts;
 
@@ -123,7 +123,7 @@ describe('"Don\'t save" → both parts on disk are the old ones', () => {
       if (path === world.schemaAbsolutePath && !isReversed) {
         isReversed = true;
         reverse(world);
-        // The next cycle (C first) fails on C: what this cycle left on disk stays observable
+        // The next cycle (contracts first) fails on them: what this cycle left on disk stays observable
         world.adapter.failWrite = (failedPath) => failedPath === world.contractsAbsolutePath;
       }
     };
@@ -146,7 +146,7 @@ describe('"Don\'t save" → both parts on disk are the old ones', () => {
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
   });
 
-  it('without failures the same Save goes on with a new cycle (C, then S), reversed and agreed', async () => {
+  it('without failures the same Save goes on with a new cycle (contracts, then schema), reversed and agreed', async () => {
     const world = await createWorld();
 
     move(world);

@@ -57,8 +57,8 @@ async function createWorld(
 }
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] witness K8.5`, () => {
-    it('deleting entry "schemas/foo" must not remove the C that is also contractsFileOf of live "schemas/foo.json"', async () => {
+  describe(`[${kind}] two entries with one contracts file`, () => {
+    it('deleting entry "schemas/foo" must not remove the contracts file that is also contractsFileOf of live "schemas/foo.json"', async () => {
       const world = await createWorld(kind);
       const project = await createProjectWithFiles(world, ['schemas/foo', 'schemas/foo.json']);
       const deadId = project.manifest.schemas[0]!.id;
@@ -102,8 +102,8 @@ for (const kind of ['memory', 'disk'] as const) {
   });
 }
 
-describe('witness K7.5', () => {
-  it('entry "schemas/orders" (no.json) has C orders.contracts.json; a new "Orders" must not share it', async () => {
+describe('a new name next to an entry without ".json"', () => {
+  it('entry "schemas/orders" (no ".json") has the file orders.contracts.json; a new "Orders" must not share it', async () => {
     const world = await createWorld('memory');
     let project = await createProjectWithFiles(world, ['schemas/orders']);
 
@@ -121,7 +121,7 @@ describe('Unicode normalisation on the real disk', () => {
   const nfd = 'café';
   const pair = [`${nfc}.contracts.json`, `${nfd}.contracts.json`] as const;
 
-  it('entry "schemas/café.json" (NFC); C stored with an NFD name is the same file for the reader (absent where the disk tells the names apart) and must survive open', async () => {
+  it('entry "schemas/café.json" (NFC); contracts stored with an NFD name are the same file for the reader (absent where the disk tells the names apart) and must survive open', async () => {
     const world = await createWorld('disk');
     const isFolding = await foldsNames(world.adapter, world.schemas, pair);
     const project = await createProjectWithFiles(world, [`schemas/${nfc}.json`]);

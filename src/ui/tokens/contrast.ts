@@ -10,7 +10,7 @@ const SRGB_EXPONENT = 2.4;
 const RED_WEIGHT = 0.2126;
 const GREEN_WEIGHT = 0.7152;
 const BLUE_WEIGHT = 0.0722;
-/** The term added to both L1 and L2 of the contrast ratio. */
+/** The term added to both `L1` and `L2` of the contrast ratio. */
 const RATIO_OFFSET = 0.05;
 
 const HEX_RADIX = 16;

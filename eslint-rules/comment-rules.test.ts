@@ -21,6 +21,7 @@ run(
     '// contrast (WCAG 2.5.3) and the label',
     '// decided 19.12.2026 by the owner (measured 19.12.2026)',
     '// since (0.1.0) the file carries a version',
+    '// Ctrl+C and Shift+F10, the V8 heap, "C" and `S0` as names',
   ],
   [
     '// SSD-1',
@@ -37,6 +38,11 @@ run(
     '// the layout of ux.md §2.3',
     '// the current one (3.2.7)',
     '// never over a file (3.2.2, the safe side)',
+    '// the table of K-2',
+    '// Cases B2 write a file',
+    '// see the table 3.2.6',
+    '// the rules of R-A',
+    '// C is not written',
   ],
 );
 

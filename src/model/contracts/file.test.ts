@@ -13,7 +13,7 @@ import {
   parseContractsFile,
 } from './file';
 
-// The example of architecture.md 3.2.3.
+// The example of docs/contracts/architecture.md.
 const EXAMPLE = {
   formatVersion: 1,
   schemaId: 'sch_V1StGXR8',
@@ -37,7 +37,7 @@ describe('ContractsFileSchema', () => {
     expect(CONTRACTS_FORMAT_VERSION).toBe(1);
   });
 
-  it('accepts the example of 3.2.3 and returns it unchanged', () => {
+  it('accepts the example of the architecture document and returns it unchanged', () => {
     const result = ContractsFileSchema.safeParse(EXAMPLE);
 
     expect(result.success).toBe(true);

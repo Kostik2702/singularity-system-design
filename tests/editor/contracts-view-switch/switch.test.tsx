@@ -245,7 +245,7 @@ describe('the entry button takes the focus on every return', () => {
 });
 
 describe('Ctrl+S in the contracts view', () => {
-  it('writes C, keeps the view and the focus; a plain "s" writes nothing', async () => {
+  it('writes the contracts, keeps the view and the focus; a plain "s" writes nothing', async () => {
     const world = await open();
 
     pickE1();

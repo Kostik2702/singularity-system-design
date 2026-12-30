@@ -124,9 +124,9 @@ export interface WorldOptions {
   /** The storage the session gets instead of the adapter itself (a log of every operation, say). */
   wrap?: (switched: Switched) => StorageAdapter;
   schema?: (stage: SchemaFile) => SchemaFile;
-  /** The contracts document; null — no C file at all. */
+  /** The contracts document; null — no contracts file at all. */
   doc?: ((contractsFile: ContractsFile) => ContractsFile) | null;
-  /** Runs on the files before the session starts (external damage of C, say). */
+  /** Runs on the files before the session starts (external damage of the contracts, say). */
   before?: (paths: {
     schemaAbsolutePath: string;
     contractsAbsolutePath: string;
@@ -312,7 +312,7 @@ export function reverse(world: World, id = 'in') {
   expect(world.open().store.getState().dispatch({ type: 'reverseEdge', id })).toEqual({ ok: true });
 }
 
-/** Fails the first write of project.json that follows the write of the C file (the stamp of C). */
+/** Fails the first write of project.json that follows the write of the contracts file (its stamp). */
 export function failStampOnce(world: World) {
   let isArmed = false;
   let isDone = false;

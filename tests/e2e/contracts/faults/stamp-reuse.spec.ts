@@ -42,7 +42,7 @@ async function failStartOver(page: Page): Promise<{ contractsPath: string }> {
   return { contractsPath };
 }
 
-test('C fails after the copy: no bar, one copy; the repeat saves, the bar names that one copy', async ({
+test('the contracts write fails after the copy: no bar, one copy; the repeat saves, the bar names that one copy', async ({
   page,
 }) => {
   const { contractsPath, appeared } = await addOverAppearedFile(page);
@@ -50,7 +50,7 @@ test('C fails after the copy: no bar, one copy; the repeat saves, the bar names 
   await page.evaluate(() => window.__SSD_TEST__!.failNextWrite('.contracts.json'));
   await page.keyboard.press('ControlOrMeta+s');
   await expect(page.getByText(/Could not save the diagram's contracts/)).toBeVisible();
-  // C is as it appeared, the copy lies next to it, and the bar waits for the write that passes
+  // The contracts file is as it appeared, the copy lies next to it, and the bar waits for the write that passes
   expect(await diskText(page, contractsPath, (content) => content !== null)).toBe(appeared);
   const backups = await backupPaths(page);
 
@@ -69,7 +69,7 @@ test('C fails after the copy: no bar, one copy; the repeat saves, the bar names 
   await expect(asideBar(page)).toContainText(backups[0]!);
 });
 
-test('"Start over" fails at the empty C after the copy; the repeat passes: one copy, the message names it', async ({
+test('"Start over" fails at the empty contracts file after the copy; the repeat passes: one copy, the message names it', async ({
   page,
 }) => {
   const { contractsPath } = await failStartOver(page);

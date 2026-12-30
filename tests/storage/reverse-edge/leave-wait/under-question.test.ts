@@ -334,7 +334,7 @@ describe('the answer comes at the very end of the save', () => {
   // the answer once.
   const steps = Array.from({ length: 40 }, (_, i) => i);
 
-  it('"Don\'t save" at any microtask after a failure at S: no way out over half, and the question says so', async () => {
+  it('"Don\'t save" at any microtask after a failure at the schema write: no way out over half, and the question says so', async () => {
     let early = 0;
 
     for (const step of steps) {

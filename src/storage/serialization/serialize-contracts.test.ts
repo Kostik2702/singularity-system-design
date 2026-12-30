@@ -8,7 +8,7 @@ import {
   serializeSchema,
 } from './index';
 
-// Expected texts are written by hand from docs/contracts/architecture.md 3.2.3 and 3.2.4: 2-space indent, LF,
+// Expected texts are written by hand from docs/contracts/architecture.md: 2-space indent, LF,
 // trailing newline, edge ids in code-unit order, known keys of a contract by its form's tuple, unknown ones after.
 
 function docOf(

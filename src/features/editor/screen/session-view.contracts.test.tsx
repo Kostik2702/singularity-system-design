@@ -120,7 +120,7 @@ function defaultContracts(schemaId: string) {
   } as ContractsFile;
 }
 
-/** A, B, Q (a queue), C; e1 http A→B with one contract, e2 and e3 async A→Q and Q→C, e4 http B→C, e5 http A→C. */
+/** `A`, `B`, `Q` (a queue), `C`; e1 http `A→B` with one contract, e2, e3 async `A→Q→C`, e4 http `B→C`, e5 `A→C`. */
 async function open({ autosave = false, contracts, schemas = 1 }: Options = {}) {
   const storage = new ScriptedStorage(new MemoryStorage());
   let project: Project = unwrap(

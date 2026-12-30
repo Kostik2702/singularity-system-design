@@ -198,7 +198,7 @@ describe('reference: one HTTP contract', () => {
     expect(markdown).toContain('**Response 401**');
   });
 
-  it('the same model gives the same bytes, also with the edges of C in another key order', () => {
+  it('the same model gives the same bytes, also with the edges of the contracts file in another key order', () => {
     const schema = loginSchema();
 
     schema.edges.push(edge('e2', 'http', { from: 'auth', to: 'web' }));
@@ -463,7 +463,7 @@ describe('stable and unique anchors of queue messages', () => {
       edge('p2', 'async', { from: 'b', to: 'q' }),
     ];
     const schema = schemaWithQueues(edges);
-    // The same name on both edges; the records of C are written p2-first, the schema order wins
+    // The same name on both edges; the records of the contracts file are written p2-first, the schema order wins
     const markdown = withContracts(
       schema,
       docOf(schema, { p2: [asyncMessage('second', 'Same')], p1: [asyncMessage('first', 'Same')] }),

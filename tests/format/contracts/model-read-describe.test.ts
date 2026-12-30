@@ -36,7 +36,7 @@ function deepFreeze<Value>(value: Value): Value {
 }
 
 // The contract index on an edge
-describe('I: contractCount index', () => {
+describe('contractCount index', () => {
   it('contractCount is the last of EDGE_KEYS', () => {
     expect(EDGE_KEYS[EDGE_KEYS.length - 1]).toBe('contractCount');
     expect(EDGE_KEYS.slice(0, -1)).toEqual([
@@ -144,7 +144,7 @@ const ARCH_EXAMPLE = `{
   }
 }`;
 
-describe('F: contracts file', () => {
+describe('contracts file', () => {
   it('accepts the spec example and keeps unknown top-level keys', () => {
     const input = JSON.parse(ARCH_EXAMPLE) as Record<string, unknown>;
 
@@ -328,7 +328,7 @@ const FULL: Record<string, Record<string, unknown>> = {
   },
 };
 
-describe('R: readContract', () => {
+describe('readContract', () => {
   it.each(Object.keys(FULL))('a full %s contract is known and equal to the input', (form) => {
     const raw = deepFreeze(structuredClone(FULL[form]!));
     const result = readContract(raw);
@@ -915,7 +915,7 @@ function randomDocs(): RandomDoc[] {
   });
 }
 
-describe('P: ContractDocSchema implies ContractsFileSchema', () => {
+describe('ContractDocSchema implies ContractsFileSchema', () => {
   it('300 documents built from full contracts of all six forms, edge keys of any shape, up to 12 contracts per edge', () => {
     const forms = Object.keys(FULL);
 

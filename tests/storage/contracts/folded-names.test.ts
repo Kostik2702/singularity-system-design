@@ -74,7 +74,7 @@ describe.each(FOLDS)('the open, %s', (_label, letter, folded) => {
     [letter, folded],
     [folded, letter],
   ] as const) {
-    it(`[memory] entry "schemas/a${entry}.json", C "a${onDisk}.contracts.json" survives the open`, async () => {
+    it(`[memory] entry "schemas/a${entry}.json", contracts "a${onDisk}.contracts.json" survives the open`, async () => {
       const world = await createWorld('memory');
       const project = await createProjectWithFiles(world, [`schemas/a${entry}.json`]);
 
@@ -92,7 +92,7 @@ describe.each(FOLDS)('the open, %s', (_label, letter, folded) => {
       );
     });
 
-    it(`[disk] entry "schemas/a${entry}.json", C "a${onDisk}.contracts.json": ours before and after open (absent where the disk tells the names apart), never removed`, async () => {
+    it(`[disk] entry "schemas/a${entry}.json", contracts "a${onDisk}.contracts.json": ours before and after open (absent where the disk tells the names apart), never removed`, async () => {
       const world = await createWorld('disk');
       const isFolding = await foldsNames(world.adapter, world.schemas, [
         `a${entry}.contracts.json`,
@@ -132,7 +132,7 @@ describe.each(FOLDS)('deleteSchema, %s', (_label, letter, folded) => {
     [letter, folded],
     [folded, letter],
   ] as const) {
-    it(`[memory] delete "schemas/b${gone}" (no .json), live "schemas/b${live}.json": b${gone}.contracts.json stays`, async () => {
+    it(`[memory] delete "schemas/b${gone}" (no ".json"), live "schemas/b${live}.json": b${gone}.contracts.json stays`, async () => {
       const world = await createWorld('memory');
       const project = await createProjectWithFiles(world, [
         `schemas/b${gone}`,
@@ -205,7 +205,7 @@ const ASCII_FOLDS = [
 ] as const;
 
 describe.each(ASCII_FOLDS)('createSchema, %s', (_label, entryStem, title) => {
-  it(`[memory] entry "schemas/${entryStem}.json": a new schema "${title}" gets neither ${title}.json nor its C`, async () => {
+  it(`[memory] entry "schemas/${entryStem}.json": a new schema "${title}" gets neither ${title}.json nor its contracts`, async () => {
     const world = await createWorld('memory');
     const project = await createProjectWithFiles(world, [`schemas/${entryStem}.json`]);
     const made = unwrap(
@@ -291,7 +291,7 @@ describe.each([
     expect(await names(world)).toContain(`f${folded}.contracts.json`);
   });
 
-  it(`[memory] placeOf: entry "schemas/g${letter}.contracts.json" is a schema file; C of "schemas/g${folded}.json" is refused`, async () => {
+  it(`[memory] placeOf: entry "schemas/g${letter}.contracts.json" is a schema file; contracts of "schemas/g${folded}.json" are refused`, async () => {
     const world = await createWorld('memory');
     const project = await createProjectWithFiles(world, [
       `schemas/g${letter}.contracts.json`,

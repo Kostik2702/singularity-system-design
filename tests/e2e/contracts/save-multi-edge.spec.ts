@@ -106,7 +106,7 @@ async function allVisibleAfterReload(page: Page): Promise<void> {
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
 }
 
-test("Ctrl+S after a contract edit on the first of three edges: C keeps each edge's contracts, all there after restart", async ({
+test("Ctrl+S after a contract edit on the first of three edges: the file keeps each edge's contracts, all there after restart", async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, WORLD);
@@ -134,7 +134,7 @@ test("Ctrl+S after a contract edit on the first of three edges: C keeps each edg
   await expect(byTestId(page, 'contracts-view')).toContainText('Новое');
 });
 
-test("autosave after a contract edit on the last of three edges: C keeps each edge's contracts, all there after restart", async ({
+test("autosave after a contract edit on the last of three edges: the file keeps each edge's contracts, all there after restart", async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, WORLD);

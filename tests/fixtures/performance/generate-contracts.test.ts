@@ -1,5 +1,5 @@
 // Expected volumes are written here by hand from docs/contracts/architecture.md, not taken from the generator; the
-// format of C is checked by the product code.
+// format of the contracts file is checked by the product code.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -155,7 +155,7 @@ async function loadPair(name: PairName) {
   expect(contracts.ok, JSON.stringify(!contracts.ok && contracts.error)).toBe(true);
 
   if (!schema.ok || !contracts.ok || contracts.value.kind !== 'ours') {
-    throw new Error(`C was read as ${JSON.stringify(contracts)}`);
+    throw new Error(`the contracts were read as ${JSON.stringify(contracts)}`);
   }
 
   const sheet: SchemaFile = schema.value;
@@ -295,7 +295,7 @@ describe('generator of S+C pairs', () => {
     expect(hashOf('PERF500-C1')).not.toBe(hashOf('HEAVY1'));
   });
 
-  it('PERF500 matches the reference byte for byte, with no index and no C', () => {
+  it('PERF500 matches the reference byte for byte, with no index and no contracts file', () => {
     const pair = buildFixture('PERF500');
 
     expect(pair.schema).toBe(perf500Text());
@@ -322,7 +322,7 @@ describe('generator of S+C pairs', () => {
   );
 
   it.each(PAIRS)(
-    '%s: the index in S equals the number of contracts in C',
+    '%s: the index in the schema equals the number of contracts in the file',
     async (name) => {
       const want = EXPECTED[name];
       const { sheet, doc } = await readPair(name);
@@ -331,7 +331,7 @@ describe('generator of S+C pairs', () => {
       // The product's own reconciliation changes nothing on a consistent pair
       syncContractCounts(synced, doc);
 
-      // By hand as well: a link without contracts has neither the count in S nor an entry in C
+      // By hand as well: a link without contracts has no count in the schema and no entry in the contracts file
       expect(synced).toEqual(sheet);
       expect(indexed(sheet)).toHaveLength(want.edges);
       expect(Object.keys(doc.edges)).toHaveLength(want.edges);
@@ -392,7 +392,7 @@ describe('generator of S+C pairs', () => {
   );
 
   it.each(PAIRS)(
-    '%s: S without the index and the schema id equals the reference',
+    '%s: the schema without the index and the schema id equals the reference',
     async (name) => {
       const { pair, id } = await readPair(name);
       const source = JSON.parse(perf500Text()) as SchemaFile;
@@ -410,7 +410,7 @@ describe('generator of S+C pairs', () => {
     120_000,
   );
 
-  // The numbers come from the parsed text of the generated C, not from the constants of the generator
+  // The numbers come from the parsed text of the generated contracts file, not from the constants of the generator
   it('EDGE200: the big contract has 20 responses, 50 body fields, an example of ≥ 1000 lines and ≥ 100 KB; others plain', () => {
     const big = edge200List()[0]!;
 
@@ -449,7 +449,7 @@ describe('generator of S+C pairs', () => {
     ['EDGE200', '6985189e508c', null],
     ['PERF500-C50', 'e8261c758dfd', '902c3ea5bab6'],
   ] as const)(
-    '%s: S (and C, except for EDGE200) is byte for byte unchanged',
+    '%s: the schema (and the contracts file, except for EDGE200) is byte for byte unchanged',
     (name, schemaSha, contractsSha) => {
       const pair = buildFixture(name);
 
@@ -467,7 +467,7 @@ describe('generator of S+C pairs', () => {
     const { schema, contracts } = await loadThroughProduct('PERF500-C50');
 
     if (!schema.ok || !contracts.ok || contracts.value.kind !== 'ours') {
-      throw new Error('C was not read');
+      throw new Error('the contracts were not read');
     }
 
     const doc = contracts.value.doc;

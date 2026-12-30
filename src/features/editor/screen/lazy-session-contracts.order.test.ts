@@ -103,7 +103,7 @@ function editTitle(world: Awaited<ReturnType<typeof createWorld>>) {
 }
 
 describe('the lazy part of the session keeps the order of the project queue', () => {
-  it('save of a dirty C, then rename in the same task: C is written before the renamed schema', async () => {
+  it('save of dirty contracts, then rename in the same task: they are written before the renamed schema', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -123,7 +123,7 @@ describe('the lazy part of the session keeps the order of the project queue', ()
     expect(written).toBeLessThan(schemaWritten);
   });
 
-  it('save of a dirty C, then delete of another schema in the same task: C is written first', async () => {
+  it('save of dirty contracts, then delete of another schema in the same task: they are written first', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -140,7 +140,7 @@ describe('the lazy part of the session keeps the order of the project queue', ()
     expect(written).toBeLessThan(removed);
   });
 
-  it('start over of a blocked C, then rename in the same task: the copy and the empty C go first', async () => {
+  it('start over of blocked contracts, then rename in the same task: the copy and the empty file go first', async () => {
     const world = await createWorld({ contracts: 'not json' });
 
     await world.open().contracts.enter();

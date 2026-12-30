@@ -406,7 +406,7 @@ test('opening PERF500-C ≤ +15 % of opening PERF500', async ({ page }) => {
               (await takeLog(page)).filter(
                 (entry) => entry.path === PATHS[WITH_CONTRACTS]!.contracts,
               ),
-              'opening does not touch file C',
+              'opening does not touch the contracts file',
             ).toEqual([]);
           }
 
@@ -447,7 +447,7 @@ test('"Back to schema" → sheet ready ≤ 110 % of opening the same PERF500-C s
 for (const isHeld of [false, true]) {
   const state = isHeld ? 'contracts loaded and clean' : 'contracts not loaded';
 
-  test(`autosave of a schema edit on PERF500-C (${state}): C is not written, busy ≤ 110 % of PERF500`, async ({
+  test(`autosave of a schema edit on PERF500-C (${state}): the contracts are not written, busy ≤ 110 % of PERF500`, async ({
     page,
   }) => {
     const side = async (name: string, count: number): Promise<number[]> => {

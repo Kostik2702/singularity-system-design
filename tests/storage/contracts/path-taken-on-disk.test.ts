@@ -203,7 +203,7 @@ describe('refused at the first write, on disk nothing changes', () => {
     }
   }
 
-  it('NFD spelling of a non-ASCII C path (one file on APFS) / saveContracts base ours', async () => {
+  it('NFD spelling of a non-ASCII contracts path (one file on APFS) / saveContracts base ours', async () => {
     const renamedWorld = await createWorld();
     // `createSchema` keeps ASCII only, so the entry gets a non-ASCII (NFC) file by an edit of `project.json`, then a
     // reopen
@@ -239,7 +239,7 @@ describe('refused at the first write, on disk nothing changes', () => {
     expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(CBYTES);
   });
 
-  it('C absent on disk, T.file = C: the write does not create T`s file (base absent)', async () => {
+  it('contracts absent on disk, `T.file` is their path: the write does not create the file of `T` (base absent)', async () => {
     const world = await createWorld();
 
     await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
@@ -270,7 +270,7 @@ describe('controls (positive)', () => {
     expect(ids).toEqual([world.schemaId, 'sch_ext']);
   });
 
-  it('no outside change: the write passes and writes C', async () => {
+  it('no outside change: the write passes and writes the contracts', async () => {
     const world = await createWorld();
     const result = await writeAbsent(world);
 
@@ -282,14 +282,14 @@ describe('controls (positive)', () => {
 });
 
 describe('the write queue', () => {
-  it('T added between two queued writes of C: the first passes, the second refuses, C keeps the first', async () => {
+  it('"T" added between two queued contracts writes: the first passes, the second refuses, the file keeps the first', async () => {
     const world = await createWorld();
     let hasFired = false;
 
     world.adapter.after = async (filePath) => {
       if (!hasFired && path.resolve(filePath) === path.resolve(world.contractsAbsolutePath)) {
         hasFired = true;
-        // The outside writer steps in right after write 1 of C
+        // The outside writer steps in right after write 1 of the contracts
         await addOnDisk(world, { id: 'sch_ext', file: world.contractsFile });
       }
     };
@@ -317,7 +317,7 @@ describe('the write queue', () => {
     expect(contractsWrites.length).toBe(1);
   });
 
-  it('saveSchema and saveContracts queued together after an outside add: no deadlock, order kept, C refused', async () => {
+  it('saveSchema and saveContracts queued together after an outside add: no deadlock, order kept, contracts refused', async () => {
     const world = await createWorld();
     const schema = unwrap(await loadSchema(world.adapter, world.project, world.schemaId));
 
@@ -359,7 +359,7 @@ describe('the write queue', () => {
     expect(ids).toContain('sch_ext');
   });
 
-  it('the T entry arrives during a queued saveSchema (stamp merges it), the next C write of the stale project refuses', async () => {
+  it('the "T" entry arrives during a queued saveSchema (stamp merges it), the next contracts write of the stale project refuses', async () => {
     const world = await createWorld();
     const schema = unwrap(await loadSchema(world.adapter, world.project, world.schemaId));
     let hasFired = false;
@@ -394,7 +394,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
   const contractsText = async (world: World) =>
     JSON.parse(await fs.readFile(world.contractsAbsolutePath, 'utf8'));
 
-  it('symlink alias: T.file is another string for the same file, paths are compared as strings, the write of C passes', async () => {
+  it('symlink alias: `T.file` is another string for the same file, paths are compared as strings, the contracts write passes', async () => {
     const world = await createWorld();
 
     await fs.writeFile(world.contractsAbsolutePath, CBYTES);
@@ -406,7 +406,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
     const result = await writeOurs(world);
 
     expect(result.ok).toBe(true);
-    // C was written (the alias reads the same bytes)
+    // The contracts were written (the alias reads the same bytes)
     expect((await contractsText(world)).schemaId).toBe(world.schemaId);
     expect(
       JSON.parse(await fs.readFile(world.manifestAbsolutePath, 'utf8')).schemas.map(
@@ -417,7 +417,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
 
   // An unreadable project.json is never written over: the write of contracts is refused before them and their copy.
   // A check that went by memory lost the entry that was only on disk.
-  it('the added entry has a reserved id (constructor): project.json is invalid, C is not written, the disk is unchanged', async () => {
+  it('the added entry has a reserved id (constructor): project.json is invalid, contracts are not written, the disk is unchanged', async () => {
     const world = await createWorld();
 
     await fs.writeFile(world.contractsAbsolutePath, CBYTES);
@@ -432,7 +432,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
       isWritten: false,
       aside: null,
     });
-    expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(CBYTES); // C is not written
+    expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(CBYTES); // The contracts are not written
     expect(await fs.readFile(world.manifestAbsolutePath, 'utf8')).toBe(manifestBefore);
     expect(await listing(world)).toEqual(schemasBefore);
     expect(Object.prototype.hasOwnProperty.call(Object.prototype, 'sch_ext')).toBe(false);
@@ -440,7 +440,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
   });
 
   // `file` of an entry is the one on disk, not the one the memory holds.
-  it('an entry that memory already has is edited on disk to point at C of another schema: write refused, edit stays', async () => {
+  it('an entry that memory already has is edited on disk to point at contracts of another schema: write refused, edit stays', async () => {
     const world = await createWorld();
     const two = unwrap(
       await createSchema(

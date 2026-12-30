@@ -120,13 +120,13 @@ describe('contract writes on PERF500', () => {
 
     expect(schemaWrites.length).toBeGreaterThanOrEqual(3);
     expect(contractsCalls(world)).toEqual([]);
-    // Control: the same filter on the same log sees the C file once the user enters
+    // Control: the same filter on the same log sees the contracts file once the user enters
     await world.open().contracts.enter();
     expect(world.calls('readText', (path) => path === world.contractsPath)).toHaveLength(1);
     expect(contractsCalls(world).length).toBeGreaterThan(0);
   });
 
-  it('PERF500: a sheet edit with 3500 loaded and clean contracts writes C 0 times', async () => {
+  it('PERF500: a sheet edit with 3500 loaded and clean contracts writes the contracts 0 times', async () => {
     const world = await perf500World();
 
     await world.open().contracts.enter();
@@ -134,7 +134,7 @@ describe('contract writes on PERF500', () => {
 
     expect(phase.kind).toBe('ready');
 
-    // Precondition: the whole C of PERF500 is loaded (700 edges, 3500 contracts), the index still sums to 3500
+    // Precondition: all contracts of PERF500 are loaded (700 edges, 3500 contracts), the index still sums to 3500
     if (phase.kind !== 'ready') {
       throw new Error('not ready');
     }
@@ -149,7 +149,7 @@ describe('contract writes on PERF500', () => {
     expect(world.calls('writeText', (path) => path === world.schemaPath)).toHaveLength(1);
     expect(world.calls('writeText', isContractsPath)).toHaveLength(before);
     expect(before).toBe(0);
-    // Control: a contracts edit on the same sheet is one write of C, seen by the same filter
+    // Control: a contracts edit on the same sheet is one write of the contracts, seen by the same filter
     store(world).dispatch({
       type: 'setContractValue',
       edgeId: 'e_000',

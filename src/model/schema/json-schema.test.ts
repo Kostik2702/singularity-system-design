@@ -69,7 +69,7 @@ describe('contracts.schema.json', () => {
   const validate = new Ajv2020({ allErrors: true, strict: true }).compile(
     JSON.parse(contractsOnDisk) as object,
   );
-  // The example of architecture.md 3.2.3
+  // The example of docs/contracts/architecture.md
   const file = () => ({
     formatVersion: 1,
     schemaId: 'sch_V1StGXR8',

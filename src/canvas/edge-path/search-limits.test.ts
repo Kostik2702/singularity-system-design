@@ -11,6 +11,7 @@ import {
   violations,
   nodesAt,
   lineViolations,
+  BROKEN,
 } from './testing/line-rules';
 
 describe('orthogonalPath when the search runs out of its steps', () => {
@@ -44,7 +45,7 @@ describe('orthogonalPath when the search runs out of its steps', () => {
       },
     ],
   ] as const)(
-    '%s: the line keeps P1 to P4, in particular it does not go through a node',
+    '%s: the line keeps every rule, in particular it does not go through a node',
     (_name, { sourceSide, targetSide, targetCorner, bends }) => {
       const nodes = nodesAt({ sourceSide, targetSide, targetCorner });
 
@@ -55,7 +56,7 @@ describe('orthogonalPath when the search runs out of its steps', () => {
   );
 
   // The searches that keep the nodes in the way give up (the step limit, or the 16 searches with lanes)
-  // before they have a line that does not run over itself: the first way found is drawn, so P3 may not hold
+  // before they have a line that does not run over itself: the first way found is drawn, so it may run over itself
   it.each([
     [
       'left -> top, target -180,-96',
@@ -83,13 +84,13 @@ describe('orthogonalPath when the search runs out of its steps', () => {
       },
     ],
   ] as const)(
-    '%s: the line that is drawn when the search gives up keeps P1, P2 and P4',
+    '%s: the line that is drawn when the search gives up leaves and enters from outside, keeps every bend and goes through no node',
     (_name, { sourceSide, targetSide, targetCorner, bends }) => {
       const nodes = nodesAt({ sourceSide, targetSide, targetCorner });
 
       const found = lineViolations(nodes, bends);
 
-      expect(found.filter((what) => !what.startsWith('P3'))).toEqual([]);
+      expect(found.filter((what) => !what.startsWith(BROKEN.overlap))).toEqual([]);
     },
   );
 });
@@ -137,7 +138,7 @@ describe('orthogonalPath with the nodes closer than a handle ring', () => {
       },
     ],
   ] as const)(
-    '%s: the line keeps P1 to P4, in particular it does not go through a node',
+    '%s: the line keeps every rule, in particular it does not go through a node',
     (_name, { sourceSide, targetSide, targetCorner, bends }) => {
       const nodes = nodesAt({ sourceSide, targetSide, targetCorner });
 
@@ -192,7 +193,7 @@ describe('orthogonalPath with the nodes closer than a handle ring', () => {
     });
   }
 
-  it('keeps P1 to P4 for every side pair and every place of the other node that snaps, 0 or 1 bend', () => {
+  it('keeps every rule of the line for every side pair and every place of the other node that snaps, 0 or 1 bend', () => {
     const cases = snappedCorners().flatMap(ringCases);
     const tried = cases.length;
 
@@ -236,14 +237,14 @@ describe('orthogonalPath when the steps of one line run out round the bodies', (
       { x: 252, y: 96 },
     ]);
 
-    expect(found.some((what) => what.startsWith('P2'))).toBe(true);
+    expect(found.some((what) => what.startsWith(BROKEN.node))).toBe(true);
     expect(line).toBe(
       '190,32 -228,32 -228,-276 -468,-276 -468,-24 252,-24 252,-240 192,-240 192,288 456,288 456,-180 12,-180 12,-252 -480,-252 -480,-312 252,-312 252,96 140,96 140,-2',
     );
   });
 
   // The search round the bodies is cut off at what is left of the 60000 steps and draws the first way found,
-  // which runs over itself (P3). A larger limit finds a way that does not, so raising it changes the line.
+  // which runs over itself. A larger limit finds a way that does not, so raising it changes the line.
   it.each([
     [
       'top -> bottom, target -192,156',
@@ -284,14 +285,14 @@ describe('orthogonalPath when the steps of one line run out round the bodies', (
     (_name, { sourceSide, targetSide, targetCorner, bends, expected }) => {
       const { found, line } = route({ sourceSide, targetSide, targetCorner }, bends);
 
-      expect(found.every((what) => what.startsWith('P3'))).toBe(true);
+      expect(found.every((what) => what.startsWith(BROKEN.overlap))).toBe(true);
       expect(found.length).toBeGreaterThan(0);
       expect(line).toBe(expected);
     },
   );
 
   // No search finds a line that does not run over itself inside the steps: the first way of the last one
-  // (`round.plain`) is drawn, not the open line through a node, because P2 is worth more than P3.
+  // (`round.plain`) is drawn, not the open line through a node, as keeping out of nodes matters more.
   it.each([
     [
       'top -> bottom, target -192,156',
@@ -341,11 +342,11 @@ describe('orthogonalPath when the steps of one line run out round the bodies', (
       },
     ],
   ] as const)(
-    '%s: with no line from the lanes the line keeps out of the nodes, P3 is what it gives up',
+    '%s: with no line from the lanes the line keeps out of the nodes, though it may run over itself',
     (_name, { sourceSide, targetSide, targetCorner, bends }) => {
       const { found } = route({ sourceSide, targetSide, targetCorner }, bends);
 
-      expect(found.filter((what) => !what.startsWith('P3'))).toEqual([]);
+      expect(found.filter((what) => !what.startsWith(BROKEN.overlap))).toEqual([]);
     },
   );
 });

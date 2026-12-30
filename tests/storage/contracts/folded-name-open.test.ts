@@ -27,8 +27,8 @@ for (const [entryStem, contractsStem] of [
   ['straße', 'strasse'],
   ['ſx', 'sx'],
 ] as const) {
-  describe(`[disk APFS] witness: entry "${entryStem}.json", C on disk "${contractsStem}.contracts.json"`, () => {
-    it('the C reads as ours before open (absent where the disk tells the names apart) and must survive the cleanup', async () => {
+  describe(`[disk APFS] witness: entry "${entryStem}.json", contracts on disk "${contractsStem}.contracts.json"`, () => {
+    it('the contracts file reads as ours before open (absent where the disk tells the names apart) and must survive the cleanup', async () => {
       const backend = await createBackend('disk');
 
       worlds.push(backend);

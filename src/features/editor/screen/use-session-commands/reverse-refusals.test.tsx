@@ -54,7 +54,7 @@ describe('acc: the refusals of the reversal', () => {
     ['conflict', { code: 'conflict', path: '/p/other.contracts.json', ownerId: 's2' }],
     ['io', { code: 'io', path: '/p/io.contracts.json' }],
   ])(
-    'blocked %s after the read: reverseBlocked with the path of the block, S untouched, no step',
+    'blocked %s after the read: reverseBlocked with the path of the block, the schema file untouched, no step',
     async (_, block) => {
       const world = await createWorld();
       const openedSession = await openSession(world);

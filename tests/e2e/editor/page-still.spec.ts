@@ -16,7 +16,7 @@ test.use({ locale: 'en-US' });
 
 const VIEW = { width: 1280, height: 800 };
 
-/** Adds `more` copies of the only diagram of the project, named S 0, S 1 and so on. */
+/** Adds `more` copies of the only diagram of the project, named `S 0`, `S 1` and so on. */
 async function addSchemas(page: Page, more: number): Promise<void> {
   await page.evaluate(
     ([key, count]) => {

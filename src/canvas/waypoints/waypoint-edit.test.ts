@@ -388,7 +388,7 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
   });
 
   it('pins the line with as few of its corners as it needs when one bend would let another line be drawn', () => {
-    // B-03: the detour turns 24 below the source; a bend on its first leg alone would let the plain
+    // The detour turns 24 below the source; a bend on its first leg alone would let the plain
     // line through it (turning at the level of the bend) be drawn instead
     const source = handleAnchor(nodeA, 'bottom' as never);
     const target = handleAnchor(nodeB, 'top' as never);

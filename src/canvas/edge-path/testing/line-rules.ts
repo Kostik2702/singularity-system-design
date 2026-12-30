@@ -4,6 +4,14 @@ import { NODE_HEIGHT, NODE_WIDTH } from '@/canvas/metrics';
 import { handleAnchor } from '@/canvas/geometry';
 import { orthogonalPath } from '@/canvas/edge-path/edge-path';
 
+/** The kinds of a broken rule: what a violation starts with. */
+export const BROKEN = {
+  ends: 'wrong end',
+  overlap: 'runs over itself',
+  bend: 'missed bend',
+  node: 'through a node',
+} as const;
+
 export type Side = PathAnchor['side'];
 export const SIDES: Side[] = ['top', 'right', 'bottom', 'left'];
 const HEADING: Record<Side, Point> = {
@@ -91,14 +99,14 @@ function endViolations(legs: readonly Leg[], { source, target }: Nodes): string[
   const first = legs[0];
 
   if (first === undefined || JSON.stringify(legDirection(...first)) !== JSON.stringify(out)) {
-    broken.push('P1: does not leave the source outwards');
+    broken.push(`${BROKEN.ends}: does not leave the source outwards`);
   }
 
   const into = { x: -HEADING[target.side].x, y: -HEADING[target.side].y };
   const last = legs[legs.length - 1];
 
   if (last === undefined || JSON.stringify(legDirection(...last)) !== JSON.stringify(into)) {
-    broken.push('P1: does not enter the target from outside');
+    broken.push(`${BROKEN.ends}: does not enter the target from outside`);
   }
 
   return broken;
@@ -112,14 +120,14 @@ function overlapViolations(legs: readonly Leg[]): string[] {
     const now = legDirection(...legs[i]!);
 
     if (before.x === -now.x && before.y === -now.y) {
-      broken.push('P3: turns back');
+      broken.push(`${BROKEN.overlap}: turns back`);
     }
   }
 
   for (let i = 0; i < legs.length; i++) {
     const twice = legs.slice(i + 1).filter((other) => isDrawnTwice(legs[i]!, other));
 
-    broken.push(...twice.map(() => 'P3: a stretch is drawn twice'));
+    broken.push(...twice.map(() => `${BROKEN.overlap}: a stretch is drawn twice`));
   }
 
   return broken;
@@ -133,7 +141,7 @@ function bendViolations(legs: readonly Leg[], bends: readonly Point[]): string[]
       ),
   );
 
-  return missed.map((bend) => `P4: bend ${bend.x},${bend.y} is not on the line`);
+  return missed.map((bend) => `${BROKEN.bend}: ${bend.x},${bend.y} is not on the line`);
 }
 
 function isThrough([start, end]: Leg, rect: ReturnType<typeof nodeRect>): boolean {
@@ -146,7 +154,7 @@ function isThrough([start, end]: Leg, rect: ReturnType<typeof nodeRect>): boolea
 function nodeViolations(legs: readonly Leg[], rects: Nodes['rects']): string[] {
   const through = rects.flatMap((rect) => legs.filter((leg) => isThrough(leg, rect)));
 
-  return through.map(() => 'P2: goes through a node');
+  return through.map(() => `${BROKEN.node}: a leg is inside it`);
 }
 
 /** Everything the rules of the line say about `points`; the list of what is broken, empty when nothing is. */

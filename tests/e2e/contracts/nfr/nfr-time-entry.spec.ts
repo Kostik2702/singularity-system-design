@@ -149,7 +149,7 @@ async function checkChainRows(page: Page): Promise<void> {
   await backToSchema(page);
 }
 
-test('entry that reads file C (first in a schema session or after release) ≤ 400 ms on PERF500-C50', async ({
+test('entry that reads the contracts file (first in a schema session or after release) ≤ 400 ms on PERF500-C50', async ({
   page,
 }) => {
   const series = async (seriesNumber: number) => {
@@ -159,9 +159,10 @@ test('entry that reads file C (first in a schema session or after release) ≤ 4
       const timing = await timeTo(page, { cdp: CDP, target: VIEW }, () => clickEntry(page));
 
       await viewReady(page, EDGE.rows);
-      expect(contractsReads(PLACED, await takeLog(page)), 'the entry reads file C').toBeGreaterThan(
-        0,
-      );
+      expect(
+        contractsReads(PLACED, await takeLog(page)),
+        'the entry reads the contracts file',
+      ).toBeGreaterThan(0);
       // Without edits the return lets the file go: the next entry reads it again
       await backToSchema(page);
 
@@ -195,7 +196,10 @@ test('entry without reading the file (document held by an edit) ≤ 200 ms on PE
       const timing = await timeTo(page, { cdp: CDP, target: VIEW }, () => clickEntry(page));
 
       await viewReady(page, EDGE.rows);
-      expect(contractsReads(PLACED, await takeLog(page)), 'entry without reading C').toBe(0);
+      expect(
+        contractsReads(PLACED, await takeLog(page)),
+        'entry without reading the contracts file',
+      ).toBe(0);
       longest.push(Math.round(timing.longest));
       await backToSchema(page);
 
@@ -303,7 +307,7 @@ test('entering a chain through a queue ≤ 200 ms on PERF500-C50 (document held)
       await chainReady(page);
       expect(
         contractsReads(PLACED, await takeLog(page)),
-        'entering a chain without reading C',
+        'entering a chain without reading the contracts file',
       ).toBe(0);
       await backToSchema(page);
 
@@ -325,7 +329,7 @@ test('entering a chain through a queue ≤ 200 ms on PERF500-C50 (document held)
   });
 });
 
-test('entering a chain through a queue with reading file C ≤ 400 ms on PERF500-C50', async ({
+test('entering a chain through a queue with reading the contracts file ≤ 400 ms on PERF500-C50', async ({
   page,
 }) => {
   await checkChainRows(page);
@@ -338,7 +342,7 @@ test('entering a chain through a queue with reading file C ≤ 400 ms on PERF500
       await chainReady(page);
       expect(
         contractsReads(PLACED, await takeLog(page)),
-        'entering a chain reads C',
+        'entering a chain reads the contracts file',
       ).toBeGreaterThan(0);
       // Without edits the return lets the file go: the next entry reads it again
       await backToSchema(page);

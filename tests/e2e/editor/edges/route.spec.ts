@@ -540,7 +540,9 @@ test.describe('edge route after bends', () => {
     expect(await entersFromOutside(page, bounds), pathData).toBe('ok');
   });
 
-  test('(+) two bends 12 px from the target: P1–P3 hold', async ({ page }) => {
+  test('(+) two bends 12 px from the target: the line stays right-angled and clear of nodes', async ({
+    page,
+  }) => {
     await openWith(page, { nodeA: { x: 100, y: 200 }, nodeB: { x: 600, y: 200 } }, [
       {
         id: 'e_1',

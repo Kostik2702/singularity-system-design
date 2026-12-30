@@ -234,7 +234,7 @@ describe('deleteSchema keeps a file the file system takes for one of a live entr
     });
 
     unwrap(await deleteSchema({ adapter: storage, project }, 'sch_0', clockAt(FIRST_DAY)));
-    // S and C of the deleted entry + S and C of the remaining one, once
+    // Both files of the deleted entry + both files of the remaining one, once
     expect(storage.calls).toHaveLength(4);
   });
 
