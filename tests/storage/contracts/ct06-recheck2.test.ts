@@ -82,7 +82,7 @@ async function projectWith(world: World, files: string[]): Promise<Project> {
     await world.adapter.writeText(world.adapter.join(world.dir, ...files[i]!.split('/')), text);
   }
 
-  await world.adapter.writeText(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  await world.adapter.writeText(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
   return ok(await openProject(world.adapter, world.dir));
 }

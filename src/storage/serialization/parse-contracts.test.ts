@@ -89,7 +89,13 @@ describe('parseContractsFile', () => {
 
   it('a newer version is newer_version, not corrupt, and runs no migration', () => {
     const ran: number[] = [];
-    const table: MigrationTable = { 1: (raw) => (ran.push(1), raw) };
+    const table: MigrationTable = {
+      1: (raw) => {
+        ran.push(1);
+
+        return raw;
+      },
+    };
     const found = errorsOf('{"formatVersion":2,"schemaId":"s","edges":{}}', table);
 
     expect(found).toHaveLength(1);

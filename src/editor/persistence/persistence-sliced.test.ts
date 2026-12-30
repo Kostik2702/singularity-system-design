@@ -85,7 +85,11 @@ async function setup() {
 
   const store: PersistableStore = {
     getState: () => state,
-    subscribe: (listener) => (listeners.add(listener), () => listeners.delete(listener)),
+    subscribe: (listener) => {
+      listeners.add(listener);
+
+      return () => listeners.delete(listener);
+    },
   };
   const editContracts = (name: string) =>
     set({

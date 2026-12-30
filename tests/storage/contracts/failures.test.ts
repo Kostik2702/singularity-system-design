@@ -613,7 +613,7 @@ for (const kind of ['memory', 'disk'] as const) {
       const manifest = JSON.parse(await readRaw(world, projectJsonPath));
 
       manifest.schemas = [];
-      await putRaw(world, projectJsonPath, JSON.stringify(manifest, null, 2) + '\n');
+      await putRaw(world, projectJsonPath, `${JSON.stringify(manifest, null, 2)}\n`);
       await world.storage.inner.remove(world.storage.join(world.schemas, 'a.json'));
       const left = await readRaw(world, world.contractsPathA);
 
@@ -646,7 +646,7 @@ for (const kind of ['memory', 'disk'] as const) {
         await putRaw(world, world.storage.join(world.dir, ...files[i]!.split('/')), text);
       }
 
-      await putRaw(world, projectJsonPath, JSON.stringify(manifest, null, 2) + '\n');
+      await putRaw(world, projectJsonPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
       return ok(await openProject(world.storage, world.dir));
     }

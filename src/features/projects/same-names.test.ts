@@ -55,7 +55,7 @@ describe('splitFolderName', () => {
   });
 
   it('never splits a surrogate pair', () => {
-    const name = 'ab' + '\u{1F600}'.repeat(8);
+    const name = `ab${'\u{1F600}'.repeat(8)}`;
     const { head, tail } = splitFolderName(name);
 
     expect(head + tail).toBe(name);

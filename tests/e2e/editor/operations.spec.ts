@@ -231,8 +231,8 @@ test.describe('Редактор: операции на листе', () => {
         .first()
         .evaluate((element) => ({
           dash: getComputedStyle(element).strokeDasharray,
-          hasStart: !!element.getAttribute('marker-start'),
-          hasEnd: !!element.getAttribute('marker-end'),
+          hasStart: Boolean(element.getAttribute('marker-start')),
+          hasEnd: Boolean(element.getAttribute('marker-end')),
         }));
 
       looks.set(type, look);

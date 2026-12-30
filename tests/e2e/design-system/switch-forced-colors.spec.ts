@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // The switch in forced colours: expected colours come from a specimen of the same system colour, drawing is read from
-// screenshot pixels. See docs/code/testing.md, "design-system".
+// screenshot pixels. See docs/code/testing.md, "tests/e2e/design-system".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { CONTROLS, openPlace, type Place } from './input-frame-support';
 import { THEMES, captionOf, item, forceColors, openGallery, tabTo } from './support';

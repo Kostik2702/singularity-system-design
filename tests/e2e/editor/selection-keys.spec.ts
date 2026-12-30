@@ -66,6 +66,16 @@ async function zoomOutTo(page: Page, percent: number): Promise<void> {
   }
 }
 
+// the sheet has 24 px between dots of radius 1 at 100 %; the label rounds the zoom to a whole percent
+async function expectDots(page: Page): Promise<void> {
+  const pattern = page.locator('.react-flow__background pattern');
+  const gap = Number(await pattern.getAttribute('width'));
+  const radius = Number(await pattern.locator('circle').getAttribute('r'));
+
+  expect(Math.abs(gap - (24 * (await zoom(page))) / 100)).toBeLessThan(0.2);
+  expect(gap / radius).toBeCloseTo(24, 3);
+}
+
 /** The nodes stay far from the top right corner, which is left empty. */
 async function threeNodes(page: Page) {
   await openEmptySheet(page, { project: 'Keys' });
@@ -492,13 +502,17 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     const dots = page.locator('.react-flow__background');
 
     await expect(dots).toHaveCount(1);
+    await expectDots(page);
 
     await zoomOutTo(page, 50);
+    // under half size the sheet has no dots at all
+    await expect(dots).toHaveCount(0);
 
     console.log('zoom now', await zoom(page), 'bg count', await dots.count());
-    await page.screenshot({ path: 'test-results-dots-at-' + (await zoom(page)) + '.png' });
+    await page.screenshot({ path: `test-results-dots-at-${await zoom(page)}.png` });
 
     await zoomOutTo(page, 25);
+    await expect(dots).toHaveCount(0);
 
     console.log('zoom now', await zoom(page), 'bg count', await dots.count());
     await page.screenshot({ path: 'test-results-dots-at-25.png' });

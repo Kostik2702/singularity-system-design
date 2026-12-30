@@ -111,7 +111,7 @@ const CASES: Case[] = [
   // a BOM at the start is accepted by the parser: the entry is merged and the BOM is not written back
   {
     label: 'disk with a BOM',
-    disk: '﻿' + text([SHEET_PATH_A, SHEET_PATH_C]),
+    disk: `\uFEFF${text([SHEET_PATH_A, SHEET_PATH_C])}`,
     memory: base([SHEET_PATH_A]),
     written: [SHEET_PATH_A, SHEET_PATH_C],
   },

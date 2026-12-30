@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // Selected items and the link target in forced colours; system colours come from a specimen in the same container, the
-// fill under letters from screenshot pixels. See docs/code/testing.md, "design-system".
+// fill under letters from screenshot pixels. See docs/code/testing.md, "tests/e2e/design-system".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openEmptySheet, place, selectNode, byTestId } from '@tests/e2e/editor/support';
 import { THEMES, forceColors, item, openGallery, tabTo, type Theme } from './support';

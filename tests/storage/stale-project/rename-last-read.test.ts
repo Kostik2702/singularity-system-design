@@ -1,5 +1,6 @@
 // The entry of X is gone and another program puts something else at x.json between two readings of it, «right after
-// reading number n»: the same instant however often the code reads. See docs/code/testing.md, "tests/storage/stale-project".
+// reading number n»: the same instant however often the code reads. See docs/code/testing.md,
+// "tests/storage/stale-project".
 import { afterEach, describe, expect, it } from 'vitest';
 import { renameSchema } from '@/storage/projects';
 import { KINDS, cleanup, shop } from '@tests/storage/other-branch/support';

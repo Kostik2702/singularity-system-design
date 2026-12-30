@@ -86,7 +86,7 @@ describe('encodeTextSliced: the bytes', () => {
   });
 
   it('the pieces of a text with a pair on every boundary', async () => {
-    const text = 'a' + '😀'.repeat(50);
+    const text = `a${'😀'.repeat(50)}`;
 
     for (const chunkChars of [2, 3, 4, 5]) {
       expectSameBytes(await encodeTextSliced(text, { ...cut, chunkChars }), text);

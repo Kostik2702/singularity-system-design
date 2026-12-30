@@ -27,31 +27,31 @@ async function setup() {
 }
 
 function badSchema(id: string, role: 'node' | 'edge', schemaId: string) {
-  return (
-    JSON.stringify(
-      {
-        formatVersion: 1,
-        id: schemaId,
-        kind: 'architecture',
-        name: 'Bad',
-        nodes: [
-          { id: role === 'node' ? id : 'n_a', type: 'service', name: 'A' },
-          { id: 'n_b', type: 'service', name: 'B' },
-        ],
-        edges: [
-          {
-            id: role === 'edge' ? id : 'e_1',
-            type: 'http',
-            from: { node: role === 'node' ? id : 'n_a' },
-            to: { node: 'n_b' },
-          },
-        ],
-        layout: { nodes: {}, edges: {} },
-      },
-      null,
-      2,
-    ) + '\n'
+  const text = JSON.stringify(
+    {
+      formatVersion: 1,
+      id: schemaId,
+      kind: 'architecture',
+      name: 'Bad',
+      nodes: [
+        { id: role === 'node' ? id : 'n_a', type: 'service', name: 'A' },
+        { id: 'n_b', type: 'service', name: 'B' },
+      ],
+      edges: [
+        {
+          id: role === 'edge' ? id : 'e_1',
+          type: 'http',
+          from: { node: role === 'node' ? id : 'n_a' },
+          to: { node: 'n_b' },
+        },
+      ],
+      layout: { nodes: {}, edges: {} },
+    },
+    null,
+    2,
   );
+
+  return `${text}\n`;
 }
 
 describe('SSD-190: файл с зарезервированным id отклоняется и остаётся байт в байт прежним', () => {
@@ -149,7 +149,7 @@ describe('SSD-190: файл с зарезервированным id откло�
       const doc = JSON.parse(await storage.readText(manifestPath)) as { schemas: { id: string }[] };
 
       doc.schemas[0]!.id = id;
-      const text = JSON.stringify(doc, null, 2) + '\n';
+      const text = `${JSON.stringify(doc, null, 2)}\n`;
 
       await storage.writeText(manifestPath, text);
       const reopened = await openProject(storage, project.dir);
@@ -174,7 +174,7 @@ describe('SSD-190: файл с зарезервированным id откло�
     const doc = JSON.parse(await storage.readText(manifestPath)) as { id: string };
 
     doc.id = 'constructor';
-    await storage.writeText(manifestPath, JSON.stringify(doc, null, 2) + '\n');
+    await storage.writeText(manifestPath, `${JSON.stringify(doc, null, 2)}\n`);
     const reopened = await openProject(storage, project.dir);
 
     // Ids of nodes, edges and schemas are reserved; the id of the project is never used as a key.

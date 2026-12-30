@@ -33,7 +33,13 @@ function send(type: string) {
 function take() {
   mouse.press();
 
-  return { dragged: () => (mouse.move(), send('dragstart'), mouse.cancel()) };
+  return {
+    dragged: () => {
+      mouse.move();
+      send('dragstart');
+      mouse.cancel();
+    },
+  };
 }
 
 function dropped() {
@@ -384,7 +390,10 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
     },
     'not saved, "Save" is refused': {
       autosave: false,
-      hinder: (stage) => (shift(stage), stage.storage.break('writeText', SCHEMA_X.file)),
+      hinder: (stage) => {
+        shift(stage);
+        stage.storage.break('writeText', SCHEMA_X.file);
+      },
       reply: 'save',
       notice: { kind: 'unsaved' },
       mend: (stage) => stage.storage.mend(),
@@ -515,7 +524,11 @@ describe('S-26, S-30 the journal of the storage', () => {
       [],
     ],
     '"+" and a click on the empty sheet': [
-      (stage) => (mouse.press(), void stage.session.create('new'), mouse.release()),
+      (stage) => {
+        mouse.press();
+        void stage.session.create('new');
+        mouse.release();
+      },
       CREATE,
       [],
     ],

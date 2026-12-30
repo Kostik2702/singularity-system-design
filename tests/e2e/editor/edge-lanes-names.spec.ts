@@ -190,7 +190,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     specs: [
       { dir: 'ab', name: LONG_NAME, type: 'HTTP' },
       { dir: 'ba', name: VERY_LONG_NAME },
-      { dir: 'ab', name: VERY_LONG_NAME + ' bis' },
+      { dir: 'ab', name: `${VERY_LONG_NAME} bis` },
     ],
     isZoomed: true,
   },

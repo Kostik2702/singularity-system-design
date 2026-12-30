@@ -174,7 +174,6 @@ describe('S-3 the autosave puts them there', () => {
 interface Repeat {
   lie: string;
   order: string;
-  there: string;
   copies: readonly string[];
   go: (stage: Stage) => Promise<unknown>;
 }
@@ -186,28 +185,38 @@ describe('S-6 a write is refused', () => {
     {
       lie: 'nothing',
       order: 'Ctrl+S, "Undo"',
-      there: 'there',
       copies: [],
-      go: async (stage) => (refusedAt(stage), await stage.save(), undo(stage)),
+      go: async (stage) => {
+        refusedAt(stage);
+        await stage.save();
+        undo(stage);
+      },
     },
     {
       lie: 'theirs',
       order: 'Ctrl+S, "Undo"',
-      there: 'there',
       copies: [mine('theirs')],
-      go: async (stage) => (refusedAt(stage), await stage.save(), undo(stage)),
+      go: async (stage) => {
+        refusedAt(stage);
+        await stage.save();
+        undo(stage);
+      },
     },
     {
       lie: 'theirs',
       order: '"Undo", Ctrl+S, Ctrl+S',
-      there: 'there',
       copies: [mine('theirs')],
-      go: async (stage) => (undo(stage), refusedAt(stage), await stage.save(), await stage.save()),
+      go: async (stage) => {
+        undo(stage);
+        refusedAt(stage);
+        await stage.save();
+        await stage.save();
+      },
     },
   ];
 
-  for (const { lie, order, there, copies, go } of REPEATS) {
-    it(`${lie} at the path, ${order}: the repeat puts them ${there}`, async () => {
+  for (const { lie, order, copies, go } of REPEATS) {
+    it(`${lie} at the path, ${order}: the repeat puts them there`, async () => {
       const stage = await returned();
 
       await lay(stage, lie === 'theirs' ? mine('theirs') : null);

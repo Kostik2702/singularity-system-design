@@ -194,7 +194,7 @@ async function scanSegment(
       } else {
         const element = new Image();
 
-        element.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source.svg!);
+        element.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source.svg!)}`;
         await element.decode();
         image = element;
       }

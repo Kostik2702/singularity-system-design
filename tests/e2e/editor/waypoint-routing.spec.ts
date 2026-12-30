@@ -88,8 +88,8 @@ function isOnLine(points: Point[], point: Point): boolean {
 }
 
 test('W1: излом рисуется ортогонально через точки', async ({ page }) => {
-  const topBend = { x: 350, y: 60 },
-    bottomBend = { x: 350, y: 400 };
+  const topBend = { x: 350, y: 60 };
+  const bottomBend = { x: 350, y: 400 };
 
   await openWith(page, [topBend, bottomBend]);
   const pathData = await pathOf(page);
@@ -107,8 +107,8 @@ test('W1: излом рисуется ортогонально через точ
 });
 
 test('W2: сдвиг узла мышью — изломы на месте, конец второго узла на месте', async ({ page }) => {
-  const topBend = { x: 350, y: 60 },
-    bottomBend = { x: 350, y: 400 };
+  const topBend = { x: 350, y: 60 };
+  const bottomBend = { x: 350, y: 400 };
 
   await openWith(page, [topBend, bottomBend]);
   const pointsBefore = pointsOf(await pathOf(page));

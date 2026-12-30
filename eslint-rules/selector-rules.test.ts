@@ -89,7 +89,11 @@ run(
 run(
   'no-void-arrow',
   ['const run = items.map(() => { void save(); });', 'void save();'],
-  ['button.onclick = () => void save();'],
+  [
+    'button.onclick = () => void save();',
+    'function close() { return void save(); }',
+    'const run = () => { return void save(); };',
+  ],
 );
 
 run(

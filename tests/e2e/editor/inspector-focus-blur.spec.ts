@@ -46,7 +46,7 @@ async function setup(page: Page) {
   await nameField(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type('Q');
-  await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
+  await expect(nodeByName(page, `${NAME}Q`)).toHaveCount(1);
   await expect(nameField(page)).toBeFocused();
 }
 
@@ -78,14 +78,14 @@ for (const testWindow of WINS) {
       await expect(byTestId(page, testWindow.dialog)).toBeVisible();
       // the field is not focused
       expect(await readActive(page)).not.toBe('INPUT#inspector-name');
-      await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
+      await expect(nodeByName(page, `${NAME}Q`)).toHaveCount(1);
 
       // undo under the window does not change the model
       for (let i = 0; i < 3; i++) {
         await page.keyboard.press(UNDO);
       }
 
-      await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
+      await expect(nodeByName(page, `${NAME}Q`)).toHaveCount(1);
       await byTestId(page, testWindow.closer).click();
       await expect(byTestId(page, testWindow.dialog)).toBeHidden();
       await expect(nameField(page)).not.toHaveAttribute('readonly');
@@ -97,12 +97,12 @@ for (const testWindow of WINS) {
       await page.keyboard.press(
         UNDO.replace('z', 'Shift+z').replace('Meta+Shift+Shift+z', 'Meta+Shift+z'),
       );
-      await nodeByName(page, NAME + 'Q').click();
+      await nodeByName(page, `${NAME}Q`).click();
       await nameField(page).click();
       await page.keyboard.press('End');
       await page.keyboard.type('W');
-      await expect(nodeByName(page, NAME + 'QW')).toHaveCount(1);
-      await expect(nameField(page)).toHaveValue(NAME + 'QW');
+      await expect(nodeByName(page, `${NAME}QW`)).toHaveCount(1);
+      await expect(nameField(page)).toHaveValue(`${NAME}QW`);
     });
   }
 }
@@ -124,13 +124,13 @@ test('окно без забора фокуса: поле теряет фоку�
   });
   await expect(nameField(page)).toHaveAttribute('readonly');
   expect(await readActive(page)).not.toBe('INPUT#inspector-name');
-  await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
+  await expect(nodeByName(page, `${NAME}Q`)).toHaveCount(1);
 
   for (let i = 0; i < 3; i++) {
     await page.keyboard.press(UNDO);
   }
 
-  await expect(nodeByName(page, NAME + 'Q')).toHaveCount(1);
+  await expect(nodeByName(page, `${NAME}Q`)).toHaveCount(1);
   await page.evaluate(() => {
     document.getElementById('acc-host')!.remove();
     document.getElementById('root')!.removeAttribute('aria-hidden');
@@ -139,5 +139,5 @@ test('окно без забора фокуса: поле теряет фоку�
   await nameField(page).click();
   await page.keyboard.press('End');
   await page.keyboard.type('W');
-  await expect(nodeByName(page, NAME + 'QW')).toHaveCount(1);
+  await expect(nodeByName(page, `${NAME}QW`)).toHaveCount(1);
 });

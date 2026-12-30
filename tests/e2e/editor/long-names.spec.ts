@@ -140,12 +140,11 @@ function measureInSvg(page: Page, svgText: string) {
       '[data-testid=canvas-node] .text-title,[data-testid=canvas-edge-label],[data-testid=canvas-node]',
     )) {
       const rect = element.getBoundingClientRect();
+      const testId = element.getAttribute('data-testid') ?? 'canvas-node-name';
+      const start = (element.textContent ?? '').slice(0, 12);
 
       out.push({
-        id:
-          (element.getAttribute('data-testid') ?? 'canvas-node-name') +
-          ':' +
-          (element.textContent ?? '').slice(0, 12),
+        id: `${testId}:${start}`,
         x: rect.left - frameRect.left,
         y: rect.top - frameRect.top,
         rightGap: frameRect.right - rect.right,
@@ -155,8 +154,8 @@ function measureInSvg(page: Page, svgText: string) {
       });
     }
 
-    const width = frameRect.width,
-      height = frameRect.height;
+    const width = frameRect.width;
+    const height = frameRect.height;
 
     host.remove();
 

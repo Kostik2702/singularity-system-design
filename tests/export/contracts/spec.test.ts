@@ -214,8 +214,6 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
   });
 });
 
-// ---- reference 2: a queue message is described once, with its marks
-
 function queueSchema(): SchemaFile {
   return blankSchema({
     name: 'Заказы',
@@ -344,7 +342,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
   });
 });
 
-// ---- the anchor of a queue message is msg-<queue id>-<contract id of the first copy of the group in the order of the
+// the anchor of a queue message is msg-<queue id>-<contract id of the first copy of the group in the order of the
 // edges of the schema>: stable, unique in the document, and the link and the title agree
 
 function anchorsOf(markdown: string) {
@@ -545,8 +543,6 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
     }
   });
 });
-
-// ---- without contracts the bytes are those of version 0.1.0
 
 describe('XC3 S-17.2: no contracts -> the 0.1.0 text byte for byte', () => {
   const chat = () => mustParseSchema(fixture('chat.schema.json'));

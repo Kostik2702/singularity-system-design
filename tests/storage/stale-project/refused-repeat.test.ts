@@ -23,7 +23,7 @@ const OPS: [string, string, (one: Window) => Promise<unknown>][] = [
   ['contracts', CONTRACTS_PATH_X, (one) => one.contracts(SCHEMA_X.id, '/edit')],
   ['start over', CONTRACTS_PATH_X, (one) => one.startOver(SCHEMA_X.id, CONTRACTS_PATH_X)],
 ];
-const THERE: [string, string, (world: World, one: Window) => Promise<unknown>][] = [
+const NEW_FILES: [string, string, (world: World, one: Window) => Promise<unknown>][] = [
   [
     'Z',
     'schema_mismatch',
@@ -52,23 +52,25 @@ const THERE: [string, string, (world: World, one: Window) => Promise<unknown>][]
 const WHEN = ['before the write', 'after the write'] as const;
 
 type Op = (typeof OPS)[number];
-type There = (typeof THERE)[number];
+type NewFile = (typeof NEW_FILES)[number];
 
 interface RepeatCase {
   name: string;
   there: string;
   when: (typeof WHEN)[number];
   op: Op;
-  holds: There;
+  newFile: NewFile;
 }
 
 const CASES: RepeatCase[] = OPS.flatMap((op) =>
-  THERE.flatMap((holds) => WHEN.map((when) => ({ name: op[0], there: holds[0], when, op, holds }))),
+  NEW_FILES.flatMap((newFile) =>
+    WHEN.map((when) => ({ name: op[0], there: newFile[0], when, op, newFile })),
+  ),
 );
 
-async function refusedRepeat({ when, op, holds }: RepeatCase) {
+async function refusedRepeat({ when, op, newFile }: RepeatCase) {
   const [, file, act] = op;
-  const [, code, put] = holds;
+  const [, code, put] = newFile;
   const world = await memoryWorld([SCHEMA_X, SCHEMA_Z]);
   const one = await world.open();
   const first = await world.snap();

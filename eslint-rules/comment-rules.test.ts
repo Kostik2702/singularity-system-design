@@ -48,7 +48,9 @@ run(
 
 /** A line of exactly `width` characters: the head, a run of short words, the tail. */
 function lineOf(width: number, head: string, tail = '') {
-  return head + 'ab '.repeat(width).slice(0, width - head.length - tail.length - 1) + 'z' + tail;
+  const filler = 'ab '.repeat(width).slice(0, width - head.length - tail.length - 1);
+
+  return `${head}${filler}z${tail}`;
 }
 
 const link = `https://example.com/${'a'.repeat(180)}`;

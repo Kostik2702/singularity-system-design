@@ -179,7 +179,7 @@ function pathsOf(project: Project, id: string) {
     schemaAbsolutePath: path.join(project.dir, entry.file),
     contractsAbsolutePath: path.join(
       project.dir,
-      entry.file.replace(/\.json$/, '') + '.contracts.json',
+      `${entry.file.replace(/\.json$/, '')}.contracts.json`,
     ),
     manifestAbsolutePath: path.join(project.dir, 'project.json'),
   };
@@ -258,7 +258,7 @@ export async function createWorld(options: WorldOptions = {}) {
 
   session.start();
   await settle();
-  await until(() => expect(!!session.getSnapshot().session).toBe(true));
+  await until(() => expect(Boolean(session.getSnapshot().session)).toBe(true));
   const open = () => openSchemaOf(session);
 
   await openSheet(session, { id, isEntered });
@@ -344,7 +344,7 @@ export function failStampOnce(world: World) {
 export function relativePaths(world: World, list: string[]) {
   return list.map((filePath) =>
     filePath
-      .replace(world.dir + '/', '')
+      .replace(`${world.dir}/`, '')
       .replace(/schemas\/[^/]*\.contracts\.json/, 'C')
       .replace(/schemas\/[^/]*\.json/, 'S'),
   );

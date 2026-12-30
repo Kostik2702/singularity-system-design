@@ -77,7 +77,7 @@ async function createWorld(name = 'Orders'): Promise<World> {
   )!;
   const schemaFile = entry.file;
   // the name the contracts file is expected to have, typed from the rule of the format
-  const contractsFile = schemaFile.replace(/\.json$/, '') + '.contracts.json';
+  const contractsFile = `${schemaFile.replace(/\.json$/, '')}.contracts.json`;
 
   return {
     adapter,
@@ -99,7 +99,7 @@ async function addOnDisk(
   const manifest = JSON.parse(await fs.readFile(world.manifestAbsolutePath, 'utf8'));
 
   manifest.schemas.push({ ...manifest.schemas[0], id, file, name });
-  await fs.writeFile(world.manifestAbsolutePath, JSON.stringify(manifest, null, 2) + '\n');
+  await fs.writeFile(world.manifestAbsolutePath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 const CBYTES = '{\n  "formatVersion": 1,\n  "schemaId": "OUTSIDE",\n  "edges": {}\n}\n';
@@ -222,7 +222,7 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
       path.join(renamedWorld.dir, schemaPathNfc),
     );
     manifest.schemas[0].file = schemaPathNfc;
-    await fs.writeFile(renamedWorld.manifestAbsolutePath, JSON.stringify(manifest, null, 2) + '\n');
+    await fs.writeFile(renamedWorld.manifestAbsolutePath, `${JSON.stringify(manifest, null, 2)}\n`);
     const project = ok(await openProject(renamedWorld.adapter, renamedWorld.dir));
     const contractsFile = 'schemas/café.contracts.json';
     const world: World = {
@@ -456,7 +456,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
     const manifest = JSON.parse(await fs.readFile(world.manifestAbsolutePath, 'utf8'));
 
     manifest.schemas[1].file = world.contractsFile;
-    await fs.writeFile(world.manifestAbsolutePath, JSON.stringify(manifest, null, 2) + '\n');
+    await fs.writeFile(world.manifestAbsolutePath, `${JSON.stringify(manifest, null, 2)}\n`);
     await fs.writeFile(world.contractsAbsolutePath, CBYTES);
     const manifestBefore = await fs.readFile(world.manifestAbsolutePath, 'utf8');
     const schemasBefore = await listing(world);

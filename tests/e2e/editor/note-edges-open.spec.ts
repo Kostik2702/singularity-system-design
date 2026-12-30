@@ -50,7 +50,7 @@ function sheet(edgeList: EdgeSpec[]): string {
     },
   };
 
-  return JSON.stringify(doc, null, 2) + '\n';
+  return `${JSON.stringify(doc, null, 2)}\n`;
 }
 
 /** One edge that stays, four at a note: into, out of, a loop at a note, and one between two notes. */

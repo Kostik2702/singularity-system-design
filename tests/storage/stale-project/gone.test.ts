@@ -76,7 +76,9 @@ describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
     expect('gone' in said(await act(one)), 'nothing is lost: no sign').toBe(false);
 
     if (label === 'deletes Z') {
-      return void (await deleting(world));
+      await deleting(world);
+
+      return;
     }
 
     await take(world, SCHEMA_Y, SCHEMA_V);
@@ -137,14 +139,17 @@ const KEPT: Record<
     isBroughtBack: true,
   },
   'the entry was removed, the file is damaged': {
-    does: async (world) => (
-      await dropEntry(world, SCHEMA_Y),
-      await world.put(SCHEMA_Y.file, '<<<<<<< HEAD\n{"id"')
-    ),
+    does: async (world) => {
+      await dropEntry(world, SCHEMA_Y);
+      await world.put(SCHEMA_Y.file, '<<<<<<< HEAD\n{"id"');
+    },
     isBroughtBack: true,
   },
   'the entry was removed, the file is empty (not synchronised yet)': {
-    does: async (world) => (await dropEntry(world, SCHEMA_Y), await world.put(SCHEMA_Y.file, '')),
+    does: async (world) => {
+      await dropEntry(world, SCHEMA_Y);
+      await world.put(SCHEMA_Y.file, '');
+    },
     isBroughtBack: true,
   },
   'the entry was removed, the file is of a newer version': {

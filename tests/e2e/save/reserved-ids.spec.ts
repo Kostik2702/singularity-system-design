@@ -54,7 +54,7 @@ async function seed(page: Page, spec: Spec): Promise<string> {
     },
   };
 
-  return replaceEmptySheet(page, JSON.stringify(doc, null, 2) + '\n');
+  return replaceEmptySheet(page, `${JSON.stringify(doc, null, 2)}\n`);
 }
 
 function storedFile(page: Page): Promise<{ path: string; data: string }> {

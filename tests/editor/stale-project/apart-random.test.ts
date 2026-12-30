@@ -502,8 +502,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     await world.remove(entry.file);
     half.delete(entry.id);
     wanted.delete(entry.id);
-
-    return;
   };
 
   const putBack = async ({ kind, at }: Turn) => {
@@ -531,8 +529,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     // the button pressed before stays in the memory of the window: it has not seen X there
     half.delete(id);
     wanted.delete(id);
-
-    return;
   };
 
   const eraseFile = async ({ at, entries }: Turn) => {
@@ -550,8 +546,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
 
     await world.remove(entry.file);
     wanted.delete(entry.id);
-
-    return;
   };
 
   const eraseEntry = async ({ at, entries }: Turn) => {
@@ -560,8 +554,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     if (entry) {
       await world.edit((all) => all.filter((listedEntry) => listedEntry.id !== entry.id));
     }
-
-    return;
   };
 
   const editSheet = () => {
@@ -576,8 +568,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
       .getState()
       .dispatch({ type: 'moveNodes', moves: [{ id: 'n_1', x: place, y: 0 }] });
     wanted.set(current.schemaId, place);
-
-    return;
   };
 
   const askSave = async () => {
@@ -593,8 +583,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
         : null;
 
     await saveAsked(() => current.persistence.save(), pressed);
-
-    return;
   };
 
   const pressButton = async () => {
@@ -604,8 +592,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
 
     note('the button pressed');
     await saveAsked(() => session.saveLost(), openId());
-
-    return;
   };
 
   const openSchema = async ({ at, listed }: Turn) => {
@@ -615,13 +601,17 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
       return;
     }
 
-    await act(async () => (session.select(entry.id), await settleQuestion()), {
-      dirty: dirtyNow(),
-      target: entry.id,
-      isOpening: true,
-    });
-
-    return;
+    await act(
+      async () => {
+        session.select(entry.id);
+        await settleQuestion();
+      },
+      {
+        dirty: dirtyNow(),
+        target: entry.id,
+        isOpening: true,
+      },
+    );
   };
 
   const createSchema = async ({ at, listed }: Turn) => {
@@ -644,8 +634,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
         fileOf.set(listedEntry.id, listedEntry.file);
       }
     }
-
-    return;
   };
 
   const renameSchema = async ({ at, listed }: Turn) => {
@@ -657,8 +645,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
         target: entry.id,
       });
     }
-
-    return;
   };
 
   const deleteSchema = async ({ at, listed }: Turn) => {
@@ -682,8 +668,6 @@ async function run(steps: readonly Step[], autosave: boolean, counts: Record<str
     }
 
     waiting = waiting.filter((id) => id !== entry.id);
-
-    return;
   };
 
   const refuseSheet = () => {

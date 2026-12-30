@@ -129,7 +129,7 @@ function sys(box: Locator, name: System): Promise<string> {
   }, name);
 }
 
-function dot(left: readonly number[], right: readonly number[]): number {
+function dotProduct(left: readonly number[], right: readonly number[]): number {
   let sum = 0;
 
   for (const [index, value] of left.entries()) {
@@ -204,7 +204,7 @@ async function sample(page: Page, box: Locator, points: readonly Point[]): Promi
   expect(new Set(swatches.map(String)).size).toBe(SYSTEM.length);
   const [ground, , , light] = swatches as [number[], number[], number[], number[]];
   const toLight = light.map((channel, index) => channel - ground[index]!);
-  const length = dot(toLight, toLight);
+  const length = dotProduct(toLight, toLight);
 
   return rgb.slice(SYSTEM.length).map((color) => {
     const i = swatches.findIndex((swatch) =>
@@ -217,7 +217,7 @@ async function sample(page: Page, box: Locator, points: readonly Point[]): Promi
 
     // 1 is one layer, 1.25 is the solid colour of a paint with opacity 0.8
     const delta = color.map((channel, index) => channel - ground[index]!);
-    const share = dot(delta, toLight) / length;
+    const share = dotProduct(delta, toLight) / length;
     const isSameHue = color.every(
       (channel, index) => Math.abs(ground[index]! + share * toLight[index]! - channel) <= 3,
     );

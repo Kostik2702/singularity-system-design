@@ -408,7 +408,7 @@ async function gateExportCode(page: Page): Promise<ExportGate> {
       return route.fallback();
     }
 
-    return void gate.stopped.push(() => route.fallback());
+    gate.stopped.push(() => route.fallback());
   });
 
   return gate;
@@ -590,25 +590,34 @@ const ACTS_ON_OTHERS_WHILE_CREATING: Record<
     open: FLOW_THREE,
   },
   'A переименовали и удалили B': {
-    act: async (page) => (
-      await enterName(page, OTHER_DIAGRAM_ONE),
-      await confirm(page, FLOW_THREE)
-    ),
+    act: async (page) => {
+      await enterName(page, OTHER_DIAGRAM_ONE);
+      await confirm(page, FLOW_THREE);
+    },
     list: ['Нов', DIAGRAM_X, DIAGRAM_FOUR],
     open: DIAGRAM_X,
   },
   'удалили X, затем A переименовали': {
-    act: async (page) => (await confirm(page, DIAGRAM_X), await enterName(page, OTHER_DIAGRAM_ONE)),
+    act: async (page) => {
+      await confirm(page, DIAGRAM_X);
+      await enterName(page, OTHER_DIAGRAM_ONE);
+    },
     list: ['Нов', FLOW_THREE, DIAGRAM_FOUR],
     open: FLOW_THREE,
   },
   'A переименовали и щёлкнули строку B': {
-    act: async (page) => (await enterName(page, OTHER_DIAGRAM_ONE), await choose(page, FLOW_THREE)),
+    act: async (page) => {
+      await enterName(page, OTHER_DIAGRAM_ONE);
+      await choose(page, FLOW_THREE);
+    },
     list: RENAMED,
     open: FLOW_THREE,
   },
   'удалили B, снова корзина у B и «Удалить»': {
-    act: async (page) => (await confirm(page, FLOW_THREE), await confirm(page, FLOW_THREE)),
+    act: async (page) => {
+      await confirm(page, FLOW_THREE);
+      await confirm(page, FLOW_THREE);
+    },
     list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR],
     open: DIAGRAM_X,
   },
@@ -827,10 +836,10 @@ const ACTS_BEFORE_REFUSAL: Record<
     },
   },
   'A переименовали, Enter, «К проектам»': {
-    act: async (page) => (
-      await enterName(page, OTHER_DIAGRAM_ONE),
-      await byTestId(page, 'btn-back').click()
-    ),
+    act: async (page) => {
+      await enterName(page, OTHER_DIAGRAM_ONE);
+      await byTestId(page, 'btn-back').click();
+    },
     then: async (page) => {
       await settled(page, ['Нов', DIAGRAM_X]);
       await pause(page, 400);
@@ -906,27 +915,35 @@ test('S-11: создание отказало, выбранный тип заб�
 
 const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; asked: number }> = {
   'щелчок по карандашу у A': {
-    act: async (page) => (
-      await hold(page),
-      await plusOpen(page),
-      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' })
-    ),
+    act: async (page) => {
+      await hold(page);
+      await plusOpen(page);
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
+    },
     asked: 0,
   },
   'щелчок по корзине у A': {
-    act: async (page) => (await hold(page), await plusOpen(page), await trash(page, DIAGRAM_TWO)),
+    act: async (page) => {
+      await hold(page);
+      await plusOpen(page);
+      await trash(page, DIAGRAM_TWO);
+    },
     asked: 0,
   },
   'щелчок по «Экспорт»': {
-    act: async (page) => (
-      await hold(page),
-      await plusOpen(page),
-      await byTestId(page, 'btn-export').click()
-    ),
+    act: async (page) => {
+      await hold(page);
+      await plusOpen(page);
+      await byTestId(page, 'btn-export').click();
+    },
     asked: 0,
   },
   'второй «+»': {
-    act: async (page) => (await hold(page), await plusOpen(page), await pressPlus(page)),
+    act: async (page) => {
+      await hold(page);
+      await plusOpen(page);
+      await pressPlus(page);
+    },
     asked: 0,
   },
   'Enter, в вопросе «Не сохранять», затем карандаш у A': {
@@ -941,10 +958,10 @@ const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; a
     asked: 1,
   },
   'Enter, пока идёт запись по Ctrl+S, затем карандаш у A': {
-    act: async (page) => (
-      await plusEnter(page),
-      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' })
-    ),
+    act: async (page) => {
+      await plusEnter(page);
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
+    },
     asked: 0,
   },
   'Enter, пока идёт запись по Ctrl+S, которая откажет, затем карандаш у A': {
@@ -1071,15 +1088,18 @@ const CREATIONS_ENDING_ON_NEW: Record<
     list: [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
   },
   '«+», карандаш у A, Esc до конца создания': {
-    act: async (page) => (
-      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' }),
-      await page.keyboard.press('Escape')
-    ),
+    act: async (page) => {
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
+      await page.keyboard.press('Escape');
+    },
     open: DIAGRAM_THREE,
     list: [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
   },
   '«+», корзина у A, «Отмена» до конца создания': {
-    act: async (page) => (await trash(page, DIAGRAM_TWO), await answerDelete(page, 'Cancel')),
+    act: async (page) => {
+      await trash(page, DIAGRAM_TWO);
+      await answerDelete(page, 'Cancel');
+    },
     open: DIAGRAM_THREE,
     list: [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
   },
@@ -1212,7 +1232,10 @@ const LAST_ACT_WINS_CASES: Record<
   }
 > = {
   '«+», корзина у A': {
-    act: async (page) => (await pressPlus(page), await trash(page, OTHER_DIAGRAM_ONE)),
+    act: async (page) => {
+      await pressPlus(page);
+      await trash(page, OTHER_DIAGRAM_ONE);
+    },
     then: async (page) => {
       await expect(dialogs(page)).toContainText(OTHER_DIAGRAM_ONE);
       expect(await focusInDialog(page)).toBe(true);
@@ -1231,10 +1254,10 @@ const LAST_ACT_WINS_CASES: Record<
     },
   },
   '«+», карандаш у A, набрали «Нов»': {
-    act: async (page) => (
-      await pressPlus(page),
-      await rename(page, { from: OTHER_DIAGRAM_ONE, to: 'Нов' })
-    ),
+    act: async (page) => {
+      await pressPlus(page);
+      await rename(page, { from: OTHER_DIAGRAM_ONE, to: 'Нов' });
+    },
     then: async (page) => {
       await oneField(page);
       await expect(field(page)).toHaveValue('Нов');
@@ -1242,7 +1265,10 @@ const LAST_ACT_WINS_CASES: Record<
     },
   },
   '«+», щёлкнули строку A': {
-    act: async (page) => (await pressPlus(page), await choose(page, OTHER_DIAGRAM_ONE)),
+    act: async (page) => {
+      await pressPlus(page);
+      await choose(page, OTHER_DIAGRAM_ONE);
+    },
     then: async (page) => {
       await expect.poll(() => openName(page)).toBe(OTHER_DIAGRAM_ONE);
       await expect(field(page)).toHaveCount(0);
@@ -1261,7 +1287,10 @@ const LAST_ACT_WINS_CASES: Record<
   },
   'создание откажет, карандаш у A, «+»': {
     isRefused: true,
-    act: async (page) => (await pencil(page, OTHER_DIAGRAM_ONE), await pressPlus(page)),
+    act: async (page) => {
+      await pencil(page, OTHER_DIAGRAM_ONE);
+      await pressPlus(page);
+    },
     then: async (page) => {
       await expect(bar(page)).toHaveCount(1);
       await oneField(page);
@@ -1371,21 +1400,27 @@ const DROPS_DURING_CREATION: Record<
   }
 > = {
   'Queue, поле имени A': {
-    act: async (page) => (await queue(page), await rename(page, { from: DIAGRAM_TWO, to: 'Нов' })),
+    act: async (page) => {
+      await queue(page);
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
+    },
     added: ['queue'],
     begun: 'field',
   },
   'Queue, Service, поле имени A': {
-    act: async (page) => (
-      await queue(page),
-      await getPaletteItem(page, 'service').click(),
-      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' })
-    ),
+    act: async (page) => {
+      await queue(page);
+      await getPaletteItem(page, 'service').click();
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
+    },
     added: ['queue', 'service'],
     begun: 'field',
   },
   'Queue, вопрос об удалении A': {
-    act: async (page) => (await queue(page), await trash(page, DIAGRAM_TWO)),
+    act: async (page) => {
+      await queue(page);
+      await trash(page, DIAGRAM_TWO);
+    },
     added: ['queue'],
     begun: 'window',
   },
@@ -1411,34 +1446,46 @@ const DROPS_DURING_CREATION: Record<
     begun: 'window',
   },
   'Queue, A переименовали, Enter': {
-    act: async (page) => (await queue(page), await enterName(page, DIAGRAM_TWO)),
+    act: async (page) => {
+      await queue(page);
+      await enterName(page, DIAGRAM_TWO);
+    },
     added: ['queue'],
     begun: '',
     isRenamed: true,
   },
   'поле имени A, набрали «Нов», Queue': {
-    act: async (page) => (await rename(page, { from: DIAGRAM_TWO, to: 'Нов' }), await queue(page)),
+    act: async (page) => {
+      await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
+      await queue(page);
+    },
     added: ['queue'],
     begun: '',
     isRenamed: true,
   },
   'второй «+», Queue': {
-    act: async (page) => (await pressPlus(page), await queue(page)),
+    act: async (page) => {
+      await pressPlus(page);
+      await queue(page);
+    },
     added: ['queue'],
     begun: 'next',
   },
   'поле имени A без правки, Queue': {
-    act: async (page) => (await pencil(page, DIAGRAM_TWO), await queue(page)),
+    act: async (page) => {
+      await pencil(page, DIAGRAM_TWO);
+      await queue(page);
+    },
     added: ['queue'],
     into: 'Z',
     begun: '',
   },
   'Queue, поле имени A, Esc': {
-    act: async (page) => (
-      await queue(page),
-      await pencil(page, DIAGRAM_TWO),
-      await page.keyboard.press('Escape')
-    ),
+    act: async (page) => {
+      await queue(page);
+      await pencil(page, DIAGRAM_TWO);
+      await page.keyboard.press('Escape');
+    },
     added: ['queue'],
     into: 'Z',
     begun: '',
@@ -1579,7 +1626,10 @@ const CLOSED_BEFORE_END_CASES: Record<
     end: (page) => page.keyboard.press('Escape'),
   },
   'второй «+», за ним поле имени': {
-    begin: async (page) => (await pressPlus(page), await pencil(page, DIAGRAM_TWO)),
+    begin: async (page) => {
+      await pressPlus(page);
+      await pencil(page, DIAGRAM_TWO);
+    },
     end: (page) => page.keyboard.press('Escape'),
   },
 };

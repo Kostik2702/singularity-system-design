@@ -178,7 +178,7 @@ test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the 
 
   await page.evaluate(([filePath, content]) => window.__SSD_TEST__!.putFile(filePath!, content!), [
     contractsPath,
-    '﻿' + appeared,
+    `\uFEFF${appeared}`,
   ] as const);
   // putFile goes past the snapshot, so the placed bytes are not readable here; TextEncoder gives EF BB BF for U+FEFF
   await button(page, 'Add contract').click();

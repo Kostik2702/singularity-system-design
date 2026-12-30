@@ -81,10 +81,10 @@ const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }
     disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
   },
   'A переименовали, Enter': {
-    act: async (page) => (
-      await rename(page, { from: DIAGRAM_ONE, to: 'Нов' }),
-      await page.keyboard.press('Enter')
-    ),
+    act: async (page) => {
+      await rename(page, { from: DIAGRAM_ONE, to: 'Нов' });
+      await page.keyboard.press('Enter');
+    },
     disk: ['Нов', XRAY, DIAGRAM_THREE],
   },
   'A переименовали и удалили X': {

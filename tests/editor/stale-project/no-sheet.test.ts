@@ -69,9 +69,33 @@ describe('S-11 the sheet is in its place: the price and the refusal', () => {
   );
 
   it.each<[string, number, (stage: Stage) => Promise<unknown>]>([
-    ['a field', 5, (stage) => (stage.retitle('f'), stage.save())],
-    ['a reversal', 10, (stage) => (stage.reverse(), stage.save())],
-    ['the sheet', 8, (stage) => (stage.move(40), stage.save())],
+    [
+      'a field',
+      5,
+      (stage) => {
+        stage.retitle('f');
+
+        return stage.save();
+      },
+    ],
+    [
+      'a reversal',
+      10,
+      (stage) => {
+        stage.reverse();
+
+        return stage.save();
+      },
+    ],
+    [
+      'the sheet',
+      8,
+      (stage) => {
+        stage.move(40);
+
+        return stage.save();
+      },
+    ],
     ['a rename of Z', 8, (stage) => stage.session.rename(SCHEMA_Z.id, 'New')],
   ])('project.json alone is erased, %s: at most %i calls', async (label, most, act) => {
     const stage = await edited();

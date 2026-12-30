@@ -93,7 +93,7 @@ async function readManifest(
 async function writeManifestRaw(world: World, message: unknown): Promise<void> {
   await world.adapter.writeText(
     world.adapter.join(world.dir, 'project.json'),
-    JSON.stringify(message, null, 2) + '\n',
+    `${JSON.stringify(message, null, 2)}\n`,
   );
 }
 

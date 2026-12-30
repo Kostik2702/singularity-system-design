@@ -127,7 +127,6 @@ interface Run {
   time: number;
   store: EditorStore;
   stats: Stats;
-  // ---- model
   schema: SchemaFile;
   phase: Phase;
   doc: ContractsFile | null;
@@ -564,14 +563,14 @@ function pickToken({ pick, token, oldTokens }: Run) {
 
 function settleOp(run: Run, isForced: boolean) {
   const { pick, token } = run;
-  const styleToken = isForced ? token : pickToken(run);
+  const givenToken = isForced ? token : pickToken(run);
   const resourceKind = isForced
     ? ('doc' as const)
     : pick(['doc', 'doc', 'doc', 'absent', 'blocked'] as const);
 
-  run.store.getState().settleContractsLoad(styleToken, loadedAs(run, resourceKind));
+  run.store.getState().settleContractsLoad(givenToken, loadedAs(run, resourceKind));
 
-  if (run.phase === 'loading' && styleToken === token) {
+  if (run.phase === 'loading' && givenToken === token) {
     settleModel(run, resourceKind);
   } else {
     run.stats.settleForeign += 1;
@@ -634,7 +633,6 @@ function runOp(run: Run) {
 }
 
 function expectSameAsModel(run: Run, where: string) {
-  // ---- compare the store with the model after every op
   const state = run.store.getState();
 
   expect(state.contracts.kind, where).toBe(run.phase);

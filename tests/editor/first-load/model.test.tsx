@@ -543,7 +543,9 @@ function removeSchema(model: Model, id: string) {
   beginAsking(model);
 
   if (!isRun) {
-    return void track(model, model.session.remove(id));
+    track(model, model.session.remove(id));
+
+    return;
   }
 
   if (id === CONTRACTS_PATH_X.id && now(model).isLoading) {

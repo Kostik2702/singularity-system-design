@@ -173,13 +173,13 @@ type State = ReturnType<EditorStore['getState']>;
 type Doc = ReturnType<typeof docOf>;
 
 function expectStepRecorded(
-  schemaBefore: State,
+  before: State,
   afterEdit: State,
   { docBefore, docAfter }: { docBefore: Doc; docAfter: Doc },
 ) {
   expect(canon(docAfter)).not.toBe(canon(docBefore));
   expect(afterEdit.canUndo).toBe(true);
-  expect(afterEdit.contractsRevision).not.toBe(schemaBefore.contractsRevision);
+  expect(afterEdit.contractsRevision).not.toBe(before.contractsRevision);
   expect(afterEdit.hasUnsavedContracts).toBe(true);
   // scope = exactly the edges whose records changed
   expect(afterEdit.undoScope?.kind).toBe('contracts');
@@ -188,8 +188,8 @@ function expectStepRecorded(
   );
 }
 
-function expectCountWritten(schemaBefore: State, afterEdit: State, docAfter: Doc) {
-  expect(afterEdit.schemaRevision).not.toBe(schemaBefore.schemaRevision);
+function expectCountWritten(before: State, afterEdit: State, docAfter: Doc) {
+  expect(afterEdit.schemaRevision).not.toBe(before.schemaRevision);
   expect(afterEdit.hasUnsavedSchema).toBe(true);
 
   for (const edge of afterEdit.schema.edges) {
@@ -197,46 +197,46 @@ function expectCountWritten(schemaBefore: State, afterEdit: State, docAfter: Doc
   }
 }
 
-function expectSchemaUntouched(schemaBefore: State, afterEdit: State) {
-  expect(afterEdit.schema).toBe(schemaBefore.schema);
-  expect(afterEdit.schemaRevision).toBe(schemaBefore.schemaRevision);
+function expectSchemaUntouched(before: State, afterEdit: State) {
+  expect(afterEdit.schema).toBe(before.schema);
+  expect(afterEdit.schemaRevision).toBe(before.schemaRevision);
   expect(afterEdit.hasUnsavedSchema).toBe(false);
 }
 
-function expectUndone(store: EditorStore, schemaBefore: State, docBefore: Doc) {
+function expectUndone(store: EditorStore, before: State, docBefore: Doc) {
   const afterUndo = store.getState();
 
   expect(canon(docOf(store))).toBe(canon(docBefore));
-  expect(afterUndo.schema).toEqual(schemaBefore.schema);
+  expect(afterUndo.schema).toEqual(before.schema);
   expect(afterUndo.canUndo).toBe(false);
   expect(afterUndo.hasUnsavedSchema).toBe(false);
   expect(afterUndo.hasUnsavedContracts).toBe(false);
-  expect(afterUndo.schemaRevision).toBe(schemaBefore.schemaRevision);
-  expect(afterUndo.contractsRevision).toBe(schemaBefore.contractsRevision);
+  expect(afterUndo.schemaRevision).toBe(before.schemaRevision);
+  expect(afterUndo.contractsRevision).toBe(before.contractsRevision);
 }
 
 describe('K1 criterion 1: each contract command is exactly one history entry', () => {
   it.each(COMMANDS)('K1 $name', ({ command, isCounted }) => {
     const { store } = loaded();
-    const schemaBefore = store.getState();
+    const before = store.getState();
     const docBefore = docOf(store);
 
-    expect(schemaBefore.canUndo).toBe(false);
+    expect(before.canUndo).toBe(false);
     ok(store, command);
     const afterEdit = store.getState();
     const docAfter = docOf(store);
 
-    expectStepRecorded(schemaBefore, afterEdit, { docBefore, docAfter });
+    expectStepRecorded(before, afterEdit, { docBefore, docAfter });
 
     if (isCounted) {
-      expectCountWritten(schemaBefore, afterEdit, docAfter);
+      expectCountWritten(before, afterEdit, docAfter);
     } else {
-      expectSchemaUntouched(schemaBefore, afterEdit);
+      expectSchemaUntouched(before, afterEdit);
     }
 
     // exactly one entry: one undo restores both parts and empties the stack
     store.getState().undo();
-    expectUndone(store, schemaBefore, docBefore);
+    expectUndone(store, before, docBefore);
     store.getState().redo();
     expect(canon(docOf(store))).toBe(canon(docAfter));
     expect(store.getState().schema).toEqual(afterEdit.schema);
@@ -257,7 +257,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
         }
       }
 
-      const schemaBefore = store.getState();
+      const before = store.getState();
 
       for (const { command } of COMMANDS) {
         const result = store.getState().dispatch(command);
@@ -268,14 +268,14 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
 
       const afterEdit = store.getState();
 
-      expect(afterEdit.contracts).toBe(schemaBefore.contracts);
-      expect(afterEdit.schema).toBe(schemaBefore.schema);
+      expect(afterEdit.contracts).toBe(before.contracts);
+      expect(afterEdit.schema).toBe(before.schema);
       expect([
         afterEdit.canUndo,
         afterEdit.schemaRevision,
         afterEdit.contractsRevision,
         afterEdit.isDirty,
-      ]).toEqual([false, schemaBefore.schemaRevision, schemaBefore.contractsRevision, false]);
+      ]).toEqual([false, before.schemaRevision, before.contractsRevision, false]);
     },
   );
 
@@ -355,15 +355,15 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
     const store = createEditorStore(buildSchema({ ...DEFAULT_COUNTS, web: 5 }), { now: clock.now });
 
     ok(store, { type: 'renameSchema', name: 'Before' });
-    const schemaBefore = store.getState();
+    const before = store.getState();
 
-    expect([schemaBefore.canUndo, schemaBefore.hasUnsavedSchema]).toEqual([true, true]);
-    const ticket = schemaBefore.beginContractsLoad();
+    expect([before.canUndo, before.hasUnsavedSchema]).toEqual([true, true]);
+    const ticket = before.beginContractsLoad();
 
-    schemaBefore.settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
+    before.settleContractsLoad(ticket, { kind: 'doc', doc: createDoc() });
     const afterSettle = store.getState();
 
-    expect(afterSettle.schema).not.toBe(schemaBefore.schema);
+    expect(afterSettle.schema).not.toBe(before.schema);
     expect(countOf(afterSettle.schema, 'web')).toBe(2);
     expect([
       afterSettle.schemaRevision,
@@ -372,14 +372,7 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
       afterSettle.canRedo,
       afterSettle.hasUnsavedSchema,
       afterSettle.hasUnsavedContracts,
-    ]).toEqual([
-      schemaBefore.schemaRevision,
-      schemaBefore.contractsRevision,
-      true,
-      false,
-      true,
-      false,
-    ]);
+    ]).toEqual([before.schemaRevision, before.contractsRevision, true, false, true, false]);
     // undo of the earlier schema step does not bring the wrong index back
     store.getState().undo();
     expect(store.getState().schema.name).toBe('Overview');
@@ -573,15 +566,15 @@ describe('K5 criterion 5: phases and token', () => {
 
   it('K5.3 settle outside loading (twice with the same token) changes nothing', () => {
     const { store } = loaded();
-    const schemaBefore = store.getState();
+    const before = store.getState();
 
-    schemaBefore.settleContractsLoad(1, {
+    before.settleContractsLoad(1, {
       kind: 'doc',
       doc: { formatVersion: 1, schemaId: 'sch_1', edges: {} } as ContractsFile,
     });
-    schemaBefore.settleContractsLoad(1, { kind: 'blocked', block: { code: 'io', path: 'p' } });
-    expect(store.getState().contracts).toBe(schemaBefore.contracts);
-    expect(store.getState().schema).toBe(schemaBefore.schema);
+    before.settleContractsLoad(1, { kind: 'blocked', block: { code: 'io', path: 'p' } });
+    expect(store.getState().contracts).toBe(before.contracts);
+    expect(store.getState().schema).toBe(before.schema);
   });
 
   it('K5.4 absent with index sum > 0 -> blocked missing with expected and the given path (С-07); sum 0 -> ready empty', () => {
@@ -635,14 +628,14 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
       args: { id: 'fresh', type: 'http', from: 'order', to: 'billing' },
     });
     store.getState().undo(); // fresh gone, but seen in the session
-    const schemaBefore = store.getState();
+    const before = store.getState();
     const disk = createDoc();
 
     (disk.edges as Record<string, unknown[]>).ghost = [http('g1')];
     (disk.edges as Record<string, unknown[]>).fresh = [http('f1')];
-    const ticket = schemaBefore.beginContractsLoad();
+    const ticket = before.beginContractsLoad();
 
-    schemaBefore.settleContractsLoad(ticket, { kind: 'doc', doc: disk });
+    before.settleContractsLoad(ticket, { kind: 'doc', doc: disk });
     const afterSettle = store.getState();
     const doc = docOf(store);
 
@@ -655,11 +648,11 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
       afterSettle.hasUnsavedSchema,
       afterSettle.hasUnsavedContracts,
     ]).toEqual([
-      schemaBefore.schemaRevision,
-      schemaBefore.contractsRevision,
-      schemaBefore.canUndo,
-      schemaBefore.canRedo,
-      schemaBefore.hasUnsavedSchema,
+      before.schemaRevision,
+      before.contractsRevision,
+      before.canUndo,
+      before.canRedo,
+      before.hasUnsavedSchema,
       false,
     ]);
     // undo the removal: the edge comes back with its index, the contracts doc is the same object
@@ -758,14 +751,14 @@ describe('K8 criterion 8: schema commands never touch the contracts document', (
     (_, command) => {
       const { store } = loaded();
       const doc = docOf(store);
-      const schemaBefore = store.getState();
+      const before = store.getState();
 
       ok(store, command);
       expect(docOf(store)).toBe(doc);
-      expect(store.getState().contractsRevision).toBe(schemaBefore.contractsRevision);
+      expect(store.getState().contractsRevision).toBe(before.contractsRevision);
       expect(store.getState().hasUnsavedContracts).toBe(false);
       store.getState().undo();
-      expect(store.getState().schema).toEqual(schemaBefore.schema);
+      expect(store.getState().schema).toEqual(before.schema);
       expect(docOf(store)).toBe(doc);
     },
   );

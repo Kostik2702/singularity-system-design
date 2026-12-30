@@ -1124,10 +1124,10 @@ describe('MemoryStorage: the changes of one path go in the order of the calls (S
     expect(await storage.readText('/w/other.txt')).toBe('other');
     expect(await storage.readText('/w/c.json')).toBe(long);
     await write;
-    const second = storage.writeText('/w/c.json', long + 'x');
+    const second = storage.writeText('/w/c.json', `${long}x`);
 
     expect(await storage.exists('/w/c.json')).toBe(true);
-    expect((await storage.readBytes('/w/c.json')).length).toBe(bytesOf(long + 'x').length);
+    expect((await storage.readBytes('/w/c.json')).length).toBe(bytesOf(`${long}x`).length);
     await second;
   });
 

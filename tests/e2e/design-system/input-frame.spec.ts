@@ -1,5 +1,5 @@
 // Expectations: a contrast of 3:1 by WCAG against the real background, the old line colours (OLD), sizes and places as
-// recorded before the change. See docs/code/testing.md, "design-system".
+// recorded before the change. See docs/code/testing.md, "tests/e2e/design-system".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {

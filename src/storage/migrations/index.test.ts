@@ -56,9 +56,21 @@ describe('migrateToCurrent', () => {
   it('runs a chain in order up to the target', () => {
     const calls: number[] = [];
     const table: MigrationTable = {
-      0: (raw) => (calls.push(0), { ...raw, trail: 'a' }),
-      1: (raw) => (calls.push(1), { ...raw, trail: `${String(raw.trail)}b` }),
-      2: (raw) => (calls.push(2), { ...raw, trail: `${String(raw.trail)}c` }),
+      0: (raw) => {
+        calls.push(0);
+
+        return { ...raw, trail: 'a' };
+      },
+      1: (raw) => {
+        calls.push(1);
+
+        return { ...raw, trail: `${String(raw.trail)}b` };
+      },
+      2: (raw) => {
+        calls.push(2);
+
+        return { ...raw, trail: `${String(raw.trail)}c` };
+      },
     };
 
     expect(migrateToCurrent({ formatVersion: 0 }, 0, { table, target: 3 })).toEqual({

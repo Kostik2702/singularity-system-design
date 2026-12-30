@@ -101,10 +101,22 @@ function send(type: string, buttons: number) {
 }
 
 export const mouse = {
-  press: () => (send('pointerdown', 1), send('mousedown', 1)),
+  press: () => {
+    send('pointerdown', 1);
+    send('mousedown', 1);
+  },
   move: (buttons = 1) => send('pointermove', buttons),
-  more: (buttons: number) => (send('pointermove', buttons), send('mousedown', buttons)),
-  less: (buttons: number) => (send('pointermove', buttons), send('mouseup', buttons)),
-  release: () => (send('pointerup', 0), send('mouseup', 0)),
+  more: (buttons: number) => {
+    send('pointermove', buttons);
+    send('mousedown', buttons);
+  },
+  less: (buttons: number) => {
+    send('pointermove', buttons);
+    send('mouseup', buttons);
+  },
+  release: () => {
+    send('pointerup', 0);
+    send('mouseup', 0);
+  },
   cancel: () => send('pointercancel', 0),
 };

@@ -175,7 +175,11 @@ export function waitParked(page: Page) {
 }
 
 export function calls(page: Page): Promise<string[]> {
-  return tell(page, (held) => (held.read(), [...held.log]));
+  return tell(page, (held) => {
+    held.read();
+
+    return [...held.log];
+  });
 }
 
 export function namesEver(page: Page): Promise<string[]> {
@@ -407,7 +411,11 @@ export async function watch(page: Page): Promise<() => Promise<Frame[]>> {
       subtree: true,
       attributes: true,
     });
-    const frame = () => (look(), requestAnimationFrame(frame));
+    const frame = () => {
+      look();
+
+      return requestAnimationFrame(frame);
+    };
 
     frame();
     (window as unknown as { __FRAMES__: Set<string> }).__FRAMES__ = seen;

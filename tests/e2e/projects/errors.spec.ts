@@ -111,9 +111,9 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
     await expect(alert).toBeVisible();
     const created = await text(alert);
 
-    expect(
-      created.startsWith('Не удалось создать схему. ' + WRITE_STEP + ' Файл: /projects/w1/'),
-    ).toBe(true);
+    expect(created.startsWith(`Не удалось создать схему. ${WRITE_STEP} Файл: /projects/w1/`)).toBe(
+      true,
+    );
     expect(created).toMatch(/ Файл: \/projects\/w1\/\S+\.json$/);
     expect(created).not.toMatch(/Не удалось.*Не удалось/);
 
@@ -134,7 +134,7 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
     const reason = await text(renamed);
 
     expect(
-      reason.startsWith('Не удалось переименовать схему. ' + WRITE_STEP + ' Файл: /projects/w1/'),
+      reason.startsWith(`Не удалось переименовать схему. ${WRITE_STEP} Файл: /projects/w1/`),
     ).toBe(true);
     expect(reason).toMatch(/ Файл: \/projects\/w1\/\S+\.json$/);
     expect(reason).not.toMatch(/Не удалось.*Не удалось/);
@@ -357,7 +357,7 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
   test('E7: длинный путь — причина не обрезана, путь обрезан, полный путь в title, строка не шире списка', async ({
     page,
   }) => {
-    const dir = 'очень-длинное-имя-папки-проекта-'.repeat(6) + 'конец';
+    const dir = `${'очень-длинное-имя-папки-проекта-'.repeat(6)}конец`;
 
     await open(page, { [`/projects/${dir}/project.json`]: '{ "formatVersion": ' });
     const row = rows(page).first();

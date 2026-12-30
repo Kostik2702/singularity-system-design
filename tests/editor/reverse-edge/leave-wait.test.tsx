@@ -297,12 +297,29 @@ async function refusing(what: string, { isAutosaveOn, hasEdit = false }: Refusin
     await rig.press();
     expect(rig.box.commands.isReversePending).toBe(true);
 
-    return { rig, end: async () => (finish(), await calm()) };
+    return {
+      rig,
+      end: async () => {
+        finish();
+        await calm();
+      },
+    };
   }
 
   const held = await rig.wait();
 
-  return { rig, end: async () => (end === 'io' ? held.fail() : held.release(), await calm()) };
+  return {
+    rig,
+    end: async () => {
+      if (end === 'io') {
+        held.fail();
+      } else {
+        held.release();
+      }
+
+      await calm();
+    },
+  };
 }
 
 describe('S-5: a refused reversal keeps the user here with the reason; the next way out goes', () => {

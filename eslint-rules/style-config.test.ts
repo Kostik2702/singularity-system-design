@@ -106,6 +106,20 @@ const PROBES: Probe[] = [
     ['async function f() { if (await g()) {} }', 'async function f() { await g(); }'],
   ],
   ['local/no-void-arrow', CODE, ['run(() => void save());', 'run(() => { void save(); });']],
+  [
+    'local/no-void-arrow',
+    CODE,
+    ['function f() { return void save(); }', 'function f() { void save(); }'],
+  ],
+  ['no-sequences', TEST, ['run(() => (stop(), save()));', 'run(() => { stop(); save(); });']],
+  ['one-var', TEST, ['const x = 1, y = 2;', 'const x = 1;\nconst y = 2;']],
+  ['no-useless-return', TEST, ['function f() { save(); return; }', 'function f() { save(); }']],
+  ['prefer-template', TEST, ["const path = dir + '/a';", 'const path = `${dir}/a`;']],
+  ...['!!value', '+value', "'' + value"].map((coerced): Probe => [
+    'no-implicit-coercion',
+    SCRIPT,
+    [`const made = ${coerced};`, 'const made = Number(value);'],
+  ]),
   ['local/no-condition-in-spread', CODE, ['send({ ...(a && b) });', 'send({ ...a });']],
   ['local/no-inline-handler', CODE, ['<a onClick={() => { go(); }} />;', '<a onClick={go} />;']],
   [

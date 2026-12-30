@@ -199,9 +199,6 @@ export async function openWorld(
   if (text !== undefined) {
     await page.evaluate(
       async ([path, body]) => {
-        const snapId = (JSON.parse(body!) as { schemaId: string }).schemaId;
-
-        void snapId;
         await window.__SSD_TEST__!.putFile(path!, body!);
       },
       [

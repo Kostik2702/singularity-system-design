@@ -63,7 +63,7 @@ describe('Select', () => {
     expect(screen.getByText('Type').tagName).toBe('LABEL');
   });
 
-  it('управляется с клавиатуры: открыть, выбрать стрелками и Enter, закрыть Escape', async () => {
+  it('управляется с клавиатуры: открыть, выбрать стрелками и Enter', async () => {
     const { user, trigger, onValueChange } = await focusByTab();
 
     expect(document.activeElement).toBe(trigger);

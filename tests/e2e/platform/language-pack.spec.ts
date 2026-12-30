@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // ru and uk are files of the build loaded on demand, en is in the main chunk. Only a real build has these files. See
-// docs/code/testing.md, "platform".
+// docs/code/testing.md, "tests/e2e/platform".
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

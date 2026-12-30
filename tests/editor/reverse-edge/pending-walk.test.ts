@@ -335,7 +335,9 @@ async function walk(seed: number) {
         };
 
         if (stateOf().contracts.kind === 'ready') {
-          return void step(stateOf().contracts);
+          step(stateOf().contracts);
+
+          return;
         }
 
         isPending = true;

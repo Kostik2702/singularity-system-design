@@ -229,6 +229,20 @@ async function sound(world: World): Promise<void> {
   );
 }
 
+/** Z holds a Note with a link to it: opening it says that the link was removed. */
+async function twoOwnersAndNote(world: World): Promise<void> {
+  const note = toJsonText({
+    ...(JSON.parse(sheet(SCHEMA_Z)) as object),
+    nodes: [
+      { id: 'n_1', type: 'client', name: 'A' },
+      { id: 'n_2', type: 'note', name: 'N' },
+    ],
+  });
+
+  await twoOwners(world);
+  await world.put(SCHEMA_Z.file, note);
+}
+
 const [schemaA, schemaB] = [
   createSeed('sch_a', 'А1', 'schemas/a.json'),
   createSeed('sch_b', 'Б1', 'schemas/a.json'),
@@ -270,7 +284,10 @@ describe('the list of projects', () => {
 
   it('S-9 a broken project is a common row, first by its date, and opens', async () => {
     const { user } = await start(TWO, {
-      prepare: async (world) => (await twoOwners(world), await sound(world)),
+      prepare: async (world) => {
+        await twoOwners(world);
+        await sound(world);
+      },
     });
     const rows = screen.getAllByTestId('project-row');
 
@@ -547,16 +564,7 @@ describe('the bar', () => {
   });
 
   it('S-23 two files, a message about Note and a failed save: each on its own', async () => {
-    const note = toJsonText({
-      ...(JSON.parse(sheet(SCHEMA_Z)) as object),
-      nodes: [
-        { id: 'n_1', type: 'client', name: 'A' },
-        { id: 'n_2', type: 'note', name: 'N' },
-      ],
-    });
-    const { tap, user } = await open(TWO, {
-      prepare: async (world) => (await twoOwners(world), await world.put(SCHEMA_Z.file, note)),
-    });
+    const { tap, user } = await open(TWO, { prepare: twoOwnersAndNote });
     const [first, second] = [USUAL, BAR.ru(schemaA.file, schemaB.name, schemaA.name)];
     const NOTE = 'убрана 1 связь, подключённая к узлу Note';
 
@@ -638,7 +646,10 @@ describe('S-25 the focus after the close button', () => {
 
   it('the contracts, the list: «К схеме»; one contract: «К списку»', async () => {
     const { user } = await open(TWO, {
-      prepare: async (world) => (await twoOwners(world), await putContracts(world, SCHEMA_Z)),
+      prepare: async (world) => {
+        await twoOwners(world);
+        await putContracts(world, SCHEMA_Z);
+      },
     });
 
     await contracts(user);

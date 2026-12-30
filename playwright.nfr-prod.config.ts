@@ -15,7 +15,7 @@ export default defineConfig({
   timeout: 900_000,
   workers: 1,
   // in CI a forgotten `test.only` is an error, not a green run of one test
-  forbidOnly: !!process.env.CI,
+  forbidOnly: Boolean(process.env.CI),
   // a page reload in the middle of a series fails fast instead of waiting for the test timeout
   use: { baseURL: `http://localhost:${PORT}`, actionTimeout: 30_000, navigationTimeout: 30_000 },
   webServer: {

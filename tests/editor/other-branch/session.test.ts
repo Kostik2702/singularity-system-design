@@ -245,7 +245,11 @@ describe('S-18 what writes no contracts does not touch the file of F', () => {
     ],
     [
       'a node is moved after the view was opened',
-      async (world) => (await world.open().contracts.enter(), move(world)),
+      async (world) => {
+        await world.open().contracts.enter();
+
+        return move(world);
+      },
     ],
     ['the contracts are read for an export', (world) => world.open().contracts.readForExport()],
   ])('%s', async (label, act) => {

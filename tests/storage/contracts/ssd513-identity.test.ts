@@ -135,7 +135,7 @@ async function projectWith(
     await fs.writeFile(path.join(world.schemas, name), own.get(name)!);
   }
 
-  await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
   return ok(await openProject(world.adapter, world.dir));
 }

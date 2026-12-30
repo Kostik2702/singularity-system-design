@@ -78,7 +78,7 @@ function pointsOf(pathData: string): Point[] {
       throw new Error(`d: ${pathData}`);
     }
 
-    points.push({ x: +tokens[i]!, y: +tokens[i + 1]! });
+    points.push({ x: Number(tokens[i]!), y: Number(tokens[i + 1]!) });
     i += command === 'Q' ? 4 : 2;
   }
 
@@ -286,11 +286,11 @@ async function entersFromOutside(page: Page, box: Box, id?: string): Promise<str
   const end = samples[samples.length - 1]!;
   const before = samples[samples.length - 6]!; // about 10 px before the end
   const isInside = strictlyIn(before, box, 0);
-  const dx = end.x - before.x,
-    dy = end.y - before.y;
+  const dx = end.x - before.x;
+  const dy = end.y - before.y;
   // inwards means towards the node centre
-  const centerX = box.x + box.width / 2,
-    centerY = box.y + box.height / 2;
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
   const isTowards = dx * (centerX - end.x) + dy * (centerY - end.y) > 0;
 
   if (isInside) {
@@ -383,7 +383,7 @@ async function expectClickOnLegKeepsShape(page: Page, { first, legs, i, log }: L
       const element = document.elementFromPoint(x, y);
 
       return (
-        !!element?.closest('[data-testid=canvas-edge]') &&
+        Boolean(element?.closest('[data-testid=canvas-edge]')) &&
         !element?.closest('[data-testid=canvas-waypoint]')
       );
     }, point);
@@ -578,8 +578,8 @@ test.describe('UX-02: маршрут связи после изломов', () =
       { id: 'e_1', from: 'n_a', to: 'n_b', waypoints: [{ x: 900, y: 120 }] },
       { id: 'e_2', from: 'n_b', to: 'n_a', waypoints: [{ x: -96, y: 480 }] },
     ]);
-    const firstBox = await nodeBox(page, 'Alpha'),
-      bounds = await nodeBox(page, 'Beta');
+    const firstBox = await nodeBox(page, 'Alpha');
+    const bounds = await nodeBox(page, 'Beta');
 
     for (const [id, target] of [
       ['e_1', bounds],

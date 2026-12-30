@@ -57,7 +57,7 @@ for (const [entryStem, contractsStem] of [
       await adapter.remove(adapter.join(project.dir, manifest.schemas[0].file));
       manifest.schemas[0].file = `schemas/${entryStem}.json`;
       await adapter.writeText(adapter.join(project.dir, 'schemas', `${entryStem}.json`), text);
-      await adapter.writeText(projectJson, JSON.stringify(manifest, null, 2) + '\n');
+      await adapter.writeText(projectJson, `${JSON.stringify(manifest, null, 2)}\n`);
       project = ok(await openProject(adapter, project.dir));
       const id = project.manifest.schemas[0]!.id;
       const schemas = adapter.join(project.dir, 'schemas');

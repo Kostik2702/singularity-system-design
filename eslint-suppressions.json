@@ -1111,7 +1111,7 @@
   },
   "tests/e2e/contracts/support/world.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 14
+      "count": 13
     }
   },
   "tests/e2e/contracts/undo-contracts.spec.ts": {
@@ -2777,9 +2777,6 @@
   "tests/storage/stale-project/rename-last-read.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/max-comment-lines": {
-      "count": 1
     }
   },
   "tests/storage/stale-project/root.test.ts": {

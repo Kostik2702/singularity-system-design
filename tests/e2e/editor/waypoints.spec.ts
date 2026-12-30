@@ -198,7 +198,8 @@ test.describe('Ручки изломов', () => {
     // the handle lies on top: its centre hits it, not the line or the sheet
     const handleCentre = await centreOf(bendHandles(page).first());
     const isHandleHit = await page.evaluate(
-      ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-testid=canvas-waypoint]'),
+      ({ x, y }) =>
+        Boolean(document.elementFromPoint(x, y)?.closest('[data-testid=canvas-waypoint]')),
       handleCentre,
     );
 

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // Whether the system menu opens is read from a refused `contextmenu`; each test also has a place with the opposite
-// answer. See docs/code/testing.md, "platform".
+// answer. See docs/code/testing.md, "tests/e2e/platform".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { enterContracts, http, schemaText } from '@tests/e2e/contracts/support/world';
 import {

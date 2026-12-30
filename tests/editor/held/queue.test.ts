@@ -28,7 +28,11 @@ describe('the order of what is confirmed', () => {
     const { created, gate } = await creating(world);
     const order: string[] = [];
     const note = (what: string, action: Promise<unknown>) =>
-      action.then((result) => (order.push(what), result));
+      action.then((result) => {
+        order.push(what);
+
+        return result;
+      });
     const all = [
       note('B1', world.session.rename(world.entryB.id, 'B1')),
       note('A1', world.session.rename(A.id, 'A1')),

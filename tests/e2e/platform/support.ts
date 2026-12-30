@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // The built app with a fake Tauri: the dev server of playwright.config.ts cannot show what only the build does. See
-// docs/code/testing.md, "platform".
+// docs/code/testing.md, "tests/e2e/platform".
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';

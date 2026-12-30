@@ -447,7 +447,14 @@ describe('S-10 очередь с 200 сообщениями', () => {
     const reads = { e2: 0, schemaEdges: 0 };
     const doc = file({ e1 });
 
-    Object.defineProperty(doc.edges, 'e2', { enumerable: true, get: () => (reads.e2++, e2) });
+    Object.defineProperty(doc.edges, 'e2', {
+      enumerable: true,
+      get: () => {
+        reads.e2++;
+
+        return e2;
+      },
+    });
     const base = schema();
     const graph = {
       nodes: base.nodes,

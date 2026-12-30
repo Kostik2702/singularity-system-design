@@ -201,8 +201,6 @@ async function bringBack({ seat, one, whole }: Walk, entries: RawEntry[]): Promi
 
   await world.put(was!.file, was!.sheet);
   await world.edit((all) => [{ id, file: was!.file, name: was!.name }, ...all]);
-
-  return;
 }
 
 async function harm({ seat, steps }: Walk, { kind, seedOf }: Harm): Promise<void> {
@@ -403,14 +401,14 @@ describe('S-34 nothing is lost: the calls are those made before the ticket (take
       expect(seat.open()).toBe(SCHEMA_Y.id);
     },
     'opens Z': (seat) => seat.select(SCHEMA_Z.id),
-    'starts over, no file': async (seat) => (
-      await seat.world.remove(CONTRACTS_PATH_X),
-      await over(seat)
-    ),
-    'starts over, a damaged file': async (seat) => (
-      await seat.world.put(CONTRACTS_PATH_X, 'not json'),
-      await over(seat)
-    ),
+    'starts over, no file': async (seat) => {
+      await seat.world.remove(CONTRACTS_PATH_X);
+      await over(seat);
+    },
+    'starts over, a damaged file': async (seat) => {
+      await seat.world.put(CONTRACTS_PATH_X, 'not json');
+      await over(seat);
+    },
     'exports the project': (seat) => runExport(requested(seat)),
   };
   const REFERENCE: Record<string, string[]> = {

@@ -502,7 +502,7 @@ describe('S-5 фокус после «Удалить контракт» в де�
     left: string[];
   }
 
-  const UNDO_STEPS: FocusCase[] = [
+  const FOCUS_CASES: FocusCase[] = [
     { titles: ['A', 'B', 'C'], filter: '', title: 'B', focus: 'row C', left: ['A'] },
     { titles: ['A', 'B', 'C'], filter: '', title: 'C', focus: 'row B', left: ['A'] },
     {
@@ -530,7 +530,7 @@ describe('S-5 фокус после «Удалить контракт» в де�
     { titles: ['A'], filter: '', title: 'A', focus: 'BUTTON Add contract', left: [] },
   ];
 
-  for (const { titles, filter, title, focus, left } of UNDO_STEPS) {
+  for (const { titles, filter, title, focus, left } of FOCUS_CASES) {
     it(`${JSON.stringify(titles)}, фильтр «${filter}», ${title} -> ${focus}`, async () => {
       const store = titled(...titles);
       const { user } = await open(store);

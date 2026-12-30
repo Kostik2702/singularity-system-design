@@ -623,7 +623,7 @@ function rowAt(work: Work, place: number) {
 }
 
 /** `false` means a different action was drawn */
-function hasEditedRow(work: Work, i: number, { kind, place }: Draw): boolean {
+function editRow(work: Work, i: number, { kind, place }: Draw) {
   const row = rowAt(work, place);
 
   if (kind <= 1 && row !== null) {
@@ -653,7 +653,7 @@ function hasEditedRow(work: Work, i: number, { kind, place }: Draw): boolean {
   return false;
 }
 
-function hasMovedRow(work: Work, { kind, place }: Draw): boolean {
+function moveRow(work: Work, { kind, place }: Draw) {
   const row = rowAt(work, place);
 
   if (kind === 3 && row !== null && place > 0) {
@@ -696,7 +696,7 @@ function doAction(work: Work, i: number) {
   const place = work.nextInteger(Math.max(work.model.length, 1));
   const draw = { place, kind: work.nextInteger(7) };
 
-  if (hasEditedRow(work, i, draw) || hasMovedRow(work, draw)) {
+  if (editRow(work, i, draw) || moveRow(work, draw)) {
     return;
   }
 

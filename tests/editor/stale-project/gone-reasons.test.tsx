@@ -199,7 +199,10 @@ describe('S-21 every other refusal keeps its words', () => {
     ],
     [
       'y.json is erased, project.json is damaged',
-      async (world) => (await world.remove(SCHEMA_Y.file), await world.put(MANIFEST, '<<<<<<<')),
+      async (world) => {
+        await world.remove(SCHEMA_Y.file);
+        await world.put(MANIFEST, '<<<<<<<');
+      },
       'opens',
       (world) => `${OPEN.ru} ${readRefusal(file(world, SCHEMA_Y))}`,
     ],

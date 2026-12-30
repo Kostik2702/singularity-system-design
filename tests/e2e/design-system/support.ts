@@ -54,7 +54,7 @@ export async function openGallery(page: Page, theme: Theme): Promise<void> {
   await page.mouse.move(0, 0);
 }
 
-const harnessUrl = '/@fs' + fileURLToPath(new URL('./live-harness.js', import.meta.url));
+const harnessUrl = `/@fs${fileURLToPath(new URL('./live-harness.js', import.meta.url))}`;
 
 export async function openLive(page: Page, theme: Theme): Promise<void> {
   await openGallery(page, theme);

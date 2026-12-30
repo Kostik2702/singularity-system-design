@@ -408,7 +408,6 @@ describe('S-14 an undo after the return leaves X in the project as it was before
 interface TwoEdits {
   first: (stage: Stage) => void;
   file: string;
-  second: string;
   then: (stage: Stage) => void;
   pair: object;
   title: string;
@@ -421,7 +420,6 @@ describe('S-15 an edit between the writes of the return: the disk has what the s
       {
         first: (stage) => stage.reverse(),
         file: SCHEMA_X.file,
-        second: 'its undo',
         then: (stage) => stage.editor().undo(),
         pair: FORWARD,
         title: 'loaded',
@@ -432,7 +430,6 @@ describe('S-15 an edit between the writes of the return: the disk has what the s
       {
         first: (stage) => stage.reverse(),
         file: CONTRACTS_PATH_X,
-        second: 'its undo',
         then: (stage) => stage.editor().undo(),
         pair: FORWARD,
         title: 'loaded',
@@ -443,7 +440,6 @@ describe('S-15 an edit between the writes of the return: the disk has what the s
       {
         first: (stage) => stage.retitle('w'),
         file: SCHEMA_X.file,
-        second: 'a reversal',
         then: (stage) => stage.reverse(),
         pair: REVERSED,
         title: 'w',
@@ -454,7 +450,6 @@ describe('S-15 an edit between the writes of the return: the disk has what the s
       {
         first: (stage) => stage.move(4),
         file: SCHEMA_X.file,
-        second: 'a field',
         then: (stage) => stage.retitle('w'),
         pair: FORWARD,
         title: 'w',

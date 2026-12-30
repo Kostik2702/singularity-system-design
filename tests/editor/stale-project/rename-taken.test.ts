@@ -184,13 +184,13 @@ describe('S-4: not X alone is lost, or another schema is renamed', () => {
   });
 });
 
-/** The lists were recorded by this very file, before saves learned to find a moved schema. */
 interface UndoneWrite {
   edit: (stage: Stage) => void;
   first: string[];
   next: string[];
 }
 
+/** The lists were recorded by this very file, before saves learned to find a moved schema. */
 describe('S-9: X is in its place: the calls are what they were, with «Отменить» in the middle too', () => {
   const [look, put] = ['readText project.json', 'writeText project.json'];
   const [seen, sheet, contracts] = [
@@ -202,7 +202,7 @@ describe('S-9: X is in its place: the calls are what they were, with «Отме�
   const contractsSteps = [look, seen, contracts, look, put];
 
   it.each<[string, UndoneWrite]>([
-    // "Cancel" leaves the disk behind the window, so the same save writes the part once more
+    // "Undo" leaves the disk behind the window, so the same save writes the part once more
     [
       'the sheet',
       { edit: (stage) => stage.move(50), first: [...sheetSteps, ...sheetSteps], next: [] },

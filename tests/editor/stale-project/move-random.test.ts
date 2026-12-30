@@ -1,5 +1,5 @@
 // @vitest-environment node
-// See docs/code/testing.md, "editor/stale-project: random runs with an acting program".
+// See docs/code/testing.md, "tests/editor/stale-project: random runs with an acting program".
 import { afterEach, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf } from '@/storage/projects';
@@ -1462,9 +1462,9 @@ async function run(
     const sheetFile = room.path(entry.file);
     // refused before, that save goes on here: over the sheet of X what lies there stays
     const isLaidByOther = changes(room.path(contractsFileOf(entry.file)))?.who === 'outside';
-    const isStays = isPressed && isLaidByOther && foundSheet(sheetFile, { isStillNeeded: true });
+    const isStaying = isPressed && isLaidByOther && foundSheet(sheetFile, { isStillNeeded: true });
 
-    if (isStays) {
+    if (isStaying) {
       note('created, what lay there stays');
     } else if (flat(there) === flat(doc)) {
       note('created, X came back whole');

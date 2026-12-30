@@ -448,7 +448,7 @@ describe('tauri storage: a long text (NFR-21b)', () => {
   });
 
   it('the bytes handed to the command are those of TextEncoder', async () => {
-    const text = 'я'.repeat(SLICED_ABOVE_CHARS) + '😀€a';
+    const text = `${'я'.repeat(SLICED_ABOVE_CHARS)}😀€a`;
 
     await storage.writeText('/work/f.txt', text);
     const sent = ipc.invoke.mock.calls.find(([command]) => command === 'write_file_atomic')?.[1];
@@ -627,10 +627,10 @@ describe('tauri storage: the changes of one path go in the order of the calls (S
 
     expect(await storage.readText('/work/c.json')).toBe(long);
     await write;
-    const second = storage.writeText('/work/c.json', long + 'x');
+    const second = storage.writeText('/work/c.json', `${long}x`);
 
     expect(await storage.exists('/work/c.json')).toBe(true);
-    expect((await storage.readBytes('/work/c.json')).length).toBe(bytesOf(long + 'x').length);
+    expect((await storage.readBytes('/work/c.json')).length).toBe(bytesOf(`${long}x`).length);
     await second;
   });
 

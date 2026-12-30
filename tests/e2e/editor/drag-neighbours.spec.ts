@@ -303,7 +303,7 @@ test('S-7 a drag there and back, within a cell and through the same cells, is on
   expect(await changed(page, pressUndo)).toEqual(start);
 });
 
-// ---- The pen and the finger
+// the mouse of Playwright sends neither a pen nor a finger: their events go to the browser by CDP
 
 type Mouse = 'mousePressed' | 'mouseMoved' | 'mouseReleased';
 
@@ -570,8 +570,6 @@ test('S-4 a pen and a finger pull a bend as the mouse does: one step each', asyn
   expect(await changed(page, pressUndo)).toEqual(byPen);
   expect(await changed(page, pressUndo)).toEqual(start);
 });
-
-// ---- What else can happen to the link in the middle of a drag
 
 function click(page: Page, id: string) {
   return byTestId(page, id).evaluate((element) => (element as HTMLElement).click());

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // The list just read takes the focus only when nobody else needs it; every move of the focus is recorded. See
-// docs/code/testing.md, "projects".
+// docs/code/testing.md, "tests/e2e/projects".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openEmptySheet } from '@tests/e2e/editor/support';
 import {

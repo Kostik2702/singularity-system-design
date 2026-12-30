@@ -255,18 +255,18 @@ describe('S-17 a schema that is on the disk, or cannot be judged, stays in the l
     ['only the entry was removed', ({ world }) => dropEntry(world, SCHEMA_Y), true],
     [
       'the entry was removed, y.json is damaged',
-      async ({ world }) => (
-        await dropEntry(world, SCHEMA_Y),
-        await world.put(SCHEMA_Y.file, 'not json')
-      ),
+      async ({ world }) => {
+        await dropEntry(world, SCHEMA_Y);
+        await world.put(SCHEMA_Y.file, 'not json');
+      },
       true,
     ],
     [
       'the entry was removed, y.json cannot be read',
-      async ({ world, tap }) => (
-        await dropEntry(world, SCHEMA_Y),
-        tap.break('readBytes', SCHEMA_Y.file)
-      ),
+      async ({ world, tap }) => {
+        await dropEntry(world, SCHEMA_Y);
+        tap.break('readBytes', SCHEMA_Y.file);
+      },
       true,
     ],
     ['project.json is damaged', ({ world }) => world.put(MANIFEST, '<<<<<<< HEAD'), false],
@@ -447,7 +447,11 @@ it('a schema whose id has a quote in it leaves the list as any other, the focus 
   const odd: Seed = { ...SCHEMA_Y, id: 'a"]b' };
   const { world, user } = await enter({ seeds: [SCHEMA_X, odd, SCHEMA_Z] });
   const errors: string[] = [];
-  const raised = (event: ErrorEvent) => (event.preventDefault(), void errors.push(event.message));
+  const raised = (event: ErrorEvent) => {
+    event.preventDefault();
+    errors.push(event.message);
+  };
+
   const thrown = (cause: unknown) => {
     errors.push(String(cause));
   };

@@ -1,4 +1,5 @@
-// Auto-repeat of a held Enter must not press btn-back; a new Enter still does. See docs/code/testing.md, "projects".
+// Auto-repeat of a held Enter must not press btn-back; a new Enter still does. See docs/code/testing.md,
+// "tests/e2e/projects".
 import { expect, test, type Page } from '@playwright/test';
 import { backToProjects, gotoProjects, row, rows, byTestId } from './support';
 

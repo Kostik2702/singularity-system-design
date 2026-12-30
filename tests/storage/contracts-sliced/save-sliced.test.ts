@@ -114,7 +114,11 @@ describe('T517-S saveContracts in slices', () => {
     let count = 0;
 
     (globalThis as { scheduler?: unknown }).scheduler = {
-      yield: () => (count++, Promise.resolve()),
+      yield: () => {
+        count++;
+
+        return Promise.resolve();
+      },
     };
     const next = docOf(schema.id, 'v1', 6);
 

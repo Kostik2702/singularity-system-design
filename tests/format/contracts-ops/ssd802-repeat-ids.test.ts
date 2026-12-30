@@ -377,7 +377,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
     session.model = last.after;
   }
 
-  function hasChangedList(session: Session, drawn: Drawn): boolean {
+  function changeList(session: Session, drawn: Drawn) {
     const { length } = session.model;
 
     if (drawn.kind < 4 && length > 0) {
@@ -405,7 +405,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
 
     const drawn = { step, place, partId, kind: session.nextInteger(12) };
 
-    if (hasChangedList(session, drawn)) {
+    if (changeList(session, drawn)) {
       return;
     }
 

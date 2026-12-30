@@ -47,6 +47,11 @@ describe('limitedMoves', () => {
       },
     ],
     [
+      '-8000 is not beyond: an axis that does not move stays',
+      move({ x: -8000, y: 0 }, { x: -8000, y: 12 }),
+      { x: -8000, y: 12 },
+    ],
+    [
       '8000 pushed outward goes to the last place',
       move({ x: 8000, y: 0 }, { x: 8016, y: 0 }),
       { x: 7992, y: 0 },

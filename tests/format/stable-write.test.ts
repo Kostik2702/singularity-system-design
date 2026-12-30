@@ -129,7 +129,9 @@ describe('П7: одна и та же модель, полученная разн
     const permutations: Op[][] = [];
     const permute = (rest: Op[], taken: Op[]) => {
       if (rest.length === 0) {
-        return void permutations.push(taken);
+        permutations.push(taken);
+
+        return;
       }
 
       rest.forEach((op, i) => permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...taken, op]));

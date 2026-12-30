@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // The page of the window died and is loaded again, with the built app and a fake Tauri. See docs/code/testing.md,
-// "platform".
+// "tests/e2e/platform".
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';

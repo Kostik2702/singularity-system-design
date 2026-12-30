@@ -1,4 +1,4 @@
-// See docs/code/testing.md, "model/schema".
+// See docs/code/testing.md, "src/model/schema".
 import { describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { blankSchema } from '@/model/fixtures';

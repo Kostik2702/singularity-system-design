@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // Yellow bars scroll in an area of their own, red ones and the sheet stay on screen; real wheel, mouse and keys. See
-// docs/code/testing.md, "projects".
+// docs/code/testing.md, "tests/e2e/projects".
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickEdge, enterContracts } from '@tests/e2e/contracts/support/world';
 import {

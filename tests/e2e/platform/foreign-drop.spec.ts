@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // A foreign file, link or text dropped past a field opens nothing and changes nothing. Drops are sent by the protocol
-// command. See docs/code/testing.md, "platform".
+// command. See docs/code/testing.md, "tests/e2e/platform".
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {

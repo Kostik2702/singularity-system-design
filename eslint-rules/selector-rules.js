@@ -49,8 +49,9 @@ const CHECKS = {
     ].join(', '),
   },
   'no-void-arrow': {
-    message: 'No `() => void act()`: use braces or a named function.',
-    selector: 'ArrowFunctionExpression > UnaryExpression[operator="void"].body',
+    message: 'No `() => void act()` and no `return void act()`: give the action a line of its own.',
+    selector:
+      ':matches(ArrowFunctionExpression, ReturnStatement) > UnaryExpression[operator="void"]',
   },
   'no-condition-in-spread': {
     message: 'No condition inside `...`: add the field with an `if`.',

@@ -2795,7 +2795,14 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
 
   it.each([
     ['a move without buttons', () => move(0)],
-    ['the release of the next press', () => (press(), lift())],
+    [
+      'the release of the next press',
+      () => {
+        press();
+
+        return lift();
+      },
+    ],
   ])('the release got lost after a drag: %s ends the wait', async (_, end) => {
     const { session } = await setup();
 

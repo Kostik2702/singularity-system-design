@@ -1,4 +1,4 @@
-// See docs/code/testing.md, "model/ops".
+// See docs/code/testing.md, "src/model/ops".
 import { produce } from 'immer';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';

@@ -49,7 +49,13 @@ async function ended(stage: Stage, done: Promise<unknown>) {
 describe('S-3 the release is lost after a move', () => {
   it.each([
     ['a move without a button', () => mouse.move(0)],
-    ['the next press and its release', () => (mouse.press(), mouse.release())],
+    [
+      'the next press and its release',
+      () => {
+        mouse.press();
+        mouse.release();
+      },
+    ],
     ['pointercancel', () => mouse.cancel()],
   ])('%s ends the wait', async (_, event) => {
     const { stage, done } = await pressed(create);

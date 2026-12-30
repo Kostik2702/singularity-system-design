@@ -44,14 +44,19 @@ The real right click, real text rectangles and the built page are in
 listener next to what may get in its way, and where `main.tsx` installs it. jsdom has no layout:
 `elementFromPoint` and the rectangles of a range are set by hand.
 
-## model/ops
+## src/i18n: loading of translation files
+
+`src/i18n/loading.test.ts`: how translation files load. The shared setup (`vitest-setup.ts`) does not reach
+here: every test takes a fresh copy of the module, and on import it builds the i18next store anew, with `en` only.
+
+## src/model/ops
 
 `src/model/ops/ops.prototype-keys.test.ts`: every operation of the model with an id that is a key of
 `Object.prototype` behaves exactly like the same operation with an ordinary id, on an Immer draft and on a plain
 object, and no builtin gains a key. The reserved ids (`__proto__`, `constructor`, `prototype`) are refused instead.
 The expected values are written by hand for each case; the run with an ordinary id is a second implementation.
 
-## model/schema
+## src/model/schema
 
 `src/model/schema/drop-note-edges.registry.test.ts` holds the registry contract of `dropNoteEdges`: the decision
 table, a single count, and `takesEdges` taken from the registry. The expectations are written by hand.
@@ -72,7 +77,7 @@ Suites on a project another window or program changes under the open one. Expect
 - `journal.test.ts`: the lists of storage calls were taken on commit 42eb96c, before the storage looked at the schema file, and typed in. Since then one call was added: the schema file is read once, after project.json and before the first write.
 - `rename-last-read.test.ts`: the change of the other program comes right after reading number n of x.json ended, and every file is compared byte for byte with what lay there once that program was done.
 
-## design-system
+## tests/e2e/design-system
 
 Browser tests of the component gallery and of the screens built from it. Expectations are written by hand.
 
@@ -85,7 +90,7 @@ Browser tests of the component gallery and of the screens built from it. Expecta
   pixels: computed style does not show a window-coloured backplate under letters, and a pseudo-element without
   `content` has computed colours but no frame. The look outside this mode is held by `snapshots.spec.ts`.
 
-## platform
+## tests/e2e/platform
 
 The tests use the real build of the app with a fake Tauri (`support.ts`); the real window is checked by a person
 (`tests/manual/desktop.md`).
@@ -102,7 +107,7 @@ The tests use the real build of the app with a fake Tauri (`support.ts`); the re
   a project open says so once, over the list, and offers to return to the project.
 - `system-menu.spec.ts`: a test cannot see the menu, so it reads whether `contextmenu` was refused.
 
-## projects
+## tests/e2e/projects
 
 Browser tests of the list of projects and of what happens to a project's files.
 
@@ -176,7 +181,7 @@ the lines the suites print, so keep their wording. Shared helpers: `support/nfr.
   reads warm up the JIT; the minimum of two reads and the median of three pages remove a rare jump. Each page is new,
   because a document held in one slot shows at the first read only.
 
-## editor/stale-project: random runs with an acting program
+## tests/editor/stale-project: random runs with an acting program
 
 `move-random.test.ts` plays random runs through the session: the person edits, saves, renames, deletes, leaves or closes,
 and before any call of the storage another program takes the entry of X out, erases or replaces its files, and any call
@@ -298,7 +303,7 @@ for; a counter under its threshold means the runs no longer reach that case. The
   X was not changed under; what the gesture has put into X is on the disk at the end; the new schema is open exactly
   when nothing changed X.
 
-## editor/stale-project: scripted losses of a schema
+## tests/editor/stale-project: scripted losses of a schema
 
 The other suites of the folder script one loss each: another program moves, erases or replaces the files of the open schema X
 at a named call of the storage, and what lies on the disk is read past the application. The stages are shared: `stage.ts`

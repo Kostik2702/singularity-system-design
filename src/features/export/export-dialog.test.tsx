@@ -380,8 +380,16 @@ describe('ExportDialog', () => {
   it('gives the picture renderer the stamp data of the schema', async () => {
     const jobs: SheetJob[] = [];
     const renderer: SheetRenderer = {
-      png: async (job) => (jobs.push(job), new Uint8Array([1])),
-      svg: async (job) => (jobs.push(job), ''),
+      png: async (job) => {
+        jobs.push(job);
+
+        return new Uint8Array([1]);
+      },
+      svg: async (job) => {
+        jobs.push(job);
+
+        return '';
+      },
     };
     const { user, project } = await setup({ renderer });
 

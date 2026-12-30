@@ -99,7 +99,8 @@ describe.each([
       expect(text).not.toContain(RAW);
       expect(text).not.toMatch(/future|undefined|NaN/);
       expect(text).not.toContain(': .');
-      screen.getAllByRole('heading');
+      expect(screen.getAllByRole('heading')).toHaveLength(1);
+      cleanup();
     }
   });
 });

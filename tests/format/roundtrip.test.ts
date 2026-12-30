@@ -98,9 +98,9 @@ describe('П1: неканоническая раскладка на входе �
   const variants: Record<string, string> = {
     'отступ 4 и нет перевода строки в конце': JSON.stringify(value, null, 4),
     'в одну строку': JSON.stringify(value),
-    'отступ табуляцией и CRLF': JSON.stringify(value, null, '\t').replaceAll('\n', '\r\n') + '\r\n',
-    'ключи в обратном порядке': JSON.stringify(reverseKeys(value), null, 2) + '\n',
-    'лишние пустые строки в конце': canonical + '\n\n',
+    'отступ табуляцией и CRLF': `${JSON.stringify(value, null, '\t').replaceAll('\n', '\r\n')}\r\n`,
+    'ключи в обратном порядке': `${JSON.stringify(reverseKeys(value), null, 2)}\n`,
+    'лишние пустые строки в конце': `${canonical}\n\n`,
   };
 
   it.each(Object.entries(variants))('%s', (_label, input) => {
@@ -115,7 +115,7 @@ describe('П1: неканоническая раскладка на входе �
 describe('П1: ведущий BOM', () => {
   it('срезается при чтении схемы и не пишется обратно', () => {
     const text = readFixture('good', 'chat-overview.schema.json');
-    const withBom = '﻿' + text;
+    const withBom = `\uFEFF${text}`;
     const result = parseSchemaFile(withBom);
 
     expect(result.ok).toBe(true);
@@ -128,13 +128,13 @@ describe('П1: ведущий BOM', () => {
   it('срезается при чтении project.json', () => {
     const text = readFixture('good', 'chat-app.project.json');
 
-    expect(parseProjectFile('﻿' + text).ok).toBe(true);
-    expect(serializeProject(mustParseProject('﻿' + text))).toBe(text);
+    expect(parseProjectFile(`\uFEFF${text}`).ok).toBe(true);
+    expect(serializeProject(mustParseProject(`\uFEFF${text}`))).toBe(text);
   });
 
   it('BOM не в начале файла остаётся ошибкой разбора, а не молча срезается', () => {
     const text = readFixture('good', 'chat-overview.schema.json');
 
-    expect(parseSchemaFile(' ﻿' + text).ok).toBe(false);
+    expect(parseSchemaFile(` \uFEFF${text}`).ok).toBe(false);
   });
 });

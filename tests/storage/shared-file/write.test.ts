@@ -136,8 +136,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
   ];
 
   for (const { label, spoil, action, act, code, changes } of SPOILED) {
-    // the source of `spoil` stands in the name, as the table of this test had it
-    it(`S-7 the shared file ${label}: ${spoil}${action}`, async () => {
+    it(`S-7 the shared file ${label}: ${action}`, async () => {
       const world = await broken({ kind });
 
       await putContracts(world, SCHEMA_Z);

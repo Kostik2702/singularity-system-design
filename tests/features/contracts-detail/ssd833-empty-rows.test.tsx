@@ -457,7 +457,9 @@ function parseOutcomes(part: string[]) {
     const caption = /^\*\*Ответ ?([^*]*)\*\*$/.exec(block);
 
     if (caption) {
-      return void out.push([caption[1]!, '', [], [], '']);
+      out.push([caption[1]!, '', [], [], '']);
+
+      return;
     }
 
     const last = out.at(-1)!;

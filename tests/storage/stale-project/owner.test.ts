@@ -750,7 +750,11 @@ it('control: `refused` sees a changed byte, a new file and a new empty folder', 
     const world = await memoryWorld();
 
     await expect(
-      refused(world, { code: 'io' }, async () => (await act(world), no)),
+      refused(world, { code: 'io' }, async () => {
+        await act(world);
+
+        return no;
+      }),
     ).rejects.toThrow();
   }
 });

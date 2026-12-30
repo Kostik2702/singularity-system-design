@@ -167,12 +167,12 @@ const PLANS: Record<Act | 'autosave', [Plan, Plan]> = {
   autosave: [ONCE, LONG],
 };
 
-/** One sample of busy time; it ends with the autosave done, so that the next sample does not measure it. */
 interface Sample {
   index: number;
   tag: string;
 }
 
+/** One sample of busy time; it ends with the autosave done, so that the next sample does not measure it. */
 async function actSample(page: Page, act: Act, { index, tag }: Sample): Promise<number> {
   const target = nodes(page).nth(index);
   const { x, y } = await centre(page, index);
