@@ -5,7 +5,7 @@ Playwright. The layers and their dependencies are described in [process.md](../p
 
 ## Rule `local/no-literal-of-constant`
 
-`eslint-rules/no-literal-of-constant.js`
+`eslint-rules/no-literal-of-constant/index.js`
 
 - A string that a map of constants holds is not written again: it is taken from the map.
 - Which map a string belongs to is decided by the type expected at its place. The same word in an unrelated list of

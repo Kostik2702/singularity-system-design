@@ -4,7 +4,7 @@ import { RuleTester, type Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { vi } from 'vitest';
 import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
-import rule from './no-literal-of-constant.js';
+import rule from './no-literal-of-constant/index.js';
 import { TYPED_LINT_TIMEOUT } from './rule-tester.js';
 
 vi.setConfig({ testTimeout: TYPED_LINT_TIMEOUT });

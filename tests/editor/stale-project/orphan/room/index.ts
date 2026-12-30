@@ -8,9 +8,9 @@ import { NodeFsAdapter } from '@tests/storage/node-fs-adapter';
 import { SCHEMA_X, SCHEMA_Z, makeWorld, toJsonText } from '@tests/storage/stale-project/support';
 import type { World } from '@tests/storage/stale-project/support';
 import { CONTRACTS_PATH_X, waitUntil } from '@tests/editor/stale-project/stage';
-import { Calls } from './room/calls';
-import { filesOf, lossesOf } from './room/files';
-import { handsOf, openRoom } from './room/window';
+import { Calls } from './calls';
+import { filesOf, lossesOf } from './files';
+import { handsOf, openRoom } from './window';
 
 const roots: string[] = [];
 

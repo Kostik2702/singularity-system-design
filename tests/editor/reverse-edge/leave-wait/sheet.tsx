@@ -2,11 +2,7 @@
 import { render } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { EditorProvider } from '@/editor';
-import {
-  CommandsOf,
-  type Commands,
-  type SheetProps,
-} from '@tests/editor/reverse-edge/leave-wait-commands';
+import { CommandsOf, type Commands, type SheetProps } from './commands';
 import type { ProjectSession } from './session';
 
 /** The sheet as the screen mounts it: one for every opening of a schema, gone with it. */

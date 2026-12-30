@@ -236,7 +236,7 @@ describe('writer: marks after a failed contracts write', () => {
     });
   });
 
-  it('(negative, no written): the part changed during a good contracts write (no throw) → dirty positions stay', async () => {
+  it('no isWritten: the part changed during a good contracts write (no throw) → dirty positions stay', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -251,7 +251,7 @@ describe('writer: marks after a failed contracts write', () => {
     expect(stage.flags()).toMatchObject({ half: true, hasUnsavedContracts: false });
   });
 
-  it('(reset): contracts left unrecorded, then the schema is replaced → the new one is clean (no phantom dirty)', async () => {
+  it('reset: contracts left unrecorded, then the schema is replaced → the new one is clean (no phantom dirty)', async () => {
     const stage = setup();
 
     stage.reverse();

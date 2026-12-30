@@ -2,7 +2,7 @@
  * The type expected at its place decides which map a string belongs to, so the same word elsewhere
  * stays. Needs `parserOptions.projectService`. See docs/code/project-setup.md.
  */
-import { wholeListValues, expectedValues } from './no-literal-of-constant/expected-values.js';
+import { wholeListValues, expectedValues } from './expected-values.js';
 import {
   literalReplacement,
   mergeNeeds,
@@ -10,24 +10,12 @@ import {
   importFixes,
   reference,
   wholeMapUnion,
-} from './no-literal-of-constant/fix.js';
-import {
-  isFixedSegment,
-  isNeverTouched,
-  namesFieldsInType,
-  stringValue,
-} from './no-literal-of-constant/literal-place.js';
-import {
-  buildMap,
-  candidateMaps,
-  chooseMaps,
-  isTaken,
-  localMapsOf,
-  projectPath,
-} from './no-literal-of-constant/maps.js';
-import { isCalledPlace, isOpenPlace } from './no-literal-of-constant/places.js';
-import { SCHEMA } from './no-literal-of-constant/schema.js';
-import { declaredDiscriminantValues, unionValues } from './no-literal-of-constant/union-values.js';
+} from './fix.js';
+import { isFixedSegment, isNeverTouched, namesFieldsInType, stringValue } from './literal-place.js';
+import { buildMap, candidateMaps, chooseMaps, isTaken, localMapsOf, projectPath } from './maps.js';
+import { isCalledPlace, isOpenPlace } from './places.js';
+import { SCHEMA } from './schema.js';
+import { declaredDiscriminantValues, unionValues } from './union-values.js';
 
 function typeServices(context) {
   const services = context.sourceCode.parserServices;

@@ -8,7 +8,7 @@ import { CONTRACTS_PHASE } from '@/common/constants/editor/contracts-phase';
 import { HISTORY_STEP } from '@/common/constants/editor/history-step';
 import { LOAD_STATUS } from '@/common/constants/features/load-status';
 import { DOM_EVENT } from '@/common/constants/shared/dom-event';
-import rule from './no-literal-of-constant.js';
+import rule from './no-literal-of-constant/index.js';
 import { TYPED_LINT_TIMEOUT } from './rule-tester.js';
 
 vi.setConfig({ testTimeout: TYPED_LINT_TIMEOUT });

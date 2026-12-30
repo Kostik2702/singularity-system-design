@@ -2099,7 +2099,7 @@
       "count": 7
     }
   },
-  "tests/editor/contracts-history/ct-t3.test.ts": {
+  "tests/editor/contracts-history/merge-and-limit.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
     }
@@ -2409,14 +2409,14 @@
       "count": 8
     }
   },
-  "tests/editor/reverse-edge/leave-wait.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "tests/editor/reverse-edge/leave-wait/files.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    }
+  },
+  "tests/editor/reverse-edge/leave-wait/index.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/editor/reverse-edge/leave-wait/project.ts": {
@@ -2714,11 +2714,6 @@
       "count": 7
     }
   },
-  "tests/editor/stale-project/orphan/room.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "tests/editor/stale-project/orphan/room/calls.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -2727,6 +2722,11 @@
   "tests/editor/stale-project/orphan/room/files.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    }
+  },
+  "tests/editor/stale-project/orphan/room/index.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
     }
   },
   "tests/editor/stale-project/orphan/room/window.ts": {

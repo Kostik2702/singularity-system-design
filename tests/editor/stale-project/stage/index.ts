@@ -5,10 +5,10 @@ import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { SCHEMA_X, SCHEMA_Z, memoryWorld } from '@tests/storage/stale-project/support';
 import type { Seed, World } from '@tests/storage/stale-project/support';
-import { docOf } from './move';
-import { CONTRACTS_PATH_X, callsOf, readersOf } from './stage/disk';
-import { putSeeds } from './stage/seeds';
-import { answersOf, handsOf, waitUntil } from './stage/session';
+import { docOf } from '@tests/editor/stale-project/move';
+import { CONTRACTS_PATH_X, callsOf, readersOf } from './disk';
+import { putSeeds } from './seeds';
+import { answersOf, handsOf, waitUntil } from './session';
 
 export { CONTRACTS_PATH_X, waitUntil };
 

@@ -7,7 +7,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import maxConditionParts from './eslint-rules/max-condition-parts.js';
 import dependencyRules from './.dependency-cruiser.cjs';
-import noLiteralOfConstant from './eslint-rules/no-literal-of-constant.js';
+import noLiteralOfConstant from './eslint-rules/no-literal-of-constant/index.js';
 import { STYLE_RULES, styleConfig } from './eslint-rules/style-config.js';
 import { PLAIN_STRING_PLACES } from './eslint-rules/plain-string-places.js';
 
