@@ -43,23 +43,29 @@ function show(reason: ContractsCorruptReason | undefined, detail?: string) {
 describe.each([
   [
     'en',
-    'invalid JSON on line 41',
-    'the file does not look like a contracts file (formatVersion)',
-    'the file does not look like a contracts file.',
+    {
+      json: 'invalid JSON on line 41',
+      shape: 'the file does not look like a contracts file (formatVersion)',
+      root: 'the file does not look like a contracts file.',
+    },
   ],
   [
     'ru',
-    'неверный JSON в строке 41',
-    'содержимое не похоже на файл контрактов (formatVersion)',
-    'содержимое не похоже на файл контрактов.',
+    {
+      json: 'неверный JSON в строке 41',
+      shape: 'содержимое не похоже на файл контрактов (formatVersion)',
+      root: 'содержимое не похоже на файл контрактов.',
+    },
   ],
   [
     'uk',
-    'неправильний JSON у рядку 41',
-    'вміст не схожий на файл контрактів (formatVersion)',
-    'вміст не схожий на файл контрактів.',
+    {
+      json: 'неправильний JSON у рядку 41',
+      shape: 'вміст не схожий на файл контрактів (formatVersion)',
+      root: 'вміст не схожий на файл контрактів.',
+    },
   ],
-] as const)('BlockedPanel corrupt in %s', (language, json, shape, root) => {
+] as const)('BlockedPanel corrupt in %s', (language, { json, shape, root }) => {
   beforeAll(async () => {
     await setLanguage(language);
     await ensureContractsNamespace();
@@ -100,7 +106,7 @@ describe.each([
 
 const PATH = 'schemas/orders.contracts.json';
 
-function showConflict(block: ContractsBlock, named = true) {
+function showConflict(block: ContractsBlock, { isNamed = true } = {}) {
   const t = ((key: string, options?: Record<string, unknown>) =>
     i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as Translate;
 
@@ -108,7 +114,7 @@ function showConflict(block: ContractsBlock, named = true) {
     <BlockedPanel
       block={block}
       schemaName="Orders"
-      ownerName={named ? 'Billing' : undefined}
+      ownerName={isNamed ? 'Billing' : undefined}
       isTrying={false}
       hasStartFailed={false}
       t={t}
@@ -212,7 +218,7 @@ describe.each([
   });
 
   it('without the name of the owner the id stands in the text', () => {
-    expect(showConflict(SHARED, false).text).toContain('sch_b');
+    expect(showConflict(SHARED, { isNamed: false }).text).toContain('sch_b');
   });
 });
 

@@ -11,7 +11,7 @@ import { Button, buttonVariantClass } from './button';
 afterEach(cleanup);
 
 // jsdom does not apply the Tailwind CSS, so the styles of the app are built here and their selectors are matched
-// against the rendered button: the check does not depend on how a variant is called (SSD-856).
+// against the rendered button: the check does not depend on how a variant is called.
 async function utilityRules(classes: string) {
   // Of the packages only Tailwind is read: the other imports are fonts, which have no utilities.
   const load = async (id: string, base: string) => {
@@ -37,9 +37,7 @@ async function utilityRules(classes: string) {
     }
 
     if (open[0] === '@layer utilities' && text.trim() !== '') {
-      const selector = open
-        .filter((part) => !part.startsWith('@'))
-        .reduce((parent, part) => part.replaceAll('&', `:is(${parent})`));
+      const selector = nestedSelector(open.filter((part) => !part.startsWith('@')));
 
       rules.push({ selector, declaration: text.trim() });
     }
@@ -50,6 +48,21 @@ async function utilityRules(classes: string) {
   }
 
   return rules;
+}
+
+/** Every `&` of an inner selector stands for the selector around it. */
+function nestedSelector([outer, ...inner]: string[]) {
+  if (outer === undefined) {
+    throw new Error('a declaration outside any selector');
+  }
+
+  let selector = outer;
+
+  for (const part of inner) {
+    selector = part.replaceAll('&', `:is(${selector})`);
+  }
+
+  return selector;
 }
 
 type Rules = Awaited<ReturnType<typeof utilityRules>>;
@@ -115,9 +128,8 @@ describe('Button', () => {
     expect(screen.getByRole('button').classList.contains('h-control-sm')).toBe(true);
   });
 
-  // Единственное место, где закреплён сам состав кольца фокуса: остальные компоненты сверяются
-  // с экспортом focusRing (classList.contains для каждого слова focusRing), а не с копией строки в каждом тесте.
-  // Нарисованное кольцо jsdom не показывает; его ловят tests/e2e/design-system/keyboard.spec.ts.
+  // The only place that pins the parts of the focus ring; other components are compared with the focusRing export.
+  // jsdom draws no ring: tests/e2e/design-system/keyboard.spec.ts catches the drawn one.
   it('кольцо фокуса: контур 2px на токене accent при focus-visible и в галерее (data-preview-focus)', () => {
     const tokens = focusRing.split(' ');
 

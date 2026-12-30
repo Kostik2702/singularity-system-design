@@ -17,8 +17,8 @@ describe('tokens: the same keys in both themes', () => {
     expect(Object.keys(lightTokens).every((key) => key.startsWith('--color-'))).toBe(true);
   });
 
-  // Явный перечень вместо числа: потеря или добавление токена видно по имени.
-  // Поверхности и линии 9, текст 3, акцент и опасность 4, успех 1, текстовые токены тона 2, предупреждение 1, заметка 3, цвета типов узлов 7 = 30.
+  // An explicit list instead of a count: a lost or added token shows by name. 30 = surfaces and lines 9, text 3, accent
+  // and danger 4, success 1, tone text 2, warning 1, note 3, node type colours 7.
   const expectedColorKeys = [
     ...['canvas', 'panel', 'field', 'node', 'border', 'control', 'grid', 'edge', 'scrim'],
     ...['text', 'muted', 'faint'],
@@ -91,14 +91,14 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
       it(`${name}: danger text on ${surface} is at least 4.5:1`, () => {
         expect(ratio('danger', surface)).toBeGreaterThanOrEqual(4.5);
       });
-      // Кольцо фокуса и выбранный элемент - не текст, порог 3:1 (WCAG 1.4.11).
+      // The focus ring and the selected item are not text: the threshold is 3:1 (WCAG 1.4.11).
       it(`${name}: accent focus ring on ${surface} is at least 3:1`, () => {
         expect(ratio('accent', surface)).toBeGreaterThanOrEqual(3);
       });
     }
 
     for (const surface of surfaces) {
-      // Галочка «Сохранено» - значок, не текст: порог 3:1 (WCAG 1.4.11); строка состояния лежит на panel.
+      // The "Saved" check mark is an icon, not text: 3:1 (WCAG 1.4.11); the status line lies on panel.
       it(`${name}: success icon on ${surface} is at least 3:1`, () => {
         expect(ratio('success', surface)).toBeGreaterThanOrEqual(3);
       });
@@ -108,13 +108,13 @@ describe('tokens: contrast of the remaining pairs used by components', () => {
       it(`${name}: warning text on ${surface} is at least 4.5:1`, () => {
         expect(ratio('warning', surface)).toBeGreaterThanOrEqual(4.5);
       });
-      // Значок и граница предупреждения - не текст: порог 3:1 (WCAG 1.4.11).
+      // The warning icon and border are not text: the threshold is 3:1 (WCAG 1.4.11).
       it(`${name}: warning icon and border on ${surface} are at least 3:1`, () => {
         expect(ratio('warning', surface)).toBeGreaterThanOrEqual(3);
       });
     }
 
-    // Рамка элемента ввода - не текст: порог 3:1 (WCAG 1.4.11); лежит на поле, панели и листе (canvas).
+    // The border of an input is not text: 3:1 (WCAG 1.4.11); inputs lie on field, panel and canvas.
     for (const surface of ['field', 'panel', 'canvas']) {
       it(`${name}: input control border on ${surface} is at least 3:1`, () => {
         expect(ratio('control', surface)).toBeGreaterThanOrEqual(3);

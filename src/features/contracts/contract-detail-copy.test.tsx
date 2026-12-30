@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 const nodes = [createNode('a', 'client', 'Web App'), createNode('b', 'service', 'API')];
 
-/** Открывает единственный контракт связи e1 и отдаёт доступные имена всех кнопок «Copy…». */
+/** Opens the only contract of connection e1 and returns the accessible names of all "Copy…" buttons. */
 async function copyNames(type: string, contract: Contract, language: 'en' | 'ru' = 'en') {
   const user = userEvent.setup();
 

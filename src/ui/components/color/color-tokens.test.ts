@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COLOR_TOKENS } from './color-tokens';
 
-// Read as text relative to the repo root (vitest cwd): vitest does not hand CSS to ?raw imports, it returns an empty string.
+// Read as text from the repo root (vitest cwd): vitest returns an empty string for a ?raw import of CSS.
 const tokensCss = readFileSync('src/ui/tokens/tokens.css', 'utf8');
 const LIGHT_BLOCK = "[data-theme='light']";
 

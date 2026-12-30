@@ -16,15 +16,17 @@ const options: SegmentedOption[] = [
 function Controlled({ onChange }: { onChange?: (value: string) => void }) {
   const [value, setValue] = useState('a');
 
+  function handleValueChange(next: string) {
+    setValue(next);
+    onChange?.(next);
+  }
+
   return (
     <SegmentedControl
       aria-label="Mode"
       options={options}
       value={value}
-      onValueChange={(next) => {
-        setValue(next);
-        onChange?.(next);
-      }}
+      onValueChange={handleValueChange}
     />
   );
 }

@@ -1,9 +1,6 @@
 // @vitest-environment node
-// SSD-546: ids of queues, edges and contracts that are names of Object.prototype members ('__proto__', 'constructor',
-// 'toString') must not merge, lose or mislink the queue message groups of the Markdown export. Expectations come from
-// the input of each case (how many messages it declares, their names), not from the renderer. The document is built
-// by JSON.parse so that '__proto__' is an OWN key, as in a file read from disk.
-// Duplicate ids on ONE edge are a separate matter (SSD-718) and are deliberately not covered here.
+// Ids of queues, edges and contracts that are Object.prototype member names must not merge, lose or mislink queue
+// message groups. Expectations come from the input of each case; JSON.parse makes '__proto__' an own key, as from disk.
 import { describe, expect, it } from 'vitest';
 import { blankSchema } from '@/model/fixtures';
 import { emptyContractsFile } from '@/model/contracts';
@@ -76,7 +73,6 @@ function expectConsistent(spec: Spec, messages: number) {
     expect(headings.filter((heading) => heading.text.includes(name))).toHaveLength(1);
   }
 
-  // anchors unique
   expect(new Set(headings.map((heading) => heading.anchor)).size).toBe(messages);
   // control: the links exist, so the checks below are not vacuous
   expect(links.length).toBeGreaterThanOrEqual(messages);

@@ -41,7 +41,7 @@ function message(id: string, direction: 'forward' | 'backward', extra = {}): Con
   } as Contract;
 }
 
-/** Цепочка Order Service → Orders Queue → Billing: e1 публикует, e2 (очередь → Billing) читает. */
+/** A chain Order Service → Orders Queue → Billing: e1 publishes, e2 (queue → Billing) consumes. */
 function chainStore(
   left: Contract[] = [message('m1', 'forward')],
   right = [message('m2', 'forward')],
@@ -71,11 +71,10 @@ describe('цепочка: список и «Открыть на связи» (FR
     ).toBeTruthy();
     const cards = [...screen.getByTestId('contracts-sides').querySelectorAll('[data-end]')];
 
-    expect(cards.map((card) => (card as HTMLElement).dataset['end'])).toEqual(['s1', 'q', 's2']);
-    expect(cards.map((card) => card.textContent)).toEqual([
-      expect.stringContaining('participant'),
-      expect.stringContaining('queue'),
-      expect.stringContaining('participant'),
+    expect(cards.map((card) => [(card as HTMLElement).dataset['end'], card.textContent])).toEqual([
+      ['s1', expect.stringContaining('participant')],
+      ['q', expect.stringContaining('queue')],
+      ['s2', expect.stringContaining('participant')],
     ]);
     const row = screen.getByTestId('contract-row');
 
@@ -118,7 +117,7 @@ describe('цепочка: список и «Открыть на связи» (FR
     ]);
     await user.click(openers[1]!);
     expect(onSelectionChange).toHaveBeenCalledWith({ kind: 'edge', edgeId: 'e2' });
-    // родитель применил выборку одной связи: деталь открыта сразу на сообщении читателя (FR-79)
+    // the parent applied the selection of one connection, so the detail opens right on the message of the reader
     view.rerender(
       <ContractsScreen
         store={store}

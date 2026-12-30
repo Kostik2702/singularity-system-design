@@ -219,34 +219,14 @@
       "count": 2
     }
   },
-  "src/features/contracts/blocked-panel.test.tsx": {
-    "local/named-argument": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
-    }
-  },
   "src/features/contracts/chain-detail.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "src/features/contracts/contract-detail-copy.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "local/no-russian-comment": {
-      "count": 1
     }
   },
   "src/features/contracts/contract-list.test.tsx": {
@@ -256,12 +236,6 @@
   },
   "src/features/contracts/contract-row.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
@@ -273,22 +247,10 @@
   "src/features/contracts/contracts-screen.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
-    },
-    "local/no-russian-comment": {
-      "count": 7
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "src/features/contracts/detail-title.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
       "count": 1
     }
   },
@@ -300,15 +262,6 @@
   "src/features/contracts/edit-field-rows.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 18
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/features/contracts/edit-queue-typing.test.tsx": {
@@ -319,63 +272,21 @@
   "src/features/contracts/edit-render-census.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-reduce": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/contracts/edit-render.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "no-multi-assign": {
-      "count": 3
     }
   },
   "src/features/contracts/edit-repeat-ids.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 20
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 2
     }
   },
   "src/features/contracts/edit.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 121
-    },
-    "local/named-argument": {
-      "count": 7
-    },
-    "local/no-russian-comment": {
-      "count": 7
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "src/features/contracts/esc-hint-level.test.tsx": {
@@ -386,25 +297,16 @@
   "src/features/contracts/held-enter.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/contracts/keys-used.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
       "count": 1
     }
   },
   "src/features/contracts/labels.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/contracts/pick-dialog.test.tsx": {
@@ -420,36 +322,11 @@
   "src/features/contracts/row-layout.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/contracts/rows.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 35
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/features/contracts/same-value.test.ts": {
-    "local/named-argument": {
-      "count": 3
-    }
-  },
-  "src/features/contracts/schema-name.test.tsx": {
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/features/contracts/test-support.tsx": {
@@ -460,9 +337,6 @@
   "src/features/contracts/use-edit-actions.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "max-params": {
-      "count": 3
     }
   },
   "src/features/editor/inspector/change-type-confirm.test.tsx": {
@@ -880,98 +754,18 @@
       "count": 3
     }
   },
-  "src/ui/components/button/button.test.tsx": {
-    "local/no-reduce": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/components/color/color-tokens.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    }
-  },
-  "src/ui/components/data-table/data-table-render.test.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    }
-  },
-  "src/ui/components/dialog/dialog-focus-return.test.tsx": {
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    }
-  },
   "src/ui/components/dialog/dialog.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-inline-handler": {
-      "count": 2
-    },
-    "local/no-russian-comment": {
-      "count": 6
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "local/one-component": {
-      "count": 2
-    }
-  },
-  "src/ui/components/icon-button/icon-button.test.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/components/list-item/list-item.test.tsx": {
-    "local/no-russian-comment": {
       "count": 1
     }
   },
   "src/ui/components/radio-card/radio-card.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/components/segmented/segmented.test.tsx": {
-    "local/no-inline-handler": {
-      "count": 1
     }
   },
   "src/ui/components/select/select.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/max-test-expects": {
-      "count": 1
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
       "count": 1
     }
   },
@@ -980,59 +774,14 @@
       "count": 2
     }
   },
-  "src/ui/components/styles.test.ts": {
-    "local/named-argument": {
-      "count": 4
-    }
-  },
   "src/ui/components/switch/switch.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "local/no-inline-handler": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 7
-    }
-  },
-  "src/ui/components/tag/tag.test.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "src/ui/components/textarea/textarea.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/components/tooltip/tooltip.test.tsx": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/gallery/galleries.test.tsx": {
-    "local/no-russian-comment": {
-      "count": 3
-    }
-  },
-  "src/ui/theme/theme.test.ts": {
-    "local/no-russian-comment": {
-      "count": 1
-    }
-  },
-  "src/ui/tokens/tokens.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 5
     }
   },
   "tests/e2e/canvas/sheet-forced-colors.spec.ts": {
@@ -6176,144 +5925,49 @@
       "count": 1
     }
   },
-  "tests/export/chat-markdown.test.ts": {
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    }
-  },
   "tests/export/contracts/prototype-ids.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/export/contracts/spec.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
-    },
-    "local/max-comment-lines": {
-      "count": 3
-    },
-    "local/max-test-lines": {
-      "count": 1
-    },
-    "local/no-condition-in-spread": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 3
-    },
-    "local/no-ticket-in-comment": {
-      "count": 8
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/export/contracts/ssd803-foreign-keys.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 5
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 1
     }
   },
   "tests/export/contracts/ssd806-unknown.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 6
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
-    },
-    "max-params": {
-      "count": 2
     }
   },
   "tests/export/edge-waypoints-image.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 12
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
     }
   },
   "tests/export/self-loop-markdown.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
       "count": 1
     }
   },
   "tests/export/ssd809-long-text.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   },
   "tests/export/ssd809-names.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
-    },
-    "complexity": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 2
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 3
-    },
-    "max-params": {
-      "count": 1
+      "count": 8
     }
   },
   "tests/export/ssd842-one-schema.test.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 15
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/named-argument": {
-      "count": 1
-    },
-    "local/no-await-in-condition": {
-      "count": 1
-    },
-    "local/no-ticket-in-comment": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 5
     }
   },
   "tests/features/contracts-close/close-hold.test.tsx": {
@@ -7892,20 +7546,6 @@
   "tests/storage/support.ts": {
     "local/no-russian-comment": {
       "count": 16
-    }
-  },
-  "tests/window/page-crash.mjs": {
-    "complexity": {
-      "count": 1
-    },
-    "local/max-comment-lines": {
-      "count": 1
-    },
-    "local/no-russian-comment": {
-      "count": 8
-    },
-    "local/no-ticket-in-comment": {
-      "count": 1
     }
   }
 }

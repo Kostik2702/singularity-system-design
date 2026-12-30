@@ -1,6 +1,5 @@
-// SSD-176: в картинке экспорта (PNG и SVG снимают один и тот же DOM листа) связь с изломами идёт тем же путём,
-// что и на листе: функция orthogonalPath, без копии алгоритма. Снимок DOM подменён: тест читает атрибут d
-// у путей связи в момент съёмки (лист после неё снимается).
+// In the exported picture (PNG and SVG shoot the same DOM of the sheet) a bent connection takes the sheet's path, from
+// orthogonalPath. The DOM snapshot is faked: the test reads d of the edge paths at the moment of shooting.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { orthogonalPath } from '@/canvas/edge-path';
@@ -100,9 +99,8 @@ describe('Экспорт: связь с изломами в картинке', (
     const bends = [{ x: 900, y: -300 }];
 
     await domSheetRenderer.svg({ schema: withBends('constructor', bends), stamp });
-    // the bend is read: the line passes through it (UX-02 P4). Since UX-02 the line through this bend
-    // is a detour round the target, so the point is a rounded corner (`Q 900 -300`), not the sharp
-    // U-turn of the old line (`L 900 -300`)
+    // the bend is read: the line passes through it. The line goes round the target there, so the point is a rounded
+    // corner (`Q 900 -300`), not a sharp U-turn (`L 900 -300`)
     expect(drawn[0]![0]).toMatch(/[LQ] 900 -300(?= |$)/);
   });
 

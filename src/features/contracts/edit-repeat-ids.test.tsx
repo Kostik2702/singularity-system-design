@@ -51,7 +51,7 @@ function message(id: string, extra: Raw = {}): Raw {
   };
 }
 
-async function open(store: EditorStore, edgeId = 'e1', editing = true) {
+async function open(store: EditorStore, edgeId = 'e1', { isEditing = true } = {}) {
   const user = userEvent.setup();
 
   mount(store, { kind: 'edge', edgeId });
@@ -59,7 +59,7 @@ async function open(store: EditorStore, edgeId = 'e1', editing = true) {
 
   await user.click(rowButton(rows[0]!));
 
-  if (editing) {
+  if (isEditing) {
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
   }
 
@@ -145,7 +145,7 @@ describe('повтор id части: действие попадает в св�
     await open(store);
 
     for (const button of [trash(tableRows('body')[0]!), trash(cards()[0]!)]) {
-      // false: действие по умолчанию отменено, браузер не нажмёт кнопку
+      // false means the default action is cancelled, so the browser does not press the button
       expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
       expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
     }
@@ -177,7 +177,7 @@ describe('повтор id части: действие попадает в св�
         },
       );
 
-      await open(store, 'e1', false);
+      await open(store, 'e1', { isEditing: false });
       expect(screen.getByText('NOT_FOUND', { selector: 'td *' })).toBeTruthy();
       expect(errors.mock.calls.filter((call) => String(call[0]).includes('same key'))).toEqual([]);
     } finally {
@@ -211,7 +211,7 @@ describe('набранное без ухода с поля при «Удалит
     async (_name, ids) => {
       const { store } = await typeInSecond(ids);
 
-      // нажатие без указателя и фокуса, как у вспомогательной технологии
+      // a press without pointer and focus, as assistive technology does it
       act(() => trash(tableRows('payload')[0]!).click());
       expect(descriptions(store)).toEqual(['text', '']);
       expect(shown()).toEqual(['text', '']);

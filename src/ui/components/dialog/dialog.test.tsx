@@ -1,14 +1,14 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { useState } from 'react';
 import { Button } from '@/ui/components/button';
-import { Select } from '@/ui/components/select';
 import { Dialog, DialogClose } from './dialog';
+import { Controlled } from './fixtures-controlled';
+import { FromSelect } from './fixtures-from-select';
 
 afterEach(cleanup);
 
-// jsdom не знает этих API, а Radix Select их вызывает.
+// jsdom lacks these APIs and Radix Select calls them.
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);
@@ -189,33 +189,6 @@ describe('Dialog', () => {
   });
 });
 
-function Controlled({ onOpened }: { onOpened?: () => void }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <>
-      <Button
-        onClick={() => {
-          setOpen(true);
-          onOpened?.();
-        }}
-      >
-        Settings
-      </Button>
-      <Dialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Settings"
-        actions={
-          <DialogClose asChild>
-            <Button variant="primary">Done</Button>
-          </DialogClose>
-        }
-      />
-    </>
-  );
-}
-
 describe('Dialog без trigger: возврат фокуса', () => {
   it('Esc возвращает фокус на кнопку, открывшую окно', async () => {
     render(<Controlled />);
@@ -255,44 +228,6 @@ describe('Dialog без trigger: возврат фокуса', () => {
     error.mockRestore();
   });
 });
-
-// Как в панели свойств: выбор пункта списка открывает окно «Изменить/Отмена» (SSD-267).
-function FromSelect() {
-  const [pending, setPending] = useState<string | null>(null);
-
-  return (
-    <>
-      <Select
-        label="Type"
-        value="a"
-        options={[
-          { value: 'a', label: 'Alpha' },
-          { value: 'b', label: 'Beta' },
-        ]}
-        onValueChange={setPending}
-      />
-      <Dialog
-        open={pending !== null}
-        onOpenChange={(next) => {
-          if (!next) {
-            setPending(null);
-          }
-        }}
-        title="Change type"
-        actions={
-          <>
-            <DialogClose asChild>
-              <Button variant="quiet">Cancel</Button>
-            </DialogClose>
-            <Button variant="danger" onClick={() => setPending(null)}>
-              Change
-            </Button>
-          </>
-        }
-      />
-    </>
-  );
-}
 
 describe('Dialog, открытый из пункта Select: возврат фокуса', () => {
   const closers: [string, () => Promise<unknown>][] = [
@@ -371,7 +306,7 @@ describe('Dialog: длинное слово и высокое окно', () => {
     const className = screen.getByRole('dialog').className.split(' ');
 
     expect(className).toContain('break-words');
-    // Обычные слова не рвутся
+    // Ordinary words are not broken
     expect(className).not.toContain('break-all');
     expect(className).not.toContain('wrap-anywhere');
   });
@@ -382,7 +317,7 @@ describe('Dialog: длинное слово и высокое окно', () => {
 
     expect(className).toContain('max-h-full');
     expect(className).toContain('overflow-y-auto');
-    // Колонка не сжимает содержимое, когда окно упирается в высоту экрана
+    // The column does not squeeze its content when the dialog hits the screen height
     expect(className).toContain('*:shrink-0');
   });
 });
@@ -422,13 +357,13 @@ describe('Dialog: прокручивается только тело', () => {
     expect(classes(body)).toEqual(
       expect.arrayContaining(['overflow-y-auto', 'shrink!', 'min-h-20', '-m-1', 'p-1']),
     );
-    // Заголовок, пояснение и кнопки остаются вне прокрутки, низкое окно прокручивается целиком
+    // The title, the description and the buttons stay outside the scroll, a low window scrolls as a whole
     expect(body.contains(screen.getByText('T'))).toBe(false);
     expect(body.contains(screen.getByText('D'))).toBe(false);
     expect(body.contains(screen.getByRole('button', { name: 'OK' }))).toBe(false);
     expect(classes(panel)).toContain('overflow-y-auto');
     expect(classes(panel)).not.toContain('max-h-full');
-    // Рамка фокуса не срезается и тогда, когда прокручивается всё окно
+    // The focus ring is not clipped also when the whole window scrolls
     expect(classes(panel)).toContain('scroll-p-1');
   });
 

@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-803: a key of an error row (or of the first WebSocket message) that the form does not know changes nothing in
-// the Markdown export. Expected rows are written by hand from FR-1…FR-6 and scenarios S-2…S-8, S-12…S-14; "as without
-// the key" is the export of the same contract with the key removed from the input.
+// A key of an error row (or of the first WebSocket message) that the form does not know changes nothing in the Markdown
+// export. Expected rows are written by hand; "as without the key" is the export of the input with the key removed.
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MarkdownLabels } from '@/common/types/export/export-markdown';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -30,7 +29,7 @@ function node(id: string, type: string, name: string) {
   return { id, type, name };
 }
 
-function createEdge(id: string, type: string, from: string, to: string) {
+function createEdge(id: string, type: string, { from, to }: { from: string; to: string }) {
   return {
     id,
     type,
@@ -48,9 +47,9 @@ const PARTS: Pick<SchemaFile, 'nodes' | 'edges' | 'layout'> = {
     node('bill', 'service', 'Billing'),
   ],
   edges: [
-    createEdge('e1', 'http', 'svc', 'api'),
-    createEdge('q1', 'async', 'svc', 'q'),
-    createEdge('q2', 'async', 'q', 'bill'),
+    createEdge('e1', 'http', { from: 'svc', to: 'api' }),
+    createEdge('q1', 'async', { from: 'svc', to: 'q' }),
+    createEdge('q2', 'async', { from: 'q', to: 'bill' }),
   ],
   layout: {
     nodes: {

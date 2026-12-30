@@ -3,7 +3,7 @@ import { applyTheme } from './theme';
 
 type Listener = () => void;
 
-/** matchMedia с управляемым значением: setLight() меняет настройку ОС и рассылает change. */
+/** matchMedia with a controlled value: setLight() changes the OS setting and dispatches change. */
 function mockSystem(initialLight: boolean) {
   let light = initialLight;
   const listeners = new Set<Listener>();

@@ -6,7 +6,7 @@ import { createEdge, mount, newStore, createNode, rowButton } from './test-suppo
 
 afterEach(cleanup);
 
-/** SSD-815: the captions of the contracts view say what the requirements say. */
+/** The captions of the contracts view say what the requirements say. */
 describe('подписи вида контрактов (SSD-815)', () => {
   it.each(['en', 'ru', 'uk'] as const)(
     '%s: операции Data написаны как в файле',

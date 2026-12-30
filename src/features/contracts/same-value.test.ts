@@ -4,16 +4,22 @@ import { isSameValue } from './same-value';
 
 describe('sameValue', () => {
   it('примитивы, в том числе NaN и нули с разным знаком по Object.is', () => {
-    expect(isSameValue('a', 'a')).toBe(true);
-    expect(isSameValue(1, 1)).toBe(true);
-    expect(isSameValue(Number.NaN, Number.NaN)).toBe(true);
-    expect(isSameValue(null, null)).toBe(true);
-    expect(isSameValue(undefined, undefined)).toBe(true);
-    expect(isSameValue(0, -0)).toBe(false);
-    expect(isSameValue('1', 1)).toBe(false);
-    expect(isSameValue(null, undefined)).toBe(false);
-    expect(isSameValue(null, {})).toBe(false);
-    expect(isSameValue({}, null)).toBe(false);
+    const pairs: [unknown, unknown, boolean][] = [
+      ['a', 'a', true],
+      [1, 1, true],
+      [Number.NaN, Number.NaN, true],
+      [null, null, true],
+      [undefined, undefined, true],
+      [0, -0, false],
+      ['1', 1, false],
+      [null, undefined, false],
+      [null, {}, false],
+      [{}, null, false],
+    ];
+
+    const answers = pairs.map(([left, right]) => [left, right, isSameValue(left, right)]);
+
+    expect(answers).toEqual(pairs);
   });
 
   it('массивы и простые объекты - по содержимому, на любой глубине', () => {

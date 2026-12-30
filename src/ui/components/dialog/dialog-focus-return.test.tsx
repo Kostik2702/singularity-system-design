@@ -8,7 +8,7 @@ import { Dialog, DialogClose } from './dialog';
 
 afterEach(cleanup);
 
-// jsdom не знает этих API, а Radix Select их вызывает.
+// jsdom lacks these APIs and Radix Select calls them.
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);
@@ -24,15 +24,15 @@ beforeAll(() => {
   );
 });
 
-// Окно открывается либо выбором пункта Select, либо клавишей «o» (при этом фокус может стоять на body).
+// The dialog opens from a Select item or with the "o" key, in which case the focus may be on body.
 function Harness() {
   const [pending, setPending] = useState<string | null>(null);
-  const [byKey, setByKey] = useState(false);
+  const [isOpenedByKey, setIsOpenedByKey] = useState(false);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'o') {
-        setByKey(true);
+        setIsOpenedByKey(true);
       }
     };
 
@@ -40,6 +40,13 @@ function Harness() {
 
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+
+  function handleOpenChange(isNext: boolean) {
+    if (!isNext) {
+      setPending(null);
+      setIsOpenedByKey(false);
+    }
+  }
 
   return (
     <>
@@ -53,13 +60,8 @@ function Harness() {
         onValueChange={setPending}
       />
       <Dialog
-        open={pending !== null || byKey}
-        onOpenChange={(next) => {
-          if (!next) {
-            setPending(null);
-            setByKey(false);
-          }
-        }}
+        open={pending !== null || isOpenedByKey}
+        onOpenChange={handleOpenChange}
         title="Confirm"
         actions={
           <DialogClose asChild>
@@ -111,8 +113,8 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
     render(<Harness />);
     const trigger = screen.getByRole('combobox', { name: 'Type' });
     const outside = screen.getByRole('button', { name: 'Outside' });
-    // До слушателей document доходит только фокус на пункте списка, поэтому единственное, что запомнено, —
-    // триггер по этому фокусу; остальные перемещения фокуса его не затирают.
+    // Only the focus on the list item reaches the document listeners, so the trigger is remembered from that focus
+    // alone and later focus moves must not overwrite it.
     const hide = (event: FocusEvent) => {
       if (!(event.target as Element).closest('[role="listbox"]')) {
         event.stopPropagation();

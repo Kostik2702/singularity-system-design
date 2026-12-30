@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// SSD-830: one held Enter does one action. user-event models the browser: `{Enter>6/}` is a press and five
-// auto-repeats (`repeat: true`), each sent to the element in focus, with the click that the browser would make.
+// One held Enter does one action. user-event models the browser: `{Enter>6/}` is a press and five auto-repeats
+// (`repeat: true`), each sent to the element in focus, with the click that the browser would make.
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';

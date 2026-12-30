@@ -1,10 +1,6 @@
 // @vitest-environment node
-// SSD-473 (CT-T3): the section «Контракты» of the Markdown spec against reference texts written by hand from
-// FR-102…FR-107, FR-110 and the S-15.4 / S-17.x scenarios (labels: the Russian sample RU_LABELS of CT-08).
-// Layout details the requirements leave open (a caption is its own paragraph, the queue subsections after the
-// edge subsections) follow the CT-08 report accepted by the lead and are marked "layout" below.
-// S-17.2: without contracts the text is byte-equal to the 0.1.0 export (tests/fixtures/export, unchanged since
-// the tag v0.1.0).
+// The contracts section of the Markdown spec against reference texts written by hand from the requirements. Where they
+// leave the layout open, the accepted one is marked "layout". Without contracts the bytes equal tests/fixtures/export.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +37,10 @@ function docOf(schema: SchemaFile, edges: Record<string, unknown[]>) {
   return { formatVersion: 1, schemaId: schema.id, edges } as unknown as ContractsFile;
 }
 
-/** The text without contracts with `section` put right before «## Заметки» (FR-102: after «Связи», before «Заметки»). */
+/**
+ * The text without contracts with `section` put right before the notes heading: after the connections, before the
+ * notes.
+ */
 function spliced(base: string, section: string): string {
   const at = base.indexOf('## Заметки');
 
@@ -54,21 +53,25 @@ function node(id: string, name: string, type = 'service') {
   return { id, type, name };
 }
 
-function edge(id: string, type: string, from: string, to: string, name?: string) {
-  return {
-    id,
-    type,
-    from: { node: from },
-    to: { node: to },
-    ...(name === undefined ? {} : { name }),
-  };
+interface EdgeEnds {
+  from: string;
+  to: string;
+  name?: string;
+}
+
+function edge(id: string, type: string, { from, to, name }: EdgeEnds) {
+  const built = { id, type, from: { node: from }, to: { node: to } };
+
+  if (name === undefined) {
+    return built;
+  }
+
+  return { ...built, name };
 }
 
 function at(ids: string[]) {
   return Object.fromEntries(ids.map((id, i) => [id, { x: i * 100, y: 0 }]));
 }
-
-// ---- reference 1: S-17.1, S-17.3, S-17.4, S-17.9, FR-104, FR-105
 
 function loginSchema(): SchemaFile {
   return blankSchema({
@@ -78,7 +81,7 @@ function loginSchema(): SchemaFile {
       node('auth', 'Auth Service'),
       { id: 'n1', type: 'note', name: 'Вопрос' },
     ],
-    edges: [edge('e1', 'http', 'web', 'auth', 'Вход')],
+    edges: [edge('e1', 'http', { from: 'web', to: 'auth', name: 'Вход' })],
     layout: { nodes: at(['web', 'auth', 'n1']), edges: {} },
   });
 }
@@ -198,20 +201,20 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
   it('XC1.4 FR-110: the same model gives the same bytes, also with the edges of C in another key order', () => {
     const schema = loginSchema();
 
-    schema.edges.push(edge('e2', 'http', 'auth', 'web'));
+    schema.edges.push(edge('e2', 'http', { from: 'auth', to: 'web' }));
     const other = { id: 'c2', form: 'http', method: 'GET', path: '/back', title: 'Назад' };
     const first = withContracts(schema, docOf(schema, { e1: [tokenContract], e2: [other] }));
     const second = withContracts(schema, docOf(schema, { e2: [other], e1: [tokenContract] }));
 
     expect(second).toBe(first);
-    // FR-103: the subsections follow the order of the edges of the schema
+    // the subsections follow the order of the edges of the schema
     expect(first.indexOf('### Web App → Auth Service')).toBeLessThan(
       first.indexOf('### Auth Service → Web App'),
     );
   });
 });
 
-// ---- reference 2: S-17.5 / FR-106 (a queue message described once), S-15.4 / S-17.8 (marks)
+// ---- reference 2: a queue message is described once, with its marks
 
 function queueSchema(): SchemaFile {
   return blankSchema({
@@ -225,11 +228,11 @@ function queueSchema(): SchemaFile {
       { id: 'n1', type: 'note', name: 'Вопрос' },
     ],
     edges: [
-      edge('p1', 'async', 'ord', 'q'),
-      edge('p2', 'async', 'inv', 'q'),
-      edge('r1', 'async', 'q', 'bill'),
-      edge('r2', 'async', 'q', 'an'),
-      edge('g1', 'grpc', 'bill', 'an', 'Проверка'),
+      edge('p1', 'async', { from: 'ord', to: 'q' }),
+      edge('p2', 'async', { from: 'inv', to: 'q' }),
+      edge('r1', 'async', { from: 'q', to: 'bill' }),
+      edge('r2', 'async', { from: 'q', to: 'an' }),
+      edge('g1', 'grpc', { from: 'bill', to: 'an', name: 'Проверка' }),
     ],
     layout: { nodes: at(['ord', 'inv', 'q', 'bill', 'an', 'n1']), edges: {} },
   });
@@ -341,8 +344,8 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
   });
 });
 
-// ---- SSD-533 / SSD-541: the anchor of a queue message = msg-<queue id>-<contract id of the first copy of the group
-// in the order of the edges of the schema>; stable, unique in the document, the link and the title agree
+// ---- the anchor of a queue message is msg-<queue id>-<contract id of the first copy of the group in the order of the
+// edges of the schema>: stable, unique in the document, and the link and the title agree
 
 function anchorsOf(markdown: string) {
   return [...markdown.matchAll(/<a id="([^"]+)"><\/a>/g)].map((match) => match[1]!);
@@ -382,9 +385,45 @@ function anchorOfGroup(markdown: string, title: string): string | undefined {
   return new RegExp(`<a id="([^"]+)"></a>${title}\n`).exec(markdown)?.[1];
 }
 
+/** Two queues whose names and contract ids join to the same anchors, one contract id repeated in a queue. */
+function clashingAnchorsMarkdown() {
+  const schema = blankSchema({
+    name: 'Q',
+    nodes: [
+      node('a', 'Queue a', 'queue'),
+      node('a-b', 'Queue ab', 'queue'),
+      node('s', 'S'),
+      { id: 'n1', type: 'note', name: 'Вопрос' },
+    ],
+    edges: [
+      edge('e1', 'async', { from: 's', to: 'a' }),
+      edge('e2', 'async', { from: 's', to: 'a' }),
+      edge('e3', 'async', { from: 's', to: 'a-b' }),
+      edge('e4', 'async', { from: 's', to: 'a-b' }),
+      edge('e5', 'async', { from: 's', to: 'a-b' }),
+    ],
+    layout: { nodes: at(['a', 'a-b', 's', 'n1']), edges: {} },
+  });
+  const markdown = withContracts(
+    schema,
+    docOf(schema, {
+      e1: [asyncMessage('b-c', 'One')],
+      e2: [asyncMessage('dup', 'Two')],
+      e3: [asyncMessage('c', 'Three')],
+      e4: [asyncMessage('dup', 'Four')],
+      e5: [asyncMessage('dup', 'Five')],
+    }),
+  );
+
+  return markdown;
+}
+
 describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
   it('XC4.1 the anchor of a group does not move when OTHER groups of the queue merge, split or appear', () => {
-    const base = [edge('p1', 'async', 'a', 'q'), edge('p2', 'async', 'b', 'q')];
+    const base = [
+      edge('p1', 'async', { from: 'a', to: 'q' }),
+      edge('p2', 'async', { from: 'b', to: 'q' }),
+    ];
     const run = (edges: ReturnType<typeof edge>[], recs: Record<string, unknown[]>) => {
       const schema = schemaWithQueues(edges);
 
@@ -399,7 +438,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
     expect(anchorOfGroup(alone, 'Alpha @ orders')).toBe('msg-q-mA');
     expect(anchorOfGroup(alone, 'Beta @ orders')).toBe('msg-q-mB');
     // another group appears BEFORE Alpha in the order of the edges: Alpha keeps its anchor
-    const added = run([edge('p0', 'async', 'b', 'q'), ...base], {
+    const added = run([edge('p0', 'async', { from: 'b', to: 'q' }), ...base], {
       p0: [asyncMessage('mNew', 'Gamma')],
       p1: [asyncMessage('mA', 'Alpha')],
       p2: [asyncMessage('mB', 'Beta')],
@@ -408,7 +447,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
     expect(anchorOfGroup(added, 'Alpha @ orders')).toBe('msg-q-mA');
     expect(anchorOfGroup(added, 'Gamma @ orders')).toBe('msg-q-mNew');
     // Beta merges into Gamma (the same name and channel): Alpha is untouched, the merged group keeps the first copy
-    const merged = run([edge('p0', 'async', 'b', 'q'), ...base], {
+    const merged = run([edge('p0', 'async', { from: 'b', to: 'q' }), ...base], {
       p0: [asyncMessage('mNew', 'Gamma')],
       p1: [asyncMessage('mA', 'Alpha')],
       p2: [asyncMessage('mB', 'Gamma')],
@@ -421,7 +460,10 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
   });
 
   it('XC4.2 the anchor is the contract id of the FIRST copy in the order of the edges of the schema, not of the records', () => {
-    const edges = [edge('p1', 'async', 'a', 'q'), edge('p2', 'async', 'b', 'q')];
+    const edges = [
+      edge('p1', 'async', { from: 'a', to: 'q' }),
+      edge('p2', 'async', { from: 'b', to: 'q' }),
+    ];
     const schema = schemaWithQueues(edges);
     // the same name on both edges; the records of C are written p2-first, the schema order wins
     const markdown = withContracts(
@@ -433,34 +475,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
   });
 
   it('XC4.3 a clash is resolved in the order of the document: the first anchor is plain, the next -2, -3; every link leads to its own group', () => {
-    // queue «a» + contract «b-c» and queue «a-b» + contract «c» both join to msg-a-b-c; and a duplicate contract id in one queue
-    const schema = blankSchema({
-      name: 'Q',
-      nodes: [
-        node('a', 'Queue a', 'queue'),
-        node('a-b', 'Queue ab', 'queue'),
-        node('s', 'S'),
-        { id: 'n1', type: 'note', name: 'Вопрос' },
-      ],
-      edges: [
-        edge('e1', 'async', 's', 'a'),
-        edge('e2', 'async', 's', 'a'),
-        edge('e3', 'async', 's', 'a-b'),
-        edge('e4', 'async', 's', 'a-b'),
-        edge('e5', 'async', 's', 'a-b'),
-      ],
-      layout: { nodes: at(['a', 'a-b', 's', 'n1']), edges: {} },
-    });
-    const markdown = withContracts(
-      schema,
-      docOf(schema, {
-        e1: [asyncMessage('b-c', 'One')],
-        e2: [asyncMessage('dup', 'Two')],
-        e3: [asyncMessage('c', 'Three')],
-        e4: [asyncMessage('dup', 'Four')],
-        e5: [asyncMessage('dup', 'Five')],
-      }),
-    );
+    const markdown = clashingAnchorsMarkdown();
 
     expect(anchorOfGroup(markdown, 'One @ orders')).toBe('msg-a-b-c');
     expect(anchorOfGroup(markdown, 'Three @ orders')).toBe('msg-a-b-c-2');
@@ -495,8 +510,8 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
   it('XC4.4 an unnamed message: the title is «Сообщение без имени» + the mark, the link on the edge says the same; the channel is a signature line', () => {
     for (const name of ['', '   ']) {
       const schema = schemaWithQueues([
-        edge('p1', 'async', 'a', 'q'),
-        edge('r1', 'async', 'q', 'b'),
+        edge('p1', 'async', { from: 'a', to: 'q' }),
+        edge('r1', 'async', { from: 'q', to: 'b' }),
       ]);
       const markdown = withContracts(
         schema,
@@ -515,7 +530,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
       expect(links.length).toBe(2);
 
       for (const title of titles) {
-        // the title = the label + the mark (S-17.8: an empty name is «не заполнен»)
+        // the title is the label plus the mark: an empty name is marked as not filled
         expect(title[2]).toBe('Сообщение без имени (не заполнен)');
       }
 
@@ -531,7 +546,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
   });
 });
 
-// ---- S-17.2 / FR-102 / FR-89: without contracts the 0.1.0 bytes
+// ---- without contracts the bytes are those of version 0.1.0
 
 describe('XC3 S-17.2: no contracts -> the 0.1.0 text byte for byte', () => {
   const chat = () => mustParseSchema(fixture('chat.schema.json'));

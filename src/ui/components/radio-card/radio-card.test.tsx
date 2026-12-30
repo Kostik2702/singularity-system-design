@@ -16,15 +16,17 @@ const options: RadioCardOption[] = [
 function Controlled({ onChange }: { onChange?: (value: string) => void }) {
   const [value, setValue] = useState('png');
 
+  function handleValueChange(next: string) {
+    setValue(next);
+    onChange?.(next);
+  }
+
   return (
     <RadioCard
       aria-label="Format"
       options={options}
       value={value}
-      onValueChange={(next) => {
-        setValue(next);
-        onChange?.(next);
-      }}
+      onValueChange={handleValueChange}
     />
   );
 }
@@ -115,8 +117,8 @@ describe('RadioCard', () => {
     render(<RadioCard aria-label="Format" options={options} className="extra" />);
     const classes = screen.getByRole('radiogroup').className.split(' ');
 
-    // Классы собраны из частей: Tailwind сканирует и тесты, цельный литерал здесь сам вывел бы правило в CSS
-    // и скрыл бы откат корня на шаблонную строку (сканер её не видит).
+    // The class is assembled from parts: Tailwind scans tests too, so a whole literal would itself emit the CSS rule
+    // and hide a rollback of the root to a template string, which the scanner does not see.
     expect(classes).toContain(['data-preview-focus', '*', 'outline-2'].join(':'));
     expect(classes).toContain(['data-preview-hover', '*', 'border-edge'].join(':'));
     expect(classes.at(-1)).toBe('extra');

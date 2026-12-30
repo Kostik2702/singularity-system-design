@@ -6,7 +6,7 @@ import { Tooltip } from './tooltip';
 
 afterEach(cleanup);
 
-// Radix Popper требует ResizeObserver в jsdom.
+// Radix Popper needs ResizeObserver in jsdom.
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',

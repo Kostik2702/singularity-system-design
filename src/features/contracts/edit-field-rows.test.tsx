@@ -5,7 +5,10 @@ import { createEdge, http, mount, newStore, createNode, rowButton } from './test
 
 afterEach(cleanup);
 
-/** Блок полей из трёх строк: ячейки строки берутся из памяти, пока её входы те же (NFR-06), и обновляются при смене любого входа. */
+/**
+ * A field block of three rows: the cells of a row come from memory while its inputs are the same and refresh when one
+ * changes.
+ */
 async function openThree() {
   const user = userEvent.setup();
   const store = newStore(
@@ -36,7 +39,7 @@ function nameOf(row: HTMLElement) {
   return (within(row).getByRole('textbox', { name: 'Field' }) as HTMLInputElement).value;
 }
 
-// SSD-808, G-11: на краю кнопка не `disabled`, а `aria-disabled` - фокус остаётся на ней
+// at the edge the button gets `aria-disabled` instead of `disabled`, so that the focus stays on it
 function enabled(row: HTMLElement, name: string) {
   return within(row).getByRole('button', { name }).getAttribute('aria-disabled') !== 'true';
 }

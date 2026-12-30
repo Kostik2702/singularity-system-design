@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-89, E7f: связь узла с самим собой в Markdown-спецификации (docs/concept-and-poc-plan.md §7:
-// «В Markdown она описана как обычная: «Узел → Узел, тип»», один узел на обоих концах).
-// Здесь — слой экспорта на эталонном файле; через окно экспорта и в SVG — tests/e2e/editor/self-loop-export.spec.ts.
+// A connection of a node to itself is described in the Markdown spec like any other one, with the node at both ends.
+// This is the export layer; the export window and SVG are in tests/e2e/editor/self-loop-export.spec.ts.
 import { describe, expect, it } from 'vitest';
 import type { MarkdownLabels } from '@/common/types/export/export-markdown';
 import { exportSchemaMarkdown } from '@/export/markdown';

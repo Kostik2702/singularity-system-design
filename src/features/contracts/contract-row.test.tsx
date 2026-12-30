@@ -5,7 +5,7 @@ import { createEdge, mount, newStore, createNode, rowButton } from './test-suppo
 
 afterEach(cleanup);
 
-/** Слова как их сравнивает axe label-content-name-mismatch (WCAG 2.5.3): без пунктуации и регистра. */
+/** Words as axe label-content-name-mismatch (WCAG 2.5.3) compares them: without punctuation and letter case. */
 function words(text: string): string[] {
   return text
     .toLowerCase()
@@ -14,7 +14,7 @@ function words(text: string): string[] {
     .filter(Boolean);
 }
 
-/** Видимый текст кнопки: как у axe - текстовые узлы подряд, без только-для-читалок. */
+/** The visible text of the button as axe takes it: the text nodes in a row, without the screen-reader-only ones. */
 function visibleText(button: HTMLElement): string {
   const clone = button.cloneNode(true) as HTMLElement;
 
@@ -73,7 +73,7 @@ describe('имя кнопки строки списка содержит вид�
   });
 });
 
-/** Имя без вида «слева направо»: те же слова, что на экране, затем пояснения (SSD-556, вариант A). */
+/** The name without the "left to right" form: the words on the screen, then the explanations. */
 async function nameOf(
   contract: Contract,
   type = 'http',

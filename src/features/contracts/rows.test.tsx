@@ -93,11 +93,9 @@ function modelOf(type: string, contract: Contract) {
 
 type Tone = 'success' | 'danger';
 /**
- * Ожидания - литералы из docs/contracts/ux.md, не из describeContract (SSD-540):
- * подписи шагов - таблица «Части и стрелки по формам» (ux.md:153-161: `POST /oauth/token`,
- * `Login(LoginRequest)`, `read orders`, `OrderCreated @ orders`; пунктир - Async);
- * успешные исходы - тон `success`, ошибки - `danger` (ux.md:117); исходы стоят на стрелке справа
- * налево (ux.md:144), Async на связи - одна пунктирная стрелка без исходов (ux.md:126, 158).
+ * Expected values are literals from docs/contracts/ux.md, not from describeContract: the step captions of "Parts and
+ * arrows by form"; successful outcomes have tone `success`, errors `danger`; outcomes point right to left, Async on a
+ * connection is one dashed arrow.
  */
 const EXPECTED: Record<
   string,
@@ -327,7 +325,7 @@ describe('код вида: без выбора по форме, ключи пе�
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file) && file !== 'test-support.tsx')
     .map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }));
 
-  // Ключ формы пишут строкой или константой `EDGE_TYPE`: проверки читают обе записи как строку.
+  // The form key is written as a string or as the constant `EDGE_TYPE`: the checks read both spellings as a string.
   const name = '(http|grpc|websocket|async|data|generic)';
   const constant = new RegExp(
     `(?:\\b\\w+\\.)?\\bEDGE_TYPE\\s*(?:\\??\\.\\s*${name}\\b|(?:\\?\\.)?\\[\\s*['"\\x60]${name}['"\\x60]\\s*\\])`,
@@ -341,7 +339,7 @@ describe('код вида: без выбора по форме, ключи пе�
         text.replace(/^import\s*\{[^}]*\bEDGE_TYPE\b(?!\s+as\b)[^}]*\}[^;]*;/gm, ''),
       );
 
-      // деструктуризация, другое имя и ключ из переменной прячут форму от проверок ниже
+      // destructuring, another name and a key from a variable would hide the form from the checks below
       expect(code, file).not.toMatch(/\bEDGE_TYPE\b/);
       expect(code, file).not.toMatch(
         new RegExp(
@@ -350,7 +348,7 @@ describe('код вида: без выбора по форме, ключи пе�
       );
     }
 
-    // контроль: замена находит константу в коде вида
+    // control: the replacement finds the constant in the code of the view
     expect(sources.some(({ text }) => spelled(text) !== text)).toBe(true);
   });
 
@@ -363,7 +361,7 @@ describe('код вида: без выбора по форме, ключи пе�
   });
 
   it('нет выбора по форме: сравнений с ключом формы нет сверх названных', () => {
-    // Сравнения, что уже есть: сообщение очереди (`async`) и имя поля кода ошибки (`grpc`).
+    // The comparisons that already exist: the queue message (`async`) and the name of the error code field (`grpc`).
     const KNOWN: Record<string, number> = {
       'detail-model.ts grpc': 1,
       'rows.ts async': 1,
@@ -382,7 +380,7 @@ describe('код вида: без выбора по форме, ключи пе�
     }
 
     expect(Object.entries(found).filter(([id, count]) => count > (KNOWN[id] ?? 0))).toEqual([]);
-    // контроль: поиск находит существующее сравнение
+    // control: the search finds an existing comparison
     expect(found['rows.ts async']).toBe(1);
   });
 

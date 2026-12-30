@@ -5,7 +5,7 @@ import type { GalleryDefinition } from '@/common/types/ui/gallery';
 import { THEME_ATTRIBUTE } from '@/ui/theme';
 import Gallery from './index';
 
-// Radix Select (пример с открытым списком) и Tooltip требуют этих API в jsdom.
+// Radix Select (the example with an open list) and Tooltip need these APIs in jsdom.
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);
@@ -110,7 +110,7 @@ describe('галереи компонентов', () => {
       const names = galleryModule.default.examples.map((example) => example.name);
 
       for (const state of ['hover', 'focus', 'disabled']) {
-        // состояние - отдельное слово в имени примера, а не кусок другого слова
+        // the state is a word of its own in the example name, not a piece of another word
         const word = new RegExp(`(^|[^a-zA-Z])${state}([^a-zA-Z]|$)`);
 
         expect(
@@ -164,7 +164,7 @@ describe('страница галереи', () => {
 
     expect(item.querySelector('button[role="combobox"]')).toBeNull();
     expect(screen.queryByRole('listbox')).toBeNull();
-    // остальные примеры отрисованы сразу: страница не скрыта и не заблокирована
+    // the other examples are rendered right away: the page is neither hidden nor blocked
     expect(container.closest('[aria-hidden="true"]')).toBeNull();
     expect(screen.getAllByRole('combobox').length).toBe(6);
 

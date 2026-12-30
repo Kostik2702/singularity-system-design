@@ -4,12 +4,11 @@ import type { DataTableColumn, DataTableRow } from '@/common/types/ui/data-table
 import { DataTable } from './data-table';
 
 /**
- * Перепись отрисовок по дереву fiber: подставной хук devtools видит каждый коммит и считает компоненты по имени,
- * у которых в этом коммите была работа. Хук ставится до загрузки react-dom, поэтому он в `vi.hoisted`.
- * Функция с `memo` даёт два fiber (обёртка и сама функция): число отрисовок строки считается по ним обоим.
+ * A fake devtools hook counts by name the components with work in each commit; it must exist before react-dom loads
+ * (`vi.hoisted`). A `memo` function gives two fibers, and both count as renders of a row.
  */
 const census = vi.hoisted(() => {
-  const state = { on: false, counts: new Map<string, number>() };
+  const state = { isOn: false, counts: new Map<string, number>() };
 
   interface Fiber {
     tag: number;
@@ -22,26 +21,33 @@ const census = vi.hoisted(() => {
   }
   const COMPONENT_TAGS = new Set([0, 1, 11, 14, 15]);
   const PERFORMED_WORK = 1;
-  const walk = (first: Fiber | null, fresh: boolean): void => {
+  const isRendered = (fiber: Fiber, { isMounted }: { isMounted: boolean }) =>
+    COMPONENT_TAGS.has(fiber.tag) && (isMounted || (fiber.flags & PERFORMED_WORK) !== 0);
+  const nameOf = (fiber: Fiber): string => {
+    const type = (fiber.elementType ?? fiber.type) as {
+      name?: string;
+      type?: { name?: string };
+    } | null;
+
+    return type?.name || type?.type?.name || '(anon)';
+  };
+
+  const walk = (first: Fiber | null, { isFresh }: { isFresh: boolean }): void => {
     for (let fiber = first; fiber !== null; fiber = fiber.sibling) {
       const previous = fiber.alternate;
-      const mounted = fresh || previous === null;
+      const isMounted = isFresh || previous === null;
 
-      if (COMPONENT_TAGS.has(fiber.tag) && (mounted || (fiber.flags & PERFORMED_WORK) !== 0)) {
-        const type = (fiber.elementType ?? fiber.type) as {
-          name?: string;
-          type?: { name?: string };
-        } | null;
-        const name = type?.name || type?.type?.name || '(anon)';
+      if (isRendered(fiber, { isMounted })) {
+        const name = nameOf(fiber);
 
         state.counts.set(name, (state.counts.get(name) ?? 0) + 1);
       }
 
-      if (!mounted && previous !== null && fiber.child === previous.child) {
+      if (!isMounted && previous !== null && fiber.child === previous.child) {
         continue;
       }
 
-      walk(fiber.child, mounted);
+      walk(fiber.child, { isFresh: isMounted });
     }
   };
 
@@ -54,8 +60,8 @@ const census = vi.hoisted(() => {
     onCommitFiberUnmount() {},
     onPostCommitFiberRoot() {},
     onCommitFiberRoot(_id: number, root: { current: Fiber }) {
-      if (state.on) {
-        walk(root.current.child, false);
+      if (state.isOn) {
+        walk(root.current.child, { isFresh: false });
       }
     },
   };
@@ -74,7 +80,7 @@ function columns(): DataTableColumn[] {
   ];
 }
 
-/** Узлы ячеек строки: пока строка не менялась, они те же элементы, как у вызывающего, что держит их между отрисовками. */
+/** Cell nodes of a row: while the row is unchanged they are the same elements, as with a caller that keeps them. */
 function cellsOf(index: number, label = `v${index}`): DataTableRow['cells'] {
   return {
     a: <span data-testid={`a${index}`}>{label}</span>,
@@ -88,9 +94,9 @@ function rendersOfRows() {
 
 function update(rerender: () => void) {
   census.counts.clear();
-  census.on = true;
+  census.isOn = true;
   rerender();
-  census.on = false;
+  census.isOn = false;
 }
 
 describe('DataTable: перерисовка строк (NFR-06)', () => {
@@ -105,7 +111,7 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
     cells[7] = cellsOf(7, 'edited');
     update(() => rerender(<DataTable label="Fields" columns={columns()} rows={build()} />));
 
-    expect(rendersOfRows()).toBeLessThanOrEqual(2); // одна строка = два fiber
+    expect(rendersOfRows()).toBeLessThanOrEqual(2); // one row is two fibers
     expect(rendersOfRows()).toBeGreaterThan(0);
     expect(screen.getByTestId('a7').textContent).toBe('edited');
     expect(screen.getByTestId('a8').textContent).toBe('v8');

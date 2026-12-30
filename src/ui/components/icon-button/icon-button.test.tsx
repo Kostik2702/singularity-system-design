@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 describe('IconButton', () => {
   it('без aria-label - ошибка типов', () => {
-    // @ts-expect-error aria-label обязателен
+    // @ts-expect-error aria-label is required
     render(<IconButton icon="plus" />);
     expect(screen.getByRole('button')).toBeTruthy();
   });

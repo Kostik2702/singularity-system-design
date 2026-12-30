@@ -7,7 +7,7 @@ import type { ContractsFile } from '@/common/types/model/contracts/contracts-fil
 import type { ContractSelection } from '@/common/types/model/contracts/selection';
 import { createEdge, http, mount, newStore, createNode, rowButton } from './test-support';
 
-/** Счётчики отрисовок тяжёлых частей формы: по ним видно, сколько формы нажатие перерисовывает (NFR-06). */
+/** Render counters of the heavy parts of the form: they show how much of the form a keystroke renders again. */
 const renders = vi.hoisted(() => ({
   select: 0,
   switch: 0,
@@ -109,7 +109,7 @@ function list(store: EditorStore): Record<string, unknown>[] {
   ] as unknown as Record<string, unknown>[];
 }
 
-/** Связь с большим контрактом (ROWS полей) и ещё несколькими: деталь открыта в режиме правки. */
+/** A connection with a large contract (ROWS fields) and a few more, its detail open for editing. */
 async function openBig(extra = 3) {
   const user = userEvent.setup();
   const store = newStore(
@@ -133,7 +133,10 @@ async function openBig(extra = 3) {
 }
 
 function resetCounts() {
-  renders.select = renders.switch = renders.input = renders.iconButton = 0;
+  renders.select = 0;
+  renders.switch = 0;
+  renders.input = 0;
+  renders.iconButton = 0;
   renders.nameInputs.clear();
 }
 
@@ -158,11 +161,12 @@ describe('набор в большом контракте не перерисо�
       ]),
     });
     expect([...renders.nameInputs.entries()]).toEqual([['p_7', 1]]);
-    // ни одна другая ячейка 30 строк, ни «Метод», ни поля шапки не отрисованы заново
+    // no other cell of the 30 rows, no "Method" and no header field is rendered again
     expect(renders.input).toBe(1);
     expect(renders.select).toBe(0);
     expect(renders.switch).toBe(0);
-    // три кнопки своей строки (подпись «Удалить» несёт имя поля) и две кнопки шапки «Предыдущий / Следующий»
+    // three buttons of the own row (the label of "Delete" carries the field name) and the two header buttons "Previous
+    // / Next"
     expect(renders.iconButton).toBe(3 + 2);
   });
 
@@ -223,7 +227,7 @@ describe('набор в большом контракте не перерисо�
     const ids = (list(store)[0]!['body'] as { id: string }[]).map((field) => field.id);
 
     expect(ids.slice(0, 2)).toEqual(['p_1', 'p_0']);
-    // после перемещения первая строка - бывшая вторая: её набор попадает в неё, а не в соседа по индексу
+    // after the move the first row is the former second: its typing goes to it, not to the neighbour by index
     fireEvent.change(nameInput(0), { target: { value: 'moved' } });
     const body = list(store)[0]!['body'] as { id: string; name: string }[];
 
@@ -274,7 +278,7 @@ describe('деталь не строит список (NFR-06)', () => {
     fireEvent.change(nameInput(1), { target: { value: 'x' } });
     fireEvent.change(nameInput(1), { target: { value: 'xy' } });
     expect((list(store)[0]!['body'] as { name: string }[])[1]!.name).toBe('xy');
-    // шапка детали по-прежнему знает положение и соседей
+    // the header of the detail still knows the position and the neighbours
     expect(screen.getByText('1 of 2')).toBeTruthy();
     expect(built.list).not.toHaveBeenCalled();
 

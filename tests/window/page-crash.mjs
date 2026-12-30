@@ -1,12 +1,7 @@
 /* global process, console, setTimeout, URL */
-// SSD-854: настоящее окно приложения и настоящее падение процесса страницы (SSD-846, src-tauri/src/page_crash.rs).
-//
-//   node tests/window/page-crash.mjs src-tauri/target/debug/singularity-system-design[.exe]
-//
-// Отладочная сборка открывает devUrl из tauri.conf.json: скрипт сам отдаёт там крошечную страницу, которая, как
-// приложение, подписывается на запрос закрыть окно. Всё наблюдаемое приходит запросами к этому серверу и кодом
-// выхода приложения, а не текстом его журнала. Linux: нужен X-сервер (xvfb-run), openbox и wmctrl.
-// Выход: 0 - всё как обещано, 1 - проверка не прошла или не смогла дойти до конца.
+// The real app window and a real crash of its page process, judged by requests and the exit code: docs/test-plan.md.
+// Run: node tests/window/page-crash.mjs src-tauri/target/debug/singularity-system-design[.exe]
+// Exit 0: passed, 1: failed or unfinished. Linux needs xvfb-run, openbox, wmctrl.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -14,21 +9,21 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Числа из page_crash.rs: столько раз за окно времени страница загружается заново.
+// Numbers from page_crash.rs: the page is reloaded this many times within the time window.
 const RELOADS_PER_WINDOW = 3;
 const FALL_WINDOW_MS = 60_000;
-// Приложение считает падения по приходу события, а не по нашему kill: запас на доставку.
+// The app counts crashes when the event arrives, not at our kill: a margin for delivery.
 const FALL_MARGIN_MS = 5_000;
 
 const LIMIT_MS = {
   start: 60_000,
   reload: 15_000,
   answer: 10_000,
-  // Отчёт страницы о подписке приходит раньше, чем движок сообщает приложению о конце загрузки.
+  // The page reports the subscription before the engine tells the app that loading ended.
   settle: 1_000,
-  // Столько ждём, чтобы убедиться, что окно осталось после запроса закрыть.
+  // How long to wait to be sure the window stayed after the close request.
   stays: 2_000,
-  // Столько ждём загрузки, которой быть не должно (и не меньше пяти самых долгих настоящих).
+  // How long to wait for a load that must not happen (and no less than five times the slowest real one).
   noReload: 8_000,
   exit: 10_000,
   total: 150_000,
@@ -44,8 +39,8 @@ function pageHtml(page) {
 `;
 }
 
-// Подписка тем же вызовом, что и getCurrentWindow().onCloseRequested из @tauri-apps/api: пока она есть,
-// Tauri отказывает закрытию.
+// Subscribes by the same call as getCurrentWindow().onCloseRequested of @tauri-apps/api: while it exists, Tauri refuses
+// to close.
 const PAGE_SCRIPT = `
 const page = document.currentScript.dataset.page;
 const report = (kind, text = '') =>
@@ -109,7 +104,6 @@ function powershell(script) {
   return result.out;
 }
 
-/** The processes under `root`, however deep. */
 function descendants(all, root) {
   const found = [];
   const parents = [root];
@@ -148,7 +142,7 @@ const linux = {
       throw new Error('нет DISPLAY: запускать под xvfb-run');
     }
 
-    // Без оконного менеджера запрос «закрыть окно» некому передать приложению.
+    // Without a window manager there is nobody to pass the "close window" request to the app.
     const manager = spawn('openbox', [], { env, stdio: 'ignore' });
 
     manager.on('error', (error) => say(`openbox не запустился: ${error.message}`));
@@ -282,7 +276,7 @@ const PLATFORMS = { linux, win32: windows };
 
 class Failed extends Error {}
 
-async function main() {
+function readArguments() {
   const platform = PLATFORMS[process.platform];
 
   if (!platform) {
@@ -294,6 +288,16 @@ async function main() {
   }
 
   const binary = resolve(process.argv[2]);
+
+  return { platform, binary };
+}
+
+function reasonOf(error, step) {
+  return error instanceof Failed ? error.message : `шаг ${step}: ${error.stack}`;
+}
+
+async function main() {
+  const { platform, binary } = readArguments();
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const config = JSON.parse(readFileSync(join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'));
   const port = Number(new URL(config.build.devUrl).port);
@@ -477,7 +481,6 @@ async function main() {
     say('страница получила запрос, окно и процесс живы');
   };
 
-  /** Kills the process of the page and says when. */
   const fell = async (number) => {
     const pages = await until(
       () => {
@@ -602,7 +605,7 @@ async function main() {
     say(`ЗАМЕР приложение завершилось само с кодом 0 через ${Date.now() - asked} мс`);
     say('ЗЕЛЁНОЕ: все пять шагов прошли');
   } catch (error) {
-    say(`КРАСНОЕ: ${error instanceof Failed ? error.message : `шаг ${step}: ${error.stack}`}`);
+    say(`КРАСНОЕ: ${reasonOf(error, step)}`);
     diagnose();
     process.exitCode = 1;
   } finally {

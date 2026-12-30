@@ -1,4 +1,4 @@
-// SSD-872: the path and the "Start over" question name the open schema by its record in the project (FR-1, FR-3).
+// The path and the "Start over" question name the open schema by its record in the project.
 import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';

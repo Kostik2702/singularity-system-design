@@ -61,12 +61,16 @@ function queueStore(e1: Contract[], e2: Contract[]) {
   );
 }
 
-async function openDetail(user: ReturnType<typeof userEvent.setup>, index = 0, editing = true) {
+async function openDetail(
+  user: ReturnType<typeof userEvent.setup>,
+  index = 0,
+  { isEditing = true } = {},
+) {
   const rows = await screen.findAllByTestId('contract-row');
 
   await user.click(rowButton(rows[index]!));
 
-  if (editing) {
+  if (isEditing) {
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
   }
 }
@@ -269,7 +273,7 @@ describe('удаление (критерий 3)', () => {
     const store = two();
 
     mount(store, edgeSelection);
-    await openDetail(user, 0, false);
+    await openDetail(user, 0, { isEditing: false });
     await user.click(screen.getByRole('button', { name: 'Delete contract' }));
     await waitFor(() => expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list'));
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
@@ -355,7 +359,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     await user.type(nameField(), 'Y');
     await user.tab();
     expect(list(store)[0]!['name']).toBe('OrderCreatedXY');
-    // две фиксации подряд в окне слияния - два шага истории: подтверждения не склеиваются (SSD-813, FR-4)
+    // two commits in a row inside the merge window are two steps of history: confirmations do not merge
     act(() => store.getState().undo());
     expect(list(store)[0]!['name']).toBe('OrderCreatedX');
     act(() => store.getState().undo());
@@ -617,7 +621,7 @@ describe('другие формы: правка частей', () => {
     );
 
     mount(store, edgeSelection);
-    await openDetail(user, 0, false);
+    await openDetail(user, 0, { isEditing: false });
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 });
@@ -659,7 +663,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('detail');
     expect(detail().dataset['editing']).toBe('true');
     expect(detail().textContent).toContain('One (copy)');
-    // SSD-808, G-7: копия открыта в правке, значит первое поле (FR-119)
+    // a copy is opened for editing, so the first field takes the focus
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Path')));
   });
 
@@ -668,7 +672,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     const store = two();
 
     mount(store, edgeSelection);
-    await openDetail(user, 0, false);
+    await openDetail(user, 0, { isEditing: false });
     expect(detail().dataset['editing']).toBe('false');
     await user.click(await screen.findByRole('button', { name: 'Duplicate' }));
     expect(list(store)[1]!['title']).toBe('One (copy)');
@@ -759,7 +763,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
     const user = userEvent.setup();
 
     mount(unknownStore([http('c1', { title: 'One' })]), edgeSelection);
-    await openDetail(user, 0, false);
+    await openDetail(user, 0, { isEditing: false });
     expect(screen.getByRole('button', { name: 'Duplicate' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete contract' })).toBeTruthy();
   });
@@ -1124,7 +1128,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
       seen = list(store, 'e1')[0]!['name'];
     };
 
-    window.addEventListener('keydown', onSave); // как useEditorShortcuts: окно, всплытие
+    window.addEventListener('keydown', onSave); // like useEditorShortcuts: the window, on bubbling
     ctrlS();
     window.removeEventListener('keydown', onSave);
     expect(seen).toBe('OrderCreatedX');
@@ -1606,7 +1610,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
       [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
       { e1: records as Contract[] },
     );
-  /** Контракты с названиями; id - само название. */
+  /** Contracts with titles; the id is the title itself. */
   const titled = (...titles: string[]) => webStore(titles.map((title) => http(title, { title })));
   const ids = (store: EditorStore) => list(store).map((contract) => contract['id']);
   const rowOf = (title: string) =>
@@ -1785,7 +1789,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
 
 describe('SSD-813: присоединение и слияние сообщений очереди', () => {
   const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
-  // уведомление над полями; строку состояния в приложении заменяет объявление отмены листа
+  // the notice above the fields; in the app the status line is replaced by the announcement of the sheet undo
   const notice = () =>
     within(screen.getByTestId('contract-detail')).queryByText(
       'Queue message found, description filled in',
@@ -1954,7 +1958,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     const store = three();
 
     mount(store, edgeSelection);
-    await openDetail(user, 1, false);
+    await openDetail(user, 1, { isEditing: false });
     await user.click(press('Delete contract'));
     expect(focusedRow()?.getAttribute('data-contract-id')).toBe('c3');
   });
@@ -1966,7 +1970,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     mount(store, edgeSelection);
     await screen.findAllByTestId('contract-row');
     await user.type(screen.getByRole('searchbox'), 'log');
-    await openDetail(user, 1, false);
+    await openDetail(user, 1, { isEditing: false });
     await user.click(press('Delete contract'));
     expect(focusedRow()?.getAttribute('data-contract-id')).toBe('c1');
   });
@@ -1980,7 +1984,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     );
 
     mount(store, edgeSelection);
-    await openDetail(user, 0, false);
+    await openDetail(user, 0, { isEditing: false });
     await user.click(press('Delete contract'));
     expect(screen.getByTestId('contracts-view').dataset['level']).toBe('list');
     expect(document.activeElement).toBe(rowButton(screen.getByTestId('contract-row')));
@@ -2032,7 +2036,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
 
   it('действие до объявления о входе: вход молчит, «Отменить» на месте (FR-5, G-22)', async () => {
     const store = three();
-    // Щелчок из layout-эффекта стоит в той же фиксации раньше эффекта входа при любой скорости машины.
+    // A click from a layout effect lands in the same commit, before the entry effect, however fast the machine is.
     let clicked = false;
 
     function ClickOnFirstShow() {
@@ -2227,7 +2231,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
 
     await user.keyboard('{Enter}');
     expect(document.activeElement).toBe(button('Rename'));
-    // только pointerdown: переход фокуса, который делает сам щелчок, не должен скрыть возврат в поле
+    // pointerdown only: the focus move made by the click itself must not hide the return to the field
     fireEvent.pointerDown(document.body);
     expect(question()).toBeNull();
     expect(document.activeElement).not.toBe(nameField());

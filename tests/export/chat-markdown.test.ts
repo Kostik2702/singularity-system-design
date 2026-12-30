@@ -1,6 +1,7 @@
 // @vitest-environment node
-// SSD-47, §5 «Экспорт»: Markdown-спека на слое экспорта. Эталон «чата» — tests/fixtures/export/chat.expected.md.txt (расширение .txt: prettier не трогает эталон),
-// написан руками по docs/concept-and-poc-plan.md §10 до запуска экспорта. Кейсы X1, X3–X7, X16: tests/export/TEST-CASES.md.
+// The Markdown spec at the export layer. The chat reference tests/fixtures/export/chat.expected.md.txt was written by
+// hand from docs/concept-and-poc-plan.md before the export ran (.txt keeps prettier away); cases:
+// tests/export/TEST-CASES.md.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,7 @@ const labels: MarkdownLabels = {
   fields: { tech: 'Технология' },
 };
 
-/** Строки раздела `## <heading>` без пустых; пустой массив, если раздела нет. */
+/** Lines of the section `## <heading>` without the empty ones; an empty array when there is no such section. */
 function section(markdown: string, heading: string): string[] {
   const lines = markdown.split('\n');
   const start = lines.indexOf(`## ${heading}`);
@@ -53,7 +54,7 @@ describe('Экспорт Markdown: пример с чатом', () => {
     const markdown = exportSchemaMarkdown(schema, labels);
     const realNodes = schema.nodes.filter((node) => node.type !== 'note');
 
-    expect(realNodes).toHaveLength(7); // контроль входа: эталон правда содержит 7 узлов и 7 связей
+    expect(realNodes).toHaveLength(7); // control of the input: the reference really holds 7 nodes and 7 connections
     expect(schema.edges).toHaveLength(7);
     const nodeLines = section(markdown, 'Узлы');
     const edgeLines = section(markdown, 'Связи');

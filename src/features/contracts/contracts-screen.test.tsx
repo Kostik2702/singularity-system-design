@@ -105,7 +105,8 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
 
     mount(store, selection);
     await user.click(await screen.findByRole('button', { name: /^Refresh/ }));
-    // Возврат к списку и удаление этого контракта - одна отрисовка: строки, на которую просят фокус, в ней нет.
+    // Going back to the list and removing this contract are one render, so the row that is asked to take focus is not
+    // in it.
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Back to list' }));
       store.getState().dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'c2' });
@@ -232,7 +233,7 @@ describe('вид контрактов: загрузка и блокировка'
     expect(screen.getByTestId('contracts-sides').textContent).toContain('API');
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
     await act(async () => {
-      // ux.md:208: плейсхолдер - только если чтение дольше 150 мс (литерал документа, не константа кода)
+      // docs/contracts/ux.md shows the placeholder only if reading takes longer than 150 ms: a literal of the document.
       await vi.advanceTimersByTimeAsync(149);
     });
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
@@ -247,14 +248,14 @@ describe('вид контрактов: загрузка и блокировка'
 
   it('пространство переводов ещё не загружено: в рамке пустой контейнер aria-busy, ни текста, ни плейсхолдера', async () => {
     const view = mount(newStore([...nodes], [...edges], 'loading'), selection);
-    // первый синхронный кадр: пространство `contracts` ещё не пришло
+    // the first synchronous frame: the `contracts` namespace has not arrived yet
     const pending = screen.getByTestId('contracts-pending');
 
     expect(pending.getAttribute('aria-busy')).toBe('true');
     expect(pending.textContent).toBe('');
     expect(screen.queryByTestId('contracts-placeholder')).toBeNull();
     expect(screen.queryByTestId('contracts-view')).toBeNull();
-    // после загрузки пространства прежний вид: контейнер фазы вместо пустого
+    // once the namespace is loaded the usual view returns: the phase container replaces the empty one
     await screen.findByTestId('contracts-view');
     expect(screen.queryByTestId('contracts-pending')).toBeNull();
     expect(view.container.querySelector('[aria-busy="true"]')).not.toBeNull();
@@ -272,7 +273,7 @@ describe('вид контрактов: загрузка и блокировка'
     io: { code: 'io', path: 'schemas/a.contracts.json' },
     conflict: { code: 'conflict', path: 'schemas/a.contracts.json', ownerId: 'sch_2' },
   };
-  /** Набор кнопок по ux.md §2.5, независимо от таблицы в коде. */
+  /** The set of buttons as docs/contracts/ux.md lists it, independent of the table in the code. */
   const SCREEN_ACTIONS: Record<string, { retry: boolean; startOver: boolean }> = {
     missing: { retry: true, startOver: true },
     corrupt: { retry: true, startOver: true },
@@ -295,7 +296,7 @@ describe('вид контрактов: загрузка и блокировка'
       expect(screen.queryByRole('button', { name: 'Try again' }) !== null).toBe(actions.retry);
       expect(screen.queryByRole('button', { name: 'Start over' }) !== null).toBe(actions.startOver);
       expect(screen.getAllByRole('button', { name: 'Back to schema' }).length).toBeGreaterThan(0);
-      // Фокус ставит эффект после фиксации, а findBy возвращается по мутации DOM раньше него.
+      // An effect sets the focus after the commit, while findBy returns on the DOM mutation before that.
       await waitFor(() => {
         const heading = document.activeElement as HTMLElement;
 
@@ -355,7 +356,7 @@ describe('вид контрактов: загрузка и блокировка'
     );
   });
 
-  // SSD-715: тексты - литералами из холста/локалей, не из кода
+  // the expected texts are literals from the design and the locales, not taken from the code
   const MANIFEST = 'project.json';
   const refusal = (reason: 'corrupt' | 'newer_version' | 'io') =>
     new ProjectOpError({ code: 'manifest_unreadable', reason, path: MANIFEST });
@@ -364,42 +365,59 @@ describe('вид контрактов: загрузка и блокировка'
     ru: { open: 'Начать заново', confirm: 'Начать заново' },
     uk: { open: 'Почати заново', confirm: 'Почати заново' },
   };
-  const TEXTS: [string, 'en' | 'ru' | 'uk', 'corrupt' | 'newer_version' | 'io', string][] = [
+
+  interface RefusalText {
+    language: 'en' | 'ru' | 'uk';
+    reason: 'corrupt' | 'newer_version' | 'io';
+    text: string;
+  }
+
+  const TEXTS: [string, RefusalText][] = [
     [
       'ru corrupt',
-      'ru',
-      'corrupt',
-      'Файл project.json не читается (возможно, его изменили вне приложения), поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Исправьте или восстановите файл, например из git или копии синхронизации, и сохраните ещё раз. Файл: project.json',
+      {
+        language: 'ru',
+        reason: 'corrupt',
+        text: 'Файл project.json не читается (возможно, его изменили вне приложения), поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Исправьте или восстановите файл, например из git или копии синхронизации, и сохраните ещё раз. Файл: project.json',
+      },
     ],
     [
       'ru newer_version',
-      'ru',
-      'newer_version',
-      'Файл project.json сохранён более новой версией приложения, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Обновите приложение и сохраните ещё раз. Файл: project.json',
+      {
+        language: 'ru',
+        reason: 'newer_version',
+        text: 'Файл project.json сохранён более новой версией приложения, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Обновите приложение и сохраните ещё раз. Файл: project.json',
+      },
     ],
     [
       'ru io',
-      'ru',
-      'io',
-      'Не удалось прочитать project.json, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Проверьте, что файл на месте и доступен для чтения, и сохраните ещё раз. Файл: project.json',
+      {
+        language: 'ru',
+        reason: 'io',
+        text: 'Не удалось прочитать project.json, поэтому его не перезаписали. Ваши правки остаются открытыми в приложении. Проверьте, что файл на месте и доступен для чтения, и сохраните ещё раз. Файл: project.json',
+      },
     ],
     [
       'en corrupt',
-      'en',
-      'corrupt',
-      'project.json cannot be read (it may have been changed outside the app), so it was not overwritten. Your changes are still open in the app. Fix or restore the file, for example from git or a sync copy, then save again. File: project.json',
+      {
+        language: 'en',
+        reason: 'corrupt',
+        text: 'project.json cannot be read (it may have been changed outside the app), so it was not overwritten. Your changes are still open in the app. Fix or restore the file, for example from git or a sync copy, then save again. File: project.json',
+      },
     ],
     [
       'uk newer_version',
-      'uk',
-      'newer_version',
-      'Файл project.json збережено новішою версією застосунку, тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Оновіть застосунок і збережіть ще раз. Файл: project.json',
+      {
+        language: 'uk',
+        reason: 'newer_version',
+        text: 'Файл project.json збережено новішою версією застосунку, тому його не перезаписано. Ваші зміни залишаються відкритими в застосунку. Оновіть застосунок і збережіть ще раз. Файл: project.json',
+      },
     ],
   ];
 
   it.each(TEXTS)(
     'SSD-715: отказ «Начать заново» из-за нечитаемого project.json (%s) - его текст вместо «проверьте папку»',
-    async (_name, language, reason, text) => {
+    async (_name, { language, reason, text }) => {
       const user = userEvent.setup();
       const onStartOver = vi.fn().mockRejectedValue(refusal(reason));
 

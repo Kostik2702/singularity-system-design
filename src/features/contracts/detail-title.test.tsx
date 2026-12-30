@@ -22,7 +22,7 @@ describe('длинное имя безымянного gRPC не растяги�
       { kind: 'edge', edgeId: 'e1' },
     );
     await user.click(rowButton((await screen.findAllByTestId('contract-row'))[0]!));
-    // jsdom не считает вёрстку: перенос закреплён классом, ширина проверена в браузере
+    // jsdom does no layout: wrapping is held by the class, the width was checked in a browser
     const title = screen.getByRole('heading', { level: 2 });
 
     expect(title.textContent).toBe(`${service}.Login`);

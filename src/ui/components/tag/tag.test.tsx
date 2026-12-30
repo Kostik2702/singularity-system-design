@@ -66,9 +66,8 @@ describe('Tag', () => {
   });
 });
 
-// Ожидания - вычисленные коэффициенты WCAG (две цифры) для текста тона на поверхности.
-// Выбранная строка - accent 15 % над panel (list-item.tsx); в тёмной теме её не проверяем:
-// accent на ней 4,34, остаточный риск принят владельцем (SSD-489).
+// Expected values are computed WCAG ratios (two decimals) of the tone text on each surface; a selected row is accent 15
+// % over panel (list-item.tsx). Dark theme is not checked there: accent gives 4.34, a risk the owner accepted.
 const EXPECTED: Record<'light' | 'dark', Record<TagTone, Record<string, number>>> = {
   light: {
     neutral: { canvas: 6.3, field: 6.54, panel: 7.19, node: 7.19, selected: 5.87 },

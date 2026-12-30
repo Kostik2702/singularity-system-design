@@ -5,7 +5,7 @@ import { createEdge, http, mount, newStore, createNode, rowButton } from './test
 
 afterEach(cleanup);
 
-// SSD-911: jsdom не считает раскладку, поэтому держим классы; пиксели меряет e2e.
+// jsdom does no layout, so the classes are held here; the pixels are measured by e2e.
 
 async function openEditor() {
   const user = userEvent.setup();
@@ -32,7 +32,7 @@ describe('строка действий и строка таблицы поле�
     const bar = document.querySelector('[data-actions]')!;
     const area = screen.getByTestId('contracts-view').parentElement!;
 
-    // поле области p-5, высота строки действий 48 px
+    // the area has padding p-5, the action row is 48 px high
     expect(classes(area)).toEqual(expect.arrayContaining(['p-5', 'scroll-pt-12']));
     expect(classes(bar)).toEqual(expect.arrayContaining(['sticky', '-top-5']));
     expect(classes(bar)).not.toContain('top-0');
@@ -42,7 +42,7 @@ describe('строка действий и строка таблицы поле�
     await openEditor();
     const row = screen.getAllByRole('row')[1]!;
 
-    // поле 32 px; выключатель 16 px с отступом 8 px; значки в коробке 32 px по середине
+    // a 32 px field; a 16 px switch with an 8 px gap; icons centred in a 32 px box
     expect(classes(within(row).getByRole('textbox', { name: 'Field' }))).toContain('h-control-md');
     expect(classes(within(row).getByRole('switch'))).toEqual(
       expect.arrayContaining(['h-4', 'my-2', 'align-top']),

@@ -6,7 +6,7 @@ import type { SelectOption } from '@/common/types/ui/select';
 import { focusRing } from '@/ui/components/styles';
 import { Select } from './select';
 
-// jsdom не знает этих API, а Radix Select их вызывает.
+// jsdom lacks these APIs and Radix Select calls them.
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Element.prototype.hasPointerCapture = vi.fn(() => false);
@@ -31,20 +31,27 @@ const options: SelectOption[] = [
 function Controlled({ onValueChange }: { onValueChange: (value: string) => void }) {
   const [value, setValue] = useState('a');
 
-  return (
-    <Select
-      label="Type"
-      options={options}
-      value={value}
-      onValueChange={(nextValue) => {
-        setValue(nextValue);
-        onValueChange(nextValue);
-      }}
-    />
-  );
+  function handleValueChange(next: string) {
+    setValue(next);
+    onValueChange(next);
+  }
+
+  return <Select label="Type" options={options} value={value} onValueChange={handleValueChange} />;
 }
 
 afterEach(cleanup);
+
+/** A controlled list with the keyboard focus on its trigger. */
+async function focusByTab() {
+  const onValueChange = vi.fn();
+  const user = userEvent.setup();
+
+  render(<Controlled onValueChange={onValueChange} />);
+  await user.tab();
+  const trigger = screen.getByRole('combobox', { name: 'Type' });
+
+  return { user, trigger, onValueChange };
+}
 
 describe('Select', () => {
   it('подпись связана с триггером (поиск по подписи)', () => {
@@ -57,13 +64,7 @@ describe('Select', () => {
   });
 
   it('управляется с клавиатуры: открыть, выбрать стрелками и Enter, закрыть Escape', async () => {
-    const onValueChange = vi.fn();
-    const user = userEvent.setup();
-
-    render(<Controlled onValueChange={onValueChange} />);
-
-    await user.tab();
-    const trigger = screen.getByRole('combobox', { name: 'Type' });
+    const { user, trigger, onValueChange } = await focusByTab();
 
     expect(document.activeElement).toBe(trigger);
     expect(screen.queryByRole('listbox')).toBeNull();
@@ -77,10 +78,17 @@ describe('Select', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(trigger.textContent).toContain('Gamma');
     expect(document.activeElement).toBe(trigger);
+  });
 
+  it('Escape закрывает открытый список и не меняет выбор', async () => {
+    const { user, trigger, onValueChange } = await focusByTab();
+
+    await user.keyboard('{Enter}');
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('listbox')).toBeTruthy();
     await user.keyboard('{Escape}');
+
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(onValueChange).toHaveBeenCalledTimes(1);
     expect(trigger.textContent).toContain('Gamma');

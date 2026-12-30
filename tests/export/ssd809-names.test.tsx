@@ -1,5 +1,5 @@
-// SSD-809 (FR-1, FR-2, FR-4; S-1..S-6, S-9..S-12): the names of a whole-project export and the text of a failure.
-// Expected names, links and window texts are written by hand from the ticket's scenarios.
+// The names of a whole-project export and the text of a failure. Expected names, links and window texts are written by
+// hand.
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -77,11 +77,11 @@ interface Spec {
   name?: string;
 }
 
-async function createWorld(specs: Spec[], disk = false) {
-  const storage: StorageAdapter = disk ? new NodeFsAdapter() : new MemoryStorage();
+async function createWorld(specs: Spec[], { isOnDisk = false } = {}) {
+  const storage: StorageAdapter = isOnDisk ? new NodeFsAdapter() : new MemoryStorage();
   let root = '';
 
-  if (disk) {
+  if (isOnDisk) {
     root = await mkdtemp(`${tmpdir()}/ssd809-`);
     temps.push(root);
   }
@@ -136,13 +136,14 @@ async function createWorld(specs: Spec[], disk = false) {
 
 type World = Awaited<ReturnType<typeof createWorld>>;
 
+interface Written {
+  format: ExportFormat;
+  names: string[];
+  specs: Spec[];
+}
+
 /** Each file holds its own schema; in Markdown the i-th link of the index leads to the i-th schema's file. */
-async function expectOwnContents(
-  world: World,
-  format: ExportFormat,
-  names: string[],
-  specs: Spec[],
-) {
+async function expectOwnContents(world: World, { format, names, specs }: Written) {
   const own = format === 'markdown' ? names.slice(0, -1) : names;
 
   expect(own).toHaveLength(specs.length);
@@ -203,7 +204,7 @@ const CLASHES: [string[], ExportFormat, string[]][] = [
     'markdown',
     ['orders.md', 'orders-2.md', 'index.md'],
   ],
-  // S-3, both orders
+  // both orders
   [
     ['schemas/index.json', 'schemas/index-2.json'],
     'markdown',
@@ -214,7 +215,6 @@ const CLASHES: [string[], ExportFormat, string[]][] = [
     'markdown',
     ['index-2.md', 'index-3.md', 'index.md'],
   ],
-  // S-4
   [['schemas/index.json', 'schemas/orders.json'], 'png', ['index.png', 'orders.png']],
   [['schemas/index.json', 'schemas/orders.json'], 'svg', ['index.svg', 'orders.svg']],
   // identical names in pictures: the second does not overwrite the first
@@ -250,7 +250,7 @@ describe('S-2, S-3, S-4: names that collide in one export', () => {
         const world = await createWorld(specs);
 
         expect(world.names(await world.run(format, open))).toEqual(names);
-        await expectOwnContents(world, format, names, specs);
+        await expectOwnContents(world, { format, names, specs });
       }
     },
   );
@@ -267,7 +267,7 @@ describe('S-2, S-3, S-4: names that collide in one export', () => {
       ...Array.from({ length: 199 }, (_, i) => `a-${i + 2}.md`),
       'index.md',
     ]);
-    await expectOwnContents(world, 'markdown', names, specs);
+    await expectOwnContents(world, { format: 'markdown', names, specs });
   });
 
   it('a name with a space and brackets is encoded in the link of the index', async () => {
@@ -317,11 +317,11 @@ describe('on the disk of this machine (S-6, S-12)', () => {
     '%s + %s: as many files on the disk as paths returned',
     async (left, right, names) => {
       const specs = plain([left, right]);
-      const world = await createWorld(specs, true);
+      const world = await createWorld(specs, { isOnDisk: true });
 
       expect(world.names(await world.run('markdown'))).toEqual(names);
       expect(await readdir(world.out)).toHaveLength(names.length);
-      await expectOwnContents(world, 'markdown', names, specs);
+      await expectOwnContents(world, { format: 'markdown', names, specs });
     },
   );
 
@@ -341,7 +341,9 @@ describe('on the disk of this machine (S-6, S-12)', () => {
       await writeFile(`${dir}/${first}`, '');
       await writeFile(`${dir}/${second}`, '');
 
-      if ((await readdir(dir)).length !== 1) {
+      const entries = await readdir(dir);
+
+      if (entries.length !== 1) {
         apart.push(what);
       }
     }
@@ -370,7 +372,7 @@ describe('on the disk of this machine (S-6, S-12)', () => {
         { file: 'schemas/index.json', node: 'Portal' },
         { file: 'schemas/orders.json', node: 'Billing' },
       ],
-      true,
+      { isOnDisk: true },
     );
 
     await world.run('markdown');
@@ -392,12 +394,35 @@ describe('on the disk of this machine (S-6, S-12)', () => {
   });
 });
 
-// ---- the export window ----
-
 interface Made {
   storage: MemoryStorage;
   dir: string;
   user: ReturnType<typeof userEvent.setup>;
+}
+
+interface ContractsOfSchema {
+  project: Project;
+  schema: SchemaFile;
+  isReadable: boolean;
+}
+
+async function writeContracts(
+  storage: MemoryStorage,
+  { project, schema, isReadable }: ContractsOfSchema,
+) {
+  const entry = project.manifest.schemas.find((listed) => listed.id === schema.id);
+
+  if (entry === undefined) {
+    throw new Error('the schema is not listed');
+  }
+
+  const doc = {
+    ...emptyContractsFile(schema.id),
+    edges: { e: [{ id: 'c', form: 'generic', operation: 'op' }] },
+  };
+  const text = isReadable ? JSON.stringify(doc) : '{';
+
+  await storage.writeText(`${project.dir}/${contractsFileOf(entry.file)}`, text);
 }
 
 /** A project made the way the app makes one, the window of the export opened on its first schema. */
@@ -446,16 +471,9 @@ async function windowOn(
     schemas.push(schema);
 
     if (withContracts) {
-      const entry = project.manifest.schemas[i]!;
-      const doc = {
-        ...emptyContractsFile(schema.id),
-        edges: { e: [{ id: 'c', form: 'generic', operation: 'op' }] },
-      };
+      const isReadable = options.contracts === 'ok';
 
-      await storage.writeText(
-        `${project.dir}/${contractsFileOf(entry.file)}`,
-        options.contracts === 'ok' ? JSON.stringify(doc) : '{',
-      );
+      await writeContracts(storage, { project, schema, isReadable });
     }
   }
 

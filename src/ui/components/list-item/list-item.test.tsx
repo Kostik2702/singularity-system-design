@@ -20,7 +20,8 @@ describe('ListItem', () => {
     expect(screen.getByRole('button', { name: 'Plain' }).hasAttribute('aria-current')).toBe(false);
   });
 
-  // Фон и вес - чистый стиль, jsdom их не вычисляет; закреплено именем токена и отличие от обычного.
+  // Background and weight are pure style that jsdom does not compute: held by the token name and the difference from a
+  // plain item.
   it('выбранный выделен фоном accent с прозрачностью и весом 600, обычный - нет', () => {
     render(
       <>

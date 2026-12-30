@@ -7,7 +7,7 @@ import { Switch } from './switch';
 
 afterEach(cleanup);
 
-/** Классы режима высокой контрастности, по алфавиту. */
+/** Classes of the high contrast mode, in alphabetical order. */
 function forcedColorsOf(element: Element) {
   return [...element.classList]
     .filter((className) => className.startsWith('forced-colors:'))
@@ -15,18 +15,14 @@ function forcedColorsOf(element: Element) {
 }
 
 function Controlled({ onChange }: { onChange?: (value: boolean) => void }) {
-  const [checked, setChecked] = useState(false);
+  const [isChecked, setIsChecked] = useState(false);
 
-  return (
-    <Switch
-      aria-label="Snap"
-      checked={checked}
-      onCheckedChange={(value) => {
-        setChecked(value);
-        onChange?.(value);
-      }}
-    />
-  );
+  function handleCheckedChange(isNext: boolean) {
+    setIsChecked(isNext);
+    onChange?.(isNext);
+  }
+
+  return <Switch aria-label="Snap" checked={isChecked} onCheckedChange={handleCheckedChange} />;
 }
 
 describe('Switch', () => {
@@ -166,11 +162,11 @@ describe('Switch', () => {
       expect(classes, className).toContain(className);
     }
 
-    // Настоящая рамка сдвинула бы кружок и сжала область нажатия малого.
+    // A real border would shift the thumb and shrink the hit area of the small one.
     expect(classes.filter((className) => /(^|:)border(-|$)/.test(className))).toEqual([]);
   });
 
-  // jsdom не считает CSS: сверяются классы режима и атрибуты, по которым их выбирают селекторы.
+  // jsdom does not compute CSS: the mode classes and the attributes their selectors pick are compared.
   it.each(['md', 'sm'] as const)(
     'высокая контрастность, %s: рамка, дорожка и кружок системными цветами',
     (size) => {
@@ -179,16 +175,16 @@ describe('Switch', () => {
 
       expect(forcedColorsOf(element)).toEqual(
         [
-          // выключен
+          // off
           'forced-colors:bg-[Canvas]!',
           'forced-colors:before:outline-[ButtonText]',
-          // включён
+          // on
           'forced-colors:data-[state=checked]:enabled:bg-[Highlight]!',
           'forced-colors:data-[state=checked]:enabled:before:outline-[Highlight]',
-          // недоступен в обоих положениях
+          // disabled in both positions
           'forced-colors:disabled:before:outline-[GrayText]',
           'forced-colors:disabled:opacity-100',
-          // рамка поверх дорожки, контуром внутрь: кружок и область нажатия не меняются
+          // a frame over the track, outlined inwards: the thumb and the hit area do not change
           'forced-colors:relative',
           'forced-colors:before:absolute',
           'forced-colors:before:inset-0',

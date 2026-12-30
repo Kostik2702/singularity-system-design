@@ -87,10 +87,12 @@ describe('SSD-815: число связей сообщения и число в �
   const named = (id: string, name: string, direction = 'forward'): Contract =>
     ({ ...message(id, 'd'), name, direction }) as Contract;
 
+  const bothRoles = [named('a', 'P'), named('b', 'P', 'backward')];
+
   it.each([
-    ['обе роли на одной связи', [named('a', 'P'), named('b', 'P', 'backward')], [], 1],
-    ['две связи, на первой две роли', [named('a', 'P'), named('b', 'P', 'backward')], ['c'], 2],
-  ])('%s: groupSize равен числу связей', (_, e1, other, links) => {
+    ['обе роли на одной связи', { e1: bothRoles, other: [], links: 1 }],
+    ['две связи, на первой две роли', { e1: bothRoles, other: ['c'], links: 2 }],
+  ])('%s: groupSize равен числу связей', (_, { e1, other, links }) => {
     const { result } = setup(
       e1,
       other.map((id) => named(id, 'P')),
@@ -105,10 +107,10 @@ describe('SSD-815: число связей сообщения и число в �
   });
 
   it.each([
-    ['с сообщением в двух ролях на другой связи', [], ['Paid', 'Paid'], 1],
-    ['внутри одной связи', ['Paid'], [], 1],
-    ['копия на своей связи и на другой', ['Paid'], ['Paid'], 1],
-  ])('слияние %s: N = число других связей, не меньше 1', (_, own, other, links) => {
+    ['с сообщением в двух ролях на другой связи', { own: [], other: ['Paid', 'Paid'], links: 1 }],
+    ['внутри одной связи', { own: ['Paid'], other: [], links: 1 }],
+    ['копия на своей связи и на другой', { own: ['Paid'], other: ['Paid'], links: 1 }],
+  ])('слияние %s: N = число других связей, не меньше 1', (_, { own, other, links }) => {
     const { result, announce } = setup(
       [named('m1', 'New'), ...own.map((name, i) => named(`o${i}`, name, 'backward'))],
       other.map((name, i) => named(`x${i}`, name, i === 0 ? 'forward' : 'backward')),
@@ -121,9 +123,15 @@ describe('SSD-815: число связей сообщения и число в �
 
 describe('SSD-858: размер «до» при смене схемы между отрисовкой и действием', () => {
   it.each([
-    ['ушла из схемы: запись присоединилась - объявление есть', false, 'B', ['queue.merged:1']],
-    ['появилась в схеме: группа не выросла - объявления нет', true, 'C', []],
-  ])('связь того же сообщения %s', (_, appears, description, said) => {
+    [
+      'ушла из схемы: запись присоединилась - объявление есть',
+      { isAppearing: false, description: 'B', said: ['queue.merged:1'] },
+    ],
+    [
+      'появилась в схеме: группа не выросла - объявления нет',
+      { isAppearing: true, description: 'C', said: [] },
+    ],
+  ])('связь того же сообщения %s', (_, { isAppearing, description, said }) => {
     const store = newStore(
       [createNode('s1', 'service'), createNode('q', 'queue'), createNode('s2', 'service')],
       [
@@ -136,7 +144,7 @@ describe('SSD-858: размер «до» при смене схемы между
     const docNow = () => (store.getState().contracts as { doc: unknown }).doc;
     const removeE2 = () => store.getState().dispatch({ type: 'removeEdges', ids: ['e2'] });
 
-    if (appears) {
+    if (isAppearing) {
       removeE2();
     }
 
@@ -152,7 +160,7 @@ describe('SSD-858: размер «до» при смене схемы между
       }),
     );
 
-    if (appears) {
+    if (isAppearing) {
       store.getState().undo();
     } else {
       removeE2();

@@ -1,7 +1,7 @@
 // @vitest-environment node
-// SSD-806: a contract the app cannot read (an unknown form or a damaged part) is exported with its description and
-// responsibility. The text goes the way of the user: the contracts file, `runExport` of the whole project, the written
-// spec. Expected blocks are copied by hand from scenarios S-1…S-12 of the ticket, not from the renderer.
+// A contract the app cannot read is exported with its description and responsibility. The text goes the way of the
+// user: contracts file, `runExport` of the whole project, written spec. Expected blocks are written by hand, not by the
+// renderer.
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MarkdownLabels } from '@/common/types/export/export-markdown';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -27,7 +27,7 @@ function createNode(id: string, type: string, name: string) {
   return { id, type, name };
 }
 
-function createEdge(id: string, type: string, from: string, to: string) {
+function createEdge(id: string, type: string, { from, to }: { from: string; to: string }) {
   return {
     id,
     type,
@@ -44,16 +44,16 @@ const NODES = [
   createNode('bill', 'service', 'Billing'),
 ];
 const EDGES = [
-  createEdge('login', 'http', 'web', 'auth'),
-  createEdge('pub', 'async', 'order', 'q'),
-  createEdge('sub', 'async', 'q', 'bill'),
+  createEdge('login', 'http', { from: 'web', to: 'auth' }),
+  createEdge('pub', 'async', { from: 'order', to: 'q' }),
+  createEdge('sub', 'async', { from: 'q', to: 'bill' }),
 ];
 
 beforeAll(() => initI18n('ru'));
 
 /**
- * The section «Контракты» of the exported spec, cut into blocks. The project has two schemas with the same contracts:
- * the open one lends its document, the other is read from the disk; their texts must be equal.
+ * The contracts section of the exported spec, cut into blocks. The project has two schemas with the same contracts: the
+ * open one lends its document, the other is read from disk, and their texts must be equal.
  */
 async function exported(edges: Edges): Promise<string[]> {
   const storage = new MemoryStorage();
@@ -389,11 +389,17 @@ describe('SSD-806: a message of a queue', () => {
 
   const BAD = { responsibility: 5 };
 
-  it.each<[string, Raw, Raw, string[]]>([
-    ['the first is damaged', BAD, {}, WHOLE],
-    ['the second is damaged', {}, BAD, WHOLE],
-    ['both are damaged', BAD, BAD, UNREAD],
-  ])('S-12: the queue is built from the whole copy: %s', async (_, first, second, expected) => {
+  interface Damaged {
+    first: Raw;
+    second: Raw;
+    expected: string[];
+  }
+
+  it.each<[string, Damaged]>([
+    ['the first is damaged', { first: BAD, second: {}, expected: WHOLE }],
+    ['the second is damaged', { first: {}, second: BAD, expected: WHOLE }],
+    ['both are damaged', { first: BAD, second: BAD, expected: UNREAD }],
+  ])('S-12: the queue is built from the whole copy: %s', async (_, { first, second, expected }) => {
     // the anchor is of the first copy (m1) whichever copy the message is described from
     for (const id of ['m2', 'm1']) {
       const blocks = await exported({ pub: [message(first)], sub: [message({ id, ...second })] });

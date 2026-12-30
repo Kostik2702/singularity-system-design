@@ -7,12 +7,17 @@ describe('styles', () => {
   });
 
   it('cx пропускает пустые и ложные значения', () => {
-    expect(joinClassNames('a', undefined, '', false, null, 'b')).toBe('a b');
-    expect(joinClassNames(undefined, '')).toBe('');
+    const mixed = ['a', undefined, '', false, null, 'b'] as const;
+    const onlyEmpty = [undefined, ''] as const;
+
+    expect(joinClassNames(...mixed)).toBe('a b');
+    expect(joinClassNames(...onlyEmpty)).toBe('');
   });
 
   it('cx с одним классом возвращает его без пробелов', () => {
-    expect(joinClassNames('a', undefined)).toBe('a');
+    const oneAndAbsent = ['a', undefined] as const;
+
+    expect(joinClassNames(...oneAndAbsent)).toBe('a');
   });
 
   it('поле несёт кольцо фокуса слово в слово', () => {
