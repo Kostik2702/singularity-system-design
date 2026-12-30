@@ -189,7 +189,7 @@
 2. `envelope.ts` — `ContractEnvelopeSchema = z.array(z.unknown())`; `file.ts` — `CONTRACTS_FORMAT_VERSION`, `CONTRACTS_FILE_KEYS`, `ContractsFile`, `ContractsFileSchema` (`looseObject`, 3.2.3), `parseContractsFile`, `emptyContractsFile`, `contractsOf`, `contractCount`.
 3. Обход зарезервированного ключа `__proto__` вынести из `src/model/schema/parse.ts:41-65` в общую функцию и применить и к схеме, и к C.
 4. `src/model/schema/format.ts`: `contractCount` — последним в `EDGE_KEYS` (`format.ts:86`), целое ≥ 1, необязательное; некорректное значение читается как отсутствующее и не мешает открыть схему (3.2.4, С-18).
-5. `forms/**` — Zod каждой формы (`looseObject`), `ContractFormDef` (`create`, `signature`, `outcomes`, `flow`, `missing`, `warnings`, `examples`), `CONTRACT_FORMS`, `readContract`, `readEdgeContracts`, `describeContract`, `ContractDocSchema` (7.2). `flow` — по таблице «Шаги схемы» `docs/contracts/ux.md` §2.2 и правилам строки B §2.1 (4.2 архитектуры, К-03).
+5. `forms/**` — Zod каждой формы (`looseObject`), `ContractFormDefinition` (`create`, `signature`, `outcomes`, `flow`, `missing`, `warnings`, `examples`), `CONTRACT_FORMS`, `readContract`, `readEdgeContracts`, `describeContract`, `ContractDocSchema` (7.2). `flow` — по таблице «Шаги схемы» `docs/contracts/ux.md` §2.2 и правилам строки B §2.1 (4.2 архитектуры, К-03).
 6. `src/model/ids.ts` — префиксы id контрактов и частей на `nanoid` (`ids.ts:27-30`).
 7. `src/model/schema/json-schema.ts` — третий файл `contracts.schema.json` из `ContractDocSchema`; `npm run gen:schema` обновляет `schema/**`.
 8. `src/model/index.ts` и `src/model/contracts/index.ts` — экспорт лёгкой точки входа; формы — только из `forms/index.ts`.
@@ -708,7 +708,7 @@
 
 1. `src/editor/core/commands.ts` — `ContractCommand` и `EditorCommand = SchemaCommand | ContractCommand` (7.4); команда контрактов — рецепт Immer над C (операции CT-05) плюс `syncContractCounts` над черновиком схемы для связей области; при фазе не `ready` — `ModelError('contracts_unavailable')`. Слияние ввода — ключ `['contract', edgeId, contractId, путь]` в окне `MERGE_WINDOW_MS` (`store.ts:23`), по образцу `mergePolicy` (`commands.ts:115-141`).
 2. `src/editor/core/history.ts` — `PartPatches`, `HistoryScope`, `DocPart`, штампы по частям, `markSaved(part)`, `isDirtyPart(part)`, `steps(part)`, `peekUndo`/`peekRedo`; слияние записей объединяет части и области (`history.ts:78-111`); запись истории сейчас — `history.ts:54-61`.
-3. `src/editor/core/store.ts` — поля 7.4 (`contracts`, `hasUnsavedSchema`, `hasUnsavedContracts`, `undoScope`, `redoScope`, `schemaRev`, `contractsRev`), `beginContractsLoad`, `cancelContractsLoad`, `settleContractsLoad` (сироты по `knownEdgeIds`, сверка индекса без шага и без смены ревизий; `absent` при сумме индекса > 0 — `blocked: missing`, С-07; чужой жетон — пропуск, С-22), `releaseContracts` (отказ при `steps('contracts') > 0` или грязной части — инвариант в сторе, Р-14), `markSaved(part)`, `scopeOf`, `isInScope`. `knownEdgeIds` пополняется только при смене ссылки на массив связей.
+3. `src/editor/core/store.ts` — поля 7.4 (`contracts`, `hasUnsavedSchema`, `hasUnsavedContracts`, `undoScope`, `redoScope`, `schemaRevision`, `contractsRevision`), `beginContractsLoad`, `cancelContractsLoad`, `settleContractsLoad` (сироты по `knownEdgeIds`, сверка индекса без шага и без смены ревизий; `absent` при сумме индекса > 0 — `blocked: missing`, С-07; чужой жетон — пропуск, С-22), `releaseContracts` (отказ при `steps('contracts') > 0` или грязной части — инвариант в сторе, Р-14), `markSaved(part)`, `scopeOf`, `isInScope`. `knownEdgeIds` пополняется только при смене ссылки на массив связей.
 4. Исчерпывающий разбор команд — `switch` с `never` (Р-04); область шага — из путей патчей C `['edges', edgeId, …]`.
 5. `src/editor/index.ts` — одна строка реэкспорта, если нужна.
 
@@ -717,7 +717,7 @@
 - `src/editor/core/**`
 - `src/editor/index.ts`
 
-**Контракты.** Предоставляет 7.4 (команды, `History`, `EditorState`, `ContractsPhase`, `ContractsBlock`, `scopeOf`, `isInScope`); потребители — CT-14 (фазы, отпускание), CT-10 и CT-11 (срез, команды), CT-09 (`undoScope`, сочетания). Поля `schemaRev`, `contractsRev`, `markSaved(part)` структурно совместимы с `PersistableState` CT-13 (7.6). Опирается на CT-05.
+**Контракты.** Предоставляет 7.4 (команды, `History`, `EditorState`, `ContractsPhase`, `ContractsBlock`, `scopeOf`, `isInScope`); потребители — CT-14 (фазы, отпускание), CT-10 и CT-11 (срез, команды), CT-09 (`undoScope`, сочетания). Поля `schemaRevision`, `contractsRevision`, `markSaved(part)` структурно совместимы с `PersistableState` CT-13 (7.6). Опирается на CT-05.
 
 **ФТ/НФТ.** Реализует FR-27 (снимок говорит, что контракта нет), FR-31 (слияние), FR-83, FR-84 (`isInScope`), FR-86 (данные для уровня), FR-87, FR-88, FR-89, FR-90 (`knownEdgeIds`), FR-130 и FR-131 (фазы), FR-134 (отпускание), FR-137 (отмена загрузки). НФТ: NFR-06 (команда пишет только C), NFR-17, NFR-22б. Строки: С-07, С-10, С-11, С-18, С-22 (стор). Проверяет CT-T3 (`tests/editor/contracts-history/**`).
 
@@ -728,7 +728,7 @@
 3. Область шага — множество связей из путей патчей C, в том числе связи, которым раздана правка общего сообщения; `isInScope` для выборки связи и цепочки — по таблице юнит-теста; команды схемы дают `{ kind: 'schema' }`.
 4. Ввод в одно поле в пределах `MERGE_WINDOW_MS` — одна запись; ввод в другое поле — новая.
 5. Фазы: `beginContractsLoad` из `unloaded` и `blocked`; `cancelContractsLoad` переводит `loading → unloaded` и увеличивает жетон; `settleContractsLoad` с чужим жетоном или вне `loading` ничего не меняет (С-22); `absent` при сумме индекса > 0 даёт `blocked: missing` с `expected` (С-07).
-6. `settleContractsLoad` выбрасывает записи вне `knownEdgeIds` и сверяет индекс, не меняя `schemaRev`, `contractsRev`, `canUndo` и признаков «Не сохранено» (С-10, С-18).
+6. `settleContractsLoad` выбрасывает записи вне `knownEdgeIds` и сверяет индекс, не меняя `schemaRevision`, `contractsRevision`, `canUndo` и признаков «Не сохранено» (С-10, С-18).
 7. `releaseContracts` возвращает `false` и держит документ при `steps('contracts') > 0` или грязной части; свойство на не менее чем 300 случайных последовательностях «команды, отмены, загрузка, отпускание»: отмена никогда не падает и не теряет правку (Р-14).
 8. Свойство: любая команда схемы оставляет документ контрактов той же ссылкой; удаление связи и отмена возвращают связь с индексом, C не меняется (С-11).
 9. B×3 зелёный; I зелёный; существующие тесты `src/editor/core` зелёные без ослабления.
@@ -776,7 +776,7 @@
 
 **Как делать.**
 
-1. `src/editor/persistence/persistable-store.ts` (`:4-16`) — `PersistableState` по 7.6: `contracts`, `hasUnsavedSchema`, `hasUnsavedContracts`, `schemaRev`, `contractsRev`, `markSaved(part)` — своя литеральная запись части, без импорта типов ядра (CT-07 в той же волне).
+1. `src/editor/persistence/persistable-store.ts` (`:4-16`) — `PersistableState` по 7.6: `contracts`, `hasUnsavedSchema`, `hasUnsavedContracts`, `schemaRevision`, `contractsRevision`, `markSaved(part)` — своя литеральная запись части, без импорта типов ядра (CT-07 в той же волне).
 2. `src/editor/persistence/writer.ts` (`:37-59`) — в цикле снимки грязных частей с ревизиями, запись S, затем C; `isDiskStale` и `markSaved` у каждой части; «сохранено», если ревизия части не изменилась за запись (К-08, сейчас сравнение ссылки `writer.ts:53-54`); сбой части — в `lastError`, другая часть пишется.
 3. `src/editor/persistence/persistence.ts` — `PersistenceOptions` с `saveSchema` и `saveContracts`; `isDirty` по сумме частей (`:66`); подписка перезапускает тишину при смене схемы или документа контрактов (`:88-94`), пишет только при `isDirty`; задержка 1 с (`:10`); `save`, `flush`, `saveAll`, `close` (`:118-145`) — по обеим частям; `hasSettledContracts()`.
 4. `src/editor/persistence/index.ts` — экспорт новых имён.
@@ -812,7 +812,7 @@
 
   Сценарий: Сверка индекса во время записи не даёт «Не сохранено»
     Дано идёт запись схемы
-    Когда стор меняет ссылку на схему без смены schemaRev
+    Когда стор меняет ссылку на схему без смены schemaRevision
     Тогда после записи часть schema отмечена сохранённой
     И новая запись не запускается
 ```
