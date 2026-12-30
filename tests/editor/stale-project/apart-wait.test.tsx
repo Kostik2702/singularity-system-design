@@ -284,7 +284,7 @@ it('a hindrance that begins while the disk is asked about the contracts is waite
   const gate = hold(room.tap, 'exists', CONTRACTS_PATH_X);
 
   up();
-  await waitFor(() => expect(gate.reached()).toBe(true), { timeout: 3000 });
+  await waitFor(() => expect(gate.reached()).toBe(true));
   down();
   await gate.release();
   await settle();

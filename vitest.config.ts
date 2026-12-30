@@ -6,6 +6,8 @@ export default defineConfig({
   resolve: { alias: PATH_ALIASES },
   test: {
     environment: 'jsdom',
+    // Above the wait limit of Testing Library, so that a wait that runs out says what it did not find.
+    testTimeout: 15_000,
     include: ['**/*.test.{ts,tsx}'],
     // Browser measurements unpack stale source copies into test-results; their tests must not run here.
     exclude: [...configDefaults.exclude, 'test-results/**'],

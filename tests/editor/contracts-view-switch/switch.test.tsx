@@ -232,7 +232,7 @@ describe('M12: the entry button takes the focus on EVERY return (FR-119)', () =>
     for (let round = 1; round <= 3; round++) {
       await enter();
       await back();
-      await waitFor(() => expect(document.activeElement).toBe(entry()), { timeout: 1000 });
+      await waitFor(() => expect(document.activeElement).toBe(entry()));
       (document.activeElement as HTMLElement).blur();
       expect(document.activeElement).toBe(document.body);
     }

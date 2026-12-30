@@ -143,7 +143,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
 
     await stage.drop();
     await stage.editAndSave();
-    expect((await screen.findByRole('dialog', {}, { timeout: 2000 })).textContent).toContain('“X”');
+    expect((await screen.findByRole('dialog')).textContent).toContain('“X”');
     const keep = screen.getByRole('button', { name: 'Keep' });
 
     expect(document.activeElement).toBe(keep);
@@ -159,13 +159,11 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
     await stage.drop();
     await stage.user.click(screen.getByText('edit sheet'));
     await stage.user.click(screen.getByRole('button', { name: 'New diagram' }));
-    await waitFor(async () => expect(await stage.storage.exists(stage.schemaPathX)).toBe(true), {
-      timeout: 3000,
-    });
+    await waitFor(async () => expect(await stage.storage.exists(stage.schemaPathX)).toBe(true));
     await quiet();
     expect(screen.queryByRole('dialog')).toBeNull();
     await stage.user.keyboard('{Escape}');
-    expect(await screen.findByRole('dialog', {}, { timeout: 2000 })).toBeTruthy();
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
   it('"Delete diagram" asks the usual question and deletes it', async () => {
@@ -173,9 +171,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
 
     await stage.drop();
     await stage.editAndSave();
-    await stage.user.click(
-      await screen.findByRole('button', { name: 'Delete diagram' }, { timeout: 2000 }),
-    );
+    await stage.user.click(await screen.findByRole('button', { name: 'Delete diagram' }));
     await stage.user.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(async () => expect(await stage.storage.exists(stage.schemaPathX)).toBe(false));
     // the open one is gone and its neighbour opened: the focus is on that row, as after a delete from the list
@@ -191,7 +187,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
 
       await stage.drop();
       await stage.editAndSave();
-      const button = await screen.findByRole('button', { name }, { timeout: 2000 });
+      const button = await screen.findByRole('button', { name });
 
       fireEvent.click(button, { detail: 2 });
       // the delete question comes some ticks after the click
