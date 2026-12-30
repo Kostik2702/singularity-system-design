@@ -1,6 +1,5 @@
-// SSD-835 (tester), S-38, S-41 and G-54: «Сохранить схему» or Ctrl+S when X, or a half of it, is on the disk again,
-// also after a refusal of `project.json`; and the window about X while another schema is open. Every mixture of what may
-// lie there is in `apart-table.test.ts`; here is what the person sees and what the project opened again shows.
+// «Save schema» or Ctrl+S when X, or half of it, is on the disk again, and the window about X while Y is open.
+// Every mixture of what may lie there is in apart-table.test.ts; here is what the person sees.
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Tap } from '@tests/storage/stale-project/support';
@@ -284,15 +283,8 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
   const copies = async ({ world }: Room) =>
     (await world.names()).filter((name) => name.endsWith('.bak.json'));
 
-  it('the save wrote the sheet, its repeat found it: other contracts beside it go into a copy', async () => {
-    const room = await stand(true);
-    const { world, tap, user, taken } = room;
-    const theirs = toDiskContent(taken.files[CONTRACTS_PATH_X]!);
-
-    expect(theirs).not.toBe(taken.files[CONTRACTS_PATH_X]);
-    // the entry is back without the sheet, beside it lie other contracts
-    await world.edit((all) => [...taken.entries, ...all]);
-    await world.put(CONTRACTS_PATH_X, theirs);
+  /** Before the second reading of project.json the entry gets another file, before the third it is gone. */
+  const moveEntryUnderTheSave = ({ world, tap }: Room) => {
     const done: string[] = [];
 
     tap.before({ op: 'readText', ends: 'project.json', nth: 2 }, async () => {
@@ -308,15 +300,31 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
       await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
       done.push('no entry');
     });
+
+    return done;
+  };
+
+  const expectFilesAsTaken = async ({ world, taken }: Room & { taken: Taken }) => {
+    for (const file of [SCHEMA_X.file, CONTRACTS_PATH_X]) {
+      expect(JSON.parse(await world.get(file))).toEqual(JSON.parse(taken.files[file]!));
+    }
+  };
+
+  it('the save wrote the sheet, its repeat found it: other contracts beside it go into a copy', async () => {
+    const room = await stand(true);
+    const { world, user, taken } = room;
+    const theirs = toDiskContent(taken.files[CONTRACTS_PATH_X]!);
+
+    expect(theirs).not.toBe(taken.files[CONTRACTS_PATH_X]);
+    // the entry is back without the sheet, beside it lie other contracts
+    await world.edit((all) => [...taken.entries, ...all]);
+    await world.put(CONTRACTS_PATH_X, theirs);
+    const done = moveEntryUnderTheSave(room);
+
     await user.click(barButton());
     await over(room);
     expect(done).toEqual(['another file', 'no entry']);
-    expect(JSON.parse(await world.get(SCHEMA_X.file))).toEqual(
-      JSON.parse(taken.files[SCHEMA_X.file]!),
-    );
-    expect(JSON.parse(await world.get(CONTRACTS_PATH_X))).toEqual(
-      JSON.parse(taken.files[CONTRACTS_PATH_X]!),
-    );
+    await expectFilesAsTaken(room);
     const [copy, ...more] = await copies(room);
 
     expect(more).toEqual([]);

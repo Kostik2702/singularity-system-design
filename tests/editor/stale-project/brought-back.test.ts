@@ -1,6 +1,5 @@
 // @vitest-environment node
-// SSD-798, stage B (tester), through the session: another action brought the entry of the open X back to project.json,
-// and its loaded contracts go beside it at once, by a write of their own (FR-25, G-41, K-8, K-9): S-39 of the ticket,
+// Another action brought the entry of the open X back, and its loaded contracts are written beside it at once:
 // what happens when that write is refused, and what the writer of the session does meanwhile.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
@@ -111,6 +110,13 @@ describe('the file beside it by the rules of G-28', () => {
   });
 });
 
+function expectLeftUnsaved(stage: Stage) {
+  expect(stage.status()).toBe('error');
+  expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(CONTRACTS_PATH_X) });
+  expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
+  expect(stage.open().persistence.hasSettledContracts()).toBe(false);
+}
+
 describe('the contracts are refused (K-8)', () => {
   it.each(names)(
     'the user %s: X stays open, unsaved, with the reason, and nothing is a half',
@@ -177,10 +183,7 @@ describe('the contracts are refused (K-8)', () => {
     expect(await making).toEqual({ ok: true });
     expect(await created(stage)).toBeDefined();
     expect(stage.open().schemaId).toBe(SCHEMA_X.id);
-    expect(stage.status()).toBe('error');
-    expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(CONTRACTS_PATH_X) });
-    expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
-    expect(stage.open().persistence.hasSettledContracts()).toBe(false);
+    expectLeftUnsaved(stage);
     // the answer holds: the sheet was not written
     expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
     // and the hold of the answer is off: the next save writes both

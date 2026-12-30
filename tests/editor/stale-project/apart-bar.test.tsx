@@ -1,4 +1,4 @@
-// SSD-835 (tester), S-8…S-13, S-38, S-39: the yellow bar of the open schema that was taken out of the project.
+// The yellow bar of the open schema that was taken out of the project.
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -56,6 +56,15 @@ function crossOf(part: string) {
   ).getByRole('button', { name: 'Закрыть' });
 }
 
+async function expectBarOverLostX(world: Room['world']) {
+  expect(bar().querySelector('span')!.textContent).toBe(barText('Заказы'));
+  expect(barButton()).toBeDefined();
+  expect(barCross()).toBeDefined();
+  expect(item('Заказы').dataset['active']).toBe('true');
+  expect(await world.has(SCHEMA_X.file)).toBe(false);
+  expect(await world.has(CONTRACTS_PATH_X)).toBe(false);
+}
+
 describe('S-8: the open X without edits is gone: one bar', () => {
   it.each<[string, (room: Room) => Promise<unknown>]>([
     ['Z was renamed', ({ user }) => learn(user)],
@@ -94,12 +103,7 @@ describe('S-8: the open X without edits is gone: one bar', () => {
     await takeOut(world, SCHEMA_X);
     await trigger(room);
     await barComes();
-    expect(bar().querySelector('span')!.textContent).toBe(barText('Заказы'));
-    expect(barButton()).toBeDefined();
-    expect(barCross()).toBeDefined();
-    expect(item('Заказы').dataset['active']).toBe('true');
-    expect(await world.has(SCHEMA_X.file)).toBe(false);
-    expect(await world.has(CONTRACTS_PATH_X)).toBe(false);
+    await expectBarOverLostX(world);
     // one more write: Z, or Y when Z is not there any more
     const last = listed().findLast((name) => name !== SCHEMA_X.name)!;
 

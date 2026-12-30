@@ -1,6 +1,5 @@
-// SSD-835 (tester), part 2: the application itself over a project whose open schema another program takes away: the
-// window «Схема сохранена отдельно» and the yellow bar of the lost schema. Texts are typed by hand from the ticket and
-// the approved mockup (SSD-836, questions 3 and 4), never taken from the code under test.
+// The whole application over a project whose open schema another program takes away: the window and the yellow bar.
+// Texts are typed by hand from the approved mockup, never taken from the code under test.
 import {
   act,
   cleanup,
@@ -242,7 +241,7 @@ export function shut(): void {
   probe.store = null;
 }
 
-/** «Убрали»: the entries, the sheets and the contracts of the schemas are gone from the folder. Returns them. */
+/** Takes away: the entries, sheets and contracts of the schemas leave the folder. Returns them. */
 export async function takeOut(world: World, ...gone: Seed[]) {
   const ids = gone.map((one) => one.id);
   const entries = (await world.entries()).filter((entry) => ids.includes(entry.id));
@@ -252,7 +251,9 @@ export async function takeOut(world: World, ...gone: Seed[]) {
 
   for (const entry of entries) {
     for (const file of [entry.file, contractsFileOf(entry.file)]) {
-      if (!(await world.has(file))) {
+      const isThere = await world.has(file);
+
+      if (!isThere) {
         continue;
       }
 
@@ -265,7 +266,7 @@ export async function takeOut(world: World, ...gone: Seed[]) {
 }
 
 export type Taken = Awaited<ReturnType<typeof takeOut>>;
-/** «Вернули»: what was taken lies there again, first in the list; `change` makes other sheets of them. */
+/** Brings back: what was taken lies there again, first in the list; `change` makes other sheets of them. */
 export async function putBack(
   world: World,
   { entries, files }: Taken,
@@ -293,7 +294,7 @@ export async function laySchemaW(world: World): Promise<string> {
 }
 
 /** The next `times` calls fail. */
-export function failTimes(tap: Tap, op: Op, ends: string, times: number) {
+export function failTimes(tap: Tap, { op, ends, times }: { op: Op; ends: string; times: number }) {
   for (let i = 0; i < times; i += 1) {
     tap.before({ op, ends, nth: 1 }, () => {
       throw new StorageError('io', `refused ${op}: ${ends}`, { path: ends });
@@ -322,7 +323,7 @@ export function pause(ms: number) {
   return act(() => new Promise((done) => setTimeout(done, ms)));
 }
 
-/** After the last write and the last hindrance: a window that was to come would be there by now (NFR-3: 500 ms). */
+/** After the last write and the last hindrance: a window that was to come would be there within 500 ms. */
 export function settle() {
   return pause(700);
 }
@@ -454,7 +455,7 @@ export function send(command: object) {
 
 let place = 40;
 
-/** «Правка»: the node of the open sheet is moved; gives its new place. */
+/** An edit: the node of the open sheet is moved; gives its new place. */
 export function move(): number {
   place += 8;
   send({ type: 'moveNodes', moves: [{ id: 'n_1', x: place, y: 80 }] });
@@ -480,7 +481,9 @@ export async function titleOf(
   world: World,
   relativePath = CONTRACTS_PATH_X,
 ): Promise<string | null> {
-  if (!(await world.has(relativePath))) {
+  const isThere = await world.has(relativePath);
+
+  if (!isThere) {
     return null;
   }
 
@@ -543,7 +546,7 @@ export function ready() {
   });
 }
 
-/** A mouse button goes down on the page, or up: the smallest hindrance of FR-16. */
+/** A mouse button goes down on the page, or up: the smallest hindrance. */
 export function down() {
   return fireEvent.pointerDown(document.body, { button: 0, buttons: 1 });
 }

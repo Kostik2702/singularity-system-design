@@ -1,4 +1,4 @@
-// SSD-835 (tester), S-1…S-7: the window «Схема сохранена отдельно»: when it comes, how many times, what it says.
+// The «saved separately» window: when it comes, how many times, what it says.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -170,9 +170,10 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
       await ready();
     }
 
-    const both = row.what.includes('Z, taken');
+    const isBoth = row.what.includes('Z, taken');
+    const gone = isBoth ? [SCHEMA_X, SCHEMA_Z] : [SCHEMA_X];
 
-    await takeOut(room.world, SCHEMA_X, ...(both ? [SCHEMA_Z] : []));
+    await takeOut(room.world, ...gone);
     const other = row.taken ? await laySchemaW(room.world) : null;
     const x = await row.act(room);
     const shown = await comes();
@@ -199,7 +200,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
       expect(active()).toBe(row.open);
     }
 
-    expect(alerts()).toEqual(both ? [`Не удалось открыть схему «Доставка». ${REMOVED}`] : []);
+    expect(alerts()).toEqual(isBoth ? [`Не удалось открыть схему «Доставка». ${REMOVED}`] : []);
     await keep(room.user);
     await settle();
     expect(room.seen.most).toBe(1);
@@ -320,7 +321,7 @@ it('S-5: X was put back outside between the refusal and the repeat: no window, n
   const { world, tap, user, seen } = await enter({ autosave: false });
   const taken = await takeOut(world, SCHEMA_X);
 
-  failTimes(tap, 'writeText', 'project.json', 1);
+  failTimes(tap, { op: 'writeText', ends: 'project.json', times: 1 });
   const x = move();
 
   await save(user);

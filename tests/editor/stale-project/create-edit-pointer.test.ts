@@ -1,5 +1,5 @@
-// SSD-876 (tester), through the session: how long a creation or a renaming waits for the release of the button. S-3,
-// S-16 and S-17 of the ticket. The clock is not real: 5 s is far over the limit of a press without a move (1 s).
+// How long a creation or a renaming waits for the release of the button.
+// The clock is not real: 5 s is far over the limit of a press without a move (1 s).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { guardOf } from './move';
 import { edited } from './stage';

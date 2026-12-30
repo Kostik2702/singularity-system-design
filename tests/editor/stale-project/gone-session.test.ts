@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-835, FR-10, FR-14, NFR-1 (tester): the list of the session against project.json as it lies. SSD-796 and a loss at
-// once, a chance walk of two programs over one folder, and the calls to the storage while nothing is lost.
+// The list of the session against project.json as it lies: a loss at once, a chance walk of two programs,
+// and the calls to the storage while nothing is lost.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import '@/editor/core/contract-commands';
 import { createProjectSession } from '@/features/editor/screen/project-session';
@@ -21,7 +21,7 @@ import {
 } from '@tests/storage/stale-project/gone';
 import type { Kind } from '@tests/storage/stale-project/gone';
 import { schemaOf, toJsonText } from '@tests/storage/stale-project/support';
-import type { Seed, World } from '@tests/storage/stale-project/support';
+import type { RawEntry, Seed, World } from '@tests/storage/stale-project/support';
 import { until } from './stage';
 
 afterEach(cleanup);
@@ -158,8 +158,185 @@ describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kin
   });
 });
 
+interface Walk {
+  seat: Seat;
+  one: <Item>(list: readonly Item[]) => Item;
+  whole: Map<string, { file: string; name: string; sheet: string }>;
+  steps: string[];
+}
+
+interface WalkMet extends Walk {
+  /** How often the walks met what they are about. */
+  met: { left: number; away: number };
+}
+
+interface Harm {
+  kind: string;
+  seedOf: Seed;
+}
+
+interface Step {
+  listed: string[];
+  wrote: boolean;
+}
+
+/** A schema that was taken comes back as it was, unless its id or its file is taken. */
+async function bringBack({ seat, one, whole }: Walk, entries: RawEntry[]): Promise<void> {
+  const { world } = seat;
+  const [id, was] = whole.size > 0 ? one([...whole]) : [null, null];
+
+  if (id === null) {
+    return;
+  }
+
+  const onDisk = await idsOnDisk(world);
+
+  if (onDisk.includes(id)) {
+    return;
+  }
+
+  if (entries.some((listedEntry) => listedEntry.file === was!.file)) {
+    return;
+  }
+
+  await world.put(was!.file, was!.sheet);
+  await world.edit((all) => [{ id, file: was!.file, name: was!.name }, ...all]);
+
+  return;
+}
+
+async function harm({ seat, steps }: Walk, { kind, seedOf }: Harm): Promise<void> {
+  const { world } = seat;
+
+  if (kind === 'take') {
+    await take(world, seedOf);
+  } else if (kind === 'erase') {
+    await world.remove(seedOf.file);
+  } else if (kind === 'entry') {
+    await dropEntry(world, seedOf);
+  } else if (kind === 'damage') {
+    await world.put(seedOf.file, 'not json');
+  } else {
+    await occupy(world, seedOf, {
+      by: { id: `sch_q${steps.length}`, name: 'Q', file: seedOf.file },
+    });
+  }
+}
+
+/** The other program. */
+async function outsideStep(walk: Walk): Promise<void> {
+  const { seat, one, whole, steps } = walk;
+  const { world } = seat;
+  const entries = await world.entries();
+  const entry = entries.length > 0 ? one(entries) : null;
+  const kind = one(['take', 'take', 'erase', 'entry', 'damage', 'occupy', 'back']);
+
+  steps.push(`outside ${kind} ${entry?.id ?? ''}`);
+
+  if (kind === 'back') {
+    await bringBack(walk, entries);
+
+    return;
+  }
+
+  if (entry === null) {
+    return;
+  }
+
+  const isThere = await world.has(entry.file);
+
+  if (!isThere) {
+    return;
+  }
+
+  const seedOf: Seed = { id: entry.id, name: entry.name, file: entry.file };
+
+  if (kind !== 'damage') {
+    whole.set(entry.id, { ...entry, sheet: await world.get(entry.file) });
+
+    if (whole.get(entry.id)!.sheet === 'not json') {
+      whole.delete(entry.id);
+    }
+  }
+
+  await harm(walk, { kind, seedOf });
+}
+
+/** The person; true when the step has written project.json. */
+async function insideStep({ seat, one, steps }: Walk): Promise<boolean> {
+  const { session } = seat;
+  const shown = seat.list();
+  const target = shown.length > 0 ? one(shown) : null;
+  const kind = one(['rename', 'rename', 'create', 'remove', 'select', 'edit', 'edit']);
+
+  steps.push(`inside ${kind} ${target ?? ''}`);
+
+  if (kind === 'create') {
+    return (await session.create(`n${steps.length}`)).ok;
+  }
+
+  if (kind === 'edit') {
+    if (seat.open() === null) {
+      return false;
+    }
+
+    // a new schema has no node to move
+    seat
+      .snap()
+      .session!.store.getState()
+      .dispatch({ type: 'renameSchema', name: `e${steps.length}` });
+    await seat.snap().session!.persistence.save();
+
+    return seat.snap().session!.persistence.status === 'saved';
+  }
+
+  if (target === null) {
+    return false;
+  }
+
+  if (kind === 'rename') {
+    return (await session.rename(target, `r${steps.length}`)).ok;
+  }
+
+  if (kind === 'remove') {
+    return (await session.remove(target)).ok;
+  }
+
+  await seat.select(target);
+
+  return false;
+}
+
+async function expectListFollows(walk: WalkMet, { listed, wrote }: Step): Promise<void> {
+  const { seat, steps, met } = walk;
+  const why = steps.join(' | ');
+  const disk = await idsOnDisk(seat.world);
+  const open = seat.open();
+
+  if (wrote) {
+    const away = open !== null && !disk.includes(open) ? [open] : [];
+
+    met.left += listed.filter((id) => !seat.list().includes(id)).length;
+    met.away += away.length;
+    // after a deletion the neighbour is opened, and what its opening found is taken in as well
+    expect(seat.list(), why).toEqual([...disk, ...away]);
+  }
+
+  // whatever happened, a schema of project.json that was listed is listed
+  const kept = listed.filter((id) => disk.includes(id));
+
+  expect(
+    kept.filter((id) => !seat.list().includes(id)),
+    why,
+  ).toEqual([]);
+  expect(new Set(seat.list()).size, why).toBe(seat.list().length);
+  expect(seat.snap().project.manifest.id).toBe('prj_1');
+}
+
 describe('a walk of two programs: after every write the list is that of project.json', () => {
-  /** How often the walks met what they are about: schemas leaving the list, a lost one that stays because it is open. */
+  /**
+   * How often the walks met what they are about: schemas leaving the list, a lost one that stays because it is open.
+   */
   const met = { left: 0, away: 0 };
 
   afterAll(() => {
@@ -176,136 +353,18 @@ describe('a walk of two programs: after every write the list is that of project.
     const next = random(seed);
     const one = <Item>(list: readonly Item[]): Item => list[Math.floor(next() * list.length)]!;
     const seat = await sit('memory', [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V]);
-    const { world, session } = seat;
-    const whole = new Map<string, { file: string; name: string; sheet: string }>();
-    const steps: string[] = [];
-    const outside = async () => {
-      const entries = await world.entries();
-      const entry = entries.length > 0 ? one(entries) : null;
-      const kind = one(['take', 'take', 'erase', 'entry', 'damage', 'occupy', 'back']);
-
-      steps.push(`outside ${kind} ${entry?.id ?? ''}`);
-
-      if (kind === 'back') {
-        const [id, was] = whole.size > 0 ? one([...whole]) : [null, null];
-
-        if (id === null || (await idsOnDisk(world)).includes(id)) {
-          return;
-        }
-
-        if (entries.some((listedEntry) => listedEntry.file === was!.file)) {
-          return;
-        }
-
-        await world.put(was!.file, was!.sheet);
-        await world.edit((all) => [{ id, file: was!.file, name: was!.name }, ...all]);
-
-        return;
-      }
-
-      if (entry === null || !(await world.has(entry.file))) {
-        return;
-      }
-
-      const seedOf: Seed = { id: entry.id, name: entry.name, file: entry.file };
-
-      if (kind !== 'damage') {
-        whole.set(entry.id, { ...entry, sheet: await world.get(entry.file) });
-
-        if (whole.get(entry.id)!.sheet === 'not json') {
-          whole.delete(entry.id);
-        }
-      }
-
-      if (kind === 'take') {
-        await take(world, seedOf);
-      } else if (kind === 'erase') {
-        await world.remove(entry.file);
-      } else if (kind === 'entry') {
-        await dropEntry(world, seedOf);
-      } else if (kind === 'damage') {
-        await world.put(entry.file, 'not json');
-      } else {
-        await occupy(world, seedOf, {
-          by: { id: `sch_q${steps.length}`, name: 'Q', file: entry.file },
-        });
-      }
-    };
-
-    const inside = async (): Promise<boolean> => {
-      const shown = seat.list();
-      const target = shown.length > 0 ? one(shown) : null;
-      const kind = one(['rename', 'rename', 'create', 'remove', 'select', 'edit', 'edit']);
-
-      steps.push(`inside ${kind} ${target ?? ''}`);
-
-      if (kind === 'create') {
-        return (await session.create(`n${steps.length}`)).ok;
-      }
-
-      if (kind === 'edit') {
-        if (seat.open() === null) {
-          return false;
-        }
-
-        // a new schema has no node to move
-        seat
-          .snap()
-          .session!.store.getState()
-          .dispatch({ type: 'renameSchema', name: `e${steps.length}` });
-        await seat.snap().session!.persistence.save();
-
-        return seat.snap().session!.persistence.status === 'saved';
-      }
-
-      if (target === null) {
-        return false;
-      }
-
-      if (kind === 'rename') {
-        return (await session.rename(target, `r${steps.length}`)).ok;
-      }
-
-      if (kind === 'remove') {
-        return (await session.remove(target)).ok;
-      }
-
-      await seat.select(target);
-
-      return false;
-    };
+    const walk: WalkMet = { seat, one, whole: new Map(), steps: [], met };
 
     for (let i = 0; i < 14; i += 1) {
       if (next() < 0.5) {
-        await outside();
+        await outsideStep(walk);
       }
 
       const listed = seat.list();
-      const wrote = await inside();
+      const wrote = await insideStep(walk);
 
       await until(() => expect(seat.snap().isBusy).toBe(false));
-      const why = steps.join(' | ');
-      const disk = await idsOnDisk(world);
-      const open = seat.open();
-
-      if (wrote) {
-        const away = open !== null && !disk.includes(open) ? [open] : [];
-
-        met.left += listed.filter((id) => !seat.list().includes(id)).length;
-        met.away += away.length;
-        // after a deletion the neighbour is opened, and what its opening found is taken in as well
-        expect(seat.list(), why).toEqual([...disk, ...away]);
-      }
-
-      // whatever happened, a schema of project.json that was listed is listed
-      const kept = listed.filter((id) => disk.includes(id));
-
-      expect(
-        kept.filter((id) => !seat.list().includes(id)),
-        why,
-      ).toEqual([]);
-      expect(new Set(seat.list()).size, why).toBe(seat.list().length);
-      expect(seat.snap().project.manifest.id).toBe('prj_1');
+      await expectListFollows(walk, { listed, wrote });
     }
   });
 });

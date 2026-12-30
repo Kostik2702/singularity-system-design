@@ -1,4 +1,4 @@
-// SSD-835 (tester), S-33: the code of the window does not come: its text stands as a yellow bar with a cross alone.
+// The code of the window does not load: its text stands as a yellow bar with a cross alone.
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {

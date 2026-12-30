@@ -1,5 +1,4 @@
-// SSD-876 (tester), through the session: an edit of the open schema X while Z is being created. S-4…S-8, S-11…S-13
-// and S-15 of the ticket.
+// An edit of the open schema X while Z is being created.
 import { afterEach, describe, expect, it } from 'vitest';
 import { SCHEMA_A, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
 import { CONTRACTS_PATH_X, edited } from './stage';
@@ -32,6 +31,11 @@ afterEach(() => mouse.cancel());
 
 function idle(stage: Stage) {
   return until(() => expect(busy(stage)).toBe(false));
+}
+
+interface Creation {
+  autosave: boolean;
+  click: (stage: Stage) => void;
 }
 
 describe('S-4 an edit at any moment of the creation leaves X open', () => {
@@ -138,35 +142,40 @@ it('S-6 the write of X that stayed is refused: the error is of X, not of the cre
 });
 
 describe('S-7 the node is dropped under the open question', () => {
-  it.each([
+  const ANSWERS = [
     ['cancel', 'x', { name: 'Of sch_x', place: P0 }, false],
     ['save', 'new', { name: 'Edited', place: P1 }, true],
     ['discard', 'new', { name: 'Of sch_x', place: P0 }, true],
-  ] as const)('%s', async (answer, open, file, made) => {
-    const stage = await edited();
-    const opened = stage.open();
-    const asked = questions(stage);
+  ] as const;
 
-    renameNode(stage);
-    const done = stage.session.create('new');
+  it.each(ANSWERS.map(([answer, open, file, made]) => [answer, { open, file, made }] as const))(
+    '%s',
+    async (answer, { open, file, made }) => {
+      const stage = await edited();
+      const opened = stage.open();
+      const asked = questions(stage);
 
-    expect(stage.question()).not.toBeNull();
-    shift(stage);
-    stage.session.answerLeave(answer);
-    expect((await done).ok).toBe(made);
-    await idle(stage);
+      renameNode(stage);
+      const done = stage.session.create('new');
 
-    expect(openName(stage)).toBe(open);
-    expect(asked()).toBe(1);
-    expect(stage.question()).toBeNull();
-    expect(await onDisk(stage)).toEqual(file);
-    expect((await listed(stage)).filter((name) => name === 'new')).toHaveLength(made ? 1 : 0);
+      expect(stage.question()).not.toBeNull();
+      shift(stage);
+      stage.session.answerLeave(answer);
+      expect((await done).ok).toBe(made);
+      await idle(stage);
 
-    if (answer === 'cancel') {
-      expect(stage.open()).toBe(opened);
-      expect([nodeName(stage), place(stage), unsaved(stage)]).toEqual(['Edited', P1, true]);
-    }
-  });
+      expect(openName(stage)).toBe(open);
+      expect(asked()).toBe(1);
+      expect(stage.question()).toBeNull();
+      expect(await onDisk(stage)).toEqual(file);
+      expect((await listed(stage)).filter((name) => name === 'new')).toHaveLength(made ? 1 : 0);
+
+      if (answer === 'cancel') {
+        expect(stage.open()).toBe(opened);
+        expect([nodeName(stage), place(stage), unsaved(stage)]).toEqual(['Edited', P1, true]);
+      }
+    },
+  );
 });
 
 it('S-8 an edit after "Don\'t save": X stays with both edits, and the next way out asks of it', async () => {
@@ -205,7 +214,7 @@ describe('S-11 what the person did not change does not keep X, and the calls are
     'writeText schemas/new.json',
   ];
   const LISTED = ['readText project.json', 'writeText project.json'];
-  // Taken by this very file on 95f93e5 (SSD-798 is in it), before the change of the ticket.
+  // Recorded by this very file before the creation was changed, so it shows the calls of the old behaviour.
   const REFERENCE: Record<string, string[]> = {
     'autosave, an edit before the creation is not written yet': [
       'readText project.json',
@@ -302,7 +311,7 @@ describe('S-11 what the person did not change does not keep X, and the calls are
 });
 
 describe('S-12 a click made during the creation runs after it when X stayed', () => {
-  const during = async (autosave: boolean, click: (stage: Stage) => void) => {
+  const during = async ({ autosave, click }: Creation) => {
     const stage = await edited({ autosave, seeds: [SCHEMA_X, SCHEMA_A] });
     const opened = stage.open();
     const { done, go } = await creating(stage);
@@ -324,7 +333,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
   const toY = (stage: Stage) => stage.session.select(SCHEMA_A.id);
 
   it('"Back to projects", autosave: one leave, the shift is in the file', async () => {
-    const { stage } = await during(true, toProjects);
+    const { stage } = await during({ autosave: true, click: toProjects });
 
     await until(() => expect(stage.onLeave).toHaveBeenCalledTimes(1));
     await idle(stage);
@@ -333,7 +342,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     await once(stage);
   });
   it('"Back to projects", no autosave: the question about X, "Don\'t save" leaves once', async () => {
-    const { stage, opened } = await during(false, toProjects);
+    const { stage, opened } = await during({ autosave: false, click: toProjects });
 
     await until(() => expect(stage.question()).not.toBeNull());
     expect(stage.question()!.name).toBe('x');
@@ -345,14 +354,14 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     await once(stage);
   });
   it('the schema Y, autosave: Y is open, the shift is in the file', async () => {
-    const { stage } = await during(true, toY);
+    const { stage } = await during({ autosave: true, click: toY });
 
     await until(() => expect(stage.open().schemaId).toBe(SCHEMA_A.id));
     expect((await onDisk(stage)).place).toEqual(P1);
     await once(stage);
   });
   it('the schema Y, no autosave: the question about X, "Cancel" keeps the shift', async () => {
-    const { stage, opened } = await during(false, toY);
+    const { stage, opened } = await during({ autosave: false, click: toY });
 
     await until(() => expect(stage.question()).not.toBeNull());
     expect(stage.question()!.name).toBe('x');
@@ -363,9 +372,10 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
     await once(stage);
   });
   it('the schema X itself, no autosave: X as it is, no question, its file is not read', async () => {
-    const { stage: scene, opened } = await during(false, (stage) =>
-      stage.session.select(SCHEMA_X.id),
-    );
+    const { stage: scene, opened } = await during({
+      autosave: false,
+      click: (stage) => stage.session.select(SCHEMA_X.id),
+    });
 
     await idle(scene);
     expect(scene.open()).toBe(opened);

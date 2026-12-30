@@ -1,5 +1,4 @@
-// SSD-835, FR-13, FR-14, FR-15, FR-22, FR-25 (tester): S-20 … S-23 and S-36 at the screen of the application: what the
-// person is told when a schema was taken out of the project, and when it was not. The texts are typed by hand.
+// What the person is told when a schema was taken out of the project, and when it was not. Texts are typed by hand.
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { stubSheetDom } from '@/canvas/fixtures-dom';
@@ -206,27 +205,29 @@ describe('S-21 every other refusal keeps its words', () => {
     ],
   ];
 
-  it.each(ROWS.map(([label, ...row]) => [`${label}, the person ${row[1]} it`, ...row] as const))(
-    '%s',
-    async (_label, does, act, message) => {
-      const { world, user } = await enter({ seeds: XYZ });
+  it.each(
+    ROWS.map(
+      ([label, does, act, message]) =>
+        [`${label}, the person ${act} it`, { does, act, message }] as const,
+    ),
+  )('%s', async (_label, { does, act, message }) => {
+    const { world, user } = await enter({ seeds: XYZ });
 
-      await does(world);
+    await does(world);
 
-      if (act === 'opens') {
-        await user.click(opener(nameY));
-      } else {
-        await rename(user, nameY, 'Счета');
-      }
+    if (act === 'opens') {
+      await user.click(opener(nameY));
+    } else {
+      await rename(user, nameY, 'Счета');
+    }
 
-      await told();
-      expect(alerts()).toEqual([message(world)]);
-      expect(body()).not.toContain(REMOVED.ru);
-      await user.keyboard('{Escape}');
-      await waitFor(() => expect(listed()).toEqual([nameX, nameY, nameZ]));
-      expect(active()).toBe(nameX);
-    },
-  );
+    await told();
+    expect(alerts()).toEqual([message(world)]);
+    expect(body()).not.toContain(REMOVED.ru);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(listed()).toEqual([nameX, nameY, nameZ]));
+    expect(active()).toBe(nameX);
+  });
 
   /** The view of X is blocked: its contracts file is not there. */
   const missing = async (): Promise<Room> => {
@@ -325,30 +326,32 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
     ],
   ];
 
-  it.each(ROWS)(
-    '%s the deletion of the open one (%#)',
-    async (_, seeds, open, gone, next, left) => {
-      const { world, user } = await enter({ seeds, autosave: false });
+  it.each(
+    ROWS.map(
+      ([label, seeds, open, gone, next, left]) =>
+        [label, { seeds, open, gone, next, left }] as const,
+    ),
+  )('%s the deletion of the open one (%#)', async (_, { seeds, open, gone, next, left }) => {
+    const { world, user } = await enter({ seeds, autosave: false });
 
-      if (open.id !== seeds[0]!.id) {
-        await user.click(opener(open.name));
-        await waitFor(() => expect(active()).toBe(open.name));
-      }
+    if (open.id !== seeds[0]!.id) {
+      await user.click(opener(open.name));
+      await waitFor(() => expect(active()).toBe(open.name));
+    }
 
-      await take(world, ...gone);
-      await drop(user, open.name);
-      await waitFor(() => expect(active()).toBe(next));
-      expect(listed()).toEqual(left);
-      quiet();
-      expect((await world.names()).filter((name) => !name.includes('.contracts.'))).toEqual(
-        left.map((name) =>
-          [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V]
-            .find((seed) => seed.name === name)!
-            .file.replace('schemas/', ''),
-        ),
-      );
-    },
-  );
+    await take(world, ...gone);
+    await drop(user, open.name);
+    await waitFor(() => expect(active()).toBe(next));
+    expect(listed()).toEqual(left);
+    quiet();
+    expect((await world.names()).filter((name) => !name.includes('.contracts.'))).toEqual(
+      left.map((name) =>
+        [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V]
+          .find((seed) => seed.name === name)!
+          .file.replace('schemas/', ''),
+      ),
+    );
+  });
 
   it('Y is taken out between the write of the deletion and the reading of Y', async () => {
     const { world, tap, user } = await enter({ seeds: XYZ, autosave: false });

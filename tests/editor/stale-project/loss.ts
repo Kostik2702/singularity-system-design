@@ -1,5 +1,5 @@
-// SSD-944 (tester): what the scenarios of a loss that a write finds share. X, Z and D are in the project, X is open, its
-// contracts read «loaded» and were saved by this window. Another program acts between two calls of the storage.
+// What the scenarios of a loss found by a write share: X, Z and D are in the project, X is open with saved contracts.
+// Another program acts between two calls of the storage.
 import { expect } from 'vitest';
 import {
   SCHEMA_D,
@@ -24,7 +24,9 @@ export async function lose(stage: Stage, loss: Loss): Promise<void> {
   }
 
   for (const file of [SCHEMA_X.file, CONTRACTS_PATH_X]) {
-    if (await stage.world.has(file)) {
+    const isThere = await stage.world.has(file);
+
+    if (isThere) {
       await stage.world.remove(file);
     }
   }
@@ -54,10 +56,7 @@ export function atLook(stage: Stage, act: () => unknown, nth = 1): { fired: () =
   return { fired: () => fired };
 }
 
-/**
- * After the `nth` reading of the file, whoever goes on to read or to write next: the same instant for any code. After the
- * first one: right before the second, when project.json was looked at.
- */
+/** After the `nth` reading of the file, whoever reads or writes next. After the first one: right before the second. */
 export function afterRead(
   storage: Stage['storage'],
   { file, nth }: { file: string; nth: number },
@@ -79,8 +78,12 @@ export function afterRead(
   storage.readBytes = async (path) => {
     const bytes = await read(path);
 
-    if (path.endsWith(file) && (left -= 1) === 0) {
-      await act();
+    if (path.endsWith(file)) {
+      left -= 1;
+
+      if (left === 0) {
+        await act();
+      }
     }
 
     return bytes;
@@ -108,7 +111,9 @@ export async function comesBack(stage: Stage, contracts: string | null = 'theirs
     await stage.world.put(CONTRACTS_PATH_X, mine(contracts));
   }
 
-  if ((await stage.world.fileOf(SCHEMA_X.id)) === undefined) {
+  const fileOfX = await stage.world.fileOf(SCHEMA_X.id);
+
+  if (fileOfX === undefined) {
     await stage.world.edit((all) => [
       ...all,
       { id: SCHEMA_X.id, file: SCHEMA_X.file, name: SCHEMA_X.name },
@@ -152,7 +157,7 @@ export function owes(stage: Stage) {
   expect(persistence.hasUnsavedChanges()).toBe(true);
 }
 
-/** «Сохранено» is true: X is in the project with both files, and the next save asks nothing of the disk. */
+/** "Saved" is true: X is in the project with both files, and the next save asks nothing of the disk. */
 export async function whole(
   stage: Stage,
   {

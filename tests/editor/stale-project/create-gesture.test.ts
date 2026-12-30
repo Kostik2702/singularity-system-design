@@ -1,6 +1,5 @@
-// SSD-878 (tester), through the session: a type of the palette, a link or a field worked on by the very press that began
-// a creation. S-5, S-9, S-15, S-17, S-19, S-22 (the window), S-26, S-30 of the ticket and what the lead asked to try by
-// events. The rest is worked with the real mouse in tests/e2e/save/create-gesture.spec.ts. X is open, Z is the new one.
+// A palette type, a link or a field worked on by the very press that began a creation; X is open, Z is new.
+// The rest needs the real mouse: tests/e2e/save/create-gesture.spec.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OF_SCHEMA_Z, guardOf, takeOut } from './move';
 import { CONTRACTS_PATH_X, edited } from './stage';
@@ -564,11 +563,9 @@ describe('S-26, S-30 the journal of the storage', () => {
       expect(choose(stage)).toBe(true);
       send('dragend');
       await pass(3000);
-      expect(stage.calls()).toEqual([
-        ...(other ? sheetWriteLog(SCHEMA_X.file) : []),
-        ...CREATE,
-        ...sheetWriteLog(NEW),
-      ]);
+      const before = other ? sheetWriteLog(SCHEMA_X.file) : [];
+
+      expect(stage.calls()).toEqual([...before, ...CREATE, ...sheetWriteLog(NEW)]);
       expect(await typesIn(stage, NEW)).toEqual(['queue']);
       expect(await typesIn(stage, SCHEMA_X.file)).toEqual(OF_X);
       expect((await onDisk(stage)).place).toEqual(other ? P1 : P0);
@@ -724,12 +721,14 @@ describe('FR-11 the window is closed right after a renaming by a press outside',
 });
 
 describe('FR-7 no autosave, the press that began the creation went to "Save"', () => {
-  it.each([
-    ['is written at once', 0, false, 0],
-    ['is written for 3 s', 3000, false, 0],
-    ['is refused at once', 0, true, 1],
-    ['is refused after 3 s', 3000, true, 1],
-  ])('X %s', async (_name, ms, refused, questionsAsked) => {
+  const WRITES = [
+    ['is written at once', { ms: 0, refused: false, questionsAsked: 0 }],
+    ['is written for 3 s', { ms: 3000, refused: false, questionsAsked: 0 }],
+    ['is refused at once', { ms: 0, refused: true, questionsAsked: 1 }],
+    ['is refused after 3 s', { ms: 3000, refused: true, questionsAsked: 1 }],
+  ] as const;
+
+  it.each(WRITES)('X %s', async (_name, { ms, refused, questionsAsked }) => {
     const stage = await createWorld({ autosave: false });
 
     shift(stage);

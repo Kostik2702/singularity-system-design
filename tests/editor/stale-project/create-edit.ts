@@ -1,5 +1,4 @@
-// SSD-876 (tester): what the scenarios of a creation with an edit of the open schema share. X is open, Z is being
-// created. The expectations come from the scenarios S-3…S-17 and the rules FR-1…FR-7 of the ticket.
+// What the scenarios of a creation with an edit of the open schema share: X is open, Z is being created.
 import { expect, vi } from 'vitest';
 import { SCHEMA_X } from '@tests/storage/stale-project/support';
 import { MANIFEST, park, parkedIn } from './move';

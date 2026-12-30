@@ -1,5 +1,5 @@
-// SSD-835, FR-10 (tester): S-14 … S-18 at the screen of the application: which schemas the list shows, what counts by
-// it, and that a row in use does not go from under the hands. S-19 needs a browser: tests/e2e/save/schemas-gone-list.spec.ts.
+// Which schemas the list shows at the screen, and that a row in use does not go from under the hands.
+// What needs a browser is in tests/e2e/save/schemas-gone-list.spec.ts.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { stubSheetDom } from '@/canvas/fixtures-dom';
@@ -76,9 +76,9 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
   it.each(
     ROWS.map(
       ([label, gone, act, ...rest]) =>
-        [`${label} taken out: the person ${act}`, gone, ...rest] as const,
+        [`${label} taken out: the person ${act}`, { gone, does: rest[0], left: rest[1] }] as const,
     ),
-  )('%s', async (_, gone, does, left) => {
+  )('%s', async (_, { gone, does, left }) => {
     const room = await enter();
 
     await take(room.world, ...gone);
@@ -409,21 +409,25 @@ describe('S-18 a row with an open field or question does not go from under the h
   });
 });
 
+function expectQuestionOfY(dialog: HTMLElement) {
+  expect(within(dialog).getByRole('heading').textContent).toBe('Удалить схему');
+  expect(dialog.textContent).toContain(
+    `Удалить схему «${nameY}» (2 из 3)? Это действие нельзя отменить.`,
+  );
+  expect(
+    within(dialog)
+      .getAllByRole('button')
+      .map((element) => element.textContent),
+  ).toEqual(['Отмена', 'Удалить']);
+  expect(dialog.contains(document.activeElement)).toBe(true);
+}
+
 describe('the question of a deletion moved out of the list looks and works as before', () => {
   it('its words, its buttons, the focus, Escape, and a held Enter', async () => {
     const { world, user } = await enter({ seeds: [SCHEMA_X, SCHEMA_Y, SCHEMA_Z], autosave: false });
     const dialog = await askDelete(user, nameY);
 
-    expect(within(dialog).getByRole('heading').textContent).toBe('Удалить схему');
-    expect(dialog.textContent).toContain(
-      `Удалить схему «${nameY}» (2 из 3)? Это действие нельзя отменить.`,
-    );
-    expect(
-      within(dialog)
-        .getAllByRole('button')
-        .map((element) => element.textContent),
-    ).toEqual(['Отмена', 'Удалить']);
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    expectQuestionOfY(dialog);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(listed()).toEqual([nameX, nameY, nameZ]);

@@ -1,9 +1,6 @@
 // @vitest-environment node
-// SSD-835 (tester), S-38 and S-41 as a table: the open X was taken out, nothing of it is edited, and another program
-// lays at its place any mixture of the sheet, the contracts and the entry before «Сохранить схему» or Ctrl+S is pressed,
-// the first time or again after a refusal. One rule for all rows (FR-20, G-44, G-53, G-56, G-57): the sheet of X lies
-// there - what lies stays to the byte and only what lacks is written; it does not - X is written from the window, and
-// other contracts beside it go into a copy that is told. The storage is asked a finite number of times in every row.
+// X was taken out with nothing edited, and another program lays any mixture at its place before the save is asked.
+// If the sheet of X lies there it stays to the byte; else X is written and foreign contracts beside it are copied.
 import { describe, expect, it } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { contractsFileOf, loadContracts, loadSchema } from '@/storage/projects';
@@ -67,6 +64,44 @@ function parsedContracts(content: string | undefined): string | undefined {
   return (parsed(content) as { schemaId?: string } | null)?.schemaId;
 }
 
+interface Own {
+  sheet: string;
+  contracts: string;
+}
+
+interface Laid {
+  file: string;
+  content: string | null;
+}
+
+interface Disk {
+  before: Record<string, string>;
+  after: Record<string, string>;
+}
+
+interface Pressed extends Disk {
+  stage: Stage;
+  row: Row;
+  own: Own;
+  calls: number;
+  used: number;
+}
+
+interface Lies {
+  isLying: boolean;
+  isForeignThere: boolean;
+}
+
+interface Beside {
+  file: string;
+  isWriteBarred: boolean;
+}
+
+interface Judged {
+  wrong: string[];
+  isRefusal: boolean;
+}
+
 function turn() {
   return new Promise<void>((done) => setImmediate(done));
 }
@@ -76,7 +111,9 @@ async function quiet(stage: Stage) {
     const { length } = stage.storage.log;
 
     await turn();
-    calm = stage.storage.log.length === length && stage.status() !== 'saving' ? calm + 1 : 0;
+    const isStill = stage.storage.log.length === length;
+
+    calm = isStill && stage.status() !== 'saving' ? calm + 1 : 0;
   }
 }
 
@@ -96,36 +133,13 @@ function limit(stage: Stage) {
   return () => log.length - from;
 }
 
-/** Plays the row; the answers say what is wrong by the rule, none when nothing is. */
-async function play(row: Row): Promise<string[]> {
-  const stage = await createStage({ autosave: false });
-  const { world } = stage;
+const SETTINGS = { autosave: false };
 
-  if (row.loaded) {
-    await stage.open().contracts.enter();
-  }
+function pressOf(stage: Stage, row: Row) {
+  return async () => {
+    const isOffered = isLostBarShown(stage.session.getSnapshot(), SETTINGS.autosave);
 
-  const own = {
-    sheet: await world.get(SCHEMA_X.file),
-    contracts: await world.get(CONTRACTS_PATH_X),
-  };
-  const entry = (await world.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id)!;
-  const lay = async (file: string, content: string | null) => {
-    if (content !== null) {
-      await world.put(file, content);
-    } else if (await world.has(file)) {
-      await world.remove(file);
-    }
-  };
-
-  await stage.dropEntry();
-  await lay(SCHEMA_X.file, null);
-  await lay(CONTRACTS_PATH_X, null);
-  expect((await stage.session.rename(SCHEMA_Z.id, 'zed')).ok).toBe(true);
-  expect(isLostBarShown(stage.session.getSnapshot(), false)).toBe(true);
-  const used = limit(stage);
-  const press = async () => {
-    if (row.how === 'button' && isLostBarShown(stage.session.getSnapshot(), false)) {
+    if (row.how === 'button' && isOffered) {
       stage.session.saveLost();
     } else {
       void stage.save();
@@ -133,45 +147,94 @@ async function play(row: Row): Promise<string[]> {
 
     await quiet(stage);
   };
+}
 
-  if (row.refused !== 'nothing') {
-    const file = {
-      'the sheet': '/x.json',
-      'the contracts': CONTRACTS_PATH_X,
-      'the record': 'project.json',
-    };
+async function lay(stage: Stage, { file, content }: Laid) {
+  if (content !== null) {
+    await stage.world.put(file, content);
 
-    stage.storage.break('writeText', file[row.refused]);
-    await press();
-    stage.storage.mend();
-    expect(stage.status()).toBe('error');
+    return;
   }
 
-  // the other program: what lies there now is what the row says and nothing else
-  await lay(
-    SCHEMA_X.file,
-    {
-      'no sheet': null,
-      'the same sheet': own.sheet,
-      'another sheet': own.sheet.replaceAll('Billing', 'of the disk'),
-      'a damaged sheet': DAMAGED,
-    }[row.sheet],
-  );
-  await lay(
-    CONTRACTS_PATH_X,
-    {
-      'no contracts': null,
-      'the same contracts': own.contracts,
-      'other contracts': own.contracts.replaceAll('/of/', '/disk/'),
-      'contracts of a newer version': own.contracts.replace(
-        '"formatVersion": 1',
-        '"formatVersion": 99',
-      ),
-      'contracts of a schema that is gone': toJsonText(contractsOf('sch_gone')),
-      'contracts of Z': toJsonText(contractsOf(SCHEMA_Z.id, '/another')),
-      'unreadable contracts': '<<<<<<< HEAD',
-    }[row.contracts],
-  );
+  const isThere = await stage.world.has(file);
+
+  if (isThere) {
+    await stage.world.remove(file);
+  }
+}
+
+/** X is open and its two files are erased with its entry: the window has learned it and offers the button. */
+async function loseX(row: Row) {
+  const stage = await createStage(SETTINGS);
+  const { world } = stage;
+
+  if (row.loaded) {
+    await stage.open().contracts.enter();
+  }
+
+  const own: Own = {
+    sheet: await world.get(SCHEMA_X.file),
+    contracts: await world.get(CONTRACTS_PATH_X),
+  };
+  const entry = (await world.entries()).find((listedEntry) => listedEntry.id === SCHEMA_X.id)!;
+
+  await stage.dropEntry();
+  await lay(stage, { file: SCHEMA_X.file, content: null });
+  await lay(stage, { file: CONTRACTS_PATH_X, content: null });
+  const renamed = await stage.session.rename(SCHEMA_Z.id, 'zed');
+
+  expect(renamed.ok).toBe(true);
+  const isOffered = isLostBarShown(stage.session.getSnapshot(), SETTINGS.autosave);
+
+  expect(isOffered).toBe(true);
+  const used = limit(stage);
+
+  return { stage, own, entry, used, press: pressOf(stage, row) };
+}
+
+type Lost = Awaited<ReturnType<typeof loseX>>;
+
+async function pressRefused({ stage, press }: Lost, refused: Row['refused']) {
+  if (refused === 'nothing') {
+    return;
+  }
+
+  const file = {
+    'the sheet': '/x.json',
+    'the contracts': CONTRACTS_PATH_X,
+    'the record': 'project.json',
+  };
+
+  stage.storage.break('writeText', file[refused]);
+  await press();
+  stage.storage.mend();
+  expect(stage.status()).toBe('error');
+}
+
+/** The other program: what lies there now is what the row says and nothing else. */
+async function intervene({ stage, own, entry }: Lost, row: Row) {
+  const { world } = stage;
+  const sheets = {
+    'no sheet': null,
+    'the same sheet': own.sheet,
+    'another sheet': own.sheet.replaceAll('Billing', 'of the disk'),
+    'a damaged sheet': DAMAGED,
+  };
+  const contracts = {
+    'no contracts': null,
+    'the same contracts': own.contracts,
+    'other contracts': own.contracts.replaceAll('/of/', '/disk/'),
+    'contracts of a newer version': own.contracts.replace(
+      '"formatVersion": 1',
+      '"formatVersion": 99',
+    ),
+    'contracts of a schema that is gone': toJsonText(contractsOf('sch_gone')),
+    'contracts of Z': toJsonText(contractsOf(SCHEMA_Z.id, '/another')),
+    'unreadable contracts': '<<<<<<< HEAD',
+  };
+
+  await lay(stage, { file: SCHEMA_X.file, content: sheets[row.sheet] });
+  await lay(stage, { file: CONTRACTS_PATH_X, content: contracts[row.contracts] });
   await stage.dropEntry();
 
   if (row.record === 'entry') {
@@ -181,146 +244,241 @@ async function play(row: Row): Promise<string[]> {
   if (row.record === 'no project.json') {
     await world.remove('project.json');
   }
+}
 
-  if (row.edit === 'the sheet, undone') {
+function editAndUndo(stage: Stage, edit: Row['edit']) {
+  if (edit === 'the sheet, undone') {
     stage.move(500);
   }
 
-  if (row.edit === 'the contracts, undone') {
+  if (edit === 'the contracts, undone') {
     stage.retitle('undone');
   }
 
-  if (row.edit !== 'none') {
+  if (edit !== 'none') {
     stage.editor().undo();
   }
+}
 
-  const before = await world.snap();
-
-  await press();
-  const calls = used();
-
-  await new Promise((done) => setTimeout(done, 5));
-  await quiet(stage);
-  const after = await world.snap();
-
+function wrongOfRun({ before, after, calls, used }: Pressed): string[] {
   const wrong: string[] = [];
-  const same = (name: string, what: string) => {
-    if (after[name] !== before[name]) {
-      wrong.push(`${what} changed`);
-    }
-  };
 
   if (calls > 60) {
     wrong.push(`${calls} calls`);
   }
 
-  if (used() !== calls) {
+  if (used !== calls) {
     wrong.push('the calls go on');
   }
 
   for (const name of [SCHEMA_Z.file, contractsFileOf(SCHEMA_Z.file)]) {
-    same(name, name);
+    wrong.push(...changes({ before, after }, { name, what: name }));
   }
 
-  const lies = parsed(before[SCHEMA_X.file])?.id === SCHEMA_X.id;
-  const there0 = before[CONTRACTS_PATH_X] !== undefined;
-  const alien = parsedContracts(before[CONTRACTS_PATH_X]) !== SCHEMA_X.id;
-  // a name is free only while nothing of another lies under it; an entry, or no project.json at all, holds the name
-  const taken = row.sheet === 'a damaged sheet' || (there0 && alien);
-  const file = !lies && row.record === 'no entry' && taken ? 'schemas/x-2.json' : SCHEMA_X.file;
+  return wrong;
+}
+
+function changes(
+  { before, after }: Disk,
+  { name, what }: { name: string; what: string },
+): string[] {
+  return after[name] === before[name] ? [] : [`${what} changed`];
+}
+
+/** A name is free only while nothing of another lies under it; an entry, or no project.json at all, holds the name. */
+function fileOfSave(row: Row, { isLying, isForeignThere }: Lies): string {
+  const isTaken = row.sheet === 'a damaged sheet' || isForeignThere;
+  const isMoved = !isLying && row.record === 'no entry' && isTaken;
+
+  return isMoved ? 'schemas/x-2.json' : SCHEMA_X.file;
+}
+
+function placeOf({ stage, row, before, after }: Pressed) {
+  const isLying = parsed(before[SCHEMA_X.file])?.id === SCHEMA_X.id;
+  const isHeld = before[CONTRACTS_PATH_X] !== undefined;
+  const isAlien = parsedContracts(before[CONTRACTS_PATH_X]) !== SCHEMA_X.id;
+  const file = fileOfSave(row, { isLying, isForeignThere: isHeld && isAlien });
   const beside = contractsFileOf(file);
   const copies = Object.keys(after).filter((name) => name.endsWith('.bak.json'));
-  const there = before[beside] !== undefined;
-  const { notice, removed, returned } = stage.session.getSnapshot();
+  const isThere = before[beside] !== undefined;
+  const { notice } = stage.session.getSnapshot();
+  const isNewer = row.contracts === 'contracts of a newer version';
+  const isBeside = isLying && isThere;
   // contracts beside the sheet of X that this window cannot take for those of X: its own older ones may go there, or
   // the save may be refused; what lay there must not be lost
-  const doubtful = lies && there && (alien || row.contracts === 'contracts of a newer version');
-  // the sheet was written by the first press, so the contracts are those of the window (G-56)
-  const follow = lies && there && row.refused === 'the contracts';
-  let refusal = false;
+  const isDoubtful = isBeside && (isAlien || isNewer);
+  // the sheet was written by the first press, so the contracts are those of the window
+  const isFollowing = isBeside && row.refused === 'the contracts';
 
-  if (lies && (doubtful || follow)) {
-    same(SCHEMA_X.file, 'the sheet that lay');
-    const equal = row.contracts === 'the same contracts' && copies.length === 0;
-    const kept =
-      after[CONTRACTS_PATH_X] === before[CONTRACTS_PATH_X] ||
-      equal ||
-      copies.some((content) => after[content] === before[CONTRACTS_PATH_X]);
+  return { isLying, isThere, isDoubtful, isFollowing, file, beside, copies, notice };
+}
 
-    if (row.loaded ? !kept : after[CONTRACTS_PATH_X] !== before[CONTRACTS_PATH_X]) {
-      wrong.push('the contracts that lay are lost');
-    }
+type Place = ReturnType<typeof placeOf>;
 
-    if (copies.length > 1) {
-      wrong.push(`${copies.length} copies`);
-    }
+function isLaidLost({ before, after }: Disk, row: Row, copies: string[]): boolean {
+  const isUntouched = after[CONTRACTS_PATH_X] === before[CONTRACTS_PATH_X];
 
-    if (copies.length === 1 && notice?.kind !== 'contractsAside') {
-      wrong.push('the copy is not told');
-    }
-
-    refusal = doubtful && stage.status() === 'error';
-  } else if (lies) {
-    same(SCHEMA_X.file, 'the sheet that lay');
-
-    if (there) {
-      same(CONTRACTS_PATH_X, 'the contracts that lay');
-    }
-
-    if (copies.length > 0) {
-      wrong.push('a copy was made');
-    }
-  } else {
-    const { schema } = stage.editor();
-
-    if (flat(parsed(after[file])) !== flat(schema)) {
-      wrong.push('the sheet is not of the window');
-    }
-
-    if (file !== SCHEMA_X.file) {
-      same(SCHEMA_X.file, 'the damaged file');
-    }
-
-    const newer = row.contracts === 'contracts of a newer version';
-
-    refusal = row.loaded && there && (newer || row.contracts === 'contracts of Z');
-
-    if (!row.loaded || refusal || row.contracts === 'the same contracts') {
-      same(CONTRACTS_PATH_X, 'the contracts beside');
-    }
-
-    if (file !== SCHEMA_X.file) {
-      same(CONTRACTS_PATH_X, 'the contracts beside the damaged file');
-    }
-
-    const replaced = row.loaded && there && !refusal && row.contracts !== 'the same contracts';
-
-    if (copies.length !== (replaced ? 1 : 0)) {
-      wrong.push(`${copies.length} copies`);
-    }
-
-    if (replaced) {
-      if (after[copies[0]!] !== before[beside]) {
-        wrong.push('the copy is not what lay there');
-      }
-
-      if (notice?.kind !== 'contractsAside') {
-        wrong.push('the copy is not told');
-      }
-    }
+  if (!row.loaded) {
+    return !isUntouched;
   }
 
-  if (row.loaded && !(there && (lies || refusal))) {
+  const isEqual = row.contracts === 'the same contracts' && copies.length === 0;
+  const isCopied = copies.some((content) => after[content] === before[CONTRACTS_PATH_X]);
+
+  return !isUntouched && !isEqual && !isCopied;
+}
+
+function judgeKept({ stage, row, before, after }: Pressed, place: Place): Judged {
+  const { copies, notice, isDoubtful } = place;
+  const wrong = changes({ before, after }, { name: SCHEMA_X.file, what: 'the sheet that lay' });
+
+  if (isLaidLost({ before, after }, row, copies)) {
+    wrong.push('the contracts that lay are lost');
+  }
+
+  if (copies.length > 1) {
+    wrong.push(`${copies.length} copies`);
+  }
+
+  if (copies.length === 1 && notice?.kind !== 'contractsAside') {
+    wrong.push('the copy is not told');
+  }
+
+  return { wrong, isRefusal: isDoubtful && stage.status() === 'error' };
+}
+
+function judgeUntouched({ before, after }: Pressed, { isThere, copies }: Place): Judged {
+  const wrong = changes({ before, after }, { name: SCHEMA_X.file, what: 'the sheet that lay' });
+
+  if (isThere) {
+    const what = 'the contracts that lay';
+
+    wrong.push(...changes({ before, after }, { name: CONTRACTS_PATH_X, what }));
+  }
+
+  if (copies.length > 0) {
+    wrong.push('a copy was made');
+  }
+
+  return { wrong, isRefusal: false };
+}
+
+function wrongCopies({ before, after }: Disk, place: Place, isReplaced: boolean): string[] {
+  const { copies, beside, notice } = place;
+  const wrong: string[] = [];
+
+  if (copies.length !== (isReplaced ? 1 : 0)) {
+    wrong.push(`${copies.length} copies`);
+  }
+
+  if (!isReplaced) {
+    return wrong;
+  }
+
+  if (after[copies[0]!] !== before[beside]) {
+    wrong.push('the copy is not what lay there');
+  }
+
+  if (notice?.kind !== 'contractsAside') {
+    wrong.push('the copy is not told');
+  }
+
+  return wrong;
+}
+
+/** The contracts at the path of X stay, when the window may not write there. */
+function wrongBeside(disk: Disk, { file, isWriteBarred }: Beside): string[] {
+  const wrong: string[] = [];
+
+  if (isWriteBarred) {
+    const what = 'the contracts beside';
+
+    wrong.push(...changes(disk, { name: CONTRACTS_PATH_X, what }));
+  }
+
+  if (file !== SCHEMA_X.file) {
+    const what = 'the contracts beside the damaged file';
+
+    wrong.push(...changes(disk, { name: CONTRACTS_PATH_X, what }));
+  }
+
+  return wrong;
+}
+
+function wrongSheet(pressed: Pressed, file: string): string[] {
+  const { stage, after } = pressed;
+  const wrong: string[] = [];
+
+  if (flat(parsed(after[file])) !== flat(stage.editor().schema)) {
+    wrong.push('the sheet is not of the window');
+  }
+
+  if (file !== SCHEMA_X.file) {
+    wrong.push(...changes(pressed, { name: SCHEMA_X.file, what: 'the damaged file' }));
+  }
+
+  return wrong;
+}
+
+function judgeWritten(pressed: Pressed, place: Place): Judged {
+  const { row } = pressed;
+  const { file, isThere } = place;
+  const wrong = wrongSheet(pressed, file);
+
+  const isForeign =
+    row.contracts === 'contracts of a newer version' || row.contracts === 'contracts of Z';
+  const isRefusal = row.loaded && isThere && isForeign;
+  const isSame = row.contracts === 'the same contracts';
+  const isWriteBarred = !row.loaded || isRefusal || isSame;
+
+  wrong.push(...wrongBeside(pressed, { file, isWriteBarred }));
+  const isOtherThere = row.loaded && isThere;
+  const isReplaced = isOtherThere && !isRefusal && !isSame;
+
+  wrong.push(...wrongCopies(pressed, place, isReplaced));
+
+  return { wrong, isRefusal };
+}
+
+function judge(pressed: Pressed, place: Place): Judged {
+  if (!place.isLying) {
+    return judgeWritten(pressed, place);
+  }
+
+  return place.isDoubtful || place.isFollowing
+    ? judgeKept(pressed, place)
+    : judgeUntouched(pressed, place);
+}
+
+/** The contracts beside the sheet are those of the window, and none appear from nowhere. */
+function wrongContracts(
+  { row, own, after }: Pick<Pressed, 'row' | 'own' | 'after'>,
+  { isThere, isLying, beside }: Place,
+  isRefusal: boolean,
+): string[] {
+  const wrong: string[] = [];
+  const isKeptThere = isThere && (isLying || isRefusal);
+
+  if (row.loaded && !isKeptThere) {
     if (flat(parsed(after[beside])) !== flat(parsed(own.contracts))) {
       wrong.push('the contracts are not of the window');
     }
   }
 
-  if (!row.loaded && !there && after[beside] !== undefined) {
+  if (!row.loaded && !isThere && after[beside] !== undefined) {
     wrong.push('contracts from nowhere');
   }
 
-  if (stage.status() !== (refusal ? 'error' : 'saved')) {
+  return wrong;
+}
+
+function wrongOfWindow({ stage, row, own, after }: Pressed, place: Place, isRefusal: boolean) {
+  const { removed, returned } = stage.session.getSnapshot();
+  const wrong: string[] = [];
+
+  wrong.push(...wrongContracts({ row, own, after }, place, isRefusal));
+
+  if (stage.status() !== (isRefusal ? 'error' : 'saved')) {
     wrong.push(`the status is ${stage.status()}: ${stage.error()?.code}`);
   }
 
@@ -332,27 +490,13 @@ async function play(row: Row): Promise<string[]> {
     wrong.push('a window comes');
   }
 
-  // the error stands, and neither the sheet nor the entry is what was refused before: the next save goes on from there
-  if (refusal && row.refused === 'the contracts') {
-    return wrong;
-  }
+  return wrong;
+}
 
-  if (after['project.json'] === undefined) {
-    return [...wrong, 'no project.json'];
-  }
-
-  const ids = (await world.entries()).map((listedEntry) => listedEntry.id).sort();
-
-  if (ids.join() !== [SCHEMA_X.id, SCHEMA_Z.id].sort().join()) {
-    wrong.push(`the entries are ${ids.join()}`);
-  }
-
-  if ((await world.fileOf(SCHEMA_X.id)) !== file) {
-    wrong.push(`X is at ${await world.fileOf(SCHEMA_X.id)}`);
-  }
-
-  // opened again, the project shows what lies there
-  const again = await world.open();
+/** Opened again, the project shows what lies there. */
+async function wrongOpenedAgain({ stage, row, after }: Pressed, { file, isThere }: Place) {
+  const wrong: string[] = [];
+  const again = await stage.world.open();
   const shown = await loadSchema(again.storage, again.project, SCHEMA_X.id);
 
   if (!shown.ok) {
@@ -361,11 +505,11 @@ async function play(row: Row): Promise<string[]> {
     wrong.push('X opens as another');
   }
 
-  if (row.loaded && !there) {
-    if (
-      ok(await loadContracts({ adapter: again.storage, project: again.project }, SCHEMA_X.id))
-        .kind !== 'ours'
-    ) {
+  if (row.loaded && !isThere) {
+    const target = { adapter: again.storage, project: again.project };
+    const loaded = ok(await loadContracts(target, SCHEMA_X.id));
+
+    if (loaded.kind !== 'ours') {
       wrong.push('the contracts do not open');
     }
   }
@@ -373,32 +517,84 @@ async function play(row: Row): Promise<string[]> {
   return wrong;
 }
 
-function rowsOf(refused: Row['refused'], edit: Row['edit']): Row[] {
-  const rows: Row[] = [];
+async function wrongOfProject(pressed: Pressed, place: Place): Promise<string[]> {
+  const { world } = pressed.stage;
 
-  for (const sheet of SHEETS) {
-    for (const contracts of CONTRACTS) {
-      for (const record of RECORDS) {
-        for (const loaded of [true, false]) {
-          // the sheet and the entry were written by then: X taken away or damaged after that is another loss
-          if (refused === 'the contracts' && (sheet.startsWith('no') || sheet.startsWith('a '))) {
-            continue;
-          }
-
-          if (!loaded && (refused === 'the contracts' || edit === 'the contracts, undone')) {
-            continue;
-          }
-
-          // one of the two ways in turn: both are the same save, and `apart-back.test.tsx` presses both
-          const how = rows.length % 2 === 0 ? 'button' : 'Ctrl+S';
-
-          rows.push({ sheet, contracts, record, refused, edit, loaded, how });
-        }
-      }
-    }
+  if (pressed.after['project.json'] === undefined) {
+    return ['no project.json'];
   }
 
-  return rows;
+  const wrong: string[] = [];
+  const ids = (await world.entries()).map((listedEntry) => listedEntry.id).sort();
+
+  if (ids.join() !== [SCHEMA_X.id, SCHEMA_Z.id].sort().join()) {
+    wrong.push(`the entries are ${ids.join()}`);
+  }
+
+  const fileOfX = await world.fileOf(SCHEMA_X.id);
+
+  if (fileOfX !== place.file) {
+    wrong.push(`X is at ${await world.fileOf(SCHEMA_X.id)}`);
+  }
+
+  return [...wrong, ...(await wrongOpenedAgain(pressed, place))];
+}
+
+/** Plays the row; the answers say what is wrong by the rule, none when nothing is. */
+async function play(row: Row): Promise<string[]> {
+  const lost = await loseX(row);
+  const { stage, own, used, press } = lost;
+
+  await pressRefused(lost, row.refused);
+  await intervene(lost, row);
+  editAndUndo(stage, row.edit);
+  const before = await stage.world.snap();
+
+  await press();
+  const calls = used();
+
+  await new Promise((done) => setTimeout(done, 5));
+  await quiet(stage);
+  const after = await stage.world.snap();
+  const pressed: Pressed = { stage, row, own, before, after, calls, used: used() };
+  const wrongRun = wrongOfRun(pressed);
+  const place = placeOf(pressed);
+  const judged = judge(pressed, place);
+  const wrongWindow = wrongOfWindow(pressed, place, judged.isRefusal);
+  const wrong = [...wrongRun, ...judged.wrong, ...wrongWindow];
+
+  // the error stands, and neither the sheet nor the entry is what was refused before: the next save goes on from there
+  if (judged.isRefusal && row.refused === 'the contracts') {
+    return wrong;
+  }
+
+  return [...wrong, ...(await wrongOfProject(pressed, place))];
+}
+
+/** The sheet and the entry were written by then: X taken away or damaged after that is another loss. */
+function isPlayed({ sheet, refused, edit, loaded }: Omit<Row, 'how'>): boolean {
+  const isLaterLoss = sheet.startsWith('no') || sheet.startsWith('a ');
+
+  if (refused === 'the contracts' && isLaterLoss) {
+    return false;
+  }
+
+  return loaded || (refused !== 'the contracts' && edit !== 'the contracts, undone');
+}
+
+function rowsOf(refused: Row['refused'], edit: Row['edit']): Row[] {
+  const cases = SHEETS.flatMap((sheet) =>
+    CONTRACTS.flatMap((contracts) =>
+      RECORDS.flatMap((record) =>
+        [true, false].map((loaded) => ({ sheet, contracts, record, refused, edit, loaded })),
+      ),
+    ),
+  );
+
+  // one of the two ways in turn: both are the same save, and `apart-back.test.tsx` presses both
+  return cases
+    .filter(isPlayed)
+    .map((played, index) => ({ ...played, how: index % 2 === 0 ? 'button' : 'Ctrl+S' }));
 }
 
 function nameOf(row: Row) {

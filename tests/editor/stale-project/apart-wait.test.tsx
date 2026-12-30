@@ -1,5 +1,5 @@
-// SSD-835 (tester), FR-16 and NFR-3 in jsdom: every hindrance alone and in pairs, the end that got lost, the read of
-// the disk under the window. The real presses are in tests/e2e/save/saved-apart.spec.ts.
+// The window waits while something is in the way: every hindrance alone and in pairs, and a lost end.
+// Real presses are in tests/e2e/save/saved-apart.spec.ts.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -30,7 +30,7 @@ import type { Room } from './apart-room';
 
 afterEach(shut);
 
-/** The code of the window «Экспорт» comes when `come` says so; without that, at once. */
+/** The code of the export window comes when `come` says so; without that, at once. */
 const code = vi.hoisted(() => ({ come: Promise.resolve() }));
 
 vi.mock('@/features/export', async (importOriginal) => {
@@ -99,7 +99,7 @@ async function back(room: Room) {
   };
 }
 
-// Stands before every other opening of «Экспорт»: the code of a window is read once in a file.
+// Stands before every other opening of the export window: the code of a window is read once in a file.
 it('the layer shown while the code of a window comes is waited for as well', async () => {
   const room = await enter();
   const written = await back(room);

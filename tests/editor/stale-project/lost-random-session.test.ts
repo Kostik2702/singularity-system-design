@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-798, stage A (tester): random runs through the session. The person edits the contracts or the sheet of X, saves,
-// renames Z; after a write of the contracts another program drops the entry of X and erases or replaces that file, once
-// or in the repeat too, or a write fails. After a refusal it may also act between two saves. A foreign file is never lost
-// and the file of the live Z never changes; "saved" means that the disk has what the screen shows.
+// Random runs through the session while another program drops the entry of X and erases or replaces its contracts.
+// A foreign file is never lost, the file of Z never changes, and "saved" means the disk has what is on screen.
 import { expect, it } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z, contractsOf, toJsonText } from '@tests/storage/stale-project/support';
 import { CONTRACTS_PATH_X, edited } from './stage';
@@ -78,11 +76,15 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
       return toJsonText({ ...contractsOf('sch_gone', `/newer${count}`), formatVersion: 99 });
     },
   };
+  const contractsNow = async () => {
+    const isThere = await stage.world.has(CONTRACTS_PATH_X);
+
+    return isThere ? stage.world.get(CONTRACTS_PATH_X) : null;
+  };
+
   /** The other program takes away its own file with its own hand: that one is not looked for any more. */
   const put = async (what: (typeof THERE)[number]) => {
-    const was = (await stage.world.has(CONTRACTS_PATH_X))
-      ? await stage.world.get(CONTRACTS_PATH_X)
-      : null;
+    const was = await contractsNow();
 
     if (was !== null && foreign.includes(was)) {
       foreign.splice(foreign.indexOf(was), 1);
@@ -124,57 +126,122 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
 
   let title = 'loaded';
   let x = 0;
-  let doubted = false;
+  let isDoubted = false;
+  let isHit = false;
 
-  for (const [i, step] of steps.entries()) {
-    if (doubted && step.between !== null) {
-      await put(step.between);
-      note('between');
+  const interfere = async (what: (typeof THERE)[number], fails: Step['fails']) => {
+    isHit = true;
+    await stage.dropEntry();
+    await put(what);
+
+    if (fails !== null) {
+      stage.storage.break('writeText', fails);
     }
+  };
 
-    let hit = false;
-
-    step.after.forEach((what, index) => {
-      if (what === null || (index === 1 && step.after[0] === null)) {
+  /** The other program acts after the writes of the contracts that the step names. */
+  const arm = ({ after, fails }: Step) => {
+    after.forEach((what, index) => {
+      if (what === null || (index === 1 && after[0] === null)) {
         return;
       }
 
       stage.storage.before({ op: 'writeText', ends: CONTRACTS_PATH_X, nth: index + 1 }, () => {
-        stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, async () => {
-          hit = true;
-          await stage.dropEntry();
-          await put(what);
-
-          if (step.fails !== null) {
-            stage.storage.break('writeText', step.fails);
-          }
-        });
+        stage.storage.before({ op: 'readText', ends: 'project.json', nth: 1 }, () =>
+          interfere(what, fails),
+        );
       });
     });
+  };
 
-    if (step.edit === 'contracts' || step.edit === 'both') {
-      stage.retitle((title = `t${i}`));
+  const edit = async ({ edit: kind }: Step, i: number): Promise<string | null> => {
+    if (kind === 'contracts' || kind === 'both') {
+      title = `t${i}`;
+      stage.retitle(title);
     }
 
-    if (step.edit === 'sheet' || step.edit === 'both') {
-      stage.move((x = i + 10));
+    if (kind === 'sheet' || kind === 'both') {
+      x = i + 10;
+      stage.move(x);
     }
 
-    if (step.edit === 'rename Z') {
-      // the entry of X may come back with it, and nothing else of X is touched
-      const before = (await stage.world.has(CONTRACTS_PATH_X))
-        ? await stage.world.get(CONTRACTS_PATH_X)
-        : null;
+    if (kind !== 'rename Z') {
+      return null;
+    }
 
-      await stage.session.rename(SCHEMA_Z.id, `z${i}`);
+    // the entry of X may come back with it, and nothing else of X is touched
+    const before = await contractsNow();
 
-      if (
-        ((await stage.world.has(CONTRACTS_PATH_X))
-          ? await stage.world.get(CONTRACTS_PATH_X)
-          : null) !== before
-      ) {
-        return `step ${i}: rename`;
-      }
+    await stage.session.rename(SCHEMA_Z.id, `z${i}`);
+    const now = await contractsNow();
+
+    return now === before ? null : `step ${i}: rename`;
+  };
+
+  const wrongSaved = async (i: number): Promise<string | null> => {
+    const fileOfX = await stage.world.fileOf(SCHEMA_X.id);
+
+    if (fileOfX !== SCHEMA_X.file) {
+      return `step ${i}: saved, no entry`;
+    }
+
+    const titled = await stage.titleOnDisk();
+
+    if (titled !== title) {
+      return `step ${i}: saved, the contracts are not there`;
+    }
+
+    if (x === 0) {
+      return null;
+    }
+
+    const node = await stage.nodeOnDisk();
+
+    return node.x === x ? null : `step ${i}: saved, the sheet is not there`;
+  };
+
+  const afterRefusal = () => {
+    note(`refused: ${stage.error()?.code}`);
+    const { lastError } = stage.open().persistence;
+
+    // the contracts landed and project.json did not: the file is its own again
+    if ((lastError as { hasWrittenContracts?: boolean }).hasWrittenContracts) {
+      isDoubted = false;
+    } else if (isHit) {
+      isDoubted = true;
+    }
+  };
+
+  const judge = async (i: number): Promise<string | null> => {
+    if (stage.status() !== 'saved') {
+      afterRefusal();
+
+      return null;
+    }
+
+    isDoubted = false;
+
+    if (!isHit) {
+      return null;
+    }
+
+    note('saved after the interference');
+
+    return wrongSaved(i);
+  };
+
+  const play = async (step: Step, i: number): Promise<string | null> => {
+    if (isDoubted && step.between !== null) {
+      await put(step.between);
+      note('between');
+    }
+
+    isHit = false;
+    arm(step);
+    const renamed = await edit(step, i);
+
+    if (renamed !== null) {
+      return renamed;
     }
 
     const from = stage.storage.log.length;
@@ -193,62 +260,54 @@ async function run(steps: readonly Step[], counts: Record<string, number>): Prom
       return `step ${i} (${stage.status()}): ${lost}`;
     }
 
-    if (stage.status() === 'saved') {
-      doubted = false;
+    return judge(i);
+  };
 
-      if (!hit) {
-        continue;
-      }
+  const isForeignThere = async () => {
+    const now = await contractsNow();
 
-      note('saved after the interference');
+    return now !== null && foreign.includes(now);
+  };
 
-      if ((await stage.world.fileOf(SCHEMA_X.id)) !== SCHEMA_X.file) {
-        return `step ${i}: saved, no entry`;
-      }
+  // nobody is in the way any more: one save, and everything is there
+  const finish = async (): Promise<string | null> => {
+    const isForeign = await isForeignThere();
 
-      if ((await stage.titleOnDisk()) !== title) {
-        return `step ${i}: saved, the contracts are not there`;
-      }
+    if (isForeign) {
+      await put('nothing');
+    }
 
-      if (x !== 0 && (await stage.nodeOnDisk()).x !== x) {
-        return `step ${i}: saved, the sheet is not there`;
-      }
-    } else {
-      note(`refused: ${stage.error()?.code}`);
-      const { lastError } = stage.open().persistence;
+    stage.retitle('last');
+    await stage.save();
 
-      // the contracts landed and project.json did not: the file is its own again
-      if ((lastError as { hasWrittenContracts?: boolean }).hasWrittenContracts) {
-        doubted = false;
-      } else if (hit) {
-        doubted = true;
-      }
+    if (stage.status() !== 'saved') {
+      return `the end: ${stage.error()?.code}`;
+    }
+
+    const isTitled = (await stage.titleOnDisk()) === 'last';
+
+    if (!isTitled) {
+      return 'the end';
+    }
+
+    const fileOfX = await stage.world.fileOf(SCHEMA_X.id);
+
+    if (fileOfX !== SCHEMA_X.file) {
+      return 'the end';
+    }
+
+    return kept();
+  };
+
+  for (const [i, step] of steps.entries()) {
+    const why = await play(step, i);
+
+    if (why !== null) {
+      return why;
     }
   }
 
-  // nobody is in the way any more: one save, and everything is there
-  if (
-    (await stage.world.has(CONTRACTS_PATH_X)) &&
-    foreign.includes(await stage.world.get(CONTRACTS_PATH_X))
-  ) {
-    await put('nothing');
-  }
-
-  stage.retitle('last');
-  await stage.save();
-
-  if (stage.status() !== 'saved') {
-    return `the end: ${stage.error()?.code}`;
-  }
-
-  if (
-    (await stage.titleOnDisk()) !== 'last' ||
-    (await stage.world.fileOf(SCHEMA_X.id)) !== SCHEMA_X.file
-  ) {
-    return 'the end';
-  }
-
-  return kept();
+  return finish();
 }
 
 const RUNS = Number(process.env.ACC_RUNS ?? 150);

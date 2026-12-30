@@ -1,9 +1,6 @@
 // @vitest-environment node
-// SSD-946 (tester): the way to the next schema waits for the return of the open one. X is open, its contracts were edited
-// and saved by this window; another program took the entry and both files of X out, the window knows it, nothing is
-// edited and the yellow bar stands. «The way»: the creation of N, or the choice of Y in the list. In the middle of it
-// X is saved, and the write of its contracts stands or is refused. Scenarios S-1…S-8 and S-11; the hand is S-9 in
-// tests/e2e/save/bring-wait.spec.ts, the pointer in the header is bring-wait-pointer.test.ts.
+// The way to the next schema (a creation or the choice of Y) waits for the return of the lost open X.
+// In the middle of it the write of X stands or is refused. The real pointer is in bring-wait-pointer.test.ts.
 import { describe, expect, it } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { StorageError } from '@/storage/errors';
@@ -79,7 +76,9 @@ function stand(stage: Stage, file = CONTRACTS_PATH_X) {
   stage.storage.before({ op: 'writeText', ends: file, nth: 1 }, async () => {
     reach();
 
-    if (!(await gate)) {
+    const isPassed = await gate;
+
+    if (!isPassed) {
       refuse();
     }
   });
@@ -150,7 +149,7 @@ function kept(stage: Stage, old: ReturnType<Stage['open']>, title = 'loaded') {
 }
 
 describe('S-1 the way waits for the return and then ends', () => {
-  it.each<[Way, boolean, string, (stage: Stage) => void]>([
+  const SAVES: [Way, boolean, string, (stage: Stage) => void][] = [
     [
       'create',
       false,
@@ -178,7 +177,14 @@ describe('S-1 the way waits for the return and then ends', () => {
           void stage.save();
         }),
     ],
-  ])('%s, autosave %s, %s', async (way, autosave, _by, save) => {
+  ];
+
+  it.each(
+    SAVES.map(
+      ([way, autosave, by, save]) =>
+        [`${way}, autosave ${autosave}, ${by}`, { way, autosave, save }] as const,
+    ),
+  )('%s', async (_name, { way, autosave, save }) => {
     const stage = await lost(autosave);
     const { write, old } = await standing(stage, way, () => save(stage));
 
@@ -265,12 +271,19 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
     await onDisk(stage);
   };
 
-  it.each<[boolean, string, (stage: Stage) => void, boolean]>([
+  const REFUSED_OUTS: [boolean, string, (stage: Stage) => void, boolean][] = [
     [false, 'to the projects', (stage) => stage.session.leave(), false],
     [false, 'D is chosen', (stage) => stage.session.select(SCHEMA_D.id), false],
     [true, 'D is chosen, refused for good', (stage) => stage.session.select(SCHEMA_D.id), true],
     [true, 'to the projects, refused for good', (stage) => stage.session.leave(), true],
-  ])('autosave %s, before the refusal: %s', async (autosave, _what, out, always) => {
+  ];
+
+  it.each(
+    REFUSED_OUTS.map(
+      ([autosave, what, out, always]) =>
+        [`autosave ${autosave}, before the refusal: ${what}`, { autosave, out, always }] as const,
+    ),
+  )('%s', async (_name, { autosave, out, always }) => {
     const stage = await lost(autosave);
     const { write, old } = await standing(stage, 'create');
 
@@ -761,7 +774,7 @@ describe('beyond the scenarios: nothing is lost silently, nobody is locked in', 
     await idle(stage);
 
     if (end === 'pass') {
-      // an edit during the creation keeps X (SSD-905)
+      // an edit made during the creation keeps X open
       expect(openIs(stage, old)).toBe(way === 'create' ? 'X' : fixtureY.file);
       await onDisk(stage, 't1');
     } else {

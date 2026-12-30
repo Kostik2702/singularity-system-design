@@ -1,4 +1,4 @@
-// SSD-835 (tester), S-28…S-32: the answers of the window, its second phrase, and the ways out of the project.
+// The answers of the «saved separately» window, its second phrase, and the ways out of the project.
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -43,8 +43,51 @@ import {
   toSheet,
   up,
 } from './apart-room';
+import type { Taken } from './apart-room';
 
 afterEach(shut);
+
+type Entered = Awaited<ReturnType<typeof enter>>;
+
+async function leaveOrSave(user: Entered['user'], open: unknown) {
+  if (open !== 'Y') {
+    await ctrlS(user);
+    await is('saved');
+
+    return;
+  }
+
+  fireEvent.click(opener('Оплата'));
+  fireEvent.click(await screen.findByTestId('leave-save'));
+  await waitFor(() => expect(active()).toBe('Оплата'));
+}
+
+async function expectQuestionAboutX(world: Entered['world'], asked: HTMLElement) {
+  expect(apart()).toBeNull();
+  // X came back to the end of the list: the place is the one in project.json
+  const at = (await world.entries()).findIndex((entry) => entry.id === SCHEMA_X.id) + 1;
+
+  expect(asked.textContent).toContain('«Заказы»');
+  expect(asked.textContent).toContain(`${at} из 4`);
+  expect(await world.has(SCHEMA_X.file)).toBe(true);
+}
+
+async function expectOnlyXDeleted(world: Entered['world'], twin: string) {
+  expect((await world.entries()).map((entry) => entry.id).sort()).toEqual(
+    [TWIN.id, SCHEMA_Y.id, SCHEMA_Z.id].sort(),
+  );
+  expect(await world.has(CONTRACTS_PATH_X)).toBe(false);
+  expect(await world.get(TWIN.file)).toBe(twin);
+  expect(alerts()).toEqual([]);
+}
+
+/** Y stays open with its own unsaved move, in the view it was in. */
+function expectOpenY(y: number | null, contracts: boolean) {
+  expect(store().schema.id).toBe(SCHEMA_Y.id);
+  expect(store().schema.layout.nodes['n_1']!.x).toBe(y);
+  expect(store().hasUnsavedSchema).toBe(true);
+  expect(screen.queryAllByRole('button', { name: 'К схеме' }).length > 0).toBe(contracts);
+}
 
 describe('S-28: «Удалить схему» asks and deletes X itself, not its namesake', () => {
   it.each([
@@ -62,15 +105,7 @@ describe('S-28: «Удалить схему» asks and deletes X itself, not its
     await takeOut(world, SCHEMA_X);
     move();
     down();
-
-    if (open === 'Y') {
-      fireEvent.click(opener('Оплата'));
-      fireEvent.click(await screen.findByTestId('leave-save'));
-      await waitFor(() => expect(active()).toBe('Оплата'));
-    } else {
-      await ctrlS(user);
-      await is('saved');
-    }
+    await leaveOrSave(user, open);
 
     if (contracts) {
       await toContracts();
@@ -83,28 +118,14 @@ describe('S-28: «Удалить схему» asks and deletes X itself, not its
     await askDelete(user);
     const asked = await question();
 
-    expect(apart()).toBeNull();
-    // X came back to the end of the list: the place is the one in project.json
-    const at = (await world.entries()).findIndex((entry) => entry.id === SCHEMA_X.id) + 1;
-
-    expect(asked.textContent).toContain('«Заказы»');
-    expect(asked.textContent).toContain(`${at} из 4`);
-    expect(await world.has(SCHEMA_X.file)).toBe(true);
+    await expectQuestionAboutX(world, asked);
     await answer(user, 'Удалить');
     await waitFor(async () => expect(await world.has(SCHEMA_X.file)).toBe(false));
     await settle();
-    expect((await world.entries()).map((entry) => entry.id).sort()).toEqual(
-      [TWIN.id, SCHEMA_Y.id, SCHEMA_Z.id].sort(),
-    );
-    expect(await world.has(CONTRACTS_PATH_X)).toBe(false);
-    expect(await world.get(TWIN.file)).toBe(twin);
-    expect(alerts()).toEqual([]);
+    await expectOnlyXDeleted(world, twin);
 
     if (open === 'Y') {
-      expect(store().schema.id).toBe(SCHEMA_Y.id);
-      expect(store().schema.layout.nodes['n_1']!.x).toBe(y);
-      expect(store().hasUnsavedSchema).toBe(true);
-      expect(screen.queryAllByRole('button', { name: 'К схеме' }).length > 0).toBe(contracts);
+      expectOpenY(y, contracts);
     } else {
       expect(store().schema.id).not.toBe(SCHEMA_X.id);
       expect(screen.queryByTestId('title-block')).not.toBeNull();
@@ -114,6 +135,26 @@ describe('S-28: «Удалить схему» asks and deletes X itself, not its
     expect(seen.most).toBe(1);
   });
 });
+
+async function endQuestion(user: Entered['user'], how: string) {
+  if (how === 'Esc') {
+    await user.keyboard('{Escape}');
+
+    return;
+  }
+
+  await answer(user, how === 'refused' ? 'Удалить' : how);
+}
+
+function expectAfterQuestion(how: string) {
+  if (how === 'refused') {
+    expect(alerts()).toHaveLength(1);
+    expect(alerts()[0]).toMatch(/^Не удалось удалить схему\. ./);
+  } else {
+    expect(document.activeElement).toBe(opener('Доставка'));
+    expect(alerts()).toEqual([]);
+  }
+}
 
 describe('S-29: the deletion did not happen', () => {
   it.each(['Отмена', 'Esc', 'refused'])('%s', async (how) => {
@@ -131,12 +172,7 @@ describe('S-29: the deletion did not happen', () => {
       tap.break('writeText', 'project.json');
     }
 
-    if (how === 'Esc') {
-      await user.keyboard('{Escape}');
-    } else {
-      await answer(user, how === 'refused' ? 'Удалить' : how);
-    }
-
+    await endQuestion(user, how);
     await settle();
     await settle();
     expect(document.querySelector('[role=dialog]')).toBeNull();
@@ -144,17 +180,43 @@ describe('S-29: the deletion did not happen', () => {
     expect(await placeOf(world, SCHEMA_X.file)).toBe(x);
     expect((await world.entries()).some((entry) => entry.id === SCHEMA_X.id)).toBe(true);
 
-    if (how === 'refused') {
-      expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatch(/^Не удалось удалить схему\. ./);
-    } else {
-      expect(document.activeElement).toBe(opener('Доставка'));
-      expect(alerts()).toEqual([]);
-    }
+    expectAfterQuestion(how);
 
     expect(seen.windows).toHaveLength(1);
   });
 });
+
+/** The contracts of X as they were before it is taken: none, not opened, opened and left, or edited. */
+async function enterAsWas(was: string) {
+  const schemaX = was === 'none' ? { ...SCHEMA_X, contracts: false } : SCHEMA_X;
+  const entered = await enter({ seeds: [schemaX, SCHEMA_Y, SCHEMA_Z] });
+
+  if (was !== 'edited' && was !== 'opened and left') {
+    return entered;
+  }
+
+  await toContracts();
+  await ready();
+
+  if (was === 'edited') {
+    retitle('правлен');
+  }
+
+  await is(was === 'edited' ? 'dirty' : 'saved');
+  await toSheet(entered.user);
+
+  return entered;
+}
+
+async function layLeft(world: Entered['world'], left: string, taken: Taken) {
+  if (left.startsWith('contracts')) {
+    await world.put(CONTRACTS_PATH_X, taken.files[CONTRACTS_PATH_X]!);
+  }
+
+  if (left.endsWith('W')) {
+    await laySchemaW(world);
+  }
+}
 
 describe('S-30: the phrase about the contracts is what the view then shows', () => {
   it.each([
@@ -165,34 +227,11 @@ describe('S-30: the phrase about the contracts is what the view then shows', () 
     { was: 'not opened', left: 'contracts and W', phrase: true, view: 'blocked' },
     { was: 'none', left: 'nothing', phrase: false, view: 'none' },
   ])('contracts $was, left on the disk: $left', async ({ was, left, phrase, view }) => {
-    const { world, user } = await enter({
-      seeds:
-        was === 'none'
-          ? [{ ...SCHEMA_X, contracts: false }, SCHEMA_Y, SCHEMA_Z]
-          : [SCHEMA_X, SCHEMA_Y, SCHEMA_Z],
-    });
-
-    if (was === 'edited' || was === 'opened and left') {
-      await toContracts();
-      await ready();
-
-      if (was === 'edited') {
-        retitle('правлен');
-      }
-
-      await is(was === 'edited' ? 'dirty' : 'saved');
-      await toSheet(user);
-    }
+    const { world, user } = await enterAsWas(was);
 
     const taken = await takeOut(world, SCHEMA_X);
 
-    if (left.startsWith('contracts')) {
-      await world.put(CONTRACTS_PATH_X, taken.files[CONTRACTS_PATH_X]!);
-    }
-
-    if (left.endsWith('W')) {
-      await laySchemaW(world);
-    }
+    await layLeft(world, left, taken);
 
     move();
     await comes();
@@ -394,7 +433,8 @@ describe('S-32: the close was cancelled: the message comes', () => {
   });
 });
 
-it('after the way out neither a timer nor a listener of the window is left', async () => {
+/** The intervals that the windows of «saved separately» hold; `restore` gives the real timers back. */
+function trackApartTimers() {
   const live = new Set<unknown>();
   const { setInterval: set, clearInterval: clear } = globalThis;
 
@@ -411,6 +451,17 @@ it('after the way out neither a timer nor a listener of the window is left', asy
     live.delete(id);
     clear(id);
   }) as never;
+
+  const restore = () => {
+    globalThis.setInterval = set;
+    globalThis.clearInterval = clear;
+  };
+
+  return { live, restore };
+}
+
+it('after the way out neither a timer nor a listener of the window is left', async () => {
+  const { live, restore } = trackApartTimers();
 
   try {
     const { world, user } = await enter();
@@ -442,7 +493,6 @@ it('after the way out neither a timer nor a listener of the window is left', asy
     expect(taken.entries).toHaveLength(1);
     expect(within(document.body).queryByRole('button', { name: DELETE.ru })).toBeNull();
   } finally {
-    globalThis.setInterval = set;
-    globalThis.clearInterval = clear;
+    restore();
   }
 });

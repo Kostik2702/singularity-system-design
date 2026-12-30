@@ -1,14 +1,14 @@
 // @vitest-environment node
-// SSD-934 (tester): another program took the entry of X out of project.json, the save of X was refused at project.json,
-// and the person left X by "Don't save". By G-22 of SSD-798 that answer does not bring X back: the window writes nothing
-// after it. By FR-8 of SSD-789 an entry whose file is there and is its own is not lost: the next write of project.json
-// puts it back. "Saved" after an edit of X made anew means that X is in the project.
+// The save of X without its entry was refused and the person left by "Don't save": the window writes nothing more.
+// The next write of project.json returns the entry of an own file; "saved" after an edit means X is in the project.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
 import { SCHEMA_D, SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import { MANIFEST, allWrites, discardBy, docOf, takeOut } from './move';
 import { edited, until } from './stage';
 import type { Stage } from './stage';
+
+const SETTINGS = { autosave: false };
 
 afterEach(() => vi.useRealTimers());
 
@@ -17,7 +17,7 @@ function listed(stage: Stage) {
 }
 
 function bar(stage: Stage) {
-  return isLostBarShown(stage.session.getSnapshot(), false);
+  return isLostBarShown(stage.session.getSnapshot(), SETTINGS.autosave);
 }
 
 /** The files named and the entry of X are gone; X is edited, the save is refused, "Don't save" on the way to Z. */
@@ -44,27 +44,39 @@ async function openX(stage: Stage) {
   expect(docOf(stage)).not.toBeNull();
 }
 
+function onList(stage: Stage) {
+  return stage.world.fileOf(SCHEMA_X.id);
+}
+
+function expectStillGone(stage: Stage, from: number) {
+  expect(bar(stage)).toBe(true);
+  expect(allWrites(stage, from)).toEqual([]);
+}
+
+async function expectReturned(stage: Stage) {
+  expect(stage.status()).toBe('saved');
+  expect(await onList(stage)).toBe(SCHEMA_X.file);
+  expect(await stage.nodeOnDisk()).toEqual({ x: 500, y: 7 });
+  expect(await stage.titleOnDisk()).toBe('loaded');
+  expect(listed(stage)).toContain(SCHEMA_X.id);
+  expect(bar(stage)).toBe(false);
+}
+
 describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is gone', () => {
   it('the entry and x.json were taken: not in the list, the bar stands over X, "Save" returns it', async () => {
     const { stage, from } = await givenUp([SCHEMA_X.file]);
 
     expect(allWrites(stage, from)).toEqual([]);
     expect(listed(stage)).toEqual([SCHEMA_Z.id, SCHEMA_D.id]);
-    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expect(await onList(stage)).toBeUndefined();
 
     // the list has no row of X: only a call opens it, as in run 388 of the random model
     await openX(stage);
-    expect(bar(stage)).toBe(true);
-    expect(allWrites(stage, from)).toEqual([]);
-    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
+    expectStillGone(stage, from);
+    expect(await onList(stage)).toBeUndefined();
 
     await stage.save();
-    expect(stage.status()).toBe('saved');
-    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    expect(await stage.nodeOnDisk()).toEqual({ x: 500, y: 7 });
-    expect(await stage.titleOnDisk()).toBe('loaded');
-    expect(listed(stage)).toContain(SCHEMA_X.id);
-    expect(bar(stage)).toBe(false);
+    await expectReturned(stage);
   });
 
   it('the entry alone was taken: the next write of project.json returns it, the sheet is not touched', async () => {

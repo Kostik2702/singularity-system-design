@@ -1,5 +1,4 @@
-// SSD-835 (tester): the application itself over a project in which another program takes schemas away. Texts are typed by
-// hand from the ticket (SSD-891) and from the tickets that brought the older ones.
+// The application itself over a project in which another program takes schemas away. Texts are typed by hand.
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, vi } from 'vitest';
@@ -56,15 +55,36 @@ export interface Options {
   language?: Language;
   prepare?: (at: World) => Promise<unknown>;
 }
+interface SettingsOfRun {
+  kind: Options['kind'];
+  autosave: boolean;
+  language: Language;
+}
+
+/** The settings file of the run: in the folder of the project on a real disk, else at its usual place. */
+async function writeSettings(world: World, { kind, autosave, language }: SettingsOfRun) {
+  const isDisk = kind === 'disk';
+
+  await world.inner.mkdir(SETTINGS_DIR.startsWith('/') && isDisk ? world.root : SETTINGS_DIR);
+  const settings = isDisk ? world.inner.join(world.root, '.settings.json') : SETTINGS_PATH;
+
+  await saveSettings(world.inner, settings, {
+    ...DEFAULT_SETTINGS,
+    autosave,
+    language,
+    projectsRoot: world.root,
+  });
+
+  return settings;
+}
+
 /** The project is open, its first schema on the sheet. Every edge has one contract. */
 export async function enter(options: Options = {}) {
   const { autosave = true, language = 'ru' } = options;
-  const world = await createWorld(
-    options.kind ?? 'memory',
-    options.seeds ?? [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V],
-  );
+  const seeds = options.seeds ?? [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V];
+  const world = await createWorld(options.kind ?? 'memory', seeds);
 
-  for (const one of options.seeds ?? [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, SCHEMA_V]) {
+  for (const one of seeds) {
     const sheet = schemaOf(one.id, one.name) as unknown as { edges: object[] };
 
     await world.put(
@@ -74,18 +94,7 @@ export async function enter(options: Options = {}) {
   }
 
   await options.prepare?.(world);
-  await world.inner.mkdir(
-    SETTINGS_DIR.startsWith('/') && options.kind === 'disk' ? world.root : SETTINGS_DIR,
-  );
-  const settings =
-    options.kind === 'disk' ? world.inner.join(world.root, '.settings.json') : SETTINGS_PATH;
-
-  await saveSettings(world.inner, settings, {
-    ...DEFAULT_SETTINGS,
-    autosave,
-    language,
-    projectsRoot: world.root,
-  });
+  const settings = await writeSettings(world, { kind: options.kind, autosave, language });
   const tap = new Tap(world.inner);
   const platform: Platform = {
     ...makePlatform(tap),
@@ -242,7 +251,7 @@ export async function toContracts(user: Room['user']) {
   await screen.findAllByRole('button', { name: 'К схеме' });
 }
 
-/** «Начать заново», confirmed. */
+/** "Start over", confirmed. */
 export async function startOver(user: Room['user']) {
   await user.click(screen.getByRole('button', { name: 'Начать заново' }));
   const dialog = await screen.findByRole('dialog');
@@ -250,7 +259,7 @@ export async function startOver(user: Room['user']) {
   await user.click(within(dialog).getByRole('button', { name: 'Начать заново' }));
 }
 
-/** What stands in the panel of the blocked view as an answer to «Начать заново»; null while there is none. */
+/** What stands in the panel of the blocked view as an answer to "Start over"; null while there is none. */
 export function refusal(): string | null {
   return (
     [...screen.getByTestId('contracts-block-text').children].find(

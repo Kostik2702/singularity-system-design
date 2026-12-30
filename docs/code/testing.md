@@ -171,3 +171,13 @@ the lines the suites print, so keep their wording. Shared helpers: `support/nfr.
   project is opened again after it, or the same point varies by megabytes with the speed of the processor. The first
   reads warm up the JIT; the minimum of two reads and the median of three pages remove a rare jump. Each page is new,
   because a document held in one slot shows at the first read only.
+
+## editor/stale-project: random runs with an acting program
+
+`move-random.test.ts` plays random runs through the session: the person edits, saves, renames, deletes, leaves or closes,
+and before any call of the storage another program takes the entry of X out, erases or replaces its files, and any call
+may fail. The rules are judged by the events and the disk alone. In part of the tests the user also acts in the middle of
+an action, and every run goes once more with contracts of an edge that no sheet has. One save may say "saved" over other
+contracts: that of an unedited X that is gone, when it finds the sheet of X on the disk. Each case that a rule lets
+through is counted by `note('let: …')`. A failure is cut down to the shortest run. `ACC_RUNS` and `ACC_SEED` ask for more
+runs, `ACC_ONLY` for some runs by number, `ACC_COUNTS` prints the counters.

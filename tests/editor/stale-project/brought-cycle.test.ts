@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-798, stage B (tester), through the session: another action of the window brought the entry of X back, and the
-// loaded contracts go beside it by a cycle of the writer that is of the contracts alone (FR-25, G-41, K-9). While it
-// runs the user turns an edge, leaves, saves or closes the window, X goes out of the project once more, or the write is
-// refused. The sheet is written only when it was asked for, or when X lost it and nobody edited it (FR-2).
+// The contracts of a returned X are written by a cycle of their own while the user edits, leaves, saves or closes.
+// The sheet is written only when asked for, or when X lost it and nobody edited it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_X, SCHEMA_Z } from '@tests/storage/stale-project/support';
 import { CONTRACTS_PATH_X, edited, until } from './stage';
@@ -195,7 +193,7 @@ describe('an unsaved sheet is not written by it, autosave off', () => {
   it.each(
     acts.flatMap((act) =>
       (['written', 'refused', 'lost again'] as const).flatMap((outcome) =>
-        // an edit made while a schema is created goes with X when the new one opens: SSD-876
+        // an edit made while a schema is created goes with X when the new one opens
         (act === 'creates a schema' ? ['before'] : ['before', 'meanwhile']).map(
           (when) => [act, outcome, when] as const,
         ),
@@ -346,10 +344,11 @@ describe('what begins while it runs waits for it, and ends', () => {
     go();
     await Promise.all([waiting, acting]);
     // asked for: by the user, or by the autosave that is on; never lost for the refusal of the contracts
-    const asked = autosave || way === 'save' || way === 'saveAll';
-    const x = (await stage.world.has(SCHEMA_X.file)) ? (await stage.nodeOnDisk()).x : null;
+    const isAsked = autosave || way === 'save' || way === 'saveAll';
+    const isThere = await stage.world.has(SCHEMA_X.file);
+    const x = isThere ? (await stage.nodeOnDisk()).x : null;
 
-    expect(x === 40).toBe(asked);
+    expect(x === 40).toBe(isAsked);
 
     if (stage.status() === 'saved') {
       await savedIsTrue(stage);
@@ -358,7 +357,7 @@ describe('what begins while it runs waits for it, and ends', () => {
     if (outcome === 'refused') {
       expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
       expect(stage.status()).toBe('error');
-    } else if (asked) {
+    } else if (isAsked) {
       expect(stage.status()).toBe('saved');
     }
   });
@@ -493,11 +492,11 @@ describe('edits of the contracts made meanwhile', () => {
       await acting;
       const there = await stage.titleOnDisk();
 
-      if (there !== 'second') {
+      if (there === 'second') {
+        await savedIsTrue(stage);
+      } else {
         expect(stage.status()).not.toBe('saved');
         expect(stage.open().persistence.hasUnsavedChanges()).toBe(true);
-      } else {
-        await savedIsTrue(stage);
       }
 
       stage.storage.mend();

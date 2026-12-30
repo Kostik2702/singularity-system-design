@@ -1,6 +1,5 @@
 // @vitest-environment node
-// SSD-798, stage B (tester), on a real disk: another branch is checked out under the open window and the first one again.
-// The other program works through `fs`, and what is left is read through `fs` too.
+// On a real disk another branch is checked out under the open window and back; the other program works through `fs`.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

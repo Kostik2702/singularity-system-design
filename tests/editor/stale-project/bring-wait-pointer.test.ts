@@ -1,6 +1,5 @@
-// SSD-946 (tester): the choice of Y waits both for the return of X and for the button that is down in the header (SSD-924).
-// Whatever comes first, Y opens once nothing is written and nothing is pressed; the wait itself writes nothing. A creation
-// does the same: the new schema does not take the place of the button that is down (G-27 of SSD-924).
+// The choice of Y waits for both the return of X and the button that is down in the header;
+// the wait itself writes nothing, and a creation does the same.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StorageError } from '@/storage/errors';
 import { CONTRACTS_PATH_X, SCHEMA_X, SCHEMA_Z as fixtureY, lose, createRoom } from './loss';
@@ -56,7 +55,9 @@ async function choosing(saved: boolean) {
     const at = async () => {
       reach();
 
-      if (!(await passed)) {
+      const isPassed = await passed;
+
+      if (!isPassed) {
         throw new StorageError('io', 'refused once', {});
       }
     };
@@ -100,8 +101,8 @@ async function plainSave() {
   return writes(stage);
 }
 
-async function opened(stage: Stage, nothing = false) {
-  const wrote = nothing ? [] : await plainSave();
+async function opened(stage: Stage, { isNothingWritten } = { isNothingWritten: false }) {
+  const wrote = isNothingWritten ? [] : await plainSave();
 
   await until(() => expect(isOpen(stage)).toBe(fixtureY.id));
   await until(() => expect(stage.session.getSnapshot().isBusy).toBe(false));
@@ -195,7 +196,7 @@ describe('a button down in the header while X is written', () => {
     read.go();
     await nap(300);
     expect(isOpen(stage)).toBe(SCHEMA_X.id);
-    await opened(stage, true);
+    await opened(stage, { isNothingWritten: true });
   });
 });
 

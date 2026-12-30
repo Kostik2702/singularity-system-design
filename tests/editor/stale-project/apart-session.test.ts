@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-835 (tester): FR-20 below the screen: the button of the bar with loaded contracts and no edit (S-12, rows 1 and
-// 2), and what `saveSchema(…, { shouldWriteOnlyMissing })` may touch (G-44):
-// the own file of X on the disk is never replaced.
+// The button of the bar below the screen, with loaded contracts and no edit: a save that writes only what is missing
+// never replaces the own file of X on the disk.
 import { describe, expect, it } from 'vitest';
 import type { Project } from '@/common/types/storage/project';
 import { isLostBarShown } from '@/features/editor/screen/project-session';
@@ -19,10 +18,9 @@ import type { World } from '@tests/storage/stale-project/support';
 import { CONTRACTS_PATH_X, createStage, until } from './stage';
 
 async function out(world: World) {
-  const [sheet, contracts] = [
-    await world.get(SCHEMA_X.file),
-    (await world.has(CONTRACTS_PATH_X)) ? await world.get(CONTRACTS_PATH_X) : null,
-  ];
+  const sheet = await world.get(SCHEMA_X.file);
+  const isThere = await world.has(CONTRACTS_PATH_X);
+  const contracts = isThere ? await world.get(CONTRACTS_PATH_X) : null;
 
   await world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
   await world.remove(SCHEMA_X.file);
@@ -62,7 +60,10 @@ describe('S-12: loaded contracts, no edit: «Сохранить схему» wri
 describe('G-44: `onlyGone`', () => {
   const mine = schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'of the window');
   const theirs = toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'of the disk'));
-  const call = async (prepare: (world: World) => Promise<unknown>, onlyGone = true) => {
+  const call = async (
+    prepare: (world: World) => Promise<unknown>,
+    { onlyGone }: { onlyGone: boolean } = { onlyGone: true },
+  ) => {
     const world = await memoryWorld();
     const { storage, project } = await world.open();
 
@@ -91,7 +92,9 @@ describe('G-44: `onlyGone`', () => {
     expect((await stage.run()).ok).toBe(true);
     expect(await stage.world.snap()).toEqual(stage.before);
     // the control: without the option the same call writes
-    const otherStage = await call((world) => world.put(SCHEMA_X.file, theirs), false);
+    const otherStage = await call((world) => world.put(SCHEMA_X.file, theirs), {
+      onlyGone: false,
+    });
 
     expect((await otherStage.run()).ok).toBe(true);
     expect(await otherStage.world.snap()).not.toEqual(otherStage.before);
@@ -152,18 +155,18 @@ describe('G-44: `onlyGone`', () => {
   it.each(['gone with its entry', 'the entry is there'])(
     'the file is not: %s: it is written',
     async (what) => {
+      const isGone = what.startsWith('gone');
       const stage = await call(async (world) => {
         await world.remove(SCHEMA_X.file);
 
-        if (what.startsWith('gone')) {
+        if (isGone) {
           await drop(world);
         }
       });
 
-      expect(await stage.run()).toMatchObject({
-        ok: true,
-        ...(what.startsWith('gone') ? { isLost: true } : {}),
-      });
+      const expected = isGone ? { ok: true, isLost: true } : { ok: true };
+
+      expect(await stage.run()).toMatchObject(expected);
       expect(await stage.world.markIn(SCHEMA_X.id)).toBe('of the window');
       await stage.world.healthy();
     },

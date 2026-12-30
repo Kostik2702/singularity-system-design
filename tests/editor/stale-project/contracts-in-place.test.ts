@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-798, stage A (tester), from SSD-855: S-31, S-33 and the first two rows of S-34 of the ticket, AC-26, and what the
-// session holds for its own after a refusal (G-39, K-4). Another program acts right after a write of the contracts of X.
+// Another program acts right after a write of the contracts of X: what is refused, and what the session holds
+// for its own after a refusal.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   SCHEMA_X,
@@ -21,7 +21,9 @@ const NEWER = toJsonText({ ...contractsOf('sch_gone'), formatVersion: 99 });
 async function lose(stage: Stage) {
   await stage.dropEntry();
 
-  if (await stage.world.has(CONTRACTS_PATH_X)) {
+  const isThere = await stage.world.has(CONTRACTS_PATH_X);
+
+  if (isThere) {
     await stage.world.remove(CONTRACTS_PATH_X);
   }
 }
@@ -69,6 +71,16 @@ describe('F5 of SSD-789: the contracts are erased once, the entry with them', ()
   });
 });
 
+async function expectEditKept(stage: Stage) {
+  expect(stage.status()).toBe('error');
+  expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path('project.json') });
+  expect(stage.open().persistence.hasSettledContracts()).toBe(false);
+  expect(title(stage)).toBe('edited');
+  expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
+  expect(writes(stage)).toBe(2);
+  expect(await stage.copies()).toEqual([]);
+}
+
 describe('S-31 the contracts are erased in the repeat too: refused, the edit stays, nothing goes on by itself', () => {
   it.each<[string, boolean]>([
     ['autosave', true],
@@ -92,13 +104,7 @@ describe('S-31 the contracts are erased in the repeat too: refused, the edit sta
     stage.afterWrite(() => lose(stage), 2);
     stage.retitle('edited');
     await go();
-    expect(stage.status()).toBe('error');
-    expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path('project.json') });
-    expect(stage.open().persistence.hasSettledContracts()).toBe(false);
-    expect(title(stage)).toBe('edited');
-    expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
-    expect(writes(stage)).toBe(2);
-    expect(await stage.copies()).toEqual([]);
+    await expectEditKept(stage);
 
     const quiet = stage.storage.log.length;
 
@@ -117,12 +123,23 @@ describe('S-31 the contracts are erased in the repeat too: refused, the edit sta
   });
 });
 
+async function expectStillRefused(stage: Stage) {
+  expect(stage.status()).toBe('error');
+  expect(stage.error()).toMatchObject({ code: 'schema_mismatch' });
+  expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);
+  expect(await stage.copies()).toEqual([]);
+}
+
 describe('S-33 the contracts of Z are not written over by the next save either', () => {
-  it.each<[string, (stage: Stage) => void, boolean, string]>([
+  const NEXT_STEPS: [string, (stage: Stage) => void, boolean, string][] = [
     ['nothing is changed', () => {}, false, 'edited'],
     ['the field is edited once more', (stage) => stage.retitle('again'), false, 'again'],
     ['a node is moved', (stage) => stage.move(77), true, 'edited'],
-  ])('%s', async (_label, then, entry, expected) => {
+  ];
+
+  it.each(
+    NEXT_STEPS.map(([label, then, entry, expected]) => [label, { then, entry, expected }] as const),
+  )('%s', async (_label, { then, entry, expected }) => {
     const stage = await edited();
 
     stage.afterWrite(replace(stage, OF_SCHEMA_Z));
@@ -134,11 +151,10 @@ describe('S-33 the contracts of Z are not written over by the next save either',
     for (let i = 0; i < 2; i += 1) {
       then(stage);
       await stage.save();
-      expect(stage.status()).toBe('error');
-      expect(stage.error()).toMatchObject({ code: 'schema_mismatch' });
-      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(OF_SCHEMA_Z);
-      expect(await stage.copies()).toEqual([]);
-      expect((await stage.world.fileOf(SCHEMA_X.id)) !== undefined).toBe(entry);
+      await expectStillRefused(stage);
+      const file = await stage.world.fileOf(SCHEMA_X.id);
+
+      expect(file !== undefined).toBe(entry);
 
       if (entry) {
         expect((await stage.nodeOnDisk()).x).toBe(77);
@@ -198,9 +214,10 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
     await stage.save();
     expect(stage.status()).toBe('error');
     expect(await stage.world.get(SCHEMA_X.file)).toBe(sheet);
-    expect(
-      (await stage.world.has(CONTRACTS_PATH_X)) ? await stage.world.get(CONTRACTS_PATH_X) : null,
-    ).toBe(there);
+    const isThere = await stage.world.has(CONTRACTS_PATH_X);
+    const lies = isThere ? await stage.world.get(CONTRACTS_PATH_X) : null;
+
+    expect(lies).toBe(there);
     expect((await stage.leave()).hasHalfSavedLink ?? false).toBe(false);
     stage.session.answerLeave('cancel');
     await until(() => expect(stage.question()).toBeNull());
@@ -246,10 +263,55 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
   });
 });
 
+async function expectRefusal(stage: Stage, { code, place }: { code: string; place?: string }) {
+  if (place === undefined) {
+    expect(stage.error()).toMatchObject({ code });
+
+    return;
+  }
+
+  // the schema could not be written, its reason is told, and nothing of X is on the disk
+  expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(place) });
+  expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
+  expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
+}
+
+/** The other program goes on: X is whole again, and another file lies where its contracts were. */
+async function comeBackBeside(stage: Stage, there: string) {
+  await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name)));
+  await stage.world.edit((all) => [
+    ...all.filter((entry) => entry.id !== SCHEMA_X.id && entry.id !== 'sch_y'),
+    { id: SCHEMA_X.id, file: SCHEMA_X.file, name: SCHEMA_X.name },
+  ]);
+  await stage.world.put(CONTRACTS_PATH_X, there);
+}
+
+async function expectOwnAgain(stage: Stage) {
+  expect(stage.status()).toBe('saved');
+  const all = await stage.copies();
+
+  expect(await Promise.all(all.map((name) => stage.world.get(`schemas/${name}`)))).toEqual([GONE]);
+  expect(await stage.titleOnDisk()).toBe('edited');
+  // and now it is its own: the next write reads nothing and copies nothing
+  const from = stage.storage.log.length;
+
+  stage.retitle('later');
+  await stage.save();
+  expect(stage.status()).toBe('saved');
+  expect(reads(stage, from)).toEqual([]);
+  expect(await stage.copies()).toEqual(all);
+}
+
+async function expectRefusedOver(stage: Stage, there: string) {
+  expect(stage.status()).toBe('error');
+  expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(there);
+  expect(await stage.copies()).toEqual([]);
+}
+
 describe('after a refusal of a repeat nothing at the path is taken for its own, until a write passes', () => {
   /**
    * What refuses the repeat, and what then lies at the path. The last two say that X is gone, and one save passes with
-   * the schema (SSD-798, FR-2); the refusal stands only when the file named here, the new place of X, cannot be written.
+   * the schema; the refusal stands only when the file named here, the new place of X, cannot be written.
    */
   const REFUSALS: [string, (stage: Stage) => () => Promise<unknown>, string?][] = [
     ['schema_mismatch', (stage) => replace(stage, OF_SCHEMA_Z)],
@@ -303,9 +365,15 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
 
   it.each(
     REFUSALS.flatMap(([code, act, place]) =>
-      THERE.map(([label, there]) => [code, label, act, there, place] as const),
+      THERE.map(
+        ([label, there]) =>
+          [
+            `${code}, then a file ${label}: not a byte of it is lost`,
+            { code, act, there, place },
+          ] as const,
+      ),
     ),
-  )('%s, then a file %s: not a byte of it is lost', async (code, _, act, there, place) => {
+  )('%s', async (_name, { code, act, there, place }) => {
     const stage = await edited();
 
     if (place !== undefined) {
@@ -317,48 +385,15 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
     await stage.save();
     expect(stage.status()).toBe('error');
 
-    if (place === undefined) {
-      expect(stage.error()).toMatchObject({ code });
-    } else {
-      // the schema could not be written, its reason is told, and nothing of X is on the disk
-      expect(stage.error()).toMatchObject({ code: 'io', path: stage.world.path(place) });
-      expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
-      expect(await stage.world.fileOf(SCHEMA_X.id)).toBeUndefined();
-    }
+    await expectRefusal(stage, { code, place });
 
     stage.storage.mend();
     stage.storage.forget();
-    // the other program goes on: X is whole again, and another file lies where its contracts were
-    await stage.world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name)));
-    await stage.world.edit((all) => [
-      ...all.filter((entry) => entry.id !== SCHEMA_X.id && entry.id !== 'sch_y'),
-      { id: SCHEMA_X.id, file: SCHEMA_X.file, name: SCHEMA_X.name },
-    ]);
-    await stage.world.put(CONTRACTS_PATH_X, there);
+    await comeBackBeside(stage, there);
 
     await stage.save();
 
-    if (there === GONE) {
-      expect(stage.status()).toBe('saved');
-      const all = await stage.copies();
-
-      expect(await Promise.all(all.map((name) => stage.world.get(`schemas/${name}`)))).toEqual([
-        GONE,
-      ]);
-      expect(await stage.titleOnDisk()).toBe('edited');
-      // and now it is its own: the next write reads nothing and copies nothing
-      const from = stage.storage.log.length;
-
-      stage.retitle('later');
-      await stage.save();
-      expect(stage.status()).toBe('saved');
-      expect(reads(stage, from)).toEqual([]);
-      expect(await stage.copies()).toEqual(all);
-    } else {
-      expect(stage.status()).toBe('error');
-      expect(await stage.world.get(CONTRACTS_PATH_X)).toBe(there);
-      expect(await stage.copies()).toEqual([]);
-    }
+    await (there === GONE ? expectOwnAgain(stage) : expectRefusedOver(stage, there));
   });
 
   it.each(REFUSALS.filter(([, , place]) => place !== undefined))(
