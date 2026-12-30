@@ -34,7 +34,7 @@ process.stdout.write(build.stdout ?? '');
 process.stderr.write(build.stderr ?? '');
 
 if (build.status !== 0) {
-  fail(2, `vite build завершился с кодом ${build.status}`);
+  fail(2, `vite build exited with code ${build.status}`);
 }
 
 const report = build.stdout;
@@ -44,7 +44,7 @@ const tag = html.match(/<script\b[^>]*\btype="module"[^>]*>/);
 const scriptPath = tag?.[0].match(/\bsrc="([^"]+)"/)?.[1];
 
 if (!scriptPath) {
-  fail(2, 'в dist/index.html нет <script type="module" src=...>');
+  fail(2, 'no <script type="module" src=...> in dist/index.html');
 }
 
 /** `file` is a path inside dist. */
@@ -56,7 +56,7 @@ function sizeOf(file) {
   const match = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
 
   if (!match) {
-    fail(2, `в отчёте сборки нет строки с размером ${file}`);
+    fail(2, `no size line for ${file} in the build report`);
   }
 
   return {
@@ -74,7 +74,7 @@ const packs = PACKS.map((language) => {
   const file = manifest[source]?.file;
 
   if (!file) {
-    fail(2, `в сборке нет отдельного файла перевода ${source}`);
+    fail(2, `no separate translation file ${source} in the build`);
   }
 
   return { language, ...sizeOf(file) };
@@ -91,12 +91,12 @@ const totalKb = index.gzipKb + pack.gzipKb;
 const margin = LIMIT_GZIP_KB - totalKb;
 
 console.log(
-  `index ${index.file}: raw ${index.rawKb.toFixed(2)} КБ, gzip ${index.gzipKb.toFixed(2)} КБ; перевод ${pack.language} ${pack.file}: gzip ${pack.gzipKb.toFixed(2)} КБ; сумма ${totalKb.toFixed(2)} КБ, порог ${LIMIT_GZIP_KB.toFixed(2)} КБ, запас ${margin.toFixed(2)} КБ`,
+  `index ${index.file}: raw ${index.rawKb.toFixed(2)} KB, gzip ${index.gzipKb.toFixed(2)} KB; translation ${pack.language} ${pack.file}: gzip ${pack.gzipKb.toFixed(2)} KB; total ${totalKb.toFixed(2)} KB, limit ${LIMIT_GZIP_KB.toFixed(2)} KB, margin ${margin.toFixed(2)} KB`,
 );
 
 if (totalKb > LIMIT_GZIP_KB) {
   fail(
     1,
-    `index с переводом ${pack.language}: gzip ${totalKb.toFixed(2)} КБ выше порога NFR-07 ${LIMIT_GZIP_KB.toFixed(2)} КБ`,
+    `index with translation ${pack.language}: gzip ${totalKb.toFixed(2)} KB is above the NFR-07 limit ${LIMIT_GZIP_KB.toFixed(2)} KB`,
   );
 }

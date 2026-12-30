@@ -1,19 +1,22 @@
 import { memo } from 'react';
-import type { ContractEditorProps } from '@/common/types/features/contracts/edit/contract-editor';
-import type { ContractFormKey } from '@/common/types/model/contracts/contract';
+import type {
+  ContractEditorProps,
+  MissingPartLabels,
+  MissingPartLookup,
+} from '@/common/types/features/contracts/edit/contract-editor';
 import { Notice } from '@/ui/components/notice';
 import { useEditCommands } from '@/features/contracts/edit/edit-context';
 import { CommonFields } from './common-fields';
 import { FORM_EDITORS } from './form-editors';
 
-const MISSING_LABELS: Readonly<Record<ContractFormKey, Readonly<Record<string, string>>>> = {
+const MISSING_LABELS: MissingPartLookup = {
   http: { method: 'form.method', path: 'form.path' },
   grpc: { service: 'form.service', method: 'form.rpcMethod' },
   websocket: { message: 'form.firstMessage' },
   async: { name: 'form.messageName' },
   data: { operation: 'form.operation', object: 'form.object' },
   generic: { operation: 'form.operationName' },
-};
+} satisfies MissingPartLabels;
 
 export const ContractEditor = memo(function ContractEditor({ form, missing }: ContractEditorProps) {
   const { t } = useEditCommands();

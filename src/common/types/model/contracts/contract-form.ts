@@ -2,6 +2,7 @@ import type * as zod from 'zod/mini';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import type { ValueOf } from '@/common/types/shared/value-of';
 import type { CONTRACT_FLOW_TONE } from '@/common/constants/model/contracts/contract-flow-tone';
+import type { CONTRACT_WARNING } from '@/common/constants/model/contracts/contract-warning';
 import type { EdgeEndKey, MessageDirection, Contract, ContractFormKey } from './contract';
 import type { ContractPath } from './contract-path';
 
@@ -12,10 +13,22 @@ export interface ContractCreateContext {
   newId: () => string;
 }
 
-export type MissingContractPart = string; // A key of a required part: 'method', 'path', 'service', …
+/** The keys of the required parts of each form: the note of the editor has a label for every one. */
+export interface MissingPartsByForm {
+  http: 'method' | 'path';
+  grpc: 'service' | 'method';
+  websocket: 'message';
+  async: 'name';
+  data: 'operation' | 'object';
+  generic: 'operation';
+}
+
+export type MissingContractPart = MissingPartsByForm[ContractFormKey];
+
+export type ContractWarningCode = ValueOf<typeof CONTRACT_WARNING>;
 
 export interface ContractWarning {
-  code: string; // 'path_no_slash' | 'duplicate_field' | 'status_range' | 'duplicate_message' | 'queue_conflict' | …
+  code: ContractWarningCode;
   /** A number is the place of a repeat of a part id (part-step.ts). */
   path: ContractPath;
   params?: Readonly<Record<string, string | number>>;
@@ -60,10 +73,10 @@ export interface ContractFormDefinition<FormContract extends Contract> {
   signature(contract: FormContract): string;
   outcomes(contract: FormContract): ContractOutcomes;
   flow(contract: FormContract): ContractFlow; // The table of steps of a schema: docs/contracts/ux.md
-  missing(contract: FormContract): readonly MissingContractPart[];
+  missing(contract: FormContract): readonly MissingPartsByForm[FormContract['form']][];
   /**
-   * `duplicate_message` and `queue_conflict` are warnings of the edge, not of one contract: this method
-   * never raises them.
+   * A repeated message is a warning of the edge, not of one contract: this method never raises it,
+   * `rowWarningTexts` adds it to the row.
    */
   warnings(contract: FormContract): readonly ContractWarning[];
   examples(contract: FormContract): readonly string[]; // The texts checked for `hasBrokenExample`

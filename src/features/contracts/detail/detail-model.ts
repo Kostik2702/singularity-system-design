@@ -17,7 +17,11 @@ import type {
   WebSocketReply,
   MessageDirection,
 } from '@/common/types/model/contracts/contract';
-import type { ContractWarning, ContractOfForm } from '@/common/types/model/contracts/contract-form';
+import type {
+  ContractWarning,
+  ContractWarningCode,
+  ContractOfForm,
+} from '@/common/types/model/contracts/contract-form';
 import { DETAIL_ITEM_KIND } from '@/common/constants/features/contracts/detail-item-kind';
 import { EDGE_TYPE } from '@/common/constants/model/edge-type';
 import { CONTRACT_FLOW_TONE } from '@/common/constants/model/contracts/contract-flow-tone';
@@ -262,7 +266,7 @@ export function fieldName(name: string): FieldNameParts {
     : { depth, parent: name.slice(0, at + 1), leaf: name.slice(at + 1) };
 }
 
-const WARN_KEYS: Readonly<Record<string, string>> = {
+const WARN_KEYS: Readonly<Record<ContractWarningCode, string>> = {
   path_no_slash: 'warn.pathSlash',
   path_param_undeclared: 'warn.paramUndescribed',
   status_range: 'warn.codeRange',
@@ -271,17 +275,13 @@ const WARN_KEYS: Readonly<Record<string, string>> = {
   field_no_name: 'warn.unnamedField',
 };
 
-/** The same words as under the field in edit mode; an unknown code is shown as it is. */
+/** The same words as under the field in edit mode. */
 export function warningText(warning: ContractWarning, t: Translate): string {
   // A repeated code is "Code" in HTTP responses and "Status" in gRPC errors: the path tells which.
   const base =
     warning.code === CONTRACT_WARNING.duplicateStatus && warning.path[0] === 'responses'
       ? 'warn.duplicateCode'
       : WARN_KEYS[warning.code];
-
-  if (base === undefined) {
-    return warning.code;
-  }
 
   const name = typeof warning.params?.['name'] === 'string' ? warning.params['name'] : null;
 
@@ -290,7 +290,7 @@ export function warningText(warning: ContractWarning, t: Translate): string {
     : t(base, warning.params);
 }
 
-/** `queue_conflict` is not among these texts. */
+/** A repeated message is a warning of the edge, so `description.warnings` of one contract lacks it. */
 export function rowWarningTexts(row: ContractListRow, t: Translate): string[] {
   const texts = row.description.warnings.map((warning) => warningText(warning, t));
 

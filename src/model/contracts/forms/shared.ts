@@ -44,9 +44,9 @@ export function repeatedValues<Value>(values: readonly Value[]): ReadonlySet<Val
   return repeated;
 }
 
-export function missingOf(
-  parts: readonly [MissingContractPart, string | undefined][],
-): MissingContractPart[] {
+export function missingOf<Part extends MissingContractPart>(
+  parts: readonly [Part, string | undefined][],
+): Part[] {
   return parts.filter(([, value]) => isBlank(value)).map(([key]) => key);
 }
 
