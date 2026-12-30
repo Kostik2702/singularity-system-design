@@ -73,8 +73,8 @@ async function open(page: Page, i: number) {
   await expect(editor(page)).toBeVisible();
 }
 
-test.describe('роли и участники', () => {
-  test('S-12.1 роль по умолчанию — по стрелке: публикует на «→ очередь», читает на «очередь →»', async ({
+test.describe('roles and participants', () => {
+  test('the default role follows the arrow: publishes on "→ queue", reads on "queue →"', async ({
     page,
   }) => {
     const contractsPath = await openEdge(page, { ...QUEUE_WORLD, contracts: {} }, 'e_oq');
@@ -98,7 +98,7 @@ test.describe('роли и участники', () => {
     );
   });
 
-  test('S-12.2 публикует и читает через одну связь: две группы', async ({ page }) => {
+  test('publishes and reads through one edge: two groups', async ({ page }) => {
     await openEdge(
       page,
       {
@@ -121,7 +121,7 @@ test.describe('роли и участники', () => {
     await expect(reads).not.toContainText('OrderCreated');
   });
 
-  test('S-12.3 другие участники очереди не видны', async ({ page }) => {
+  test('other queue participants are not visible', async ({ page }) => {
     await openEdge(page, SHARED, 'e_oq');
     await expect(contractsView(page)).toContainText('OrderCreated');
     await expect(contractsView(page)).not.toContainText('Inventory');
@@ -129,7 +129,7 @@ test.describe('роли и участники', () => {
     await expect(contractsView(page)).not.toContainText('StockReserved');
   });
 
-  test('S-12.9 выбор из сообщений очереди: предложено StockReserved, участник Inventory не показан', async ({
+  test('picking from queue messages: StockReserved is offered, participant Inventory is not shown', async ({
     page,
   }) => {
     await openEdge(page, SHARED, 'e_qb');
@@ -140,7 +140,7 @@ test.describe('роли и участники', () => {
     await expect(dialog).not.toContainText('Inventory');
   });
 
-  test('S-12.10 связь с очередью не типа Async: форма Data, ролей нет', async ({ page }) => {
+  test('a queue edge not of type Async: Data form, no roles', async ({ page }) => {
     const world: World = {
       ...QUEUE_WORLD,
       edges: [{ id: 'e_dq', type: 'data', from: 'n_o', to: 'n_q' }],
@@ -170,8 +170,8 @@ test.describe('роли и участники', () => {
   });
 });
 
-test.describe('общее содержимое сообщения', () => {
-  test('S-12.4 общее содержимое: поле, добавленное на одной связи, видно на другой; «used on 2 connections»', async ({
+test.describe('shared message content', () => {
+  test('shared content: a field added on one edge shows on the other; "used on 2 connections"', async ({
     page,
   }) => {
     const contractsPath = await openEdge(page, SHARED, 'e_qb');
@@ -204,7 +204,7 @@ test.describe('общее содержимое сообщения', () => {
     ).toEqual(['orderId', 'total']);
   });
 
-  test('S-12.5 то же имя в другой очереди — другое сообщение: поле не расходится по очередям', async ({
+  test('the same name in another queue is another message: the field does not spread across queues', async ({
     page,
   }) => {
     const world: World = {
@@ -238,7 +238,7 @@ test.describe('общее содержимое сообщения', () => {
     ).toEqual(['auditId']);
   });
 
-  test('S-12.6 пустое сообщение присоединяется к существующему: уведомление и поле orderId', async ({
+  test('an empty message joins an existing one: a notice and the orderId field', async ({
     page,
   }) => {
     const world: World = { ...SHARED, contracts: { e_oq: SHARED.contracts!.e_oq! } };
@@ -257,7 +257,7 @@ test.describe('общее содержимое сообщения', () => {
     );
   });
 
-  test('S-12.7 совпадение при своём описании — предупреждение, описание не перезаписано', async ({
+  test('a match with its own description warns, the description is not overwritten', async ({
     page,
   }) => {
     const world: World = {
@@ -295,7 +295,7 @@ test.describe('общее содержимое сообщения', () => {
     ).toEqual(['id']);
   });
 
-  test('S-12.8 удаление участия не удаляет общее содержимое; после последнего удаления сообщения нет среди предложенных', async ({
+  test('removing a participation keeps the shared content; after the last removal the message is not offered', async ({
     page,
   }) => {
     const contractsPath = await openEdge(page, SHARED, 'e_qb');
@@ -329,8 +329,8 @@ test.describe('общее содержимое сообщения', () => {
   });
 });
 
-test.describe('переименование группы (Н-2 B)', () => {
-  test('S-12.R1 группа 2: уход с поля — вопрос; «Rename» меняет имя на обеих связях', async ({
+test.describe('group rename', () => {
+  test('group 2: leaving the field asks; "Rename" changes the name on both edges', async ({
     page,
   }) => {
     const contractsPath = await openEdge(page, SHARED, 'e_qb');
@@ -353,7 +353,7 @@ test.describe('переименование группы (Н-2 B)', () => {
     expect(contractsFile.edges.e_oq![0]!.name).toBe('OrderPlaced');
   });
 
-  test('S-12.R2 группа 2: «Revert» возвращает имя, файл не меняется', async ({ page }) => {
+  test('group 2: "Revert" restores the name, the file does not change', async ({ page }) => {
     const contractsPath = await openEdge(page, SHARED, 'e_qb');
 
     await open(page, 0);
@@ -363,7 +363,7 @@ test.describe('переименование группы (Н-2 B)', () => {
     await name.blur();
     await editor(page).getByRole('button', { name: 'Revert', exact: true }).click();
     await expect(name).toHaveValue('OrderCreated');
-    expect(await fileText(page, contractsPath), 'ничего не записано').toBeNull();
+    expect(await fileText(page, contractsPath), 'nothing is written').toBeNull();
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page).first()).toContainText('OrderCreated');
     await page.getByRole('button', { name: 'Back to schema' }).click();
@@ -374,8 +374,8 @@ test.describe('переименование группы (Н-2 B)', () => {
   });
 });
 
-test.describe('S-13.8, S-21.2', () => {
-  test('S-13.8 смена роли на связи меняет выборку цепочки: сообщение пропадает', async ({
+test.describe('role change and duplicate', () => {
+  test('changing a role on an edge changes the chain selection: the message disappears', async ({
     page,
   }) => {
     await openWorld(page, QUEUE_WORLD);
@@ -397,7 +397,9 @@ test.describe('S-13.8, S-21.2', () => {
     await expect(contractsView(page)).toContainText('RefundIssued @ refunds');
   });
 
-  test('S-21.2 дубль без названия: у копии нет названия, заголовок «GET /me»', async ({ page }) => {
+  test('a duplicate without a title: the copy has no title, the heading is "GET /me"', async ({
+    page,
+  }) => {
     const contractsPath = (
       await openWorld(page, {
         ...AUTH_WORLD,
@@ -421,8 +423,8 @@ test.describe('S-13.8, S-21.2', () => {
   });
 });
 
-test.describe('черновик без blur (FR-98), Ctrl+S', () => {
-  test('группа 1: Ctrl+S фиксирует набранное имя, запись в файле, поле остаётся в фокусе', async ({
+test.describe('a draft without blur, Ctrl+S', () => {
+  test('group 1: Ctrl+S commits the typed name, the entry is in the file, the field stays focused', async ({
     page,
   }) => {
     const contractsPath = await openEdge(page, SHARED, 'e_iq');
@@ -443,7 +445,7 @@ test.describe('черновик без blur (FR-98), Ctrl+S', () => {
     await expect(name).toBeFocused();
   });
 
-  test('группа > 1: Ctrl+S открывает вопрос, файл не меняется; «Revert» оставляет прежнее имя', async ({
+  test('group > 1: Ctrl+S opens the question, the file does not change; "Revert" keeps the old name', async ({
     page,
   }) => {
     const contractsPath = await openEdge(page, SHARED, 'e_qb');

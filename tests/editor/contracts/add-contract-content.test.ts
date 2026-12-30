@@ -148,7 +148,7 @@ function countOf(store: EditorStore, edgeId = 'web') {
   return store.getState().schema.edges.find((edge) => edge.id === edgeId)?.contractCount ?? 0;
 }
 
-describe('S-1 the blank of every form is added', () => {
+describe('the blank of every form is added', () => {
   it.each<[FormName, string, RawRecord]>([
     ['http', 'http', { method: 'GET', path: '' }],
     ['websocket', 'websocket', { message: { name: '', direction: 'forward' } }],
@@ -174,7 +174,7 @@ describe('S-1 the blank of every form is added', () => {
   });
 });
 
-describe('S-2 / S-8 the contract outlives save and reopen', () => {
+describe('the contract outlives save and reopen', () => {
   const DAMAGED = { id: 'bad', form: 'http', method: 'GET', 'x-keep': [1] };
 
   async function roundTrip(contract: RawRecord) {
@@ -212,12 +212,12 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
     return readContract(added);
   }
 
-  it.each(FORMS)('S-2 %s with every key and part', async (form) => {
+  it.each(FORMS)('%s with every key and part', async (form) => {
     expect((await roundTrip(full(form))).isKnown).toBe(true);
   });
 
   it.each(['x-future', 'HTTP', '', 'constructor', 'toString'])(
-    'S-8 the form "%s" is written as it is',
+    'the form "%s" is written as it is',
     async (form) => {
       const read = await roundTrip({ id: 'n1', form, title: 5, query: '', errors: [{}] });
 
@@ -226,7 +226,7 @@ describe('S-2 / S-8 the contract outlives save and reopen', () => {
   );
 });
 
-describe('S-3 a required key is missing', () => {
+describe('a required key is missing', () => {
   it.each<[FormName, string]>([
     ['http', 'method'],
     ['http', 'path'],
@@ -251,7 +251,7 @@ describe('S-3 a required key is missing', () => {
   });
 });
 
-describe('S-4 a value of a wrong type', () => {
+describe('a value of a wrong type', () => {
   it.each<[FormName, string, unknown]>([
     ['http', 'method', 5],
     ['http', 'title', 5],
@@ -276,7 +276,7 @@ describe('S-4 a value of a wrong type', () => {
   });
 });
 
-describe('S-5 a wrong part inside', () => {
+describe('a wrong part inside', () => {
   const holes = [field('a'), field('b')];
 
   delete (holes as unknown[])[0];
@@ -429,7 +429,7 @@ function addAndCompare({ path, contract }: ReturnType<typeof changedContracts>[n
   return { isWritten: false, isKnown, isAgreed: !isKnown && isNamedRefusal };
 }
 
-describe('S-6 the answer equals what readContract reads (FR-2), nested parts too', () => {
+describe('the answer equals what readContract reads, nested parts too', () => {
   it.each(FORMS)('%s', (form) => {
     const differ: string[] = [];
     let written = 0;
@@ -457,7 +457,7 @@ describe('S-6 the answer equals what readContract reads (FR-2), nested parts too
   });
 });
 
-describe('S-7 a key the form does not know', () => {
+describe('a key the form does not know', () => {
   it.each<[FormName, string, unknown]>([
     ['http', 'direction', 'sideways'],
     ['http', 'errors', 5],
@@ -476,7 +476,7 @@ describe('S-7 a key the form does not know', () => {
   });
 });
 
-describe('S-9 not a contract', () => {
+describe('not a contract', () => {
   class Instance {
     id = 'n1';
     form = 'http';
@@ -506,7 +506,7 @@ describe('S-9 not a contract', () => {
   });
 });
 
-describe('S-10 the order of the refusals', () => {
+describe('the order of the refusals', () => {
   const noPath = { form: 'http', method: 'GET' };
   const good = { form: 'http', method: 'GET', path: '/x' };
   const future = { form: 'x-future' };
@@ -576,7 +576,7 @@ describe('S-10 the order of the refusals', () => {
   }
 });
 
-describe('S-11 a refusal leaves no trace in the store or on the disk', () => {
+describe('a refusal leaves no trace in the store or on the disk', () => {
   it.each<[string, unknown]>([
     ['http without path', { id: 'n1', form: 'http', method: 'GET' }],
     ['grpc error without status', { ...min('grpc'), errors: [{ id: 'e' }] }],
@@ -612,7 +612,7 @@ describe('S-11 a refusal leaves no trace in the store or on the disk', () => {
   });
 });
 
-describe('S-12 one step of undo and redo, also next to damaged and newer contracts', () => {
+describe('one step of undo and redo, also next to damaged and newer contracts', () => {
   it.each<[string, RawRecord]>([
     ['http with query and responses', full('http')],
     ['a newer form', { id: 'n1', form: 'x-future', title: 5 }],
@@ -638,7 +638,7 @@ describe('S-12 one step of undo and redo, also next to damaged and newer contrac
   });
 });
 
-describe('S-13 the neighbour commands with a damaged and a newer contract', () => {
+describe('the neighbour commands with a damaged and a newer contract', () => {
   const dup = {
     type: 'duplicateContract',
     edgeId: 'web',

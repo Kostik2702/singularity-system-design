@@ -60,24 +60,21 @@ describe('CONTRACT_FORMS', () => {
     }
   });
 
-  it.each(CONTRACT_FORM_KEYS)(
-    '%s: create gives a contract its own schema accepts (FR-28)',
-    (form) => {
-      const definition = CONTRACT_FORMS[form] as ContractFormDefinition<Contract>;
-      const created = definition.create(context(form));
+  it.each(CONTRACT_FORM_KEYS)('%s: create gives a contract its own schema accepts', (form) => {
+    const definition = CONTRACT_FORMS[form] as ContractFormDefinition<Contract>;
+    const created = definition.create(context(form));
 
-      expect(created.form).toBe(form);
-      expect(created.id).toMatch(/^c_\d+$/);
-      expect(definition.schema.safeParse(created).success).toBe(true);
-      // A new contract is empty, not broken: no warning, and only the required parts are listed
-      expect(definition.warnings(created)).toEqual([]);
-      expect(definition.examples(created)).toEqual([]);
-      expect(definition.flow(created).arrows).toEqual([]);
-      expect(definition.outcomes(created)).toEqual({ ok: [], errors: [] });
-    },
-  );
+    expect(created.form).toBe(form);
+    expect(created.id).toMatch(/^c_\d+$/);
+    expect(definition.schema.safeParse(created).success).toBe(true);
+    // A new contract is empty, not broken: no warning, and only the required parts are listed
+    expect(definition.warnings(created)).toEqual([]);
+    expect(definition.examples(created)).toEqual([]);
+    expect(definition.flow(created).arrows).toEqual([]);
+    expect(definition.outcomes(created)).toEqual({ ok: [], errors: [] });
+  });
 
-  it('create: the defaults of FR-28', () => {
+  it('create: the defaults', () => {
     const make = <Kind extends Contract>(form: Kind['form']) =>
       (CONTRACT_FORMS[form] as unknown as ContractFormDefinition<Kind>).create(context(form));
 
@@ -92,7 +89,7 @@ describe('CONTRACT_FORMS', () => {
     expect(make<GenericContract>('generic')).toMatchObject({ operation: '' });
   });
 
-  it('create: a new contract of a form is incomplete exactly in the required parts of FR-15', () => {
+  it('create: a new contract of a form is incomplete exactly in the required parts', () => {
     const missing = (form: Contract['form']) => {
       const definition = CONTRACT_FORMS[form] as ContractFormDefinition<Contract>;
 
@@ -107,7 +104,7 @@ describe('CONTRACT_FORMS', () => {
     expect(missing('generic')).toEqual(['operation']);
   });
 
-  it('create: the async direction follows the arrow also on an edge with a queue end (FR-68)', () => {
+  it('create: the async direction follows the arrow also on an edge with a queue end', () => {
     for (const queueEnd of ['from', 'to'] as const) {
       expect(CONTRACT_FORMS.async.create({ ...context('async'), queueEnd }).direction).toBe(
         'forward',
@@ -129,14 +126,14 @@ describe('CONTRACT_FORMS', () => {
 describe('http', () => {
   const form = CONTRACT_FORMS.http;
 
-  it('signature: method and path (FR-12); a part that is missing is left out', () => {
+  it('signature: method and path; a part that is missing is left out', () => {
     expect(form.signature(http())).toBe('POST /oauth/token');
     expect(form.signature(http({ path: '' }))).toBe('POST');
     expect(form.signature(http({ method: ' ', path: '/a' }))).toBe('/a');
     expect(form.signature(http({ method: '', path: '' }))).toBe('');
   });
 
-  it('outcomes: codes ascending, errors (>= 400) apart from the rest (FR-47, FR-48)', () => {
+  it('outcomes: codes ascending, errors (>= 400) apart from the rest', () => {
     const contract = http({
       responses: [
         response('r1', 401),
@@ -228,12 +225,12 @@ describe('http', () => {
     expect(form.flow(http({ responses: [response('r', NO_STATUS)] })).arrows).toEqual([]);
   });
 
-  it('missing: method and path, blank counts as empty (FR-15, FR-35)', () => {
+  it('missing: method and path, blank counts as empty', () => {
     expect(form.missing(http())).toEqual([]);
     expect(form.missing(http({ method: '', path: '  ' }))).toEqual(['method', 'path']);
   });
 
-  it('warnings: a path without a leading slash (FR-43); an empty path is "not filled", not a warning', () => {
+  it('warnings: a path without a leading slash; an empty path is "not filled", not a warning', () => {
     expect(form.warnings(http({ path: 'oauth' }))).toEqual([
       { code: 'path_no_slash', path: ['path'] },
     ]);
@@ -241,7 +238,7 @@ describe('http', () => {
     expect(form.warnings(http({ path: '' }))).toEqual([]);
   });
 
-  it('warnings: a path parameter that the block does not describe, once per name (FR-45)', () => {
+  it('warnings: a path parameter that the block does not describe, once per name', () => {
     const contract = http({ path: '/o/{id}/i/{item}/{id}', pathParams: [field('p1', 'id')] });
 
     expect(form.warnings(contract)).toEqual([
@@ -256,7 +253,7 @@ describe('http', () => {
     ]);
   });
 
-  it('warnings: status out of 100..599 or not whole (FR-46), repeated status on every response', () => {
+  it('warnings: status out of 100..599 or not whole, repeated status on every response', () => {
     const contract = http({
       responses: [
         response('r1', 99),
@@ -295,7 +292,7 @@ describe('http', () => {
     );
   });
 
-  it('warnings: repeated and empty field names in every block, by the id of the field (FR-39)', () => {
+  it('warnings: repeated and empty field names in every block, by the id of the field', () => {
     const contract = http({
       query: [field('q1', 'page'), field('q2', ' page '), field('q3', 'Page')],
       body: [field('b1', '')],
@@ -341,7 +338,7 @@ describe('grpc', () => {
   });
   const error = (id: string, status: string) => ({ id, status });
 
-  it('signature: Service.Method, also with a package in the service (FR-49)', () => {
+  it('signature: Service.Method, also with a package in the service', () => {
     expect(form.signature(grpc())).toBe('AuthService.Login');
     expect(form.signature(grpc({ service: 'auth.v1.AuthService' }))).toBe(
       'auth.v1.AuthService.Login',
@@ -402,15 +399,12 @@ describe('grpc', () => {
     ['server-streaming', false, true],
     ['client-streaming', true, false],
     ['bidi-streaming', true, true],
-  ])(
-    'flow: %s marks the stream on the side that sends it (FR-52)',
-    (call, isOnRequest, isOnReply) => {
-      const flow = form.flow(grpc({ call, response: { message: 'R' } }));
+  ])('flow: %s marks the stream on the side that sends it', (call, isOnRequest, isOnReply) => {
+    const flow = form.flow(grpc({ call, response: { message: 'R' } }));
 
-      expect(flow.request.isStream).toBe(isOnRequest);
-      expect(flow.arrows[0]!.isStream).toBe(isOnReply);
-    },
-  );
+    expect(flow.request.isStream).toBe(isOnRequest);
+    expect(flow.arrows[0]!.isStream).toBe(isOnReply);
+  });
 
   it.each([
     ['server-streaming', 'AuthService.Login · server-streaming'],
@@ -418,12 +412,9 @@ describe('grpc', () => {
     ['bidi-streaming', 'AuthService.Login · bidi-streaming'],
     ['unary', 'AuthService.Login'],
     ['', 'AuthService.Login'],
-  ])(
-    'signature: the call kind %j follows Service.Method unless it is unary (FR-12)',
-    (call, signature) => {
-      expect(form.signature(grpc({ call }))).toBe(signature);
-    },
-  );
+  ])('signature: the call kind %j follows Service.Method unless it is unary', (call, signature) => {
+    expect(form.signature(grpc({ call }))).toBe(signature);
+  });
 
   it('signature: a call kind alone is not a signature ("Новый контракт" stays)', () => {
     expect(form.signature(grpc({ service: '', method: '', call: 'bidi-streaming' }))).toBe('');
@@ -432,14 +423,11 @@ describe('grpc', () => {
   it.each([
     ['server-streaming', 'backward'],
     ['bidi-streaming', 'backward'],
-  ])(
-    'flow: %s without a response name and statuses keeps the stream arrow (FR-52)',
-    (call, dir) => {
-      const flow = form.flow(grpc({ call }));
+  ])('flow: %s without a response name and statuses keeps the stream arrow', (call, dir) => {
+    const flow = form.flow(grpc({ call }));
 
-      expect(flow.arrows).toEqual([{ direction: dir, isStream: true, tags: [] }]);
-    },
-  );
+    expect(flow.arrows).toEqual([{ direction: dir, isStream: true, tags: [] }]);
+  });
 
   it.each(['unary', 'client-streaming'])(
     'flow: %s without a response name and statuses has no outcome arrow',
@@ -458,7 +446,7 @@ describe('grpc', () => {
     expect(form.missing(grpc({ service: '', method: '' }))).toEqual(['service', 'method']);
   });
 
-  it('warnings: a status that repeats (FR-51); repeated field names in metadata, request, response', () => {
+  it('warnings: a status that repeats; repeated field names in metadata, request, response', () => {
     const contract = grpc({
       errors: [error('e1', 'NOT_FOUND'), error('e2', 'NOT_FOUND'), error('e3', 'ABORTED')],
       metadata: [field('m1', 'k'), field('m2', 'k')],
@@ -641,7 +629,7 @@ describe('async', () => {
     ...extra,
   });
 
-  it('signature: Name @ channel; without a channel the name alone (FR-12)', () => {
+  it('signature: Name @ channel; without a channel the name alone', () => {
     expect(form.signature(message())).toBe('OrderCreated @ orders');
     expect(form.signature(message({ channel: undefined }))).toBe('OrderCreated');
     expect(form.signature(message({ channel: '  ' }))).toBe('OrderCreated');
@@ -690,7 +678,7 @@ describe('data', () => {
     ...extra,
   });
 
-  it('signature: the operation and the object (FR-12)', () => {
+  it('signature: the operation and the object', () => {
     expect(form.signature(data())).toBe('read orders');
     expect(form.signature(data({ operation: 'upsert', object: 'session:{userId}' }))).toBe(
       'upsert session:{userId}',
@@ -883,7 +871,7 @@ describe('what every form promises about flow (ux.md 2.2)', () => {
   );
 });
 
-describe('warnings of parts with a repeated id (SSD-802)', () => {
+describe('warnings of parts with a repeated id', () => {
   const twin = (left: string, right: string) => [field('p', left), field('p', right)];
   const paths = (contract: Contract) =>
     (CONTRACT_FORMS[contract.form] as ContractFormDefinition<Contract>)

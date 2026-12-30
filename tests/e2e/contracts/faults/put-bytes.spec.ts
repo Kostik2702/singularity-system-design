@@ -99,7 +99,7 @@ async function appearAfterRead(page: Page, bytes: number[]): Promise<{ contracts
   return { contractsPath };
 }
 
-test('SSD-596 PB1 putBytes: cp1251 bytes are in the snapshot, survive a reload, the window reads them and copies them byte for byte', async ({
+test('putBytes: cp1251 bytes are in the snapshot, survive a reload, the window reads them and copies them byte for byte', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, PROMISED);
@@ -128,7 +128,7 @@ for (const [name, bytes] of [
   ['cp1251', CP1251],
   ['binary with NUL and invalid UTF-8', BINARY],
 ] as const) {
-  test(`SSD-596 PB2 С-21: a C (${name}) appeared after the read — the copy is byte for byte, then C from the app`, async ({
+  test(`a C (${name}) appeared after the read: the copy is byte for byte, then C from the app`, async ({
     page,
   }) => {
     const { contractsPath } = await appearAfterRead(page, [...bytes]);
@@ -155,7 +155,7 @@ for (const [name, bytes] of [
   });
 }
 
-test('SSD-596 PB3 С-21: a cp1251 C appeared, the copy fails — save error, C byte for byte as it was, no copy', async ({
+test('a cp1251 C appeared, the copy fails: save error, C byte for byte as it was, no copy', async ({
   page,
 }) => {
   const { contractsPath } = await appearAfterRead(page, CP1251);

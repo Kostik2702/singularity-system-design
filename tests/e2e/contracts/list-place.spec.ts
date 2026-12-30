@@ -72,7 +72,7 @@ function look(page: Page): Promise<Seen> {
         }
       }
 
-      throw new Error('нет области прокрутки');
+      throw new Error('there is no scroll region');
     };
 
     const read = () => {
@@ -129,7 +129,7 @@ function look(page: Page): Promise<Seen> {
       }
     }
 
-    throw new Error('список не успокоился за 300 кадров');
+    throw new Error('the list did not settle within 300 frames');
   });
 }
 
@@ -137,7 +137,7 @@ function at(seen: Seen, id: string): Box {
   const box = seen.rows.find((row) => row.key === id);
 
   if (box === undefined) {
-    throw new Error(`нет строки ${id}`);
+    throw new Error(`no row ${id}`);
   }
 
   return box;
@@ -153,13 +153,13 @@ function expectWhole(seen: Seen, box: Box) {
 }
 
 function near(got: number, want: number, what: string) {
-  expect(Math.abs(got - want), `${what}: ${got} вместо ${want}`).toBeLessThanOrEqual(1);
+  expect(Math.abs(got - want), `${what}: ${got} instead of ${want}`).toBeLessThanOrEqual(1);
 }
 
 /** The focus is on the row and the row is where it was */
 function expectKept(before: Seen, after: Seen, id: string) {
   expect(after.focus.key).toBe(id);
-  near(at(after, id).top, at(before, id).top, `место ${id}`);
+  near(at(after, id).top, at(before, id).top, `position of ${id}`);
 }
 
 /** A row with a long detail whose neighbours above and below are whole on screen */
@@ -186,7 +186,7 @@ async function wheel(page: Page, dy: number, isEnough: (seen: Seen) => boolean):
     await page.mouse.wheel(0, dy);
   }
 
-  throw new Error('колесо не довело до места');
+  throw new Error('the wheel did not bring it to the spot');
 }
 
 function toMiddle(page: Page) {
@@ -197,18 +197,18 @@ function toEnd(page: Page) {
   return wheel(page, 700, (seen) => seen.scroll >= seen.scrollable - 1);
 }
 
-const BROWSERS = ['обычный браузер', 'без помощи браузера'] as const;
+const BROWSERS = ['a plain browser', 'without help from the browser'] as const;
 
 type Browser = (typeof BROWSERS)[number];
 
-async function openList(page: Page, total = 40, browser: Browser = 'обычный браузер') {
+async function openList(page: Page, total = 40, browser: Browser = 'a plain browser') {
   await openWorld(
     page,
     { ...AUTH_WORLD, contracts: { e_web_auth: many(total) } },
     { viewport: VIEW },
   );
 
-  if (browser === 'без помощи браузера') {
+  if (browser === 'without help from the browser') {
     await page.addStyleTag({ content: '* { overflow-anchor: none !important }' });
   }
 
@@ -238,12 +238,12 @@ async function openRow(page: Page, id: string) {
   await onDetail(page);
 }
 
-type Way = 'Esc' | 'кнопка «К списку»' | 'звено пути';
+type Way = 'Esc' | 'the "Back to list" button' | 'a breadcrumb';
 
 async function goBack(page: Page, way: Way) {
   if (way === 'Esc') {
     await page.keyboard.press('Escape');
-  } else if (way === 'звено пути') {
+  } else if (way === 'a breadcrumb') {
     await trail(page)
       .getByRole('button', { name: /Web App/ })
       .click();
@@ -256,24 +256,24 @@ async function goBack(page: Page, way: Way) {
 
 for (const browser of BROWSERS) {
   for (const [total, list, which, isDeep, way] of [
-    [40, 'до середины', 'в середине экрана', false, 'Esc'],
-    [40, 'до середины', 'в середине экрана', true, 'кнопка «К списку»'],
-    [40, 'до середины', 'в середине экрана', true, 'звено пути'],
-    [40, 'до конца', 'последняя', false, 'Esc'],
-    [40, 'не листали', 'первая', true, 'Esc'],
-    [5, 'прокрутки нет', 'третья', false, 'Esc'],
+    [40, 'to the middle', 'in the middle of the screen', false, 'Esc'],
+    [40, 'to the middle', 'in the middle of the screen', true, 'the "Back to list" button'],
+    [40, 'to the middle', 'in the middle of the screen', true, 'a breadcrumb'],
+    [40, 'to the end', 'the last', false, 'Esc'],
+    [40, 'not scrolled', 'the first', true, 'Esc'],
+    [5, 'no scrolling', 'the third', false, 'Esc'],
   ] as const) {
-    test(`S-1 ${browser}: ${total}, список ${list}, строка ${which}, деталь ${isDeep ? 'до конца' : 'не листали'}, ${way}`, async ({
+    test(`${browser}: ${total}, list ${list}, row ${which}, detail ${isDeep ? 'to the end' : 'not scrolled'}, ${way}`, async ({
       page,
     }) => {
       await openList(page, total, browser);
 
       const scrollList = () => {
-        if (list === 'до середины') {
+        if (list === 'to the middle') {
           return toMiddle(page);
         }
 
-        if (list === 'до конца') {
+        if (list === 'to the end') {
           return toEnd(page);
         }
 
@@ -282,15 +282,15 @@ for (const browser of BROWSERS) {
 
       const before = await scrollList();
 
-      if (list === 'прокрутки нет') {
+      if (list === 'no scrolling') {
         expect(before.scrollable).toBe(0);
       }
 
       const id = {
-        'в середине экрана': () => middle(before).id,
-        последняя: () => before.rows.at(-1)!.key,
-        первая: () => before.rows[0]!.key,
-        третья: () => before.rows[2]!.key,
+        'in the middle of the screen': () => middle(before).id,
+        'the last': () => before.rows.at(-1)!.key,
+        'the first': () => before.rows[0]!.key,
+        'the third': () => before.rows[2]!.key,
       }[which]();
 
       expectWhole(before, at(before, id));
@@ -305,7 +305,7 @@ for (const browser of BROWSERS) {
     });
   }
 
-  test(`S-2 ${browser}: второй заход возвращает на своё место, сдвиг не копится`, async ({
+  test(`${browser}: a second visit returns to the same spot, the shift does not pile up`, async ({
     page,
   }) => {
     await openList(page, 40, browser);
@@ -320,7 +320,7 @@ for (const browser of BROWSERS) {
 
     expect(secondId).not.toBe(firstId);
 
-    for (const time of ['второй заход', 'третий заход']) {
+    for (const time of ['second visit', 'third visit']) {
       await test.step(time, async () => {
         await openRow(page, secondId);
         await goBack(page, 'Esc');
@@ -331,7 +331,7 @@ for (const browser of BROWSERS) {
 }
 
 for (const times of [1, 15]) {
-  test(`S-3 «›» ${times}: список сдвинут не больше нужного`, async ({ page }) => {
+  test(`"›" ${times}: the list shifts no more than needed`, async ({ page }) => {
     await openList(page);
     const before = await toMiddle(page);
     const { id } = middle(before);
@@ -342,22 +342,22 @@ for (const times of [1, 15]) {
       await buttonNamed(page, 'Next contract').click();
     }
 
-    await goBack(page, 'кнопка «К списку»');
+    await goBack(page, 'the "Back to list" button');
     const after = await look(page);
 
     expect(after.focus.key).toBe(`c${twoDigits(Number(id.slice(1)) + times)}`);
     expectWhole(after, after.focus);
 
     if (times === 1) {
-      near(at(after, id).top, at(before, id).top, `место ${id}`);
+      near(at(after, id).top, at(before, id).top, `position of ${id}`);
     } else {
-      near(after.focus.bottom, after.to, 'низ строки с фокусом');
+      near(after.focus.bottom, after.to, 'the bottom of the focused row');
     }
   });
 }
 
 for (const action of ['Delete contract', 'Duplicate', 'Add contract'] as const) {
-  test(`S-4 список изменился, пока была открыта деталь: ${action}`, async ({ page }) => {
+  test(`the list changed while the detail was open: ${action}`, async ({ page }) => {
     await openList(page);
     const before = await toMiddle(page);
     const { id, above } = middle(before);
@@ -370,7 +370,7 @@ for (const action of ['Delete contract', 'Duplicate', 'Add contract'] as const) 
 
     if (action !== 'Delete contract') {
       await onDetail(page);
-      await goBack(page, 'кнопка «К списку»');
+      await goBack(page, 'the "Back to list" button');
     }
 
     await onList(page);
@@ -391,7 +391,7 @@ for (const action of ['Delete contract', 'Duplicate', 'Add contract'] as const) 
     if (action === 'Add contract') {
       expect(after.scroll).toBeGreaterThan(before.scroll);
     } else {
-      near(at(after, above).top, at(before, above).top, `место ${above}`);
+      near(at(after, above).top, at(before, above).top, `position of ${above}`);
     }
   });
 }
@@ -433,7 +433,7 @@ async function putAt(page: Page, i: number, top: (seen: Seen) => number): Promis
     await page.mouse.wheel(0, off);
   }
 
-  throw new Error('строка не встала на место');
+  throw new Error('the row did not land in place');
 }
 
 async function openAt(page: Page, i: number) {
@@ -449,14 +449,16 @@ async function expectAfterDelete(
   const after = await look(page);
   const now = await names(page);
 
-  near(after.rows[now.indexOf(name)]!.top, top, `место ${name}`);
+  near(after.rows[now.indexOf(name)]!.top, top, `position of ${name}`);
   const focused = after.rows.findIndex((row) => row.top === after.focus.top);
 
   expect(now[focused]).toBe(focus);
   expectWhole(after, after.focus);
 }
 
-test('S-4 «Удалить контракт», тот же id у строки на 17 ниже: соседи на месте', async ({ page }) => {
+test('"Delete contract", a row 17 below has the same id: neighbours stay in place', async ({
+  page,
+}) => {
   const list = many(40).map((contract, i) => (i === 35 ? { ...contract, id: 'c18' } : contract));
 
   await openRows(page, [], list);
@@ -467,7 +469,7 @@ test('S-4 «Удалить контракт», тот же id у строки н
   await expectAfterDelete(page, { name: 'keep 17', top: before.rows[17]!.top, focus: 'drop 19' });
 });
 
-test('S-4 «Удалить контракт», ниже удалённой строки без id: следующая на месте', async ({
+test('"Delete contract", rows below the deleted one have no id: the next one stays in place', async ({
   page,
 }) => {
   await openRows(page, [17, 18, 19, 20, 21, 22, 23, 24]);
@@ -480,7 +482,7 @@ test('S-4 «Удалить контракт», ниже удалённой ст�
 });
 
 for (const back of [1, 2]) {
-  test(`S-4 в детали ушли на ${back} назад, продублировали и удалили копию`, async ({ page }) => {
+  test(`went ${back} back in the detail, duplicated and deleted the copy`, async ({ page }) => {
     await openRows(page, []);
     const before = await putAt(page, 7, () => 400);
 
@@ -505,7 +507,9 @@ for (const back of [1, 2]) {
   });
 }
 
-test(`S-4 удаление в списке отменено в детали другой строки, её удалили`, async ({ page }) => {
+test("a deletion in the list is undone in another row's detail, then that row is deleted", async ({
+  page,
+}) => {
   await openRows(page, []);
   await putAt(page, 5, () => 400);
   await byTestId(page, 'contract-row').nth(5).hover();
@@ -533,7 +537,7 @@ test(`S-4 удаление в списке отменено в детали др
   await expectAfterDelete(page, { name, top: before.rows[first]!.top, focus: 'drop 19' });
 });
 
-test('S-5 место цепочки не переносится на связь: «Открыть на связи», «К списку»', async ({
+test('a chain\'s position does not carry over to an edge: "Open on the connection", "Back to list"', async ({
   page,
 }) => {
   const upTo = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
@@ -577,7 +581,9 @@ test('S-5 место цепочки не переносится на связь:
   expect(after.scroll).toBe(0);
 });
 
-test('S-5 выход на лист и вход в контракты той же связи: список с начала', async ({ page }) => {
+test("leaving to the sheet and entering the same edge's contracts: the list starts at the top", async ({
+  page,
+}) => {
   await openList(page);
   const before = await toEnd(page);
 
@@ -607,7 +613,7 @@ async function putRow(page: Page, want: (seen: Seen, height: number) => number) 
     await page.mouse.wheel(0, off);
   }
 
-  throw new Error('строка не встала на место');
+  throw new Error('the row did not land in place');
 }
 
 /** A click on the element itself would scroll the list first */
@@ -620,23 +626,27 @@ async function clickSeen(page: Page, seen: Seen, box: Box) {
 
 for (const [name, want, shrink] of [
   [
-    'верхняя половина под строкой действий',
+    'upper half under the actions row',
     (seen: Seen, height: number) => seen.from - height / 2,
     null,
   ],
-  ['нижняя половина за нижним краем', (seen: Seen, height: number) => seen.to - height / 2, null],
   [
-    'окно ниже, край проходит по строке',
+    'lower half beyond the bottom border',
+    (seen: Seen, height: number) => seen.to - height / 2,
+    null,
+  ],
+  [
+    'window shorter, its border crosses the row',
     (seen: Seen, height: number) => seen.to - height - 4,
     'по строке',
   ],
   [
-    'окно ниже, прежнее место за краем',
+    'window shorter, the old spot is beyond the border',
     (seen: Seen, height: number) => seen.to - height - 4,
     'за краем',
   ],
 ] as const) {
-  test(`S-10 ${name}`, async ({ page }) => {
+  test(`${name}`, async ({ page }) => {
     await openList(page);
     const { id, before, box } = await putRow(page, want);
 
@@ -663,14 +673,14 @@ for (const [name, want, shrink] of [
 
     if (shrink === 'за краем') {
       expectWhole(after, after.focus);
-      near(after.focus.bottom, after.to, 'низ строки');
+      near(after.focus.bottom, after.to, 'the bottom of the row');
     } else {
-      near(at(after, id).top, box.top, `место ${id}`);
+      near(at(after, id).top, box.top, `position of ${id}`);
     }
   });
 }
 
-test('S-4 удалили строку, обрезанную нижним краем: вставшая на её место видна целиком', async ({
+test('deleted a row truncated by the bottom side: the one taking its place is fully visible', async ({
   page,
 }) => {
   await openList(page);
@@ -686,11 +696,11 @@ test('S-4 удалили строку, обрезанную нижним кра�
     before.rows[before.rows.findIndex((row) => row.key === id) + 1]!.key,
   );
   expectWhole(after, after.focus);
-  near(after.focus.bottom, after.to, 'низ строки с фокусом');
+  near(after.focus.bottom, after.to, 'the bottom of the focused row');
 });
 
 // A guard: the place is counted from the first remaining row that is whole, which is the next one
-test('S-4 удалили строку, обрезанную верхним краем: следующая видна целиком и на прежнем месте', async ({
+test('deleted a row truncated by the top side: the next one is fully visible and in the same spot', async ({
   page,
 }) => {
   await openList(page);
@@ -712,7 +722,9 @@ for (const [press, step] of [
   ['Next contract', 1],
   ['Previous contract', -1],
 ] as const) {
-  test(`S-3 соседняя строка обрезана краем: ${press}, она видна целиком`, async ({ page }) => {
+  test(`the neighbour row is truncated by the side: ${press}, it becomes fully visible`, async ({
+    page,
+  }) => {
     await openList(page);
     const { id } = middle(await toMiddle(page));
     const i = Number(id.slice(1));
@@ -726,21 +738,21 @@ for (const [press, step] of [
     expectWhole(before, before.rows[i]!);
     await openRow(page, id);
     await buttonNamed(page, press).click();
-    await goBack(page, 'кнопка «К списку»');
+    await goBack(page, 'the "Back to list" button');
     const after = await look(page);
 
     expect(after.focus.key).toBe(`c${twoDigits(i + step)}`);
     expectWhole(after, after.focus);
 
     if (step === 1) {
-      near(after.focus.bottom, after.to, 'низ строки с фокусом');
+      near(after.focus.bottom, after.to, 'the bottom of the focused row');
     } else {
-      near(after.focus.top, after.from, 'верх строки с фокусом');
+      near(after.focus.top, after.from, 'the top of the focused row');
     }
   });
 }
 
-test('S-11 открытую строку скрыл фильтр: поле фильтра видно целиком, сдвиг наименьший', async ({
+test('the filter hid the opened row: the filter field is fully visible, the shift is minimal', async ({
   page,
 }) => {
   await openList(page);
@@ -753,17 +765,19 @@ test('S-11 открытую строку скрыл фильтр: поле фи�
   await openRow(page, id);
   await buttonNamed(page, 'Edit').click();
   await page.getByRole('textbox', { name: 'Title', exact: true }).fill('other');
-  await goBack(page, 'кнопка «К списку»');
+  await goBack(page, 'the "Back to list" button');
   await expect(byTestId(page, 'contract-row')).toHaveCount(29);
   await expect(filter).toBeFocused();
   await expect(filter).toHaveValue('keep');
   const after = await look(page);
 
   expectWhole(after, after.focus);
-  near(after.focus.top, after.from, 'верх поля фильтра');
+  near(after.focus.top, after.from, 'the top of the filter field');
 });
 
-test('S-11 новый контракт отменён в детали: первая строка, список с начала', async ({ page }) => {
+test('a new contract undone in the detail: the first row, the list starts at the top', async ({
+  page,
+}) => {
   await openList(page);
   await toMiddle(page);
   await buttonNamed(page, 'Add contract').click();
@@ -780,11 +794,11 @@ test('S-11 новый контракт отменён в детали: перв�
 
 // Holding the place must not fight the user who takes the list on the very next frame after the return
 for (const [name, type, init] of [
-  ['колесо', 'wheel', { deltaY: 300 }],
-  ['клавиша', 'keydown', { key: 'PageDown', code: 'PageDown' }],
-  ['полоса прокрутки', 'pointerdown', {}],
+  ['wheel', 'wheel', { deltaY: 300 }],
+  ['key', 'keydown', { key: 'PageDown', code: 'PageDown' }],
+  ['scrollbar', 'pointerdown', {}],
 ] as const) {
-  test(`прокрутка человека сразу после возврата остаётся: ${name}`, async ({ page }) => {
+  test(`the user's scrolling right after returning stays: ${name}`, async ({ page }) => {
     await openList(page);
     const before = await toMiddle(page);
     const { id } = middle(before);
@@ -817,6 +831,6 @@ for (const [name, type, init] of [
     const after = await look(page);
 
     expect(after.focus.key).toBe(id);
-    near(at(after, id).top, at(before, id).top - 300, `место ${id}`);
+    near(at(after, id).top, at(before, id).top - 300, `position of ${id}`);
   });
 }

@@ -9,7 +9,7 @@ import { FIX, ajvSchema, readText } from './support';
 
 const GOLDEN = ['chat-full-index.0.1.0.schema.json', 'unicode-and-values-index.0.1.0.schema.json'];
 
-describe('NFR-11 circle: index written by 0.1.0, read and written by the new version', () => {
+describe('round trip: index written by 0.1.0, read and written by the new version', () => {
   it('contractCount is the last of EDGE_KEYS (a precondition of the byte equality)', () => {
     expect(EDGE_KEYS[EDGE_KEYS.length - 1]).toBe('contractCount');
     expect(EDGE_KEYS.indexOf('contractCount')).toBe(EDGE_KEYS.length - 1);
@@ -72,7 +72,7 @@ describe('NFR-11 circle: index written by 0.1.0, read and written by the new ver
     expect(schema.messages).toEqual([]);
   });
 
-  it('a stale or invalid index on disk is dropped on write: the next write is the file without the key (C-18)', () => {
+  it('a stale or invalid index on disk is dropped on write: the next write is the file without the key', () => {
     const raw = JSON.parse(readText(FIX, GOLDEN[0]!)) as { edges: Record<string, unknown>[] };
 
     raw.edges[0]!.contractCount = 0;

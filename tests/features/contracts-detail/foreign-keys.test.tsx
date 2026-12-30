@@ -168,7 +168,7 @@ function errorCells(detail: HTMLElement): string[][] {
     .map((row) => [...row.children].map((cell) => cell.textContent ?? ''));
 }
 
-describe('SSD-803 S-9: the detail does not show a foreign status', () => {
+describe('the detail does not show a foreign status', () => {
   const cases = Object.keys(BASES).flatMap((form) => VALUES.map((value) => ({ form, value })));
 
   it.each(cases)('$form, status $value', async ({ form, value }) => {
@@ -188,7 +188,7 @@ describe('SSD-803 S-9: the detail does not show a foreign status', () => {
 });
 
 it.each([['5'], [{ a: 1 }], [[{ a: 1 }]], [5], [null], ['']])(
-  'SSD-803 S-10: the detail of gRPC shows the status, not the foreign code %j',
+  'the detail of gRPC shows the status, not the foreign code %j',
   async (code) => {
     const row = { id: 'e1', status: 'ABORTED', code, description: 'сбой' };
     const { storage } = await seed([{ ...GRPC, errors: [row] }]);
@@ -198,7 +198,7 @@ it.each([['5'], [{ a: 1 }], [[{ a: 1 }]], [5], [null], ['']])(
   },
 );
 
-describe('SSD-803 S-11: an edit of another place keeps the foreign key on the disk', () => {
+describe('an edit of another place keeps the foreign key on the disk', () => {
   const generic = (value: unknown): RawRecord => ({
     ...BASES['generic'],
     errors: [{ id: 'e1', status: value, description: 'нет' }],
@@ -238,7 +238,7 @@ describe('SSD-803 S-11: an edit of another place keeps the foreign key on the di
   });
 });
 
-it('SSD-803 S-1: one unusual row in a schema that is not open does not lose the export of the project', async () => {
+it('one unusual row in a schema that is not open does not lose the export of the project', async () => {
   const row = { id: 'e1', status: 404, description: 'нет' };
   const { storage, project, files } = await seed(
     [{ ...BASES['generic'], title: 'Свой' }],

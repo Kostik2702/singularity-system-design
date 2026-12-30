@@ -49,8 +49,8 @@ async function openEdit(page: Page, id: string): Promise<void> {
   await expect(editor(page)).toBeVisible();
 }
 
-for (const how of ['автосохранение', 'Ctrl+S'] as const) {
-  test(`S-3 ${how}: запись закончилась, «Отменить» на месте и возвращает контракт`, async ({
+for (const how of ['autosave', 'Ctrl+S'] as const) {
+  test(`${how}: the write has finished, "Undo" is still there and brings the contract back`, async ({
     page,
   }) => {
     await openList(page);
@@ -74,7 +74,9 @@ for (const how of ['автосохранение', 'Ctrl+S'] as const) {
   });
 }
 
-test('S-5 удаление из детали: фокус на следующей строке, Delete удаляет её', async ({ page }) => {
+test('after deleting from the detail, the focus is on the next row and Delete removes it', async ({
+  page,
+}) => {
   await openList(page);
   await row(page, 'B').click();
   await buttonNamed(page, 'Delete contract').focus();
@@ -84,7 +86,7 @@ test('S-5 удаление из детали: фокус на следующей
   await expect.poll(() => order(page)).toEqual(['A']);
 });
 
-test('S-7, S-8 «Изменить» -> «Путь», «Готово» -> заголовок', async ({ page }) => {
+test('"Edit" → "Path", "Done" → the heading', async ({ page }) => {
   await openList(page);
   await row(page, 'A').click();
   await expect(page.getByRole('heading', { level: 2, name: 'A' })).toBeFocused();
@@ -96,7 +98,7 @@ test('S-7, S-8 «Изменить» -> «Путь», «Готово» -> заг�
   await expect(page.getByRole('heading', { level: 2, name: 'A' })).toBeFocused();
 });
 
-test('S-7 «Добавить сообщение» и ответ в окне: фокус в имени сообщения', async ({ page }) => {
+test('"Add message" and the dialog answer: the focus is in the message name', async ({ page }) => {
   await openWorld(page, QUEUE_WORLD);
   await clickEdge(page, 'e_iq');
   await enterContracts(page);
@@ -114,7 +116,7 @@ test('S-7 «Добавить сообщение» и ответ в окне: ф�
   await expect(getField(page, 'Message name')).toBeFocused();
 });
 
-test('S-9 удалено среднее поле тела: фокус в имени следующего, Esc оставляет в детали', async ({
+test("deleting a middle body field focuses the next field's name, Esc stays in the detail", async ({
   page,
 }) => {
   await openList(page, { body: ['x', 'y', 'z'].map(createStringField) });
@@ -136,7 +138,7 @@ test('S-9 удалено среднее поле тела: фокус в име�
   await expect(contractsView(page)).toHaveAttribute('data-level', 'detail');
 });
 
-test.describe('S-10 край списка: фокус на той же кнопке, второе нажатие без шага', () => {
+test.describe('at the end of a list the focus stays on the same button, a second press adds no history step', () => {
   const press = async (page: Page, find: () => ReturnType<Page['locator']>) => {
     await find().focus();
     await page.keyboard.press('Enter');
@@ -158,7 +160,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
     await expect(undo).toBeDisabled();
   };
 
-  test('поля блока, «Выше»', async ({ page }) => {
+  test('block fields, "Move up"', async ({ page }) => {
     await openList(page, { body: ['x', 'y', 'z'].map(createStringField) });
     await openEdit(page, 'A');
     const block = blockOf(editor(page), 'Request body');
@@ -174,7 +176,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
     await expect(block.getByRole('textbox', { name: 'Field' }).first()).toHaveValue('x');
   });
 
-  test('карточки ответов, «Ниже»', async ({ page }) => {
+  test('response cards, "Move down"', async ({ page }) => {
     const responses = [200, 401, 500].map((statusCode) => ({
       id: `r${statusCode}`,
       status: statusCode,
@@ -209,7 +211,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
     await expect.poll(codes).toEqual(['200', '401', '500']);
   });
 
-  test('строки списка, «Ниже»', async ({ page }) => {
+  test('list rows, "Move down"', async ({ page }) => {
     await openList(page);
     await press(page, () =>
       page
@@ -223,7 +225,7 @@ test.describe('S-10 край списка: фокус на той же кноп�
   });
 });
 
-test.describe('S-11 отмена и повтор слышны диктору и не видны на экране', () => {
+test.describe('undo and redo are announced to screen readers and not shown on screen', () => {
   const listen = (page: Page) =>
     page.evaluate(() => {
       const heard: string[] = [];
@@ -263,8 +265,8 @@ test.describe('S-11 отмена и повтор слышны диктору и 
     }
   };
 
-  for (const how of ['кнопки', 'клавиши'] as const) {
-    test(`связь: ${how}`, async ({ page }) => {
+  for (const how of ['buttons', 'keys'] as const) {
+    test(`edge: ${how}`, async ({ page }) => {
       await openList(page);
 
       for (const id of ['B', 'C']) {
@@ -278,7 +280,7 @@ test.describe('S-11 отмена и повтор слышны диктору и 
       await row(page, 'A').focus();
 
       await check(page, 'Web App → Auth Service', async (isRedo) => {
-        if (how === 'кнопки') {
+        if (how === 'buttons') {
           await page.locator(`[data-testid=btn-${isRedo ? 'redo' : 'undo'}]:visible`).click();
         } else {
           await page.keyboard.press(isRedo ? REDO : UNDO);
@@ -287,7 +289,7 @@ test.describe('S-11 отмена и повтор слышны диктору и 
     });
   }
 
-  test('цепочка, правка на её второй связи', async ({ page }) => {
+  test('a chain, an edit on its second edge', async ({ page }) => {
     await openWorld(page, QUEUE_WORLD);
     await clickEdge(page, 'e_qb');
     await enterContracts(page);
@@ -314,7 +316,7 @@ test.describe('S-11 отмена и повтор слышны диктору и 
   });
 });
 
-test('S-12 фокус в поле с набранным текстом: отменяется текст поля, объявления нет', async ({
+test("focus in a field with typed text: the field's text is undone, nothing is announced", async ({
   page,
 }) => {
   await openList(page);
@@ -331,7 +333,7 @@ test('S-12 фокус в поле с набранным текстом: отме
   expect(await status(page).innerHTML()).toBe(before);
 });
 
-test('S-15 «Отменить» в объявлении с клавиатуры: фокус на возвращённой строке', async ({
+test('"Undo" in the announcement used from the keyboard: the focus goes to the restored row', async ({
   page,
 }) => {
   await openList(page);
@@ -347,7 +349,7 @@ test('S-15 «Отменить» в объявлении с клавиатуры:
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`NFR-2 axe, тема ${theme}: список с объявлением и правка с кнопками на краю`, async ({
+  test(`axe, ${theme} theme: the list with the announcement and editing with the buttons at the ends`, async ({
     page,
   }) => {
     await openList(page, {
@@ -360,7 +362,7 @@ for (const theme of ['light', 'dark'] as const) {
     const scan = async () => {
       const result = await new AxeBuilder({ page }).analyze();
 
-      expect(result.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
+      expect(result.passes.length, 'control: axe checked the page').toBeGreaterThan(5);
 
       return result.violations
         .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')

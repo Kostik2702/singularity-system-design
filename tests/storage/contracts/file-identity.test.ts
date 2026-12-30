@@ -254,7 +254,7 @@ describe('identity on any POSIX disk: a hard link is one file with two names', (
     expect(await listing(world)).toEqual(['a.json', 'zz.contracts.json']);
   });
 
-  it('open: C of no schema (a file of its own, no entry, no S) stays (SSD-804)', async () => {
+  it('open: C of no schema (a file of its own, no entry, no S) stays', async () => {
     const world = await createWorld();
 
     await projectWith(world, ['a.json']);

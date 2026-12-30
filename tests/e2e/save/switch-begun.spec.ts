@@ -63,7 +63,7 @@ test.beforeEach(async ({ page }) => {
   await heldDisk(page);
 });
 
-test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
+test.afterEach(() => expect(errors, 'no errors on the page').toEqual([]));
 
 function opened(page: Page, name: string) {
   return expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(name);
@@ -169,7 +169,7 @@ async function expectStillSwitching(page: Page, what: string | null, was: string
   if (what === DIAGRAM_ONE) {
     await expect(byTestId(page, 'title-block')).toContainText(DIAGRAM_ONE);
   } else {
-    expect(await openOrNone(page), 'смена ещё идёт').toBe(was);
+    expect(await openOrNone(page), 'the switch is still running').toBe(was);
   }
 }
 
@@ -191,7 +191,7 @@ async function expectFieldSurvived(page: Page, { open, same, frames }: Survived)
 
 function namesAfter({ name, total, what, how }: Confirmed): string[] {
   const list = (total === 1 ? [] : ALL).filter(
-    (title) => !name.startsWith('удаление') || title !== DIAGRAM_ONE,
+    (title) => !name.startsWith('deleting') || title !== DIAGRAM_ONE,
   );
 
   if (how === 'Escape') {
@@ -222,21 +222,21 @@ async function expectNameConfirmed(page: Page, confirmed: Confirmed & { file: st
   }
 }
 
-test.describe('S-1: поле с буквами переживает смену схемы', () => {
+test.describe('a field with typed letters survives a schema switch', () => {
   const ROWS: [string, number, Begin, string | null, string, string][] = [
-    ['Y мышью, имя W', 4, byMouse, FLOW_THREE, DIAGRAM_TWO, 'Enter'],
-    ['Y мышью, имя W, Escape', 4, byMouse, FLOW_THREE, DIAGRAM_TWO, 'Escape'],
-    ['Y клавишей, «+»', 4, byKey, null, DIAGRAM_TWO, 'Enter'],
-    ['Y клавишей, «+», Escape', 4, byKey, null, DIAGRAM_TWO, 'Escape'],
-    ['удаление X, имя W', 4, byDelete, FLOW_THREE, DIAGRAM_TWO, 'Enter'],
-    ['удаление X, имя самой X', 4, byDelete, DIAGRAM_ONE, DIAGRAM_TWO, 'Escape'],
-    ['Y, пока X читается, имя W', 4, byMouse, FLOW_THREE, DIAGRAM_TWO, 'Enter'],
-    ['единственная X удалена, «+»', 1, byDelete, null, '', 'Enter'],
+    ['Y by mouse, the name of W', 4, byMouse, FLOW_THREE, DIAGRAM_TWO, 'Enter'],
+    ['Y by mouse, the name of W, Escape', 4, byMouse, FLOW_THREE, DIAGRAM_TWO, 'Escape'],
+    ['Y by key, "+"', 4, byKey, null, DIAGRAM_TWO, 'Enter'],
+    ['Y by key, "+", Escape', 4, byKey, null, DIAGRAM_TWO, 'Escape'],
+    ['deleting X, the name of W', 4, byDelete, FLOW_THREE, DIAGRAM_TWO, 'Enter'],
+    ['deleting X, the name of X itself', 4, byDelete, DIAGRAM_ONE, DIAGRAM_TWO, 'Escape'],
+    ['Y while X is being read, the name of W', 4, byMouse, FLOW_THREE, DIAGRAM_TWO, 'Enter'],
+    ['the only X deleted, "+"', 1, byDelete, null, '', 'Enter'],
   ];
 
   for (const [name, total, begin, what, open, how] of ROWS) {
     test(name, async ({ page }) => {
-      if (name.includes('читается')) {
+      if (name.includes('being read')) {
         await openWhileRead(page, total);
       } else {
         await start(page, { total });
@@ -262,7 +262,7 @@ test.describe('S-1: поле с буквами переживает смену �
   }
 });
 
-test('S-1: диск 300 мс на операцию, всё по часам', async ({ page }) => {
+test('a disk taking 300 ms per operation, all timed by the clock', async ({ page }) => {
   await start(page, { total: 4 });
   await slow(page, 300);
   await choose(page, DIAGRAM_TWO);
@@ -276,7 +276,7 @@ test('S-1: диск 300 мс на операцию, всё по часам', asy
   expect(await caret(page)).toEqual(['abc', 3, 3, true]);
 });
 
-test('S-2: составной ввод не обрывается сменой схемы', async ({ page }) => {
+test('IME composition is not cut by a schema switch', async ({ page }) => {
   await start(page, { total: 4 });
   await byMouse(page);
   await pencil(page, FLOW_THREE);
@@ -308,11 +308,11 @@ test('S-2: составной ввод не обрывается сменой с
   await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, '漢', FLOW_FOUR]);
 });
 
-test.describe('S-3: вопрос об удалении стоит до ответа', () => {
+test.describe('the delete question stays until answered', () => {
   const ROWS: [string, Begin, string, 'Cancel' | 'Delete', string[], string][] = [
-    ['Y, корзина W, «Отмена»', byMouse, FLOW_THREE, 'Cancel', ALL, DIAGRAM_TWO],
+    ['Y, the trash button of W, "Cancel"', byMouse, FLOW_THREE, 'Cancel', ALL, DIAGRAM_TWO],
     [
-      'Y, корзина W, «Удалить»',
+      'Y, the trash button of W, "Delete"',
       byKey,
       FLOW_THREE,
       'Delete',
@@ -320,7 +320,7 @@ test.describe('S-3: вопрос об удалении стоит до отве�
       DIAGRAM_TWO,
     ],
     [
-      'Y, корзина Y, «Удалить»',
+      'Y, the trash button of Y, "Delete"',
       byMouse,
       DIAGRAM_TWO,
       'Delete',
@@ -328,7 +328,7 @@ test.describe('S-3: вопрос об удалении стоит до отве�
       FLOW_THREE,
     ],
     [
-      'удаление X, корзина W, «Удалить»',
+      'deleting X, the trash button of W, "Delete"',
       byDelete,
       FLOW_THREE,
       'Delete',
@@ -412,12 +412,12 @@ async function expectBegunFinished(page: Page, begun: string, left: string[]): P
   }
 }
 
-test.describe('S-4: смена не удалась, начатое цело', () => {
+test.describe('the switch fails, what was started is intact', () => {
   const ROWS: [string, 'choose' | 'refuse' | 'next', 'field' | 'question', string][] = [
-    ['файл Y испорчен, поле', 'choose', 'field', DIAGRAM_ONE],
-    ['удаление X отказало, поле', 'refuse', 'field', DIAGRAM_ONE],
-    ['X удалена, соседняя испорчена, поле', 'next', 'field', ''],
-    ['X удалена, соседняя испорчена, вопрос', 'next', 'question', ''],
+    ['the file of Y is damaged, a field', 'choose', 'field', DIAGRAM_ONE],
+    ['deleting X fails, a field', 'refuse', 'field', DIAGRAM_ONE],
+    ['X is deleted, the neighbour is damaged, a field', 'next', 'field', ''],
+    ['X is deleted, the neighbour is damaged, a question', 'next', 'question', ''],
   ];
 
   for (const [name, how, begun, open] of ROWS) {
@@ -485,12 +485,12 @@ async function expectExportOfSecond(page: Page, windows: Count, frames: Frames):
 async function expectNoWindowWhileDeleting(page: Page, windows: Count): Promise<void> {
   await pressExport(page);
   await pause(page, 200);
-  expect(await windows(), 'до конца удаления окна нет').toBe(0);
+  expect(await windows(), 'no dialog until the deletion ends').toBe(0);
   await release(page);
   await settled(page, []);
   expect(await openOrNone(page)).toBe('');
   await pause(page, 500);
-  expect(await windows(), 'схем нет, окна тоже').toBe(0);
+  expect(await windows(), 'no schemas and no dialog').toBe(0);
 }
 
 async function expectExportOfNew(page: Page, windows: Count): Promise<void> {
@@ -504,12 +504,12 @@ async function expectExportOfNew(page: Page, windows: Count): Promise<void> {
   expect(await openName(page)).toBe('New');
 }
 
-test.describe('S-5: «Экспорт», нажатый во время смены', () => {
+test.describe('"Export" pressed during a switch', () => {
   const ROWS: [string, boolean, Begin, string][] = [
-    ['выбрали Y', true, byMouse, ''],
-    ['удаление X', true, byDelete, ''],
+    ['Y is picked', true, byMouse, ''],
+    ['deleting X', true, byDelete, ''],
     [
-      'создание, затем выбрали Y',
+      'creation, then Y is picked',
       true,
       async (page) => {
         await hold(page);
@@ -520,10 +520,10 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
       },
       '',
     ],
-    ['выбрали Y, а её файл испорчен', false, byMouse, 'spoil'],
-    ['удаление X отказало', false, byDelete, MANIFEST],
+    ['Y is picked and its file is damaged', false, byMouse, 'spoil'],
+    ['deleting X fails', false, byDelete, MANIFEST],
     [
-      'создание, затем выбрали Y, а создание отказало',
+      'creation, then Y is picked, and creation fails',
       false,
       async (page) => {
         await hold(page);
@@ -555,7 +555,7 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
 
       await pressExport(page);
       await pause(page, 200);
-      expect(await windows(), 'до конца смены окна нет').toBe(0);
+      expect(await windows(), 'no dialog until the switch ends').toBe(0);
       await release(page);
 
       if (isShown) {
@@ -566,7 +566,7 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
     });
   }
 
-  test('создание, затем переименование W идёт, выбрали Y: окно одно, Y', async ({ page }) => {
+  test('creation, then W is being renamed, Y is picked: one dialog, for Y', async ({ page }) => {
     await twoSheets(page);
     await hold(page);
     await pencil(page, FLOW_THREE);
@@ -581,7 +581,7 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'WW', FLOW_FOUR]);
   });
 
-  test('удаление единственной: окна нет, созданная потом схема открыта', async ({ page }) => {
+  test('deleting the only schema: no dialog, a schema created later is open', async ({ page }) => {
     await start(page, { total: 1 });
     await byDelete(page);
     const windows = await countDialogs(page);
@@ -595,13 +595,13 @@ test.describe('S-5: «Экспорт», нажатый во время смен�
     // A press left pending would hold the opening back: the schema written but not on the sheet.
     await opened(page, 'New');
     await pause(page, 500);
-    expect(await windows(), 'прежнее нажатие окна не открыло').toBe(0);
+    expect(await windows(), 'the earlier press opened no dialog').toBe(0);
 
     await expectExportOfNew(page, windows);
   });
 });
 
-test.describe('G-27: кнопку шапки нажали до открытия Y, отпустили после', () => {
+test.describe('a header button pressed before Y opens and released after', () => {
   async function over(page: Page, button: string, ms: number) {
     await byMouse(page);
     const box = (await byTestId(page, button).boundingBox())!;
@@ -624,11 +624,11 @@ test.describe('G-27: кнопку шапки нажали до открытия 
     return open;
   }
 
-  test('«Экспорт» через 0,6 с: окно одно, и в нём Y', async ({ page }) => {
+  test('"Export" after 0,6 s: one dialog, and it is for Y', async ({ page }) => {
     await twoSheets(page);
     const windows = await countDialogs(page);
 
-    expect(await over(page, 'btn-export', 600), 'Y ждёт отпускания').toBe(DIAGRAM_ONE);
+    expect(await over(page, 'btn-export', 600), 'Y waits for the release').toBe(DIAGRAM_ONE);
     await expect(exportWindow(page)).toBeVisible();
     expect(await windows()).toBe(1);
     const text = await exported(page);
@@ -637,13 +637,13 @@ test.describe('G-27: кнопку шапки нажали до открытия 
     expect(text).not.toContain('Alpha');
   });
 
-  test('держат 1,5 с: Y открыта, не дожидаясь', async ({ page }) => {
+  test('held for 1,5 s: Y opens without waiting', async ({ page }) => {
     await twoSheets(page);
     expect(await over(page, 'btn-export', 1500)).toBe(DIAGRAM_TWO);
   });
 
   for (const button of ['btn-undo', 'btn-redo', 'btn-save', 'btn-back']) {
-    test(`${button}: ни X, ни Y не изменились`, async ({ page }) => {
+    test(`${button}: neither X nor Y changed`, async ({ page }) => {
       await twoSheets(page);
       // X gets something to undo and to redo.
       await shiftAlpha(page);
@@ -672,7 +672,7 @@ test.describe('G-27: кнопку шапки нажали до открытия 
   }
 });
 
-test('«Сохранить» и клавиши истории во время смены: правка X записана, Y нетронута', async ({
+test('"Save" and history keys during a switch: the edit of X is written, Y is untouched', async ({
   page,
 }) => {
   await twoSheets(page);
@@ -702,11 +702,11 @@ test('«Сохранить» и клавиши истории во время с
   expect(at.layout.nodes.n_a!.x).toBeGreaterThan(was.layout.nodes.n_a!.x);
 });
 
-test.describe('S-11: начатое после выбора схемы её открытия не отменяет', () => {
+test.describe('what is started after a schema is picked does not cancel its opening', () => {
   const ROWS: [string, 'create' | 'edit', 'pencil' | 'trash' | 'plus'][] = [
-    ['создание Z, имя W', 'create', 'pencil'],
-    ['создание Z, корзина W', 'create', 'trash'],
-    ['запись правки X, «+»', 'edit', 'plus'],
+    ['creating Z, the name of W', 'create', 'pencil'],
+    ['creating Z, the trash button of W', 'create', 'trash'],
+    ['writing an edit of X, "+"', 'edit', 'plus'],
   ];
 
   for (const [name, runs, what] of ROWS) {
@@ -758,11 +758,11 @@ test.describe('S-11: начатое после выбора схемы её от
 });
 
 // A name waits for the queue and is written by itself; a creation during another operation is still refused.
-test.describe('S-12: подтверждённое во время чужой операции', () => {
+test.describe('what was confirmed during another operation', () => {
   const ROWS: [string, Begin, string | null, string[], string][] = [
-    ['открытие Y, «+»', byMouse, null, [...ALL, 'New'], 'New'],
+    ['opening Y, "+"', byMouse, null, [...ALL, 'New'], 'New'],
     [
-      'удаление W, «+»',
+      'deleting W, "+"',
       async (page) => {
         await hold(page);
         await confirmDelete(page, FLOW_THREE);
@@ -773,13 +773,19 @@ test.describe('S-12: подтверждённое во время чужой о�
       'New',
     ],
     [
-      'открытие Y, имя W',
+      'opening Y, the name of W',
       byKey,
       FLOW_THREE,
       [DIAGRAM_ONE, DIAGRAM_TWO, 'New', FLOW_FOUR],
       DIAGRAM_TWO,
     ],
-    ['удаление X, имя W', byDelete, FLOW_THREE, [DIAGRAM_TWO, 'New', FLOW_FOUR], DIAGRAM_TWO],
+    [
+      'deleting X, the name of W',
+      byDelete,
+      FLOW_THREE,
+      [DIAGRAM_TWO, 'New', FLOW_FOUR],
+      DIAGRAM_TWO,
+    ],
   ];
 
   for (const [name, begin, what, list, open] of ROWS) {
@@ -833,17 +839,17 @@ interface Kept {
   top: number;
 }
 
-test.describe('S-13: после выбора схемы фокус на её строке', () => {
+test.describe('after a schema is picked focus is on its row', () => {
   const FAR = 'Flow 27';
   const press: Record<string, Begin> = {
-    мышью: (page) => choose(page, FAR),
+    'by mouse': (page) => choose(page, FAR),
     Enter: async (page) => {
       await schemaRow(page, FAR).evaluate((element) =>
         (element as HTMLElement).focus({ preventScroll: true }),
       );
       await page.keyboard.press('Enter');
     },
-    'удержанным Enter': async (page) => {
+    'by a held Enter': async (page) => {
       await schemaRow(page, FAR).evaluate((element) =>
         (element as HTMLElement).focus({ preventScroll: true }),
       );
@@ -856,17 +862,17 @@ test.describe('S-13: после выбора схемы фокус на её с�
 
       await page.keyboard.up('Enter');
     },
-    'щелчком без фокуса': (page) => chooseNoFocus(page, FAR),
+    'by a click without focus': (page) => chooseNoFocus(page, FAR),
   };
   const ROWS: [number, string, string, string, 'whole' | 'half'][] = [
-    [0, 'мышью', 'Enter', `row ${FAR}`, 'whole'],
+    [0, 'by mouse', 'Enter', `row ${FAR}`, 'whole'],
     [300, 'Enter', ' ', `row ${FAR}`, 'whole'],
-    [300, 'мышью', 'Tab', 'Rename', 'whole'],
-    [300, 'удержанным Enter', 'Enter', `row ${FAR}`, 'whole'],
-    [0, 'щелчком без фокуса', 'Enter', `row ${FAR}`, 'whole'],
-    [0, 'мышью', 'Enter', `row ${FAR}`, 'half'],
-    [0, 'щелчком без фокуса', 'Enter', `row ${FAR}`, 'half'],
-    [300, 'щелчком без фокуса', 'Enter', `row ${FAR}`, 'half'],
+    [300, 'by mouse', 'Tab', 'Rename', 'whole'],
+    [300, 'by a held Enter', 'Enter', `row ${FAR}`, 'whole'],
+    [0, 'by a click without focus', 'Enter', `row ${FAR}`, 'whole'],
+    [0, 'by mouse', 'Enter', `row ${FAR}`, 'half'],
+    [0, 'by a click without focus', 'Enter', `row ${FAR}`, 'half'],
+    [300, 'by a click without focus', 'Enter', `row ${FAR}`, 'half'],
   ];
 
   async function scrollToRow(page: Page, shown: 'whole' | 'half'): Promise<number> {
@@ -906,7 +912,7 @@ test.describe('S-13: после выбора схемы фокус на её с�
     // A click on the visible upper third: Playwright's own click would scroll the row to the middle.
     const box = (await schemaRow(page, FAR).boundingBox())!;
 
-    if (how === 'щелчком без фокуса') {
+    if (how === 'by a click without focus') {
       await noFocusNext(page);
     }
 
@@ -936,7 +942,7 @@ test.describe('S-13: после выбора схемы фокус на её с�
   }
 
   for (const [ms, how, then, focus, shown] of ROWS) {
-    test(`${ms} мс, ${how}, затем «${then}», строка видна ${shown === 'half' ? 'наполовину' : 'вся'}`, async ({
+    test(`${ms} ms, ${how}, then "${then}", the row is visible ${shown === 'half' ? 'halfway' : 'in full'}`, async ({
       page,
     }) => {
       await start(page, { total: 28 });
@@ -959,7 +965,7 @@ test.describe('S-13: после выбора схемы фокус на её с�
   }
 });
 
-test.describe('S-14: фокус прочих действий, палитра кладёт в открытую схему', () => {
+test.describe('focus of other actions, the palette puts into the open schema', () => {
   async function heldEnter(page: Page) {
     for (let i = 0; i < 6; i += 1) {
       await page.keyboard.down('Enter');
@@ -976,7 +982,7 @@ test.describe('S-14: фокус прочих действий, палитра к
   }
 
   for (const ms of [0, 300]) {
-    test(`${ms} мс: создание, удаление открытой, удаление единственной`, async ({ page }) => {
+    test(`${ms} ms: creation, deleting the open one, deleting the only one`, async ({ page }) => {
       await start(page, { total: 2 });
       await slow(page, ms);
       await pressPlus(page);
@@ -997,7 +1003,9 @@ test.describe('S-14: фокус прочих действий, палитра к
       await expect(byTestId(page, 'palette-item')).toHaveCount(0);
     });
 
-    test(`${ms} мс: вход в проект, тип в открытую Y, «+» и тип мышью`, async ({ page }) => {
+    test(`${ms} ms: entering a project, a type into the open Y, "+" and a type by mouse`, async ({
+      page,
+    }) => {
       await start(page, { total: 2 });
       expect(await focusAt(page)).toBeTruthy();
       await slow(page, ms);
@@ -1027,8 +1035,8 @@ test.describe('S-14: фокус прочих действий, палитра к
     });
   }
 
-  for (const how of ['зажали', 'повели'] as const) {
-    test(`тип ${how} до открытия Y, отпустили после: узел в Y, файл X прежний`, async ({
+  for (const how of ['held down', 'dragged'] as const) {
+    test(`a type ${how} before Y opens, released after: the node is in Y, the file of X unchanged`, async ({
       page,
     }) => {
       await start(page, { total: 4 });
@@ -1041,7 +1049,7 @@ test.describe('S-14: фокус прочих действий, палитра к
       await page.mouse.move(from.x, from.y);
       await page.mouse.down();
 
-      if (how === 'повели') {
+      if (how === 'dragged') {
         await page.mouse.move(to.x - 40, to.y, { steps: 6 });
       }
 
@@ -1049,7 +1057,7 @@ test.describe('S-14: фокус прочих действий, палитра к
       await opened(page, DIAGRAM_TWO);
       await pause(page, 300);
 
-      if (how === 'повели') {
+      if (how === 'dragged') {
         await page.mouse.move(to.x, to.y, { steps: 6 });
       }
 
@@ -1061,9 +1069,7 @@ test.describe('S-14: фокус прочих действий, палитра к
   }
 });
 
-test('смена во время смены палитры: тип, нажатый до открытия Y, не лёг никуда (G-9)', async ({
-  page,
-}) => {
+test('during a switch a type pressed before Y opens lands nowhere', async ({ page }) => {
   await start(page, { total: 4 });
   const before = (await disk(page)).texts;
 

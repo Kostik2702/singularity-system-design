@@ -5,7 +5,7 @@ import { TypeTile } from './type-tile';
 afterEach(cleanup);
 
 describe('TypeTile', () => {
-  it('рисует значок один раз, цвет и подложка берутся из токена', () => {
+  it('draws the icon once, colour and backing come from the token', () => {
     const { container } = render(<TypeTile colorToken="type-db" icon="database" size="xs" />);
 
     expect(container.querySelectorAll('svg[data-icon="database"]')).toHaveLength(1);
@@ -21,7 +21,7 @@ describe('TypeTile', () => {
     ['xs', 'grid size-control-xs shrink-0 place-items-center rounded-sm'],
     ['sm', 'grid size-node-icon shrink-0 place-items-center rounded-md'],
     ['md', 'grid size-control-md shrink-0 place-items-center rounded-md'],
-  ] as const)('размер %s: классы плитки', (size, expected) => {
+  ] as const)('size %s: tile classes', (size, expected) => {
     const { container, unmount } = render(<TypeTile colorToken="x" icon="note" size={size} />);
 
     expect((container.firstElementChild as HTMLElement).className).toBe(expected);

@@ -82,7 +82,7 @@ async function lost(page: Page): Promise<{ contractsPath: string; errors: string
 }
 
 const WAYS = {
-  'щёлкают Y, потом Ctrl+S': {
+  'Y is clicked, then Ctrl+S': {
     next: RENAMED_DIAGRAM,
     list: [RENAMED_DIAGRAM, DIAGRAM_ONE],
     async begin(page: Page) {
@@ -91,7 +91,7 @@ const WAYS = {
     },
     save: (page: Page) => page.keyboard.press('ControlOrMeta+s'),
   },
-  'создают N клавишей Enter, потом кнопка полосы': {
+  'N is created by Enter, then the bar button': {
     next: ZULU,
     list: [RENAMED_DIAGRAM, ZULU, DIAGRAM_ONE],
     async begin(page: Page) {
@@ -130,9 +130,7 @@ async function expectContractsWritten(page: Page, contractsPath: string): Promis
 }
 
 for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
-  test(`S-9: ${name}, запись контрактов отказывает: X открыта, красная полоса, Ctrl+S`, async ({
-    page,
-  }) => {
+  test(`${name}, the contracts write fails: X is open, a red bar, Ctrl+S`, async ({ page }) => {
     const { contractsPath, errors } = await lost(page);
 
     await begin(page);
@@ -157,7 +155,7 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
     expect(errors).toEqual([]);
   });
 
-  test(`S-9, контроль: ${name}, диск исправен: открыта ${next}, контракты X на диске`, async ({
+  test(`control: ${name}, the disk works: ${next} is open, the contracts of X are on disk`, async ({
     page,
   }) => {
     const { contractsPath, errors } = await lost(page);
@@ -178,7 +176,9 @@ for (const [name, { next, list, begin, save }] of Object.entries(WAYS)) {
 }
 
 async function expectHeldByButton(page: Page): Promise<void> {
-  expect(await openName(page), 'под нажатой кнопкой схема прежняя').toBe(DIAGRAM_ONE);
+  expect(await openName(page), 'the schema is unchanged under the pressed button').toBe(
+    DIAGRAM_ONE,
+  );
   await expect(anyDialog(page)).toHaveCount(0);
 }
 
@@ -189,11 +189,11 @@ const BUTTONS = [
 ];
 
 for (const { button, under } of BUTTONS) {
-  test(`создают N, X сохраняют, «${button}» нажат, пока пишутся контракты X: щелчок срабатывает, открыта ${under}`, async ({
+  test(`N is created, X is saved, "${button}" is pressed while X contracts are written: it works, ${under} opens`, async ({
     page,
   }) => {
     const { contractsPath, errors } = await lost(page);
-    const { begin, save, list } = WAYS['создают N клавишей Enter, потом кнопка полосы'];
+    const { begin, save, list } = WAYS['N is created by Enter, then the bar button'];
 
     await begin(page);
     await waitParked(page);

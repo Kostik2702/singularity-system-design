@@ -19,7 +19,7 @@ export async function placeOf(inside: Locator): Promise<Place> {
     }
 
     if (area === null) {
-      throw new Error('нет области прокрутки');
+      throw new Error('there is no scroll region');
     }
 
     const root = document.documentElement;
@@ -54,7 +54,7 @@ export async function placeOf(inside: Locator): Promise<Place> {
       }
     }
 
-    throw new Error('экран не успокоился за 300 кадров');
+    throw new Error('the screen did not settle within 300 frames');
   });
 }
 
@@ -78,12 +78,12 @@ export async function areaToEnd(inside: Locator): Promise<Place> {
     });
   }
 
-  throw new Error('область не дошла до конца');
+  throw new Error('the area did not reach the end');
 }
 
 /** Control: without a scrolling area the check of the page proves nothing */
 export function expectAreaScrolls(place: Place): void {
-  expect(place.area.max, 'содержимое области длиннее области').toBeGreaterThan(100);
+  expect(place.area.max, 'the area content is longer than the area').toBeGreaterThan(100);
 }
 
 export function expectPageStill(place: Place): void {

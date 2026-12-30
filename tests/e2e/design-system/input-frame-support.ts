@@ -84,7 +84,7 @@ export async function lookOf(target: Locator): Promise<Look> {
         }
 
         if (parentStyle.backgroundImage !== 'none') {
-          throw new Error('под элементом картинка, фон не посчитать');
+          throw new Error('there is an image under the element, the background cannot be computed');
         }
 
         const color = parse(parentStyle.backgroundColor);
@@ -94,7 +94,7 @@ export async function lookOf(target: Locator): Promise<Look> {
       }
 
       if (!isSolid) {
-        throw new Error('под элементом нет непрозрачного фона');
+        throw new Error('there is no opaque background under the element');
       }
 
       let under: Rgba = [0, 0, 0, 1];
@@ -128,7 +128,7 @@ export async function lookOf(target: Locator): Promise<Look> {
       const all = new Set(sides.map((side) => `${side.width} ${side.css}`));
 
       if (all.size !== 1 || sides[0]!.width !== '1px') {
-        throw new Error(`рамка неровная: ${[...all].join(' ; ')}`);
+        throw new Error(`uneven border: ${[...all].join(' ; ')}`);
       }
 
       frame = over(parse(sides[0]!.css), own);

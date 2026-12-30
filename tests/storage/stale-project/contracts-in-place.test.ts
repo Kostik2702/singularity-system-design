@@ -56,7 +56,7 @@ async function start() {
   return { world, one, first: await world.snap() };
 }
 
-describe('S-29 the contracts are erased right after the write: the save puts them there again', () => {
+describe('the contracts are erased right after the write: the save puts them there again', () => {
   interface DropCase {
     isGoneBefore: boolean;
     act: (world: World) => Promise<unknown>;
@@ -132,7 +132,7 @@ describe('S-29 the contracts are erased right after the write: the save puts the
   });
 });
 
-describe('S-30 "Start over" under the same interference: an empty file and one copy', () => {
+describe('"Start over" under the same interference: an empty file and one copy', () => {
   const BROKEN = '{oops';
   const OF_SCHEMA_Z = toJsonText(contractsOf(SCHEMA_Z.id, '/put there'));
 
@@ -242,7 +242,7 @@ const OUTCOMES: [string, string, 'copied' | 'schema_mismatch' | 'newer_version']
   ['a newer version', NEWER, 'newer_version'],
 ];
 
-describe('S-32 another file is at the contracts path by the repeat', () => {
+describe('another file is at the contracts path by the repeat', () => {
   async function repeatOver(there: string) {
     const { world, one, first } = await start();
 
@@ -315,7 +315,7 @@ describe('S-32 another file is at the contracts path by the repeat', () => {
   });
 });
 
-describe('S-35 the check costs one read, and only when the entry comes back', () => {
+describe('the check costs one read, and only when the entry comes back', () => {
   const CONTRACTS = [
     'readText project.json',
     'readBytes schemas/x.json',

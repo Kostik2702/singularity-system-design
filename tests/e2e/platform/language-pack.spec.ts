@@ -326,7 +326,7 @@ function languagesOf(text: string): Language[] {
   );
 }
 
-test.describe('S-1 the start loads only the translations it needs', () => {
+test.describe('the start loads only the translations it needs', () => {
   const cases: { locale: string; setting?: Language; files: Pack[]; screen: Language }[] = [
     { locale: 'en-US', files: [], screen: 'en' },
     { locale: 'fr-FR', files: [], screen: 'en' },
@@ -360,7 +360,7 @@ test.describe('S-1 the start loads only the translations it needs', () => {
 test.describe('the system is Russian', () => {
   test.use({ locale: 'ru-RU' });
 
-  test('S-2 no English and no keys before the translation is here', async ({ page }) => {
+  test('no English and no keys before the translation is here', async ({ page }) => {
     const app = await start(page, { answers: { ru: 'hold' } });
 
     await expect.poll(() => app.asked).toEqual(['ru']);
@@ -373,7 +373,7 @@ test.describe('the system is Russian', () => {
     expectNoLatin(records);
   });
 
-  test('S-3 the setting is another language and its file is late', async ({ page }) => {
+  test('the setting is another language and its file is late', async ({ page }) => {
     const app = await start(page, { setting: 'uk', answers: { uk: 'hold' } });
 
     await expect.poll(() => app.asked).toEqual(['ru', 'uk']);
@@ -390,7 +390,7 @@ test.describe('the system is Russian', () => {
     }
   });
 
-  test('S-4 a file dropped during the wait does not replace the page', async ({ page }) => {
+  test('a file dropped during the wait does not replace the page', async ({ page }) => {
     const path = test.info().outputPath('dropped.txt');
 
     writeFileSync(path, 'dropped');
@@ -440,7 +440,7 @@ test.describe('the system is Russian', () => {
     expect(page.context().pages()).toHaveLength(3);
   });
 
-  test('S-10 the pseudo-language works over a translation that was loaded', async ({ page }) => {
+  test('the pseudo-language works over a translation that was loaded', async ({ page }) => {
     await start(page, { query: '?lang=qps' });
     await expect(page.locator('h1')).toHaveText(`⟦${TEXT.ru.projectsTitle}⟧`);
     await expect(row(page, 'Chat')).toContainText(`⟦изменён ${DATE.ru}`);
@@ -456,7 +456,7 @@ test.describe('the system is Russian', () => {
   });
 });
 
-test.describe('S-8 the translation has not loaded at the start', () => {
+test.describe('the translation has not loaded at the start', () => {
   for (const { locale, setting, file } of <{ locale: string; setting?: Language; file: Pack }[]>[
     { locale: 'ru-RU', file: 'ru' },
     { locale: 'en-US', setting: 'uk', file: 'uk' },
@@ -480,7 +480,7 @@ test.describe('S-8 the translation has not loaded at the start', () => {
 test.describe('the system is Ukrainian', () => {
   test.use({ locale: 'uk-UA' });
 
-  test('S-12 the translation of the setting has not loaded: the language of the system stays', async ({
+  test('the translation of the setting has not loaded: the language of the system stays', async ({
     page,
   }) => {
     const app = await start(page, { setting: 'ru', answers: { ru: 'refuse' } });
@@ -494,7 +494,7 @@ test.describe('the system is Ukrainian', () => {
   });
 });
 
-test.describe('S-13 the file of the translation is silent at the start', () => {
+test.describe('the file of the translation is silent at the start', () => {
   for (const { locale, setting, before, screen } of <
     { locale: string; setting?: Language; before: string[]; screen: Language }[]
   >[
@@ -552,7 +552,7 @@ test.describe('the language is changed in the settings, the screen is English', 
     await expectList(page, language);
   }
 
-  test('S-5 the screen waits for the translation, the setting does not', async ({ page }) => {
+  test('the screen waits for the translation, the setting does not', async ({ page }) => {
     const app = await start(page, { answers: { ru: 'hold' } });
 
     await openSettings(page);
@@ -575,7 +575,7 @@ test.describe('the language is changed in the settings, the screen is English', 
     expect(seen.lastIndexOf('en'), 'one step').toBeLessThan(seen.indexOf('ru'));
   });
 
-  test.describe('S-6 the last of two choices stays', () => {
+  test.describe('the last of two choices stays', () => {
     test('ru, then uk; uk arrives first', async ({ page }) => {
       const app = await start(page, { answers: { ru: 'hold', uk: 'hold' } });
 
@@ -624,7 +624,7 @@ test.describe('the language is changed in the settings, the screen is English', 
     });
   });
 
-  test('S-7 a language that was loaded is switched on without its file', async ({ page }) => {
+  test('a language that was loaded is switched on without its file', async ({ page }) => {
     const app = await start(page);
 
     await openSettings(page);
@@ -646,7 +646,7 @@ test.describe('the language is changed in the settings, the screen is English', 
     expect(app.asked).toEqual(['ru', 'uk']);
   });
 
-  test('S-9 the translation has not loaded: the screen stays, the next choice works', async ({
+  test('the translation has not loaded: the screen stays, the next choice works', async ({
     page,
   }) => {
     const app = await start(page, { answers: { ru: 'refuse' } });
@@ -681,7 +681,7 @@ test.describe('the messages of the start are in the language of the system', () 
         }
       });
 
-      test('the page before has fallen (SSD-852)', async ({ page }) => {
+      test('the page before has fallen', async ({ page }) => {
         await start(page, { hasFallen: true });
         await expect(page.getByRole('dialog', { name: FELL[language], exact: true })).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('lang', language);

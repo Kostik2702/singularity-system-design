@@ -95,7 +95,7 @@ function saveButton() {
   return screen.findByRole('button', { name: 'Save diagram' });
 }
 
-describe('the lost open schema without edits (FR-12, FR-20)', () => {
+describe('the lost open schema without edits', () => {
   it('has a bar whose button writes it back, with no window after it', async () => {
     const stage = await createStage();
 
@@ -108,7 +108,7 @@ describe('the lost open schema without edits (FR-12, FR-20)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('leaves the files of one that is back on disk alone (G-44)', async () => {
+  it('leaves the files of one that is back on disk alone', async () => {
     const stage = await createStage();
 
     await stage.drop();
@@ -136,7 +136,7 @@ describe('the lost open schema without edits (FR-12, FR-20)', () => {
   });
 });
 
-describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
+describe('the window "saved separately"', () => {
   it('comes after the write that brought the schema back, and "Keep" only closes it', async () => {
     const stage = await createStage();
 
@@ -180,7 +180,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
   });
 
   it.each(['Keep', 'Delete diagram'])(
-    '"%s" ignores the second click of a double one (FR-17)',
+    '"%s" ignores the second click of a double one',
     async (name) => {
       const stage = await createStage();
 
@@ -201,7 +201,7 @@ describe('the window "saved separately" (FR-11, FR-16 to FR-18)', () => {
   );
 });
 
-describe('a write holds the window only when its own schema is open (SSD-835, G-54)', () => {
+describe('a write holds the window only when its own schema is open', () => {
   /** The window about `x`, with the schema `open` on the sheet and its save refused. */
   async function refusedOn(open: string) {
     const model = {

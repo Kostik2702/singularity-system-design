@@ -127,8 +127,8 @@ function setDescription(value: string, contractId = 'c1', edgeId = 'e1'): Editor
 
 const move: EditorCommand = { type: 'moveNodes', moves: [{ id: 'web', x: 50, y: 5 }] };
 
-describe('PP1 which part a command writes and in which order', () => {
-  it('PP1.1 a count-changing contract command: schema first, then contracts; both texts are the store state', async () => {
+describe('which part a command writes and in which order', () => {
+  it('a count-changing contract command: schema first, then contracts; both texts are the store state', async () => {
     const stage = setup();
 
     stage.ok(addOn('e1', 'c_new'));
@@ -145,7 +145,7 @@ describe('PP1 which part a command writes and in which order', () => {
     expect(stage.store.getState().isDirty).toBe(false);
   });
 
-  it('PP1.2 S-16.9 / NFR-06: a value edit writes the contracts file only', async () => {
+  it('a value edit writes the contracts file only', async () => {
     const stage = setup();
 
     stage.ok(setDescription('d'));
@@ -154,7 +154,7 @@ describe('PP1 which part a command writes and in which order', () => {
     expect(stage.disk.schema).toBeNull();
   });
 
-  it('PP1.3 S-16.8: a node move writes the schema file only', async () => {
+  it('a node move writes the schema file only', async () => {
     const stage = setup();
 
     stage.ok(move);
@@ -163,7 +163,7 @@ describe('PP1 which part a command writes and in which order', () => {
     expect(stage.disk.contracts).toBeNull();
   });
 
-  it('PP1.4 a document outside ready is never written: unloaded contracts, a schema edit writes the schema only', async () => {
+  it('a document outside ready is never written: unloaded contracts, a schema edit writes the schema only', async () => {
     const stage = setup({ shouldLoad: false });
 
     stage.ok(move);
@@ -172,7 +172,7 @@ describe('PP1 which part a command writes and in which order', () => {
     expect(stage.persistence.hasSettledContracts()).toBe(true);
   });
 
-  it('PP1.5 nothing unsaved: save writes nothing', async () => {
+  it('nothing unsaved: save writes nothing', async () => {
     const stage = setup();
 
     await stage.persistence.save();
@@ -180,8 +180,8 @@ describe('PP1 which part a command writes and in which order', () => {
   });
 });
 
-describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a retry writes only the unsaved one', () => {
-  it('PP2.1 С-04: the schema write fails -> contracts written, status error, retry writes the schema only', async () => {
+describe('one part fails, the other is written, a retry writes only the unsaved one', () => {
+  it('the schema write fails → contracts written, status error, retry writes the schema only', async () => {
     const stage = setup();
 
     stage.ok(addOn('e1', 'c_new'));
@@ -202,7 +202,7 @@ describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a r
     expect([stage.persistence.status, stage.persistence.lastError]).toEqual(['saved', null]);
   });
 
-  it('PP2.2 С-05 / S-16.16: the contracts write fails -> schema written, edits kept unsaved, retry writes contracts only', async () => {
+  it('the contracts write fails → schema written, edits kept unsaved, retry writes contracts only', async () => {
     const stage = setup();
 
     stage.ok(move);
@@ -227,7 +227,7 @@ describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a r
     ]);
   });
 
-  it('PP2.3 S-16.6: a failed write keeps the edit in the store (nothing rolled back)', async () => {
+  it('a failed write keeps the edit in the store (nothing rolled back)', async () => {
     const stage = setup();
 
     stage.ok(setDescription('правка'));
@@ -240,8 +240,8 @@ describe('PP2 С-04 / С-05 / S-16.16: one part fails, the other is written, a r
   });
 });
 
-describe('PP3 К-08: "saved" by the revision of the part, contractsSettled during a write', () => {
-  it('PP3.1 an edit while the contracts write runs: not marked for the old revision, a second write takes the edit', async () => {
+describe('"saved" by the revision of the part, contractsSettled during a write', () => {
+  it('an edit while the contracts write runs: not marked for the old revision, a second write takes the edit', async () => {
     const stage = setup();
     const gate = deferred();
 
@@ -262,7 +262,7 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     expect(stage.persistence.hasSettledContracts()).toBe(true);
   });
 
-  it('PP3.5 between the first write (old revision) and the second: the part stays dirty, no "saved"', async () => {
+  it('between the first write (old revision) and the second: the part stays dirty, no "saved"', async () => {
     const stage = setup();
     const firstGate = deferred();
     const secondGate = deferred();
@@ -290,7 +290,7 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     expect(stage.store.getState().hasUnsavedContracts).toBe(false);
   });
 
-  it('PP3.2 edit and undo back while the write runs: same revision as the written one -> saved after ONE write', async () => {
+  it('edit and undo back while the write runs: same revision as the written one → saved after one write', async () => {
     const stage = setup();
     const gate = deferred();
 
@@ -311,7 +311,7 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     expect(stage.persistence.status).toBe('saved');
   });
 
-  it('PP3.3 undo of the written edit while the write runs: the disk ends equal to the store (the undone state is written)', async () => {
+  it('undo of the written edit while the write runs: the undone state is written to the disk', async () => {
     const stage = setup();
     const gate = deferred();
 
@@ -330,7 +330,7 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
     expect(stage.persistence.hasUnsavedChanges()).toBe(false);
   });
 
-  it('PP3.4 a schema write running does not unsettle clean contracts; a contracts write running does', async () => {
+  it('a schema write running does not unsettle clean contracts; a contracts write running does', async () => {
     const stage = setup();
     const gate = deferred();
 
@@ -346,8 +346,8 @@ describe('PP3 К-08: "saved" by the revision of the part, contractsSettled durin
   });
 });
 
-describe('PP4 S-16.1 autosave of a contract edit', () => {
-  it('PP4.1 nothing before the quiet period, the contracts written right after it, with the new path', async () => {
+describe('autosave of a contract edit', () => {
+  it('nothing before the quiet period, the contracts written right after it, with the new path', async () => {
     vi.useFakeTimers();
     const stage = setup({ autosave: true });
 

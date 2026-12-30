@@ -68,11 +68,11 @@ async function tabTo(page: Page, testid: string): Promise<void> {
     }
   }
 
-  throw new Error(`Tab не дошёл до ${testid}`);
+  throw new Error(`Tab did not reach ${testid}`);
 }
 
-test.describe('UX-07 каркас экрана проекта', () => {
-  test('PF1 (кр. 1 +): пустой проект — шапка с именем проекта, «Настройки» открывает настройки', async ({
+test.describe('project screen frame', () => {
+  test('(+): an empty project has a header with the project name, "Settings" opens the settings', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -84,7 +84,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(settingsDialog(page)).toBeVisible();
   });
 
-  test('PF1− (кр. 1 −): пустой проект — Undo/Redo/Save/Export отсутствуют; контроль: со схемой они есть', async ({
+  test('(−): an empty project has no Undo/Redo/Save/Export; control: with a schema they are there', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -101,9 +101,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     }
   });
 
-  test('PF2 (кр. 2): удалить все схемы — шапка остаётся, кнопки схемы исчезают', async ({
-    page,
-  }) => {
+  test('deleting all schemas keeps the header, the schema buttons disappear', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Frame-Delete');
     await openSheet(page);
@@ -118,7 +116,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(byTestId(page, 'btn-save')).toHaveCount(0);
   });
 
-  test('PF3 (кр. 3): setDelay(1500) — «Opening the project…», шапка с «К проектам» и «Настройки»', async ({
+  test('setDelay(1500): "Opening the project…", a header with "Back to projects" and "Settings"', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -138,7 +136,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(page.getByText('Opening the project…')).toHaveCount(0);
   });
 
-  test('PF4 (кр. 4): нет шеврона, есть стрелка «назад»; кнопку находит роль с именем «К проектам»', async ({
+  test('no chevron, there is a "back" arrow; the button is found by role with the name "Back to projects"', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -158,7 +156,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
   });
 
   for (const hasSchema of [false, true]) {
-    test(`PF5 (кр. 5): Enter на строке проекта (${hasSchema ? 'со схемой' : 'пустой'}) — фокус на кнопке проекта`, async ({
+    test(`Enter on a project row (${hasSchema ? 'with a schema' : 'empty'}): the focus is on the project button`, async ({
       page,
     }) => {
       await gotoProjects(page);
@@ -204,9 +202,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     }
   }
 
-  test('PF6a (кр. 6): экран проектов — один h1, правила структуры без нарушений', async ({
-    page,
-  }) => {
+  test('projects screen: one h1, structure rules without violations', async ({ page }) => {
     await gotoProjects(page);
     await expect(page.locator('h1')).toHaveCount(1);
     const structure = await scanStructure(page);
@@ -215,7 +211,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     expect(structure.violations).toEqual([]);
   });
 
-  test('PF6b (кр. 6): пустой проект — один h1, обе aside... (левая) с именем, нет нарушений', async ({
+  test('empty project: one h1, both aside elements... (the left one) named, no violations', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -230,7 +226,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     expect(structure.violations).toEqual([]);
   });
 
-  test('PF6c (кр. 6): редактор со схемой — один h1 с именем схемы и проекта, обе aside с именами', async ({
+  test('editor with a schema: one h1 with the schema and project names, both aside elements named', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -247,7 +243,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     expect(structure.violations).toEqual([]);
   });
 
-  test('PF6− контроль сканера: страница без h1 даёт нарушение page-has-heading-one', async ({
+  test('scanner control: a page without h1 gives the page-has-heading-one violation', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -260,7 +256,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
   });
 
   for (const close of ['Escape', 'Done-keyboard'] as const) {
-    test(`PF7 (кр. 7): «Настройки» с клавиатуры, закрыть ${close} — подсказки нет 1 с; наведение показывает`, async ({
+    test(`"Settings" from the keyboard, closed with ${close}: no tooltip for 1 s; hover shows it`, async ({
       page,
     }) => {
       await gotoProjects(page);
@@ -287,7 +283,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     });
   }
 
-  test('PF7+ (кр. 7): Tab на «Настройки» показывает подсказку, как раньше', async ({ page }) => {
+  test('(+): Tab to "Settings" shows the tooltip as before', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Frame-TabTip');
     await openSheet(page);
@@ -301,7 +297,9 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 700)));
   }
 
-  test('PF8a (окно 400 мс, −): Enter по btn-back позже окна уводит на список', async ({ page }) => {
+  test('(400 ms window, −): Enter on btn-back after the window goes to the list', async ({
+    page,
+  }) => {
     await gotoProjects(page);
     await createProject(page, 'Frame-Late');
     await expect
@@ -312,7 +310,7 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 
-  test('PF8b (окно 400 мс, −): клик по btn-back сразу после открытия уводит на список', async ({
+  test('(400 ms window, −): a click on btn-back right after opening goes to the list', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -321,7 +319,9 @@ test.describe('UX-07 каркас экрана проекта', () => {
     await expect(byTestId(page, 'create-project')).toBeVisible();
   });
 
-  test('PF8c (окно 400 мс, −): Space по btn-back позже окна уводит на список', async ({ page }) => {
+  test('(400 ms window, −): Space on btn-back after the window goes to the list', async ({
+    page,
+  }) => {
     await gotoProjects(page);
     await createProject(page, 'Frame-Space');
     await expect

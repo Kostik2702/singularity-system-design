@@ -140,7 +140,7 @@ export async function tabTo(
     }
   }
 
-  throw new Error(`Tab не дошёл до элемента за ${limit} нажатий`);
+  throw new Error(`Tab did not reach the element in ${limit} presses`);
 }
 
 /** Tab is counted from here, so that a trap in the specimen before does not hide this one. */

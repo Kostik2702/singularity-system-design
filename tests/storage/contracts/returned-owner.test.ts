@@ -254,7 +254,7 @@ async function expectCopied(
   await world.expectOurs();
 }
 
-describe.each(ALL)('S-1: the owner is back, its contracts go to a copy (%s)', (kind) => {
+describe.each(ALL)('the owner is back, its contracts go to a copy (%s)', (kind) => {
   it('one copy byte for byte, both schemas in project.json, the copy outlives the next open', async () => {
     const { world, save } = await remnantRead(kind);
 
@@ -269,7 +269,7 @@ describe.each(ALL)('S-1: the owner is back, its contracts go to a copy (%s)', (k
   });
 });
 
-describe('S-2: the owner is found wherever its entry is and whenever it came', () => {
+describe('the owner is found wherever its entry is and whenever it came', () => {
   it('the write of the schema file of B has already merged A into the project in memory', async () => {
     const { world, save } = await remnantRead('memory');
 
@@ -330,7 +330,7 @@ function ofSize(size: number): Uint8Array {
   return bytes;
 }
 
-describe.each(THREE)('S-3: the copy is made of the bytes on disk at the write (%s)', (kind) => {
+describe.each(THREE)('the copy is made of the bytes on disk at the write (%s)', (kind) => {
   it.each<[string, () => Uint8Array]>([
     ['a BOM', () => join([0xef, 0xbb, 0xbf], contractsText('sch_a', 'new'))],
     [
@@ -360,7 +360,7 @@ describe.each(THREE)('S-3: the copy is made of the bytes on disk at the write (%
   });
 });
 
-describe('S-4: contracts that A already has do not replace the copy', () => {
+describe('contracts that A already has do not replace the copy', () => {
   it('the remnant goes to a copy, a2.contracts.json is whole', async () => {
     const { world, save } = await remnantRead('memory');
 
@@ -371,7 +371,7 @@ describe('S-4: contracts that A already has do not replace the copy', () => {
   });
 });
 
-describe('S-5: a file that changed after the read still goes to a copy, the owner is not back', () => {
+describe('a file that changed after the read still goes to a copy, the owner is not back', () => {
   it.each([
     ['of another schema that is not in the project', contractsText('sch_x')],
     ['of a third schema that is in the project', contractsText('sch_c')],
@@ -388,7 +388,7 @@ describe('S-5: a file that changed after the read still goes to a copy, the owne
   });
 });
 
-describe('S-6: the owner is not back, its contracts go to a copy as well (SSD-804)', () => {
+describe('the owner is not back, its contracts go to a copy as well', () => {
   it.each<[string, (world: World) => Promise<void>]>([
     ['nothing happened', async () => {}],
     [
@@ -420,30 +420,27 @@ describe('S-6: the owner is not back, its contracts go to a copy as well (SSD-80
 
 const [ID_HEAD, ID_TAIL] = contractsText('sch_a?').split('?') as [string, string];
 
-describe.each(THREE)(
-  'S-7: the owner cannot be checked, the remnant goes to a copy (%s)',
-  (kind) => {
-    it('project.json was removed before the write', async () => {
-      const { world, save } = await remnantRead(kind);
+describe.each(THREE)('the owner cannot be checked, the remnant goes to a copy (%s)', (kind) => {
+  it('project.json was removed before the write', async () => {
+    const { world, save } = await remnantRead(kind);
 
-      await world.storage.inner.remove(world.manifest);
-      await expectCopied(world, unwrap(await save()), { content: REMNANT });
-    });
+    await world.storage.inner.remove(world.manifest);
+    await expectCopied(world, unwrap(await save()), { content: REMNANT });
+  });
 
-    it.each([
-      ['bytes that are not UTF-8', [0xff]],
-      ['the character U+FFFD itself', [0xef, 0xbf, 0xbd]],
-    ])('the schemaId holds %s', async (_name, bad) => {
-      const bytes = join(ID_HEAD, bad, ID_TAIL);
-      const { world, save } = await remnantRead(kind, bytes);
+  it.each([
+    ['bytes that are not UTF-8', [0xff]],
+    ['the character U+FFFD itself', [0xef, 0xbf, 0xbd]],
+  ])('the schemaId holds %s', async (_name, bad) => {
+    const bytes = join(ID_HEAD, bad, ID_TAIL);
+    const { world, save } = await remnantRead(kind, bytes);
 
-      await expectCopied(world, unwrap(await save()), { content: bytes });
-    });
-  },
-);
+    await expectCopied(world, unwrap(await save()), { content: bytes });
+  });
+});
 
 describe.each(THREE)(
-  'S-11: the copy is not made, the folder of the project is as it was (%s)',
+  'the copy is not made, the folder of the project is as it was (%s)',
   (kind) => {
     it.each(['list', 'writeBytes'] as const)('%s fails', async (op) => {
       const { world, save } = await remnantRead(kind);
@@ -467,7 +464,7 @@ describe.each(THREE)(
   },
 );
 
-describe('S-14, S-15: the repeat after the contracts file itself was not written', () => {
+describe('the repeat after the contracts file itself was not written', () => {
   async function failedOnce(): Promise<Read> {
     const remnant = await remnantRead('memory');
 
@@ -486,13 +483,13 @@ describe('S-14, S-15: the repeat after the contracts file itself was not written
 
   const again = (world: World) => ({ ...retryClock, reuseAside: world.path(COPY) });
 
-  it('S-14: A is still there, the copy is used again and told', async () => {
+  it('A is still there, the copy is used again and told', async () => {
     const { world, save } = await failedOnce();
 
     await expectCopied(world, unwrap(await save(again(world))), { content: REMNANT });
   });
 
-  it('S-15: A left the project again, the copy is used again and told, no new one', async () => {
+  it('A left the project again, the copy is used again and told, no new one', async () => {
     const { world, save } = await failedOnce();
 
     await world.entries([SCHEMA_B]);
@@ -500,7 +497,7 @@ describe('S-14, S-15: the repeat after the contracts file itself was not written
   });
 });
 
-describe('S-16: the refusals of before come first, no copy and no write', () => {
+describe('the refusals of before come first, no copy and no write', () => {
   const refusals: [string, string, (world: World) => Promise<void> | void, unknown?][] = [
     [
       'the entries of A and B have one file',
@@ -572,7 +569,7 @@ describe('S-16: the refusals of before come first, no copy and no write', () => 
 });
 
 describe.each<Kind>(['memory', 'disk'])(
-  'S-18: a taken name of the copy is not written over (%s)',
+  'a taken name of the copy is not written over (%s)',
   (kind) => {
     const SECOND = COPY.replace('Z.', 'Z-2.');
     const THIRD = COPY.replace('Z.', 'Z-3.');
@@ -603,7 +600,7 @@ describe.each<Kind>(['memory', 'disk'])(
   },
 );
 
-describe('S-20: no more calls to the disk than promised', () => {
+describe('no more calls to the disk than promised', () => {
   const remnants = [
     ['a remnant, A is not back', false, 1, 1, 1],
     ['a remnant, A is back', true, 1, 1, 1],

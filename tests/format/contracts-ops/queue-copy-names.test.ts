@@ -114,8 +114,8 @@ function dup(
   return { doc: next, copy: list(next, edgeId).find((contract) => contract['id'] === newId)! };
 }
 
-describe('S-1 три дубля одного сообщения', () => {
-  it('имена, порядок и содержимое', () => {
+describe('three duplicates of one message', () => {
+  it('names, order and content', () => {
     let doc = file({ e1: [order()] });
 
     for (let i = 0; i < 3; i++) {
@@ -134,13 +134,13 @@ describe('S-1 три дубля одного сообщения', () => {
   });
 });
 
-describe('S-2 освободившееся имя', () => {
+describe('a freed name', () => {
   for (const { label, removed, onE2, want } of [
-    { label: 'ничего', removed: 'OrderCopy2', onE2: false, want: 'OrderCopy2' },
-    { label: 'ничего', removed: 'OrderCopy', onE2: false, want: 'OrderCopy' },
-    { label: 'копия OrderCopy2', removed: 'OrderCopy2', onE2: true, want: 'OrderCopy4' },
+    { label: 'nothing', removed: 'OrderCopy2', onE2: false, want: 'OrderCopy2' },
+    { label: 'nothing', removed: 'OrderCopy', onE2: false, want: 'OrderCopy' },
+    { label: 'a copy OrderCopy2', removed: 'OrderCopy2', onE2: true, want: 'OrderCopy4' },
   ]) {
-    it(`на e2 ${label}, удалён ${removed}`, () => {
+    it(`on e2 ${label}, ${removed} removed`, () => {
       const all = ['Order', 'OrderCopy', 'OrderCopy2', 'OrderCopy3'];
       const edges: Record<string, RawRecord[]> = {
         e1: all.map((name, i) => message(i === 0 ? 'o' : name, name)),
@@ -161,26 +161,26 @@ describe('S-2 освободившееся имя', () => {
   }
 });
 
-describe('S-3 какое имя считается занятым', () => {
+describe('which name counts as taken', () => {
   const taken = (extra: RawRecord = {}): RawRecord =>
     message('t', 'OrderCopy', { description: 'other', ...extra });
 
   it.each<[string, { extra: Record<string, RawRecord[]>; want: string; e2Type?: string }]>([
-    ['на e2', { extra: { e2: [taken()] }, want: 'OrderCopy2' }],
+    ['on e2', { extra: { e2: [taken()] }, want: 'OrderCopy2' }],
     [
-      'на e1 с обратным направлением',
+      'on e1 with the reverse direction',
       { extra: { e1: [taken({ direction: 'backward' })] }, want: 'OrderCopy2' },
     ],
-    ['без содержимого на e2', { extra: { e2: [message('t', 'OrderCopy')] }, want: 'OrderCopy2' }],
+    ['without content on e2', { extra: { e2: [message('t', 'OrderCopy')] }, want: 'OrderCopy2' }],
     [
-      'на e2 повтором id соседа',
+      "on e2 as a repeat of a neighbour's id",
       { extra: { e2: [message('t', 'Other'), taken()] }, want: 'OrderCopy2' },
     ],
-    ['на e2 типа HTTP', { extra: { e2: [taken()] }, want: 'OrderCopy2', e2Type: 'http' }],
-    ['на r1 другой очереди', { extra: { r1: [taken()] }, want: 'OrderCopy' }],
-    ['канал refunds', { extra: { e2: [taken({ channel: 'refunds' })] }, want: 'OrderCopy' }],
+    ['on e2 of type HTTP', { extra: { e2: [taken()] }, want: 'OrderCopy2', e2Type: 'http' }],
+    ['on r1 of another queue', { extra: { r1: [taken()] }, want: 'OrderCopy' }],
+    ['the refunds channel', { extra: { e2: [taken({ channel: 'refunds' })] }, want: 'OrderCopy' }],
     ['ordercopy', { extra: { e2: [message('t', 'ordercopy')] }, want: 'OrderCopy' }],
-    ['OrderCopy с пробелом', { extra: { e2: [message('t', 'OrderCopy ')] }, want: 'OrderCopy' }],
+    ['OrderCopy with a space', { extra: { e2: [message('t', 'OrderCopy ')] }, want: 'OrderCopy' }],
   ])('%s', (_label, { extra, want, e2Type }) => {
     const { e1 = [], ...rest } = extra;
     const doc = file({ e1: [order(), ...e1], ...rest });
@@ -191,7 +191,7 @@ describe('S-3 какое имя считается занятым', () => {
   });
 });
 
-describe('S-4 пустой канал', () => {
+describe('an empty channel', () => {
   const withChannel = (id: string, name: string, channel: string | undefined): RawRecord => {
     const raw = message(id, name);
 
@@ -208,7 +208,7 @@ describe('S-4 пустой канал', () => {
     [undefined, '', 'OrderCopy2'],
     ['', undefined, 'OrderCopy2'],
     [undefined, 'orders', 'OrderCopy'],
-  ])('у исходного %s, у занятого %s', (mine, theirs, want) => {
+  ])('the original has %s, the taken one has %s', (mine, theirs, want) => {
     const source = withChannel('o', 'Order', mine);
     const doc = file({ e1: [source], e2: [withChannel('t', 'OrderCopy', theirs)] });
     const { copy } = dup(doc);
@@ -219,7 +219,7 @@ describe('S-4 пустой канал', () => {
   });
 });
 
-describe('S-5 в исходном имени уже есть суффикс', () => {
+describe('the original name already has a suffix', () => {
   it.each([
     ['OrderCopy', 'OrderCopyCopy', 'OrderCopyCopy2'],
     ['OrderCopy2', 'OrderCopy2Copy', 'OrderCopy2Copy2'],
@@ -262,12 +262,12 @@ function storeOf(edges: Record<string, RawRecord[]>) {
   return { store, doc, send, duplicate };
 }
 
-describe('S-6 правка второго дубля других не меняет', () => {
+describe('editing the second duplicate does not change the others', () => {
   it.each<
     [string, (send: (command: EditorCommand) => void) => void, (contract: RawRecord) => void]
   >([
     [
-      'меняют описание',
+      'changing the description',
       (send) =>
         send({
           type: 'setContractValue',
@@ -279,7 +279,7 @@ describe('S-6 правка второго дубля других не меня�
       (contract) => expect(contract['description']).toBe('new'),
     ],
     [
-      'добавляют поле',
+      'adding a field',
       (send) =>
         send({
           type: 'addContractPart',
@@ -295,7 +295,7 @@ describe('S-6 правка второго дубля других не меня�
         ]),
     ],
     [
-      'удаляют поле orderId',
+      'removing the orderId field',
       (send) =>
         send({
           type: 'removeContractPart',
@@ -345,8 +345,8 @@ describe('S-6 правка второго дубля других не меня�
   });
 });
 
-describe('S-7 дубли двух разных описаний одного имени', () => {
-  it('OrderCopy и OrderCopy2 без предупреждения', () => {
+describe('duplicates of two different descriptions of one name', () => {
+  it('OrderCopy and OrderCopy2 have no warning', () => {
     const stage = storeOf({
       e1: [order()],
       e2: [message('p', 'Order', { title: 'Заказ', payload: [createStringField('id')] })],
@@ -371,13 +371,13 @@ describe('S-7 дубли двух разных описаний одного и�
   });
 });
 
-describe('S-8 где имя не меняется', () => {
+describe('where the name does not change', () => {
   it.each<[string, string, string | undefined]>([
-    ['без имени на e1', 'e1', undefined],
-    ['имя из двух пробелов', 'e1', '  '],
-    ['связь двух сервисов', 'svc', 'Order'],
-    ['петля Q-Q', 'loop', 'Order'],
-    ['связь Q-R', 'qr', 'Order'],
+    ['without a name on e1', 'e1', undefined],
+    ['a name of two spaces', 'e1', '  '],
+    ['an edge between two services', 'svc', 'Order'],
+    ['a Q-Q self-loop', 'loop', 'Order'],
+    ['a Q-R edge', 'qr', 'Order'],
   ])('%s', (_label, edgeId, name) => {
     const one = dup(file({ [edgeId]: [message('o', name)] }), { contractId: 'o', edgeId });
     const two = dup(one.doc, { contractId: 'o', edgeId });
@@ -389,8 +389,8 @@ describe('S-8 где имя не меняется', () => {
   });
 });
 
-describe('S-9 одно нажатие - один шаг (стор)', () => {
-  it('три отмены и три повтора', () => {
+describe('one press is one step (store)', () => {
+  it('three undos and three redos', () => {
     const stage = storeOf({ e1: [order()] });
     const bytes = () => [
       serializeSchema(stage.store.getState().schema),
@@ -427,7 +427,7 @@ describe('S-9 одно нажатие - один шаг (стор)', () => {
   });
 });
 
-describe('S-10 очередь с 200 сообщениями', () => {
+describe('a queue with 200 messages', () => {
   /** Counts how often the list of e2 and the edges of the schema are read */
   function counted(rest: string[]) {
     const e1 = [message('o', 'Order')];
@@ -467,7 +467,7 @@ describe('S-10 очередь с 200 сообщениями', () => {
     return { reads, name: list(doc, 'e1')[1]!['name'], total: e1.length + e2.length - 1 };
   }
 
-  it('дубль OrderCopy200, очередь обойдена столько же раз', () => {
+  it('duplicating OrderCopy200 walks the queue the same number of times', () => {
     const many = counted([
       'OrderCopy',
       ...Array.from({ length: 198 }, (_, i) => `OrderCopy${i + 2}`),
@@ -482,9 +482,9 @@ describe('S-10 очередь с 200 сообщениями', () => {
   });
 });
 
-describe('необычные имена и пустые суффиксы', () => {
+describe('unusual names and empty suffixes', () => {
   it.each(['constructor', '__proto__', 'toString', 'prototype', 'ЗаказКопия', 'x'.repeat(10_000)])(
-    'имя %#',
+    'name %#',
     (name) => {
       const one = dup(file({ e1: [message('o', name)] }));
       const two = dup(one.doc);
@@ -493,7 +493,7 @@ describe('необычные имена и пустые суффиксы', () =>
     },
   );
 
-  it('пустой суффикс имени: дубль не сливается с исходным', () => {
+  it('an empty name suffix: the duplicate does not merge with the original', () => {
     const one = dup(
       file({ e1: [order()] }),
       { contractId: 'o', edgeId: 'e1' },

@@ -78,7 +78,7 @@ const VIEWPORTS = [
 
 for (const viewportSize of VIEWPORTS) {
   test.describe(`${viewportSize.width}x${viewportSize.height}`, () => {
-    test(`R1 Enter x20 on 100%: 20 distinct places in rows, inside the sheet, off the stamp`, async ({
+    test('Enter x20 on 100%: 20 distinct places in rows, inside the sheet, off the title block', async ({
       page,
     }, info) => {
       await openEmptySheet(page, { project: 'Rows', url: '/', viewport: viewportSize });
@@ -111,7 +111,7 @@ for (const viewportSize of VIEWPORTS) {
       );
     });
 
-    test(`R2 mixed types incl. note: no overlaps, inside, off the stamp, rows`, async ({
+    test('mixed types incl. note: no overlaps, inside, off the title block, rows', async ({
       page,
     }) => {
       await openEmptySheet(page, { project: 'Mixed', url: '/', viewport: viewportSize });
@@ -128,7 +128,7 @@ for (const viewportSize of VIEWPORTS) {
       expectRows(boxes, 3);
     });
 
-    test(`R3 zoomed in: Enter x6 stays inside the visible sheet, off the stamp`, async ({
+    test('zoomed in: Enter x6 stays inside the visible sheet, off the title block', async ({
       page,
     }) => {
       await openEmptySheet(page, { project: 'Zoom', url: '/', viewport: viewportSize });
@@ -157,7 +157,7 @@ for (const viewportSize of VIEWPORTS) {
       }
     });
 
-    test(`R6 panned sheet: Enter x6 stays inside the visible sheet, off the stamp`, async ({
+    test('panned sheet: Enter x6 stays inside the visible sheet, off the title block', async ({
       page,
     }) => {
       await openEmptySheet(page, { project: 'Pan', url: '/', viewport: viewportSize });
@@ -180,7 +180,7 @@ for (const viewportSize of VIEWPORTS) {
       expectRows(boxes, 2);
     });
 
-    test(`R4 zoomed out: Enter x20 stays inside, off the stamp`, async ({ page }) => {
+    test('zoomed out: Enter x20 stays inside, off the title block', async ({ page }) => {
       await openEmptySheet(page, { project: 'ZoomOut', url: '/', viewport: viewportSize });
       const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
 
@@ -202,9 +202,7 @@ for (const viewportSize of VIEWPORTS) {
       expectRows(boxes);
     });
 
-    test(`R7 zoomed in, view full: Enter x9 never piles two nodes on one place`, async ({
-      page,
-    }) => {
+    test('zoomed in, view full: Enter x9 never piles two nodes on one place', async ({ page }) => {
       await openEmptySheet(page, { project: 'ZoomFull', url: '/', viewport: viewportSize });
       const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
 
@@ -224,7 +222,9 @@ for (const viewportSize of VIEWPORTS) {
       expect(places.size, '9 distinct places').toBe(9);
     });
 
-    test(`R5 full view: Enter x60 never leaves the sheet or enters the stamp`, async ({ page }) => {
+    test('full view: Enter x60 never leaves the sheet or enters the title block', async ({
+      page,
+    }) => {
       await openEmptySheet(page, { project: 'Full', url: '/', viewport: viewportSize });
       const boxes: Box[] = [];
 

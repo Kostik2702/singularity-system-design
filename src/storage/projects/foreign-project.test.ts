@@ -175,7 +175,7 @@ function refused(hasContracts: boolean) {
   return refusal;
 }
 
-describe('another project in the folder (SSD-799)', () => {
+describe('another project in the folder', () => {
   it.each(Object.keys(writers))('%s: refused, the folder is as it was', async (name) => {
     const context = await swapped();
     const before = await tree(context.storage);
@@ -248,7 +248,7 @@ describe('another project in the folder (SSD-799)', () => {
   });
 });
 
-describe('the folder is swapped between two reads of project.json (SSD-799)', () => {
+describe('the folder is swapped between two reads of project.json', () => {
   const between: [string, (context: Context) => Promise<{ ok: boolean }>][] = [
     ['save X', writers['save X']!],
     ['rename X', writers['rename X']!],
@@ -287,7 +287,7 @@ describe('the folder is swapped between two reads of project.json (SSD-799)', ()
   });
 });
 
-describe('a project that appears in the folder being created (SSD-799)', () => {
+describe('a project that appears in the folder being created', () => {
   const foreign = JSON.stringify({
     formatVersion: 1,
     id: 'prj_theirs',

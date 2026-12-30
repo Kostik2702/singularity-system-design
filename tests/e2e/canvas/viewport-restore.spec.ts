@@ -68,7 +68,7 @@ async function watchViewports(page: Page): Promise<void> {
 function expectSameView(after: View, before: View): void {
   expect(Math.abs(after.x - before.x), 'x').toBeLessThanOrEqual(1);
   expect(Math.abs(after.y - before.y), 'y').toBeLessThanOrEqual(1);
-  expect(Math.abs(after.zoom - before.zoom), 'масштаб').toBeLessThan(0.005);
+  expect(Math.abs(after.zoom - before.zoom), 'zoom').toBeLessThan(0.005);
 }
 
 function expectFramesAt(seen: string[], before: View): void {
@@ -78,16 +78,16 @@ function expectFramesAt(seen: string[], before: View): void {
       transform,
     )!;
 
-    expect(Math.abs(Number(match[1]) - before.x), `кадр ${transform}: x`).toBeLessThanOrEqual(1);
-    expect(Math.abs(Number(match[2]) - before.y), `кадр ${transform}: y`).toBeLessThanOrEqual(1);
-    expect(Math.abs(Number(match[3]) - before.zoom), `кадр ${transform}: масштаб`).toBeLessThan(
+    expect(Math.abs(Number(match[1]) - before.x), `frame ${transform}: x`).toBeLessThanOrEqual(1);
+    expect(Math.abs(Number(match[2]) - before.y), `frame ${transform}: y`).toBeLessThanOrEqual(1);
+    expect(Math.abs(Number(match[3]) - before.zoom), `frame ${transform}: zoom`).toBeLessThan(
       0.005,
     );
   }
 }
 
-test.describe('вид листа после возврата', () => {
-  test('S-01.6 масштаб и сдвиг совпадают до 1 px, связь выделена, нет кадра с fitView', async ({
+test.describe('the sheet view after returning', () => {
+  test('zoom and offset match within 1 px, the edge is selected, no frame with fitView', async ({
     page,
   }) => {
     await openWorld(page, AUTH_WORLD);
@@ -95,7 +95,7 @@ test.describe('вид листа после возврата', () => {
     await pan(page, -60, -35);
     const before = await viewOf(page);
 
-    expect(before.zoom, 'масштаб изменён (не 100 %)').toBeGreaterThan(1.4);
+    expect(before.zoom, 'the zoom is changed (not 100 %)').toBeGreaterThan(1.4);
     await selectEdge(page, 'Web App', 'Auth Service');
     const selectedBefore = await viewOf(page);
 
@@ -114,7 +114,7 @@ test.describe('вид листа после возврата', () => {
       () => (window as unknown as { __viewports: string[] }).__viewports,
     );
 
-    expect(seen.length, 'контроль: наблюдатель увидел появление листа').toBeGreaterThan(0);
+    expect(seen.length, 'control: the observer saw the sheet appear').toBeGreaterThan(0);
 
     expectFramesAt(seen, before);
 
@@ -127,7 +127,7 @@ test.describe('вид листа после возврата', () => {
     await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
   });
 
-  test('S-01.6 негатив: без входа в контракты вид листа не меняется от переключения выделения', async ({
+  test('negative: without entering contracts, switching the selection does not change the sheet view', async ({
     page,
   }) => {
     await openWorld(page, AUTH_WORLD);

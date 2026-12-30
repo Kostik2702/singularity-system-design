@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { A, arrive, calm, createWorld } from '@tests/editor/held/support';
 
-describe('S-17: asked while the chosen schema is being read, done after it (SSD-949)', () => {
+describe('asked while the chosen schema is being read, done after it', () => {
   it.each([
     ['the deletion of another one', 'remove'],
     ['the choice of a third one', 'select'],

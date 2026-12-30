@@ -113,7 +113,7 @@ function notice(stage: Stage) {
   return stage.session.getSnapshot().notice;
 }
 
-describe('S-9 the end of the drag got lost', () => {
+describe('the end of the drag got lost', () => {
   it('X stays for as long as it takes; the first move without a button opens an empty Z', async () => {
     const stage = await createWorld();
     const press = take();
@@ -278,7 +278,7 @@ describe('the press that is held while the creation or the renaming goes on', ()
   });
 });
 
-it('S-5 a type chosen while X is written before the creation goes to Z', async () => {
+it('a type chosen while X is written before the creation goes to Z', async () => {
   const stage = await createWorld({ autosave: true });
 
   shift(stage);
@@ -296,7 +296,7 @@ it('S-5 a type chosen while X is written before the creation goes to Z', async (
   expect(await typesIn(stage, SCHEMA_X.file)).toEqual(OF_X);
 });
 
-it('S-15 autosave, every write of X is refused: asked once, at the release; "Save" puts the type into Z', async () => {
+it('autosave, every write of X is refused: asked once, at the release; "Save" puts the type into Z', async () => {
   const stage = await createWorld({ autosave: true });
 
   shift(stage);
@@ -324,7 +324,7 @@ it('S-15 autosave, every write of X is refused: asked once, at the release; "Sav
 it.each([
   ['an edit of the sheet', (stage: Stage) => shift(stage)],
   ['the refused write', () => {}],
-])('FR-7 every write of X is refused and X stays by %s', async (_, act) => {
+])('every write of X is refused and X stays by %s', async (_, act) => {
   const stage = await createWorld({ autosave: true });
 
   stage.dispatch({ type: 'updateNode', id: 'n_1', patch: { name: 'Edited' } });
@@ -350,7 +350,7 @@ it.each([
   expect(stage.status()).toBe('error');
 });
 
-describe('S-17 Z did not open: the type is nowhere and does not come up at the next creation', () => {
+describe('Z did not open: the type is nowhere and does not come up at the next creation', () => {
   const other = (stage: Stage) =>
     stage.world
       .raw()
@@ -450,7 +450,7 @@ describe('S-17 Z did not open: the type is nowhere and does not come up at the n
   });
 });
 
-it('S-19 Z is made, X stays because its contracts are not written: the type is nowhere', async () => {
+it('Z is made, X stays because its contracts are not written: the type is nowhere', async () => {
   const stage = await createWorld();
   const opened = stage.open();
 
@@ -479,7 +479,7 @@ it('S-19 Z is made, X stays because its contracts are not written: the type is n
   expect([openName(stage), types(stage)]).toEqual(['next', []]);
 });
 
-describe('S-22 the window is closed right after the drop, autosave', () => {
+describe('the window is closed right after the drop, autosave', () => {
   it('the window closes, the node is in the file of Z', async () => {
     const stage = await edited({ autosave: true });
 
@@ -500,7 +500,7 @@ describe('S-22 the window is closed right after the drop, autosave', () => {
 });
 
 // The lists of the actions without a gesture were taken by this very file on 45e43ca, before the change of the ticket.
-describe('S-26, S-30 the journal of the storage', () => {
+describe('the journal of the storage', () => {
   const CREATE = [
     'exists project.json',
     'readText project.json',
@@ -599,7 +599,7 @@ describe('S-26, S-30 the journal of the storage', () => {
 
 // The second check. A type is offered at every access to the storage and at every news of the session, so also at the
 // last moment before the operation ends; what was accepted must be on one sheet, each once.
-describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
+describe('a type accepted at any moment', () => {
   /** Offers a type at every news and at every write; the number of those accepted. */
   const offering = (stage: Stage) => {
     let accepted = 0;
@@ -710,7 +710,7 @@ describe('FR-1, FR-2, FR-8, FR-11 a type accepted at any moment', () => {
   );
 });
 
-describe('FR-11 the window is closed right after a renaming by a press outside', () => {
+describe('the window is closed right after a renaming by a press outside', () => {
   it.each([true, false])(
     'autosave %s: the node is written, or it is asked about',
     async (isAutosaveOn) => {
@@ -740,7 +740,7 @@ describe('FR-11 the window is closed right after a renaming by a press outside',
   );
 });
 
-describe('FR-7 no autosave, the press that began the creation went to "Save"', () => {
+describe('no autosave, the press that began the creation went to "Save"', () => {
   const WRITES = [
     ['is written at once', { ms: 0, refused: false, questionsAsked: 0 }],
     ['is written for 3 s', { ms: 3000, refused: false, questionsAsked: 0 }],

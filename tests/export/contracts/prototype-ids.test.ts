@@ -89,7 +89,7 @@ function expectConsistent(spec: Spec, messages: number) {
   }
 }
 
-describe('SSD-546: prototype-like ids in the contracts export', () => {
+describe('prototype-like ids in the contracts export', () => {
   it('queue ids __proto__, constructor, toString: 3 queues, 3 headings, no merge', () => {
     expectConsistent(
       {

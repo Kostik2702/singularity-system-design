@@ -284,8 +284,8 @@ function expectWindowKept(close: ReturnType<typeof requestClose>) {
   expect(screen.queryByTestId('close-guard-dialog')).toBeNull();
 }
 
-describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', () => {
-  it('H1 crit.1 "Cancel" (mouse): window open, the typed text in the field, focus back in the field, disk unchanged; Tab then asks "Rename?"', async () => {
+describe('group > 1, the close question is asked', () => {
+  it('"Cancel" (mouse): window open, text and focus in the field, disk unchanged; Tab then asks "Rename?"', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
 
@@ -306,7 +306,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(nameField().value).toBe('OrderCreatedX');
   });
 
-  it('H2 crit.1 "Cancel" by Escape (keyboard): the typed text stays in the field', async () => {
+  it('"Cancel" by Escape (keyboard): the typed text stays in the field', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
 
@@ -319,7 +319,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
   });
 
-  it('H3 crit.1 the "Rename?" question was already open: close -> "Cancel" keeps the text AND the question', async () => {
+  it('the "Rename?" question was already open: close → "Cancel" keeps the text and the question', async () => {
     const rig = await typedWithQuestion();
 
     await rig.user.tab();
@@ -335,7 +335,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
   });
 
-  it('H4 crit.2 "Don\'t save": window destroyed, no file written, the draft is not in the document either', async () => {
+  it('"Don\'t save": window destroyed, no file written, the draft is not in the document either', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
 
@@ -352,7 +352,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(rig.writes).toEqual([]);
   });
 
-  it('H5 crit.2 "Save and close": the schema is saved, the window destroyed, the draft is NOT in file C', async () => {
+  it('"Save and close": the schema is saved, the window destroyed, the draft is not in file C', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
 
@@ -364,7 +364,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
   });
 
-  it('H6 the save of "Save and close" fails: the question again, "Cancel" -> the text in the field, Tab asks "Rename?"', async () => {
+  it('the save of "Save and close" fails: the question again, "Cancel" → text stays, Tab asks "Rename?"', async () => {
     const rig = await typedWithQuestion();
 
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -388,7 +388,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(await screen.findByText(RENAME_QUESTION)).toBeTruthy();
   });
 
-  it('H7 a second close request while the question is open: refused at once; "Cancel" on the first keeps the text and lets the hold go', async () => {
+  it('a second close request during the question is refused; "Cancel" on the first keeps text, ends hold', async () => {
     const rig = await typedWithQuestion();
     const first = requestClose();
 
@@ -415,7 +415,7 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
     expect(await screen.findByText(RENAME_QUESTION)).toBeTruthy();
   });
 
-  it('H8 destroy() refused after "Don\'t save" (onCloseFailed): the window stays; the hold is let go, Tab asks "Rename?"', async () => {
+  it('destroy refused after "Don\'t save" (onCloseFailed): window stays, hold ends, Tab asks "Rename?"', async () => {
     const rig = await typedWithQuestion();
 
     tauri.destroy.mockRejectedValueOnce(new Error('refused'));
@@ -434,8 +434,8 @@ describe('SSD-590: group > 1, the close question is asked (crit. 1, 2, R2-4)', (
   });
 });
 
-describe('SSD-590: the Channel field of the same group (crit. 1)', () => {
-  it('H12 crit.1 Channel, group 2: "Cancel" keeps the typed channel in the field, disk unchanged', async () => {
+describe('the Channel field of the same group', () => {
+  it('the Channel field, group of two: "Cancel" keeps the typed channel in the field, disk unchanged', async () => {
     const rig = await setup({ autosave: false, peer: 'OrderCreated' });
 
     await rig.dirtySchema();
@@ -456,8 +456,8 @@ describe('SSD-590: the Channel field of the same group (crit. 1)', () => {
   });
 });
 
-describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
-  it('H9 crit.3 group > 1, nothing else unsaved: no question, destroyed, nothing written', async () => {
+describe('no question / group of one', () => {
+  it('group > 1, nothing else unsaved: no question, destroyed, nothing written', async () => {
     const rig = await setup({ autosave: false, peer: 'OrderCreated' });
 
     await rig.enter();
@@ -471,7 +471,7 @@ describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
   });
 
-  it('H10 crit.5 group 1 with a schema change: question; "Cancel" -> the name stays put in the document, one Ctrl+Z takes it back', async () => {
+  it('group of one, schema changed: question; "Cancel" → the name stays, one Ctrl+Z takes it back', async () => {
     const rig = await setup({ autosave: false, peer: 'Other' });
 
     await rig.dirtySchema();
@@ -490,7 +490,7 @@ describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
     await waitFor(() => expect(nameField().value).toBe('OrderCreated'));
   });
 
-  it('H11 crit.5 group 1 with a schema change: "Save and close" writes the typed name to C', async () => {
+  it('group of one with a schema change: "Save and close" writes the typed name to C', async () => {
     const rig = await setup({ autosave: false, peer: 'Other' });
 
     await rig.dirtySchema();
@@ -506,8 +506,8 @@ describe('SSD-590: no question / group 1 (crit. 3, 5)', () => {
   });
 });
 
-describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', () => {
-  it('X1 a click on the overlay of the question: the window stays or closes, but the typed text is never reverted while it stays', async () => {
+describe('exploratory: keyboard, overlay, repeated close, autosave on', () => {
+  it("a click on the question's overlay never reverts the typed text while the window stays", async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
     const dialog = await screen.findByTestId('close-guard-dialog');
@@ -529,7 +529,7 @@ describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', 
     expect(nameField().value).toBe('OrderCreatedX');
   });
 
-  it('X2 keyboard only: Tab to "Cancel" in the question, Enter: the typed text stays', async () => {
+  it('keyboard only: Tab to "Cancel" in the question, Enter: the typed text stays', async () => {
     const rig = await typedWithQuestion();
     const close = requestClose();
 
@@ -547,7 +547,7 @@ describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', 
     expect(nameField().value).toBe('OrderCreatedX');
   });
 
-  it('X3 close -> "Cancel" -> type more -> close -> "Cancel" -> close -> "Don\'t save": text kept each time, never on disk', async () => {
+  it('close, "Cancel", type more, close, "Cancel", close, "Don\'t save": text kept, never on disk', async () => {
     const rig = await typedWithQuestion();
     const first = requestClose();
 
@@ -571,7 +571,7 @@ describe('SSD-590 exploratory: keyboard, overlay, repeated close, autosave on', 
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
   });
 
-  it('X4 autosave on, schema change, group 2: the schema is written, no question, destroyed, the draft not in C', async () => {
+  it('autosave on, schema change, group of two: schema written, no question, destroyed, draft not in C', async () => {
     const rig = await setup({ autosave: true, peer: 'OrderCreated' });
 
     await rig.dirtySchema();

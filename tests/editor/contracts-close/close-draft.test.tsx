@@ -241,8 +241,8 @@ function requestClose() {
   return { settled, prevented: () => isPrevented };
 }
 
-describe('SSD-568: Tauri close request with a typed queue message name (real guard)', () => {
-  it('T1 group 1, autosave on: no question, window destroyed, name in file C', async () => {
+describe('Tauri close request with a typed queue message name (real guard)', () => {
+  it('group of one, autosave on: no question, window destroyed, name in file C', async () => {
     const rig = await setup({ isAutosaveOn: true, peer: 'Other' });
 
     await rig.enter();
@@ -255,7 +255,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     expect(await rig.namesOnDisk()).toEqual(['OrderCreatedX', 'Other']);
   });
 
-  it('T2 group 1, autosave off: the question is asked; "Save" writes the name to C and closes', async () => {
+  it('group of one, autosave off: the question is asked; "Save" writes the name to C and closes', async () => {
     const rig = await setup({ isAutosaveOn: false, peer: 'Other' });
 
     await rig.enter();
@@ -269,7 +269,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     expect(await rig.namesOnDisk()).toEqual(['OrderCreatedX', 'Other']);
   });
 
-  it('T3 group 1, autosave off: "Discard" closes and C is untouched', async () => {
+  it('group of one, autosave off: "Discard" closes and C is untouched', async () => {
     const rig = await setup({ isAutosaveOn: false, peer: 'Other' });
 
     await rig.enter();
@@ -285,7 +285,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'Other']);
   });
 
-  it('T4 group 1, autosave off: "Cancel" keeps the window, C untouched, the field keeps the typed name; Ctrl+Z restores', async () => {
+  it('group of one, autosave off: "Cancel" keeps the window, C and the typed name; Ctrl+Z restores', async () => {
     const rig = await setup({ isAutosaveOn: false, peer: 'Other' });
 
     await rig.enter();
@@ -316,7 +316,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     expect(tauri.destroy).toHaveBeenCalledTimes(1);
   });
 
-  it('T5 group > 1, autosave off: no question, window destroyed, both names unchanged, no rename question', async () => {
+  it('group > 1, autosave off: no question, window destroyed, both names unchanged, no rename question', async () => {
     const rig = await setup({ isAutosaveOn: false, peer: 'OrderCreated' });
 
     await rig.enter();
@@ -331,7 +331,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
   });
 
-  it('T5c control: group > 1, Ctrl+S with the same draft DOES show the rename question (the absence query can find it)', async () => {
+  it('control: group > 1, Ctrl+S with the same draft does show the rename question', async () => {
     const rig = await setup({ isAutosaveOn: false, peer: 'OrderCreated' });
 
     await rig.enter();
@@ -340,7 +340,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     expect(await screen.findByText(/Rename the message on/)).not.toBeNull();
   });
 
-  it('T6 group > 1, autosave on: no question, window destroyed, C not rewritten with a rename', async () => {
+  it('group > 1, autosave on: no question, window destroyed, C not rewritten with a rename', async () => {
     const rig = await setup({ isAutosaveOn: true, peer: 'OrderCreated' });
 
     await rig.enter();
@@ -353,7 +353,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     expect(await rig.namesOnDisk()).toEqual(['OrderCreated', 'OrderCreated']);
   });
 
-  it('T7 exit the contracts view and enter again, type, close (autosave on): the name reaches C exactly once', async () => {
+  it('leave the contracts view, re-enter, type, close (autosave on): the name reaches C exactly once', async () => {
     const rig = await setup({ isAutosaveOn: true, peer: 'Other' });
 
     await rig.enter();
@@ -368,7 +368,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     expect(await rig.namesOnDisk()).toEqual(['OrderCreatedX', 'Other']);
   });
 
-  it('T8 no draft, contracts view open, autosave off: no question (the hook adds nothing unsaved)', async () => {
+  it('no draft, contracts view open, autosave off: no question (the hook adds nothing unsaved)', async () => {
     const rig = await setup({ isAutosaveOn: false, peer: 'Other' });
 
     await rig.enter();
@@ -381,7 +381,7 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
     expect(rig.contractsWrites()).toBe(before);
   });
 
-  it('T9 typed in contracts, left the view (field unmount commits), autosave off: the question is asked (control of the unmount path)', async () => {
+  it('typed in contracts, then left the view (unmount commits), autosave off: the question is asked', async () => {
     const rig = await setup({ isAutosaveOn: false, peer: 'Other' });
 
     await rig.enter();
@@ -397,8 +397,8 @@ describe('SSD-568: Tauri close request with a typed queue message name (real gua
   });
 });
 
-describe('SSD-568 return: a second close request after the first one kept the window (group 1)', () => {
-  it('T10 autosave off: close -> "Cancel" -> type again -> close -> "Save": C holds the SECOND draft', async () => {
+describe('a second close request after the first one kept the window (group of one)', () => {
+  it('autosave off: close → "Cancel" → type again → close → "Save": C holds the second draft', async () => {
     const rig = await setup({ isAutosaveOn: false, peer: 'Other' });
 
     await rig.enter();
@@ -420,7 +420,7 @@ describe('SSD-568 return: a second close request after the first one kept the wi
     expect(await rig.namesOnDisk()).toEqual(['OrderCreatedXY', 'Other']);
   });
 
-  it('T10b autosave off: close -> "Cancel" -> Ctrl+S (C = first draft) -> type again -> close: the question IS asked, "Save" -> C holds the SECOND draft', async () => {
+  it('autosave off: close, "Cancel", Ctrl+S, type again, close: asks, "Save" puts the second draft in C', async () => {
     const rig = await setup({ isAutosaveOn: false, peer: 'Other' });
 
     await rig.enter();
@@ -444,7 +444,7 @@ describe('SSD-568 return: a second close request after the first one kept the wi
     expect(await rig.namesOnDisk()).toEqual(['OrderCreatedXY', 'Other']);
   });
 
-  it('T11 autosave on, the first write of C fails: question -> "Cancel" -> type again -> close: no question, C holds the SECOND draft', async () => {
+  it('autosave on, first write of C fails: "Cancel", type again, close: no question, C has the new draft', async () => {
     const rig = await setup({ isAutosaveOn: true, peer: 'Other' });
 
     await rig.enter();
@@ -466,7 +466,7 @@ describe('SSD-568 return: a second close request after the first one kept the wi
     expect(await rig.namesOnDisk()).toEqual(['OrderCreatedXY', 'Other']);
   });
 
-  it('T12 autosave on, destroy() refused: the window stays -> type again -> close: C holds the SECOND draft', async () => {
+  it('autosave on, destroy refused: the window stays → type again → close: C holds the second draft', async () => {
     const rig = await setup({ isAutosaveOn: true, peer: 'Other' });
 
     await rig.enter();

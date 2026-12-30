@@ -26,9 +26,9 @@ interface TestWindow {
   dialog: string;
 }
 const WINS: TestWindow[] = [
-  { title: 'настройки', opener: 'btn-settings', closer: 'settings-done', dialog: 'settings-done' },
-  { title: 'экспорт', opener: 'btn-export', closer: 'export-cancel', dialog: 'export-dialog' },
-  { title: 'уход', opener: 'btn-back', closer: 'leave-cancel', dialog: 'leave-dialog' },
+  { title: 'settings', opener: 'btn-settings', closer: 'settings-done', dialog: 'settings-done' },
+  { title: 'export', opener: 'btn-export', closer: 'export-cancel', dialog: 'export-dialog' },
+  { title: 'leaving', opener: 'btn-back', closer: 'leave-cancel', dialog: 'leave-dialog' },
 ];
 
 function readActive(page: Page) {
@@ -52,7 +52,7 @@ async function setup(page: Page) {
   await expect(nameField(page)).toBeFocused();
 }
 
-test('Эталон одного шага: ввод и щелчок по пустому листу, одна отмена возвращает исходное имя', async ({
+test('the reference of one step: typing and a click on the empty sheet, one undo restores the old name', async ({
   page,
 }) => {
   await setup(page);
@@ -65,7 +65,7 @@ test('Эталон одного шага: ввод и щелчок по пуст
 
 for (const testWindow of WINS) {
   for (const mode of ['mouse', 'programmatic'] as const) {
-    test(`${testWindow.title} / ${mode}: поле теряет фокус, ввод после закрытия, один шаг, отмена под окном`, async ({
+    test(`${testWindow.title} / ${mode}: field loses focus, typing after close, one step, undo under the window`, async ({
       page,
     }) => {
       await setup(page);
@@ -110,7 +110,7 @@ for (const testWindow of WINS) {
 }
 
 // A window with no autofocus (attributes on #root, as in overlay-undo.spec.ts): the field keeps focus
-test('окно без забора фокуса: поле теряет фокус, ввод один раз, после закрытия ввод работает', async ({
+test('a window that takes no focus: the field loses focus, typed once, typing works after closing', async ({
   page,
 }) => {
   await setup(page);

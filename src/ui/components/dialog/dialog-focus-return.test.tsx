@@ -75,8 +75,8 @@ function Harness() {
   );
 }
 
-describe('Dialog: возврат фокуса на триггер Select', () => {
-  it('окно, открытое с body после закрытия списка, не возвращает фокус на прежний триггер', async () => {
+describe('Dialog: focus return to the Select trigger', () => {
+  it('a dialog opened from body after the list closes does not return focus to the old trigger', async () => {
     render(<Harness />);
     const trigger = screen.getByRole('combobox', { name: 'Type' });
 
@@ -94,7 +94,7 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
     expect(document.activeElement).not.toBe(trigger);
   });
 
-  it('в StrictMode Cancel возвращает фокус на триггер Select', async () => {
+  it('in StrictMode Cancel returns focus to the Select trigger', async () => {
     render(
       <StrictMode>
         <Harness />
@@ -110,7 +110,7 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
-  it('триггер, запомненный при фокусе на пункте, сбрасывается при открытии окна и не возвращается во второй раз', async () => {
+  it('a trigger remembered on option focus is reset when the dialog opens and is not returned twice', async () => {
     render(<Harness />);
     const trigger = screen.getByRole('combobox', { name: 'Type' });
     const outside = screen.getByRole('button', { name: 'Outside' });
@@ -150,7 +150,7 @@ describe('Dialog: возврат фокуса на триггер Select', () =>
     }
   });
 
-  it('после unmount слушатель focusin снят тем же обработчиком, что был добавлен', () => {
+  it('after unmount the focusin listener is removed with the same handler that was added', () => {
     const add = vi.spyOn(document, 'addEventListener');
     const remove = vi.spyOn(document, 'removeEventListener');
     const { unmount } = render(<Dialog open={false} title="Confirm" />);

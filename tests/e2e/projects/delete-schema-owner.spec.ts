@@ -112,7 +112,7 @@ async function deleteOrders(page: Page): Promise<void> {
   await expect(page.getByText('Не удалось удалить схему')).toHaveCount(0);
 }
 
-test('S-20 a schema whose file holds another one is deleted, the content of the live one stays on the disk', async ({
+test('a schema whose file holds another one is deleted, the content of the live one stays on the disk', async ({
   page,
 }) => {
   await openShop(page, TEXT_B, TEXT_A);

@@ -330,15 +330,15 @@ async function expectWheelReachesEnd(
   await expect.poll(() => fullyVisible(cancelButton(page))).toBe(true);
 }
 
-test.describe('SSD-906 окно выбора сообщения', () => {
+test.describe('message picking dialog', () => {
   const PICKS: [string, number][] = [
-    ['первое после «Нового»', 0],
-    ['тридцатое', 29],
-    ['последнее', 59],
+    ['the first after "New"', 0],
+    ['the thirtieth', 29],
+    ['the last', 59],
   ];
 
   for (const [label, index] of PICKS) {
-    test(`S-1 выбор мышью при 60 сообщениях: ${label}`, async ({ page }) => {
+    test(`mouse selection among 60 messages: ${label}`, async ({ page }) => {
       const { contractsPath } = await openPick(page, many(60));
 
       await expect(cards(page).first()).toBeChecked();
@@ -363,7 +363,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
     });
   }
 
-  test('S-2 одной клавиатурой: каждая карточка и рамка видны, Enter ставит последнее', async ({
+  test('keyboard only: every card and focus ring is visible, Enter picks the last one', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -403,7 +403,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
     [4, false],
     [5, true],
   ] as const) {
-    test(`S-4 граница прокрутки: ${count} сообщений`, async ({ page }) => {
+    test(`scroll border: ${count} messages`, async ({ page }) => {
       await openPick(page, many(count));
       const list = await scroller(page);
 
@@ -424,7 +424,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
 
   // With nothing to choose from there is one card, and only the usual gap lies between it and the buttons
   for (const count of [0, 1]) {
-    test(`FR-3 без пустого места под списком: чужих сообщений ${count}`, async ({ page }) => {
+    test(`no empty space under the list: ${count} foreign messages`, async ({ page }) => {
       await openPick(page, many(count));
       const card = (await cards(page).last().boundingBox())!;
       const add = (await addButton(page).boundingBox())!;
@@ -434,7 +434,7 @@ test.describe('SSD-906 окно выбора сообщения', () => {
   }
 
   for (const field of ['name', 'channel'] as const) {
-    test(`S-5 слово из 200 букв переносится внутри карточки: ${field}`, async ({ page }) => {
+    test(`a 200-letter word wraps inside the card: ${field}`, async ({ page }) => {
       const [first, ...rest] = many(3);
       // The name "AAA…" stays the first in the order
       const long = field === 'name' ? 'A'.repeat(200) : LONG;
@@ -481,9 +481,9 @@ test.describe('SSD-906 окно выбора сообщения', () => {
 
   for (const [label, queue, isPanelScrolling] of [
     ['Orders Queue', undefined, false],
-    ['из 200 букв', LONG, true],
+    ['of 200 letters', LONG, true],
   ] as const) {
-    test(`S-6 окно 480 x 300, имя очереди ${label}`, async ({ page }) => {
+    test(`window 480 x 300, queue name ${label}`, async ({ page }) => {
       await openPick(page, many(60), { queue, isShrunk: true });
       const list = await scroller(page);
       const first = (await cards(page).first().boundingBox())!;

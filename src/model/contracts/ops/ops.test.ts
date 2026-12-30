@@ -202,7 +202,7 @@ describe('setContractValue', () => {
   const set = (path: (string | number | { id: string })[], value: unknown, contractsDoc: Doc) =>
     setContractValue(contractsDoc, graph, { edgeId: 'web', contractId: 'a', path, value });
 
-  it('replaces and adds a value, nothing is trimmed (А-06)', () => {
+  it('replaces and adds a value, nothing is trimmed', () => {
     const next = run(doc, (draft) => set(['title'], '  New \n', draft));
 
     expect(list(next, 'web')[0]!['title']).toBe('  New \n');
@@ -495,7 +495,7 @@ describe('removeContract', () => {
   });
 });
 
-describe('duplicateContract (FR-126, FR-127)', () => {
+describe('duplicateContract', () => {
   const dup = (edgeId: string, contractId: string, contractsDoc: Doc) =>
     duplicateContract(contractsDoc, graph, {
       edgeId,
@@ -519,7 +519,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
     expect(list(next, 'web')[0]).toEqual(source);
   });
 
-  it('without a title the copy has none (S-21.2)', () => {
+  it('without a title the copy has none', () => {
     const doc = docOf({ web: [createHttpEntry('a'), createHttpEntry('b', { title: '' })] });
 
     expect(
@@ -536,7 +536,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
     ).toEqual({ ...createHttpEntry('b', { title: '' }), id: 'copy' });
   });
 
-  it('a message of a queue gets a new name; the copy is a message of its own (FR-127)', () => {
+  it('a message of a queue gets a new name; the copy is a message of its own', () => {
     const doc = docOf({
       out: [
         createMessage('a', 'OrderCreated', {
@@ -674,7 +674,7 @@ describe('duplicateContract (FR-126, FR-127)', () => {
   });
 });
 
-describe('moveContract (FR-128)', () => {
+describe('moveContract', () => {
   const doc = docOf({ web: [createHttpEntry('a'), createHttpEntry('b'), createHttpEntry('c')] });
   const move = (id: string, to: number, contractsDoc: Doc) =>
     moveContract(contractsDoc, graph, { edgeId: 'web', contractId: id, to });
@@ -716,7 +716,7 @@ describe('moveContract (FR-128)', () => {
   });
 });
 
-describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, FR-40)', () => {
+describe('parts: addContractPart, removeContractPart, moveContractPart', () => {
   const doc = docOf({
     web: [
       createHttpEntry('a', {
@@ -870,7 +870,7 @@ describe('parts: addContractPart, removeContractPart, moveContractPart (FR-33, F
   });
 });
 
-describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-74, Р-03)', () => {
+describe('a message of a queue: the group is written as one', () => {
   const shared = {
     title: 'Created',
     description: 'd',
@@ -1014,7 +1014,7 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
     }
   });
 
-  it('a rename changes the name and the channel on every edge of the queue (FR-74)', () => {
+  it('a rename changes the name and the channel on every edge of the queue', () => {
     const renamed = run(copies(), (draft) =>
       setCopy({ path: ['name'], value: 'OrderPlaced', edgeId: 'in', contractId: 'b' }, draft),
     );
@@ -1110,7 +1110,7 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
     );
   });
 
-  it('FR-73: removing a copy takes only the participation; the content stays', () => {
+  it('removing a copy takes only the participation; the content stays', () => {
     const next = run(copies(), (draft) =>
       removeContract(draft, graph, { edgeId: 'out', contractId: 'a' }),
     );
@@ -1123,7 +1123,7 @@ describe('a message of a queue: the group is written as one (ОВ-01, FR-70, FR-
   });
 });
 
-describe('a message of a queue whose copies have other part ids (SSD-526)', () => {
+describe('a message of a queue whose copies have other part ids', () => {
   // The same data on three edges; every copy has ids of its own for its parts. They are one group.
   const parts = (tag: string) => [
     { id: `${tag}1`, name: 'id', type: 'string', required: true },
@@ -1649,7 +1649,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
     ]);
   });
 
-  it('clearing the name of a group is written to the group (FR-74); the copies are then apart, each one a group of one', () => {
+  it('clearing the name of a group is written to the group; the copies are then apart, each one a group of one', () => {
     const doc = docOf({ out: [message('a', 'Order')], in: [message('b', 'Order')] });
     const next = run(doc, (draft) =>
       setNameless({ path: ['name'], value: '', edgeId: 'out', contractId: 'a' }, draft),
@@ -1674,7 +1674,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
     expect(list(next, 'in')[0]!['description']).toBe('new');
   });
 
-  it('FR-71: a message without a name does not join anything, even when another message without a name has content', () => {
+  it('a message without a name does not join anything, even when another message without a name has content', () => {
     const doc = docOf({
       out: [message('a', 'Order', { title: 'T', payload: [createField('p1')] })],
       in: [message('b', '', { description: undefined })],
@@ -1694,7 +1694,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
     }
   });
 
-  it('FR-72: a message without a name cannot be attached to; nothing is written', () => {
+  it('a message without a name cannot be attached to; nothing is written', () => {
     const doc = docOf({ out: [message('a', '  ')], in: [message('b', NO_NAME)] });
 
     for (const source of [
@@ -1742,7 +1742,7 @@ describe('a message of a queue without a name is edited on its own (owner decisi
   });
 });
 
-describe('joinQueueMessage (FR-71)', () => {
+describe('joinQueueMessage', () => {
   const content = { title: 'T', payload: [createField('p1')] };
   const existing = createMessage('a', 'M', {
     direction: 'forward',
@@ -1977,7 +1977,7 @@ describe('joinQueueMessage (FR-71)', () => {
   });
 });
 
-describe('attachQueueMessage (FR-72)', () => {
+describe('attachQueueMessage', () => {
   const content = { title: 'T', payload: [createField('p1')], example: 'e' };
   const source = createMessage('a', 'M', {
     direction: 'forward',
@@ -2533,7 +2533,7 @@ describe('reverseEdgeContracts', () => {
     });
   });
 
-  describe('an entry without a string form refuses the whole step (Q2)', () => {
+  describe('an entry without a string form refuses the whole step', () => {
     const good = [
       createHttpEntry('a', { responsibility: responsibilityEnds }),
       createMessage('b', 'M', { direction: 'forward' }),
@@ -2568,7 +2568,7 @@ describe('reverseEdgeContracts', () => {
   });
 });
 
-describe('an id that repeats inside one list (SSD-802)', () => {
+describe('an id that repeats inside one list', () => {
   const two = () =>
     docOf({
       web: [

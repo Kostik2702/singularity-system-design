@@ -163,7 +163,7 @@ function list(text: string) {
   return text === '' ? [] : text.split(', ');
 }
 
-describe('S-1: one schema gets the name it has in the export of the project', () => {
+describe('one schema gets the name it has in the export of the project', () => {
   interface Row {
     files: string;
     opened: string;
@@ -201,7 +201,7 @@ describe('S-1: one schema gets the name it has in the export of the project', ()
   }
 });
 
-describe('S-2: one schema after the project changes one file', () => {
+describe('one schema after the project changes one file', () => {
   it.each<[Fmt, string, string]>([
     ['Markdown', 'index', 'index-2.md'],
     ['Markdown', 'orders', 'orders.md'],
@@ -229,7 +229,7 @@ describe('S-2: one schema after the project changes one file', () => {
 const NFC = 'café'.normalize('NFC');
 const NFD = 'café'.normalize('NFD');
 
-describe('S-3: names that are one file for the disk', () => {
+describe('names that are one file for the disk', () => {
   it.each([
     ['a/Index', 'b/INDEX', 'INDEX-3.md'],
     [`a/${NFC}`, `b/${NFD}`, `${NFD}-2.md`],
@@ -355,7 +355,7 @@ async function contents(storage: MemoryStorage, dir: string) {
   return files;
 }
 
-describe('S-4: a failed export of one schema names its new name and harms nothing', () => {
+describe('a failed export of one schema names its new name and harms nothing', () => {
   it.each(['the text fails to build', 'the storage refuses the write'])('%s', async (failure) => {
     const { storage, dir, user } = await windowOn();
 
@@ -388,7 +388,7 @@ describe('S-4: a failed export of one schema names its new name and harms nothin
   });
 });
 
-describe('S-5: the window names the written file, a foreign index.md is kept', () => {
+describe('the window names the written file, a foreign index.md is kept', () => {
   it('a chosen folder, the project never exported', async () => {
     const { storage, user } = await windowOn('/docs');
 
@@ -411,7 +411,7 @@ function outside(id: string) {
   return schemaOf(id, 'outside-end');
 }
 
-describe('S-6: a name that collides with nothing stays', () => {
+describe('a name that collides with nothing stays', () => {
   interface Row {
     files: string;
     opened: string;
@@ -438,7 +438,7 @@ describe('S-6: a name that collides with nothing stays', () => {
   }
 });
 
-describe('S-7: the list changed between two exports', () => {
+describe('the list changed between two exports', () => {
   interface Row {
     was: string;
     now: string;
@@ -488,7 +488,7 @@ describe('S-7: the list changed between two exports', () => {
   }
 });
 
-describe('S-8: the export of one schema reads no file of the project', () => {
+describe('the export of one schema reads no file of the project', () => {
   it.each<[string, Fmt, string]>([
     ['unreadable', 'Markdown', 'index-2.md'],
     ['unreadable', 'SVG', 'index.svg'],
@@ -539,7 +539,7 @@ describe('S-8: the export of one schema reads no file of the project', () => {
   });
 });
 
-describe('S-9: a schema outside the list overwrites neither the index nor a foreign file', () => {
+describe('a schema outside the list overwrites neither the index nor a foreign file', () => {
   interface Row {
     files: string;
     id: string;

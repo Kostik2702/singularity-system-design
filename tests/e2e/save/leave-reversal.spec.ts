@@ -151,7 +151,7 @@ async function expectLeftWithReversal(
   await expect(schemaItem(page, 'Gamma')).toHaveAttribute('data-active', 'true');
 }
 
-test('R1: S-16, пока уход ждёт чтения, клавиши и мышь ничего не меняют, из двух уходов действует последний (SSD-949)', async ({
+test('while leaving waits for the read, keys and mouse change nothing; of two ways to leave the last one wins', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -182,7 +182,7 @@ test('R1: S-16, пока уход ждёт чтения, клавиши и мы�
   expect(errors).toEqual([]);
 });
 
-test('R1к: контроль, те же щелчки по доступной правой панели действуют', async ({ page }) => {
+test('control: the same clicks on an available right panel take effect', async ({ page }) => {
   await start(page);
   await reverseButton(page).click();
   await expect(getEdge(page)).not.toHaveAttribute('aria-label', FORWARD);
@@ -201,10 +201,12 @@ async function watchReverse(page: Page): Promise<void> {
 }
 
 for (const { id, how, delay } of [
-  { id: 'R2', how: 'щелчок, создание ещё пишет', delay: 3000 },
-  { id: 'R3', how: 'кнопка мыши нажата дольше, чем идёт создание', delay: 0 },
+  { id: 'short press', how: 'a click while creation is still writing', delay: 3000 },
+  { id: 'long press', how: 'the mouse button is held longer than creation takes', delay: 0 },
 ]) {
-  test(`${id}: название набрано, нажатие с поля на «⇄ Развернуть»: ${how}`, async ({ page }) => {
+  test(`${id}: the name is typed, a press from the field onto "⇄ Reverse": ${how}`, async ({
+    page,
+  }) => {
     const schemaPath = await start(page);
     const before = await docOf(page, schemaPath);
 

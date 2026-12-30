@@ -23,32 +23,32 @@ const RESERVED_KEY_FILES = ['reserved-key-proto.schema.json', 'reserved-key-prot
 
 const GOOD = [...GOOD_SCHEMAS, ...GOOD_PROJECTS];
 
-describe('П5: хорошие эталоны проходят оба способа', () => {
-  it('список эталонов не пуст', () => {
+describe('good reference files pass both ways', () => {
+  it('the list of reference files is not empty', () => {
     expect(GOOD.length).toBeGreaterThanOrEqual(10);
     expect(listDir('good')).toEqual([...GOOD].sort());
   });
 
-  it.each(GOOD)('%s: разбор приложения', (name) => {
+  it.each(GOOD)("%s: the app's parser", (name) => {
     const result = appParse(kindOf(name), readFixture('good', name));
 
     expect(result.ok).toBe(true);
   });
 
-  it.each(GOOD)('%s: Ajv по JSON Schema', (name) => {
+  it.each(GOOD)('%s: Ajv by JSON Schema', (name) => {
     const verdict = ajvText(kindOf(name), readFixture('good', name));
 
     expect(verdict.messages).toEqual([]);
     expect(verdict.isValid).toBe(true);
   });
 
-  it.each(GOOD)('%s: у хорошего эталона нет предупреждений', (name) => {
+  it.each(GOOD)('%s: a good reference file has no warnings', (name) => {
     const result = appParse(kindOf(name), readFixture('good', name));
 
     expect(result.ok && result.warnings).toEqual([]);
   });
 
-  it.each(GOOD)('%s: то, что приложение записывает, тоже проходит Ajv', (name) => {
+  it.each(GOOD)('%s: what the app writes also passes Ajv', (name) => {
     const text = readFixture('good', name);
     const kind = kindOf(name);
     const written =
@@ -60,8 +60,8 @@ describe('П5: хорошие эталоны проходят оба спосо�
   });
 });
 
-describe('П5: заведомо плохие файлы, выразимые в JSON Schema, отклоняются обоими способами', () => {
-  it('их не меньше восьми, и каждый реально есть на диске', () => {
+describe('plainly bad files that JSON Schema can express are rejected both ways', () => {
+  it('there are at least eight of them, and each one really is on disk', () => {
     expect(BAD_BOTH.length).toBeGreaterThanOrEqual(8);
     const onDisk = listDir('bad');
 
@@ -70,11 +70,11 @@ describe('П5: заведомо плохие файлы, выразимые в J
     }
   });
 
-  it.each(BAD_BOTH)('%s: приложение отвергает', (name) => {
+  it.each(BAD_BOTH)('%s: the app rejects it', (name) => {
     expect(appParse(kindOf(name), readFixture('bad', name)).ok).toBe(false);
   });
 
-  it.each(BAD_BOTH)('%s: Ajv отвергает как JSON Schema, а не как битый JSON', (name) => {
+  it.each(BAD_BOTH)('%s: Ajv rejects it as JSON Schema, not as broken JSON', (name) => {
     const verdict = ajvText(kindOf(name), readFixture('bad', name));
 
     expect(verdict.stage).toBe('schema');
@@ -83,14 +83,14 @@ describe('П5: заведомо плохие файлы, выразимые в J
   });
 });
 
-describe('П5: дефекты, которые JSON Schema выразить не может', () => {
+describe('defects that JSON Schema cannot express', () => {
   // JSON Schema cannot say that ids are unique or refer to another list, nor forbid the key __proto__.
   // Ajv accepts such files and only the app refuses them, so they are not counted as refused by both.
-  it('набор не пуст', () => {
+  it('the set is not empty', () => {
     expect(BAD_APP_ONLY.length).toBeGreaterThanOrEqual(5);
   });
 
-  it('ключ __proto__: Ajv пропускает собственное свойство, приложение отвергает с reserved_key', () => {
+  it('the __proto__ key: Ajv lets an own property through, the app rejects it with reserved_key', () => {
     // JSON.parse makes "__proto__" an own property, so for Ajv it is an ordinary extra field
     for (const name of RESERVED_KEY_FILES) {
       const text = readFixture('bad', name);
@@ -104,7 +104,7 @@ describe('П5: дефекты, которые JSON Schema выразить не 
     }
   });
 
-  it.each(BAD_APP_ONLY)('%s: приложение отвергает, Ajv пропускает (ожидаемо)', (name) => {
+  it.each(BAD_APP_ONLY)('%s: the app rejects it, Ajv lets it through (expected)', (name) => {
     expect(appParse(kindOf(name), readFixture('bad', name)).ok).toBe(false);
     const verdict = ajvText(kindOf(name), readFixture('bad', name));
 
@@ -113,8 +113,8 @@ describe('П5: дефекты, которые JSON Schema выразить не 
   });
 });
 
-describe('П5: битый JSON', () => {
-  it.each(BAD_NOT_JSON)('%s: не JSON для Ajv-стадии, ошибка разбора у приложения', (name) => {
+describe('broken JSON', () => {
+  it.each(BAD_NOT_JSON)('%s: not JSON for the Ajv stage, a parse error in the app', (name) => {
     const text = readFixture('bad', name);
 
     expect(appParse(kindOf(name), text).ok).toBe(false);
@@ -123,8 +123,8 @@ describe('П5: битый JSON', () => {
   });
 });
 
-describe('П5: каталог bad целиком учтён в одном из трёх списков', () => {
-  it('нет файлов вне списков и нет файлов в двух списках', () => {
+describe('the bad folder is fully covered by one of three lists', () => {
+  it('no files outside the lists and no files in two lists', () => {
     const all = [...BAD_BOTH, ...BAD_APP_ONLY, ...BAD_NOT_JSON];
 
     expect(new Set(all).size).toBe(all.length);
@@ -132,11 +132,11 @@ describe('П5: каталог bad целиком учтён в одном из �
   });
 });
 
-describe('П5: проверка самой проверки (контрольные образцы)', () => {
+describe('checking the check itself (control samples)', () => {
   const good = () =>
     JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Record<string, unknown>;
 
-  it('Ajv различает хорошее и плохое на одной и той же схеме', () => {
+  it('Ajv tells good from bad on one and the same schema', () => {
     expect(ajvValue('schema', good()).isValid).toBe(true);
     const broken = good();
 
@@ -144,7 +144,7 @@ describe('П5: проверка самой проверки (контрольн�
     expect(ajvValue('schema', broken).isValid).toBe(false);
   });
 
-  it('Ajv замечает неверную версию, но не замечает повтор id (контроль невыразимости)', () => {
+  it('Ajv notices a wrong version but not a repeated id (inexpressibility control)', () => {
     expect(ajvValue('schema', { ...good(), formatVersion: 2 }).isValid).toBe(false);
     const dup = good();
 
@@ -152,7 +152,7 @@ describe('П5: проверка самой проверки (контрольн�
     expect(ajvValue('schema', dup).isValid).toBe(true);
   });
 
-  it('Ajv и приложение согласны и на файле схемы, поданном как project.json', () => {
+  it('Ajv and the app also agree on a schema file passed as project.json', () => {
     const text = readFixture('good', 'chat-overview.schema.json');
 
     expect(ajvText('project', text).isValid).toBe(false);
@@ -160,15 +160,15 @@ describe('П5: проверка самой проверки (контрольн�
   });
 });
 
-describe('SSD-89, §6 п.9: связь узла с самим собой допустима', () => {
+describe('a self-loop is allowed', () => {
   const NAME = 'self-loop.schema.json';
 
-  it('эталон лежит среди допустимых и содержит петлю (контроль сканера: он её находит)', () => {
+  it('the reference file sits among the valid ones and holds a self-loop (scanner control: it finds it)', () => {
     expect(listDir('good')).toContain(NAME);
     expect(selfLoopEdgeIds(readFixture('good', NAME))).toEqual(['e_retry']);
   });
 
-  it('Zod-разбор и Ajv принимают; петля читается с одним узлом на обоих концах', () => {
+  it('Zod parsing and Ajv accept it; the self-loop is read with one node at both ends', () => {
     const text = readFixture('good', NAME);
     const verdict = ajvText('schema', text);
 
@@ -183,7 +183,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
     expect(loop.name).toBe('Повтор');
   });
 
-  it('чтение → запись без потерь: байты те же, петля на месте, и запись снова проходит Ajv', () => {
+  it('read → write without loss: the same bytes, the self-loop is there, and the output passes Ajv again', () => {
     const text = readFixture('good', NAME);
     const written = serializeSchema(mustParseSchema(text));
 
@@ -192,7 +192,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
     expect(ajvText('schema', written).isValid).toBe(true);
   });
 
-  it('оба конца по-прежнему должны указывать на узлы схемы: петля на несуществующий узел отвергается', () => {
+  it('both ends must still point to nodes of the schema: a self-loop on a missing node is rejected', () => {
     const doc = JSON.parse(readFixture('good', NAME)) as {
       edges: { from: { node: string }; to: { node: string } }[];
     };
@@ -205,7 +205,7 @@ describe('SSD-89, §6 п.9: связь узла с самим собой доп�
     expect(ajvText('schema', text).isValid).toBe(true); // JSON Schema cannot express references between fields
   });
 
-  it('среди заведомо плохих файлов нет файла со связью узла с самим собой', () => {
+  it('no plainly bad file has a self-loop', () => {
     const offenders = listDir('bad')
       .filter((name) => name.endsWith('.json'))
       .filter((name) => {

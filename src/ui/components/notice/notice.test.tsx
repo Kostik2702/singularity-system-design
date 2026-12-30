@@ -9,7 +9,7 @@ afterEach(cleanup);
 const tones: NoticeTone[] = ['danger', 'warning', 'info', 'neutral'];
 
 describe('Notice bar', () => {
-  it('danger: role=alert, у остальных тонов role=status', () => {
+  it('danger: role=alert, the other tones role=status', () => {
     for (const tone of tones) {
       const { unmount } = render(
         <Notice view="bar" tone={tone}>
@@ -23,7 +23,7 @@ describe('Notice bar', () => {
     }
   });
 
-  it('danger с showIcon=false: вне режима только span с текстом, значок ошибки скрыт', () => {
+  it('danger with showIcon=false: outside the mode only the text span, the error icon is hidden', () => {
     render(
       <Notice view="bar" tone="danger" hasIcon={false}>
         msg
@@ -46,9 +46,9 @@ describe('Notice bar', () => {
   });
 
   it.each([
-    ['без actions', undefined],
-    ['с actions', <button type="button">Retry</button>],
-  ])('длинное слово переносится без className, %s', (_, actions) => {
+    ['without actions', undefined],
+    ['with actions', <button type="button">Retry</button>],
+  ])('a long word wraps without className, %s', (_, actions) => {
     render(
       <Notice view="bar" tone="warning" actions={actions}>
         /home/user/payments.contracts.bak.json
@@ -57,38 +57,41 @@ describe('Notice bar', () => {
     expect(screen.getByRole('status').classList).toContain('[overflow-wrap:anywhere]');
   });
 
-  it.each<NoticeView>(['bar', 'inline', 'panel'])('%s: значок по тону и отключение', (view) => {
-    const expected: Record<NoticeTone, string | null> = {
-      danger: 'warning',
-      warning: 'warning',
-      info: 'info',
-      neutral: null,
-    };
+  it.each<NoticeView>(['bar', 'inline', 'panel'])(
+    '%s: the icon by tone, and turning it off',
+    (view) => {
+      const expected: Record<NoticeTone, string | null> = {
+        danger: 'warning',
+        warning: 'warning',
+        info: 'info',
+        neutral: null,
+      };
 
-    for (const tone of tones) {
-      const { container, unmount } = render(
-        <Notice view={view} tone={tone}>
-          m
-        </Notice>,
-      );
-      const icon = container.querySelector('[data-icon]');
+      for (const tone of tones) {
+        const { container, unmount } = render(
+          <Notice view={view} tone={tone}>
+            m
+          </Notice>,
+        );
+        const icon = container.querySelector('[data-icon]');
 
-      expect(icon?.getAttribute('data-icon') ?? null, `${view}/${tone}`).toBe(expected[tone]);
-      unmount();
-      const off = render(
-        <Notice view={view} tone={tone} hasIcon={false}>
-          m
-        </Notice>,
-      );
-      // The red bar keeps a mark that shows only in forced colours
-      const left = view === 'bar' && tone === 'danger' ? 'svg:not(.hidden)' : 'svg';
+        expect(icon?.getAttribute('data-icon') ?? null, `${view}/${tone}`).toBe(expected[tone]);
+        unmount();
+        const off = render(
+          <Notice view={view} tone={tone} hasIcon={false}>
+            m
+          </Notice>,
+        );
+        // The red bar keeps a mark that shows only in forced colours
+        const left = view === 'bar' && tone === 'danger' ? 'svg:not(.hidden)' : 'svg';
 
-      expect(off.container.querySelector(left), `${view}/${tone} off`).toBeNull();
-      off.unmount();
-    }
-  });
+        expect(off.container.querySelector(left), `${view}/${tone} off`).toBeNull();
+        off.unmount();
+      }
+    },
+  );
 
-  it('danger в режиме высокой контрастности: треугольник уступает место кругу с «!»', () => {
+  it('danger in high contrast mode: the triangle gives way to a circle with "!"', () => {
     render(
       <Notice view="bar" tone="danger">
         m
@@ -102,18 +105,21 @@ describe('Notice bar', () => {
     expect(mark?.classList).toContain('forced-colors:block');
   });
 
-  it.each(['warning', 'info', 'neutral'] as const)('%s: ни второго значка, ни черты', (tone) => {
-    render(
-      <Notice view="bar" tone={tone}>
-        m
-      </Notice>,
-    );
-    const bar = screen.getByRole('status');
+  it.each(['warning', 'info', 'neutral'] as const)(
+    '%s: neither a second icon nor a stripe',
+    (tone) => {
+      render(
+        <Notice view="bar" tone={tone}>
+          m
+        </Notice>,
+      );
+      const bar = screen.getByRole('status');
 
-    expect(bar.outerHTML).not.toContain('forced-colors');
-  });
+      expect(bar.outerHTML).not.toContain('forced-colors');
+    },
+  );
 
-  it('warning и info в полосе получают значок, neutral нет', () => {
+  it('warning and info in a bar get an icon, neutral does not', () => {
     const { rerender } = render(
       <Notice view="bar" tone="warning">
         m
@@ -135,7 +141,7 @@ describe('Notice bar', () => {
     expect(screen.getByRole('status').querySelector('svg')).toBeNull();
   });
 
-  it('кнопка закрытия есть только с onDismiss и вызывает его', async () => {
+  it('there is a close button only with onDismiss, and it calls it', async () => {
     const onDismiss = vi.fn();
     const { rerender } = render(
       <Notice view="bar" tone="danger">
@@ -154,8 +160,8 @@ describe('Notice bar', () => {
   });
 });
 
-describe('Notice inline и panel', () => {
-  it.each<NoticeView>(['inline', 'panel'])('%s: role не задаётся ни у одного тона', (view) => {
+describe('Notice inline and panel', () => {
+  it.each<NoticeView>(['inline', 'panel'])('%s: no tone sets a role', (view) => {
     for (const tone of tones) {
       const { container, unmount } = render(
         <Notice view={view} tone={tone}>
@@ -168,7 +174,7 @@ describe('Notice inline и panel', () => {
     }
   });
 
-  it('inline info: фон accent 8 %, значок info; neutral без значка', () => {
+  it('inline info: accent 8 % background, info icon; neutral has no icon', () => {
     const { container, rerender } = render(
       <Notice view="inline" tone="info">
         m
@@ -185,7 +191,7 @@ describe('Notice inline и panel', () => {
     expect(container.querySelector('svg')).toBeNull();
   });
 
-  it('panel: заголовок от вызывающего сохраняет свой уровень и tabIndex, слот actions виден', () => {
+  it("panel: the caller's heading keeps its level and tabIndex, the actions slot is visible", () => {
     render(
       <Notice
         view="panel"
@@ -203,7 +209,7 @@ describe('Notice inline и panel', () => {
     expect(screen.getByText('Body')).toBeTruthy();
   });
 
-  it('panel без title и actions не рисует пустых обёрток', () => {
+  it('a panel without title and actions draws no empty wrappers', () => {
     const { container } = render(<Notice view="panel">Body</Notice>);
 
     expect(container.querySelectorAll('div')).toHaveLength(3);

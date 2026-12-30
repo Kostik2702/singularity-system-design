@@ -291,7 +291,7 @@ async function expectGestureSaved(page: Page, what: Thing, places: Places): Prom
   }
 }
 
-test.describe('S-1: автосохранение включено, жест доведён до конца и записан', () => {
+test.describe('autosave on, the gesture is completed and written', () => {
   for (const [what, to] of [
     ['node', DIAGRAM_TWO],
     ['two', DIAGRAM_TWO],
@@ -318,7 +318,7 @@ test.describe('S-1: автосохранение включено, жест до
   }
 });
 
-test.describe('S-2: автосохранение выключено, вопрос после отпускания', () => {
+test.describe('autosave off, the question comes after release', () => {
   for (const [what, to, reply] of [
     ['node', DIAGRAM_TWO, 'save'],
     ['link', DIAGRAM_TWO, 'save'],
@@ -374,7 +374,7 @@ test.describe('S-2: автосохранение выключено, вопро�
   }
 });
 
-test('S-3: каждая запись X после отпускания отказывает', async ({ page }) => {
+test('every write of X after release fails', async ({ page }) => {
   await createWorld(page);
   const text = (await disk(page)).texts[DIAGRAM_ONE];
   const grip = await grab(page);
@@ -412,31 +412,31 @@ test('S-3: каждая запись X после отпускания отка�
   expect((await calls(page)).filter((call) => call.endsWith(fileY))).toEqual([]);
 });
 
-test.describe('S-4: нажатие на листе ничего не изменило', () => {
+test.describe('a press on the sheet changed nothing', () => {
   for (const [autosave, how] of [
-    [true, 'левой по пустому месту'],
-    [false, 'левой по узлу без движения'],
-    [true, 'сдвиг вида'],
-    [false, 'рамка выделения'],
-    [true, 'правой по пустому месту'],
-    [false, 'правой по узлу'],
-    [true, 'средней по узлу'],
-    [false, 'Ctrl и левой по узлу'],
+    [true, 'left button on an empty spot'],
+    [false, 'left button on a node without moving'],
+    [true, 'view pan'],
+    [false, 'selection box'],
+    [true, 'right button on an empty spot'],
+    [false, 'right button on a node'],
+    [true, 'middle button on a node'],
+    [false, 'Ctrl and left button on a node'],
   ] as const) {
-    test(`${how}, автосохранение ${autosave ? 'включено' : 'выключено'}`, async ({ page }) => {
+    test(`${how}, autosave ${autosave ? 'on' : 'off'}`, async ({ page }) => {
       await buildWorld(page, { isAutosaveOn: autosave, what: 'node' });
       const text = (await disk(page)).texts[DIAGRAM_ONE];
       const asked = await countDialogs(page);
-      const at = how.includes('узлу')
+      const at = how.includes('node')
         ? await centre(page, nodeByName(page, 'Alpha') as never)
         : await emptySpot(page);
 
       const mouseButton = (): 'left' | 'middle' | 'right' => {
-        if (how.startsWith('правой')) {
+        if (how.startsWith('right button')) {
           return 'right';
         }
 
-        if (how.startsWith('средней')) {
+        if (how.startsWith('middle button')) {
           return 'middle';
         }
 
@@ -447,7 +447,7 @@ test.describe('S-4: нажатие на листе ничего не измен�
 
       await page.mouse.move(at.x, at.y);
 
-      if (how.startsWith('рамка')) {
+      if (how.startsWith('selection box')) {
         await page.keyboard.down('Shift');
       }
 
@@ -457,7 +457,7 @@ test.describe('S-4: нажатие на листе ничего не измен�
 
       await page.mouse.down({ button });
 
-      if (how === 'сдвиг вида' || how.startsWith('рамка')) {
+      if (how === 'view pan' || how.startsWith('selection box')) {
         await page.mouse.move(at.x - 60, at.y + 40, { steps: 5 });
       }
 
@@ -476,7 +476,7 @@ test.describe('S-4: нажатие на листе ничего не измен�
   }
 });
 
-test.describe('S-5: ожидание кончается отпусканием, а не временем и не другой кнопкой', () => {
+test.describe('waiting ends with the release, not with time or another button', () => {
   const held = async (page: Page, first = 40) => {
     await createWorld(page);
     const was = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
@@ -486,7 +486,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     return { ...grip, check: () => movedInFile(page, { was, zoom }) };
   };
 
-  test('5 с неподвижно, затем ведут и отпускают', async ({ page }) => {
+  test('still for 5 s, then dragged and released', async ({ page }) => {
     const gesture = await held(page, 0);
 
     await choose(page, DIAGRAM_TWO);
@@ -499,7 +499,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     await gesture.check();
   });
 
-  test('нажали и правую, отпустили сперва левую', async ({ page }) => {
+  test('the right button pressed too, the left released first', async ({ page }) => {
     const gesture = await held(page);
 
     await choose(page, DIAGRAM_TWO);
@@ -513,7 +513,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     await gesture.check();
   });
 
-  test('правую нажали над списком схем', async ({ page }) => {
+  test('the right button pressed over the schema list', async ({ page }) => {
     const gesture = await held(page);
     const list = (await schemaRow(page, FLOW_THREE).boundingBox())!;
 
@@ -545,7 +545,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     expect(Math.abs((await placed()).y - (alpha.y - beta.y) / zoom)).toBeLessThanOrEqual(STEP);
   });
 
-  test('отпустили за краем окна', async ({ page }) => {
+  test('released outside the window', async ({ page }) => {
     const gesture = await held(page);
 
     await choose(page, DIAGRAM_TWO);
@@ -559,7 +559,7 @@ test.describe('S-5: ожидание кончается отпусканием, 
     expect((await placeOf(page, DIAGRAM_ONE, 'n_a'))!.x).toBeLessThan(was!.x);
   });
 
-  test('отпускание до страницы не дошло', async ({ page }) => {
+  test('the release never reached the page', async ({ page }) => {
     await page.addInitScript(() => {
       for (const type of ['pointerup', 'mouseup']) {
         window.addEventListener(
@@ -605,7 +605,7 @@ interface Leaving {
 }
 
 async function answerUnderGrip(page: Page, { reply, grip, text }: Answering): Promise<void> {
-  if (reply === 'над кнопкой') {
+  if (reply === 'over the button') {
     const over = await centre(page, byTestId(page, 'leave-discard') as never);
 
     await page.mouse.move(over.x, over.y, { steps: 6 });
@@ -640,7 +640,7 @@ async function expectLeftFiles(page: Page, { reply, text, places }: Leaving): Pr
   } else {
     expect((await placeOf(page, DIAGRAM_ONE, 'n_b'))!.x).toBeGreaterThan(places.beta.x);
 
-    if (reply === 'над кнопкой') {
+    if (reply === 'over the button') {
       expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(places.alpha);
     } else {
       await movedInFile(page, { was: places.alpha, zoom: places.zoom });
@@ -648,9 +648,9 @@ async function expectLeftFiles(page: Page, { reply, text, places }: Leaving): Pr
   }
 }
 
-test.describe('S-6: X уже изменена, вопрос встал, узел в руке', () => {
-  for (const reply of ['save', 'discard', 'cancel', 'над кнопкой'] as const) {
-    test(`ответ ${reply}`, async ({ page }) => {
+test.describe('X is already changed, the question is up, a node is in hand', () => {
+  for (const reply of ['save', 'discard', 'cancel', 'over the button'] as const) {
+    test(`answer ${reply}`, async ({ page }) => {
       await createManualWorld(page);
       await nodeByName(page, 'Beta').click();
       await page.keyboard.press('ArrowRight');
@@ -676,7 +676,7 @@ test.describe('S-6: X уже изменена, вопрос встал, узел
   }
 });
 
-test.describe('S-7: пока держат узел, делают ещё что-то с клавиатуры', () => {
+test.describe('something else is done by keyboard while a node is held', () => {
   type Act = [name: string, to: string, act: (page: Page) => Promise<void>];
   const onSheet = async (page: Page, node: string, keys: string) => {
     await nodeByName(page, node).evaluate((element) =>
@@ -686,15 +686,15 @@ test.describe('S-7: пока держат узел, делают ещё что-�
   };
 
   const ACTS: Act[] = [
-    ['ещё раз Enter на Y', DIAGRAM_TWO, (page) => choose(page, DIAGRAM_TWO)],
-    ['выбирают Flow 3', FLOW_THREE, (page) => choose(page, FLOW_THREE)],
-    ['выбирают X', DIAGRAM_ONE, (page) => choose(page, DIAGRAM_ONE)],
+    ['Enter on Y again', DIAGRAM_TWO, (page) => choose(page, DIAGRAM_TWO)],
+    ['Flow 3 is chosen', FLOW_THREE, (page) => choose(page, FLOW_THREE)],
+    ['X is chosen', DIAGRAM_ONE, (page) => choose(page, DIAGRAM_ONE)],
     ['«К проектам»', PROJECTS, (page) => choose(page, PROJECTS)],
     ['Delete', DIAGRAM_TWO, (page) => onSheet(page, 'Alpha', 'Delete')],
     ['Cmd+Z', DIAGRAM_TWO, (page) => page.keyboard.press('ControlOrMeta+z')],
     ['Cmd+S', DIAGRAM_TWO, (page) => page.keyboard.press('ControlOrMeta+s')],
     [
-      'Y переименовывают в Zed',
+      'Y is renamed to Zed',
       'Zed',
       async (page) => {
         await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Rename' }).focus();
@@ -707,7 +707,7 @@ test.describe('S-7: пока держат узел, делают ещё что-�
     ],
     ['«Экспорт»', DIAGRAM_TWO, (page) => pressKey(page, 'btn-export')],
     [
-      'правят название в колонке справа',
+      'the title is edited in the right column',
       DIAGRAM_TWO,
       async (page) => {
         await byTestId(page, 'inspector-name').focus();
@@ -761,7 +761,7 @@ test.describe('S-7: пока держат узел, делают ещё что-�
       expect(await onDisk(page)).toEqual([DIAGRAM_ONE, 'Zed', FLOW_THREE]);
     }
 
-    if (name.startsWith('правят')) {
+    if (name.startsWith('the title is edited')) {
       expect((await disk(page)).sheets[DIAGRAM_ONE]!.nodes.map((node) => node.name)).toContain(
         'Alpha 7',
       );
@@ -796,8 +796,8 @@ test.describe('S-7: пока держат узел, делают ещё что-�
   }
 });
 
-test.describe('рядом со сценариями', () => {
-  test('после отпускания лист закрыт, пока X пишется, потом Y живая', async ({ page }) => {
+test.describe('alongside the scenarios', () => {
+  test('after release the sheet is closed while X is written, then Y is live', async ({ page }) => {
     await createWorld(page);
     const grip = await grab(page);
 
@@ -814,12 +814,12 @@ test.describe('рядом со сценариями', () => {
     await usable(page);
   });
 
-  for (const place of ['строка списка', 'кнопка шапки', 'поле справа'] as const) {
-    test(`кнопку держат не на листе, ${place}: Y открывается сразу`, async ({ page }) => {
+  for (const place of ['a list row', 'a header button', 'a field on the right'] as const) {
+    test(`the button is held off the sheet, ${place}: Y opens at once`, async ({ page }) => {
       await createWorld(page);
       await nodeByName(page, 'Alpha').click();
-      const other = place === 'кнопка шапки' ? 'btn-back' : 'inspector-name';
-      const at = place === 'строка списка' ? schemaRow(page, FLOW_THREE) : byTestId(page, other);
+      const other = place === 'a header button' ? 'btn-back' : 'inspector-name';
+      const at = place === 'a list row' ? schemaRow(page, FLOW_THREE) : byTestId(page, other);
       const point = await centre(page, at as never);
 
       await page.mouse.move(point.x, point.y);
@@ -833,8 +833,8 @@ test.describe('рядом со сценариями', () => {
     });
   }
 
-  for (const first of ['сначала «Контракты»', 'сначала Y'] as const) {
-    test(`нажали на листе, отпустили в «Контрактах», ${first}`, async ({ page }) => {
+  for (const first of ['"Contracts" first', 'Y first'] as const) {
+    test(`pressed on the sheet, released in "Contracts", ${first}`, async ({ page }) => {
       await createWorld(page);
       await nodeByName(page, 'Alpha').click();
       await byTestId(page, 'inspector-edge-row').first().click();
@@ -844,7 +844,7 @@ test.describe('рядом со сценариями', () => {
       await page.mouse.move(at.x, at.y);
       await page.mouse.down();
 
-      if (first === 'сначала Y') {
+      if (first === 'Y first') {
         await choose(page, DIAGRAM_TWO);
       }
 
@@ -852,24 +852,22 @@ test.describe('рядом со сценариями', () => {
       await expect(byTestId(page, 'contracts-view')).toBeVisible();
 
       // This view has no left column, so there is one way out.
-      if (first !== 'сначала Y') {
+      if (first !== 'Y first') {
         await choose(page, PROJECTS);
       }
 
       await expect(byTestId(page, 'contracts-view')).toBeVisible();
       await page.mouse.up();
-      await arrived(page, first === 'сначала Y' ? DIAGRAM_TWO : PROJECTS);
+      await arrived(page, first === 'Y first' ? DIAGRAM_TWO : PROJECTS);
       await quiet(page);
 
-      if (first === 'сначала Y') {
+      if (first === 'Y first') {
         await usable(page);
       }
     });
   }
 
-  test('вкладку перезагружают, пока ждут: предупреждение только о несохранённом', async ({
-    page,
-  }) => {
+  test('the tab is reloaded while waiting: a warning only about unsaved work', async ({ page }) => {
     const seen: string[] = [];
 
     page.on('dialog', (dialog) => {
@@ -891,7 +889,7 @@ test.describe('рядом со сценариями', () => {
   });
 });
 
-test.describe('начатое клавишей во время ожидания: после отпускания его ждут', () => {
+test.describe('what a key started during the wait is waited for after release', () => {
   const held = async (page: Page) => {
     const at = await emptySpot(page);
 
@@ -901,7 +899,7 @@ test.describe('начатое клавишей во время ожидания:
     await stays(page);
   };
 
-  test('Cmd+S при выключенном автосохранении: вопроса нет', async ({ page }) => {
+  test('Cmd+S with autosave off: no question', async ({ page }) => {
     await createManualWorld(page);
     const was = (await placeOf(page, DIAGRAM_ONE, 'n_b'))!;
     const file = await fileOf(page, DIAGRAM_ONE);
@@ -929,7 +927,7 @@ test.describe('начатое клавишей во время ожидания:
     await quiet(page);
   });
 
-  test('«⇄ Развернуть»: связь и её контракт развёрнуты на диске, потом Y', async ({ page }) => {
+  test('"⇄ Reverse": the edge and its contract are reversed on disk, then Y', async ({ page }) => {
     await start(page, { hasContract: true, total: 3 });
     await selectEdge(page, 'Alpha', 'Beta');
     const asked = await countDialogs(page);

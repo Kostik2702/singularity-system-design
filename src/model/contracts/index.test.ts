@@ -56,7 +56,7 @@ const LAZY = ['ops/ops', 'queue', 'chain', 'required'].map(
 describe('the light entry point of contracts', () => {
   const graph = [...reachable(`${ROOT}/contracts/light.ts`)];
 
-  it('does not reach the forms, the reading or the description (FR-124)', () => {
+  it('does not reach the forms, the reading or the description', () => {
     expect(graph.filter((file) => HEAVY.some((prefix) => file.startsWith(prefix)))).toEqual([]);
   });
 
@@ -92,7 +92,7 @@ describe('the light entry point of contracts', () => {
     expect(all).toContain(`${ROOT}/contracts/light.ts`);
   });
 
-  it('neither it nor the model as a whole reaches the lazy part at run time (NFR-07)', () => {
+  it('neither it nor the model as a whole reaches the lazy part at run time', () => {
     const runtime = (entry: string) => [...reachable(entry, { isRuntimeOnly: true })];
 
     expect(runtime(`${ROOT}/contracts/light.ts`).filter((file) => LAZY.includes(file))).toEqual([]);
@@ -131,7 +131,7 @@ describe('the light entry point of contracts', () => {
     }
   });
 
-  it('exports no function of the lazy part, the full entry point exports them (NFR-07)', () => {
+  it('exports no function of the lazy part, the full entry point exports them', () => {
     const names = [
       'setContractValue',
       'joinQueueMessage',

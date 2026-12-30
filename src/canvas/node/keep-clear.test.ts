@@ -96,7 +96,7 @@ describe('keepClear', () => {
     expectClear(corner, 'service');
   });
 
-  it('uses the own height of a note (88) and of a node (64) when it tests for the stamp', () => {
+  it('uses the own height of a note and of a node when it tests for the title block', () => {
     // Centre (544, 476): the node (corner y 444, bottom 508) clears the stamp (top 524 - 12 = 512),
     // the note (corner y 432, bottom 520) does not
     const center = { x: 544, y: 476 };

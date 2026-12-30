@@ -111,9 +111,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('S-1 focus and Tab, S-7 the warning goes away once the descriptions match', async ({
-  page,
-}) => {
+test('focus and Tab, the warning goes away once the descriptions match', async ({ page }) => {
   await openWorld(page, WORLD);
   await openChain(page);
   await expect(warning(page)).toContainText(WARN);

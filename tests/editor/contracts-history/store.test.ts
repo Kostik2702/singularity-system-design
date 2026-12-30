@@ -194,8 +194,8 @@ function expectUndone(store: EditorStore, before: EditorSnapshot, docBefore: Doc
   expect(afterUndo.contractsRevision).toBe(before.contractsRevision);
 }
 
-describe('K1 criterion 1: each contract command is exactly one history entry', () => {
-  it.each(COMMANDS)('K1 $name', ({ command, isCounted }) => {
+describe('each contract command is exactly one history entry', () => {
+  it.each(COMMANDS)('$name', ({ command, isCounted }) => {
     const { store } = loaded();
     const before = store.getState();
     const docBefore = readyDoc(store);
@@ -222,7 +222,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
   });
 
   it.each(['unloaded', 'loading', 'blocked'] as const)(
-    'K1.n1 phase %s: contracts_unavailable, nothing recorded',
+    'phase %s: contracts_unavailable, nothing recorded',
     (phase) => {
       const store = createEditorStore(buildSchema());
 
@@ -258,7 +258,7 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
     },
   );
 
-  it('K1.n2 a rejected command (unknown contract) records nothing', () => {
+  it('a rejected command (unknown contract) records nothing', () => {
     const { store } = loaded();
     const docBefore = readyDoc(store);
     const result = store
@@ -271,8 +271,8 @@ describe('K1 criterion 1: each contract command is exactly one history entry', (
   });
 });
 
-describe('K2 criterion 2: isDirtyPart by part', () => {
-  it('K2.1 a contract edit leaves the schema clean; a schema edit leaves the contracts clean', () => {
+describe('isDirtyPart by part', () => {
+  it('a contract edit leaves the schema clean; a schema edit leaves the contracts clean', () => {
     const { store, clock } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
@@ -291,7 +291,7 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
     ]);
   });
 
-  it('K2.2 undo to the saved state of the part makes it clean; redo dirty again', () => {
+  it('undo to the saved state of the part makes it clean; redo dirty again', () => {
     const { store, clock } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/1'));
@@ -307,7 +307,7 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
     expect(store.getState().hasUnsavedContracts).toBe(false);
   });
 
-  it('K2.3 a count-changing command dirties both parts; markSaved(schema) does not clean the contracts', () => {
+  it('a count-changing command dirties both parts; markSaved(schema) does not clean the contracts', () => {
     const { store } = loaded();
 
     ok(store, COMMANDS[0]!.command);
@@ -329,7 +329,7 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
     ]);
   });
 
-  it('K2.4 (К-08-like) reconciliation at load changes the schema reference but no rev, no dirty, no history', () => {
+  it('reconciliation at load changes the schema reference but no rev, no dirty, no history', () => {
     const clock = createClock();
     const store = createEditorStore(buildSchema({ ...DEFAULT_COUNTS, web: 5 }), { now: clock.now });
 
@@ -359,8 +359,8 @@ describe('K2 criterion 2: isDirtyPart by part', () => {
   });
 });
 
-describe('K3 criterion 3: scope of a step', () => {
-  it('K3.1 an edit of a shared queue message: the scope is every edge the fan-out touched', () => {
+describe('scope of a step', () => {
+  it('an edit of a shared queue message: the scope is every edge the fan-out touched', () => {
     const { store } = loaded();
     const docBefore = readyDoc(store);
 
@@ -377,7 +377,7 @@ describe('K3 criterion 3: scope of a step', () => {
     expect(isInScope(scope, ['web'])).toBe(false);
   });
 
-  it('K3.2 scopeIn table', () => {
+  it('scopeIn table', () => {
     const command = { kind: 'contracts', edges: ['e1', 'e2'] } as const;
     const rows: [Parameters<typeof isInScope>[0], string[], boolean][] = [
       [null, ['e1'], false],
@@ -396,7 +396,7 @@ describe('K3 criterion 3: scope of a step', () => {
     }
   });
 
-  it('K3.3 Gherkin: last step is a node move -> scopeIn(undoScope, [e_auth]) is false; schema commands give {kind: schema}', () => {
+  it('last step is a node move → scopeIn(undoScope, [e_auth]) is false; schema commands give {kind: schema}', () => {
     const { store } = loaded();
 
     ok(store, { type: 'moveNodes', moves: [{ id: 'order', x: 9, y: 9 }] });
@@ -406,7 +406,7 @@ describe('K3 criterion 3: scope of a step', () => {
     expect(scopeOf({ type: 'renameSchema', name: 'x' }, [])).toEqual({ kind: 'schema' });
   });
 
-  it('K3.4 redoScope after undoing a contract step; scopeOf reads the edge from the patch path', () => {
+  it('redoScope after undoing a contract step; scopeOf reads the edge from the patch path', () => {
     const { store } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
@@ -423,7 +423,7 @@ describe('K3 criterion 3: scope of a step', () => {
   });
 });
 
-describe('K4 criterion 4: input merge', () => {
+describe('input merge', () => {
   afterEach(() => vi.useRealTimers());
 
   const entries = (store: EditorStore) => {
@@ -442,7 +442,7 @@ describe('K4 criterion 4: input merge', () => {
     [MERGE_WINDOW_MS - 1, 1],
     [MERGE_WINDOW_MS, 1],
     [MERGE_WINDOW_MS + 1, 2],
-  ])('K4.1 same field, pause %i ms -> %i entries', (pause, want) => {
+  ])('same field, pause %i ms → %i entries', (pause, want) => {
     const { store, clock } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/a'));
@@ -452,7 +452,7 @@ describe('K4 criterion 4: input merge', () => {
     expect(readyDoc(store).edges.web![0]).toMatchObject({ path: '/x' });
   });
 
-  it('K4.2 a chain of keystrokes within the window from the LAST one is one entry (default clock, fake timers)', () => {
+  it('a chain of keystrokes within the window from the last one is one entry (default clock, fake timers)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(5_000_000);
     const store = createEditorStore(buildSchema());
@@ -472,7 +472,7 @@ describe('K4 criterion 4: input merge', () => {
     ['another field', set({ edgeId: 'web', contractId: 'h1' }, ['method'], 'POST')],
     ['another contract', set({ edgeId: 'web', contractId: 'h2' }, ['path'], '/q')],
     ['another edge', set({ edgeId: 'plain', contractId: 'p' }, ['name'], 'Plain2')],
-  ])('K4.3 %s within the window -> a new entry', (_, second) => {
+  ])('%s within the window → a new entry', (_, second) => {
     const { store, clock } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/a'));
@@ -481,7 +481,7 @@ describe('K4 criterion 4: input merge', () => {
     expect(entries(store)).toBe(2);
   });
 
-  it('K4.4 an undo closes merging; markSaved(contracts) closes merging', () => {
+  it('an undo closes merging; markSaved(contracts) closes merging', () => {
     const { store, clock } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/a'));
@@ -495,8 +495,8 @@ describe('K4 criterion 4: input merge', () => {
   });
 });
 
-describe('K5 criterion 5: phases and token', () => {
-  it('K5.1 begin from unloaded and blocked; begin elsewhere keeps the phase', () => {
+describe('phases and token', () => {
+  it('begin from unloaded and blocked; begin elsewhere keeps the phase', () => {
     const store = createEditorStore(buildSchema());
     const firstToken = store.getState().beginContractsLoad();
 
@@ -521,7 +521,7 @@ describe('K5 criterion 5: phases and token', () => {
     expect(store.getState().contracts).toBe(ready);
   });
 
-  it('K5.2 Gherkin: late result after cancel is not taken; cancel outside loading does nothing', () => {
+  it('a late result after cancel is not taken; cancel outside loading does nothing', () => {
     const store = createEditorStore(buildSchema());
     const before = store.getState().contracts;
 
@@ -543,7 +543,7 @@ describe('K5 criterion 5: phases and token', () => {
     expect(store.getState().contracts.kind).toBe('blocked');
   });
 
-  it('K5.3 settle outside loading (twice with the same token) changes nothing', () => {
+  it('settle outside loading (twice with the same token) changes nothing', () => {
     const { store } = loaded();
     const before = store.getState();
 
@@ -556,7 +556,7 @@ describe('K5 criterion 5: phases and token', () => {
     expect(store.getState().schema).toBe(before.schema);
   });
 
-  it('K5.4 absent with index sum > 0 -> blocked missing with expected and the given path (С-07); sum 0 -> ready empty', () => {
+  it('absent with index sum > 0 → blocked missing with expected and the given path; sum 0 → ready empty', () => {
     const store = createEditorStore(buildSchema());
     const ticket = store.getState().beginContractsLoad();
 
@@ -586,7 +586,7 @@ describe('K5 criterion 5: phases and token', () => {
     expect(none.getState().isDirty).toBe(false);
   });
 
-  it('K5.5 replaceSchema during loading retires the token', () => {
+  it('replaceSchema during loading retires the token', () => {
     const store = createEditorStore(buildSchema());
     const ticket = store.getState().beginContractsLoad();
 
@@ -596,8 +596,8 @@ describe('K5 criterion 5: phases and token', () => {
   });
 });
 
-describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirty', () => {
-  it('K6.1 an edge never in the session is dropped; edges removed or added-and-undone in the session are kept', () => {
+describe('settle drops orphans, reconciles, keeps revs/undo/dirty', () => {
+  it('an edge never in the session is dropped; edges removed or added-and-undone in the session are kept', () => {
     const clock = createClock();
     const store = createEditorStore(buildSchema(), { now: clock.now });
 
@@ -643,8 +643,8 @@ describe('K6 criterion 6: settle drops orphans, reconciles, keeps revs/undo/dirt
   });
 });
 
-describe('K7 criterion 7: releaseContracts', () => {
-  it('K7.1 Gherkin: a contract step in history -> false and the document stays', () => {
+describe('releaseContracts', () => {
+  it('a contract step in history → false and the document stays', () => {
     const { store } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
@@ -655,7 +655,7 @@ describe('K7 criterion 7: releaseContracts', () => {
     expect(readyDoc(store)).toBe(doc);
   });
 
-  it('K7.2 an undone contract step (redo-able) still holds the document', () => {
+  it('an undone contract step (redo-able) still holds the document', () => {
     const { store } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
@@ -666,7 +666,7 @@ describe('K7 criterion 7: releaseContracts', () => {
     expect(readyDoc(store).edges.web![0]).toMatchObject({ path: '/z' });
   });
 
-  it('K7.3 no steps, clean -> true and unloaded; schema-only steps do not hold it', () => {
+  it('no steps, clean → true and unloaded; schema-only steps do not hold it', () => {
     const { store } = loaded();
 
     ok(store, { type: 'renameSchema', name: 'N' });
@@ -677,7 +677,7 @@ describe('K7 criterion 7: releaseContracts', () => {
     expect(store.getState().releaseContracts()).toBe(true);
   });
 
-  it('K7.4 contract step cut from redo by a new schema step: released only once saved/clean', () => {
+  it('contract step cut from redo by a new schema step: released only once saved/clean', () => {
     const { store, clock } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
@@ -691,7 +691,7 @@ describe('K7 criterion 7: releaseContracts', () => {
     expect(store.getState().releaseContracts()).toBe(true);
   });
 
-  it('K7.5 a contract step evicted by the history limit no longer holds a saved document; undo to the bottom does not throw', () => {
+  it('a contract step evicted by the history limit frees a saved document; undo to the bottom does not throw', () => {
     const { store, clock } = loaded();
 
     ok(store, set({ edgeId: 'web', contractId: 'h1' }, ['path'], '/z'));
@@ -712,7 +712,7 @@ describe('K7 criterion 7: releaseContracts', () => {
   });
 });
 
-describe('K8 criterion 8: schema commands never touch the contracts document', () => {
+describe('schema commands never touch the contracts document', () => {
   const SCHEMA: EditorCommand[] = [
     { type: 'addNode', args: { id: 'n2', type: 'service', name: 'N2', position: { x: 1, y: 1 } } },
     { type: 'updateNode', id: 'order', patch: { name: 'O2' } },
@@ -727,7 +727,7 @@ describe('K8 criterion 8: schema commands never touch the contracts document', (
   ] as EditorCommand[];
 
   it.each(SCHEMA.map((command) => [command.type, command] as const))(
-    'K8.1 %s keeps the document reference; undo restores the index',
+    '%s keeps the document reference; undo restores the index',
     (_, command) => {
       const { store } = loaded();
       const doc = readyDoc(store);
@@ -743,7 +743,7 @@ describe('K8 criterion 8: schema commands never touch the contracts document', (
     },
   );
 
-  it('K8.2 removing an edge with contracts while unloaded, then loading, then undo: edge back with index', () => {
+  it('removing an edge with contracts while unloaded, then loading, then undo: edge back with index', () => {
     const clock = createClock();
     const store = createEditorStore(buildSchema(), { now: clock.now });
     const before = store.getState().schema;

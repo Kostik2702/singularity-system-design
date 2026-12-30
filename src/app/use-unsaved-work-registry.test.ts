@@ -112,7 +112,7 @@ describe('useUnsavedWorkRegistry', () => {
     expect(result.current.getDeparting().size).toBe(0);
   });
 
-  it('reports the error of the diagram when the contracts failed after it (SSD-943)', async () => {
+  it('reports the error of the diagram when the contracts failed after it', async () => {
     const { result } = renderHook(() => useUnsavedWorkRegistry());
     const sheet = new Error('x.json');
     const failed = failedWork({ error: new Error('x.contracts.json') });

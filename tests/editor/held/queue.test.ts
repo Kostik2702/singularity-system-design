@@ -121,7 +121,7 @@ describe('the order of what is confirmed', () => {
     expect(world.now().notice?.kind).toBe('rename');
   });
 
-  it('a schema another program took out is not one deleted here: the disk is asked as before (SSD-835)', async () => {
+  it('a schema another program took out is not one deleted here: the disk is asked as before', async () => {
     const world = await createWorld();
     const project = await world.files.manifest();
 
@@ -138,7 +138,7 @@ describe('the order of what is confirmed', () => {
   });
 });
 
-describe('G-32 the creation is over, the queue is not', () => {
+describe('the creation is over, the queue is not', () => {
   /** B is being deleted, Z is in the list. */
   async function deleting(world: World) {
     const { created, gate } = await creating(world);
@@ -169,7 +169,7 @@ describe('G-32 the creation is over, the queue is not', () => {
     expect(await world.onDisk()).toEqual(['X', 'A1', 'Zulu']);
   });
 
-  it('G-34 a creation now is refused without a message; the next one makes one schema and opens it', async () => {
+  it('a creation now is refused without a message; the next one makes one schema and opens it', async () => {
     const world = await createWorld();
     const { second } = await deleting(world);
 
@@ -232,7 +232,7 @@ describe('G-32 the creation is over, the queue is not', () => {
   );
 });
 
-describe('G-4 what keeps X and what does not', () => {
+describe('what keeps X and what does not', () => {
   it('let go in the very step in which the creation ends: Z opens; a moment later: X stays', async () => {
     for (const isLate of [false, true]) {
       const world = await createWorld();
@@ -266,7 +266,7 @@ describe('G-4 what keeps X and what does not', () => {
   });
 });
 
-describe('S-9 the window is closed', () => {
+describe('the window is closed', () => {
   it('during the creation, with two confirmed and a field open: it waits for the writes, not for the field', async () => {
     const world = await createWorld();
     const { gate } = await creating(world);
@@ -345,7 +345,7 @@ describe('S-9 the window is closed', () => {
   );
 });
 
-describe('NFR-1 the journal of the storage; taken by this very file on b91385b', () => {
+describe('the journal of the storage; taken by this very file on b91385b', () => {
   const renameLog = (file: string) => [
     `readBytes ${file}`,
     'readText project.json',

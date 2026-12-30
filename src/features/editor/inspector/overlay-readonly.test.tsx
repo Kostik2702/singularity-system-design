@@ -66,8 +66,8 @@ function textFields() {
   );
 }
 
-describe('Inspector: поля под модальным окном', () => {
-  it('узел: окно открыто - все текстовые поля readOnly, закрыто - снова редактируемы', async () => {
+describe('Inspector: fields under a modal window', () => {
+  it('a node: with the dialog open all text fields are readOnly, closed they are editable again', async () => {
     renderInspector({ nodes: ['n1'], edges: [] });
     const fields = textFields();
 
@@ -82,7 +82,7 @@ describe('Inspector: поля под модальным окном', () => {
     await waitFor(() => expect(textFields().every((field) => !field.readOnly)).toBe(true));
   });
 
-  it('связь: поля readOnly под окном aria-modal', async () => {
+  it('an edge: the fields are readOnly under an aria-modal dialog', async () => {
     renderInspector({ nodes: [], edges: ['e1'] });
     const dialog = document.createElement('div');
 
@@ -98,7 +98,7 @@ describe('Inspector: поля под модальным окном', () => {
     await waitFor(() => expect(textFields().every((field) => !field.readOnly)).toBe(true));
   });
 
-  it('окно открыто атрибутом на существующем элементе (aria-hidden у корня страницы)', async () => {
+  it('a dialog opened by an attribute on an existing element (aria-hidden on the page root)', async () => {
     renderInspector({ nodes: ['n1'], edges: [] });
     const host = document.createElement('div');
 
@@ -115,7 +115,7 @@ describe('Inspector: поля под модальным окном', () => {
     await waitFor(() => expect(textFields().every((field) => !field.readOnly)).toBe(true));
   });
 
-  it('открытие окна не делает лишней правки модели: введённое уже ушло с вводом', async () => {
+  it('opening the dialog makes no extra model edit: the input already went with typing', async () => {
     const { onUpdateNode } = renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
 
@@ -139,7 +139,7 @@ describe('Inspector: поля под модальным окном', () => {
   it.each([
     ['inspector-name', 'узел: название'],
     ['inspector-description', 'узел: описание (textarea)'],
-  ])('окно открыто при фокусе в поле (%s): поле теряет фокус', async (testId) => {
+  ])('a dialog opened while a field is focused (%s): the field loses focus', async (testId) => {
     renderInspector({ nodes: ['n1'], edges: [] });
     const field = screen.getByTestId(testId) as HTMLInputElement;
 
@@ -150,7 +150,7 @@ describe('Inspector: поля под модальным окном', () => {
     expect(field.readOnly).toBe(true);
   });
 
-  it('открытие окна фиксирует ввод ровно один раз и сбрасывает черновик как обычный blur', async () => {
+  it('opening the dialog commits the input exactly once and drops the draft like a plain blur', async () => {
     const { onUpdateNode } = renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
 
@@ -168,7 +168,7 @@ describe('Inspector: поля под модальным окном', () => {
     expect(onUpdateNode.mock.calls.length).toBe(calls);
   });
 
-  it('после закрытия окна ввод в поле работает', async () => {
+  it('after the dialog closes typing in the field works', async () => {
     const { onUpdateNode } = renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
 
@@ -186,7 +186,7 @@ describe('Inspector: поля под модальным окном', () => {
     expect(onUpdateNode.mock.calls.length).toBe(calls + 1);
   });
 
-  it('окно само взяло фокус (автофокус): его поле не трогаем', async () => {
+  it('the dialog took focus itself (autofocus): its field is left alone', async () => {
     renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
 
@@ -208,7 +208,7 @@ describe('Inspector: поля под модальным окном', () => {
     expect(document.activeElement).toBe(own);
   });
 
-  it('поле без фокуса при открытии окна ничего не делает: нет blur и правок', async () => {
+  it('an unfocused field does nothing when the dialog opens: no blur and no edits', async () => {
     const { onUpdateNode } = renderInspector({ nodes: ['n1'], edges: [] });
     const name = screen.getByTestId('inspector-name') as HTMLInputElement;
     const onBlur = vi.fn();

@@ -261,7 +261,7 @@ export async function verdict(options: {
   console.log(
     `${label} ${name} recalibration chosen1=${options.machine.chosen.toFixed(2)} chosen2=${machine.chosen.toFixed(2)} mode=${isComparable ? 'pooled' : 'second-only'}`,
   );
-  expect(value, isComparable ? `${what}, две серии` : `${what}, вторая серия`).toBeLessThanOrEqual(
+  expect(value, isComparable ? `${what}, two series` : `${what}, second run`).toBeLessThanOrEqual(
     limit * stretch,
   );
 
@@ -289,7 +289,7 @@ export async function waitQuiet(
     }
 
     if (Date.now() > deadline) {
-      throw new Error(`страница не установилась за ${options.timeoutMs ?? 30_000} мс`);
+      throw new Error(`the page did not settle within ${options.timeoutMs ?? 30_000} ms`);
     }
   }
 }
@@ -303,7 +303,7 @@ export async function heapBytes(cdp: CDPSession): Promise<number> {
   const used = metrics.find((metric) => metric.name === 'JSHeapUsedSize');
 
   if (used === undefined) {
-    throw new Error('нет JSHeapUsedSize: Performance.enable не вызван?');
+    throw new Error('no JSHeapUsedSize: was Performance.enable not called?');
   }
 
   return used.value;
@@ -386,7 +386,7 @@ export async function putPair(
   const schemaId = await byTestId(page, 'schema-item').first().getAttribute('data-schema-id');
 
   if (schemaId === null) {
-    throw new Error('нет data-schema-id у схемы');
+    throw new Error('the schema has no data-schema-id');
   }
 
   const written = (await takeLog(page)).filter(
@@ -397,7 +397,7 @@ export async function putPair(
   );
 
   if (written.length !== 1) {
-    throw new Error(`запись файла схемы: ${JSON.stringify(written)}`);
+    throw new Error(`schema file write: ${JSON.stringify(written)}`);
   }
 
   const schemaPath = written[0]!.path;

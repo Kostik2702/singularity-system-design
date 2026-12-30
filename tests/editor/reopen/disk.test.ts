@@ -43,7 +43,7 @@ async function realDisk(name = 'Мой проект (1)') {
 }
 
 describe('the real disk', () => {
-  it('S-9 what interrupted writes left goes at the first open, foreign files stay', async () => {
+  it('what interrupted writes left goes at the first open, foreign files stay', async () => {
     const { disk, dir, files } = await realDisk();
     const at = (...parts: string[]) => path.join(dir, ...parts);
     const left = [
@@ -92,7 +92,7 @@ describe('the real disk', () => {
     expect((await fs.stat(at('.dir.json.k4.tmp'))).isDirectory()).toBe(true);
   });
 
-  it('S-1 the open waits for the contracts, their temporary file and an old leftover side by side', async () => {
+  it('the open waits for the contracts, their temporary file and an old leftover side by side', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { disk, dir, files } = await realDisk();
     const screen = await openScreen({ autosave: true, disk, dir });

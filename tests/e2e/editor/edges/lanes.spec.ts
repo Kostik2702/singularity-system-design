@@ -68,7 +68,7 @@ async function expectLabelsApart(page: Page, list: string[]): Promise<Box[]> {
     for (let index = i + 1; index < boxes.length; index++) {
       expect(
         isOverlapping(boxes[i]!, boxes[index]!),
-        `подписи ${list[i]} и ${list[index]} не пересекаются`,
+        `labels ${list[i]} and ${list[index]} do not overlap`,
       ).toBe(false);
     }
   }
@@ -86,7 +86,9 @@ async function expectLanes(page: Page, list: string[]): Promise<Record<string, s
     paths[id] = await pathDataOf(page, id);
   }
 
-  expect(new Set(Object.values(paths)).size, 'у каждой связи пары своя линия').toBe(list.length);
+  expect(new Set(Object.values(paths)).size, 'each edge of the pair has its own line').toBe(
+    list.length,
+  );
   const gaps: number[] = [];
 
   for (let i = 0; i < list.length; i++) {
@@ -96,7 +98,7 @@ async function expectLanes(page: Page, list: string[]): Promise<Record<string, s
   }
 
   gaps.sort((left, right) => left - right);
-  expect(gaps[0]!, 'соседние полосы на шаг сетки').toBeCloseTo(GRID, 0);
+  expect(gaps[0]!, 'neighbouring lanes are a grid step apart').toBeCloseTo(GRID, 0);
 
   // The lanes stand exactly on grid steps: 12, 24, ...
   for (const gap of gaps) {
@@ -109,7 +111,7 @@ async function expectLanes(page: Page, list: string[]): Promise<Record<string, s
 test.use({ locale: 'ru-RU' });
 test.describe.configure({ timeout: 90_000 });
 
-test('L1: одиночная связь — линия как до SSD-355 (прямая и Z)', async ({ page }) => {
+test('a single edge: the line is as before (straight and Z)', async ({ page }) => {
   const { first, second } = await openLanePair(page);
 
   await connect(page, { node: first, side: 'right' }, { node: second, side: 'left' });
@@ -150,14 +152,12 @@ async function connectTypedPair(page: Page) {
   return { first, second, firstEdge, secondEdge, alone };
 }
 
-test('L2: пара из двух связей разных типов: полосы, подписи, удаление, undo/redo', async ({
-  page,
-}) => {
+test('a pair of edges of different types: lanes, labels, deletion, undo/redo', async ({ page }) => {
   const { first, firstEdge, secondEdge, alone } = await connectTypedPair(page);
 
   const pair = await expectLanes(page, [firstEdge, secondEdge]);
 
-  expect(pair[firstEdge], 'первая связь пары сдвинута').not.toBe(alone);
+  expect(pair[firstEdge], 'the first edge of the pair is shifted').not.toBe(alone);
   await expectLabelsApart(page, [firstEdge, secondEdge]);
 
   // With the second one removed the first is single again, byte for byte
@@ -180,7 +180,7 @@ test('L2: пара из двух связей разных типов: поло�
   await expect.poll(() => pathDataOf(page, secondEdge)).toBe(pair[secondEdge]);
 });
 
-test('L2: излом на второй связи пары: она идёт своим путём, первая становится одиночной', async ({
+test('a bend on the second edge of a pair: it takes its own path, the first becomes single', async ({
   page,
 }) => {
   const { firstEdge, secondEdge, alone } = await connectTypedPair(page);
@@ -202,7 +202,7 @@ test('L2: излом на второй связи пары: она идёт св
   await expect.poll(() => pathDataOf(page, firstEdge)).toBe(alone);
 });
 
-test('L3: три связи пары — два типа и встречная; перенос узла (Z); экспорт SVG и PNG', async ({
+test('three edges of a pair, two types and an opposite one; moving a node (Z); SVG and PNG export', async ({
   page,
 }) => {
   const { first, second } = await openLanePair(page);
@@ -250,7 +250,7 @@ test('L3: три связи пары — два типа и встречная; 
   const inSvg = [...text.matchAll(/ d="([^"]+)"/g)].map((match) => match[1]!);
 
   for (const id of [firstEdge, secondEdge, thirdEdge]) {
-    expect(inSvg, `линия ${id} в SVG`).toContain(lanes[id]);
+    expect(inSvg, `line ${id} in the SVG`).toContain(lanes[id]);
   }
 
   expect(new Set([firstEdge, secondEdge, thirdEdge].map((id) => lanes[id])).size).toBe(3);

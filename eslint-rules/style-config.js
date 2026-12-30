@@ -13,6 +13,7 @@ import nestedTernary from './nested-ternary.js';
 import oneComponent from './one-component.js';
 import selectorRules from './selector-rules.js';
 import testSizeRules from './test-size-rules.js';
+import testText from './test-text.js';
 import wholeWords from './whole-words.js';
 import yesNoValue from './yes-no-value.js';
 
@@ -32,6 +33,7 @@ export const STYLE_RULES = {
   'letter-number': letterNumber,
   'yes-no-value': yesNoValue,
   'blank-around-block-call': blankAroundBlockCall,
+  'test-text': testText,
 };
 
 const MAX_PARAMETERS = 3;
@@ -268,6 +270,7 @@ export function styleConfig({ root, testFiles }) {
       rules: { '@typescript-eslint/no-magic-numbers': 'off', 'max-lines': 'off' },
     },
     { files: ['src/common/types/**', '**/*.d.ts'], rules: { 'max-lines': 'off' } },
+    { files: [...testFiles, ...MORE_TEST_SUPPORT], rules: { 'local/test-text': 'error' } },
     {
       files: HOT_LOOP_FILES,
       ignores: ['**/*.test.ts'],

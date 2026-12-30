@@ -145,7 +145,7 @@ function cycle() {
   return value;
 }
 
-describe('S-1 an own key __proto__ is refused wherever it stands', () => {
+describe('an own key __proto__ is refused wherever it stands', () => {
   const bare = () => {
     const value = Object.create(null) as RawRecord;
 
@@ -194,7 +194,7 @@ describe('S-1 an own key __proto__ is refused wherever it stands', () => {
   });
 });
 
-describe('S-2 keys and texts that only look like __proto__ are taken and read back', () => {
+describe('keys and texts that only look like __proto__ are taken and read back', () => {
   const names = { constructor: 1, prototype: 2, toString: 'x' };
 
   interface DataCase {
@@ -257,7 +257,7 @@ const NOT_JSON: [string, () => unknown][] = [
   ['an object that holds itself', cycle],
 ];
 
-describe('S-3 a value that is not JSON inside an object, at depth 1 and 3, by the three commands', () => {
+describe('a value that is not JSON inside an object, at depth 1 and 3, by the three commands', () => {
   it.each(NOT_JSON)('%s', (_, make) => {
     const got: string[] = [];
 
@@ -277,7 +277,7 @@ describe('S-3 a value that is not JSON inside an object, at depth 1 and 3, by th
   });
 });
 
-describe('S-4 the same value right in a key', () => {
+describe('the same value right in a key', () => {
   it.each<[string, () => unknown, string]>([
     ['a function', () => () => 1, 'x-note'],
     ['a symbol', () => Symbol('s'), 'x-note'],
@@ -290,7 +290,7 @@ describe('S-4 the same value right in a key', () => {
   });
 });
 
-describe('S-5 unusual data of JSON is taken', () => {
+describe('unusual data of JSON is taken', () => {
   const shared = { a: 1 };
   const many = [null, false, 0, '', [], {}];
 
@@ -318,7 +318,7 @@ describe('S-5 unusual data of JSON is taken', () => {
   });
 });
 
-describe('S-6 a contract of a newer form', () => {
+describe('a contract of a newer form', () => {
   it('is added as it is, and refused with a function inside', () => {
     const store = storeWith([]);
     const soap = { id: 'n1', form: 'soap', title: 5, extra: { list: [{ deep: [1, 'x', null] }] } };
@@ -337,7 +337,7 @@ describe('S-6 a contract of a newer form', () => {
   });
 });
 
-describe('S-7 a target that is not found keeps its code', () => {
+describe('a target that is not found keeps its code', () => {
   const sample = { a: () => 1 };
 
   it.each<[string, EditorCommand, string]>([
@@ -365,7 +365,7 @@ describe('S-7 a target that is not found keeps its code', () => {
   });
 });
 
-describe('S-8 after a refusal the autosave works', () => {
+describe('after a refusal the autosave works', () => {
   it('writes the next edit once, without the refused key, and the project opens again', async () => {
     const world = await createWorld({
       index: { e1: 1 },
@@ -406,7 +406,7 @@ describe('S-8 after a refusal the autosave works', () => {
   });
 });
 
-describe('S-9 a shared message of a queue lies on three edges', () => {
+describe('a shared message of a queue lies on three edges', () => {
   it('changes no record on a refusal and all three in one step', () => {
     const message = (id: string) =>
       messageContract({
@@ -558,7 +558,7 @@ function runSequence(
   return store;
 }
 
-describe('S-10 random commands give a document that is read back', () => {
+describe('random commands give a document that is read back', () => {
   const SEED = 812;
   const SEQUENCES = 500;
   const LENGTH = 20;
@@ -593,7 +593,7 @@ describe('S-10 random commands give a document that is read back', () => {
   });
 });
 
-describe('S-11 the edges a copy in memory hides', () => {
+describe('the edges a copy in memory hides', () => {
   it.each<[string, () => unknown]>([
     ['undefined in a list', () => [1, undefined, 2]],
     ['a hole in a list', () => Object.assign(new Array(3), { 0: 1, 2: 2 })],
@@ -638,7 +638,7 @@ describe('S-11 the edges a copy in memory hides', () => {
   });
 });
 
-describe('S-12 two errors at once: the target, then the contents, then the id', () => {
+describe('two errors at once: the target, then the contents, then the id', () => {
   it.each<[string, () => EditorCommand, string]>([
     [
       'a taken contract id and __proto__ inside',

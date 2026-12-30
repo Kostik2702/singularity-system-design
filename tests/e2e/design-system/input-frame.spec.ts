@@ -37,58 +37,58 @@ async function rest(page: Page, name: Name, theme: 'dark' | 'light'): Promise<Lo
   return element;
 }
 
-test('контроль расчёта: контраст известных пар', () => {
+test('calculation control: the contrast of known pairs', () => {
   expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
   // #767676 on white is the known borderline value 4.54.
   expect(contrast([0x76, 0x76, 0x76], [255, 255, 255])).toBeCloseTo(4.54, 2);
 });
 
 const BORDERED_FIELDS: [title: string, name: Name][] = [
-  ['правка контракта, однострочное поле', 'input'],
-  ['правка контракта, многострочное поле', 'textarea'],
-  ['правка контракта, закрытый список', 'select'],
-  ['правка контракта, выключенный «Обяз.»', 'required'],
-  ['строка состояния, выключенный выключатель', 'autosave'],
-  ['настройки, переключатель из сегментов', 'segmented'],
-  ['экспорт, невыбранная карточка', 'card'],
-  ['список схем, поле переименования', 'rename'],
+  ['contract editing, single-line field', 'input'],
+  ['contract editing, multiline field', 'textarea'],
+  ['contract editing, closed list', 'select'],
+  ['contract editing, the "Req." switch off', 'required'],
+  ['status bar, a switch that is off', 'autosave'],
+  ['settings, segmented toggle', 'segmented'],
+  ['export, an unselected card', 'card'],
+  ['schema list, the rename field', 'rename'],
 ];
 const UNCHANGED_LINES: [title: string, place: Place, at: (page: Page) => Locator][] = [
-  ['обычная кнопка', 'export', (page) => byTestId(page, 'export-choose-folder')],
-  ['строка палитры', 'edge', (page) => byTestId(page, 'palette-item').first()],
-  ['кнопка узла в панели связи', 'edge', (page) => byTestId(page, 'inspector-from')],
+  ['a plain button', 'export', (page) => byTestId(page, 'export-choose-folder')],
+  ['a palette row', 'edge', (page) => byTestId(page, 'palette-item').first()],
+  ['the node button in the edge panel', 'edge', (page) => byTestId(page, 'inspector-from')],
   [
-    'таблица полей',
+    'the fields table',
     'edit',
     (page) => page.getByRole('region', { name: 'Request body', exact: true }),
   ],
   [
-    'карточка ответа в правке',
+    'a response card in edit mode',
     'edit',
     (page) => page.getByRole('group', { name: 'Response 1', exact: true }),
   ],
   [
-    'карточка ответа в чтении',
+    'a response card in reading mode',
     'read',
     (page) =>
       page.getByRole('article').getByText('Token issued', { exact: true }).locator('xpath=../..'),
   ],
-  ['окно настроек', 'settings', (page) => page.getByRole('dialog')],
+  ['the settings dialog', 'settings', (page) => page.getByRole('dialog')],
   [
-    'метка «Тип содержимого»',
+    'the "Content type" label',
     'read',
     (page) => page.getByRole('article').getByText('application/json', { exact: true }),
   ],
 ];
 const HOVERED_FIELDS: [title: string, name: Name][] = [
-  ['однострочное поле', 'input'],
-  ['многострочное поле', 'textarea'],
-  ['закрытый список', 'select'],
-  ['выключенный выключатель', 'required'],
-  ['невыбранная карточка', 'card'],
+  ['single-line field', 'input'],
+  ['multiline field', 'textarea'],
+  ['closed list', 'select'],
+  ['a switch that is off', 'required'],
+  ['an unselected card', 'card'],
 ];
 
-test('цвет рамки: согласованные значения в каждой теме (G-3)', async ({ page }) => {
+test('border colour: the agreed values in each theme', async ({ page }) => {
   for (const [theme, rgb] of [
     ['dark', [0x6e, 0x7a, 0x8e]],
     ['light', [0x7f, 0x8b, 0xa1]],
@@ -103,24 +103,30 @@ test('цвет рамки: согласованные значения в каж
 for (const theme of THEMES) {
   const old = OLD[theme];
 
-  test.describe(`тема ${theme}`, () => {
+  test.describe(`${theme} theme`, () => {
     for (const [title, name] of BORDERED_FIELDS) {
-      test(`S-1 ${title}: рамка не меньше 3:1`, async ({ page }) => {
+      test(`${title}: the border is at least 3:1`, async ({ page }) => {
         const look = await lookOf(await rest(page, name, theme));
 
         expect(look.opacity).toBe(1);
-        expect(look.frame, 'рамка есть').not.toBeNull();
-        expect(contrast(look.frame!, look.under), 'к фону под ним').toBeGreaterThanOrEqual(3);
+        expect(look.frame, 'there is a border').not.toBeNull();
+        expect(
+          contrast(look.frame!, look.under),
+          'against the background under it',
+        ).toBeGreaterThanOrEqual(3);
 
         // Only the background under a switch is counted for it.
         if (!SWITCHES.includes(name)) {
-          expect(contrast(look.frame!, look.own), 'к своему фону').toBeGreaterThanOrEqual(3);
+          expect(
+            contrast(look.frame!, look.own),
+            'against its own background',
+          ).toBeGreaterThanOrEqual(3);
         }
       });
     }
 
     for (const [title, place, at] of UNCHANGED_LINES) {
-      test(`S-2 ${title}: линия прежняя`, async ({ page }) => {
+      test(`${title}: the line is unchanged`, async ({ page }) => {
         await openPlace(page, place, theme);
         await expect(at(page)).toHaveCount(1);
         const look = await lookOf(at(page));
@@ -129,7 +135,7 @@ for (const theme of THEMES) {
       });
     }
 
-    test('S-2 линия между строками таблицы полей прежняя', async ({ page }) => {
+    test('the line between the fields table rows is unchanged', async ({ page }) => {
       await openPlace(page, 'edit', theme);
       const row = page
         .getByRole('region', { name: 'Request body', exact: true })
@@ -144,7 +150,7 @@ for (const theme of THEMES) {
       expect(line).toBe(`1px solid rgb(${old.border.join(', ')})`);
     });
 
-    test('S-2 раскрытый перечень списка: линия прежняя', async ({ page }) => {
+    test('the expanded list options: the line is unchanged', async ({ page }) => {
       await openPlace(page, 'settings', theme);
       await byTestId(page, 'settings-language').click();
       const look = await lookOf(page.getByRole('listbox'));
@@ -153,7 +159,7 @@ for (const theme of THEMES) {
     });
 
     for (const [title, name] of HOVERED_FIELDS) {
-      test(`S-3 ${title}: под мышью рамка заметнее`, async ({ page }) => {
+      test(`${title}: on hover the border is more visible`, async ({ page }) => {
         const element = await rest(page, name, theme);
         const before = await lookOf(element);
 
@@ -167,7 +173,7 @@ for (const theme of THEMES) {
       });
     }
 
-    test('S-3 переключатель из сегментов: рамка на мышь не отвечает (G-7)', async ({ page }) => {
+    test('segmented toggle: the border does not react to the mouse', async ({ page }) => {
       const element = await rest(page, 'segmented', theme);
       const before = await lookOf(element);
       const other = element.getByRole('radio', { checked: false }).first();
@@ -178,7 +184,7 @@ for (const theme of THEMES) {
       expect((await lookOf(element)).frame).toEqual(before.frame);
     });
 
-    test('S-4 поле в фокусе с клавиатуры: контур прежний', async ({ page }) => {
+    test('a field focused from the keyboard: the outline is unchanged', async ({ page }) => {
       const inputField = await rest(page, 'input', theme);
       const outline = () =>
         inputField.evaluate((element) => {
@@ -201,7 +207,7 @@ for (const theme of THEMES) {
       expect(await outline()).toBe(expected);
     });
 
-    test('S-4 выбранная карточка: рамка прежняя', async ({ page }) => {
+    test('a selected card: the border is unchanged', async ({ page }) => {
       await openPlace(page, 'export', theme);
       const card = page
         .getByRole('dialog')
@@ -214,7 +220,7 @@ for (const theme of THEMES) {
       await expect.poll(async () => (await lookOf(card)).frame).toEqual(old.accentHover);
     });
 
-    test('S-4 выбранный сегмент: фон и текст прежние', async ({ page }) => {
+    test('a selected segment: the background and text are unchanged', async ({ page }) => {
       await openPlace(page, 'settings', theme);
       const segment = byTestId(page, 'settings-theme').getByRole('radio', { checked: true });
       const onAccent: RgbColor = theme === 'dark' ? [0x0e, 0x16, 0x22] : [255, 255, 255];
@@ -230,7 +236,9 @@ for (const theme of THEMES) {
       expect(await look()).toEqual({ own: old.accent, color: onAccent });
     });
 
-    test('S-4 включённый выключатель: дорожка прежняя, линии по краю нет', async ({ page }) => {
+    test('a switch that is on: the track is unchanged, no line along its border', async ({
+      page,
+    }) => {
       await openPlace(page, 'edit', theme);
       const on = byTestId(page, 'contract-editor').getByRole('switch', { checked: true });
 
@@ -247,7 +255,9 @@ for (const theme of THEMES) {
     });
 
     // In the application a field is disabled for a split second while it is written, so the gallery specimen is used.
-    test('S-4 недоступное поле: прозрачность 0,5, рамка на мышь не отвечает', async ({ page }) => {
+    test('a disabled field: opacity 0.5, the border does not react to the mouse', async ({
+      page,
+    }) => {
       await openGalleryAt(page, theme);
       const inputField = item(page, 'Input / disabled').getByRole('textbox');
 
@@ -264,7 +274,7 @@ for (const theme of THEMES) {
 
 const SWITCH_CASES = [
   {
-    size: 'обычный',
+    size: 'regular',
     place: 'settings',
     id: 'settings-autosave',
     width: 36,
@@ -272,7 +282,7 @@ const SWITCH_CASES = [
     on: 18,
     grow: 0,
   },
-  { size: 'малый', place: 'sheet', id: 'autosave-switch', width: 30, height: 16, on: 16, grow: 4 },
+  { size: 'small', place: 'sheet', id: 'autosave-switch', width: 30, height: 16, on: 16, grow: 4 },
 ] as const;
 
 interface SwitchShape {
@@ -315,7 +325,7 @@ async function expectKnobThroughFlips(
 
     await expect
       .poll(() => isGeometryNear(autosaveSwitch, [width, height, x, 2, knob, knob]), {
-        message: `кружок на ${x} px`,
+        message: `thumb at ${x} px`,
       })
       .toBe(true);
     const was = await state();
@@ -346,15 +356,15 @@ async function expectPressArea(
     await page.mouse.click(centerX, box.y + dy);
 
     if (isHit) {
-      await expect.poll(state, { message: `нажатие на ${dy} px` }).not.toBe(was);
+      await expect.poll(state, { message: `press at ${dy} px` }).not.toBe(was);
     } else {
-      expect(await state(), `нажатие на ${dy} px`).toBe(was);
+      expect(await state(), `press at ${dy} px`).toBe(was);
     }
   }
 }
 
 for (const { size, place, id, width, height, on, grow } of SWITCH_CASES) {
-  test(`S-5 выключатель ${size}: дорожка ${width} x ${height}, кружок на месте, область нажатия ${width} x ${height + 2 * grow}`, async ({
+  test(`switch ${size}: track ${width} x ${height}, the thumb in place, hit area ${width} x ${height + 2 * grow}`, async ({
     page,
   }) => {
     await openPlace(page, place, 'dark');
@@ -426,10 +436,10 @@ const EXPECTED_PLACES: Record<
 
 for (const theme of THEMES) {
   for (const place of ['edit', 'settings', 'export'] as const) {
-    test(`S-6 элементы ввода не сдвинулись: ${place}, тема ${theme}`, async ({ page }) => {
+    test(`input elements have not moved: ${place}, ${theme} theme`, async ({ page }) => {
       test.skip(
         process.platform !== 'darwin',
-        'места сняты на macOS, ширина букв у платформ разная',
+        'positions were taken on macOS, letter widths differ between platforms',
       );
       await openPlace(page, place, theme);
       // The selected segment is bold, so in the settings the widths of segments depend on the theme.

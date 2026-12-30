@@ -91,13 +91,22 @@ function at(doc: ContractsFile, edgeId: string, place = 0) {
   return (doc.edges[edgeId] as unknown as RawRecord[])[place]!;
 }
 
-describe('SSD-802 S-1: правка значения второй части с тем же id', () => {
+describe('editing the value of the second part with the same id', () => {
   it.each<[string, { contract: RawRecord; key: string; field: string; value: unknown }]>([
-    ['ответ HTTP', { contract: http({}), key: 'responses', field: 'description', value: 'new' }],
-    ['ответ HTTP, код', { contract: http({}), key: 'responses', field: 'status', value: 503 }],
-    ['ответ HTTP, пример', { contract: http({}), key: 'responses', field: 'example', value: '{}' }],
     [
-      'ответное сообщение',
+      'an HTTP response',
+      { contract: http({}), key: 'responses', field: 'description', value: 'new' },
+    ],
+    [
+      'an HTTP response, the code',
+      { contract: http({}), key: 'responses', field: 'status', value: 503 },
+    ],
+    [
+      'an HTTP response, the example',
+      { contract: http({}), key: 'responses', field: 'example', value: '{}' },
+    ],
+    [
+      'a reply message',
       {
         contract: { id: 'h', form: 'websocket', message: { name: 'm', direction: 'forward' } },
         key: 'replies',
@@ -106,7 +115,7 @@ describe('SSD-802 S-1: правка значения второй части с 
       },
     ],
     [
-      'ошибка gRPC',
+      'a gRPC error',
       {
         contract: { id: 'h', form: 'grpc', service: 's', method: 'm', call: 'unary' },
         key: 'errors',
@@ -115,7 +124,7 @@ describe('SSD-802 S-1: правка значения второй части с 
       },
     ],
     [
-      'ошибка Data',
+      'a Data error',
       {
         contract: { id: 'h', form: 'data', operation: 'read', object: 'o' },
         key: 'errors',
@@ -123,10 +132,13 @@ describe('SSD-802 S-1: правка значения второй части с 
         value: 'E9',
       },
     ],
-    ['поле запроса, имя', { contract: http({}), key: 'query', field: 'name', value: 'x' }],
-    ['поле запроса, тип', { contract: http({}), key: 'query', field: 'type', value: 'number' }],
+    ['a request field, the name', { contract: http({}), key: 'query', field: 'name', value: 'x' }],
     [
-      'поле запроса, обязательность',
+      'a request field, the type',
+      { contract: http({}), key: 'query', field: 'type', value: 'number' },
+    ],
+    [
+      'a request field, the required flag',
       { contract: http({}), key: 'query', field: 'required', value: true },
     ],
   ])('%s', (_name, { contract, key, field, value }) => {
@@ -140,7 +152,7 @@ describe('SSD-802 S-1: правка значения второй части с 
   });
 });
 
-describe('SSD-802 S-2, S-3: удаление и порядок', () => {
+describe('removal and order', () => {
   it.each([
     ['p:A p:B', 1, 'p:A'],
     ['p:A p:B', 0, 'p:B'],
@@ -148,7 +160,7 @@ describe('SSD-802 S-2, S-3: удаление и порядок', () => {
     ['p:A p:B p:C', 2, 'p:A p:B'],
     ['p:A q:C p:B', 2, 'p:A q:C'],
     ['q:C p:A p:B', 1, 'q:C p:B'],
-  ])('S-2 [%s], «Удалить» на месте %i', (was, place, becomes) => {
+  ])('[%s], "Delete" at place %i', (was, place, becomes) => {
     for (const key of ['responses', 'query']) {
       const list = parts(was);
       const next = run(docOf({ web: [http({ [key]: list })] }), (draft) =>
@@ -166,7 +178,7 @@ describe('SSD-802 S-2, S-3: удаление и порядок', () => {
     { was: 'p:A p:B p:C', from: 1, to: 2, becomes: 'p:A p:C p:B' },
     { was: 'p:A p:B q:C', from: 2, to: 1, becomes: 'p:A q:C p:B' },
   ]) {
-    it(`S-3 [${was}], с места ${from} на ${to}`, () => {
+    it(`[${was}], from place ${from} to ${to}`, () => {
       const list = parts(was);
       const next = run(docOf({ web: [http({ responses: list })] }), (draft) =>
         moveContractPart(draft, graph, {
@@ -182,7 +194,7 @@ describe('SSD-802 S-2, S-3: удаление и порядок', () => {
   }
 });
 
-describe('SSD-802 S-9: повтор внутри повтора', () => {
+describe('a duplicate inside a duplicate', () => {
   const body = (card: string) => parts(`f:${card}X f:${card}Y`);
   const start = () =>
     docOf({
@@ -199,7 +211,7 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
 
   it.each<[string, { op: (draft: ContractsFile) => void; order: string; lastName: string }]>([
     [
-      'меняют имя',
+      'renaming',
       {
         op: (draft) =>
           setContractValue(draft, graph, { ...web, path: [...inBody, 1, 'name'], value: 'new' }),
@@ -208,7 +220,7 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
       },
     ],
     [
-      'удаляют',
+      'removing',
       {
         op: (draft) => removeContractPart(draft, graph, { ...web, path: inBody, partId: 1 }),
         order: 'f:bX',
@@ -216,7 +228,7 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
       },
     ],
     [
-      'двигают выше',
+      'moving up',
       {
         op: (draft) => moveContractPart(draft, graph, { ...web, path: inBody, partId: 1, to: 0 }),
         order: 'f:bY f:bX',
@@ -234,7 +246,7 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
   });
 });
 
-describe('SSD-802 S-7: длинная работа совпадает с эталоном', () => {
+describe('long work matches the reference', () => {
   /** `mulberry32`: the same sequence for the same seed */
   const random = (seed: number) => () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -438,7 +450,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
     return { end, seen };
   }
 
-  it('100 начальных чисел по 200 действий; повторный запуск даёт то же', () => {
+  it('100 seeds of 200 actions each; a rerun gives the same', () => {
     const total = counts();
 
     for (let seed = 1; seed <= 100; seed++) {
@@ -460,7 +472,7 @@ describe('SSD-802 S-7: длинная работа совпадает с эта�
   });
 });
 
-describe('SSD-802 S-12: пути предупреждений', () => {
+describe('warning paths', () => {
   const warnings = (contract: RawRecord) =>
     CONTRACT_FORMS[(contract as { form: 'http' }).form]
       .warnings(contract as never)
@@ -468,7 +480,7 @@ describe('SSD-802 S-12: пути предупреждений', () => {
   const named = (...names: string[]) => names.map((name) => ({ id: 'p', name, type: 'string' }));
   const first = '{"id":"p"}';
 
-  it('поле без имени и повтор имени', () => {
+  it('a field without a name and a repeated name', () => {
     expect(warnings(http({ query: named('id', '') }))).toEqual([
       'field_no_name ["query",1,"name"]',
     ]);
@@ -483,7 +495,7 @@ describe('SSD-802 S-12: пути предупреждений', () => {
 
   it.each<[string, (fields: RawRecord[]) => RawRecord, string]>([
     [
-      'заголовки ответа',
+      'response headers',
       (headers) =>
         http({
           responses: [
@@ -494,7 +506,7 @@ describe('SSD-802 S-12: пути предупреждений', () => {
       '["responses",1,"headers",{"id":"p"},"name"]',
     ],
     [
-      'тело ответа',
+      'response body',
       (body) =>
         http({
           responses: [
@@ -505,7 +517,7 @@ describe('SSD-802 S-12: пути предупреждений', () => {
       '["responses",1,"body",{"id":"p"},"name"]',
     ],
     [
-      'поля ответного сообщения',
+      'reply message fields',
       (fields) => ({
         id: 'w',
         form: 'websocket',
@@ -517,11 +529,11 @@ describe('SSD-802 S-12: пути предупреждений', () => {
       }),
       '["replies",1,"fields",{"id":"p"},"name"]',
     ],
-  ])('вложенный блок второй карточки: %s', (_name, make, path) => {
+  ])('a nested block of the second card: %s', (_name, make, path) => {
     expect(warnings(make(named('')))).toEqual([`field_no_name ${path}`]);
   });
 
-  it('статусы gRPC: предупреждение у второй и третьей', () => {
+  it('gRPC statuses: a warning on the second and the third', () => {
     const errors = [
       { id: 'p', status: 'NOT_FOUND' },
       { id: 'p', status: 'INTERNAL' },
@@ -555,7 +567,7 @@ function message({ id, name, content }: MessageHead, extra: RawRecord = {}): Raw
   };
 }
 
-describe('SSD-802 S-13: копии меняются на том же месте', () => {
+describe('copies change in the same place', () => {
   const ids = { e1: ['x', 'y', 'z'], e2: ['p', 'p', 'q'], e3: ['z', 'q', 'q'] } as const;
 
   type Edge = keyof typeof ids;
@@ -586,47 +598,47 @@ describe('SSD-802 S-13: копии меняются на том же месте'
   }
 
   const changes: Change[] = [
-    { edge: 'e2', action: 'описание', place: 1, expected: describeAt(1) },
+    { edge: 'e2', action: 'describe', place: 1, expected: describeAt(1) },
     {
       edge: 'e2',
-      action: 'удалить',
+      action: 'delete',
       place: 1,
       expected: ([first, , contract]) => [first!, contract!],
     },
     {
       edge: 'e2',
-      action: 'выше',
+      action: 'move up',
       place: 1,
       expected: ([first, second, contract]) => [second!, first!, contract!],
     },
-    { edge: 'e2', action: 'описание', place: 2, expected: describeAt(2) },
+    { edge: 'e2', action: 'describe', place: 2, expected: describeAt(2) },
     {
       edge: 'e3',
-      action: 'ниже',
+      action: 'move down',
       place: 1,
       expected: ([first, second, contract]) => [first!, contract!, second!],
     },
     {
       edge: 'e1',
-      action: 'удалить',
+      action: 'delete',
       place: 1,
       expected: ([first, , contract]) => [first!, contract!],
     },
     {
       edge: 'e2',
-      action: 'добавить',
+      action: 'add',
       place: 0,
       expected: (list) => [...list, { id: 'new', name: '', type: 'string' }],
     },
   ];
 
   for (const { edge, action, place, expected } of changes) {
-    it(`${edge}: ${action}, место ${place}`, () => {
+    it(`${edge}: ${action}, place ${place}`, () => {
       const address = { edgeId: edge, contractId: `m_${edge}` };
       const path = ['payload'];
       const partId = getAddress(payload(edge), place);
       const next = run(start(), (draft) => {
-        if (action === 'описание') {
+        if (action === 'describe') {
           const step = partStep(partId);
 
           setContractValue(draft, graph, {
@@ -634,9 +646,9 @@ describe('SSD-802 S-13: копии меняются на том же месте'
             path: [...path, step, 'description'],
             value: 'new',
           });
-        } else if (action === 'удалить') {
+        } else if (action === 'delete') {
           removeContractPart(draft, graph, { ...address, path, partId });
-        } else if (action === 'добавить') {
+        } else if (action === 'add') {
           const part = { id: 'new', name: '', type: 'string' };
 
           addContractPart(draft, graph, { ...address, path, part });
@@ -645,7 +657,7 @@ describe('SSD-802 S-13: копии меняются на том же месте'
             ...address,
             path,
             partId,
-            to: action === 'выше' ? 0 : 2,
+            to: action === 'move up' ? 0 : 2,
           });
         }
       });
@@ -658,11 +670,11 @@ describe('SSD-802 S-13: копии меняются на том же месте'
   }
 });
 
-describe('SSD-802 S-14: запись с другим составом - другое сообщение', () => {
+describe('an entry with a different makeup is a different message', () => {
   it.each<[string, RawRecord[]]>([
-    ['обратный порядок', parts('p:B p:A')],
-    ['короче', parts('p:A')],
-    ['длиннее', parts('p:A p:B p:C')],
+    ['reverse order', parts('p:B p:A')],
+    ['shorter', parts('p:A')],
+    ['longer', parts('p:A p:B p:C')],
     ['required: false', parts('p:A p:B', (mark) => (mark === 'B' ? { required: false } : {}))],
   ])('%s', (_name, other) => {
     const same = () => parts('p:A p:B');
@@ -705,7 +717,7 @@ function changed(before: ContractsFile, after: ContractsFile): string[] {
   );
 }
 
-describe('SSD-802 S-15: повтор id контракта не уводит правку в чужое сообщение', () => {
+describe('a repeated contract id does not send an edit into another message', () => {
   const other = (id: string, form: string): RawRecord => ({ id, form, description: 'B' });
 
   it.each<
@@ -823,7 +835,7 @@ describe('SSD-802 S-15: повтор id контракта не уводит п�
         expected: ['e1[1]', 'e2[1]', 'e2[2]'],
       },
     ],
-  ])('строка %s', (_label, { edges, edgeId, contractId, expected }) => {
+  ])('row %s', (_label, { edges, edgeId, contractId, expected }) => {
     const doc = docOf(edges);
     const next = run(doc, (draft) =>
       setContractValue(draft, graph, { edgeId, contractId, path: ['description'], value: 'new' }),
@@ -833,7 +845,7 @@ describe('SSD-802 S-15: повтор id контракта не уводит п�
   });
 });
 
-describe('SSD-802, возврат лида: очистка общего поля, когда копия - повтор id', () => {
+describe('clearing a shared field when a copy is a repeat of an id', () => {
   // A cleared key is removed by replacing the whole record, and the replacement must land on the copy, not on the first
   // one
   const full = (id: string, name: string, mark: string): RawRecord =>
@@ -853,7 +865,7 @@ describe('SSD-802, возврат лида: очистка общего поля
   const without = (raw: RawRecord, key: string): RawRecord =>
     Object.fromEntries(Object.entries(raw).filter(([keyName]) => keyName !== key));
 
-  it.each(['description', 'example', 'title', 'channel', 'payload'])('ключ %s', (key) => {
+  it.each(['description', 'example', 'title', 'channel', 'payload'])('key %s', (key) => {
     const doc = start();
     const next = run(doc, (draft) =>
       setContractValue(draft, graph, {
@@ -873,7 +885,7 @@ describe('SSD-802, возврат лида: очистка общего поля
     expect(usageCount(graph, next, { edgeId: 'e2', contractId: 'm2' })).toBe(2);
   });
 
-  it('описание второй части payload: очищено у обеих копий, первая запись и первые части прежние', () => {
+  it('description of the second payload part: cleared in both copies, the first entry and first parts unchanged', () => {
     const doc = start();
     const path = ['payload', 1, 'description'];
     const next = run(doc, (draft) =>
@@ -890,7 +902,7 @@ describe('SSD-802, возврат лида: очистка общего поля
   });
 });
 
-describe('SSD-802, возврат лида: присоединение к сообщению рядом с повтором id', () => {
+describe('joining a message next to a repeated id', () => {
   // `joinQueueMessage` replaces the whole record too
   const empty = (id: string, name: string): RawRecord => {
     const raw = message({ id, name, content: '' });
@@ -900,7 +912,7 @@ describe('SSD-802, возврат лида: присоединение к соо
     return raw;
   };
 
-  it('содержимое получает первая запись с этим id на своём месте, соседи и повтор прежние', () => {
+  it('the first entry with this id gets the content in its place, neighbours and the repeat unchanged', () => {
     const doc = docOf({
       e1: [
         message({ id: 'm9', name: 'Paid', content: 'A' }),
@@ -921,7 +933,7 @@ describe('SSD-802, возврат лида: присоединение к соо
     expect(next.edges['e2']).toBe(doc.edges['e2']);
   });
 
-  it('источник - запись-повтор другой связи: берётся её содержимое, а не первой с этим id', () => {
+  it('the source is a repeat entry of another edge: its content is taken, not that of the first one with this id', () => {
     const doc = docOf({
       e1: [
         message({ id: 'm1', name: 'Paid', content: 'A' }),
@@ -941,12 +953,12 @@ describe('SSD-802, возврат лида: присоединение к соо
   });
 });
 
-describe('SSD-802 S-17: запись и её повтор - копии одного сообщения', () => {
+describe('an entry and its repeat are copies of one message', () => {
   it.each<[string, { edgeId: string; contractId: string; key: string }]>([
-    ['e2, описание', { edgeId: 'e2', contractId: 'm2', key: 'description' }],
-    ['первая e1, описание', { edgeId: 'e1', contractId: 'm1', key: 'description' }],
-    ['e2, имя', { edgeId: 'e2', contractId: 'm2', key: 'name' }],
-    ['первая e1, канал', { edgeId: 'e1', contractId: 'm1', key: 'channel' }],
+    ['e2, description', { edgeId: 'e2', contractId: 'm2', key: 'description' }],
+    ['the first e1, description', { edgeId: 'e1', contractId: 'm1', key: 'description' }],
+    ['e2, name', { edgeId: 'e2', contractId: 'm2', key: 'name' }],
+    ['the first e1, channel', { edgeId: 'e1', contractId: 'm1', key: 'channel' }],
   ])('%s', (_name, { edgeId, contractId, key }) => {
     const doc = docOf({
       e1: [
@@ -974,7 +986,7 @@ interface Shape {
   base: RawRecord;
 }
 
-describe('SSD-802: место на экране равно месту в файле', () => {
+describe('the place on screen equals the place in the file', () => {
   // The screen takes the place from the contract as read, so a part that reading could skip makes the whole contract
   // unreadable: editing is closed and places cannot shift.
   const LISTS: Record<string, [RawRecord, string[]]> = {
@@ -1047,7 +1059,7 @@ describe('SSD-802: место на экране равно месту в фай�
     }
   });
 
-  it('копия с частью без id меняется на том же месте, что и открытая запись', () => {
+  it('a copy with a part without an id changes in the same place as the open entry', () => {
     const noId = parts('p:A p:B').map((part) => {
       delete part['id'];
 

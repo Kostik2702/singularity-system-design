@@ -32,7 +32,7 @@ function openers() {
   return screen.queryAllByRole('button', { name: /^(Contracts|Open on connection) / });
 }
 
-describe('empty chain (FR-81)', () => {
+describe('empty chain', () => {
   it('differing descriptions: the warning holds the only two buttons', async () => {
     const onSelectionChange = vi.fn();
 

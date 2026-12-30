@@ -70,7 +70,7 @@ async function createProject(page: Page, name: string) {
   return dialog;
 }
 
-test('H1: у ручки шесть методов', async ({ page }) => {
+test('the handle has six methods', async ({ page }) => {
   await open(page);
   const kinds = await onHandle(page, (handle) =>
     Object.fromEntries(Object.entries(handle).map(([key, value]) => [key, typeof value])),
@@ -86,7 +86,7 @@ test('H1: у ручки шесть методов', async ({ page }) => {
   });
 });
 
-test('H2: журнал пуст, пока не включён; после startLog пишет операции; takeLog опустошает, журнал остаётся включённым', async ({
+test('the log is empty until enabled; after startLog it records operations; takeLog empties it and logging stays on', async ({
   page,
 }) => {
   await open(page);
@@ -118,7 +118,7 @@ test('H2: журнал пуст, пока не включён; после startL
   ).toBe(true);
 });
 
-test('H3: putFile не попадает в журнал и снимок, не гасит заданный сбой, а приложение файл видит', async ({
+test('putFile skips the log and snapshot, keeps a set failure, and the app sees the file', async ({
   page,
 }) => {
   await open(page);
@@ -143,7 +143,7 @@ test('H3: putFile не попадает в журнал и снимок, не г
   expect(paths).toContain('/projects/chat-app/project.json');
 });
 
-test('H4: failNextWrite(суффикс) роняет только запись с этим суффиксом; чужие записи проходят, сбой остаётся; сбой одноразовый', async ({
+test('failNextWrite(suffix) fails only the next write with that suffix, once; other writes pass and leave it set', async ({
   page,
 }) => {
   await open(page);

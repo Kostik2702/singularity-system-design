@@ -47,7 +47,7 @@ async function pathIn(world: World) {
     .edges.e_1[0]!.path;
 }
 
-describe('G-26 the entry and x.json are gone', () => {
+describe('the entry and x.json are gone', () => {
   it('the contracts of X lie there: they are written alone, and the answer says so', async () => {
     const { world, one } = await setup();
 
@@ -139,7 +139,7 @@ describe('G-26 the entry and x.json are gone', () => {
   });
 });
 
-describe('G-29 the entry is gone and x.json does not say whose it is', () => {
+describe('the entry is gone and x.json does not say whose it is', () => {
   it.each([
     ['contracts', (one: Window) => one.contracts(SCHEMA_X.id, '/edit')],
     ['start over', (one: Window) => one.startOver(SCHEMA_X.id)],
@@ -161,7 +161,7 @@ describe('G-29 the entry is gone and x.json does not say whose it is', () => {
   });
 });
 
-describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
+describe('the window has no edits of the contracts (`untouched`)', () => {
   const same = contractsOf(SCHEMA_X.id);
 
   it('an equal file, the entry is there: not a write', async () => {
@@ -251,7 +251,7 @@ describe('G-28 the window has no edits of the contracts (`untouched`)', () => {
   });
 });
 
-describe('S-44 the former file of X itself is put where the written one lay (G-42)', () => {
+describe('the former file of X itself is put where the written one lay', () => {
   const swapped = async (there: string, act: (one: Window) => Promise<unknown>) => {
     const { world, one } = await setup();
 
@@ -297,7 +297,7 @@ describe('S-44 the former file of X itself is put where the written one lay (G-4
 it.each<[string, string]>([
   ['the same bytes', '{oops'],
   ['other bytes', '{oops, again'],
-])('S-46 the repeat finds %s that the first pass copied (G-44)', async (_label, back) => {
+])('the repeat finds %s that the first pass copied', async (_label, back) => {
   const { world, one } = await setup();
 
   await world.put(CONTRACTS_PATH_X, '{oops');

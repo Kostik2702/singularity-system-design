@@ -218,7 +218,7 @@ const CASES: Record<string, BlockCase> = {
   },
 };
 
-describe('blocked panels of the six reasons (ux.md §2.5) through a real session', () => {
+describe('blocked panels of the six reasons through a real session', () => {
   it.each(Object.entries(CASES))(
     '%s: title, text with the path, buttons, focus on the title',
     async (code, testCase) => {
@@ -249,7 +249,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     },
   );
 
-  it('С-17 retry with the same reason: the panel stays, focus on «Повторить», status says it is still not read', async () => {
+  it('retry with the same reason: panel stays, focus on "Try again", status says it is still not read', async () => {
     const world = await CASES['io']!.arrange();
     const user = userEvent.setup();
 
@@ -273,7 +273,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     ).toBeTruthy();
   });
 
-  it('С-17 retry that reads: the list with focus on the first row (FR-119)', async () => {
+  it('retry that reads: the list with focus on the first row', async () => {
     const world = await CASES['io']!.arrange();
     const user = userEvent.setup();
 
@@ -292,7 +292,7 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
     await waitFor(() => expect(document.activeElement).toBe(rowTarget(rows[0]!)));
   });
 
-  it('С-08 start over through the session: confirm, copy on disk, empty C, status names the copy', async () => {
+  it('start over through the session: confirm, copy on disk, empty C, status names the copy', async () => {
     const world = await CASES['corrupt']!.arrange();
     const user = userEvent.setup();
 
@@ -320,8 +320,8 @@ describe('blocked panels of the six reasons (ux.md §2.5) through a real session
   });
 });
 
-describe('loading (ux.md §2.5): placeholder only after 150 ms, aria-busy, then the list', () => {
-  it('С-06 / С-22 loading: 149 ms nothing, 151 ms the line; aria-busy until ready; one announcement', async () => {
+describe('loading: placeholder only after 150 ms, aria-busy, then the list', () => {
+  it('loading: 149 ms nothing, 151 ms the line; aria-busy until ready; one announcement', async () => {
     const world = await createWorld();
     const held = world.storage.hold('readText', (path) => path === world.contractsPath);
 
@@ -429,7 +429,7 @@ const FORMS: { form: string; contract: Contract; parts: string[] }[] = [
   },
 ];
 
-describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
+describe('rows of the six forms, detail, chain', () => {
   it.each(FORMS)(
     '$form: a list with one row whose accessible name carries the signature',
     async ({ form, contract, parts }) => {
@@ -453,7 +453,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     },
   );
 
-  it('FR-121: the http row name is the visible text in a row (title, signature, status tags), then the full responses and errors (typed by hand)', async () => {
+  it('the http row name is its visible text, then the full responses and errors (typed by hand)', async () => {
     const store = readyStore(TWO_SIDES, [createEdgeBetween('e1', 'http', { from: 'a', to: 'b' })], {
       e1: [FORMS[0]!.contract],
     });
@@ -472,7 +472,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     ).toBeNull();
   });
 
-  it('FR-121: more than six status tags - the name carries the visible «+N» after the shown tags, then the full lists', async () => {
+  it('over six status tags: the name has the visible "+N" after the shown tags, then the full lists', async () => {
     const statuses = [200, 201, 202, 203, 204, 205, 400, 401];
     const store = readyStore(TWO_SIDES, [createEdgeBetween('e1', 'http', { from: 'a', to: 'b' })], {
       e1: [
@@ -495,7 +495,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     ).toBeNull();
   });
 
-  it('FR-119 / FR-121: a row opens the detail with focus on its heading; Esc goes back with focus on the row', async () => {
+  it('a row opens the detail with focus on its heading; Esc goes back with focus on the row', async () => {
     const user = userEvent.setup();
     const store = readyStore(TWO_SIDES, [createEdgeBetween('e1', 'http', { from: 'a', to: 'b' })], {
       e1: [FORMS[0]!.contract, { ...http('c2'), title: 'Обновление токена' } as Contract],
@@ -518,7 +518,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     await waitFor(() => expect(document.activeElement).toBe(back));
   });
 
-  it('FR-79: a chain through a queue is read-only and its message detail opens the edge', async () => {
+  it('a chain through a queue is read-only and its message detail opens the edge', async () => {
     const user = userEvent.setup();
     const message = (id: string) =>
       ({
@@ -556,7 +556,7 @@ describe('rows of the six forms, detail, chain (FR-119, FR-121)', () => {
     );
   });
 
-  it('С-18 in the view: the index promised 5, the list shows the 3 of the file', async () => {
+  it('in the view: the index promised 5, the list shows the 3 of the file', async () => {
     const world = await createWorld({
       index: { e1: 4, e2: 1 },
       contracts: ({ alpha }) => docOf(alpha, { e1: [http('c1'), http('c2'), http('c3')] }),

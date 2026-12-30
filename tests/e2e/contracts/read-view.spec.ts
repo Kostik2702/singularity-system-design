@@ -25,8 +25,8 @@ async function openChain(page: Page): Promise<void> {
   await expect(contractsView(page)).toBeVisible();
 }
 
-test.describe('список', () => {
-  test('S-02.1 строки HTTP: название и «МЕТОД путь»; число в заголовке', async ({ page }) => {
+test.describe('list', () => {
+  test('HTTP rows: the title and "METHOD path"; the count in the heading', async ({ page }) => {
     await openAuth(page);
     await expect(contractsView(page).getByTestId('contracts-count')).toHaveText('2 contracts');
     await expect(rows(page)).toHaveCount(2);
@@ -36,7 +36,7 @@ test.describe('список', () => {
     await expect(page.getByRole('button', { name: 'DELETE /nothing' })).toHaveCount(0);
   });
 
-  test('S-02.2 шапка выборки показывает стороны и роли', async ({ page }) => {
+  test('the selection header shows the sides and roles', async ({ page }) => {
     await openAuth(page);
     const sides = byTestId(page, 'contracts-sides');
 
@@ -46,7 +46,7 @@ test.describe('список', () => {
     await expect(sides).toContainText('Service · provider');
   });
 
-  test('S-02.4 пустое состояние связи без контрактов', async ({ page }) => {
+  test('empty state of an edge without contracts', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Auth Service', 'Billing');
     await enterContracts(page);
@@ -55,7 +55,7 @@ test.describe('список', () => {
     await expect(page.getByRole('button', { name: 'Add contract' })).toBeVisible();
   });
 
-  test('S-02.5 отметка незаполненного контракта', async ({ page }) => {
+  test('mark of an incomplete contract', async ({ page }) => {
     await openWorld(page, {
       ...AUTH_WORLD,
       contracts: {
@@ -68,7 +68,7 @@ test.describe('список', () => {
     await expect(rows(page).nth(1)).not.toContainText(/not filled in/i);
   });
 
-  test('S-02.6 длинное название не ломает строку', async ({ page }) => {
+  test('a long title does not break the row', async ({ page }) => {
     const long = 'Очень длинное название контракта '.repeat(12);
 
     await openWorld(page, {
@@ -86,12 +86,12 @@ test.describe('список', () => {
       (element) => element.scrollWidth - element.clientWidth,
     );
 
-    expect(scroll, 'горизонтальной прокрутки нет').toBeLessThanOrEqual(1);
+    expect(scroll, 'there is no horizontal scrolling').toBeLessThanOrEqual(1);
   });
 });
 
-test.describe('деталь', () => {
-  test('S-03.1 деталь в режиме чтения: заголовок, сигнатура, «Interaction»', async ({ page }) => {
+test.describe('detail', () => {
+  test('detail in read mode: title, signature, "Interaction"', async ({ page }) => {
     await openAuth(page);
     await rowTarget(page, 0).click();
     await expect(contractsView(page)).toHaveAttribute('data-level', 'detail');
@@ -102,16 +102,16 @@ test.describe('деталь', () => {
     await expect(page.getByRole('textbox')).toHaveCount(0);
   });
 
-  test('S-03.3 пустые части не показываются (нет раздела Responses без ответов)', async ({
-    page,
-  }) => {
+  test('empty parts are not shown (no Responses section without responses)', async ({ page }) => {
     await openAuth(page);
     await rowTarget(page, 1).click();
     await expect(page.getByRole('heading', { name: 'Responses' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Interaction', level: 3 })).toBeVisible();
   });
 
-  test('S-03.4 Esc в детали возвращает к списку; Esc в списке — к схеме', async ({ page }) => {
+  test('Esc in the detail returns to the list; Esc in the list, to the schema', async ({
+    page,
+  }) => {
     await openAuth(page);
     await rowTarget(page, 0).click();
     await page.keyboard.press('Escape');
@@ -121,7 +121,7 @@ test.describe('деталь', () => {
     await expect(byTestId(page, 'canvas')).toBeVisible();
   });
 
-  test('S-03.5 Esc в поле ввода не уводит из детали', async ({ page }) => {
+  test('Esc in an input field does not leave the detail', async ({ page }) => {
     await openAuth(page);
     await rowTarget(page, 0).click();
     await page.getByRole('button', { name: 'Edit' }).click();
@@ -132,9 +132,7 @@ test.describe('деталь', () => {
     await expect(contractsView(page)).toHaveAttribute('data-level', 'detail');
   });
 
-  test('S-03.6/S-03.7 переход к следующему контракту; на последнем «Next» недоступна', async ({
-    page,
-  }) => {
+  test('moving to the next contract; on the last one "Next" is unavailable', async ({ page }) => {
     await openAuth(page);
     await rowTarget(page, 0).click();
     await expect(page.getByRole('button', { name: 'Previous contract' })).toBeDisabled();
@@ -144,8 +142,8 @@ test.describe('деталь', () => {
   });
 });
 
-test.describe('цепочка', () => {
-  test('S-13.2 фильтрация общих сообщений: ровно 2, без чужих', async ({ page }) => {
+test.describe('chain', () => {
+  test('filtering shared messages: exactly 2, no foreign ones', async ({ page }) => {
     await openChain(page);
     await expect(rows(page)).toHaveCount(2);
     await expect(contractsView(page)).toContainText('OrderCreated @ orders');
@@ -156,7 +154,7 @@ test.describe('цепочка', () => {
     }
   });
 
-  test('S-13.4 пустая цепочка и переходы к связям', async ({ page }) => {
+  test('an empty chain and the links to edges', async ({ page }) => {
     await openWorld(page, QUEUE_WORLD);
     await clickEdge(page, 'e_iq');
     await clickEdge(page, 'e_qa', 'Shift');
@@ -167,9 +165,7 @@ test.describe('цепочка', () => {
     await expect(page.getByRole('button', { name: /Inventory/ }).first()).toBeVisible();
   });
 
-  test('S-13.5/S-13.6 цепочка только для чтения; переход к связи открывает деталь', async ({
-    page,
-  }) => {
+  test('a chain is read-only; going to an edge opens the detail', async ({ page }) => {
     await openChain(page);
     await expect(page.getByRole('button', { name: 'Add contract' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Delete contract' })).toHaveCount(0);
@@ -189,9 +185,9 @@ test.describe('цепочка', () => {
 });
 
 for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`тема ${scheme}`, () => {
+  test.describe(`${scheme} theme`, () => {
     for (const level of ['list', 'detail'] as const) {
-      test(`S-18.1 axe: ${level} в ${scheme} теме — 0 нарушений serious и critical`, async ({
+      test(`axe: ${level} in the ${scheme} theme: 0 serious and critical violations`, async ({
         page,
       }) => {
         await openWorld(page, AUTH_WORLD);
@@ -216,11 +212,13 @@ for (const scheme of ['light', 'dark'] as const) {
               `${violation.impact} ${violation.id}: ${violation.nodes.map((node) => JSON.stringify(node.target)).join(';')}`,
           ),
         ).toEqual([]);
-        expect(result.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
+        expect(result.passes.length, 'control: axe checked the page').toBeGreaterThan(5);
       });
     }
 
-    test(`S-18.2 смена темы на открытой детали (${scheme}): деталь остаётся`, async ({ page }) => {
+    test(`switching the theme on an open detail (${scheme}): the detail stays`, async ({
+      page,
+    }) => {
       await openWorld(page, AUTH_WORLD);
       await setTheme(page, scheme);
       await selectEdge(page, 'Web App', 'Auth Service');
@@ -233,7 +231,7 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('S-18.3 технические значения не переводятся: метод и путь одинаковы в ru', async ({
+test('technical values are not translated: method and path are the same in ru', async ({
   browser,
 }) => {
   const context = await browser.newContext({ locale: 'ru-RU' });
@@ -244,8 +242,8 @@ test('S-18.3 технические значения не переводятся
   await context.close();
 });
 
-test.describe('клавиатура', () => {
-  test('S-19.1 путь без мыши: вход, строка, деталь, Esc, Esc', async ({ page }) => {
+test.describe('keyboard', () => {
+  test('a mouse-free path: entry, row, detail, Esc, Esc', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');
     await byTestId(page, 'contracts-entry').focus();
@@ -261,7 +259,7 @@ test.describe('клавиатура', () => {
     await expect(byTestId(page, 'contracts-entry')).toBeFocused();
   });
 
-  test('S-19.4 доступное имя строки включает название и сигнатуру', async ({ page }) => {
+  test("the row's accessible name includes the title and signature", async ({ page }) => {
     await openAuth(page);
     await expect(page.getByRole('button', { name: 'Login, POST /login' })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Nope, POST /nope' })).toHaveCount(0);

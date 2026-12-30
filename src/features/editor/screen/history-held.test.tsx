@@ -133,7 +133,7 @@ function held() {
   return undo().getAttribute('aria-disabled') === 'true' && !undo().disabled;
 }
 
-describe('the undo button while a reversal waits (SSD-770)', () => {
+describe('the undo button while a reversal waits', () => {
   it('schema view: dimmed for the time of the wait only', async () => {
     await open();
 

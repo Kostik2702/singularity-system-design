@@ -75,7 +75,7 @@ function add(
 const r1 = { id: 'r1' };
 const f1 = { id: 'f1' };
 
-describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)', () => {
+describe('setContractValue through a list or a single value', () => {
   interface MissingKeyCase {
     form: FormName;
     key: string;
@@ -93,7 +93,7 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
   ];
 
   for (const { form, key, path, value } of MISSING_KEY_CASES) {
-    it(`S-1 ${form} without ${key}: ${JSON.stringify(path)} is refused`, () => {
+    it(`${form} without ${key}: ${JSON.stringify(path)} is refused`, () => {
       const store = storeWith(form);
 
       expect(reads(store)).toBe(true);
@@ -112,7 +112,7 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
     ['http', {}, ['responses', 'headers', { id: 'h1' }, 'name']],
     ['grpc', {}, ['request', 'fields', 'name']],
     ['grpc', {}, ['request', 'message', 'x']],
-  ])('S-2 %s %j: a wrong step deeper in, %j', (form, extra, path) => {
+  ])('%s %j: a wrong step deeper in, %j', (form, extra, path) => {
     const store = storeWith(form, extra);
 
     expect(reads(store)).toBe(true);
@@ -124,7 +124,7 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
     ['http', { query: { name: 'x' } }, ['query', 'name']],
     ['http', { title: 'Список заказов' }, ['title', 'x']],
     ['async', { direction: 'forward' }, ['direction', 'x']],
-  ])('S-3 %s with %j: the same answer when the key is there, %j', (form, extra, path) => {
+  ])('%s with %j: the same answer when the key is there, %j', (form, extra, path) => {
     expectRefused(storeWith(form, extra), set(path, 'v'), 'invalid_path');
   });
 
@@ -132,11 +132,11 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
     [['query', 'name'], ''],
     [['query', 'name'], undefined],
     [['title', 'x'], ''],
-  ])('S-4 clearing %j with %j is refused, not reported as done', (path, value) => {
+  ])('clearing %j with %j is refused, not reported as done', (path, value) => {
     expectRefused(storeWith('http'), set(path, value), 'invalid_path');
   });
 
-  it('S-6 a message of a queue: no copy changes and the copies stay one group', () => {
+  it('a message of a queue: no copy changes and the copies stay one group', () => {
     const shared = { channel: 'orders', title: 'Created' };
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
@@ -167,7 +167,7 @@ describe('setContractValue through a list or a single value (FR-1, FR-2, FR-3)',
   });
 });
 
-describe('S-5 the history, the mark of unsaved changes and the file (FR-3)', () => {
+describe('the history, the mark of unsaved changes and the file', () => {
   const commands: [string, EditorCommand][] = [
     ['setContractValue', set(['query', 'name'], 'x', { edgeId: 'e1', contractId: 'c1' })],
     ['addContractPart', add(['query', 'x'], createField('n1'), { edgeId: 'e1', contractId: 'c1' })],
@@ -205,7 +205,7 @@ describe('S-5 the history, the mark of unsaved changes and the file (FR-3)', () 
   );
 });
 
-describe('setContractValue by a right path works as before (FR-4, FR-5)', () => {
+describe('setContractValue by a right path works as before', () => {
   const fields = [createField('f1', 'n')];
 
   interface RemovedKeyCase {
@@ -253,7 +253,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
   ];
 
   for (const { form, key, path, value, expected, isKnown } of REMOVED_KEY_CASES) {
-    it(`S-7 ${form}: a missing ${key} is created by ${JSON.stringify(path)}`, () => {
+    it(`${form}: a missing ${key} is created by ${JSON.stringify(path)}`, () => {
       const store = storeWith(form, {}, [key]);
 
       expect(dispatchCode(store, set(path, value))).toBe('ok');
@@ -275,7 +275,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
       ['responses', r1, 'headers', { id: 'h1' }, 'name'],
       { responses: [{ id: 'r1', headers: [createField('h1', 'limit')] }] },
     ],
-  ])('S-8 an item of a list by %j', (path, changed) => {
+  ])('writes into a list item by %j', (path, changed) => {
     const store = storeWith('http', listed);
 
     expect(dispatchCode(store, set(path, 'limit'))).toBe('ok');
@@ -292,7 +292,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
   it.each<[ContractPath, string]>([
     [['query', { id: 'q1' }, 'name'], 'part_not_found'],
     [['query', 0, 'name'], 'invalid_path'],
-  ])('S-9 an item that is not there, %j, keeps the code %s', (path, code) => {
+  ])('an item that is not there, %j, keeps the code %s', (path, code) => {
     expectRefused(storeWith('http'), set(path, 'limit'), code);
   });
 
@@ -300,7 +300,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
     [['x-newer', 'inner'], 'x-newer', { inner: 'v' }],
     [['toString', 'x'], 'toString', { x: 'v' }],
     [['responsibility', 'x-note', 'text'], 'responsibility', { 'x-note': { text: 'v' } }],
-  ])('S-10 a key the table does not know, %j', (path, key, expected) => {
+  ])('writes under a key the table does not know, %j', (path, key, expected) => {
     const store = storeWith('http');
 
     expect(dispatchCode(store, set(path, 'v'))).toBe('ok');
@@ -359,7 +359,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
     expectRefused(storeWith(form), command, 'invalid_path');
   });
 
-  it('S-11 a key broken before the fix is cleared, and the contract reads again', () => {
+  it('a key broken before the fix is cleared, and the contract reads again', () => {
     const store = storeWith('http', { title: 'T', query: { name: 'x' } });
 
     expect(reads(store)).toBe(false);
@@ -369,7 +369,7 @@ describe('setContractValue by a right path works as before (FR-4, FR-5)', () => 
   });
 });
 
-describe('addContractPart (FR-7)', () => {
+describe('addContractPart', () => {
   it.each<[FormName, RawRecord, ContractPath]>([
     ['http', {}, ['title']],
     ['http', {}, ['query', 'x']],
@@ -377,7 +377,7 @@ describe('addContractPart (FR-7)', () => {
     ['http', {}, ['responsibility']],
     ['http', { responses: [r1] }, ['responses', r1, 'status']],
     ['grpc', {}, ['request', 'message']],
-  ])('S-13 %s %j: no part into %j, the form holds no list there', (form, extra, path) => {
+  ])('%s %j: no part into %j, the form holds no list there', (form, extra, path) => {
     const store = storeWith(form, extra);
 
     expect(reads(store)).toBe(true);
@@ -428,7 +428,7 @@ describe('addContractPart (FR-7)', () => {
   ];
 
   for (const { form, extra, path, item, changed } of LIST_ITEM_CASES) {
-    it(`S-14 ${form} ${JSON.stringify(extra)}: the first part creates the list at ${JSON.stringify(path)}`, () => {
+    it(`${form} ${JSON.stringify(extra)}: the first part creates the list at ${JSON.stringify(path)}`, () => {
       const store = storeWith(form, extra);
 
       expect(dispatchCode(store, add(path, item))).toBe('ok');
@@ -440,7 +440,7 @@ describe('addContractPart (FR-7)', () => {
   it.each<[ContractPath, string, unknown]>([
     [['x-newer'], 'x-newer', [{ id: 'n1' }]],
     [['responsibility', 'x-notes'], 'responsibility', { 'x-notes': [{ id: 'n1' }] }],
-  ])('S-15 a key the table does not know, %j, takes a part', (path, key, expected) => {
+  ])('a key the table does not know, %j, takes a part', (path, key, expected) => {
     const store = storeWith('http');
 
     expect(dispatchCode(store, add(path, { id: 'n1' }))).toBe('ok');
@@ -458,7 +458,7 @@ describe('a contract or an edge that is not there keeps its own code', () => {
     ['a part, no edge', add(['title'], createField('n1'), ghost), 'not_found'],
     ['a value, no contract', set(['query', 'name'], 'x', none), 'contract_not_found'],
     ['a value, no edge', set(['query', 'name'], 'x', ghost), 'not_found'],
-  ])('S-16 %s', (_name, command, code) => {
+  ])('for %s', (_name, command, code) => {
     expectRefused(storeWith('http'), command, code);
   });
 

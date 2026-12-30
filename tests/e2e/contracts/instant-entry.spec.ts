@@ -81,7 +81,7 @@ const SHOWN: ShownState = { hasView: true, isSheetHidden: true };
 async function instantClick(page: Page): Promise<void> {
   await armFirstTask(page);
   await getEntry(page).click();
-  expect(await firstTask(page), 'первая задача после click').toEqual(SHOWN);
+  expect(await firstTask(page), 'the first task after the click').toEqual(SHOWN);
 }
 
 async function toSheet(page: Page): Promise<void> {
@@ -128,8 +128,8 @@ async function announced(page: Page) {
   return (await status(page).textContent()) ?? '';
 }
 
-for (const document of ['удержан правкой', 'надо прочитать'] as const) {
-  test(`S-1 повторный вход, связь, документ ${document}: вид в самом нажатии, фокус и объявление прежние`, async ({
+for (const document of ['held by an edit', 'to be read'] as const) {
+  test(`re-entry, edge, document ${document}: the view appears within the press itself, focus and announcement are unchanged`, async ({
     page,
   }) => {
     const { contractsPath } = await openAuth(page);
@@ -140,7 +140,7 @@ for (const document of ['удержан правкой', 'надо прочит�
 
     expect(first).toContain('2');
 
-    if (document === 'удержан правкой') {
+    if (document === 'held by an edit') {
       await row(page, 'c2').click();
       await page.getByRole('button', { name: 'Edit', exact: true }).click();
       await box(editor(page), 'Path').fill('/held');
@@ -154,11 +154,11 @@ for (const document of ['удержан правкой', 'надо прочит�
     await instantClick(page);
     await expect(row(page, 'c1')).toBeFocused();
     await expect(status(page)).toHaveText(first);
-    expect(await reads(page, contractsPath)).toBe(document === 'удержан правкой' ? 0 : 1);
+    expect(await reads(page, contractsPath)).toBe(document === 'held by an edit' ? 0 : 1);
   });
 }
 
-test('S-1 повторный вход в цепочку e_oq и e_qb, документ удержан правкой', async ({ page }) => {
+test('re-entry into the e_oq and e_qb chain, the document held by an edit', async ({ page }) => {
   await openWorld(page, QUEUE_WORLD);
   await clickEdge(page, 'e_oq');
   await getEntry(page).click();
@@ -232,7 +232,7 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
       });
 
       if (empty.length !== 1) {
-        throw new Error(`пустых схем ${empty.length}`);
+        throw new Error(`empty schemas ${empty.length}`);
       }
 
       const own = JSON.parse(read(empty[0]!.data!)) as { id: string; name: string };
@@ -266,7 +266,7 @@ async function otherSchema(page: Page, where: 'схема' | 'проект'): Pr
 }
 
 for (const where of ['схема', 'проект'] as const) {
-  test(`S-2 код загружен один раз на окно: ${where === 'схема' ? 'другая схема' : 'другой проект'}`, async ({
+  test(`the code is loaded once per window: ${where === 'схема' ? 'another schema' : 'another project'}`, async ({
     page,
   }) => {
     await openAuth(page);
@@ -283,11 +283,11 @@ for (const where of ['схема', 'проект'] as const) {
 }
 
 for (const [name, press] of [
-  ['щелчок мыши', (page: Page) => getEntry(page).click()],
+  ['a mouse click', (page: Page) => getEntry(page).click()],
   ['Enter', (page: Page) => page.keyboard.press('Enter')],
-  ['пробел', (page: Page) => page.keyboard.press(' ')],
+  ['space', (page: Page) => page.keyboard.press(' ')],
 ] as const) {
-  test(`S-3 ${name}: вид в первой задаче после click`, async ({ page }) => {
+  test(`${name}: the view is there in the first task after the click`, async ({ page }) => {
     await openAuth(page);
     await enterAndReturn(page);
     await expect(getEntry(page)).toBeFocused();
@@ -300,7 +300,7 @@ for (const [name, press] of [
 }
 
 for (const isLoaded of [false, true]) {
-  test(`S-5 два нажатия подряд, код ${isLoaded ? 'загружен' : 'ещё не загружен'}: один вход`, async ({
+  test(`two presses in a row, code ${isLoaded ? 'loaded' : 'not loaded yet'}: one entry`, async ({
     page,
   }) => {
     const { contractsPath } = await openAuth(page);
@@ -328,7 +328,7 @@ for (const isLoaded of [false, true]) {
 }
 
 for (const count of [2, 0] as const) {
-  test(`S-6 Enter удержан на повторном входе, контрактов ${count}`, async ({ page }) => {
+  test(`Enter held on re-entry, ${count} contracts`, async ({ page }) => {
     await openWorld(page, {
       ...AUTH_WORLD,
       contracts: { [EDGE]: count === 0 ? [] : AUTH_WORLD.contracts![EDGE]! },
@@ -361,7 +361,7 @@ for (const count of [2, 0] as const) {
   });
 }
 
-test('S-7 документ отпущен: повторный вход читает файл один раз', async ({ page }) => {
+test('the document is released: re-entry reads the file once', async ({ page }) => {
   const { contractsPath } = await openAuth(page);
 
   await enterAndReturn(page);
@@ -371,7 +371,7 @@ test('S-7 документ отпущен: повторный вход чита�
   expect(await reads(page, contractsPath)).toBe(1);
 });
 
-test('S-7 удержан шагом истории: файл не читается, правка на месте', async ({ page }) => {
+test('held by a history step: the file is not read, the edit stays', async ({ page }) => {
   const { contractsPath } = await openAuth(page);
 
   await getEntry(page).click();
@@ -383,7 +383,7 @@ test('S-7 удержан шагом истории: файл не читаетс
   expect(await reads(page, contractsPath)).toBe(0);
 });
 
-test('S-7 правка отменена, запись ещё идёт: не читается, документ не отпущен из-под вида', async ({
+test('the edit is undone, the write still in progress: nothing is read, the view does not release the document', async ({
   page,
 }) => {
   const { contractsPath } = await openAuth(page);
@@ -418,7 +418,7 @@ test('S-7 правка отменена, запись ещё идёт: не чи
   await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
 });
 
-test('S-9 повторный вход: скрытый лист снят через кадр и задачу после показа вида', async ({
+test('re-entry: the hidden sheet is removed a frame and a task after the view is shown', async ({
   page,
 }) => {
   await openAuth(page);

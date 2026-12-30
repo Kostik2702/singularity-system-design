@@ -106,10 +106,10 @@ for (const [language, locale, discard] of [
   ['en', 'en-US', "Don't save"],
   ['uk', 'uk-UA', 'Не зберігати'],
 ] as const) {
-  test.describe(`S-1 ${language}`, () => {
+  test.describe(`language ${language}`, () => {
     test.use({ locale });
 
-    test(`S-1 ${language}: полоса при открытии старого файла и живое число`, async ({ page }) => {
+    test(`${language}: the bar on opening an old file and the live count`, async ({ page }) => {
       await openSheet(page, old);
       await expectCount(page, 3, language);
       await expectNode(page, 'A', { at: { x: 8400, y: 0 } });
@@ -193,15 +193,15 @@ test.describe('en', () => {
     { id: 'M', x: -8000, y: -8000 },
   ];
   const sheets: [string, string, number][] = [
-    ['узлы ровно на 8000 и на -8000', sheetText({ nodes: near }), 2],
-    ['пустая схема', sheetText({ nodes: [] }), 0],
+    ['nodes exactly at 8000 and -8000', sheetText({ nodes: near }), 2],
+    ['an empty schema', sheetText({ nodes: [] }), 0],
     [
-      'узел без записи о положении',
+      'a node without a position record',
       sheetText({ nodes: [{ id: 'N', x: 0, y: 0 }] }).replace(/"N": \{[^}]*\}/, ''),
       1,
     ],
     [
-      'связь узла с самим собой с изломом на 20000',
+      'a self-loop with a bend at 20000',
       sheetText({
         nodes: [{ id: 'N', x: 0, y: 0 }],
         edges: [{ id: 'l', from: 'N', to: 'N', bends: [{ x: 20000, y: 0 }] }],
@@ -223,13 +223,13 @@ test.describe('en', () => {
   };
 
   for (const [name, text, nodes] of sheets) {
-    test(`S-2 полосы нет: ${name}`, async ({ page }) => {
+    test(`no bar: ${name}`, async ({ page }) => {
       await openText(page, text, nodes);
       await expectCount(page, 0);
     });
   }
 
-  test('S-2 контроль: тот же запрос находит полосу у узла на x = 8001', async ({ page }) => {
+  test('control: the same query finds the bar for a node at x = 8001', async ({ page }) => {
     await openText(page, sheetText({ nodes: [{ id: 'N', x: 8001, y: 0 }] }), 1);
     await expectCount(page, 1);
   });
@@ -242,7 +242,7 @@ test.describe('en', () => {
     [0, -8001, 1],
     [1e9, -1e9, 1],
   ] as const) {
-    test(`правка в файле: узел на ${x}, ${y} даёт ${count}`, async ({ page }) => {
+    test(`an edit in the file: a node at ${x}, ${y} gives ${count}`, async ({ page }) => {
       await openText(page, sheetText({ nodes: [{ id: 'N', x, y }] }), 1);
       await expect(byTestId(page, 'title-block')).toBeVisible();
       await expectCount(page, count);
@@ -250,7 +250,7 @@ test.describe('en', () => {
   }
 
   for (const count of [2, 5, 21]) {
-    test(`число ${count}`, async ({ page }) => {
+    test(`count ${count}`, async ({ page }) => {
       const nodes = Array.from({ length: count }, (_, i) => ({ id: `n${i}`, x: 9000, y: i * 120 }));
 
       await openText(page, sheetText({ nodes }), count);
@@ -268,14 +268,14 @@ test.describe('en', () => {
     edges: [{ id: 'e1', from: 'C', to: 'D', bends: [pointP, pointQ] }],
   };
 
-  for (const way of ['клавишей вниз', 'мышью вниз на 120'] as const) {
-    test(`S-3 из двух изломов двигают один ${way}`, async ({ page }) => {
+  for (const way of ['down by key', 'down by 120 with the mouse'] as const) {
+    test(`one of two bends is moved ${way}`, async ({ page }) => {
       await openSheet(page, twoBends);
       await expectCount(page, 2);
       await pickEdge(page, 'e1');
       await panTo(page, pointP, { x: 700, y: 300 });
 
-      if (way === 'клавишей вниз') {
+      if (way === 'down by key') {
         await bendHandles(page).first().focus();
         await page.keyboard.press('ArrowDown');
         await expectCount(page, 1);
@@ -302,7 +302,7 @@ test.describe('en', () => {
     [1440, 900],
     [960, 600],
   ] as const) {
-    test(`последний излом за границей тянут мышью: лист и полоса стоят до отпускания, ${width}x${height}`, async ({
+    test(`the last bend past the limit is dragged: sheet and bar hold until release, ${width}x${height}`, async ({
       page,
     }) => {
       await openSheet(page, lastBend);
@@ -329,8 +329,8 @@ test.describe('en', () => {
     });
   }
 
-  for (const end of ['«Отменить» посреди жеста', 'отпускание потеряно'] as const) {
-    test(`после жеста число не замирает: ${end}`, async ({ page }) => {
+  for (const end of ['"Undo" mid-gesture', 'with the release lost'] as const) {
+    test(`after a gesture the count does not freeze: ${end}`, async ({ page }) => {
       await openSheet(page, lastBend);
       await pickEdge(page, 'e1');
       await panTo(page, pointP, { x: 500, y: 250 });
@@ -340,7 +340,7 @@ test.describe('en', () => {
       await expectBends(page, [{ x: 7992, y: 360 }]);
       await expectCount(page, 1);
 
-      if (end === 'отпускание потеряно') {
+      if (end === 'with the release lost') {
         // The pointer came back to the sheet with no button held: the page did not see the release
         const cdp = await page.context().newCDPSession(page);
         const at = { x: from.x + 90, y: from.y + 90 };
@@ -360,9 +360,7 @@ test.describe('en', () => {
     });
   }
 
-  test('S-4 группу возвращают внутрь одним движением, одно «Отменить» возвращает', async ({
-    page,
-  }) => {
+  test('a group is brought back inside in one move, one "Undo" restores it', async ({ page }) => {
     await openSheet(page, {
       nodes: [
         { id: 'A', x: 9000, y: 0 },
@@ -393,7 +391,7 @@ test.describe('en', () => {
     await expectCount(page, 0);
   });
 
-  test('удаление узла и связи, новая связь и разворот меняют число ровно на свои изломы', async ({
+  test('deleting a node and an edge, a new edge and reversal change the count by exactly their bends', async ({
     page,
   }) => {
     await openSheet(page, {
@@ -437,7 +435,7 @@ test.describe('en', () => {
     edges: [{ id: 'e1', from: 'A', to: 'C' }],
   };
 
-  test('крестик: число изменилось и вид «Контракты» полосу не возвращают, другая схема и новое открытие возвращают', async ({
+  test('close button: a count change and the "Contracts" view keep the bar closed, a new schema or reopening restore it', async ({
     page,
   }) => {
     const second = sheetText({ nodes: [{ id: 'Z', x: 0, y: -9000 }] }).replace(
@@ -483,7 +481,7 @@ test.describe('en', () => {
     await expectCount(page, 2);
   });
 
-  test('соседи: общий файл сверху, затем граница листа, затем «Не удалось сохранить»; 960x600', async ({
+  test('neighbours: the shared file on top, then the sheet limit, then "Could not save the diagram."; 960x600', async ({
     page,
   }) => {
     await openTwin(page, sheetText(one));

@@ -2,22 +2,12 @@
  * A comment gives a reason: in English, without numbers of tasks and requirements, up to three lines of 120.
  * Consecutive `//` lines are one comment; the lines that hold only `/**` or the closing mark do not count.
  */
+import { REFERENCE } from './text-marks.js';
+
 const MAX_LINES = 3;
 const MAX_WIDTH = 120;
 // What stands before a word on a comment line of its own: `// ` or ` * `
 const MARK_WIDTH = 3;
-
-// Identifiers of the tickets and documents of this project; a date or a version is not a section number
-const REFERENCE = new RegExp(
-  [
-    String.raw`\b(?:SSD|FR|NFR|AC|UX|US|CT|G|S)-\d`,
-    String.raw`(?<![а-яёА-ЯЁ])[А-ЯЁ]{1,3}-\d`,
-    String.raw`\bQ\d+\b`,
-    String.raw`§\s*\d`,
-    String.raw`\((?:[^()]*[\s,;])?(?<!WCAG )[1-9]\d?\.\d{1,2}\.\d{1,2}(?!\d)[^()]*\)`,
-  ].join('|'),
-  'u',
-);
 
 const RUSSIAN = /[а-яё]/iu;
 

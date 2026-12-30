@@ -74,7 +74,7 @@ function unwind(store: EditorStore): unknown[] {
   return states;
 }
 
-describe('SSD-802 S-5: набор в двух строках с одним id', () => {
+describe('typing in two rows with one id', () => {
   interface TypingCase {
     keys: [number, string, string?][];
     steps: number;
@@ -83,7 +83,7 @@ describe('SSD-802 S-5: набор в двух строках с одним id', 
 
   it.each<[string, TypingCase]>([
     [
-      'три буквы в A, три в B',
+      'three letters in A, three in B',
       {
         keys: [
           [0, 'x'],
@@ -98,7 +98,7 @@ describe('SSD-802 S-5: набор в двух строках с одним id', 
       },
     ],
     [
-      'три буквы в B',
+      'three letters in B',
       {
         keys: [
           [1, 'x'],
@@ -122,7 +122,7 @@ describe('SSD-802 S-5: набор в двух строках с одним id', 
       },
     ],
     [
-      'имя B, описание B',
+      'the name of B, the description of B',
       {
         keys: [
           [1, 'x'],
@@ -155,7 +155,7 @@ describe('SSD-802 S-5: набор в двух строках с одним id', 
   });
 });
 
-it('SSD-802 S-5, сверх сценария: две строки-повтора подряд не делят шаг истории', () => {
+it('beyond the scenario: two duplicate rows in a row do not share a history step', () => {
   const start = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
   const { store } = webStore({ query: start });
 
@@ -167,7 +167,7 @@ it('SSD-802 S-5, сверх сценария: две строки-повтора
   expect(unwind(store)).toEqual([[first, { ...second, name: 'Bx' }, contract], start]);
 });
 
-describe('SSD-802 S-6: место занял сосед', () => {
+describe('the neighbour took the place', () => {
   const [firstRow, secondRow, thirdRow] = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
   const typed = { ...secondRow, name: 'B1' };
 
@@ -179,7 +179,7 @@ describe('SSD-802 S-6: место занял сосед', () => {
 
   it.each<[string, ShiftCase]>([
     [
-      'удаляют B',
+      'B is deleted',
       {
         shift: { type: 'removeContractPart', ...web, path: ['query'], partId: 1 },
         shifted: [firstRow, thirdRow],
@@ -187,7 +187,7 @@ describe('SSD-802 S-6: место занял сосед', () => {
       },
     ],
     [
-      'удаляют A',
+      'A is deleted',
       {
         shift: { type: 'removeContractPart', ...web, path: ['query'], partId: 'p' },
         shifted: [typed, thirdRow],
@@ -195,7 +195,7 @@ describe('SSD-802 S-6: место занял сосед', () => {
       },
     ],
     [
-      '«Ниже» на B',
+      '"Move down" on B',
       {
         shift: { type: 'moveContractPart', ...web, path: ['query'], partId: 1, to: 2 },
         shifted: [firstRow, thirdRow, typed],
@@ -229,7 +229,7 @@ function expectRefused(store: EditorStore, command: EditorCommand, code: string)
   expect(store.getState().canUndo).toBe(false);
 }
 
-describe('SSD-802 S-21: места нет в списке', () => {
+describe('the place is not in the list', () => {
   const payload = [row('p', 'A'), row('p', 'B')];
   const start = () =>
     storeOf({
@@ -240,34 +240,34 @@ describe('SSD-802 S-21: места нет в списке', () => {
   const path: ContractPath = ['payload'];
 
   it.each<[string, EditorCommand, string]>([
-    ['место 2', { type: 'removeContractPart', ...address, path, partId: 2 }, 'invalid_path'],
-    ['место -1', { type: 'removeContractPart', ...address, path, partId: -1 }, 'invalid_path'],
-    ['место 0,5', { type: 'removeContractPart', ...address, path, partId: 0.5 }, 'invalid_path'],
-    ['место NaN', { type: 'removeContractPart', ...address, path, partId: NaN }, 'invalid_path'],
+    ['place 2', { type: 'removeContractPart', ...address, path, partId: 2 }, 'invalid_path'],
+    ['place -1', { type: 'removeContractPart', ...address, path, partId: -1 }, 'invalid_path'],
+    ['place 0,5', { type: 'removeContractPart', ...address, path, partId: 0.5 }, 'invalid_path'],
+    ['place NaN', { type: 'removeContractPart', ...address, path, partId: NaN }, 'invalid_path'],
     [
-      'место 1 на 2',
+      'place 1 to 2',
       { type: 'moveContractPart', ...address, path, partId: 1, to: 2 },
       'invalid_position',
     ],
     [
-      'место 2 на 0',
+      'place 2 to 0',
       { type: 'moveContractPart', ...address, path, partId: 2, to: 0 },
       'invalid_path',
     ],
     [
-      'имя по месту 2',
+      'a name at place 2',
       { type: 'setContractValue', ...address, path: ['payload', 2, 'name'], value: 'x' },
       'invalid_path',
     ],
     ['id "1"', { type: 'removeContractPart', ...address, path, partId: '1' }, 'part_not_found'],
     [
-      'место в списке, которого нет',
+      'a place in a list that does not exist',
       { type: 'removeContractPart', ...address, path: ['headers'], partId: 0 },
       'invalid_path',
     ],
     // The type of a command does not allow it, but code without types could send it
     [
-      'место null',
+      'place null',
       { type: 'removeContractPart', ...address, path, partId: null as unknown as number },
       'invalid_path',
     ],
@@ -275,7 +275,7 @@ describe('SSD-802 S-21: места нет в списке', () => {
     expectRefused(start(), command, code);
   });
 
-  it('контроль: место 1 удаляет вторую часть в обеих копиях одним шагом', () => {
+  it('control: place 1 deletes the second part in both copies in one step', () => {
     const store = start();
 
     send(store, { type: 'removeContractPart', ...address, path, partId: 1 });
@@ -291,7 +291,7 @@ describe('SSD-802 S-21: места нет в списке', () => {
   });
 });
 
-describe('SSD-802 рядом с SSD-791: место в пути судится так же, как id', () => {
+describe('a place in a path is judged the same way as an id', () => {
   const twins = () =>
     webStore({
       responses: [
@@ -325,7 +325,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
 
   it.each<[string, SetCase]>([
     [
-      'код текстом',
+      'a code as text',
       {
         byId: ['responses', item, 'status'],
         byPlace: ['responses', 1, 'status'],
@@ -334,7 +334,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'код числом',
+      'a code as a number',
       {
         byId: ['responses', item, 'status'],
         byPlace: ['responses', 1, 'status'],
@@ -343,7 +343,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'описание числом',
+      'a description as a number',
       {
         byId: ['responses', item, 'description'],
         byPlace: ['responses', 1, 'description'],
@@ -352,7 +352,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'тело объектом',
+      'a body as an object',
       {
         byId: ['responses', item, 'body'],
         byPlace: ['responses', 1, 'body'],
@@ -361,7 +361,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'поле тела: обязательность текстом',
+      'a body field: required as text',
       {
         byId: ['responses', item, 'body', field, 'required'],
         byPlace: ['responses', 1, 'body', 1, 'required'],
@@ -370,7 +370,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'поле тела: имя списком',
+      'a body field: a name as a list',
       {
         byId: ['responses', item, 'body', field, 'name'],
         byPlace: ['responses', 1, 'body', 1, 'name'],
@@ -379,7 +379,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'поле тела: имя',
+      'a body field: the name',
       {
         byId: ['responses', item, 'body', field, 'name'],
         byPlace: ['responses', 1, 'body', 1, 'name'],
@@ -388,7 +388,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'путь сквозь текст',
+      'a path through a text',
       {
         byId: ['responses', item, 'description', 'x'],
         byPlace: ['responses', 1, 'description', 'x'],
@@ -397,7 +397,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'id части',
+      'the id of a part',
       {
         byId: ['responses', item, 'id'],
         byPlace: ['responses', 1, 'id'],
@@ -406,7 +406,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'список частей без id',
+      'a list of parts with no id',
       {
         byId: ['responses', item, 'body'],
         byPlace: ['responses', 1, 'body'],
@@ -436,7 +436,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
 
   it.each<[string, AddCase]>([
     [
-      'поле без типа',
+      'a field without a type',
       {
         byId: ['responses', item, 'body'],
         byPlace: ['responses', 1, 'body'],
@@ -445,7 +445,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'поле',
+      'a field',
       {
         byId: ['responses', item, 'body'],
         byPlace: ['responses', 1, 'body'],
@@ -454,7 +454,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'в описание',
+      'into a description',
       {
         byId: ['responses', item, 'description'],
         byPlace: ['responses', 1, 'description'],
@@ -463,7 +463,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'занятый id',
+      'a taken id',
       {
         byId: ['responses', item, 'body'],
         byPlace: ['responses', 1, 'body'],
@@ -472,7 +472,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
       },
     ],
     [
-      'в список, которого ещё нет',
+      'into a list that does not exist yet',
       {
         byId: ['responses', item, 'headers'],
         byPlace: ['responses', 1, 'headers'],
@@ -480,7 +480,7 @@ describe('SSD-802 рядом с SSD-791: место в пути судится �
         isAccepted: true,
       },
     ],
-  ])('добавить: %s', (_name, { byId, byPlace, part, isAccepted }) => {
+  ])('add: %s', (_name, { byId, byPlace, part, isAccepted }) => {
     const add = (path: ContractPath): EditorCommand => ({
       type: 'addContractPart',
       ...web,

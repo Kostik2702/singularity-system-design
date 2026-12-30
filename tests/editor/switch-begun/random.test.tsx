@@ -511,7 +511,7 @@ function addStat(sum: Stat, stat: Stat) {
   }
 }
 
-describe('random actions (SSD-924, S-1, S-3, S-5, S-11, S-14)', () => {
+describe('random actions', () => {
   it.each([924, 945, 27])('seed %i', { timeout: 900_000 }, async (first) => {
     const sum = { begunOver: 0, exportOver: 0, types: 0 };
     const bad: string[] = [];

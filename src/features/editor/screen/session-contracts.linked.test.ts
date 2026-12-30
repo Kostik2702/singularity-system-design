@@ -158,7 +158,7 @@ describe('withContracts: the load and the phase it hands to run', () => {
     expect(world.reads()).toBe(2);
   });
 
-  it('no file while the index promises contracts: run gets blocked missing (С-07), as at the entry', async () => {
+  it('no file while the index promises contracts: run gets blocked missing, as at the entry', async () => {
     const world = await createWorld({ contracts: null });
     const block = await world
       .open()
@@ -190,7 +190,7 @@ describe('withContracts: what happens to the document after run', () => {
     expect(world.reads()).toBe(1);
   });
 
-  it('a step of the contracts written by run: the document is held (FR-134), saved or not', async () => {
+  it('a step of the contracts written by run: the document is held, saved or not', async () => {
     const world = await createWorld();
     const { contracts, persistence } = world.open();
 
@@ -267,7 +267,7 @@ describe('withContracts: what happens to the document after run', () => {
   });
 });
 
-describe('withContracts and the entry share one load; the leave cancels only the entry (С-22)', () => {
+describe('withContracts and the entry share one load; the leave cancels only the entry', () => {
   it('an enter while the loader reads joins the same read, and the view is then entered', async () => {
     const world = await createWorld();
     const held = world.storage.hold('readText', (path) => isContractsPath(path));

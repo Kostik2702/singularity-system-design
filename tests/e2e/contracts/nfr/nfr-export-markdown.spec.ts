@@ -85,8 +85,8 @@ async function exportOnce(
 
   const clock = await page.evaluate(() => (window as unknown as { __nfr08: ExportClock }).__nfr08);
 
-  expect(clock.startedAt, 'часы страницы: нажатие «Экспорт»').toBeDefined();
-  expect(clock.finishedAt, 'часы страницы: появление результата').toBeDefined();
+  expect(clock.startedAt, 'page clock: the "Export" press').toBeDefined();
+  expect(clock.finishedAt, 'page clock: the result appears').toBeDefined();
   await expect(byTestId(page, 'export-error')).toHaveCount(0);
   await byTestId(page, 'export-cancel').click();
   await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
@@ -94,7 +94,7 @@ async function exportOnce(
   return Math.round((clock.finishedAt! - clock.startedAt!) * 10) / 10;
 }
 
-test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 с', async ({ page }) => {
+test('Markdown export of the whole PERF500-C project ≤ 2 s', async ({ page }) => {
   test.setTimeout(900_000);
   const placed = await putPair(page, 'PERF500-C');
   const cdp = await openCdp(page);
@@ -109,7 +109,7 @@ test('NFR-08 экспорт Markdown всего проекта PERF500-C ≤ 2 �
     machine,
     name: 'export-whole-project',
     limit: LIMIT_MS,
-    what: 'NFR-08: экспорт Markdown всего проекта PERF500-C, мс',
+    what: 'Markdown export of the whole PERF500-C project, ms',
     label: 'NFR-08',
     series: async () => {
       const { warm, values } = await runSeries(() => exportOnce(page, cdp, 'Whole project'));
@@ -210,7 +210,9 @@ async function openBuild(browser: Browser, dir: string): Promise<{ page: Page; c
   return { page, cdp: await openCdp(page) };
 }
 
-test('NFR-08 экспорт схемы без контрактов (PERF500) ≤ 105 % версии 0.1.0', async ({ browser }) => {
+test('export of a schema without contracts (PERF500) ≤ 105 % of version 0.1.0', async ({
+  browser,
+}) => {
   test.setTimeout(900_000);
   const old = await openBuild(browser, await dist(V010));
   const now = await openBuild(browser, await dist('tree'));
@@ -242,7 +244,7 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
   );
 
   if (median(first.after) <= LIMIT_AGAINST_010 * median(first.before)) {
-    expect(median(first.after), 'NFR-08: экспорт без контрактов к 0.1.0').toBeLessThanOrEqual(
+    expect(median(first.after), 'export without contracts against 0.1.0').toBeLessThanOrEqual(
       LIMIT_AGAINST_010 * median(first.before),
     );
 
@@ -257,7 +259,7 @@ test('NFR-08 экспорт схемы без контрактов (PERF500) ≤
   console.log(
     `NFR-08 vs-0.1.0 series=2 v010=[${second.before.join(', ')}] now=[${second.after.join(', ')}] pair-ratio ${ratio.toFixed(3)}`,
   );
-  expect(ratio, 'NFR-08: экспорт без контрактов к 0.1.0, две серии').toBeLessThanOrEqual(
+  expect(ratio, 'export without contracts against 0.1.0, two series').toBeLessThanOrEqual(
     LIMIT_AGAINST_010,
   );
 });

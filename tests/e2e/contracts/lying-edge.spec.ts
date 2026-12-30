@@ -25,7 +25,7 @@ for (const language of ['ru', 'en', 'uk'] as const) {
 
     test.use({ locale: strings.locale });
 
-    test(`S-2 ${language}: a yellow bar with the path of the copy, and it is closed`, async ({
+    test(`${language}: a yellow bar with the path of the copy, and it is closed`, async ({
       page,
     }) => {
       const edges = { e_web_auth: [TOKEN], e_gone: [createHttpEntry('c_gone', { title: 'Gone' })] };

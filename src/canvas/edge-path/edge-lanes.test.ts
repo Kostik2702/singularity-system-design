@@ -16,7 +16,7 @@ function createBentEdge(id: string, source: string, target: string): In {
   return { id, source, target, data: { waypoints: [{ x: 1, y: 1 }] } };
 }
 
-describe('laneAssignments: which edges share a pair of nodes (SSD-355)', () => {
+describe('laneAssignments: which edges share a pair of nodes', () => {
   it('gives a single edge no lane: it is drawn as it always was', () => {
     const lanes = laneAssignments([createEdge('e1', 'a', 'b'), createEdge('e2', 'a', 'c')]);
 
@@ -161,7 +161,7 @@ function indexPairs(count: number): [number, number][] {
   );
 }
 
-describe('lanePath: the edges of one pair run side by side, a grid step apart (SSD-355)', () => {
+describe('lanePath: the edges of one pair run side by side, a grid step apart', () => {
   it.each(PLACES.map((place) => [JSON.stringify(place), place] as const))(
     'to %s: two to five lines, in one direction and against each other, never share a stretch',
     (_name, place) => {
@@ -280,7 +280,7 @@ describe('lanePath: the edges of one pair run side by side, a grid step apart (S
   });
 });
 
-describe('lanePath: the names of the lines of one pair do not cover each other (SSD-355)', () => {
+describe('lanePath: the names of the lines of one pair do not cover each other', () => {
   /** A box as big as the longest name may be wide and as high as a name of one line is. */
   const box = (x: number, y: number) => ({
     left: x - 120,
@@ -323,7 +323,7 @@ describe('lanePath: the names of the lines of one pair do not cover each other (
   });
 });
 
-describe('lanePath: the names are put apart by their measured heights (SSD-355)', () => {
+describe('lanePath: the names are put apart by their measured heights', () => {
   const boxAt = (y: number, height: number) => ({ top: y - height / 2, bottom: y + height / 2 });
 
   function labelYs(place: Point, heights?: number[]): number[] {
@@ -381,7 +381,7 @@ describe('lanePath: the names are put apart by their measured heights (SSD-355)'
   });
 });
 
-describe('laneMembers: the edges of the group of an edge (SSD-355)', () => {
+describe('laneMembers: the edges of the group of an edge', () => {
   it('lists the ids of the group in the order of the lanes, for each of its edges, and nothing for an edge alone', () => {
     laneAssignments([
       createEdge('e2', 'a', 'b'),
@@ -430,7 +430,7 @@ function edgesSource(first: In[]) {
   };
 }
 
-describe('laneWatch: readers hear of the lanes, not of every change of the edges (SSD-427)', () => {
+describe('laneWatch: readers hear of the lanes, not of every change of the edges', () => {
   const pair = () => [
     createEdge('e1', 'a', 'b'),
     createEdge('e2', 'a', 'b'),

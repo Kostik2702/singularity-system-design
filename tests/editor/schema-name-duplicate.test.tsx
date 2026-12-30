@@ -162,7 +162,7 @@ function writing(count: number) {
   expect(rows()).toHaveLength(count);
 }
 
-describe('S-1 the new schema is already in the list, the field says nothing about a repeat', () => {
+describe('the new schema is already in the list, the field says nothing about a repeat', () => {
   it('Enter with spaces around the name, the answer of the write is late', async () => {
     const world = mount(['Alpha', 'Beta']);
 
@@ -184,7 +184,7 @@ describe('S-1 the new schema is already in the list, the field says nothing abou
   });
 });
 
-describe('S-2 a real repeat stays through the whole write and is not announced again', () => {
+describe('a real repeat stays through the whole write and is not announced again', () => {
   it('« alpha » beside «Alpha»', async () => {
     const world = mount(['Alpha']);
 
@@ -213,7 +213,7 @@ describe('S-2 a real repeat stays through the whole write and is not announced a
   });
 });
 
-describe('S-3 the old namesake left the list during the write', () => {
+describe('the old namesake left the list during the write', () => {
   it('the words stay until the write answers', async () => {
     const world = mount(['Alpha', 'Beta']);
 
@@ -231,7 +231,7 @@ describe('S-3 the old namesake left the list during the write', () => {
   });
 });
 
-describe('S-4 after a refusal the warning answers the list of now', () => {
+describe('after a refusal the warning answers the list of now', () => {
   it.each([
     ['Платежи', ['Alpha'], false],
     ['Платежи', ['Alpha', 'Платежи'], true],
@@ -251,7 +251,7 @@ describe('S-4 after a refusal the warning answers the list of now', () => {
   });
 });
 
-describe('S-5 the second sending remembers its own moment', () => {
+describe('the second sending remembers its own moment', () => {
   for (const { first, list, second, hasWords } of [
     { first: 'Alpha', list: ['Alpha'], second: 'Платежи', hasWords: false },
     { first: 'Платежи', list: ['Alpha', 'Платежи'], second: 'Платежи', hasWords: true },
@@ -288,7 +288,7 @@ describe('S-5 the second sending remembers its own moment', () => {
   }
 });
 
-describe('S-6 a renaming warns as before', () => {
+describe('a renaming warns as before', () => {
   const rename = async (to: string) => {
     const world = mount(['Alpha', 'Beta']);
 
@@ -331,7 +331,7 @@ describe('S-6 a renaming warns as before', () => {
     }
   });
 
-  it('G-4: a namesake of another window arrives during the write of a renaming: no new words', async () => {
+  it('a namesake of another window arrives during the write of a renaming: no new words', async () => {
     const world = await rename('Gamma');
 
     await userEvent.keyboard('{Enter}');
@@ -389,8 +389,8 @@ function moveNodeOfX() {
   });
 }
 
-describe('S-1 the real session: the new schema is listed while the release of the button is waited for', () => {
-  it('Схема 3: a press outside the field, the drag lasts over 1 s', async () => {
+describe('the real session: the new schema is listed while the release of the button is waited for', () => {
+  it('"Схема 3": a press outside the field, the drag lasts over 1 s', async () => {
     await opened();
     expect(field().value).toBe('Схема 3');
     const seen = watch();

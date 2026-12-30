@@ -344,13 +344,13 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
       ],
     ],
     [
-      'B-02: a bend above and to the right of the target',
+      'a bend above and to the right of the target',
       handleAnchor({ x: 108, y: 168 }, 'right' as never),
       handleAnchor({ x: 456, y: 324 }, 'left' as never),
       [{ x: 756, y: 252 }],
     ],
     [
-      'B-03: a bend 200 to the side of a vertical line (a detour)',
+      'a bend 200 to the side of a vertical line (a detour)',
       handleAnchor(nodeA, 'bottom' as never),
       handleAnchor(nodeB, 'top' as never),
       [{ x: 700, y: 276 }],
@@ -403,7 +403,7 @@ describe('insertedWaypoints on an edge with bends: a double click does not chang
     expect(next!.length).toBeLessThan(before.length - 2 + 2);
   });
 
-  it('WIT-1 (SSD-363): a click on the leg just under a top handle that a far bend loops round', () => {
+  it('a click on the leg just under a top handle that a far bend loops round', () => {
     const source = handleAnchor({ x: 0, y: 0 }, 'top' as never);
     const target = handleAnchor({ x: 60, y: -312 }, 'bottom' as never);
     const bends = [{ x: -492, y: -396 }];

@@ -181,8 +181,8 @@ const BAD: Expectation[] = [
   },
 ];
 
-describe('П4: заведомо плохие файлы отклоняются понятной ошибкой', () => {
-  it('таблица ожиданий не пуста и покрывает все плохие файлы', () => {
+describe('plainly bad files are rejected with a clear error', () => {
+  it('the expectation table is not empty and covers all bad files', () => {
     expect(BAD.length).toBeGreaterThanOrEqual(30);
     expect(BAD.map((badCase) => badCase.file).sort()).toEqual(listDir('bad'));
   });
@@ -219,17 +219,17 @@ describe('П4: заведомо плохие файлы отклоняются �
   });
 });
 
-describe('П4: граница версии формата', () => {
+describe('the format version boundary', () => {
   const doc = () =>
     JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Record<string, unknown>;
   const withVersion = (value: unknown) => JSON.stringify({ ...doc(), formatVersion: value });
 
-  it('текущая версия принимается', () => {
+  it('the current version is accepted', () => {
     expect(parseSchemaFile(withVersion(SCHEMA_FORMAT_VERSION)).ok).toBe(true);
   });
 
   it.each([SCHEMA_FORMAT_VERSION + 1, SCHEMA_FORMAT_VERSION + 2, 99, 1000000])(
-    'версия %s новее поддерживаемой: код newer_version',
+    'version %s, newer than the supported one: code newer_version',
     (value) => {
       const errors = appErrors('schema', withVersion(value));
 
@@ -238,14 +238,14 @@ describe('П4: граница версии формата', () => {
     },
   );
 
-  it.each([0, -1, 1.5, '1', null, true, [], {}])('недопустимая версия %j отклонена', (value) => {
+  it.each([0, -1, 1.5, '1', null, true, [], {}])('invalid version %j is rejected', (value) => {
     const errors = appErrors('schema', withVersion(value));
 
     expect(errors.length).toBeGreaterThanOrEqual(1);
     expect(errors.map((error) => error.code)).not.toContain('newer_version');
   });
 
-  it('то же для project.json', () => {
+  it('the same for project.json', () => {
     const project = JSON.parse(readFixture('good', 'chat-app.project.json')) as Record<
       string,
       unknown
@@ -261,22 +261,22 @@ describe('П4: граница версии формата', () => {
   });
 });
 
-describe('П4: странный текст на входе не бросает исключение, а отклоняется', () => {
+describe('strange input text is rejected without throwing', () => {
   const inputs: [string, string][] = [
-    ['пустая строка', ''],
-    ['только пробелы', '  \n\t '],
+    ['an empty string', ''],
+    ['only spaces', '  \n\t '],
     ['null', 'null'],
-    ['число', '123'],
-    ['строка', '"text"'],
-    ['пустой массив', '[]'],
-    ['пустой объект', '{}'],
-    ['одиночный BOM', '﻿'],
-    ['BOM и мусор', '﻿{'],
-    ['два документа подряд', '{} {}'],
-    ['NaN вместо числа', '{"formatVersion": NaN}'],
+    ['a number', '123'],
+    ['string', '"text"'],
+    ['an empty array', '[]'],
+    ['an empty object', '{}'],
+    ['a lone BOM', '﻿'],
+    ['a BOM and garbage', '﻿{'],
+    ['two documents in a row', '{} {}'],
+    ['NaN instead of a number', '{"formatVersion": NaN}'],
   ];
 
-  it.each(inputs)('%s: схема', (_label, text) => {
+  it.each(inputs)('%s: schema', (_label, text) => {
     expect(() => parseSchemaFile(text)).not.toThrow();
     const errors = appErrors('schema', text);
 
@@ -287,12 +287,12 @@ describe('П4: странный текст на входе не бросает �
     }
   });
 
-  it.each(inputs)('%s: проект', (_label, text) => {
+  it.each(inputs)('%s: project', (_label, text) => {
     expect(() => parseProjectFile(text)).not.toThrow();
     expect(appErrors('project', text).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('файл схемы, поданный как project.json, и наоборот, отклоняется', () => {
+  it('a schema file passed as project.json, and the reverse, is rejected', () => {
     expect(
       appErrors('project', readFixture('good', 'chat-overview.schema.json')).length,
     ).toBeGreaterThan(0);
@@ -302,14 +302,14 @@ describe('П4: странный текст на входе не бросает �
   });
 });
 
-describe('П4: отклонение не зависит от места дефекта в большом файле', () => {
+describe('rejection does not depend on where the defect is in a big file', () => {
   const big = () =>
     JSON.parse(readFixture('good', 'chat-full.schema.json')) as {
       nodes: { id: string }[];
       edges: { from: { node: string }; to: { node: string }; id: string }[];
     };
 
-  it('повтор id у последнего из восьми узлов', () => {
+  it('a repeated id on the last of eight nodes', () => {
     const doc = big();
 
     doc.nodes[7]!.id = doc.nodes[0]!.id;
@@ -318,7 +318,7 @@ describe('П4: отклонение не зависит от места дефе
     expect(errors.map((error) => error.code)).toContain('duplicate_id');
   });
 
-  it('связь на несуществующий узел среди шести связей', () => {
+  it('an edge to a missing node among six edges', () => {
     const doc = big();
 
     doc.edges[4]!.to.node = 'n_nowhere';
@@ -328,7 +328,7 @@ describe('П4: отклонение не зависит от места дефе
     expect(errors.map((error) => error.message).join('\n')).toContain('n_nowhere');
   });
 
-  it('связь, чей конец указывает на id другой связи, а не узла', () => {
+  it("an edge whose end points to another edge's id rather than a node", () => {
     const doc = big();
 
     doc.edges[0]!.to.node = 'e_ws';

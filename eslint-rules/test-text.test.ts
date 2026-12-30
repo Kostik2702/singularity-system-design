@@ -1,0 +1,76 @@
+// @vitest-environment node
+import type { Rule } from 'eslint';
+import { ruleTester } from './rule-tester.js';
+import testText from './test-text.js';
+
+function russian(code: string) {
+  return { code, errors: [{ messageId: 'russian' }] };
+}
+
+function numbered(code: string) {
+  return { code, errors: [{ messageId: 'number' }] };
+}
+
+/** Real words of the shape of a code: each one opens a title. */
+const WORDS = [
+  'HTTP/2 is kept',
+  'UTF-8 is decoded',
+  'gRPC has no method',
+  'WCAG 1.4.10 reflow holds',
+  'C0 characters are dropped',
+  'C1 control characters are dropped',
+  'x1 moves down',
+  'PERF500 opens in time',
+  'the edge E1 is removed',
+  '45 drops keep the stamp',
+  'the button "Сохранить" is focused',
+  'the toast «Готово» is shown',
+];
+
+const CODES = [
+  'SSD-905 the draft stays',
+  'K5.4 the draft stays',
+  'R-A1 the draft stays',
+  'T517-P the draft stays',
+  'W1 (+/−): the draft stays',
+  'S23b, §9: the draft stays',
+  'H6 (no draft) stays',
+  'crit 1: the draft stays',
+  '1: the draft stays',
+  'the draft stays (SSD-905)',
+  'the draft stays (crit 1, M5)',
+  'the draft stays (1)–(3)',
+];
+
+ruleTester.run('test-text', testText as Rule.RuleModule, {
+  valid: [
+    ...WORDS.map((title) => `it('${title}', f);`),
+    'it.each(rows)("%s is kept", f);',
+    'it.skipIf(isSlow)("is kept", f);',
+    'test.use({ locale: "ru-RU" });',
+    'expect(text, "no label").toBe("Сохранить");',
+    'expect(text).toBe("черновик S-1");',
+    'console.log("NFR-07 замер");',
+    'send("Отмена");',
+    // The code at the start is a fault of a title only
+    'new Error("E1 is missing");',
+    'it(row.name, f);',
+  ],
+  invalid: [
+    ...CODES.map((title) => numbered(`it('${title}', f);`)),
+    russian('it("черновик остаётся", f);'),
+    russian('describe.each(rows)(`${name}: черновик`, f);'),
+    russian('test.describe.only("черновик", f);'),
+    russian('test.step("черновик", f);'),
+    russian('it.skipIf(isSlow)("черновик", f);'),
+    russian('it("the draft " + "остаётся", f);'),
+    russian('it(isNew ? "новый" : "old", f);'),
+    russian('it("кнопка «Готово» видна", f);'),
+    russian('expect(a, "нет подписи").toBe(1);'),
+    russian('expect.soft(a, `нет ${name}`).toBe(1);'),
+    russian('expect.poll(read, { message: "нет подписи" }).toBe(1);'),
+    russian('throw new Error("нет узла");'),
+    russian('throw Error("нет узла");'),
+    numbered('expect(a, "kept (SSD-1)").toBe(1);'),
+  ],
+});

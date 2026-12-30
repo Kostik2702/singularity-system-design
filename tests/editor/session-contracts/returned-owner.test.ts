@@ -102,7 +102,7 @@ function failCopy(world: World) {
   world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
 }
 
-describe('S-8: the message with the path of the copy is shown once', () => {
+describe('the message with the path of the copy is shown once', () => {
   it.each(['autosave', 'Save'])('%s', async (by) => {
     const world = await returned({ autosave: by === 'autosave' });
     const save = async () => {
@@ -130,7 +130,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
     expect(await onlyCopy(world)).toBe(path);
   });
 
-  it('the owner is not back: the copy and the message all the same (SSD-804)', async () => {
+  it('the owner is not back: the copy and the message all the same', async () => {
     const world = await createWorld({ index: {}, contracts: REMNANT });
 
     await world.open().contracts.enter();
@@ -159,7 +159,7 @@ describe('S-8: the message with the path of the copy is shown once', () => {
   });
 });
 
-describe('S-9: the switch to another schema does not lose the message', () => {
+describe('the switch to another schema does not lose the message', () => {
   it('the first edit is not saved yet, the user goes to a third schema', async () => {
     const world = await returned({ autosave: true, hasBeta: true });
 
@@ -177,7 +177,7 @@ describe('S-9: the switch to another schema does not lose the message', () => {
   });
 });
 
-describe('S-10: the first write on the way out of the project makes the copy too', () => {
+describe('the first write on the way out of the project makes the copy too', () => {
   it('to the list of the projects', async () => {
     const world = await returned({ autosave: true });
 
@@ -225,8 +225,8 @@ async function copyFailed(): Promise<Returned> {
   return world;
 }
 
-describe('S-12, S-13: the copy could not be written', () => {
-  it('S-12: the remnant is whole, "Save error", the edit stays; the next save makes one copy and the message', async () => {
+describe('the copy could not be written', () => {
+  it('the remnant is whole, "Save error", the edit stays; the next save makes one copy and the message', async () => {
     const world = await copyFailed();
 
     expect(world.open().persistence.hasUnsavedChanges()).toBe(true);
@@ -240,7 +240,7 @@ describe('S-12, S-13: the copy could not be written', () => {
     expect(await idsOnDisk(world)).toEqual({ e1: ['new_1'] });
   });
 
-  it('S-13: "Don\'t save" leaves the remnant; the project opened again says whose file it is', async () => {
+  it('"Don\'t save" leaves the remnant; the project opened again says whose file it is', async () => {
     const world = await copyFailed();
 
     world.session.leave();
@@ -271,7 +271,7 @@ describe('S-12, S-13: the copy could not be written', () => {
   });
 });
 
-describe('S-14: the repeat after the contracts file was not written', () => {
+describe('the repeat after the contracts file was not written', () => {
   const OTHER = serializeContracts(docOf(OWNER, { e1: [http('old_9', { path: '/old/9' })] }));
 
   it.each([
@@ -308,7 +308,7 @@ describe('S-14: the repeat after the contracts file was not written', () => {
   });
 });
 
-describe('S-17: the copy and the contracts are written, project.json is not', () => {
+describe('the copy and the contracts are written, project.json is not', () => {
   it('the message is there at once, the repeat makes no second copy', async () => {
     const world = await returned();
     let isContractsWritten = false;
@@ -340,7 +340,7 @@ describe('S-17: the copy and the contracts are written, project.json is not', ()
   });
 });
 
-describe('S-19: the contracts of the former schema come back from the copy', () => {
+describe('the contracts of the former schema come back from the copy', () => {
   it('"not found" with the path; the copy renamed to it and "Retry" show every contract', async () => {
     const world = await returned();
 

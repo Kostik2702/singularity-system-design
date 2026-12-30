@@ -212,7 +212,7 @@ async function untilOpen(name: string) {
   });
 }
 
-describe('S-1 X has been read while the user is busy in the left column', () => {
+describe('X has been read while the user is busy in the left column', () => {
   it('create field: the text, the caret, the element and the focus stay; Esc opens X', async () => {
     const world = await opened();
 
@@ -289,7 +289,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     await untilOpen('X');
   });
 
-  it('auto-repeat of a held Esc and Enter (SSD-863) closes nothing', async () => {
+  it('auto-repeat of a held Esc and Enter closes nothing', async () => {
     const world = await opened();
 
     await click(plus());
@@ -335,7 +335,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
   });
 });
 
-describe('S-2 the field is closed by an action', () => {
+describe('the field is closed by an action', () => {
   it('create "Payment": it is open, X never appeared', async () => {
     const world = await opened();
 
@@ -418,7 +418,7 @@ describe('S-2 the field is closed by an action', () => {
   });
 });
 
-describe('S-3 a failure while the field is open', () => {
+describe('a failure while the field is open', () => {
   it.each([
     ['create', () => click(plus()), 'editor.screen.alerts.create'],
     [
@@ -469,7 +469,7 @@ describe('S-3 a failure while the field is open', () => {
   });
 });
 
-describe('S-4 an untouched rename field is closed by a press of the mouse', () => {
+describe('an untouched rename field is closed by a press of the mouse', () => {
   async function pressed(target: () => Element) {
     const world = await opened();
 
@@ -567,7 +567,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
   });
 });
 
-it('S-5 a second field is opened while the first is being written', async () => {
+it('a second field is opened while the first is being written', async () => {
   const world = await opened();
 
   await click(rowButton('Y', 'editor.left.rename'));
@@ -600,7 +600,7 @@ it('S-5 a second field is opened while the first is being written', async () => 
   await untilOpen('X');
 });
 
-describe('S-6 leaving waits neither for the field nor for the read', () => {
+describe('leaving waits neither for the field nor for the read', () => {
   it('"Back to projects" with an untouched rename field; the late X does nothing', async () => {
     const world = await opened();
 
@@ -675,7 +675,7 @@ describe('S-6 leaving waits neither for the field nor for the read', () => {
   });
 });
 
-describe('S-7 nothing is open when the read ends', () => {
+describe('nothing is open when the read ends', () => {
   it.each([
     ['nothing was done', async () => undefined],
     [

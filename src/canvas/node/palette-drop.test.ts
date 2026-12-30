@@ -126,7 +126,7 @@ describe('handleDrop', () => {
     },
   );
 
-  it('centres a note by its own height (88), not by the height of the other nodes', () => {
+  it('centres a note by its own height, not by the height of the other nodes', () => {
     const context = dropDeps({ toFlowPosition: () => ({ x: 200, y: 100 }) });
 
     handleDrop(dragEvent('note').event, context.deps);
@@ -292,7 +292,7 @@ describe('freeCorner', () => {
     ).toEqual(start);
   });
 
-  it('moves down and to the right by 2 * SNAP_STEP (24) at a time until it clears every node', () => {
+  it('moves down and to the right by 2 * SNAP_STEP at a time until it clears every node', () => {
     const nodes = [{ typeKey: 'service', position: { x: 100, y: 100 } }];
 
     expect(freeCorner(start, 'service', { nodes })).toEqual({ x: 172, y: 172 });

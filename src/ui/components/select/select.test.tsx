@@ -55,7 +55,7 @@ async function focusByTab() {
 }
 
 describe('Select', () => {
-  it('подпись связана с триггером (поиск по подписи)', () => {
+  it('the label is tied to the trigger (search by label)', () => {
     render(<Select label="Type" options={options} defaultValue="a" />);
     const trigger = screen.getByLabelText('Type');
 
@@ -64,7 +64,7 @@ describe('Select', () => {
     expect(screen.getByText('Type').tagName).toBe('LABEL');
   });
 
-  it('управляется с клавиатуры: открыть, выбрать стрелками и Enter', async () => {
+  it('works from the keyboard: open, choose with arrows and Enter', async () => {
     const { user, trigger, onValueChange } = await focusByTab();
 
     expect(document.activeElement).toBe(trigger);
@@ -81,7 +81,7 @@ describe('Select', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('Escape закрывает открытый список и не меняет выбор', async () => {
+  it('Escape closes the open list and keeps the selection', async () => {
     const { user, trigger, onValueChange } = await focusByTab();
 
     await user.keyboard('{Enter}');
@@ -95,7 +95,7 @@ describe('Select', () => {
     expect(trigger.textContent).toContain('Gamma');
   });
 
-  it('выключенный Select не открывается и пропускается Tab', async () => {
+  it('a disabled Select does not open and is skipped by Tab', async () => {
     const user = userEvent.setup();
 
     render(<Select label="Type" options={options} defaultValue="a" disabled />);
@@ -107,7 +107,7 @@ describe('Select', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
-  it('пробрасывает ref и атрибуты на триггер, показывает placeholder', () => {
+  it('forwards the ref and attributes to the trigger, shows the placeholder', () => {
     const ref = createRef<HTMLButtonElement>();
 
     render(
@@ -127,12 +127,12 @@ describe('Select', () => {
     expect(trigger.textContent).toContain('Choose');
   });
 
-  it('высота поля 32 (h-control-md): jsdom не считает вёрстку, размер закреплён именем токена', () => {
+  it('field height 32 (h-control-md): jsdom does no layout, so the size is pinned by the token name', () => {
     render(<Select label="Type" options={options} />);
     expect(screen.getByLabelText('Type').className).toContain('h-control-md');
   });
 
-  it('триггер, сфокусированный клавишей, в :focus-visible и несёт общее кольцо focusRing', async () => {
+  it('a trigger focused by keyboard is :focus-visible and has the shared focusRing', async () => {
     render(<Select label="Type" options={options} />);
     await userEvent.tab();
     const element = screen.getByLabelText('Type');
@@ -147,7 +147,7 @@ describe('Select', () => {
 });
 
 describe('Select layout', () => {
-  it('по умолчанию подпись над списком, кнопка без ограничения ширины', () => {
+  it('by default the label is above the list, the button has no width limit', () => {
     render(<Select label="Type" options={options} defaultValue="a" />);
     const label = screen.getByText('Type');
 
@@ -155,7 +155,7 @@ describe('Select layout', () => {
     expect(screen.getByRole('combobox').className).not.toContain('w-55');
   });
 
-  it('labelPlacement="start" кладёт подпись в колонку 160px слева; label for сохранён', () => {
+  it('labelPlacement="start" puts the label in a 160px column on the left; label for is kept', () => {
     render(<Select label="Type" options={options} defaultValue="a" labelPlacement="start" />);
     const label = screen.getByText('Type');
 
@@ -164,7 +164,7 @@ describe('Select layout', () => {
     expect(screen.getByLabelText('Type')).toBe(screen.getByRole('combobox'));
   });
 
-  it('triggerWidth="fixed" ограничивает кнопку 220px (w-55) и не шире окна', () => {
+  it('triggerWidth="fixed" limits the button to 220px (w-55) and no wider than the window', () => {
     render(<Select label="Type" options={options} defaultValue="a" triggerWidth="fixed" />);
     const className = screen.getByRole('combobox').className;
 
@@ -172,7 +172,7 @@ describe('Select layout', () => {
     expect(className).toContain('max-w-full');
   });
 
-  it('hideLabel: триггер находится по подписи, подпись скрыта, раскладка «слева» не ломается', () => {
+  it('hideLabel: the trigger is found by label, the label is hidden, the "start" layout holds', () => {
     render(<Select label="Тип" options={options} labelPlacement="start" isLabelHidden />);
     expect(screen.getByLabelText('Тип').getAttribute('role')).toBe('combobox');
     const label = screen.getByText('Тип');
@@ -182,12 +182,12 @@ describe('Select layout', () => {
     expect(label.parentElement?.className).not.toContain('grid');
   });
 
-  it('без hideLabel подпись видима', () => {
+  it('without hideLabel the label is visible', () => {
     render(<Select label="Тип" options={options} />);
     expect(screen.getByText('Тип').className).not.toContain('sr-only');
   });
 
-  it('в покое рамка цвета элементов ввода', () => {
+  it('at rest the border has the input control colour', () => {
     render(<Select label="Type" options={options} />);
     const classes = screen.getByRole('combobox').className.split(' ');
 
@@ -196,11 +196,11 @@ describe('Select layout', () => {
   });
 });
 
-describe('Select: высокая контрастность', () => {
+describe('Select: high contrast', () => {
   const forced = (element: Element) =>
     [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
-  it('пункт под клавиатурой или мышью залит Highlight, галочка на нём HighlightText', () => {
+  it('the option under keyboard or mouse is filled with Highlight, its check mark is HighlightText', () => {
     render(
       <Select label="Type" options={[{ value: 'a', label: 'Alpha' }]} value="a" defaultOpen />,
     );

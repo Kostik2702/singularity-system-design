@@ -7,7 +7,7 @@ import { ListItem } from './list-item';
 afterEach(cleanup);
 
 describe('ListItem', () => {
-  it('выбранный отмечен aria-current, обычный нет', () => {
+  it('the selected item is marked aria-current, a plain one is not', () => {
     render(
       <>
         <ListItem selected>Chosen</ListItem>
@@ -22,7 +22,7 @@ describe('ListItem', () => {
 
   // Background and weight are pure style that jsdom does not compute: held by the token name and the difference from a
   // plain item.
-  it('выбранный выделен фоном accent с прозрачностью и весом 600, обычный - нет', () => {
+  it('the selected item has an accent background with opacity and weight 600, a plain one does not', () => {
     render(
       <>
         <ListItem selected>Chosen</ListItem>
@@ -38,7 +38,7 @@ describe('ListItem', () => {
     expect(plain.classList.contains('font-semibold')).toBe(false);
   });
 
-  it('сфокусированный клавишей элемент в :focus-visible и несёт общее кольцо focusRing; выключенный пропускается', async () => {
+  it('an item focused by keyboard is :focus-visible and has the shared focusRing; a disabled one is skipped', async () => {
     render(
       <>
         <ListItem disabled>Off</ListItem>
@@ -56,7 +56,7 @@ describe('ListItem', () => {
     }
   });
 
-  it('вызывает обработчик по клику и по Enter', async () => {
+  it('calls the handler on click and on Enter', async () => {
     const onClick = vi.fn();
 
     render(<ListItem onClick={onClick}>Item</ListItem>);
@@ -65,7 +65,7 @@ describe('ListItem', () => {
     expect(onClick).toHaveBeenCalledTimes(2);
   });
 
-  it('выключенный элемент не зовёт обработчик', async () => {
+  it('a disabled item does not call the handler', async () => {
     const onClick = vi.fn();
 
     render(
@@ -81,7 +81,7 @@ describe('ListItem', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('по умолчанию type=button: клик в форме её не отправляет, явный submit отправляет', async () => {
+  it('type=button by default: a click does not submit a form, an explicit submit does', async () => {
     const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
 
     render(
@@ -97,7 +97,7 @@ describe('ListItem', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('size md по умолчанию фиксирует высоту, auto снимает её и растёт по содержимому', () => {
+  it('the default size md fixes the height, auto removes it and grows with the content', () => {
     render(
       <>
         <ListItem>Fixed</ListItem>
@@ -117,11 +117,11 @@ describe('ListItem', () => {
   });
 });
 
-describe('ListItem: высокая контрастность', () => {
+describe('ListItem: high contrast', () => {
   const forced = (element: Element) =>
     [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
-  it('выбранный залит Highlight, обычный без правил режима', () => {
+  it('the selected one is filled with Highlight, a plain one has no mode rules', () => {
     render(
       <>
         <ListItem selected>Chosen</ListItem>

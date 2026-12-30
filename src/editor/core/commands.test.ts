@@ -328,7 +328,7 @@ describe('deleteSelection', () => {
   });
 });
 
-describe('joinQueueMessage with a rename (SSD-813)', () => {
+describe('joinQueueMessage with a rename', () => {
   const rename = (value: unknown): ContractCommand => ({
     type: 'joinQueueMessage',
     edgeId: 'e1',

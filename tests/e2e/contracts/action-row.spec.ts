@@ -173,21 +173,21 @@ async function expectStuck(page: Page, at: number | 'end') {
   await scrollArea(page, at);
   const top = await strip(page, { from: 0, to: 47 });
 
-  expect(Math.abs(top.gap), `зазор над строкой при прокрутке ${at}: ${top.gap}`).toBeLessThan(0.5);
-  expect(top.foreign.slice(0, 5), `в верхних 47 px при прокрутке ${at}`).toEqual([]);
+  expect(Math.abs(top.gap), `gap above the row at scroll ${at}: ${top.gap}`).toBeLessThan(0.5);
+  expect(top.foreign.slice(0, 5), `in the top 47 px at scroll ${at}`).toEqual([]);
   expect(top.seen.bar).toBeGreaterThan(1000);
   // The sheet background shows only in the rounded corners of the stuck bar
-  expect(top.seen.sheet + top.seen.area, 'фон сверх углов строки').toBeLessThan(60);
+  expect(top.seen.sheet + top.seen.area, 'background above the row corners').toBeLessThan(60);
   // Control: the same sampling below the bar finds the content of the view; full density is not needed here
   expect((await strip(page, { from: 52, to: 200, step: 8 })).foreign.length).toBeGreaterThan(50);
   // The bar background is opaque in both palettes, or the view shows through it
   const { dark, light } = await barBackground(page);
 
-  expect(dark.token, 'контроль: палитра переключилась').not.toBe(light.token);
-  expect([dark.alpha, light.alpha], 'фон строки действий: тёмная, светлая').toEqual([255, 255]);
+  expect(dark.token, 'control: the palette switched').not.toBe(light.token);
+  expect([dark.alpha, light.alpha], 'action row background: dark, light').toEqual([255, 255]);
 }
 
-test('S-1 список из 200 контрактов: строка действий у самого верха, над ней ничего', async ({
+test('a list of 200 contracts: the action row is at the very top with nothing above it', async ({
   page,
 }) => {
   await openList(
@@ -200,7 +200,7 @@ test('S-1 список из 200 контрактов: строка действ�
   }
 });
 
-test('S-1 правка контракта с 50 полями: строка действий у самого верха, над ней ничего', async ({
+test('editing a contract with 50 fields: the action row is at the very top with nothing above it', async ({
   page,
 }) => {
   await openEdit(page);
@@ -210,12 +210,14 @@ test('S-1 правка контракта с 50 полями: строка де�
   }
 });
 
-test('S-1 просмотр контракта с 50 полями: строка действий у самого верха', async ({ page }) => {
+test('viewing a contract with 50 fields: the action row is at the very top', async ({ page }) => {
   await openRead(page);
   await expectStuck(page, 200);
 });
 
-test('S-2 до 21 px строка действий едет вместе с листом, над ней только фон', async ({ page }) => {
+test('up to 21 px the action row moves with the sheet, only the background is above it', async ({
+  page,
+}) => {
   await openEdit(page);
 
   for (const [at, gap] of [
@@ -226,8 +228,8 @@ test('S-2 до 21 px строка действий едет вместе с ли
     await scrollArea(page, at);
     const got = await strip(page, { from: 0, to: gap });
 
-    expect(Math.abs(got.gap - gap), `прокрутка ${at}: зазор ${got.gap}`).toBeLessThan(0.5);
-    expect(got.foreign, `прокрутка ${at}`).toEqual([]);
+    expect(Math.abs(got.gap - gap), `scroll ${at}: gap ${got.gap}`).toBeLessThan(0.5);
+    expect(got.foreign, `scroll ${at}`).toEqual([]);
 
     // A press on a pixel border already reaches the bar, so the last pixel of the gap is not counted for it
     if (gap === 1) {
@@ -236,26 +238,26 @@ test('S-2 до 21 px строка действий едет вместе с ли
 
     const above = await strip(page, { from: 0, to: gap - 1 });
 
-    expect(above.seen.bar, `прокрутка ${at}`).toBe(0);
-    expect(above.seen.area + above.seen.sheet, `прокрутка ${at}`).toBeGreaterThan(1000);
+    expect(above.seen.bar, `scroll ${at}`).toBe(0);
+    expect(above.seen.area + above.seen.sheet, `scroll ${at}`).toBeGreaterThan(1000);
   }
 });
 
 const ROWS = [
   {
-    title: 'описание в одну строку',
+    title: 'a one-line description',
     field: { name: 'one', description: 'a' },
     height: 45,
     nodes: 36,
   },
   {
-    title: 'описание в 3 строки',
+    title: 'a 3-line description',
     field: { name: 'three', description: 'a\nb\nc' },
     height: 81.3,
     nodes: 36,
   },
   {
-    title: 'описание в 12 строк',
+    title: 'a 12-line description',
     field: {
       name: 'twelve',
       description: Array.from({ length: 12 }, (_, i) => `l${i}`).join('\n'),
@@ -264,7 +266,7 @@ const ROWS = [
     nodes: 36,
   },
   {
-    title: 'пустое имя, под ним предупреждение',
+    title: 'an empty name with a warning below it',
     field: { name: '', description: 'a' },
     // The number of lines of the warning depends on glyph widths, so the row height is derived from the cells
     height: null,
@@ -323,7 +325,7 @@ function measureRow(row: Locator) {
   });
 }
 
-test('S-3 выключатель «Обяз.» и значки стоят по середине поля имени', async ({ page }) => {
+test('the "Req." switch and the icons are centred on the name field', async ({ page }) => {
   await openEdit(
     page,
     ROWS.map((row, i) => ({ id: `f${i}`, type: 'string', required: i % 2 === 0, ...row.field })),
@@ -335,18 +337,18 @@ test('S-3 выключатель «Обяз.» и значки стоят по �
 
     expect(
       Math.abs(got.height - (want.height ?? got.byFields)),
-      `${want.title}: высота ${got.height}, по полям ${got.byFields}`,
+      `${want.title}: height ${got.height}, by the fields ${got.byFields}`,
     ).toBeLessThan(0.5);
-    expect(got.off, `${want.title}: выключатель, вверх, вниз, удалить`).toHaveLength(4);
+    expect(got.off, `${want.title}: switch, up, down, delete`).toHaveLength(4);
     expect(
       got.off.filter((offset) => Math.abs(offset) > 1),
-      `${want.title}: отклонения ${got.off}`,
+      `${want.title}: deviations ${got.off}`,
     ).toEqual([]);
-    expect(got.nodes, `${want.title}: узлы`).toBe(want.nodes);
+    expect(got.nodes, `${want.title}: nodes`).toBe(want.nodes);
   }
 });
 
-test('S-6 Shift+Tab вверх по правке не прячет элемент в фокусе под строку действий', async ({
+test('Shift+Tab up through the edit view does not hide the focused element under the action row', async ({
   page,
 }) => {
   test.slow();
@@ -389,6 +391,6 @@ test('S-6 Shift+Tab вверх по правке не прячет элемен�
     }
   }
 
-  expect(inView, 'остановок внутри вида под строкой действий').toBeGreaterThan(140);
+  expect(inView, 'tab stops inside the view under the action row').toBeGreaterThan(140);
   expect(hidden).toEqual([]);
 });

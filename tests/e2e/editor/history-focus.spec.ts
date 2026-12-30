@@ -97,13 +97,13 @@ const CONTRACTS: View = {
   made: async (page) => 4 - (await rows(page).count()),
 };
 
-test.describe('S-1: последний шаг не уводит фокус с кнопки', () => {
+test.describe('the last step does not take the focus off the button', () => {
   const ROWS: [string, View, Name, string][] = [
-    ['схема', SCHEMA, 'Undo', 'Enter'],
-    ['схема', SCHEMA, 'Redo', 'Space'],
-    ['схема', SCHEMA, 'Undo', 'щелчок'],
-    ['контракты', CONTRACTS, 'Undo', 'Space'],
-    ['контракты', CONTRACTS, 'Redo', 'Enter'],
+    ['schema', SCHEMA, 'Undo', 'Enter'],
+    ['schema', SCHEMA, 'Redo', 'Space'],
+    ['schema', SCHEMA, 'Undo', 'click'],
+    ['contracts', CONTRACTS, 'Undo', 'Space'],
+    ['contracts', CONTRACTS, 'Redo', 'Enter'],
   ];
 
   for (const [label, view, name, way] of ROWS) {
@@ -124,7 +124,7 @@ test.describe('S-1: последний шаг не уводит фокус с к
       await watchBlur(element);
 
       for (const made of steps) {
-        if (way === 'щелчок') {
+        if (way === 'click') {
           await clickAt(page, element);
         } else {
           await page.keyboard.press(way);
@@ -145,7 +145,7 @@ test.describe('S-1: последний шаг не уводит фокус с к
   }
 
   // A step made by a history key while focus is on the button
-  test('схема, шаги клавишей истории при фокусе на кнопке', async ({ page }) => {
+  test('schema, steps by the history key with the focus on a button', async ({ page }) => {
     await SCHEMA.make(page, 2);
 
     for (const [name, combo, made] of [
@@ -168,7 +168,7 @@ test.describe('S-1: последний шаг не уводит фокус с к
   });
 });
 
-test('S-3: удержанный Enter проходит все шаги и останавливается', async ({ page }) => {
+test('a held Enter walks all the steps and stops', async ({ page }) => {
   await SCHEMA.make(page, 3);
   const undo = button(page, 'Undo');
 
@@ -272,9 +272,9 @@ async function scanHeader(page: Page) {
   return { bad, seen };
 }
 
-test.describe('S-6: недоступная кнопка выглядит как прежде', () => {
+test.describe('an unavailable button looks as before', () => {
   for (const theme of ['light', 'dark'] as const) {
-    test(`тема ${theme}: покой, мышь, фокус, подсказка, axe`, async ({ page }) => {
+    test(`${theme} theme: rest, mouse, focus, tooltip, axe`, async ({ page }) => {
       await openWorld(page, AUTH_WORLD);
       await setTheme(page, theme);
       const undo = button(page, 'Undo');
@@ -318,7 +318,7 @@ test.describe('S-6: недоступная кнопка выглядит как 
       ).toBe(true);
     });
 
-    test(`тема ${theme}: доступная кнопка под мышью меняет фон, подсказка и имя те же`, async ({
+    test(`${theme} theme: an enabled button changes background under the mouse, tooltip and name stay`, async ({
       page,
     }) => {
       await openWorld(page, AUTH_WORLD);

@@ -60,8 +60,10 @@ async function askNote(page: Page, sigma: Locator) {
   await expect(confirm(page)).toBeVisible();
 }
 
-test.describe('SSD-267: вопрос перед сменой типа на тип без связей', () => {
-  test('C1: вопрос называет число связей; пока ответа нет, лист не меняется', async ({ page }) => {
+test.describe('the question before changing the type to one without edges', () => {
+  test('the question names the number of edges; until answered, the sheet does not change', async ({
+    page,
+  }) => {
     const { sigma } = await sheetWithEdges(page);
     const before = await takeSnapshot(page);
 
@@ -72,7 +74,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     expect(await takeSnapshot(page)).toEqual(before);
   });
 
-  test('C2: «Change» — тип Note, обе связи Sigma удалены, чужая осталась; один Ctrl/Cmd+Z возвращает всё, повтор снова убирает', async ({
+  test('"Change" makes it a Note, removes both edges of Sigma, keeps the other; one Ctrl/Cmd+Z restores all, redo removes', async ({
     page,
   }) => {
     const { sigma } = await sheetWithEdges(page);
@@ -98,7 +100,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
   });
 
   for (const answer of ['Cancel', 'Escape'] as const) {
-    test(`C3: «${answer}» — ничего не меняется, селект показывает Service, записи в истории нет`, async ({
+    test(`"${answer}": nothing changes, the select shows Service, no history entry`, async ({
       page,
     }) => {
       const { sigma } = await sheetWithEdges(page);
@@ -125,7 +127,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     });
   }
 
-  test('C4: Delete, Backspace, Ctrl/Cmd+Z и Ctrl/Cmd+Shift+Z под вопросом не меняют лист и историю', async ({
+  test('Delete, Backspace, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z under the question change neither the sheet nor history', async ({
     page,
   }) => {
     const { sigma } = await sheetWithEdges(page);
@@ -140,7 +142,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     for (const key of ['Delete', 'Backspace', 'ControlOrMeta+z', 'ControlOrMeta+Shift+z']) {
       await page.keyboard.press(key);
       await expect
-        .poll(() => takeSnapshot(page), { message: `${key}: лист не меняется` })
+        .poll(() => takeSnapshot(page), { message: `${key}: the sheet does not change` })
         .toEqual(before);
       await expect(confirm(page)).toBeVisible();
     }
@@ -158,7 +160,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     await expect(nodes(page)).toHaveCount(3);
   });
 
-  test('C5: узел без связей становится Note без вопроса; узел со связями становится Database без вопроса, связи на месте', async ({
+  test('a node without edges becomes a Note unasked; one with edges becomes a Database unasked, keeping them', async ({
     page,
   }) => {
     const { sigma, fourth } = await sheetWithEdges(page);
@@ -185,9 +187,7 @@ test.describe('SSD-267: вопрос перед сменой типа на ти�
     await expect(fourth).toHaveAttribute('data-node-type', 'cache');
   });
 
-  test('C6: после «Change» сохранённая схема — без связей Sigma (перезагрузка)', async ({
-    page,
-  }) => {
+  test('after "Change" the saved schema has no edges of Sigma (reload)', async ({ page }) => {
     recordDialogs(page);
     const { sigma } = await sheetWithEdges(page, PERSIST_URL);
 

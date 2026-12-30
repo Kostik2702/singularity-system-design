@@ -160,8 +160,8 @@ async function open({ autosave, peer }: { autosave: boolean; peer: string }) {
   };
 }
 
-describe('закрытие окна с черновиком имени сообщения очереди (SSD-552, FR-98)', () => {
-  it('группа 1, браузер: первый beforeunload уже предупреждает (охранник видит черновик)', async () => {
+describe('closing the window with a queue message name draft', () => {
+  it('group of 1, browser: the first beforeunload already warns (the guard sees the draft)', async () => {
     const world = await open({ autosave: false, peer: 'Other' });
 
     try {
@@ -171,7 +171,7 @@ describe('закрытие окна с черновиком имени сооб�
     }
   });
 
-  it('группа 1, окно Tauri, автосохранение: после запроса закрытия имя в файле C, несохранённого нет', async () => {
+  it('group of 1, Tauri window, autosave: after the close request the name is in file C, nothing unsaved', async () => {
     const world = await open({ autosave: true, peer: 'Other' });
 
     try {
@@ -184,7 +184,7 @@ describe('закрытие окна с черновиком имени сооб�
     }
   });
 
-  it('группа 1, окно Tauri, без автосохранения: правка набранного считается несохранённой', async () => {
+  it('group of 1, Tauri window, no autosave: the typed edit counts as unsaved', async () => {
     const world = await open({ autosave: false, peer: 'Other' });
 
     try {
@@ -195,7 +195,7 @@ describe('закрытие окна с черновиком имени сооб�
     }
   });
 
-  it('группа > 1: молча как «Вернуть» - ни предупреждения, ни переименования ни одного из двух', async () => {
+  it('group of more than 1: silently like "Revert", with no warning and no rename of either', async () => {
     const world = await open({ autosave: true, peer: 'OrderCreated' });
 
     try {
@@ -210,7 +210,7 @@ describe('закрытие окна с черновиком имени сооб�
     }
   });
 
-  it('контроль: без черновика (поле не тронуто) ничего не несохранено', async () => {
+  it('control: without a draft (the field untouched) nothing is unsaved', async () => {
     const world = await open({ autosave: false, peer: 'Other' });
 
     try {

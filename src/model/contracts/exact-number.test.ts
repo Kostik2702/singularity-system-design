@@ -77,7 +77,7 @@ describe('ownMarkPath', () => {
   });
 });
 
-describe('a number in the place of a known part (G-9)', () => {
+describe('a number in the place of a known part', () => {
   const VALID: Record<ContractFormKey, Record<string, unknown>> = {
     http: { method: 'GET', path: '/a' },
     grpc: { service: 'S', method: 'M', call: 'unary' },

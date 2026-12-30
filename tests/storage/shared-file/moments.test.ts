@@ -37,7 +37,7 @@ function secondRead(one: Window, run: () => Promise<void>) {
 
 const TWO = 'schemas/x-2.json';
 
-describe('S-14 the owner changes between the two reads of one save of Y', () => {
+describe('the owner changes between the two reads of one save of Y', () => {
   interface OwnerChange {
     first: Seed;
     then: Seed;
@@ -76,7 +76,7 @@ describe('S-14 the owner changes between the two reads of one save of Y', () => 
   });
 });
 
-describe('S-15 the owner is there at the first read and gone at the second', () => {
+describe('the owner is there at the first read and gone at the second', () => {
   interface OwnerGone {
     act: WindowAct;
     isMarked: boolean;
@@ -114,7 +114,7 @@ describe('S-15 the owner is there at the first read and gone at the second', () 
   });
 });
 
-describe('S-16 a window from before the damage holds the schema that is left out', () => {
+describe('a window from before the damage holds the schema that is left out', () => {
   interface HeldBefore {
     inside: Seed;
     held: Seed;
@@ -178,7 +178,7 @@ describe('S-16 a window from before the damage holds the schema that is left out
   });
 });
 
-it('S-27 the entry of X comes while the project is open: a save of Z puts project.json right', async () => {
+it('the entry of X comes while the project is open: a save of Z puts project.json right', async () => {
   const world = await broken({ entries: [SCHEMA_Z, SCHEMA_Y] });
   const one = await world.open();
   const textY = await bytesAt(world, SHARED);
@@ -190,7 +190,7 @@ it('S-27 the entry of X comes while the project is open: a save of Z puts projec
   expect(await world.markIn(SCHEMA_Z.id)).toBe('edit');
 });
 
-describe('S-19 another project in the folder, with a shared file of its own', () => {
+describe('another project in the folder, with a shared file of its own', () => {
   it.each([
     ['with an owner', true],
     ['gone', false],

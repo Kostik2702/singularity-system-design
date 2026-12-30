@@ -31,7 +31,7 @@ async function setup(page: Page) {
   return urls;
 }
 
-test('список проектов не запрашивает пространство contracts; контроль: основные переводы запрошены', async ({
+test('the project list does not request the contracts namespace; control: the main translations are requested', async ({
   page,
 }) => {
   const urls = await setup(page);
@@ -77,7 +77,7 @@ function change(page: Page, chosenLanguage: string) {
   );
 }
 
-test('смена языка без загрузчика пространство не грузит; загрузчик грузит en и текущий язык отдельными запросами', async ({
+test('without a loader a language change skips the namespace; the loader fetches en and the current one apart', async ({
   page,
 }) => {
   const urls = await setup(page);
@@ -97,7 +97,7 @@ test('смена языка без загрузчика пространство
   expect(contractsRequests(urls).map(pageLanguage).sort()).toEqual(['en', 'uk']); // Repeated calls load nothing again
 });
 
-test('после загрузки пространство следует за языком: ru подгружается при смене, возврат — без запроса', async ({
+test('once loaded, the namespace follows the language: ru loads on a switch, going back makes no request', async ({
   page,
 }) => {
   const urls = await setup(page);

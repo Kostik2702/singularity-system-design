@@ -72,7 +72,7 @@ function answered() {
   return waitFor(() => expect(refusal()).not.toBeNull());
 }
 
-describe('S-20 the reason of a refusal for a schema taken out of the project', () => {
+describe('the reason of a refusal for a schema taken out of the project', () => {
   /** X open with an edit not saved yet. */
   const dirty = async (language: Language = 'ru') => {
     const room = await enter({ seeds: XYZ, autosave: false, language });
@@ -168,7 +168,7 @@ describe('S-20 the reason of a refusal for a schema taken out of the project', (
   });
 });
 
-describe('S-21 every other refusal keeps its words', () => {
+describe('every other refusal keeps its words', () => {
   const file = (world: World, one: Seed) => world.path(one.file);
   const readRefusal = (path: string) =>
     `Проверьте, что файл на месте и доступен для чтения. Файл: ${path}`;
@@ -293,7 +293,7 @@ describe('S-21 every other refusal keeps its words', () => {
     expect(alerts()).toEqual([]);
   });
 
-  it('S-36 the reason of «Начать заново» changes with the cause and goes with it', async () => {
+  it('the reason of "Start over" changes with the cause and goes with it', async () => {
     const { world, user } = await missing();
     const sheet = await world.get(SCHEMA_X.file);
     const entries = await world.entries();
@@ -320,7 +320,7 @@ describe('S-21 every other refusal keeps its words', () => {
   });
 });
 
-describe('S-22 after the open schema is deleted the nearest one that is left opens', () => {
+describe('after the open schema is deleted the nearest one that is left opens', () => {
   const ROWS: [string, Seed[], Seed, Seed[], string, string[]][] = [
     ['Y before', XYZ, SCHEMA_X, [SCHEMA_Y], nameZ, [nameZ]],
     ['Z before', XYZ, SCHEMA_Y, [SCHEMA_Z], nameX, [nameX]],
@@ -396,7 +396,7 @@ describe('S-22 after the open schema is deleted the nearest one that is left ope
   });
 });
 
-describe('S-23 the folder holds another project: nobody is lost', () => {
+describe('the folder holds another project: nobody is lost', () => {
   const MISMATCH = 'В этой папке теперь другой проект';
   const swap = async (world: World) => {
     await world.inner.remove(world.dir);

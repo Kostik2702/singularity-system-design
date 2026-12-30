@@ -257,7 +257,7 @@ async function runPath(
 
 afterEach(() => vi.useRealTimers());
 
-describe('S-25: the journal of the storage without failures', () => {
+describe('the journal of the storage without failures', () => {
   it('has a reference for every path', () => {
     expect(Object.keys(REFERENCE)).toEqual(Object.keys(PATHS));
   });

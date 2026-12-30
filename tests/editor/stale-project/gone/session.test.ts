@@ -86,7 +86,7 @@ async function sit(kind: Kind = 'memory', seeds: Seed[] = [SCHEMA_X, SCHEMA_Y, S
 
 type Seat = Awaited<ReturnType<typeof sit>>;
 
-describe.each(KINDS)('SSD-796 and a loss: the entry of Y names x.json: %s', (kind) => {
+describe.each(KINDS)('and a loss: the entry of Y names x.json: %s', (kind) => {
   /** Y opened, then its entry put to the file of X; `isThere`: its own file stays. */
   const point = async (seat: Seat, isThere: boolean) => {
     await seat.world.edit((all) =>
@@ -366,7 +366,7 @@ describe('a walk of two programs: after every write the list is that of project.
   });
 });
 
-describe('S-34 nothing is lost: the calls are those made before the ticket (taken on 176db14)', () => {
+describe('nothing is lost: the calls are those made before the change (taken on 176db14)', () => {
   const CONTRACTS_PATH_X = contractsAt(SCHEMA_X);
   const requested = (seat: Seat) => ({
     storage: seat.storage,

@@ -49,7 +49,7 @@ function drop(world: World, name = 'moved') {
   };
 }
 
-describe('S-3: every write of X after the release is refused', () => {
+describe('every write of X after the release is refused', () => {
   it('X stays with the change, the question names the reason, Y is not read', async () => {
     const world = await createWorld();
     const before = await inFile(world);
@@ -83,7 +83,7 @@ describe('S-3: every write of X after the release is refused', () => {
   });
 });
 
-describe('S-5: the release ends the wait, not the time and not another button', () => {
+describe('the release ends the wait, not the time and not another button', () => {
   const held = async () => {
     const world = await createWorld();
 
@@ -183,7 +183,7 @@ describe('S-5: the release ends the wait, not the time and not another button', 
   });
 });
 
-describe('S-6: the question about earlier changes, the node still in hand', () => {
+describe('the question about earlier changes, the node still in hand', () => {
   const asked = async () => {
     const world = await createWorld({ autosave: false });
 
@@ -238,7 +238,7 @@ describe('S-6: the question about earlier changes, the node still in hand', () =
   });
 });
 
-describe('S-7: another choice while the node is held', () => {
+describe('another choice while the node is held', () => {
   const choices: [what: string, choose: (world: World) => void, end: string][] = [
     ['the same again', (world: World) => world.session.select(A.id), 'Y'],
     ['the third one', (world: World) => world.session.select(world.entryB.id), 'Beta'],
@@ -280,7 +280,7 @@ describe('S-7: another choice while the node is held', () => {
   });
 });
 
-describe('S-8: the way out meets another work with the disk', () => {
+describe('the way out meets another work with the disk', () => {
   it('an earlier change of X is being written', async () => {
     const world = await createWorld();
 
@@ -538,7 +538,7 @@ describe('a write started during the wait', () => {
 
 // A creation and a renaming are written at once, whatever is pressed; their end waits for the release of that press, 1
 // s at most with a still mouse. A creation confirmed by a key waits for a button held on the sheet with no limit.
-describe('NFR-2: a name is confirmed, the button is held on the node and never let go', () => {
+describe('a name is confirmed, the button is held on the node and never let go', () => {
   const acts: [what: string, name: string, act: (world: World) => Promise<unknown>][] = [
     ['a creation', 'Zulu', (world) => world.session.create('Zulu')],
     [
@@ -604,7 +604,7 @@ describe('NFR-2: a name is confirmed, the button is held on the node and never l
   });
 });
 
-describe('NFR-2 and SSD-958: a button held beside the sheet holds a creation by Enter 1 s at most', () => {
+describe('a button held beside the sheet holds a creation by Enter 1 s at most', () => {
   it.each(['header', 'list', 'inspector'] as const)('held on the %s', async (place) => {
     const world = await createWorld();
 

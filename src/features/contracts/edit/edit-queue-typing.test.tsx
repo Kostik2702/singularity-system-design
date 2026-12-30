@@ -23,8 +23,8 @@ function behavior() {
 
 const MERGED = /The message matched the message on 1 connection and is now shared/;
 
-describe('SSD-578: описание сообщения очереди сливается при уходе с поля (Д-06, FR-71)', () => {
-  it('R3-1: совпадение на время набора не сливает группы и не переписывает чужую копию', async () => {
+describe('a queue message description merges when the field is left', () => {
+  it('a match while typing does not merge the groups and does not overwrite the other copy', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [createOrderMessage('m1', { description: 'Order created' })],
@@ -47,7 +47,7 @@ describe('SSD-578: описание сообщения очереди слива
     expect(screen.queryByText(/This message is used on 2 connections/)).toBeNull();
   });
 
-  it('совпало при уходе: слияние и объявление одним шагом, «Отменить» возвращает', async () => {
+  it('matched on leaving: merge and announcement in one step, "Undo" brings it back', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [createOrderMessage('m1', { description: 'Order created' })],
@@ -69,7 +69,7 @@ describe('SSD-578: описание сообщения очереди слива
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('набранное не теряется: переход «К списку» и Ctrl+S вносят текст', async () => {
+  it('typed text is not lost: "Back to list" and Ctrl+S commit it', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([createOrderMessage('m1', { description: 'A' })], []);
 
@@ -85,7 +85,7 @@ describe('SSD-578: описание сообщения очереди слива
     expect(contractsOfEdge(store, 'e1')[0]!['description']).toBe('ABC');
   });
 
-  it('закрытие окна вносит набранное; повторный сброс ничего не пишет заново', async () => {
+  it('closing the window commits the typed text; a repeated flush writes nothing again', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([createOrderMessage('m1', { description: 'A' })], []);
 
@@ -101,7 +101,7 @@ describe('SSD-578: описание сообщения очереди слива
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('поле исчезает без blur (вид размонтирован): набранное вносится', async () => {
+  it('the field disappears without blur (the view is unmounted): the typed text is committed', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([createOrderMessage('m1', { description: 'A' })], []);
 
@@ -113,7 +113,7 @@ describe('SSD-578: описание сообщения очереди слива
     expect(contractsOfEdge(store, 'e1')[0]!['description']).toBe('AB');
   });
 
-  it('поле блока полей сообщения очереди тоже пишется при уходе', async () => {
+  it('a field of a queue message field block is also written on leaving', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [createOrderMessage('m1', { payload: [{ id: 'p1', name: 'orderId', type: 'string' }] })],
@@ -136,7 +136,7 @@ describe('SSD-578: описание сообщения очереди слива
     ]);
   });
 
-  it('контракт не из очереди: запись на каждое нажатие, как раньше', async () => {
+  it('a contract not from a queue: a write on every key press, as before', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],

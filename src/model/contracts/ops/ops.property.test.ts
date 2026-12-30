@@ -873,7 +873,7 @@ function refusedSteps(graph: SchemaGraph, { edgeId, contractId, random }: Refuse
   ];
 }
 
-describe('the reverse patches of every operation restore the document byte for byte (NFR-17)', () => {
+describe('the reverse patches of every operation restore the document byte for byte', () => {
   const DOCS = 250;
 
   for (const kind of KINDS) {

@@ -111,7 +111,7 @@ describe('another spelling of the same folder', () => {
   });
 });
 
-it('SSD-828 the files are written and project.json never is: the open ends, nothing is repeated for the closed screen', async () => {
+it('the files are written and project.json never is: the open ends, nothing repeats for the closed screen', async () => {
   const screen = await openScreen({ autosave: true });
 
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
@@ -135,7 +135,7 @@ it('SSD-828 the files are written and project.json never is: the open ends, noth
 });
 
 describe('another window changed the project before the final save', () => {
-  it('SSD-789 it deleted X: the edits come back as a schema named X, and the open shows it', async () => {
+  it('it deleted X: the edits come back as a schema named X, and the open shows it', async () => {
     const screen = await openScreen({ autosave: true });
 
     screen.addNode('N');
@@ -171,7 +171,7 @@ describe('another window changed the project before the final save', () => {
     });
   });
 
-  it('SSD-829 the file of X holds another schema: it is not touched, the open ends, the edits are told of', async () => {
+  it('the file of X holds another schema: it is not touched, the open ends, the edits are told of', async () => {
     const screen = await openScreen({ autosave: true });
 
     screen.addNode('N');
@@ -191,7 +191,7 @@ describe('another window changed the project before the final save', () => {
     expect(screen.session.unsavedWork.lastError()).not.toBeNull();
   });
 
-  it('SSD-860 the root was changed: the open between the file and its stamp gives a whole pair', async () => {
+  it('the root was changed: the open between the file and its stamp gives a whole pair', async () => {
     const screen = await openScreen({ autosave: true });
 
     screen.addNode('N');

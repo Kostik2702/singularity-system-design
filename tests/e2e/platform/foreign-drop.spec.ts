@@ -344,7 +344,7 @@ async function lift(page: Page, type: string, to: Point): Promise<void> {
   await page.mouse.move(to.x, to.y, { steps: 8 });
 }
 
-test('S-2 a palette node carried over the panel lands on the sheet where it was let go', async ({
+test('a palette node carried over the panel lands on the sheet where it was let go', async ({
   page,
 }) => {
   await openEmptySheet(page);
@@ -369,7 +369,7 @@ test('S-2 a palette node carried over the panel lands on the sheet where it was 
   await expectState(page, 'dirty');
 });
 
-test.describe('S-4 a dropped file opens nothing and changes nothing', () => {
+test.describe('a dropped file opens nothing and changes nothing', () => {
   for (const [name, find] of Object.entries(PLACES)) {
     test(name, async ({ page }) => {
       await openService(page);
@@ -417,7 +417,7 @@ test.describe('S-4 a dropped file opens nothing and changes nothing', () => {
   });
 });
 
-test.describe('S-5 a dropped link opens nothing and is not inserted', () => {
+test.describe('a dropped link opens nothing and is not inserted', () => {
   for (const [name, find] of Object.entries(PLACES)) {
     test(name, async ({ page }) => {
       await openService(page);
@@ -473,7 +473,7 @@ test.describe('S-5 a dropped link opens nothing and is not inserted', () => {
   });
 });
 
-test.describe('S-6 a text dropped into an editable field is inserted', () => {
+test.describe('a text dropped into an editable field is inserted', () => {
   /** Drops `data` into the empty `field`; it stays there after the field is left. */
   async function expectInserted(page: Page, field: Locator, data: string): Promise<void> {
     await field.fill('');
@@ -516,7 +516,7 @@ test.describe('S-6 a text dropped into an editable field is inserted', () => {
   });
 });
 
-test.describe('S-7 a text past an editable field is refused', () => {
+test.describe('a text past an editable field is refused', () => {
   for (const name of ['the sheet', 'the left panel']) {
     test(name, async ({ page }) => {
       await openService(page);
@@ -534,7 +534,7 @@ test.describe('S-7 a text past an editable field is refused', () => {
   });
 });
 
-test.describe('S-9 a node let go past the sheet is not added', () => {
+test.describe('a node let go past the sheet is not added', () => {
   buildOnce();
 
   /** The same node on the open sheet is added: otherwise "nothing was added" would prove nothing. */
@@ -608,7 +608,7 @@ test.describe('S-9 a node let go past the sheet is not added', () => {
   });
 });
 
-test.describe('S-10 a drag that was broken off leaves nothing behind', () => {
+test.describe('a drag that was broken off leaves nothing behind', () => {
   const ways: Record<string, (page: Page, over: Point) => Promise<void>> = {
     'a file is carried out of the window': (page, over) =>
       expectNothing(page, over, { cargo: file('a.txt'), end: 'dragCancel' }),
@@ -641,7 +641,7 @@ test.describe('S-10 a drag that was broken off leaves nothing behind', () => {
   }
 });
 
-test('S-11 a palette node together with a file: one node on the sheet, nothing on the panel', async ({
+test('a palette node together with a file: one node on the sheet, nothing on the panel', async ({
   page,
 }) => {
   await openEmptySheet(page);
@@ -659,7 +659,7 @@ test('S-11 a palette node together with a file: one node on the sheet, nothing o
   await expectOpensElsewhere(page, both);
 });
 
-test('S-11 a palette node with keys held lands once each time', async ({ page }) => {
+test('a palette node with keys held lands once each time', async ({ page }) => {
   await openEmptySheet(page);
   await setAutosave(page, { isOn: false });
   const canvasBox = (await canvasOf(page).boundingBox())!;
@@ -676,7 +676,7 @@ test('S-11 a palette node with keys held lands once each time', async ({ page })
   }
 });
 
-test('S-12 a word dragged from field to field inside the app moves', async ({ page }) => {
+test('a word dragged from field to field inside the app moves', async ({ page }) => {
   await openService(page);
   const [name, description] = [nameField(page), descriptionField(page)];
 
@@ -713,7 +713,7 @@ test('S-12 a word dragged from field to field inside the app moves', async ({ pa
   await expect(description).toHaveValue('done');
 });
 
-test.describe('S-13 the guard is there on every start and every screen', () => {
+test.describe('the guard is there on every start and every screen', () => {
   buildOnce();
   const MIDDLE = { x: 700, y: 600 };
 

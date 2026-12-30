@@ -36,7 +36,7 @@ function sizeOf(report: string, name: string): { rawKb: number; gzipKb: number }
   const match = line?.match(/([\d,.]+) kB\s*│\s*gzip:\s*([\d,.]+) kB/);
 
   if (!match) {
-    throw new Error(`в отчёте сборки нет строки ${name}`);
+    throw new Error(`the build report has no ${name} line`);
   }
 
   return {
@@ -74,7 +74,7 @@ async function build(source: string, out: string): Promise<Built> {
   const entrySource = /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/.exec(html)?.[1];
 
   if (entrySource === undefined) {
-    throw new Error('в index.html нет <script type="module" src>');
+    throw new Error('index.html has no <script type="module" src>');
   }
 
   const entry = basename(entrySource);
@@ -120,7 +120,7 @@ async function buildRevision(revision: string): Promise<Built> {
   return built;
 }
 
-test('NFR-07 gzip index и большего файла перевода ≤ 328,57 КБ (порог check:size)', async () => {
+test('gzip of index and the largest translation file ≤ 328.57 KB (check:size threshold)', async () => {
   test.setTimeout(600_000);
   const script = readFileSync(join(ROOT, 'scripts', 'check-index-size.mjs'), 'utf8');
 
@@ -130,14 +130,14 @@ test('NFR-07 gzip index и большего файла перевода ≤ 328,
   const packs = (['ru', 'uk'] as const).map((language) => {
     const files = packsOf(after, language);
 
-    expect(files, `отдельный файл перевода ${language}`).toHaveLength(1);
+    expect(files, `a separate translation file for ${language}`).toHaveLength(1);
 
     return sizeOf(after.report, files[0]!).gzipKb;
   });
   const total = after.gzipKb + Math.max(...packs);
 
   console.log(`NFR-07 index ${after.gzipKb} + перевод ${Math.max(...packs)} = ${total.toFixed(2)}`);
-  expect(total, 'NFR-07: gzip index и перевода, КБ').toBeLessThanOrEqual(INDEX_LIMIT_KB);
+  expect(total, 'gzip of index and translation, KB').toBeLessThanOrEqual(INDEX_LIMIT_KB);
 });
 
 const TYPES: Record<string, string> = {
@@ -201,7 +201,7 @@ function typical(values: number[]): number {
   return sumOf(kept) / kept.length;
 }
 
-test('NFR-07 запуск после эпика ≤ 103 % запуска до эпика (холодный старт в Chromium)', async ({
+test('startup after the epic ≤ 103 % of startup before the epic (cold start in Chromium)', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -229,9 +229,7 @@ test('NFR-07 запуск после эпика ≤ 103 % запуска до э
   );
 
   if (typical(first.after) <= STARTUP * typical(first.before)) {
-    expect(typical(first.after), 'NFR-07: холодный старт').toBeLessThanOrEqual(
-      STARTUP * typical(first.before),
-    );
+    expect(typical(first.after), 'cold start').toBeLessThanOrEqual(STARTUP * typical(first.before));
 
     return;
   }
@@ -243,7 +241,7 @@ test('NFR-07 запуск после эпика ≤ 103 % запуска до э
   console.log(
     `NFR-07 startup series=2 before=[${second.before.map(Math.round).join(', ')}] after=[${second.after.map(Math.round).join(', ')}] pooled ${Math.round(typical(pooledBefore))} / ${Math.round(typical(pooledAfter))}`,
   );
-  expect(typical(pooledAfter), 'NFR-07: холодный старт, две серии').toBeLessThanOrEqual(
+  expect(typical(pooledAfter), 'cold start, two series').toBeLessThanOrEqual(
     STARTUP * typical(pooledBefore),
   );
 });

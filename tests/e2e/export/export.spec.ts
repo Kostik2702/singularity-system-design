@@ -126,8 +126,8 @@ async function expectAccent(
   expect(otherBackground).not.toBe(accent);
 }
 
-test.describe('Экспорт: Markdown', () => {
-  test('X2: «чат» через окно экспорта — записанный файл равен эталону, написанному руками', async ({
+test.describe('export: Markdown', () => {
+  test('exporting "чат" through the export dialog writes a file equal to the hand-written sample', async ({
     page,
   }) => {
     await openSeeded(page, 'Chat App', 'Обзор системы');
@@ -142,7 +142,7 @@ test.describe('Экспорт: Markdown', () => {
   });
 
   // After success there is an icon, "Done" is the main button, "Export" is secondary and the path is shown once
-  test('X19: после экспорта Markdown успех выделен, «Готово» основная, папка в результате один раз', async ({
+  test('after a Markdown export success is highlighted, "Done" is primary, the folder shows once in the result', async ({
     page,
   }) => {
     await openSeeded(page, 'Chat App', 'Обзор системы');
@@ -164,7 +164,7 @@ test.describe('Экспорт: Markdown', () => {
     const result = byTestId(page, 'export-result').locator('..');
     const text = (await result.textContent())!;
 
-    expect(text.split(folder).length - 1, `папка «${folder}» в результате`).toBe(1);
+    expect(text.split(folder).length - 1, `the folder "${folder}" in the result`).toBe(1);
     await expect(byTestId(page, 'export-result-file')).toHaveText(['system-overview.md']);
     const success = byTestId(page, 'export-success');
 
@@ -179,14 +179,14 @@ test.describe('Экспорт: Markdown', () => {
   });
 });
 
-test.describe('Экспорт: SVG', () => {
-  test('X8–X10: разбирается как XML, содержит названия всех узлов и штамп листа', async ({
-    page,
-  }) => {
+test.describe('export: SVG', () => {
+  test('parses as XML and contains every node name and the sheet title block', async ({ page }) => {
     await openSeeded(page, 'Chat App', 'Обзор системы');
     const live = await stampText(byTestId(page, 'title-block'));
 
-    expect(live, 'контроль: на листе штамп с проектом и схемой').toContain('Chat App');
+    expect(live, 'control: the sheet has a title block with the project and schema').toContain(
+      'Chat App',
+    );
     await runExport(page, 'Текущая схема', 'svg');
     const svg = await writtenFiles(page, '.svg');
 
@@ -196,10 +196,10 @@ test.describe('Экспорт: SVG', () => {
     expect(xml.root).toBe('svg');
 
     for (const name of CHAT_NAMES) {
-      expect(xml.text, `узел «${name}»`).toContain(name);
+      expect(xml.text, `node "${name}"`).toContain(name);
     }
 
-    expect(xml.stamp, 'в картинке есть штамп листа').not.toBeNull();
+    expect(xml.stamp, 'the picture has the sheet title block').not.toBeNull();
     const stamp = xml.stamp!.replace(/\s+/g, ' ').trim();
 
     expect(stamp).toContain('Chat App');
@@ -207,7 +207,7 @@ test.describe('Экспорт: SVG', () => {
 
     // Every word of the sheet title block (project, schema, sheet number, date) is in the picture title block too
     for (const token of live.split(' ').filter(Boolean)) {
-      expect(stamp, `слово штампа «${token}»`).toContain(token);
+      expect(stamp, `the title block word "${token}"`).toContain(token);
     }
 
     // Negative control: the picture has no node names of another schema
@@ -216,7 +216,7 @@ test.describe('Экспорт: SVG', () => {
     }
   });
 
-  test('X9: названия с «&», «<» и кавычками экранированы: SVG остаётся корректным XML и несёт названия', async ({
+  test('names with "&", "<" and quotes are escaped: the SVG stays valid XML and carries the names', async ({
     page,
   }) => {
     await openSeeded(page, 'Chat App', 'Админка');
@@ -254,24 +254,24 @@ async function chatPictures(page: Page) {
   return { chat, viewWidth: viewWidth!, viewHeight: viewHeight! };
 }
 
-test.describe('Экспорт: PNG', () => {
-  test('X11–X12: настоящий PNG, не пустой, размеры согласованы с SVG листа', async ({ page }) => {
+test.describe('export: PNG', () => {
+  test('a real, non-empty PNG with dimensions that agree with the sheet SVG', async ({ page }) => {
     const { chat, viewWidth, viewHeight } = await chatPictures(page);
 
-    expect(chat.hasSignature, 'сигнатура PNG').toBe(true);
+    expect(chat.hasSignature, 'the PNG signature').toBe(true);
     expect(chat.width).toBeGreaterThan(200);
     expect(chat.height).toBeGreaterThan(200);
-    expect(chat.colours, 'не однотонный').toBeGreaterThan(2);
+    expect(chat.colours, 'not a single flat colour').toBeGreaterThan(2);
     expect(chat.ink).toBeGreaterThan(1000);
     expect(viewWidth).toBeGreaterThan(0);
     expect(viewHeight).toBeGreaterThan(0);
     const scale = chat.width / viewWidth;
 
-    expect(scale, 'PNG не мельче SVG').toBeGreaterThanOrEqual(1);
-    expect(chat.height / viewHeight, 'то же отношение сторон, что у SVG').toBeCloseTo(scale, 1);
+    expect(scale, 'the PNG is no smaller than the SVG').toBeGreaterThanOrEqual(1);
+    expect(chat.height / viewHeight, 'the same aspect ratio as the SVG').toBeCloseTo(scale, 1);
   });
 
-  test('X11–X12: в SVG и PNG все узлы и штамп помещаются, и лист не в разы больше них', async ({
+  test('in SVG and PNG all nodes and the title block fit, and the sheet is not many times larger than them', async ({
     page,
   }) => {
     const { chat, viewWidth, viewHeight } = await chatPictures(page);
@@ -285,19 +285,25 @@ test.describe('Экспорт: PNG', () => {
     const MAX_WIDTH = 3 * MIN_WIDTH;
     const MAX_HEIGHT = 3 * (472 + 120);
 
-    expect(viewWidth, 'SVG: все узлы по ширине помещаются').toBeGreaterThanOrEqual(MIN_WIDTH);
-    expect(viewWidth, 'SVG: не в разы шире узлов').toBeLessThanOrEqual(MAX_WIDTH);
-    expect(viewHeight, 'SVG: узлы и штамп по высоте помещаются').toBeGreaterThanOrEqual(MIN_HEIGHT);
-    expect(viewHeight, 'SVG: не в разы выше узлов').toBeLessThanOrEqual(MAX_HEIGHT);
-    expect(chat.width, 'PNG: все узлы по ширине помещаются').toBeGreaterThanOrEqual(MIN_WIDTH);
-    expect(chat.width, 'PNG: не в разы шире узлов').toBeLessThanOrEqual(MAX_WIDTH * scale);
-    expect(chat.height, 'PNG: узлы и штамп по высоте помещаются').toBeGreaterThanOrEqual(
+    expect(viewWidth, 'SVG: all nodes fit by width').toBeGreaterThanOrEqual(MIN_WIDTH);
+    expect(viewWidth, 'SVG: not many times wider than the nodes').toBeLessThanOrEqual(MAX_WIDTH);
+    expect(viewHeight, 'SVG: the nodes and title block fit by height').toBeGreaterThanOrEqual(
       MIN_HEIGHT,
     );
-    expect(chat.height, 'PNG: не в разы выше узлов').toBeLessThanOrEqual(MAX_HEIGHT * scale);
+    expect(viewHeight, 'SVG: not many times taller than the nodes').toBeLessThanOrEqual(MAX_HEIGHT);
+    expect(chat.width, 'PNG: all nodes fit by width').toBeGreaterThanOrEqual(MIN_WIDTH);
+    expect(chat.width, 'PNG: not many times wider than the nodes').toBeLessThanOrEqual(
+      MAX_WIDTH * scale,
+    );
+    expect(chat.height, 'PNG: the nodes and title block fit by height').toBeGreaterThanOrEqual(
+      MIN_HEIGHT,
+    );
+    expect(chat.height, 'PNG: not many times taller than the nodes').toBeLessThanOrEqual(
+      MAX_HEIGHT * scale,
+    );
   });
 
-  test('X11–X12: с узлами «чернил» в PNG больше, чем у пустой схемы', async ({ page }) => {
+  test('a PNG with nodes has more "ink" than one of an empty schema', async ({ page }) => {
     const { chat } = await chatPictures(page);
 
     // Sensitivity control: an empty schema is a PNG too, but has clearly less ink
@@ -309,7 +315,7 @@ test.describe('Экспорт: PNG', () => {
     expect(all).toHaveLength(2);
     const emptyFile = all.find((written) => base(written.path) === 'empty.png');
 
-    expect(emptyFile, 'файл пустой схемы').toBeDefined();
+    expect(emptyFile, 'the file of the empty schema').toBeDefined();
     const empty = await inspectPng(page, emptyFile!.bytes);
 
     expect(empty.width).toBeGreaterThan(0);
@@ -318,15 +324,15 @@ test.describe('Экспорт: PNG', () => {
   });
 });
 
-test.describe('Экспорт: область «весь проект»', () => {
-  test('X13–X14: по файлу на схему в каждом формате; «текущая» даёт один', async ({ page }) => {
+test.describe('export: the "whole project" scope', () => {
+  test('one file per schema in every format; "current" gives one', async ({ page }) => {
     // Four exports in a row load the page: 8.4-9.0 s alone, 32-36 s on a loaded machine.
     // The limit is three times the worst.
     test.setTimeout(110_000);
     await openSeeded(page, 'Chat App', 'Обзор системы');
     const one = await runExport(page, 'Текущая схема', 'svg');
 
-    expect(one, 'X14: область «схема» — один файл').toHaveLength(1);
+    expect(one, 'the "schema" scope gives one file').toHaveLength(1);
 
     const markdownNames = await runExport(page, 'Весь проект', 'markdown');
     const svgNames = await runExport(page, 'Весь проект', 'svg');
@@ -343,7 +349,7 @@ test.describe('Экспорт: область «весь проект»', () => 
     ]);
   });
 
-  test('X13–X14: в Markdown всего проекта у каждой схемы своё, а index.md называет все', async ({
+  test('in the whole project Markdown each schema has its own content, and index.md names them all', async ({
     page,
   }) => {
     await openSeeded(page, 'Chat App', 'Обзор системы');
@@ -362,11 +368,11 @@ test.describe('Экспорт: область «весь проект»', () => 
     expect(markdownBy.get('empty.md')).not.toContain('Admin');
 
     for (const name of ['Обзор системы', 'Пустая', 'Админка']) {
-      expect(markdownBy.get('index.md'), `индекс называет схему «${name}»`).toContain(name);
+      expect(markdownBy.get('index.md'), `the index names the schema "${name}"`).toContain(name);
     }
   });
 
-  test('X13–X14: в SVG и PNG всего проекта по картинке на схему, в каждой свои узлы', async ({
+  test('in the whole project SVG and PNG there is one picture per schema, each with its own nodes', async ({
     page,
   }) => {
     // Two exports of the whole project load the page as above, so the limit is the same.
@@ -404,7 +410,7 @@ test.describe('Экспорт: область «весь проект»', () => 
     }
   });
 
-  test('X18: схемы с одинаковым названием не затирают друг друга — два файла, содержимое своё', async ({
+  test('schemas with the same name do not overwrite each other: two files, each with its own content', async ({
     page,
   }) => {
     await page.goto('/?storage=session');
@@ -448,13 +454,16 @@ async function expectEmptyPng(page: Page, bytes: number[]): Promise<void> {
   expect(png.colours).toBeGreaterThan(1);
 }
 
-test.describe('Экспорт: пустая схема', () => {
+test.describe('export: an empty schema', () => {
   for (const format of ['markdown', 'svg', 'png'] as const) {
-    test(`X15: пустая схема экспортируется в ${format} без ошибки, файл не пуст`, async ({
+    test(`an empty schema exports to ${format} without an error, and the file is not empty`, async ({
       page,
     }) => {
       await openSeeded(page, 'Chat App', 'Пустая');
-      expect(await byTestId(page, 'canvas-node').count(), 'контроль: схема правда пуста').toBe(0);
+      expect(
+        await byTestId(page, 'canvas-node').count(),
+        'control: the schema really is empty',
+      ).toBe(0);
       const names = await runExport(page, 'Текущая схема', format);
 
       expect(names).toHaveLength(1);
@@ -475,7 +484,7 @@ test.describe('Экспорт: пустая схема', () => {
     });
   }
 
-  test('X17: проект из пустой и непустых схем — пустая без узлов, непустые с узлами (проверка видит данные)', async ({
+  test('a project of empty and non-empty schemas: only the non-empty have nodes (the check sees the data)', async ({
     page,
   }) => {
     await openSeeded(page, 'Chat App', 'Пустая');

@@ -145,8 +145,8 @@ const MIXED: RawRecord[] = [
   { id: 'e', status: 200, description: 'второй' },
 ];
 
-describe('SSD-814 S-1: ответы по коду, без кода последними', () => {
-  it('деталь', async () => {
+describe('responses by code, those without a code last', () => {
+  it('detail', async () => {
     const { detail } = await openDetail(
       'http',
       { ...HTTP, responses: MIXED },
@@ -164,7 +164,7 @@ describe('SSD-814 S-1: ответы по коду, без кода послед�
     expect(headings.slice(-2)).toEqual(['Ответы', 'Ошибки']);
   });
 
-  it('экспорт', () => {
+  it('export', () => {
     const text = spec('http', { ...HTTP, responses: MIXED });
 
     expect(text.slice(text.indexOf('**Ответы**')).trimEnd().split('\n\n')).toEqual([
@@ -182,20 +182,20 @@ describe('SSD-814 S-1: ответы по коду, без кода послед�
   });
 });
 
-describe('SSD-814 S-3: граница ошибок одна в списке, детали и экспорте', () => {
+describe('the error boundary is the same in the list, the detail and the export', () => {
   it.each([
-    [99, 'ответы'],
-    [399, 'ответы'],
-    [400, 'ошибки'],
-    [599, 'ошибки'],
-    [600, 'ошибки'],
-  ])('код %i - %s', async (code, part) => {
+    [99, 'responses'],
+    [399, 'responses'],
+    [400, 'errors'],
+    [599, 'errors'],
+    [600, 'errors'],
+  ])('code %i: %s', async (code, part) => {
     const contract = {
       ...HTTP,
       responses: [1000, code].map((status, i) => ({ id: `r${i}`, status })),
     };
-    const ok = part === 'ответы' ? [String(code)] : [];
-    const errors = part === 'ответы' ? ['1000'] : [String(code), '1000'];
+    const ok = part === 'responses' ? [String(code)] : [];
+    const errors = part === 'responses' ? ['1000'] : [String(code), '1000'];
 
     const text = spec('http', contract);
 
@@ -231,7 +231,7 @@ describe('SSD-814 S-3: граница ошибок одна в списке, д�
   });
 });
 
-it('SSD-814 S-4: ошибка в экспорте сохраняет описание, заголовки, тело и пример', () => {
+it('an error in the export keeps its description, headers, body and example', () => {
   const text = spec('http', {
     ...HTTP,
     responses: [
@@ -268,17 +268,21 @@ it('SSD-814 S-4: ошибка в экспорте сохраняет описа�
 
 it.each<[string, RawRecord[] | undefined, [number, number]]>([
   [
-    'только 200 и 302',
+    'only 200 and 302',
     [
       { id: 'a', status: 302 },
       { id: 'b', status: 200 },
     ],
     [1, 0],
   ],
-  ['только 404', [{ id: 'a', status: 404 }], [0, 1]],
-  ['списка ответов нет', undefined, [0, 0]],
-  ['404 и ответ, где заполнен один id', [{ id: 'a', status: 404 }, { id: 'b' }], [0, 1]],
-])('SSD-814 S-5: %s', (_name, responses, headingCounts) => {
+  ['only 404', [{ id: 'a', status: 404 }], [0, 1]],
+  ['no response list', undefined, [0, 0]],
+  [
+    'a 404 and a response with only an id filled in',
+    [{ id: 'a', status: 404 }, { id: 'b' }],
+    [0, 1],
+  ],
+])('headings for %s', (_name, responses, headingCounts) => {
   const contract: RawRecord = { ...HTTP };
 
   if (responses !== undefined) {
@@ -287,7 +291,7 @@ it.each<[string, RawRecord[] | undefined, [number, number]]>([
 
   const text = spec('http', contract);
 
-  expect(text, 'контроль: контракт в тексте').toContain('#### POST /login');
+  expect(text, 'control: the contract is in the text').toContain('#### POST /login');
   expect([count(text, '**Ответы**'), count(text, '**Ошибки**')]).toEqual(headingCounts);
 });
 
@@ -317,7 +321,7 @@ function partiesOf(text: string) {
   return text.split('\n').filter((line) => /^- (API|Auth) .*\(/.test(line));
 }
 
-describe('SSD-814 S-6: экспорт говорит, кто шлёт поток', () => {
+describe('the export says who sends the stream', () => {
   const calls: [string, boolean, boolean][] = [
     ['unary', false, false],
     ['server-streaming', false, true],
@@ -348,15 +352,15 @@ describe('SSD-814 S-6: экспорт говорит, кто шлёт поток
   });
 });
 
-describe('SSD-814 S-7: сторона потока не зависит от остального содержимого', () => {
-  it('server-streaming без запроса, ответа и статусов', () => {
+describe('the stream side does not depend on the rest of the contents', () => {
+  it('server-streaming with no request, response or statuses', () => {
     const text = spec('grpc', { ...GRPC, call: 'server-streaming' }, SIDES);
 
     expect(text).toContain('\n- Auth Service (поставщик, поток ответов)');
     expect(text).not.toContain('**Ответ**');
   });
 
-  it('bidi-streaming: в заголовках ответственности слов о потоке нет', () => {
+  it('bidi-streaming: the responsibility headings have no words about a stream', () => {
     const text = spec(
       'grpc',
       { ...GRPC, call: 'bidi-streaming', responsibility: { from: 'шлёт', to: 'отвечает' } },
@@ -368,7 +372,7 @@ describe('SSD-814 S-7: сторона потока не зависит от ос
     expect(count(text, 'поток ')).toBe(2);
   });
 
-  it('незнакомый вид «duplex»', () => {
+  it('an unknown kind "duplex"', () => {
     const text = spec('grpc', { ...GRPC, title: 'Вход', call: 'duplex' }, SIDES);
 
     expect(text).toContain('- API Gateway (инициатор)\n- Auth Service (поставщик)\n');
@@ -376,7 +380,7 @@ describe('SSD-814 S-7: сторона потока не зависит от ос
     expect(text).toContain('`Auth.Login · duplex`');
   });
 
-  it('у WebSocket и очереди слов о потоке нет', () => {
+  it('WebSocket and a queue have no words about a stream', () => {
     const socket = {
       ...WEBSOCKET_CONTRACT,
       message: { name: 'sub', direction: 'forward' },
@@ -398,7 +402,7 @@ const CHAT = { from: 'Chat UI', to: 'Chat Server' };
 const UP = 'Chat UI → Chat Server';
 const DOWN = 'Chat Server → Chat UI';
 
-it('SSD-814 S-8: стороны у каждого сообщения, сразу после имени, доступны диктору', async () => {
+it('every message has its sides right after the name, available to the screen reader', async () => {
   const { detail } = await openDetail(
     'websocket',
     {
@@ -426,12 +430,12 @@ it('SSD-814 S-8: стороны у каждого сообщения, сразу
   }
 });
 
-describe('SSD-814 S-9: направление берётся у самого сообщения', () => {
+describe('the direction is taken from the message itself', () => {
   it.each([
     ['backward', 'forward', [DOWN, UP]],
     ['backward', 'backward', [DOWN, DOWN]],
     ['forward', 'forward', [UP, UP]],
-  ])('начальное %s, ответ %s', async (first, reply, [firstSides, replySides]) => {
+  ])('initial %s, reply %s', async (first, reply, [firstSides, replySides]) => {
     const contract = {
       ...WEBSOCKET_CONTRACT,
       message: { name: 'hello', direction: first },
@@ -450,7 +454,7 @@ describe('SSD-814 S-9: направление берётся у самого с�
   });
 });
 
-it('SSD-814 S-10: сообщение без имени со сторонами, кнопка копирования без сторон', async () => {
+it('an unnamed message with sides, a copy button without sides', async () => {
   const { detail } = await openDetail(
     'websocket',
     {
@@ -469,7 +473,7 @@ it('SSD-814 S-10: сообщение без имени со сторонами, 
   expect(copy).toEqual(['Копировать: Пример сообщения, Ack']);
 });
 
-it('SSD-814 S-12: кнопки одинаковых ответов копируют свой пример, номера сверху вниз', async () => {
+it('buttons of equal responses copy their own example, numbers go top to bottom', async () => {
   const { user, detail } = await openDetail(
     'http',
     {
@@ -499,11 +503,11 @@ it('SSD-814 S-12: кнопки одинаковых ответов копиру�
   expect(copied).toEqual(['B', 'C', 'A']);
 });
 
-describe('SSD-814 S-13: узел без имени', () => {
+describe('a node without a name', () => {
   it.each([
-    ['пустое', ''],
-    ['из пробелов', '  '],
-  ])('имя %s', async (_name, name) => {
+    ['empty', ''],
+    ['made of spaces', '  '],
+  ])('name %s', async (_name, name) => {
     const contract = {
       ...WEBSOCKET_CONTRACT,
       message: { name: 'subscribe', direction: 'forward' },
@@ -519,7 +523,7 @@ describe('SSD-814 S-13: узел без имени', () => {
     expect(count(detail.textContent!, 'Chat Server')).toBeGreaterThan(1);
   });
 
-  it('узел переименован при открытой детали: стороны новые', async () => {
+  it('a node renamed while the detail is open: the sides are new', async () => {
     const contract = {
       ...WEBSOCKET_CONTRACT,
       message: { name: 'subscribe', direction: 'forward' },
@@ -538,7 +542,7 @@ describe('SSD-814 S-13: узел без имени', () => {
   });
 });
 
-describe('SSD-814 S-14: 200 000 абзацев не роняют экспорт', () => {
+describe('200 000 paragraphs do not crash the export', () => {
   const PARAGRAPHS = 200_000;
   const long = `${'а\n\n'.repeat(PARAGRAPHS - 1)}а`;
   const queued: RawRecord = {
@@ -551,30 +555,30 @@ describe('SSD-814 S-14: 200 000 абзацев не роняют экспорт'
 
   it.each<[string, string, { contract: RawRecord; target: string }]>([
     [
-      'контракта HTTP на связи',
+      'an HTTP contract on an edge',
       'http',
       { contract: { ...HTTP, description: long }, target: 'service' },
     ],
-    ['сообщения очереди', 'async', { contract: { ...queued, description: long }, target: 'queue' }],
+    ['a queue message', 'async', { contract: { ...queued, description: long }, target: 'queue' }],
     [
-      'ответственности на связи',
+      'the responsibility on an edge',
       'http',
       { contract: { ...HTTP, responsibility: { to: long } }, target: 'service' },
     ],
     [
-      'ответственности у очереди',
+      'the responsibility at a queue',
       'async',
       { contract: { ...queued, responsibility: { from: long } }, target: 'queue' },
     ],
     [
-      'ответа 401',
+      'a 401 response',
       'http',
       {
         contract: { ...HTTP, responses: [{ id: 'r', status: 401, description: long }] },
         target: 'service',
       },
     ],
-  ])('у %s', (_name, type, { contract, target }) => {
+  ])('in %s', (_name, type, { contract, target }) => {
     const lines = spec(type, contract, { target }).split('\n');
 
     expect(lines.filter((line) => line === 'а')).toHaveLength(PARAGRAPHS);
@@ -631,7 +635,7 @@ async function exportMarkdown(user: UserEvent, storage: MemoryStorage, dir: stri
   return storage.readText(`${dir}/export/${markdownFile.name}`);
 }
 
-it('SSD-814 S-2: деталь и экспорт не меняют контракт, правка идёт в порядке файла', async () => {
+it('the detail and the export do not change the contract, editing goes in file order', async () => {
   const user = userEvent.setup();
   const contract: RawRecord = { ...HTTP, description: 'старое', responses: MIXED };
   const { storage, project, file, before } = await createShopProject(contract);

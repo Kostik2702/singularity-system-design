@@ -68,9 +68,9 @@ async function schemaFileNames(adapter: StorageAdapter, dir: string) {
   return (await adapter.list(adapter.join(dir, 'schemas'))).map((entry) => entry.name);
 }
 
-describe.each(BACKENDS)('проекты, $name', ({ create }) => {
-  describe('создание, список, открытие', () => {
-    it('createProject в отсутствующем корне создаёт корень, папку проекта, project.json и schemas/', async () => {
+describe.each(BACKENDS)('projects, $name', ({ create }) => {
+  describe('create, list, open', () => {
+    it('createProject in a missing root creates the root, the project folder, project.json and schemas/', async () => {
       const { backend, root } = await fresh(create);
 
       expect(await backend.adapter.exists(root)).toBe(false);
@@ -97,7 +97,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(await backend.adapter.list(backend.adapter.join(project.dir, 'schemas'))).toEqual([]);
     });
 
-    it('проект появляется в списке и открывается с тем же манифестом', async () => {
+    it('a project appears in the list and opens with the same manifest', async () => {
       const { backend, root } = await fresh(create);
       const created = unwrap(
         await createProject(backend.adapter, { root, name: 'Chat App' }, CLOCK_1),
@@ -116,7 +116,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(reopened.manifest.createdAt).toBe(SECOND_DAY);
     });
 
-    it('название обрезается по краям; в манифесте хранится как введено внутри', async () => {
+    it('the title is trimmed at the ends; the manifest keeps the inside as typed', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(
         await createProject(backend.adapter, { root, name: '   Мой чат  ' }, CLOCK_1),
@@ -130,7 +130,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(project.dir.slice(root.length + 1)).toMatch(/^[a-z0-9-]+$/);
     });
 
-    it('два проекта с одним именем получают разные папки, разные id, оба открываются', async () => {
+    it('two projects with one name get different folders and ids, both open', async () => {
       const { backend, root } = await fresh(create);
       const first = unwrap(
         await createProject(backend.adapter, { root, name: 'Chat App' }, CLOCK_1),
@@ -161,7 +161,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       ).toBe(first.manifest.id);
     });
 
-    it('названия на кириллице и с опасными символами не выходят за корень', async () => {
+    it('Cyrillic titles and titles with dangerous characters do not escape the root', async () => {
       const { backend, root } = await fresh(create);
 
       for (const name of ['../escape', 'a/b\\c', '???', 'Чат-приложение']) {
@@ -183,7 +183,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       );
     });
 
-    it('пустое название: invalid_name, в корне ничего не создано', async () => {
+    it('an empty title: invalid_name, nothing is created in the root', async () => {
       const { backend, root } = await fresh(create);
 
       await backend.adapter.mkdir(root);
@@ -197,7 +197,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(await backend.adapter.list(root)).toEqual([]);
     });
 
-    it('createProject, когда корень — файл: ошибка, не ok', async () => {
+    it('createProject when the root is a file: an error, not ok', async () => {
       const { backend, root } = await fresh(create);
 
       await backend.adapter.writeText(root, 'i am a file');
@@ -207,14 +207,14 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(await backend.readRaw(root)).toBe('i am a file');
     });
 
-    it('listProjects: отсутствующий корень (первый запуск) — пустой список, корень не создан', async () => {
+    it('listProjects: a missing root (first run) gives an empty list, the root is not created', async () => {
       const { backend, root } = await fresh(create);
 
       expect(unwrap(await listProjects(backend.adapter, root))).toEqual([]);
       expect(await backend.adapter.exists(root)).toBe(false);
     });
 
-    it('listProjects: корень — файл: ошибка, не пустой список', async () => {
+    it('listProjects: the root is a file, an error, not an empty list', async () => {
       const { backend, root } = await fresh(create);
 
       await backend.adapter.writeText(root, 'file');
@@ -224,7 +224,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(errorOf(result).path).toBe(root);
     });
 
-    it('openProject: нет папки — not_found с путём; папка без project.json — not_found', async () => {
+    it('openProject: no folder gives not_found with the path; a folder without project.json gives not_found', async () => {
       const { backend, root } = await fresh(create);
       const missing = backend.adapter.join(root, 'nothing');
       const openOfMissing = await openProject(backend.adapter, missing);
@@ -236,8 +236,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     });
   });
 
-  describe('посторонние файлы и папки в корне проектов', () => {
-    it('не ломают список: в нём ровно настоящие проекты, без ошибок для чужого', async () => {
+  describe('stray files and folders in the projects root', () => {
+    it('do not break the list: it holds exactly the real projects, with no errors for foreign items', async () => {
       const { backend, root } = await fresh(create);
       const real = unwrap(await createProject(backend.adapter, { root, name: 'Real' }, CLOCK_1));
 
@@ -257,7 +257,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(listing).toEqual([{ dir: real.dir, manifest: real.manifest }]);
     });
 
-    it('чужие файлы не затёрты операциями над проектом', async () => {
+    it('foreign files are not overwritten by operations on a project', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'Real' }, CLOCK_1));
 
@@ -276,7 +276,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(await backend.readRaw(backend.adapter.join(project.dir, 'notes.txt'))).toBe('mine');
     });
 
-    it('мусор внутри schemas/ (чужой файл, оборванный временный) не мешает создать схему с тем же именем', async () => {
+    it('litter in schemas/ (a foreign file, a torn temporary) does not stop creating a schema with that name', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const stray = backend.adapter.join(project.dir, 'schemas', 'overview.json');
@@ -293,8 +293,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     });
   });
 
-  describe('повреждённые файлы', () => {
-    it('битый project.json одного проекта: он помечен corrupt, остальные открываются', async () => {
+  describe('damaged files', () => {
+    it('a broken project.json of one project: it is marked corrupt, the others open', async () => {
       const { backend, root } = await fresh(create);
       const good1 = unwrap(await createProject(backend.adapter, { root, name: 'Alpha' }, CLOCK_1));
       const bad = unwrap(await createProject(backend.adapter, { root, name: 'Bravo' }, CLOCK_1));
@@ -328,26 +328,29 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     });
 
     it.each([
-      ['пустой файл', ''],
-      ['массив вместо объекта', '[]'],
-      ['нет обязательных полей', '{"formatVersion":1}'],
+      ['empty file', ''],
+      ['array instead of object', '[]'],
+      ['required fields missing', '{"formatVersion":1}'],
       [
-        'имя числом',
+        'numeric name',
         '{"formatVersion":1,"id":"p","name":5,"createdAt":"x","updatedAt":"x","schemas":[]}',
       ],
-      ['не JSON', 'hello'],
-    ])('project.json «%s» — corrupt с описанием ошибок формата', async (_label, text) => {
-      const { backend, root } = await fresh(create);
-      const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
+      ['not JSON', 'hello'],
+    ])(
+      'project.json "%s" is corrupt, with a description of the format errors',
+      async (_label, text) => {
+        const { backend, root } = await fresh(create);
+        const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
 
-      await backend.adapter.writeText(backend.adapter.join(project.dir, 'project.json'), text);
-      const error = errorOf(await openProject(backend.adapter, project.dir));
+        await backend.adapter.writeText(backend.adapter.join(project.dir, 'project.json'), text);
+        const error = errorOf(await openProject(backend.adapter, project.dir));
 
-      expect(error.code).toBe('corrupt');
-      expect(error.formatErrors?.length ?? 0).toBeGreaterThan(0);
-    });
+        expect(error.code).toBe('corrupt');
+        expect(error.formatErrors?.length ?? 0).toBeGreaterThan(0);
+      },
+    );
 
-    it('project.json с более новой версией формата: newer_version, соседи открываются', async () => {
+    it('project.json with a newer format version: newer_version, the neighbours open', async () => {
       const { backend, root } = await fresh(create);
       const oldProject = unwrap(
         await createProject(backend.adapter, { root, name: 'Old' }, CLOCK_1),
@@ -374,7 +377,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(manifestEntries(listing)).toEqual([{ dir: oldProject.dir, name: 'Old' }]);
     });
 
-    it('файл схемы повреждён: loadSchema — corrupt, остальные схемы проекта читаются', async () => {
+    it('a damaged schema file: loadSchema gives corrupt, the other schemas of the project are read', async () => {
       const { backend, root } = await fresh(create);
       let project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const firstCreated = unwrap(
@@ -400,7 +403,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       );
     });
 
-    it('файл схемы удалён вручную: loadSchema — not_found', async () => {
+    it('a schema file deleted by hand: loadSchema gives not_found', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const made = unwrap(
@@ -415,8 +418,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     });
   });
 
-  describe('схемы', () => {
-    it('createSchema: файл в schemas/, запись в project.json, пустая схема kind architecture', async () => {
+  describe('schemas', () => {
+    it('createSchema: a file in schemas/, an entry in project.json, an empty schema of kind architecture', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const made = unwrap(
@@ -462,7 +465,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect([project.manifest.schemas, project.manifest.updatedAt]).toEqual([[], SECOND_DAY]);
     });
 
-    it('схемы идут в порядке создания; одинаковые имена — разные файлы и id', async () => {
+    it('schemas go in creation order; equal names get different files and ids', async () => {
       const { backend, root } = await fresh(create);
       let project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const ids: string[] = [];
@@ -497,7 +500,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(reopened.manifest.schemas).toEqual(project.manifest.schemas);
     });
 
-    it('createSchema: пустое имя — invalid_name, файлов и записей не прибавилось', async () => {
+    it('createSchema: an empty name gives invalid_name, no files or entries are added', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const before = await backend.tree(project.dir);
@@ -511,7 +514,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(await backend.tree(project.dir)).toEqual(before);
     });
 
-    it('renameSchema: имя меняется в манифесте и в файле схемы, имя файла и id — нет', async () => {
+    it('renameSchema: the name changes in the manifest and the schema file, the file name and id do not', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const { first, before, entryBefore } = await createTwoSchemas(backend.adapter, project);
@@ -550,7 +553,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       );
     });
 
-    it('renameSchema: отказы — пустое имя, неизвестный id; ничего не записано', async () => {
+    it('renameSchema: refusals, empty name, unknown id; nothing is written', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const made = unwrap(
@@ -580,7 +583,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(await backend.tree(project.dir)).toEqual(before);
     });
 
-    it('deleteSchema: запись и файл исчезли, остальные схемы целы', async () => {
+    it('deleteSchema: the entry and the file are gone, the other schemas are intact', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const created = unwrap(
@@ -625,7 +628,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       );
     });
 
-    it('deleteSchema: неизвестный id — schema_not_found, ничего не тронуто', async () => {
+    it('deleteSchema: an unknown id gives schema_not_found, nothing is touched', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const made = unwrap(await createSchema({ adapter: backend.adapter, project }, 'A', CLOCK_1));
@@ -643,7 +646,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(await backend.tree(project.dir)).toEqual(before);
     });
 
-    it('удалённую схему можно создать заново с тем же именем', async () => {
+    it('a deleted schema can be created again with the same name', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const created = unwrap(
@@ -667,7 +670,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       );
     });
 
-    it('saveSchema: содержимое файла равно переданной схеме, имя в манифесте берётся из схемы', async () => {
+    it('saveSchema: the file content equals the passed schema, the manifest name comes from the schema', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const made = unwrap(
@@ -702,7 +705,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
       expect(reloaded.nodes.map((node) => node.id)).toEqual(['n_ui']);
     });
 
-    it('saveSchema: схема не из проекта — schema_not_found, файлов не прибавилось', async () => {
+    it('saveSchema: a schema not from the project gives schema_not_found, no files are added', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const made = unwrap(await createSchema({ adapter: backend.adapter, project }, 'A', CLOCK_1));
@@ -718,7 +721,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     });
   });
 
-  describe('небезопасные пути в манифесте (unsafe_path)', () => {
+  describe('unsafe paths in the manifest (unsafe_path)', () => {
     const BAD_FILES = [
       '../outside.json',
       'schemas/../../outside.json',
@@ -729,7 +732,7 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     ];
 
     it.each(BAD_FILES)(
-      'file=%j: load/save/rename/delete возвращают unsafe_path и не трогают файлы снаружи',
+      'file=%j: load/save/rename/delete return unsafe_path and do not touch outside files',
       async (file) => {
         const { backend, root } = await fresh(create);
         const created = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
@@ -777,8 +780,8 @@ describe.each(BACKENDS)('проекты, $name', ({ create }) => {
     );
   });
 
-  describe('операции не изменяют переданный Project', () => {
-    it('createSchema, renameSchema, deleteSchema, saveSchema возвращают новое значение', async () => {
+  describe('operations do not mutate the passed Project', () => {
+    it('createSchema, renameSchema, deleteSchema, saveSchema return a new value', async () => {
       const { backend, root } = await fresh(create);
       const project = unwrap(await createProject(backend.adapter, { root, name: 'P' }, CLOCK_1));
       const frozen = JSON.stringify(project);

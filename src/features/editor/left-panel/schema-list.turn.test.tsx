@@ -92,7 +92,7 @@ describe('"to the projects" is called off by what the list begins', () => {
   });
 });
 
-describe('the end of a deletion (FR-7)', () => {
+describe('the end of a deletion', () => {
   async function confirmed() {
     let end: (ok: boolean) => void = () => {};
 

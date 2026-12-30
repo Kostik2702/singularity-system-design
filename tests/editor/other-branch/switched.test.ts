@@ -108,7 +108,7 @@ describe.each(KINDS)('%s', (kind) => {
         expected: [latin(OTHERS)],
       },
     ],
-  ])('S-20 beside lies: %s', async (_, { beside, name, expected }) => {
+  ])('gives F a free name, with this lying beside: %s', async (_, { beside, name, expected }) => {
     const edited = await openEditedSchema();
     const { session, world, open } = edited;
     const sheetM = toJsonText(schemaOf(SCHEMA_M.id, SCHEMA_M.name));

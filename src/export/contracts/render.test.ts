@@ -79,7 +79,7 @@ const TOKEN = {
 };
 
 describe('createContractsMarkdown', () => {
-  it('FR-47: responses by code under «Ответы», those from 400 under «Ошибки»; an empty part has no heading', () => {
+  it('responses by code under "Ответы", those from 400 under "Ошибки"; an empty part has no heading', () => {
     const responses = [
       { id: 'a', status: 401 },
       { id: 'b', status: 1000 },
@@ -109,7 +109,7 @@ describe('createContractsMarkdown', () => {
     expect(failed).not.toContain('**Ответы**');
   });
 
-  it('FR-52: the side that sends a gRPC stream is named with its role', () => {
+  it('the side that sends a gRPC stream is named with its role', () => {
     const grpc = createEdge('e_g', 'grpc', { from: 'n_web', to: 'n_auth' });
     const sides = (call: string) =>
       run([grpc], { e_g: [{ id: 'g', form: 'grpc', service: 'S', method: 'M', call }] })
@@ -140,7 +140,7 @@ describe('createContractsMarkdown', () => {
     expect(queued.split('конец')).toHaveLength(2);
   });
 
-  it('S-17.1: the section, the edge heading, the contract, the field table and a json example', () => {
+  it('the section, the edge heading, the contract, the field table and a json example', () => {
     const out = run([LOGIN], { e_login: [TOKEN] });
 
     expect(out).toContain('## Контракты\n\n### Web App → Auth Service, HTTP: Вход.');
@@ -152,7 +152,7 @@ describe('createContractsMarkdown', () => {
     expect(out).toContain('**Ответ 401**\n\nНеверный пароль');
   });
 
-  it('FR-105: paragraphs and line breaks survive, the sides and their responsibility are named', () => {
+  it('paragraphs and line breaks survive, the sides and their responsibility are named', () => {
     const out = run([LOGIN], { e_login: [TOKEN] });
 
     expect(out).toContain('- Web App (инициатор)\n- Auth Service (поставщик)');
@@ -160,7 +160,7 @@ describe('createContractsMarkdown', () => {
     expect(out).toContain('**Ответственность: Web App (инициатор)**\n\nНе хранит пароль');
   });
 
-  it('S-17.3 and S-17.4: the fence is longer than the backticks of the example; a non-JSON example has no label', () => {
+  it('the fence is longer than the backticks of the example; a non-JSON example has no label', () => {
     const out = run([LOGIN], {
       e_login: [
         { id: 'c1', form: 'http', method: 'GET', path: '/a', example: 'x\n```\ny' },
@@ -190,7 +190,7 @@ describe('createContractsMarkdown', () => {
     expect(row).toContain('p \\| q<br>r');
   });
 
-  it('S-17.8: marks for another form and for an empty required part', () => {
+  it('marks for another form and for an empty required part', () => {
     const grpcEdge = createEdge('e_g', 'grpc', { from: 'n_web', to: 'n_auth' });
     const out = run([grpcEdge], {
       e_g: [
@@ -210,7 +210,7 @@ describe('createContractsMarkdown', () => {
     expect(out).toContain('#### Старый (незнакомая форма)');
   });
 
-  it('S-17.2/FR-89: no contracts or only orphans give no section', () => {
+  it('no contracts or only orphans give no section', () => {
     expect(renderer.render(blankSchema({ nodes: NODES, edges: [LOGIN] }), doc({}), NAMES)).toEqual(
       [],
     );
@@ -224,7 +224,7 @@ describe('createContractsMarkdown', () => {
     expect(run([LOGIN], { e_gone: [TOKEN], e_login: [] })).toBe('');
   });
 
-  it('S-17.5: sub-sections follow the order of the edges of the schema, not of the records', () => {
+  it('sub-sections follow the order of the edges of the schema, not of the records', () => {
     const second = createEdge('e_2', 'http', { from: 'n_auth', to: 'n_web' });
     const body = (id: string) => [{ id, form: 'http', method: 'GET', path: `/${id}` }];
     const out = run([LOGIN, second], { e_2: body('b'), e_login: body('a') });
@@ -305,7 +305,7 @@ describe('createContractsMarkdown', () => {
   });
 });
 
-describe('queues (FR-106)', () => {
+describe('queues', () => {
   const publisher = (id: string, extra: Record<string, unknown> = {}) => ({
     id,
     form: 'async',
@@ -332,7 +332,7 @@ describe('queues (FR-106)', () => {
     e_u: [reader('e', { responsibility: { to: 'Пишет журнал' } })],
   };
 
-  it('S-17.5: a message is described once with all five names; edges link to it', () => {
+  it('a message is described once with all five names; edges link to it', () => {
     const out = run(EDGES, DOC);
 
     expect(out.match(/#### <a id="msg-n_q-a"><\/a>/g)).toHaveLength(1);
@@ -401,7 +401,7 @@ describe('queues (FR-106)', () => {
   const anchors = (out: string): string[] =>
     [...out.matchAll(/<a id="(msg-[^"]*)"><\/a>/g)].map((match) => match[1]!);
 
-  it('SSD-533: the anchor of a group does not move when other groups of the queue merge, split or appear', () => {
+  it('the anchor of a group does not move when other groups of the queue merge, split or appear', () => {
     const other = (id: string, name: string, extra: Record<string, unknown> = {}) =>
       publisher(id, { name, ...extra });
     const allEdges = [...EDGES, createEdge('e_x', 'async', { from: 'n_order', to: 'n_q' })];
@@ -429,7 +429,7 @@ describe('queues (FR-106)', () => {
     expect(merged).toContain('Публикуют:** Order Service, Inventory');
   });
 
-  it('SSD-533: anchors are unique in the document and every link leads to the anchor of its group', () => {
+  it('anchors are unique in the document and every link leads to the anchor of its group', () => {
     const queue = createNode('n_q2', 'queue', 'Alpha Queue');
     const queueEdge = createEdge('e_q2', 'async', { from: 'n_order', to: 'n_q2' });
     const out = run(
@@ -456,7 +456,7 @@ describe('queues (FR-106)', () => {
     expect(out).toContain('[`OrderCreated` @ `orders`](#msg-n_q2-a2)');
   });
 
-  it('SSD-533: an unnamed message is titled by the label in the subsection and in the link; the channel is a line', () => {
+  it('an unnamed message is titled by the label in the subsection and in the link; the channel is a line', () => {
     const out = run(EDGES, { e_o: [publisher('a', { name: '' })] });
 
     expect(out).toContain('#### <a id="msg-n_q-a"></a>Сообщение без имени (не заполнен)');
@@ -464,11 +464,11 @@ describe('queues (FR-106)', () => {
     expect(out).toContain('**Подпись:** `@ orders`');
   });
 
-  it('SSD-533: no contracts, no anchors', () => {
+  it('no contracts, no anchors', () => {
     expect(run(EDGES, {})).toBe('');
   });
 
-  it('SSD-533: an anchor that repeats (ids joined through a hyphen) gets -2; every link leads to its own heading', () => {
+  it('an anchor that repeats (ids joined through a hyphen) gets -2; every link leads to its own heading', () => {
     const firstQueue = createNode('a-b', 'queue', 'QA');
     const secondQueue = createNode('a', 'queue', 'QB');
     const out = run(
@@ -487,7 +487,7 @@ describe('queues (FR-106)', () => {
     expect(out).toContain('<a id="msg-a-b-c-2"></a>Two @ orders');
   });
 
-  it('SSD-533: a duplicate contract id on two edges of one queue gives distinct anchors in document order', () => {
+  it('a duplicate contract id on two edges of one queue gives distinct anchors in document order', () => {
     const out = run(EDGES, {
       e_o: [publisher('d', { name: 'One' })],
       e_i: [publisher('d', { name: 'Two' })],
@@ -499,12 +499,12 @@ describe('queues (FR-106)', () => {
     expect(out).toContain('<a id="msg-n_q-d-2"></a>Two @ orders');
   });
 
-  it('SSD-533: without collisions the anchors have no suffix', () => {
+  it('without collisions the anchors have no suffix', () => {
     expect(anchors(run(EDGES, DOC))).toEqual(['msg-n_q-a']);
   });
 });
 
-describe('SSD-718: a contract id that repeats on one edge', () => {
+describe('a contract id that repeats on one edge', () => {
   const OUT = createEdge('e_o', 'async', { from: 'n_order', to: 'n_q' });
   const message = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
     id,
@@ -560,7 +560,7 @@ describe('SSD-718: a contract id that repeats on one edge', () => {
   });
 });
 
-describe('error keys of the form (SSD-803)', () => {
+describe('error keys of the form', () => {
   const render = (contract: Record<string, unknown>) =>
     run([LOGIN], { e_login: [{ id: 'c', ...contract }] });
   const CODE_FORMS = {
@@ -635,7 +635,7 @@ describe('error keys of the form (SSD-803)', () => {
   });
 });
 
-describe('a contract the app cannot read (SSD-806)', () => {
+describe('a contract the app cannot read', () => {
   const LINK = createEdge('e_login', 'http', { from: 'n_web', to: 'n_auth' });
   const RESPONSE = { from: 'Не хранит пароль', to: 'Ограничивает попытки' };
   const contractsBlocks = (out: string) => out.slice(out.indexOf('####'));
@@ -649,7 +649,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
   });
   const HEAD = '#### Старый вход (незнакомая форма)';
 
-  it('FR-1, FR-2: the description and the responsibility of each side, without roles', () => {
+  it('the description and the responsibility of each side, without roles', () => {
     const out = one(
       soap({ description: 'Вход *старый* | до 2027\n\nВторой', responsibility: RESPONSE }),
     );
@@ -668,7 +668,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
     );
   });
 
-  it('FR-3: a part of a wrong type is skipped alone', () => {
+  it('a part of a wrong type is skipped alone', () => {
     for (const description of [404, true, null, [], { a: 1 }]) {
       expect(one(soap({ description, responsibility: { from: 5, to: 'Да' } }))).toBe(
         [HEAD, '**Ответственность: Auth Service**', 'Да'].join('\n\n'),
@@ -682,7 +682,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
     }
   });
 
-  it('FR-3: a record that is not an object is a heading only', () => {
+  it('a record that is not an object is a heading only', () => {
     for (const raw of [7, null, 'текст', true, [], [{ description: 'x' }]]) {
       expect(one(raw)).toBe('#### Новый контракт (незнакомая форма)');
     }
@@ -700,7 +700,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
   });
   const damaged = (extra: Record<string, unknown>) => message({ payload: 'не список', ...extra });
 
-  it('FR-4: the description in the queue subsection, the responsibility under the line of the edge', () => {
+  it('the description in the queue subsection, the responsibility under the line of the edge', () => {
     const out = run([PUBLISH_EDGE, SUBSCRIBE_EDGE], {
       e_pub: [damaged({ responsibility: { from: 'Шлёт', to: 'Хранит' } })],
       e_sub: [damaged({ id: 'm2', responsibility: { to: 'Читает всё' } })],
@@ -731,7 +731,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
     );
   });
 
-  it('G-7: a damaged message without a known direction is printed on its edge, without a role', () => {
+  it('a damaged message without a known direction is printed on its edge, without a role', () => {
     const out = run([PUBLISH_EDGE], {
       e_pub: [damaged({ direction: 'up', responsibility: { from: 'Шлёт' } })],
     });
@@ -747,7 +747,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
     );
   });
 
-  it('FR-5: the queue subsection is built from the first copy that is read, wherever it stands', () => {
+  it('the queue subsection is built from the first copy that is read, wherever it stands', () => {
     const good = message({ payload: [{ id: 'f', name: 'orderId', type: 'string' }] });
     const bad = { ...good, id: 'm2', responsibility: { from: 5 } };
 
@@ -765,7 +765,7 @@ describe('a contract the app cannot read (SSD-806)', () => {
   });
 });
 
-describe('SSD-815: the side «to» of a Data contract is a storage', () => {
+describe('the side "to" of a Data contract is a storage', () => {
   const DATA = {
     id: 'd',
     form: 'data',

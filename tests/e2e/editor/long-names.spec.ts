@@ -164,10 +164,10 @@ function measureInSvg(page: Page, svgText: string) {
 }
 
 for (const [label, path, text] of [
-  ['с пробелами', SPACED_NAME_80, SCHEMA_NAME_80],
-  ['без пробелов', UNSPACED_NAME_80, UNSPACED_NAME_80],
+  ['with spaces', SPACED_NAME_80, SCHEMA_NAME_80],
+  ['without spaces', UNSPACED_NAME_80, UNSPACED_NAME_80],
 ] as const) {
-  test(`кр.1: шапка в 1280x720 в одну строку, имена 80 (${label})`, async ({ page }) => {
+  test(`the header at 1280x720 is one line, names of 80 (${label})`, async ({ page }) => {
     expect(path.length).toBe(80);
     expect(text.length).toBe(80);
     await open(page, { project: path, schema: text });
@@ -176,30 +176,28 @@ for (const [label, path, text] of [
     await expect(header.getByTestId('btn-export')).toBeVisible();
     const handleBox = (await header.boundingBox())!;
 
-    expect(handleBox.height, 'высота шапки').toBeLessThanOrEqual(48);
+    expect(handleBox.height, 'header height').toBeLessThanOrEqual(48);
     const settingsBox = (await byTestId(page, 'btn-settings').boundingBox())!;
     const schemaX = (await byTestId(page, 'btn-export').boundingBox())!;
 
     expect(
       Math.abs(settingsBox.y - schemaX.y),
-      'Настройки и Экспорт на одной строке',
+      'Settings and Export are on one line',
     ).toBeLessThanOrEqual(2);
     // The buttons on the right stay inside the window
     expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(1280);
     // Control: the cut is real, at least one of the names is wider than its box
     const isCut = await isAnyTitleCut(header);
 
-    expect(isCut, 'контроль: имя обрезано многоточием').toBe(true);
+    expect(isCut, 'control: the name is truncated with an ellipsis').toBe(true);
     await page.screenshot({
-      path: `${OUT}/header-${label === 'с пробелами' ? 'sp' : 'ns'}.png`,
+      path: `${OUT}/header-${label === 'with spaces' ? 'sp' : 'ns'}.png`,
       clip: { x: 0, y: 0, width: 1280, height: 120 },
     });
   });
 }
 
-test('кр.2+7: имя узла в 2 строки, высота узла не меняется, title и aria-label', async ({
-  page,
-}) => {
+test('a node name takes 2 lines, the node height stays, title and aria-label', async ({ page }) => {
   await open(page, { project: 'P', schema: 'S' });
   const all = byTestId(page, 'canvas-node');
   const heights: number[] = [];
@@ -208,7 +206,7 @@ test('кр.2+7: имя узла в 2 строки, высота узла не м
     heights.push((await all.nth(i).boundingBox())!.height);
   }
 
-  expect(new Set(heights.map((height) => Math.round(height))).size, `высоты узлов ${heights}`).toBe(
+  expect(new Set(heights.map((height) => Math.round(height))).size, `node heights ${heights}`).toBe(
     1,
   );
 
@@ -227,8 +225,10 @@ test('кр.2+7: имя узла в 2 строки, высота узла не м
     const nameElement = node.getByTestId('canvas-node-name');
     const measured = await measureLines(nameElement);
 
-    expect(measured.height, 'не более двух строк').toBeLessThanOrEqual(measured.lineHeight * 2 + 1);
-    expect(measured.height, 'контроль: именно две строки, не одна').toBeGreaterThan(
+    expect(measured.height, 'no more than two lines').toBeLessThanOrEqual(
+      measured.lineHeight * 2 + 1,
+    );
+    expect(measured.height, 'control: exactly two lines, not one').toBeGreaterThan(
       measured.lineHeight * 1.5,
     );
   }
@@ -253,7 +253,7 @@ async function zoomOutFourSteps(page: Page): Promise<void> {
   }
 }
 
-test('кр.3: подпись связи <= 240*масштаб, не за левым краем, title, заготовки не пересекают подпись', async ({
+test('an edge label <= 240*zoom, not past the left side, has a title, ghost bends do not cross it', async ({
   page,
 }) => {
   await open(page, { project: 'P', schema: 'S' });
@@ -267,8 +267,8 @@ test('кр.3: подпись связи <= 240*масштаб, не за лев�
     const scale = box.width / offsetWidth;
 
     expect(offsetWidth, `${tag}: offsetWidth`).toBeLessThanOrEqual(240);
-    expect(box.width, `${tag}: экранная ширина`).toBeLessThanOrEqual(240 * scale + 0.5);
-    expect(box.x, `${tag}: левый край`).toBeGreaterThanOrEqual(sheet.x);
+    expect(box.width, `${tag}: on-screen width`).toBeLessThanOrEqual(240 * scale + 0.5);
+    expect(box.x, `${tag}: left side`).toBeGreaterThanOrEqual(sheet.x);
 
     return { box, ow: offsetWidth, scale };
   };
@@ -278,9 +278,10 @@ test('кр.3: подпись связи <= 240*масштаб, не за лев�
     .locator('[data-testid=canvas-edge-label][data-edge-id=e2]')
     .boundingBox())!;
 
-  expect(result.box.height, 'контроль: подпись многострочная (выше однострочной)').toBeGreaterThan(
-    one.height * 1.5,
-  );
+  expect(
+    result.box.height,
+    'control: the label is multiline (taller than a single line)',
+  ).toBeGreaterThan(one.height * 1.5);
   const edge = page.locator('[data-testid=canvas-edge][data-edge-id=e1]');
 
   await selectEdgeVia(page, byTestId(page, 'canvas-node').filter({ hasText: NODE60 }), 'Short');
@@ -294,18 +295,18 @@ test('кр.3: подпись связи <= 240*масштаб, не за лев�
   for (let i = 0; i < count; i++) {
     const ghostBox = (await ghost.nth(i).boundingBox())!;
 
-    expect(isOverlapping(ghostBox, labelBox), `заготовка ${i} пересекает подпись`).toBe(false);
+    expect(isOverlapping(ghostBox, labelBox), `ghost bend ${i} crosses the label`).toBe(false);
   }
 
-  expect(count, 'контроль: заготовки есть').toBeGreaterThan(0);
+  expect(count, 'control: there are ghost bends').toBeGreaterThan(0);
   await zoomOutFourSteps(page);
 
   const zoomedOut = await check('zoomed out');
 
-  expect(zoomedOut.scale, 'контроль: масштаб изменился').toBeLessThan(0.9);
+  expect(zoomedOut.scale, 'control: the zoom changed').toBeLessThan(0.9);
 });
 
-test('кр.4: title у обрезанных строк проекта и схемы', async ({ page }) => {
+test('truncated project and schema rows have a title', async ({ page }) => {
   await seedProjects(page, [projectOf(UNSPACED_NAME_80, SCHEMA_NAME_80)]);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?storage=session');
@@ -317,7 +318,7 @@ test('кр.4: title у обрезанных строк проекта и схе�
   await expect(label).toHaveAttribute('title', UNSPACED_NAME_80);
   expect(
     await label.evaluate((target) => target.scrollWidth > target.clientWidth),
-    'контроль: обрезано',
+    'control: truncated',
   ).toBe(true);
   await row.click();
   const item = byTestId(page, 'schema-item').first();
@@ -328,7 +329,7 @@ test('кр.4: title у обрезанных строк проекта и схе�
   await expect(schemaTitle).toHaveAttribute('title', SCHEMA_NAME_80);
   expect(
     await schemaTitle.evaluate((target) => target.scrollWidth > target.clientWidth),
-    'контроль: обрезано',
+    'control: truncated',
   ).toBe(true);
   // The folder path on the projects screen
   await byTestId(page, 'btn-back').click();
@@ -341,13 +342,13 @@ test('кр.4: title у обрезанных строк проекта и схе�
         .filter((title) => title.includes('/projects')),
     );
 
-  expect(withTitle.length, 'путь папки в title').toBeGreaterThan(0);
+  expect(withTitle.length, 'the folder path in title').toBeGreaterThan(0);
 });
 
-test.describe('экспорт', () => {
+test.describe('export', () => {
   test.use({ locale: 'ru-RU' });
 
-  test('кр.6: экспорт SVG и PNG: две строки, внутри рамки', async ({ page }) => {
+  test('SVG and PNG export: two lines, inside the frame', async ({ page }) => {
     await open(page, { project: 'P', schema: 'S', viewportSize: { width: 1440, height: 900 } });
 
     for (const format of ['svg', 'png'] as const) {
@@ -364,24 +365,27 @@ test.describe('экспорт', () => {
     const result = await measureInSvg(page, text);
 
     console.log('SVGBOX', JSON.stringify(result));
-    expect(result.out.length, 'контроль: узлы и подпись найдены в SVG').toBeGreaterThanOrEqual(5);
+    expect(
+      result.out.length,
+      'control: the nodes and the label are found in the SVG',
+    ).toBeGreaterThanOrEqual(5);
 
     for (const shape of result.out) {
       expect(
         Math.min(shape.x, shape.y, shape.rightGap, shape.bottomGap),
-        `внутри рамки: ${shape.id}`,
+        `inside the frame: ${shape.id}`,
       ).toBeGreaterThanOrEqual(-0.5);
     }
 
     const nameElement = result.out.filter((shape) => shape.id.startsWith('canvas-node-name'));
 
-    expect(nameElement.length, 'контроль: три имени узлов найдены').toBe(3);
+    expect(nameElement.length, 'control: three node names are found').toBe(3);
 
     for (const shape of nameElement.filter((shape) => !shape.id.includes('Short'))) {
-      expect(shape.height, `имя в SVG: ${shape.id} две строки`).toBeLessThanOrEqual(
+      expect(shape.height, `the name in the SVG: ${shape.id} is two lines`).toBeLessThanOrEqual(
         shape.lineHeight * 2 + 1,
       );
-      expect(shape.height, `имя в SVG: ${shape.id} не одна строка`).toBeGreaterThan(
+      expect(shape.height, `the name in the SVG: ${shape.id} is not one line`).toBeGreaterThan(
         shape.lineHeight * 1.5,
       );
     }

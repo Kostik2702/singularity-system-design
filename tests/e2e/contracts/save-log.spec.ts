@@ -100,7 +100,7 @@ async function settle(
   };
 }
 
-test('S-16.8 правка листа (C не загружен) пишет S и не читает и не пишет C', async ({ page }) => {
+test('a sheet edit (C not loaded) writes S and neither reads nor writes C', async ({ page }) => {
   const { contractsPath } = await openWorld(page, tokenWorld());
   const schemaBefore = await fileText(page, schemaPathOf(contractsPath));
 
@@ -125,7 +125,7 @@ test('S-16.8 правка листа (C не загружен) пишет S и �
   await expect(rows(page)).toHaveCount(1);
 });
 
-test('S-16.8 правка листа после входа в контракты (C загружен) не пишет C, байты C те же', async ({
+test('a sheet edit after entering the contracts (C loaded) does not write C, its bytes are unchanged', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld());
@@ -150,7 +150,7 @@ test('S-16.8 правка листа после входа в контракты
   expect(await fileText(page, contractsPath)).toBe(before.contractsText);
 });
 
-test('S-16.9 правка описания контракта на связи с 2 контрактами пишет C, S не меняется', async ({
+test('editing the description of a contract on an edge with 2 contracts writes C, S does not change', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld([TOKEN, PROFILE]));
@@ -185,7 +185,7 @@ test('S-16.9 правка описания контракта на связи с
   ]);
 });
 
-test('критерий 4: добавление контракта пишет S, затем C; индекс S = 2', async ({ page }) => {
+test('adding a contract writes S, then C; the index in S = 2', async ({ page }) => {
   const { contractsPath } = await openWorld(page, tokenWorld());
 
   await settle(page, contractsPath);
@@ -209,7 +209,7 @@ test('критерий 4: добавление контракта пишет S, 
   expect(schema.edges.find((edge) => edge.id === 'e_auth_bill')!.contractCount).toBeUndefined();
 });
 
-test('критерий 4: удаление контракта пишет S, затем C; индекс S = 1', async ({ page }) => {
+test('deleting a contract writes S, then C; the index in S = 1', async ({ page }) => {
   const { contractsPath } = await openWorld(page, tokenWorld([TOKEN, PROFILE]));
 
   await settle(page, contractsPath);
@@ -233,7 +233,7 @@ test('критерий 4: удаление контракта пишет S, за
   expect(schema.edges.find((edge) => edge.id === 'e_web_auth')!.contractCount).toBe(1);
 });
 
-test('S-16.16 / С-04 сбой записи C при удачной записи S: ошибка, C несохранён; «Сохранить» пишет только C', async ({
+test('a failed write of C after S is written: an error, C unsaved; "Save" writes only C', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld());

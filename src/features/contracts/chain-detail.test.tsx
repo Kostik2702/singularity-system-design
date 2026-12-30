@@ -49,8 +49,8 @@ function chainStore(
   );
 }
 
-describe('цепочка: список и «Открыть на связи» (FR-77…FR-81)', () => {
-  it('строка цепочки, шапка из трёх карточек с ролями, метка «только чтение», только общие', async () => {
+describe('chain: the list and "Open on a connection"', () => {
+  it('a chain row, a header of three cards with roles, the "read only" mark, only the common ones', async () => {
     mount(chainStore(), chainSelection);
     expect(await screen.findByText('1 message')).toBeTruthy();
     expect(screen.getByText('Shared only: one publishes, the other reads')).toBeTruthy();
@@ -76,14 +76,14 @@ describe('цепочка: список и «Открыть на связи» (FR
     );
   });
 
-  it('подсказка про правку на связи есть в виде цепочки и нет в виде связи', async () => {
+  it('the hint about editing on the edge is in the chain view and not in the edge view', async () => {
     mount(chainStore(), { kind: 'edge', edgeId: 'e1' });
     expect(await screen.findByText('1 message')).toBeTruthy();
     expect(screen.queryByText(/The chain view is read only/)).toBeNull();
     expect(screen.queryByText('read only')).toBeNull();
   });
 
-  it('деталь сообщения цепочки: три дорожки, две кнопки; «Открыть на связи» меняет выборку и открывает то же сообщение', async () => {
+  it('a chain message detail: three lanes, two buttons; "Open on a connection" changes the selection, opens the same message', async () => {
     const user = userEvent.setup();
     const onSelectionChange = vi.fn();
     const store = chainStore();
@@ -128,7 +128,7 @@ describe('цепочка: список и «Открыть на связи» (FR
     );
   });
 
-  it('пустая цепочка: пояснение и две кнопки перехода на связи', async () => {
+  it('an empty chain: an explanation and two buttons that go to the edges', async () => {
     const user = userEvent.setup();
     const onSelectionChange = vi.fn();
 
@@ -140,7 +140,7 @@ describe('цепочка: список и «Открыть на связи» (FR
     expect(onSelectionChange).toHaveBeenCalledWith({ kind: 'edge', edgeId: 'e2' });
   });
 
-  it('FR-81: «N сообщений совпадают по имени, но описаны по-разному» с переходом на связи', async () => {
+  it('"N messages match by name but are described differently" with a way to the edges', async () => {
     const user = userEvent.setup();
     const onSelectionChange = vi.fn();
     const payload = (name: string) => ({ payload: [{ id: 'f', name, type: 'string' }] });
@@ -163,7 +163,7 @@ describe('цепочка: список и «Открыть на связи» (FR
   });
 });
 
-describe('chain: a repeated id on the reading connection (SSD-820)', () => {
+describe('chain: a repeated id on the reading connection', () => {
   it('"Open on connection" opens the second record there, not the first with its id', async () => {
     const user = userEvent.setup();
     const named = (id: string, name: string, direction: 'forward' | 'backward') =>
@@ -192,7 +192,7 @@ describe('chain: a repeated id on the reading connection (SSD-820)', () => {
   });
 });
 
-describe('шапка сторон: роли по типам связи (FR-11)', () => {
+describe('the sides header: roles by edge type', () => {
   const cases: [string, string, string][] = [
     ['http', 'initiator', 'provider'],
     ['grpc', 'initiator', 'provider'],
@@ -219,7 +219,7 @@ describe('шапка сторон: роли по типам связи (FR-11)',
     expect(cards[1]).toContain(right);
   });
 
-  it('связь с очередью: участник и очередь', async () => {
+  it('an edge with a queue: the participant and the queue', async () => {
     mount(
       newStore(
         [createNode('s', 'service', 'S'), createNode('q', 'queue', 'Q')],
@@ -238,8 +238,8 @@ describe('шапка сторон: роли по типам связи (FR-11)',
   });
 });
 
-describe('строка: «+N» при 11 кодах (ux.md §2.1)', () => {
-  it('в DOM первые 6 меток и пилюля «+5» с подсказкой; полный список - в доступном имени', async () => {
+describe('row: "+N" with 11 codes', () => {
+  it('the DOM holds the first 6 badges and a "+5" pill with a tooltip; the full list is in the accessible name', async () => {
     const responses = Array.from({ length: 11 }, (_, i) => ({ id: `r${i}`, status: 200 + i }));
     const [nodes, edges] = webApi();
 
@@ -256,7 +256,7 @@ describe('строка: «+N» при 11 кодах (ux.md §2.1)', () => {
   });
 });
 
-describe('деталь: подписи под стрелками (ux.md §2.2)', () => {
+describe('detail: captions under the arrows', () => {
   const open = async (contract: Contract, type = 'http') => {
     const user = userEvent.setup();
 
@@ -277,7 +277,7 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
 
   const field = (name: string) => ({ id: `f-${name}`, name, type: 'string' });
 
-  it('HTTP: под запросом - имена полей тела', async () => {
+  it('HTTP: the body field names under the request', async () => {
     const detail = await open(
       http('c', { title: 'T', body: [field('username'), field('password')] }),
     );
@@ -287,13 +287,13 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
     ).toBeTruthy();
   });
 
-  it('HTTP: без полей тела подписи нет', async () => {
+  it('HTTP: no caption without body fields', async () => {
     const detail = await open(http('c', { title: 'T' }));
 
     expect(detail.querySelector('span.text-center.text-faint')).toBeNull();
   });
 
-  it('WebSocket: «когда приходит» под стрелкой своего направления', async () => {
+  it('WebSocket: "when it arrives" under the arrow of its direction', async () => {
     const detail = await open(
       {
         id: 'c',
@@ -310,7 +310,7 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
     expect(within(detail).getByText('on every price change; right away')).toBeTruthy();
   });
 
-  it('Data: «где id»; Generic: поля входа', async () => {
+  it('Data: "where the id is"; Generic: the input fields', async () => {
     const data = await open(
       {
         id: 'c',
@@ -337,7 +337,7 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
     expect(within(generic).getByText('file, size', { selector: 'span.text-faint' })).toBeTruthy();
   });
 
-  it('больше 6 имён - первые 6 и «+N»', () => {
+  it('more than 6 names: the first 6 and "+N"', () => {
     const body = Array.from({ length: 8 }, (_, i) => field(`p${i}`));
 
     expect(stepCaptions(http('c', { body })).request).toEqual({
@@ -347,8 +347,8 @@ describe('деталь: подписи под стрелками (ux.md §2.2)',
   });
 });
 
-describe('деталь: незнакомая форма - только чтение, JSON без выбора по форме', () => {
-  it('отметка, CodeBlock с исходным JSON, ни одного раздела формы', async () => {
+describe('detail: an unknown form is read only, JSON without a choice by form', () => {
+  it('a mark, a CodeBlock with the source JSON, not a single section of the form', async () => {
     const user = userEvent.setup();
     const [nodes, edges] = webApi();
     const raw = { id: 'x1', form: 'soap', action: 'Ping', extra: { a: 1 } } as unknown as Contract;
@@ -363,12 +363,12 @@ describe('деталь: незнакомая форма - только чтен�
   });
 });
 
-describe('загрузка и блокировка: «Повторить» и «Начать заново»', () => {
+describe('loading and blocking: "Try again" and "Start over"', () => {
   const io: ContractsBlock = { code: 'io', path: 'schemas/a.contracts.json' };
   const [nodes, edges] = webApi();
   const selection = { kind: 'edge', edgeId: 'e1' } as const;
 
-  it('Retry: blocked → loading → blocked той же причиной; «по-прежнему не прочитан», фокус на «Повторить»', async () => {
+  it('"Try again": blocked → loading → blocked for the same reason; "still could not be read", focus on "Try again"', async () => {
     const user = userEvent.setup();
     const store = newStore([...nodes], [...edges], io);
     let settle = () => {};
@@ -400,7 +400,7 @@ describe('загрузка и блокировка: «Повторить» и «
     expect(screen.getAllByTestId('contracts-announcement')).toHaveLength(1);
   });
 
-  it('Retry: blocked → loading → ready; список и фокус на первой строке', async () => {
+  it('"Try again": blocked → loading → ready; the list and focus on the first row', async () => {
     const user = userEvent.setup();
     const store = newStore([...nodes], [...edges], io);
     let settle = () => {};
@@ -430,7 +430,7 @@ describe('загрузка и блокировка: «Повторить» и «
     expect(screen.queryByTestId('contracts-block-text')).toBeNull();
   });
 
-  it('«Начать заново»: объявление никогда не называет копию (её называет полоса С-21) - ни у «не найден», ни у повреждённого (SSD-605)', async () => {
+  it('"Start over": the announcement never names the copy (the bar does), neither for a missing file nor a damaged one', async () => {
     const user = userEvent.setup();
     const onStartOver = vi
       .fn()
@@ -470,7 +470,7 @@ describe('загрузка и блокировка: «Повторить» и «
     ['foreign', 'Платежи', 'Платежи'],
     ['conflict', undefined, 'sch_2'],
   ] as const)(
-    '%s: имя схемы-владельца из schemaNameOf, без имени - id',
+    '%s: the owner schema name from schemaNameOf, the id without a name',
     async (code, name, shown) => {
       const block: ContractsBlock = { code, path: 'schemas/a.contracts.json', ownerId: 'sch_2' };
 

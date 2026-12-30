@@ -61,13 +61,13 @@ import {
 
 test.use({ locale: 'en-US' });
 
-test.describe('S-1: тип, перетащенный сразу после «+», лежит в новой схеме под рукой', () => {
+test.describe('a type dragged right after "+" lands in the new schema under the pointer', () => {
   const ROWS: [string, number, number, ((page: Page) => Promise<void>)?][] = [
-    ['быстро, сразу', 0, 0],
-    ['медленно, сразу', SLOW, 0],
-    ['быстро, держали 1,7 с', 0, 1700],
+    ['fast, at once', 0, 0],
+    ['slow, at once', SLOW, 0],
+    ['fast, held for 1,7 s', 0, 1700],
     [
-      'быстро, X увеличена и сдвинута',
+      'fast, X zoomed in and panned',
       0,
       0,
       async (page) => {
@@ -103,7 +103,7 @@ test.describe('S-1: тип, перетащенный сразу после «+»
     });
   }
 
-  test('быстро, над штампом: рядом со штампом, не под ним', async ({ page }) => {
+  test('fast, over the title block: next to the title block, not under it', async ({ page }) => {
     await start(page);
     await plus(page);
     const stamp = (await byTestId(page, 'title-block').boundingBox())!;
@@ -120,7 +120,7 @@ test.describe('S-1: тип, перетащенный сразу после «+»
     expect(Math.max(gapX, gapY)).toBeLessThanOrEqual(4 * STEP);
   });
 
-  test('медленно, Enter в поле: взяли до конца создания, держали ещё 2 с после него', async ({
+  test('slow, Enter in the field: taken before creation ends, held 2 s more after it', async ({
     page,
   }) => {
     await start(page);
@@ -130,7 +130,7 @@ test.describe('S-1: тип, перетащенный сразу после «+»
     const to = await emptySpot(page);
 
     await carry(page, 'queue', { to, holdMs: 300 });
-    expect((await disk(page)).names, 'тип взят до конца создания').toEqual([
+    expect((await disk(page)).names, 'the type is taken before creation ends').toEqual([
       DIAGRAM_ONE,
       DIAGRAM_TWO,
     ]);
@@ -152,13 +152,13 @@ test.describe('S-1: тип, перетащенный сразу после «+»
   });
 });
 
-test.describe('S-2: палитра не уезжает под нажатой кнопкой', () => {
+test.describe('the palette does not move away under a pressed button', () => {
   const ROWS: [string, number, string, string?, { width: number; height: number }?][] = [
-    ['две схемы', 2, DIAGRAM_THREE],
-    ['две схемы, название-повтор с предупреждением', 2, DIAGRAM_ONE, 'already exists'],
-    ['28 схем, колонка прокручена до палитры', 28, 'Diagram 29'],
+    ['two schemas', 2, DIAGRAM_THREE],
+    ['two schemas, a duplicate name with a warning', 2, DIAGRAM_ONE, 'already exists'],
+    ['28 schemas, the column scrolled to the palette', 28, 'Diagram 29'],
     [
-      '28 схем, окно 960x600, название-повтор',
+      '28 schemas, a 960x600 window, a duplicate name',
       28,
       DIAGRAM_ONE,
       'already exists',
@@ -204,13 +204,13 @@ test.describe('S-2: палитра не уезжает под нажатой к�
   }
 });
 
-test.describe('S-3: название стёрли и взялись за тип', () => {
+test.describe('the name is erased and a type is taken', () => {
   for (const [hasPressedEnter, how] of [
-    [false, 'щёлкнули'],
-    [true, 'щёлкнули'],
-    [true, 'перетащили'],
+    [false, 'clicked'],
+    [true, 'clicked'],
+    [true, 'dragged'],
   ] as const) {
-    test(`${hasPressedEnter ? 'Enter нажали, под полем ошибка' : 'Enter не нажимали'}, ${how}`, async ({
+    test(`${hasPressedEnter ? 'Enter was pressed, an error under the field' : 'Enter was not pressed'}, ${how}`, async ({
       page,
     }) => {
       await start(page);
@@ -225,7 +225,7 @@ test.describe('S-3: название стёрли и взялись за тип'
       const seen = await watchPress(page, 'queue');
       let at: Point | null = null;
 
-      if (how === 'перетащили') {
+      if (how === 'dragged') {
         at = await drop(page, 'queue', 300);
       } else {
         const point = await centre(page, getPaletteItem(page, 'queue'));
@@ -251,7 +251,7 @@ test.describe('S-3: название стёрли и взялись за тип'
 });
 
 for (const [speed, delay] of SPEEDS) {
-  test.describe(`S-4: щелчки по палитре во время создания, ${speed}`, () => {
+  test.describe(`clicks on the palette during creation, ${speed}`, () => {
     const click = async (page: Page, type: NodeType) => {
       const point = await centre(page, getPaletteItem(page, type));
 
@@ -259,8 +259,8 @@ for (const [speed, delay] of SPEEDS) {
     };
 
     const ROWS: Record<string, [string[], (page: Page) => Promise<Point | void>]> = {
-      'один щелчок': [['queue'], (page) => click(page, 'queue')],
-      'двойной щелчок, пауза 80 мс': [
+      'one click': [['queue'], (page) => click(page, 'queue')],
+      'a double click, 80 ms pause': [
         ['queue', 'queue'],
         async (page) => {
           const point = await centre(page, getPaletteItem(page, 'queue'));
@@ -270,7 +270,7 @@ for (const [speed, delay] of SPEEDS) {
           await page.mouse.click(point.x, point.y);
         },
       ],
-      'Queue, сразу Service': [
+      'Queue, then Service at once': [
         ['queue', 'service'],
         async (page) => {
           const [point, spot] = [
@@ -282,7 +282,7 @@ for (const [speed, delay] of SPEEDS) {
           await page.mouse.click(spot.x, spot.y);
         },
       ],
-      'Queue, сразу перетащили Service': [
+      'Queue, then Service dragged at once': [
         ['queue', 'service'],
         async (page) => {
           await click(page, 'queue');
@@ -318,11 +318,11 @@ for (const [speed, delay] of SPEEDS) {
   });
 }
 
-test.describe('S-4: касание', () => {
+test.describe('touch', () => {
   test.use({ hasTouch: true });
 
   for (const [speed, delay] of SPEEDS) {
-    test(`коснулись Queue пальцем, ${speed}`, async ({ page }) => {
+    test(`Queue is tapped with a finger, ${speed}`, async ({ page }) => {
       await start(page);
       await setDelay(page, delay);
       await plus(page);
@@ -335,7 +335,9 @@ test.describe('S-4: касание', () => {
   }
 });
 
-test('S-5: тип выбрали, пока перед созданием ещё пишется прежняя схема', async ({ page }) => {
+test('a type is picked while the previous schema is still being written before creation', async ({
+  page,
+}) => {
   await start(page);
   const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
@@ -346,13 +348,13 @@ test('S-5: тип выбрали, пока перед созданием ещё 
   const point = await centre(page, getPaletteItem(page, 'queue'));
 
   await page.mouse.click(point.x, point.y);
-  expect(await placeOf(page, DIAGRAM_ONE, 'n_a'), 'X ещё не записана').toEqual(was);
+  expect(await placeOf(page, DIAGRAM_ONE, 'n_a'), 'X is not written yet').toEqual(was);
   await ended(page, DIAGRAM_THREE);
   await nodesOfSheet(page, ['queue']);
   expect(await placeOf(page, DIAGRAM_ONE, 'n_a')).not.toEqual(was);
 });
 
-test('S-6: тип выбрали с клавиатуры, медленно: фокус остался на пункте, второй Enter - второй узел', async ({
+test('a type picked by keyboard, slow: focus stays on the item, a second Enter adds a second node', async ({
   page,
 }) => {
   await start(page);
@@ -369,7 +371,7 @@ test('S-6: тип выбрали с клавиатуры, медленно: фо
   await nodesOfSheet(page, ['client', 'client']);
 });
 
-test('S-32: Tab и сразу Enter при быстром хранилище', async ({ page }) => {
+test('Tab and Enter at once with a fast storage', async ({ page }) => {
   await start(page);
   await plus(page);
   await page.keyboard.press('Tab');
@@ -379,14 +381,14 @@ test('S-32: Tab и сразу Enter при быстром хранилище', a
   await expect(getPaletteItem(page, 'client')).toBeFocused();
 });
 
-test.describe('S-7: нажатие на тип, которое не щелчок', () => {
-  for (const how of ['правой кнопкой', 'неподвижно 1,5 с'] as const) {
+test.describe('a press on a type that is not a click', () => {
+  for (const how of ['right button', 'held still for 1.5 s'] as const) {
     test(how, async ({ page }) => {
       await start(page);
       await plus(page);
       const point = await centre(page, getPaletteItem(page, 'queue'));
 
-      if (how === 'правой кнопкой') {
+      if (how === 'right button') {
         await page.mouse.click(point.x, point.y, { button: 'right' });
       } else {
         await page.mouse.move(point.x, point.y);
@@ -398,7 +400,7 @@ test.describe('S-7: нажатие на тип, которое не щелчок
       await ended(page, DIAGRAM_THREE);
       await pause(page, 400);
       // A type held still lands in Z: the item under the hand is not rebuilt
-      const held = how === 'правой кнопкой' ? [] : ['queue'];
+      const held = how === 'right button' ? [] : ['queue'];
 
       expect(await typesOn(page)).toEqual(held);
       await usable(page);
@@ -408,25 +410,25 @@ test.describe('S-7: нажатие на тип, которое не щелчок
   }
 });
 
-test.describe('S-8: перетаскивание кончилось не на листе', () => {
+test.describe('a drag that ends off the sheet', () => {
   const ENDS: Record<string, (page: Page) => Promise<void>> = {
-    'Esc над листом': async (page) => {
+    'Esc over the sheet': async (page) => {
       await page.keyboard.press('Escape');
       await page.mouse.up();
     },
-    'над списком схем': async (page) => {
+    'over the schema list': async (page) => {
       const point = await centre(page, schemaItem(page, DIAGRAM_TWO));
 
       await page.mouse.move(point.x, point.y, { steps: 5 });
       await page.mouse.up();
     },
-    'над шапкой': async (page) => {
+    'over the header': async (page) => {
       const point = await centre(page, status(page));
 
       await page.mouse.move(point.x, point.y, { steps: 5 });
       await page.mouse.up();
     },
-    'над правой колонкой': async (page) => {
+    'over the right column': async (page) => {
       const point = await centre(page, byTestId(page, 'inspector'));
 
       await page.mouse.move(point.x, point.y, { steps: 5 });
@@ -456,11 +458,11 @@ test.describe('S-8: перетаскивание кончилось не на л
 });
 
 for (const [speed, delay] of SPEEDS) {
-  test.describe(`S-10: связь, начатая сразу после «+», остаётся в прежней схеме, ${speed}`, () => {
+  test.describe(`an edge started right after "+" stays in the previous schema, ${speed}`, () => {
     for (const [name, to, stop] of [
-      ['точка Beta', 'точка', 0],
-      ['тело узла Beta', 'тело', 0],
-      ['точка Beta, посреди пути замерли на 1,5 с', 'точка', 1500],
+      ['the Beta handle', 'точка', 0],
+      ['the body of the Beta node', 'тело', 0],
+      ['the Beta handle, a 1,5 s pause midway', 'точка', 1500],
     ] as const) {
       test(name, async ({ page }) => {
         await start(page);
@@ -486,8 +488,8 @@ for (const [speed, delay] of SPEEDS) {
   });
 }
 
-test.describe('S-11: связь не получилась', () => {
-  test('пустое место листа', async ({ page }) => {
+test.describe('an edge that fails', () => {
+  test('an empty spot of the sheet', async ({ page }) => {
     await start(page);
     await plus(page);
     await link(page, 'пусто');
@@ -497,7 +499,7 @@ test.describe('S-11: связь не получилась', () => {
     expect((await disk(page)).sheets[DIAGRAM_ONE]!.edges).toHaveLength(0);
   });
 
-  test('такая связь уже есть: видно сообщение о повторе', async ({ page }) => {
+  test('the edge already exists: the duplicate message is shown', async ({ page }) => {
     await start(page);
     await link(page, 'точка');
     await expect(edges(page)).toHaveCount(1);
@@ -532,7 +534,7 @@ async function typeUntilEnded(page: Page): Promise<string> {
     await type('abcdefgh'[i % 8]!);
   }
 
-  expect(text.length, 'создание длилось дольше трёх букв').toBeGreaterThan(3);
+  expect(text.length, 'creation took longer than three letters').toBeGreaterThan(3);
 
   for (const letter of 'vwxyz') {
     await type(letter);
@@ -541,11 +543,11 @@ async function typeUntilEnded(page: Page): Promise<string> {
   return text;
 }
 
-test.describe('S-12: набранное в поле справа остаётся в прежней схеме', () => {
+test.describe('text typed in the field on the right stays in the previous schema', () => {
   for (const [name, delay] of [
-    ['быстро, сразу', 0],
-    ['быстро, через 700 мс', 0],
-    ['медленно, по букве до конца создания и ещё 5', SLOW],
+    ['fast, at once', 0],
+    ['fast, after 700 ms', 0],
+    ['slowly, a letter at a time until creation ends and 5 more', SLOW],
   ] as const) {
     test(name, async ({ page }) => {
       await start(page);
@@ -557,7 +559,7 @@ test.describe('S-12: набранное в поле справа остаётс�
       await nameField(page).click();
       await page.keyboard.press('End');
 
-      if (name.endsWith('700 мс')) {
+      if (name.endsWith('700 ms')) {
         await pause(page, 700);
       }
 
@@ -584,7 +586,7 @@ test.describe('S-12: набранное в поле справа остаётс�
 });
 
 for (const [speed, delay] of SPEEDS) {
-  test.describe(`S-13: кнопки и списки справа действуют в прежней схеме, ${speed}`, () => {
+  test.describe(`buttons and lists on the right act on the previous schema, ${speed}`, () => {
     const begin = async (page: Page, what: 'node' | 'edge') => {
       await start(page, { hasContract: true });
 
@@ -599,7 +601,7 @@ for (const [speed, delay] of SPEEDS) {
       await plus(page);
     };
 
-    test('«Удалить» узел', async ({ page }) => {
+    test('"Delete" a node', async ({ page }) => {
       await begin(page, 'node');
       await byTestId(page, 'inspector-delete').click();
       await ended(page, DIAGRAM_ONE);
@@ -610,7 +612,7 @@ for (const [speed, delay] of SPEEDS) {
       expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
 
-    test('«Контракты» связи', async ({ page }) => {
+    test('"Contracts" of an edge', async ({ page }) => {
       await begin(page, 'edge');
       await byTestId(page, 'contracts-entry').click();
       await expect(byTestId(page, 'contracts-view')).toBeVisible();
@@ -627,7 +629,7 @@ for (const [speed, delay] of SPEEDS) {
       expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
 
-    test('список типа, выбор через 900 мс', async ({ page }) => {
+    test('the type list, picked after 900 ms', async ({ page }) => {
       await begin(page, 'node');
       await byTestId(page, 'inspector-type').click();
       await pause(page, 900);
@@ -640,7 +642,7 @@ for (const [speed, delay] of SPEEDS) {
       expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
     });
 
-    test('«Развернуть» связь', async ({ page }) => {
+    test('"Reverse" an edge', async ({ page }) => {
       await begin(page, 'edge');
       await byTestId(page, 'inspector-reverse').click();
       await ended(page, DIAGRAM_ONE);
@@ -655,7 +657,7 @@ for (const [speed, delay] of SPEEDS) {
   });
 }
 
-test.describe('S-14: вопрос о несохранённом не обрывает перетаскивание', () => {
+test.describe('the unsaved changes question does not break a drag', () => {
   for (const reply of ['save', 'discard'] as const) {
     test(reply === 'save' ? '«Сохранить»' : '«Не сохранять»', async ({ page }) => {
       await start(page, { autosave: false });
@@ -686,10 +688,10 @@ test.describe('S-14: вопрос о несохранённом не обрыв�
   }
 });
 
-test.describe('S-15: вопрос по другим причинам тоже ждёт отпускания', () => {
+test.describe('a question for other reasons also waits for the release', () => {
   // The answer after the fault is gone is in tests/editor/stale-project/create/gesture.test.ts: once refused, the page
   // storage stops writing to the snapshot
-  test('автосохранение включено, каждая запись отказывает', async ({ page }) => {
+  test('autosave on, every write fails', async ({ page }) => {
     await start(page);
     const textX = (await disk(page)).texts[DIAGRAM_ONE];
 
@@ -725,7 +727,7 @@ test.describe('S-15: вопрос по другим причинам тоже ж
     await under(page, 'queue', at);
   });
 
-  test('автосохранения нет, идёт медленная запись по Ctrl+S, и она откажет', async ({ page }) => {
+  test('no autosave, a slow Ctrl+S write is running and will fail', async ({ page }) => {
     await start(page, { autosave: false });
     await shiftAlpha(page);
     await expectState(page, 'dirty');
@@ -750,14 +752,17 @@ test.describe('S-15: вопрос по другим причинам тоже ж
   });
 });
 
-test.describe('S-16: из прежней схемы не уходят, и вопроса нет', () => {
+test.describe('the previous schema is not left, and there is no question', () => {
   const WORK: Record<string, [(page: Page) => Promise<void>, (page: Page) => Promise<void>]> = {
-    'провели связь': [(page) => link(page, 'точка'), (page) => expect(edges(page)).toHaveCount(1)],
-    'набрали имя': [
+    'an edge was drawn': [
+      (page) => link(page, 'точка'),
+      (page) => expect(edges(page)).toHaveCount(1),
+    ],
+    'a name was typed': [
       (page) => typeInName(page),
       (page) => expect(nodeByName(page, 'Alphaabc')).toHaveCount(1),
     ],
-    'сдвинули Alpha': [shiftAlpha, async () => {}],
+    'Alpha was moved': [shiftAlpha, async () => {}],
   };
 
   for (const [name, [work, kept]] of Object.entries(WORK)) {
@@ -784,7 +789,7 @@ test.describe('S-16: из прежней схемы не уходят, и воп
       expect(await asked()).toBe(0);
       await kept(page);
 
-      if (name === 'сдвинули Alpha') {
+      if (name === 'Alpha was moved') {
         expect((await centre(page, nodeByName(page, 'Alpha'))).x).toBeGreaterThan(alpha.x + 50);
       }
 
@@ -800,9 +805,7 @@ test.describe('S-16: из прежней схемы не уходят, и воп
   }
 });
 
-test('S-16: X сохранили тем же нажатием на «Сохранить»: терять нечего, вопроса нет', async ({
-  page,
-}) => {
+test('X is saved by the same press on "Save": nothing to lose, no question', async ({ page }) => {
   await start(page, { autosave: false });
   const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
@@ -820,7 +823,7 @@ test('S-16: X сохранили тем же нажатием на «Сохра�
     .toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
 });
 
-test.describe('S-17: новая схема не открылась, узла нет нигде', () => {
+test.describe('the new schema does not open, the node is nowhere', () => {
   const nowhere = async (page: Page) => {
     await pause(page, 500);
     expect(await openName(page)).toBe(DIAGRAM_ONE);
@@ -830,7 +833,7 @@ test.describe('S-17: новая схема не открылась, узла н�
     await expect(diagramNameField(page)).toHaveValue(DIAGRAM_THREE);
   };
 
-  test('запись отказывает', async ({ page }) => {
+  test('the write fails', async ({ page }) => {
     await start(page);
     await failNextWrite(page);
     await plus(page);
@@ -844,7 +847,7 @@ test.describe('S-17: новая схема не открылась, узла н�
   });
 
   for (const reply of ['cancel', 'save'] as const) {
-    test(reply === 'cancel' ? '«Отмена»' : '«Сохранить», запись отказала', async ({ page }) => {
+    test(reply === 'cancel' ? '«Отмена»' : '"Save", the write failed', async ({ page }) => {
       await start(page, { autosave: false });
       await shiftAlpha(page);
       await plus(page);
@@ -875,8 +878,8 @@ test.describe('S-17: новая схема не открылась, узла н�
   }
 });
 
-test.describe('S-18: отказ создания не трогает работу в прежней схеме', () => {
-  for (const work of ['связь', 'имя', 'сдвиг'] as const) {
+test.describe('a creation failure leaves work in the previous schema alone', () => {
+  for (const work of ['edge', 'name', 'move'] as const) {
     test(work, async ({ page }) => {
       await start(page);
       await selectAlpha(page);
@@ -885,15 +888,15 @@ test.describe('S-18: отказ создания не трогает работ�
       await failNextWrite(page);
       await plus(page);
 
-      if (work === 'связь') {
+      if (work === 'edge') {
         await link(page, 'точка');
       }
 
-      if (work === 'имя') {
+      if (work === 'name') {
         await typeInName(page);
       }
 
-      if (work === 'сдвиг') {
+      if (work === 'move') {
         await shiftAlpha(page);
       }
 
@@ -901,16 +904,16 @@ test.describe('S-18: отказ создания не трогает работ�
       await pause(page, 500);
       expect(await openName(page)).toBe(DIAGRAM_ONE);
 
-      if (work === 'связь') {
+      if (work === 'edge') {
         await expect(edges(page)).toHaveCount(1);
       }
 
-      if (work === 'имя') {
+      if (work === 'name') {
         await expect(nameField(page)).toHaveValue('Alphaabc');
         await expect(nameField(page)).toBeFocused();
       }
 
-      if (work === 'сдвиг') {
+      if (work === 'move') {
         expect((await centre(page, nodeByName(page, 'Alpha'))).x).toBeGreaterThan(alpha.x + 50);
       }
 
@@ -921,21 +924,21 @@ test.describe('S-18: отказ создания не трогает работ�
   }
 });
 
-test.describe('S-20: после работы в прежней схеме тип ложится в неё же', () => {
-  for (const work of ['связь', 'имя'] as const) {
+test.describe('after work in the previous schema a type lands in that same schema', () => {
+  for (const work of ['edge', 'name'] as const) {
     test(work, async ({ page }) => {
       await start(page);
       await selectAlpha(page);
       await setDelay(page, SLOW);
       await plus(page);
 
-      if (work === 'связь') {
+      if (work === 'edge') {
         await link(page, 'точка');
       } else {
         await typeInName(page);
       }
 
-      await expect(diagramNameField(page), 'создание ещё идёт').toHaveCount(1);
+      await expect(diagramNameField(page), 'creation is still running').toHaveCount(1);
       const point = await centre(page, getPaletteItem(page, 'queue'));
 
       await page.mouse.click(point.x, point.y);
@@ -945,7 +948,7 @@ test.describe('S-20: после работы в прежней схеме тип
         .poll(() => typesIn(page, DIAGRAM_ONE), { timeout: 15_000 })
         .toEqual(['client', 'database', 'queue']);
 
-      if (work === 'связь') {
+      if (work === 'edge') {
         await expect(edges(page)).toHaveCount(1);
       } else {
         await expect(nodeByName(page, 'Alphaabc')).toHaveCount(1);
@@ -956,8 +959,8 @@ test.describe('S-20: после работы в прежней схеме тип
   }
 });
 
-test.describe('S-21: отмена одним шагом в своей схеме', () => {
-  test('перетащили тип', async ({ page }) => {
+test.describe('one undo step in its own schema', () => {
+  test('a type was dragged', async ({ page }) => {
     await start(page);
     await plus(page);
     await drop(page, 'queue');
@@ -971,7 +974,7 @@ test.describe('S-21: отмена одним шагом в своей схеме
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
   });
 
-  test('провели связь', async ({ page }) => {
+  test('an edge was drawn', async ({ page }) => {
     await start(page);
     await plus(page);
     await link(page, 'точка');
@@ -986,11 +989,11 @@ test.describe('S-21: отмена одним шагом в своей схеме
   });
 });
 
-test.describe('S-22: уход сразу после броска, автосохранение включено, медленно', () => {
+test.describe('leaving right after a drop, autosave on, slow', () => {
   for (const [name, where] of [
     ['«К проектам»', null],
-    ['схема Y', DIAGRAM_TWO],
-    ['схема X', DIAGRAM_ONE],
+    ['schema Y', DIAGRAM_TWO],
+    ['schema X', DIAGRAM_ONE],
   ] as const) {
     test(name, async ({ page }) => {
       await start(page);
@@ -1051,7 +1054,7 @@ async function actWhileCreating(page: Page, act: string): Promise<Point | null> 
   return at;
 }
 
-test.describe('S-23: уход сразу после броска, автосохранения нет, медленно', () => {
+test.describe('leaving right after a drop, no autosave, slow', () => {
   for (const reply of ['cancel', 'save', 'discard'] as const) {
     test(reply, async ({ page }) => {
       await start(page, { autosave: false });
@@ -1085,7 +1088,7 @@ test.describe('S-23: уход сразу после броска, автосох
 });
 
 for (const [speed, delay] of SPEEDS) {
-  test.describe(`S-24: переименование щелчком мимо не съедает жест, ${speed}`, () => {
+  test.describe(`a rename by a click outside does not swallow the gesture, ${speed}`, () => {
     const rename = async (page: Page, name: string) => {
       await schemaItem(page, DIAGRAM_ONE).hover();
       await schemaItem(page, DIAGRAM_ONE).getByRole('button', { name: 'Rename' }).click();
@@ -1095,11 +1098,11 @@ for (const [speed, delay] of SPEEDS) {
     const three = ['client', 'database', 'queue'];
 
     for (const [name, title, act] of [
-      ['щелчок по типу', 'Bills', 'click'],
-      ['название-повтор, перетащили тип', DIAGRAM_TWO, 'drag'],
-      ['связь', 'Bills', 'link'],
-      ['имя узла', 'Bills', 'name'],
-      ['запись отказывает, щелчок по типу', 'Bills', 'refused'],
+      ['a click on a type', 'Bills', 'click'],
+      ['a duplicate name, a type dragged', DIAGRAM_TWO, 'drag'],
+      ['edge', 'Bills', 'link'],
+      ['a node name', 'Bills', 'name'],
+      ['the write fails, a click on a type', 'Bills', 'refused'],
     ] as const) {
       test(name, async ({ page }) => {
         await start(page);
@@ -1138,7 +1141,7 @@ for (const [speed, delay] of SPEEDS) {
   });
 }
 
-test.describe('S-25: на закрытом экране прежняя схема не меняется, медленно', () => {
+test.describe('the previous schema does not change on a closed screen, slow', () => {
   const press = async (page: Page) => {
     for (const key of ['Delete', 'ArrowRight', 'ControlOrMeta+z']) {
       await page.keyboard.press(key);
@@ -1161,7 +1164,7 @@ test.describe('S-25: на закрытом экране прежняя схем�
     string,
     [(page: Page) => Promise<void>, (page: Page) => Promise<void>, string, string[], string[]]
   > = {
-    '«+» и щелчок по типу': [
+    '"+" and a click on a type': [
       async (page) => {
         await plus(page);
         await clickType(page);
@@ -1171,7 +1174,7 @@ test.describe('S-25: на закрытом экране прежняя схем�
       [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
       ['queue'],
     ],
-    '«+» и щелчок по пустому листу': [
+    '"+" and a click on the empty sheet': [
       async (page) => {
         await plus(page);
         await clickSheet(page);
@@ -1181,7 +1184,7 @@ test.describe('S-25: на закрытом экране прежняя схем�
       [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
       [],
     ],
-    'переименование по Enter': [
+    'a rename by Enter': [
       async (page) => {
         await schemaItem(page, DIAGRAM_ONE).getByRole('button', { name: 'Rename' }).click();
         await diagramNameField(page).fill('Bills');
@@ -1192,7 +1195,7 @@ test.describe('S-25: на закрытом экране прежняя схем�
       ['Bills', DIAGRAM_TWO],
       ['client', 'database'],
     ],
-    'удаление Y': [
+    'deleting Y': [
       async (page) => {
         await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Delete' }).click();
         await anyDialog(page).getByRole('button', { name: 'Delete' }).click();
@@ -1203,7 +1206,7 @@ test.describe('S-25: на закрытом экране прежняя схем�
       [DIAGRAM_ONE],
       ['client', 'database'],
     ],
-    'открытие Y': [
+    'opening Y': [
       async (page) => {
         const point = await centre(page, schemaItem(page, DIAGRAM_TWO));
 
@@ -1226,7 +1229,7 @@ test.describe('S-25: на закрытом экране прежняя схем�
       await occupy(page);
       await press(page);
       await more(page);
-      expect((await disk(page)).names, 'дело ещё шло').not.toEqual(
+      expect((await disk(page)).names, 'the action was still running').not.toEqual(
         shown === DIAGRAM_TWO ? [] : list,
       );
       await ended(page, shown, list);
@@ -1245,9 +1248,9 @@ test.describe('S-25: на закрытом экране прежняя схем�
   }
 });
 
-test.describe('S-26: узел записан один раз и в один файл', () => {
+test.describe('a node is written once and to one file', () => {
   for (const isEdited of [false, true]) {
-    test(isEdited ? 'Alpha сдвинут прямо перед «+»' : 'X сохранена', async ({ page }) => {
+    test(isEdited ? 'Alpha moved right before "+"' : 'X is saved', async ({ page }) => {
       await start(page);
       const textX = (await disk(page)).texts[DIAGRAM_ONE];
       const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
@@ -1279,7 +1282,7 @@ test.describe('S-26: узел записан один раз и в один фа
   }
 });
 
-test.describe('S-27: схема пропала с диска во время жеста', () => {
+test.describe('the schema disappears from disk during a gesture', () => {
   const BAR = 'will be gone if you leave without saving';
   /** Another program removes the diagram: its entry in project.json and its file. */
   const takeOut = (page: Page, name: string) =>
@@ -1309,11 +1312,11 @@ test.describe('S-27: схема пропала с диска во время ж�
       }
 
       if (deleted === 0) {
-        throw new Error('файла не было');
+        throw new Error('there was no file');
       }
     }, name);
 
-  test('X убрали снаружи, над листом полоса: узел под рукой, хотя полоса ушла', async ({
+  test('X is removed outside, a bar over the sheet: the node is under the pointer though the bar is gone', async ({
     page,
   }) => {
     await catchStorageMaps(page);
@@ -1334,13 +1337,17 @@ test.describe('S-27: схема пропала с диска во время ж�
     await expect.poll(() => openName(page)).toBe(named);
     await expect.poll(() => typesOn(page)).toEqual(['queue']);
     await expect(page.getByText(BAR)).toHaveCount(0);
-    expect((await byTestId(page, 'canvas').boundingBox())!.y, 'лист поднялся').toBeLessThan(top);
+    expect((await byTestId(page, 'canvas').boundingBox())!.y, 'the sheet moved up').toBeLessThan(
+      top,
+    );
     await under(page, 'queue', at);
     await expect(anyDialog(page)).toHaveCount(0);
     await expect.poll(() => typesIn(page, named)).toEqual(['queue']);
   });
 
-  test('X с правками убрали снаружи: окно о ней приходит после создания', async ({ page }) => {
+  test('X with edits is removed outside: the dialog about it comes after creation', async ({
+    page,
+  }) => {
     await catchStorageMaps(page);
     await start(page);
     await takeOut(page, DIAGRAM_ONE);
@@ -1361,7 +1368,7 @@ test.describe('S-27: схема пропала с диска во время ж�
     expect(await typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database']);
   });
 
-  test('файл и запись Z стёрли до первой записи узла', async ({ page }) => {
+  test('the file and write of Z are erased before the first node write', async ({ page }) => {
     await catchStorageMaps(page);
     await start(page);
     await plus(page);
@@ -1375,8 +1382,8 @@ test.describe('S-27: схема пропала с диска во время ж�
   });
 });
 
-test.describe('S-28: «Отменить» в шапке сразу после «+»', () => {
-  test('Alpha сдвинут: шаг отменён, открыта X', async ({ page }) => {
+test.describe('"Undo" in the header right after "+"', () => {
+  test('Alpha was moved: the step is undone, X is open', async ({ page }) => {
     await start(page);
     const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
@@ -1390,7 +1397,7 @@ test.describe('S-28: «Отменить» в шапке сразу после «
     expect(await typesIn(page, DIAGRAM_THREE)).toEqual([]);
   });
 
-  test('отменять нечего: открыта Z', async ({ page }) => {
+  test('nothing to undo: Z is open', async ({ page }) => {
     await start(page);
     await plus(page);
     const point = await centre(page, byTestId(page, 'btn-undo'));
@@ -1401,7 +1408,7 @@ test.describe('S-28: «Отменить» в шапке сразу после «
   });
 });
 
-test('S-29: двойной щелчок по типу под длинным списком', async ({ page }) => {
+test('a double click on a type below a long list', async ({ page }) => {
   await start(page, { total: 28 });
   await plus(page, 'Diagram 29');
   await getPaletteItem(page, 'queue').scrollIntoViewIfNeeded();
@@ -1429,7 +1436,7 @@ test('S-29: двойной щелчок по типу под длинным сп
   ).toBe('queue');
 });
 
-test('S-29: длинное название прокрутило само поле: прокрутка колонки прежняя, чужая схема не открыта', async ({
+test('a long name scrolled the field itself: the column scroll is unchanged, no other schema opens', async ({
   page,
 }) => {
   await start(page, { total: 28 });
@@ -1456,9 +1463,9 @@ test('S-29: длинное название прокрутило само пол
   expect(Math.abs((await scroll()) - was)).toBeLessThanOrEqual(1);
 });
 
-test.describe('FR-16: без жеста колонка не двигается', () => {
-  for (const what of ['переименование', 'создание'] as const) {
-    test(`выбрали схему из прокрученного списка, затем ${what} по Enter`, async ({ page }) => {
+test.describe('without a gesture the column does not move', () => {
+  for (const what of ['rename', 'creation'] as const) {
+    test(`a schema picked from the scrolled list, then ${what} by Enter`, async ({ page }) => {
       await start(page, { total: 28 });
       const scroll = () => column(page).evaluate((element) => element.scrollTop);
 
@@ -1474,14 +1481,14 @@ test.describe('FR-16: без жеста колонка не двигается',
         element.scrollTop = 0;
       });
 
-      if (what === 'создание') {
+      if (what === 'creation') {
         await plus(page, 'Diagram 29');
       } else {
         await schemaItem(page, 'Flow 5').getByRole('button', { name: 'Rename' }).click();
         await diagramNameField(page).fill('Bills');
       }
 
-      const was = what === 'создание' ? null : await scroll();
+      const was = what === 'creation' ? null : await scroll();
 
       await page.keyboard.press('Enter');
       await expect(diagramNameField(page)).toHaveCount(0);
@@ -1496,8 +1503,8 @@ test.describe('FR-16: без жеста колонка не двигается',
   }
 });
 
-test.describe('S-30: без начатого жеста всё прежнее', () => {
-  test('«+» и Esc, затем щелчок по типу: узел в X', async ({ page }) => {
+test.describe('without a started gesture everything is as before', () => {
+  test('"+" and Esc, then a click on a type: the node is in X', async ({ page }) => {
     await start(page);
     await plus(page);
     await page.keyboard.press('Escape');
@@ -1506,7 +1513,9 @@ test.describe('S-30: без начатого жеста всё прежнее', 
     await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual(['client', 'database', 'queue']);
   });
 
-  test('тип перетащили на лист без «+»: один узел точно под рукой', async ({ page }) => {
+  test('a type dragged onto the sheet without "+": one node exactly under the pointer', async ({
+    page,
+  }) => {
     await start(page);
     const at = await drop(page, 'queue');
 
@@ -1516,7 +1525,7 @@ test.describe('S-30: без начатого жеста всё прежнее', 
     await under(page, 'queue', at);
   });
 
-  test('связь провели без «+»: одна связь в X', async ({ page }) => {
+  test('an edge drawn without "+": one edge in X', async ({ page }) => {
     await start(page);
     await link(page, 'точка');
     await expect(edges(page)).toHaveCount(1);

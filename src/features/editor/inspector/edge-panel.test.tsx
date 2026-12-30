@@ -252,7 +252,7 @@ describe('EdgePanel: the button "Reverse"', () => {
   });
 });
 
-describe('SSD-744 acc: keys on a button that cannot act', () => {
+describe('acc: keys on a button that cannot act', () => {
   const nodes = [
     { id: 'n1', type: 'client', name: 'A' },
     { id: 'n2', type: 'service', name: 'B' },

@@ -134,8 +134,8 @@ function moveWeb(x: number): EditorCommand {
   };
 }
 
-describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may undo', () => {
-  it('H1.1 S-14.2: a node move is the last step -> scopeIn false for every edge; the schema step stays', () => {
+describe('what the contracts view of an edge may undo', () => {
+  it('a node move is the last step → scopeIn false for every edge; the schema step stays', () => {
     const { store } = loaded();
 
     ok(store, moveWeb(40));
@@ -147,7 +147,7 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
     expect(isInScope(state.undoScope, ['e_auth', 'e_bill'])).toBe(false);
   });
 
-  it('H1.2 S-14.4: a contract step of another edge is not undoable from this one; from its own edge it is', () => {
+  it('a contract step of another edge is not undoable from this one; from its own edge it is', () => {
     const { store } = loaded();
 
     ok(store, {
@@ -161,7 +161,7 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
     expect(isInScope(state.undoScope, ['e_bill'])).toBe(true);
   });
 
-  it('H1.3 "the schema step is not undone": schema step, then a contract step; the view undoes one, then stops', () => {
+  it('"the schema step is not undone": a schema step, then a contract one; the view undoes one and stops', () => {
     const { store } = loaded();
 
     ok(store, moveWeb(40));
@@ -181,7 +181,7 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
     expect(store.getState().undoScope).toEqual({ kind: 'schema' });
   });
 
-  it('H1.4 S-14.5: load, select and settle write no history (Undo stays inactive)', () => {
+  it('load, select and settle write no history (Undo stays inactive)', () => {
     const { store } = loaded();
 
     store.getState().select({ nodes: [], edges: ['e_auth'] });
@@ -197,8 +197,8 @@ describe('H1 S-14.2 / S-14.4 / S-14.5: what the contracts view of an edge may un
   });
 });
 
-describe('H2 ticket scenario: undo back to the saved state makes the contracts part clean', () => {
-  it('H2.1 saved -> edit the description -> undo: contracts clean, schema untouched (reference and rev)', () => {
+describe('ticket scenario: undo back to the saved state makes the contracts part clean', () => {
+  it('saved → edit the description → undo: contracts clean, schema untouched (reference and rev)', () => {
     const { store } = loaded();
 
     store.getState().markSaved('contracts');
@@ -220,7 +220,7 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
     expect(afterUndo.contractsRevision).toBe(schemaBefore.contractsRevision);
   });
 
-  it('H2.2 negative: saved AFTER the edit, then undo -> the part is dirty (the disk holds the edit)', () => {
+  it('negative: saved after the edit, then undo → the part is dirty (the disk holds the edit)', () => {
     const { store } = loaded();
 
     ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'новое описание'));
@@ -232,8 +232,8 @@ describe('H2 ticket scenario: undo back to the saved state makes the contracts p
   });
 });
 
-describe('H3 С-11 / S-15.1 / S-15.2: removing an edge with contracts and undoing it', () => {
-  it('H3.1 the contracts document is not touched by the removal; undo brings the edge back with its index', () => {
+describe('removing an edge with contracts and undoing it', () => {
+  it('the contracts document is not touched by the removal; undo brings the edge back with its index', () => {
     const { store } = loaded();
     const text0 = docText(store);
     const contractsRevisionBefore = store.getState().contractsRevision;
@@ -260,7 +260,7 @@ interface Edit {
   isContract: boolean;
 }
 
-describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
+describe('input merge boundaries (MERGE_WINDOW_MS)', () => {
   // How many undos a run of edits with these gaps takes: the contract field and the node name of the panel.
   function entries(gaps: number[], { isContract }: Edit): number {
     const { store, clock } = loaded();
@@ -285,7 +285,7 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
     return count;
   }
 
-  it('H4.0 FR-31 differential: every gap pattern gives the contract field as many entries as the panel field', () => {
+  it('differential: every gap pattern gives the contract field as many entries as the panel field', () => {
     const WINDOW_MS = MERGE_WINDOW_MS;
     const patterns = [
       [0, WINDOW_MS - 1, WINDOW_MS],
@@ -306,7 +306,7 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
     expect(new Set(got.map(([fromContract]) => fromContract)).size).toBeGreaterThan(1);
   });
 
-  it(`H4.1 a gap of ${MERGE_WINDOW_MS} ms merges (as in the panel), a gap of ${MERGE_WINDOW_MS + 1} ms is a new entry`, () => {
+  it(`a gap of ${MERGE_WINDOW_MS} ms merges (as in the panel), a gap of ${MERGE_WINDOW_MS + 1} ms is a new entry`, () => {
     const { store, clock } = loaded();
 
     ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'a'));
@@ -323,7 +323,7 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('H4.2 the window counts from the LAST keystroke: ten keystrokes 900 ms apart are one entry', () => {
+  it('the window counts from the last keystroke: ten keystrokes 900 ms apart are one entry', () => {
     const { store, clock } = loaded();
 
     for (let i = 1; i <= 10; i += 1) {
@@ -338,7 +338,7 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('H4.3 another field, another contract, or an undo in between: a new entry inside the window', () => {
+  it('another field, another contract, or an undo in between: a new entry inside the window', () => {
     const { store } = loaded();
 
     ok(store, setDescription({ edgeId: 'e_auth', contractId: 'c_tok' }, 'a'));
@@ -357,8 +357,8 @@ describe('H4 FR-31 input merge boundaries (MERGE_WINDOW_MS)', () => {
   });
 });
 
-describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
-  it('H5.1 LIMIT + 1 contract steps: LIMIT undos are possible, the first step stays applied, the part stays dirty', () => {
+describe(`eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
+  it('LIMIT + 1 contract steps: LIMIT undos are possible, the first step stays applied, the part stays dirty', () => {
     const { store, clock } = loaded();
 
     for (let i = 0; i <= HISTORY_LIMIT; i += 1) {
@@ -383,7 +383,7 @@ describe(`H5 eviction by HISTORY_LIMIT (${HISTORY_LIMIT})`, () => {
     expect(store.getState().hasUnsavedSchema).toBe(false);
   });
 
-  it(`H5.2 control: exactly LIMIT steps undo back to the loaded document and a clean part`, () => {
+  it('control: exactly LIMIT steps undo back to the loaded document and a clean part', () => {
     const { store, clock } = loaded();
     const text0 = docText(store);
 
@@ -600,8 +600,8 @@ function expectWholeChain({ store, undo }: ModelRun, seed: number) {
   expect(store.getState().canUndo, `seed ${seed} bottom`).toBe(false);
 }
 
-describe('H6 Р-14 extended (review SSD-512 F7): merge window and HISTORY_LIMIT against an own history model', () => {
-  it('H6.1 60 sequences x 320 ops: state after every op and the full undo chain equal the model', () => {
+describe('merge window and HISTORY_LIMIT against an own history model', () => {
+  it('60 sequences x 320 ops: state after every op and the full undo chain equal the model', () => {
     const stats = { merged: 0, splitAtWindow: 0, evicted: 0, undos: 0, redos: 0, nonMergeable: 0 };
 
     for (let seed = 1; seed <= 60; seed += 1) {

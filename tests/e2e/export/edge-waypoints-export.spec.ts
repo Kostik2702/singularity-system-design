@@ -299,14 +299,14 @@ async function paneOf(
     const sheet = doc.querySelector('[data-testid="export-sheet"]') as HTMLElement | null;
 
     if (!sheet) {
-      throw new Error('в SVG нет export-sheet');
+      throw new Error('the SVG has no export-sheet');
     }
 
     // The first child div (html-to-image puts the <style> of pseudo elements before it)
     const pane = [...sheet.children].find((element) => element.localName === 'div');
 
     if (!pane) {
-      throw new Error('в SVG нет области над штампом');
+      throw new Error('the SVG has no area above the title block');
     }
 
     // `html-to-image` writes computed styles into the `style` attribute; `width` and `height` are read from there
@@ -341,9 +341,9 @@ async function exportPictures(page: Page, caseId: string) {
 }
 
 function expectPane(pane: Awaited<ReturnType<typeof paneOf>>, testCase: Case): void {
-  expect(pane.width, `${testCase.id}: ширина листа`).toBe(testCase.width);
-  expect(pane.height, `${testCase.id}: высота над штампом`).toBe(testCase.height);
-  expect(pane.svgWidth, `${testCase.id}: ширина SVG`).toBe(testCase.width);
+  expect(pane.width, `${testCase.id}: sheet width`).toBe(testCase.width);
+  expect(pane.height, `${testCase.id}: height above the title block`).toBe(testCase.height);
+  expect(pane.svgWidth, `${testCase.id}: SVG width`).toBe(testCase.width);
 }
 
 function expectSegmentDrawn(
@@ -353,21 +353,26 @@ function expectSegmentDrawn(
 ): void {
   // The segment between the bends is whole: its ends (the corners) stand within ±8 px and ink covers at least 60% of
   // it (the "HTTP" label, ~48 px of 144-184, sits in the middle and is not counted as ink)
-  expect(scan.best.start, `${label}: начало отрезка`).toBeGreaterThanOrEqual(segment.from - 8);
-  expect(scan.best.start, `${label}: начало отрезка`).toBeLessThanOrEqual(segment.from + 8);
-  expect(scan.best.end, `${label}: конец отрезка`).toBeGreaterThanOrEqual(segment.to - 8);
-  expect(scan.best.end, `${label}: конец отрезка`).toBeLessThanOrEqual(segment.to + 8);
-  expect(scan.best.cover, `${label}: доля линии на отрезке`).toBeGreaterThanOrEqual(0.6);
-  expect(Math.abs(scan.best.line - segment.at), `${label}: линия на месте`).toBeLessThanOrEqual(3);
+  expect(scan.best.start, `${label}: segment start`).toBeGreaterThanOrEqual(segment.from - 8);
+  expect(scan.best.start, `${label}: segment start`).toBeLessThanOrEqual(segment.from + 8);
+  expect(scan.best.end, `${label}: segment end`).toBeGreaterThanOrEqual(segment.to - 8);
+  expect(scan.best.end, `${label}: segment end`).toBeLessThanOrEqual(segment.to + 8);
+  expect(scan.best.cover, `${label}: the share of the line on the segment`).toBeGreaterThanOrEqual(
+    0.6,
+  );
+  expect(
+    Math.abs(scan.best.line - segment.at),
+    `${label}: the line is in place`,
+  ).toBeLessThanOrEqual(3);
 }
 
 test.beforeEach(async ({ page }) => {
   await seedProjects(page, [PROJECT]);
 });
 
-test.describe('Экспорт: связь с изломами за пределами узлов', () => {
+test.describe('export: an edge with bends outside the nodes', () => {
   for (const testCase of CASES) {
-    test(`${testCase.id}: ${testCase.name} — рамка ${testCase.width}×${testCase.height}${testCase.segment ? ', дальний отрезок целиком в PNG и SVG' : ''}`, async ({
+    test(`${testCase.id}: ${testCase.name}, frame ${testCase.width}×${testCase.height}${testCase.segment ? ', the far segment is whole in PNG and SVG' : ''}`, async ({
       page,
     }) => {
       await openSeeded(page, 'Bends', testCase.name);
@@ -392,7 +397,7 @@ test.describe('Экспорт: связь с изломами за предел�
         segment: searched,
       });
 
-      expect(pngScan.width, `${testCase.id}: ширина PNG = 2×W`).toBe(2 * testCase.width);
+      expect(pngScan.width, `${testCase.id}: PNG width = 2×W`).toBe(2 * testCase.width);
       const svgScan = await scanSegment(page, {
         source: { svg: svgText },
         scale: 1,
@@ -410,14 +415,14 @@ test.describe('Экспорт: связь с изломами за предел�
         // Detector control: in W5 and W6 there is no long run on row 40 (only grid dots)
         expect(
           pngScan.best.cover,
-          `${testCase.id}: на строке 40 линии нет (точки сетки дают ~0.1)`,
+          `${testCase.id}: there is no line on row 40 (grid dots give ~0.1)`,
         ).toBeLessThan(0.3);
       }
 
       // There is no stray line beyond the segment, farther from the nodes
       expect(
         pngScan.control.cover,
-        `${testCase.id}: контрольная полоса пуста (точки сетки дают ~0.1)`,
+        `${testCase.id}: the control strip is empty (grid dots give ~0.1)`,
       ).toBeLessThan(0.3);
     });
   }

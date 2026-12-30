@@ -94,7 +94,7 @@ function column() {
   return input;
 }
 
-describe('the press that began a creation is carried through (SSD-878)', () => {
+describe('the press that began a creation is carried through', () => {
   it('the screen is open until the release and closed from it to the end', async () => {
     const { storage, session } = await setup();
     const write = holdManifestWrite(storage);
@@ -193,7 +193,7 @@ describe('the press that began a creation is carried through (SSD-878)', () => {
   });
 });
 
-describe('a type of the palette chosen during a creation (SSD-878)', () => {
+describe('a type of the palette chosen during a creation', () => {
   it('is handed once to the new schema, in the order of the choices', async () => {
     const { session } = await setup();
 

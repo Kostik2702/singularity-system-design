@@ -589,7 +589,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     return out;
   }
 
-  it('B-02: a bend above and to the right of the target does not take the line through the node; the arrow points into it', () => {
+  it('a bend above and to the right of the target does not take the line through the node; the arrow points into it', () => {
     const client = { x: 108, y: 168 };
     const service = { x: 456, y: 324 };
     const source = handleAnchor(client, 'right' as never);
@@ -606,7 +606,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
     expect(points[points.length - 1]).toEqual({ x: target.x, y: target.y });
   });
 
-  it('B-03: a bend 200 to the side of a straight vertical line makes the shortest detour, not a dead-end branch', () => {
+  it('a bend 200 to the side of a straight vertical line makes the shortest detour, not a dead-end branch', () => {
     const upper = { x: 408, y: 168 };
     const lower = { x: 408, y: 432 };
     const source = handleAnchor(upper, 'bottom' as never);
@@ -759,7 +759,7 @@ describe('orthogonalPath rules, whatever the bend and the nodes are', () => {
   });
 });
 
-describe('orthogonalPath when the search runs out of its steps (SSD-381)', () => {
+describe('orthogonalPath when the search runs out of its steps', () => {
   // Each input used up the 20000 steps of the search that keeps the nodes in the way
   // and was then drawn through the target node
   it.each([
@@ -840,7 +840,7 @@ describe('orthogonalPath when the search runs out of its steps (SSD-381)', () =>
   );
 });
 
-describe('orthogonalPath with the nodes closer than a handle ring (SSD-386)', () => {
+describe('orthogonalPath with the nodes closer than a handle ring', () => {
   // Nodes snap to 12 and are 184 wide, so two side by side are 8 apart: the 6 px rings of their handles
   // overlap and no line keeps both clear. The line goes round both nodes, never through one.
   it.each([
@@ -953,7 +953,7 @@ describe('orthogonalPath with the nodes closer than a handle ring (SSD-386)', ()
   });
 });
 
-describe('orthogonalPath when the steps of one line run out round the bodies (SSD-396)', () => {
+describe('orthogonalPath when the steps of one line run out round the bodies', () => {
   const route = (placement: Placement, bends: readonly Point[]) => {
     const nodes = nodesAt(placement);
     const { points } = orthogonalPath({ source: nodes.source, target: nodes.target }, bends);
@@ -1165,7 +1165,7 @@ function isStraightThrough(
   return isOnwards('x', 'y') || isOnwards('y', 'x');
 }
 
-describe('orthogonalPath keeps every line that already kept the rules (criterion 9)', () => {
+describe('orthogonalPath keeps every line that already kept the rules', () => {
   const node = (x: number, y: number, side: Side) => handleAnchor({ x, y }, side as never);
 
   // The scenarios of tests/e2e/editor/edges/waypoints-snapshot.spec.ts and
@@ -1374,7 +1374,7 @@ function crossings(points: readonly Point[]): number {
   return count;
 }
 
-describe('orthogonalPath does not go out and back along two legs closer than a grid step (SSD-380)', () => {
+describe('orthogonalPath does not go out and back along two legs closer than a grid step', () => {
   const lineOf = (points: readonly Point[]) =>
     points.map((point) => `${point.x},${point.y}`).join(' ');
 

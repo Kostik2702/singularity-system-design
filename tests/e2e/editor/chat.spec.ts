@@ -74,7 +74,7 @@ async function buildChat(page: Page): Promise<void> {
       { node: nodeByName(page, chatEdge.from), side: chatEdge.fromSide },
       { node: nodeByName(page, chatEdge.to), side: chatEdge.toSide },
     );
-    await expect(edges(page), `связь ${chatEdge.from} -> ${chatEdge.to}`).toHaveCount(before + 1);
+    await expect(edges(page), `edge ${chatEdge.from} → ${chatEdge.to}`).toHaveCount(before + 1);
   }
 
   // The app gives every new link a default type, and the reference chat needs its own types
@@ -87,8 +87,10 @@ async function buildChat(page: Page): Promise<void> {
   await blank(page);
 }
 
-test.describe('Редактор: сценарий «чат»', () => {
-  test('E1: новая схема — пустой лист, палитра из 8 типов реестра', async ({ page }) => {
+test.describe('Editor: the "chat" scenario', () => {
+  test('a new schema has an empty sheet and a palette of the 8 registry types', async ({
+    page,
+  }) => {
     await openEmptySheet(page);
     await expect(byTestId(page, 'node-count')).toContainText('0');
     await expect(byTestId(page, 'edge-count')).toContainText('0');
@@ -110,9 +112,7 @@ test.describe('Редактор: сценарий «чат»', () => {
     }
   });
 
-  test('E2, E3, П1: от пустого листа собрать «чат» — 7 узлов, заметка, 6 связей', async ({
-    page,
-  }) => {
+  test('building the "chat" from an empty sheet: 7 nodes, a note, 6 edges', async ({ page }) => {
     await buildChat(page);
 
     const gotNodes = await nodes(page).evaluateAll((elements) =>
@@ -139,7 +139,7 @@ test.describe('Редактор: сценарий «чат»', () => {
     expect(gotEdges.sort()).toEqual(CHAT_EDGES.map((chatEdge) => chatEdge.type).sort());
   });
 
-  test('E2, E3, П1: у собранного «чата» концы связей, счётчики и штамп верны', async ({ page }) => {
+  test('the built "chat" has correct edge ends, counters and title block', async ({ page }) => {
     await buildChat(page);
 
     // Every node lists as many link rows in the properties panel as it has links in the reference

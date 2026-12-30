@@ -49,7 +49,7 @@ async function reverseAndFailStamp(world: World) {
 }
 
 describe('D: C written, S failed — the flag, the leave question without "Don\'t save", Save completes the pair', () => {
-  it('L1 leave, autosave off: question with the flag; discard ignored (no write); cancel keeps the flag and both files', async () => {
+  it('leave, autosave off: question with the flag; discard ignored (no write); cancel keeps the flag and both files', async () => {
     const world = await createWorld();
 
     await makeHalf(world);
@@ -72,7 +72,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     expect(await bytes(world)).toEqual(bytesBefore);
   });
 
-  it('L2 leave: Save fails again -> same question with the error; Save works -> S written, leaves, pair agrees, flag off', async () => {
+  it('leave: Save fails again → same question with the error; Save works → S written, leaves, pair agrees, flag off', async () => {
     const world = await createWorld();
 
     await makeHalf(world);
@@ -94,7 +94,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     expect(await direction(world)).toEqual({ from: 'billing', dir: 'backward', agree: true });
   });
 
-  it('L3 mirror (SSD-743): saved reversal, undo, C written back, S fails -> leave asks with the flag, discard ignored; Save -> leaves, agreed', async () => {
+  it('mirror: saved reversal, undo, C written back, S fails → leave asks with the flag; Save → leaves, agreed', async () => {
     const world = await createWorld();
 
     reverse(world);
@@ -118,7 +118,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
   });
 
-  it('L4 select another schema with the flag: discard ignored, the schema stays; Save -> switches, agreed', async () => {
+  it('select another schema with the flag: discard ignored, the schema stays; Save → switches, agreed', async () => {
     const world = await createWorld({ hasOtherSchema: true });
 
     await makeHalf(world);
@@ -135,7 +135,7 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
     expect(await direction(world)).toEqual({ from: 'billing', dir: 'backward', agree: true });
   });
 
-  it('L5 control: a plain edit with S failing (no linked step) -> the usual question, discard leaves', async () => {
+  it('control: a plain edit with S failing (no linked step) → the usual question, discard leaves', async () => {
     const world = await createWorld();
 
     world.open().store.getState().dispatch({ type: 'renameSchema', name: 'Edited' });
@@ -150,8 +150,8 @@ describe('D: C written, S failed — the flag, the leave question without "Don\'
   });
 });
 
-describe('E: SSD-748 C4 — the close guard over the real unsaved work', () => {
-  it('C4 usual question (nothing on disk yet) -> Save writes C, S fails -> asked again WITH the flag; discard ignored', async () => {
+describe('the close guard over the real unsaved work', () => {
+  it('usual question (nothing on disk yet) → Save writes C, S fails → asked again WITH the flag; discard ignored', async () => {
     const world = await createWorld();
 
     reverse(world);
@@ -181,8 +181,8 @@ describe('E: SSD-748 C4 — the close guard over the real unsaved work', () => {
   });
 });
 
-describe('E: SSD-749 symmetric half flag on the real disk', () => {
-  it('D1 (crit 1, M5): saved reversal, undo, Save: C written back, S fails -> flag true, disk disagrees; next Save writes S, agreed, flag false; reopen agrees', async () => {
+describe('symmetric half flag on the real disk', () => {
+  it('saved reversal, undo, Save: C written back, S fails → flag set; the next Save writes S, agreed; reopen agrees', async () => {
     const world = await createWorld();
 
     reverse(world);
@@ -220,7 +220,7 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
   });
 
-  it('D2 (no false flag): reverse -> Save -> undo -> Save, both good: flag false at every checkpoint, disk agrees each time', async () => {
+  it('(no false flag): reverse → Save → undo → Save, both good: flag false at every checkpoint, disk agrees each time', async () => {
     const world = await createWorld();
     const seen: unknown[] = [];
 
@@ -240,8 +240,8 @@ describe('E: SSD-749 symmetric half flag on the real disk', () => {
   });
 });
 
-describe('E: SSD-742c F5 on the real disk through the session', () => {
-  it('D1 (F5 +): F1 -> undo -> Save: writes [C, project.json], S bytes untouched, clean, saved; a second Save writes nothing', async () => {
+describe('on the real disk through the session', () => {
+  it('failed stamp → undo → Save: writes [C, project.json], S untouched, clean, saved; a second Save writes nothing', async () => {
     const world = await createWorld();
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
@@ -275,7 +275,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
-  it('D2 (F5, repeated stamp failure): F1 -> undo -> Save with the stamp failing again -> pair agrees, half off, C still dirty; next Save records it', async () => {
+  it('failed stamp → undo → Save, stamp fails again → pair agrees, half off, C still dirty; next Save records it', async () => {
     const world = await createWorld();
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
@@ -311,7 +311,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
-  it('D3 (F5 series): F1 -> undo -> redo -> Save: C first, then S; reversed pair agrees; clean', async () => {
+  it('failed stamp → undo → redo → Save: C first, then S; reversed pair agrees; clean', async () => {
     const world = await createWorld();
 
     await reverseAndFailStamp(world);
@@ -340,7 +340,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     });
   });
 
-  it('D4 (negative): the C FILE write fails (nothing on disk) -> undo leaves everything clean, no flag, disk untouched', async () => {
+  it('(negative): the C FILE write fails (nothing on disk) → undo leaves everything clean, no flag, disk untouched', async () => {
     const world = await createWorld();
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
     const contractsBefore = await fs.readFile(world.contractsAbsolutePath, 'utf8');
@@ -374,7 +374,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     expect(await fs.readFile(world.contractsAbsolutePath, 'utf8')).toBe(contractsBefore);
   });
 
-  it('D5 (F5, autosave on): F1 -> undo -> the autosave by itself writes C back; S untouched; clean', async () => {
+  it('failed stamp → undo → the autosave by itself writes C back; S untouched; clean', async () => {
     const world = await createWorld({ autosave: true });
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
 
@@ -414,7 +414,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     expect(await fs.readFile(world.schemaAbsolutePath, 'utf8')).toBe(schemaBefore);
   });
 
-  it('X1: undo DURING a good C write (F2 path, no stamp failure) -> after a second Save the pair agrees', async () => {
+  it('undo DURING a good C write → after a second Save the pair agrees', async () => {
     const world = await createWorld();
 
     reverse(world);
@@ -432,7 +432,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     expect((await snap(world)).disk.agree).toBe(true);
   });
 
-  it('X2: F1 -> undo -> redo -> undo -> Save with C file failing -> Save -> clean, saved, agreed', async () => {
+  it('failed stamp → undo → redo → undo → Save with C file failing → Save → clean, saved, agreed', async () => {
     const world = await createWorld();
 
     await reverseAndFailStamp(world);
@@ -465,7 +465,7 @@ describe('E: SSD-742c F5 on the real disk through the session', () => {
     });
   });
 
-  it('X3: F1 -> a plain contracts edit -> undo the edit -> undo the reversal -> Save -> clean, forward pair', async () => {
+  it('failed stamp → a plain contracts edit → undo it → undo the reversal → Save → clean, forward pair', async () => {
     const world = await createWorld();
 
     await reverseAndFailStamp(world);

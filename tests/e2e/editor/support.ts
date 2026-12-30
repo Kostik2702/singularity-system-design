@@ -167,17 +167,19 @@ export async function expectNodesApart(page: Page): Promise<void> {
   }
 
   for (const item of items) {
-    expect(item.x, `${item.name}: левый край в пределах листа`).toBeGreaterThanOrEqual(sheet.x);
-    expect(item.y, `${item.name}: верхний край в пределах листа`).toBeGreaterThanOrEqual(sheet.y);
-    expect(item.x + item.width, `${item.name}: правый край в пределах листа`).toBeLessThanOrEqual(
+    expect(item.x, `${item.name}: left side within the sheet`).toBeGreaterThanOrEqual(sheet.x);
+    expect(item.y, `${item.name}: top side within the sheet`).toBeGreaterThanOrEqual(sheet.y);
+    expect(item.x + item.width, `${item.name}: right side within the sheet`).toBeLessThanOrEqual(
       sheet.x + sheet.width,
     );
-    expect(item.y + item.height, `${item.name}: нижний край в пределах листа`).toBeLessThanOrEqual(
+    expect(item.y + item.height, `${item.name}: bottom side within the sheet`).toBeLessThanOrEqual(
       sheet.y + sheet.height,
     );
 
     if (stamp) {
-      expect(isOverlapping(item, stamp), `${item.name} не лежит на штампе`).toBe(false);
+      expect(isOverlapping(item, stamp), `${item.name} does not lie on the title block`).toBe(
+        false,
+      );
     }
   }
 
@@ -185,7 +187,7 @@ export async function expectNodesApart(page: Page): Promise<void> {
     for (const item of items.slice(i + 1)) {
       expect(
         isOverlapping(first, item),
-        `узлы «${first.name}» и «${item.name}» не перекрываются`,
+        `nodes "${first.name}" and "${item.name}" do not overlap`,
       ).toBe(false);
     }
   }
@@ -383,7 +385,7 @@ export async function replaceEmptySheet(page: Page, text: string): Promise<strin
     [SNAPSHOT_KEY, text] as const,
   );
 
-  expect(written.length, 'в снимке одна пустая схема: её файл заменён').toBe(1);
+  expect(written.length, 'the snapshot has one empty schema: its file is replaced').toBe(1);
 
   return written[0]!;
 }
@@ -406,7 +408,7 @@ export async function rectOf(locator: Locator): Promise<Box> {
 export async function newEdge(page: Page, before: string[]): Promise<string> {
   const added = (await edgeIdsOf(page)).filter((id) => !before.includes(id));
 
-  expect(added, 'ровно одна новая связь').toHaveLength(1);
+  expect(added, 'exactly one new edge').toHaveLength(1);
 
   const [id = ''] = added;
 

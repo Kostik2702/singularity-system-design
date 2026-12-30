@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isSameValue } from './same-value';
 
 describe('sameValue', () => {
-  it('примитивы, в том числе NaN и нули с разным знаком по Object.is', () => {
+  it('primitives, including NaN and zeros of different sign by Object.is', () => {
     const pairs: [unknown, unknown, boolean][] = [
       ['a', 'a', true],
       [1, 1, true],
@@ -22,7 +22,7 @@ describe('sameValue', () => {
     expect(answers).toEqual(pairs);
   });
 
-  it('массивы и простые объекты - по содержимому, на любой глубине', () => {
+  it('arrays and plain objects by content, at any depth', () => {
     const path = (id: string) => ['body', { id }, 'name'];
 
     expect(isSameValue(path('p_1'), path('p_1'))).toBe(true);
@@ -34,7 +34,7 @@ describe('sameValue', () => {
     expect(isSameValue({ a: 1, b: 2 }, { a: 1 })).toBe(false);
   });
 
-  it('ключ с undefined не равен отсутствующему ключу; массив не равен объекту', () => {
+  it('a key with undefined is not a missing key; an array is not an object', () => {
     expect(isSameValue({ a: undefined }, {})).toBe(false);
     expect(isSameValue({}, { a: undefined })).toBe(false);
     expect(isSameValue({ a: 1, b: undefined }, { a: 1, c: undefined })).toBe(false);
@@ -42,7 +42,7 @@ describe('sameValue', () => {
     expect(isSameValue({}, [])).toBe(false);
   });
 
-  it('функции, экземпляры классов и элементы React - только по ссылке', () => {
+  it('functions, class instances and React elements only by reference', () => {
     const field = () => 1;
 
     expect(isSameValue({ run: field }, { run: field })).toBe(true);
@@ -55,7 +55,7 @@ describe('sameValue', () => {
     expect(isSameValue({ node: createElement('b') }, { node: createElement('b') })).toBe(false);
   });
 
-  it('объект без прототипа равен простому объекту с тем же содержимым', () => {
+  it('an object without a prototype equals a plain object with the same content', () => {
     const bare = Object.assign(Object.create(null) as Record<string, number>, { a: 1 });
 
     expect(isSameValue(bare, { a: 1 })).toBe(true);

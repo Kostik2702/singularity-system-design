@@ -51,7 +51,7 @@ function once(one: Window, op: 'list' | 'readBytes', ends: string) {
   });
 }
 
-describe('S-2 the name X gets in the window by a save of Z', () => {
+describe('the name X gets in the window by a save of Z', () => {
   it.each<[string, string, (world: World, one: Window) => Promise<unknown>]>([
     ['the folder is not read', OWN, async (_, one) => one.storage.break('list', 'schemas')],
     [
@@ -107,7 +107,7 @@ describe('S-2 the name X gets in the window by a save of Z', () => {
   });
 });
 
-it('S-3 the name is found without a call to the disk', async () => {
+it('the name is found without a call to the disk', async () => {
   const world = await memoryWorld();
   const one = await world.open();
 
@@ -125,7 +125,7 @@ it('S-3 the name is found without a call to the disk', async () => {
   ]);
 });
 
-describe('S-4 a name of the id that another entry holds is not given', () => {
+describe('a name of the id that another entry holds is not given', () => {
   it.each<[string, string, string]>([
     ['in project.json, in another case', 'schemas/X-SCH-X.json', 'disk'],
     ['in project.json, by the contracts file alone', 'schemas/x-sch-x', 'disk'],
@@ -153,7 +153,7 @@ describe('S-4 a name of the id that another entry holds is not given', () => {
   });
 });
 
-describe('S-5 any stem and any id', () => {
+describe('any stem and any id', () => {
   const lostNames = async (seeds: Seed[]) => {
     const world = await memoryWorld([...seeds, SCHEMA_Z]);
     const one = await world.open();
@@ -268,7 +268,7 @@ describe('S-5 any stem and any id', () => {
   });
 });
 
-it('S-12 Y itself is deleted and the folder is not read: X gets its own name, the files of Y go', async () => {
+it('Y itself is deleted and the folder is not read: X gets its own name, the files of Y go', async () => {
   const world = await memoryWorld();
   const { storage, project } = await world.open();
 
@@ -287,7 +287,7 @@ it('S-12 Y itself is deleted and the folder is not read: X gets its own name, th
   ]);
 });
 
-describe('S-13, S-15 a deletion of X leaves the files of others', () => {
+describe('a deletion of X leaves the files of others', () => {
   interface DeletionCase {
     file: string;
     contracts: string;
@@ -295,12 +295,9 @@ describe('S-13, S-15 a deletion of X leaves the files of others', () => {
   }
 
   it.each<[string, DeletionCase]>([
+    ['under the name of its id', { file: OWN, contracts: OWN_CONTRACTS_PATH, isErased: false }],
     [
-      'S-13 under the name of its id',
-      { file: OWN, contracts: OWN_CONTRACTS_PATH, isErased: false },
-    ],
-    [
-      'S-15 under x-2.json, project.json is erased',
+      'under x-2.json, project.json is erased',
       { file: TWO, contracts: TWO_CONTRACTS_PATH, isErased: true },
     ],
   ])('%s', async (_label, { file, contracts, isErased }) => {
@@ -327,7 +324,7 @@ describe('S-13, S-15 a deletion of X leaves the files of others', () => {
   });
 });
 
-describe('S-14 one more write of the list gives X no file of another', () => {
+describe('one more write of the list gives X no file of another', () => {
   interface TroubleCase {
     content: string;
     trouble: 'list' | 'readBytes';
@@ -370,7 +367,7 @@ describe('S-14 one more write of the list gives X no file of another', () => {
   });
 });
 
-describe('every run of a save answers for itself (G-18)', () => {
+describe('every run of a save answers for itself', () => {
   const NEW = 'schemas/new.json';
   const point = (world: World) =>
     world.edit((all) => [
@@ -449,7 +446,7 @@ describe('every run of a save answers for itself (G-18)', () => {
   });
 });
 
-describe('AC-10 what lies under a name of the id is not taken for the file of X', () => {
+describe('what lies under a name of the id is not taken for the file of X', () => {
   const OF_X = {
     sheet: toJsonText(schemaOf(SCHEMA_X.id, 'x', 'before')),
     doc: toJsonText(contractsOf(SCHEMA_X.id)),
@@ -647,7 +644,7 @@ describe('AC-10 what lies under a name of the id is not taken for the file of X'
   });
 });
 
-describe('AC-10 a former name with nothing before the id, or with hyphens in front', () => {
+describe('a former name with nothing before the id, or with hyphens in front', () => {
   it.each<[string, string]>([
     ['schemas/-.json', 'schema-sch-x'],
     ['schemas/.json', 'schema-sch-x'],

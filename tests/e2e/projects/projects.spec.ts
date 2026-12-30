@@ -22,8 +22,8 @@ async function expectSheet(
   await expect(edges(page)).toHaveCount(edgeCount);
 }
 
-test.describe('проекты: сквозной сценарий', () => {
-  test('P1: свежий запуск — строк нет, созданный проект открывается и после возврата есть в списке', async ({
+test.describe('projects: end-to-end scenario', () => {
+  test('a fresh start has no rows; a created project opens and is in the list after going back', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -35,7 +35,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await expect(rows(page)).toHaveCount(1);
   });
 
-  test('P2: проект → схема → узлы и связь → к списку → открыть снова: данные на месте', async ({
+  test('project, schema, nodes and an edge, to the list, reopen: the data is there', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -58,9 +58,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await expect(byTestId(page, 'title-block')).toContainText('Chat');
   });
 
-  test('P3: то же после перезагрузки страницы между возвратом и повторным открытием', async ({
-    page,
-  }) => {
+  test('the same with a page reload between going back and reopening', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Chat');
     await backToProjects(page);
@@ -76,7 +74,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await expectSheet(page, { nodeCount: 2, edgeCount: 1 });
   });
 
-  test('P4: данные двух проектов не смешиваются', async ({ page }) => {
+  test('the data of two projects does not mix', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'One');
     await backToProjects(page);
@@ -105,7 +103,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await expect(nodeByName(page, 'One-A')).toHaveCount(0);
   });
 
-  test('P5: два проекта с одинаковым именем — две строки, данные не смешаны', async ({ page }) => {
+  test('two projects with the same name give two rows with separate data', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Same');
     await backToProjects(page);
@@ -130,7 +128,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await expectSheet(page, { nodeCount: 2, edgeCount: 1 });
   });
 
-  test('P6: пустое и пробельное имя проект не создаёт', async ({ page }) => {
+  test('an empty or blank name creates no project', async ({ page }) => {
     await gotoProjects(page);
     await byTestId(page, 'create-project').click();
     const dialog = page.getByRole('dialog');
@@ -153,7 +151,7 @@ test.describe('проекты: сквозной сценарий', () => {
     await expect(rows(page)).toHaveCount(1);
   });
 
-  test('P6b: отмена создания проекта ничего не создаёт', async ({ page }) => {
+  test('cancelling project creation creates nothing', async ({ page }) => {
     await gotoProjects(page);
     await byTestId(page, 'create-project').click();
     await page.getByRole('dialog').locator('input').fill('Never');

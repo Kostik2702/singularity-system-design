@@ -142,7 +142,7 @@ describe.each(KINDS)('[%s]', (kind) => {
         await world.remove('project.json');
       },
     ],
-  ])('S-10 what is of another under the own name is not written over: %s', async (_, arrange) => {
+  ])('what is of another under the own name is not written over: %s', async (_, arrange) => {
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B, SCHEMA_C]);
     const one = await world.open();
     const own = await world.get(SCHEMA_A.file);
@@ -173,7 +173,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     ],
     ['is not JSON', (world) => world.put('project.json', '<<<<<<< HEAD\n')],
     ['cannot be read', async (_, one) => one.storage.break('readText', 'project.json')],
-  ])('S-11 project.json %s, the file is of another', async (_, breakIt) => {
+  ])('project.json %s, the file is of another', async (_, breakIt) => {
     const schemaY: Seed = { id: 'sch_y', name: 'x', file: SCHEMA_X.file };
     const world = await createWorld(kind, [schemaY, SCHEMA_Z]);
     const one = await world.open();
@@ -188,7 +188,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     expect(refusal.error.path).toBe(world.path('project.json'));
   });
 
-  it('S-11 project.json has entries of X and Y with one file, the file is of X: Y goes beside (SSD-796)', async () => {
+  it('project.json has entries of X and Y with one file, the file is of X: Y goes beside', async () => {
     const schemaY: Seed = { id: 'sch_y', name: 'x', file: SCHEMA_X.file };
     const world = await createWorld(kind, [schemaY, SCHEMA_Z]);
     const one = await world.open();
@@ -230,7 +230,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       'a write of the own contracts',
       { reads: 1, writes: 0, act: (one) => one.contracts(SCHEMA_X.id, '/edit') },
     ],
-  ])('S-27 the calls of ordinary work: %s', async (_, { reads, writes, act }) => {
+  ])('the calls of ordinary work: %s', async (_, { reads, writes, act }) => {
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -273,7 +273,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   for (const { label, op, code, arrange, act } of FILES.flatMap(([label, code, arrange]) =>
     CONTRACTS.map(([op, act]) => ({ label, op, code, arrange, act })),
   )) {
-    it(`S-37 the entry is whole, ${label}: window 1 ${op}, ${code}`, async () => {
+    it(`the entry is whole, ${label}: window 1 ${op}, ${code}`, async () => {
       const world = await createWorld(kind);
       const one = await world.open();
 
@@ -285,7 +285,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     });
   }
 
-  it.each(FILES)('S-44 the entry is whole, %s: the save is refused, %s', async (_, code, act) => {
+  it.each(FILES)('the entry is whole, %s: the save is refused, %s', async (_, code, act) => {
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -295,7 +295,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     expect(refusal.error.path).toBe(world.path(SCHEMA_X.file));
   });
 
-  it('S-45 a rename does not write into the file of another', async () => {
+  it('a rename does not write into the file of another', async () => {
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -311,7 +311,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   });
 
   it.each([true, false])(
-    'S-46 the schema files of X and Z are swapped, project.json is there: %s',
+    'the schema files of X and Z are swapped, project.json is there: %s',
     async (isThere) => {
       for (const [label, act] of CONTRACTS) {
         const world = await createWorld(kind);
@@ -353,7 +353,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       [false, true].map((isRenamed) => [title, isRenamed, { act, more }] as const),
     ),
   )(
-    'S-49 the entries of A and B are swapped, the files are not: window 1 %s (the third renamed before: %s)',
+    'the entries of A and B are swapped, the files are not: window 1 %s (the third renamed before: %s)',
     async (_, isRenamed, { act, more }) => {
       const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B, SCHEMA_D]);
       const one = await world.open();
@@ -502,7 +502,7 @@ describe.each(KINDS)('[%s]', (kind) => {
       },
     ],
   ])(
-    'S-56 the entry of X is gone, x.json is %s',
+    'the entry of X is gone, x.json is %s',
     async (_, { schema, contracts, isStaying, isContractsStaying }) => {
       const world = await createWorld(kind);
       const one = await world.open();
@@ -531,7 +531,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     },
   );
 
-  it('FR-20 a file that is not there or cannot be read, a folder in its place', async () => {
+  it('a file that is not there or cannot be read, a folder in its place', async () => {
     for (const file of [SCHEMA_X.file, CONTRACTS_PATH_X]) {
       for (const what of ['gone', 'unreadable', 'folder'] as const) {
         const world = await createWorld(kind);
@@ -562,7 +562,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     }
   });
 
-  it('FR-20 the entry goes during the deletion, right before its only read of project.json', async () => {
+  it('the entry goes during the deletion, right before its only read of project.json', async () => {
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -581,7 +581,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     ).toEqual(['readText', 'writeText']);
   });
 
-  it('FR-20 its files are held by another entry: nothing under them is touched', async () => {
+  it('its files are held by another entry: nothing under them is touched', async () => {
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -603,7 +603,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   it.each<[string, (world: World) => Promise<unknown>]>([
     ['the entry is there', async () => {}],
     ['no project.json', (world) => world.remove('project.json')],
-  ])('SSD-777 is as it was but for the contracts of others (SSD-804), %s', async (_, arrange) => {
+  ])('is as it was but for the contracts of others, %s', async (_, arrange) => {
     const rows: [string, string, boolean, boolean][] = [
       // The contracts of a schema that is not in the project stay
       [third, toJsonText(contractsOf('sch_third')), false, true],
@@ -628,7 +628,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     }
   });
 
-  it('FR-20 project.json cannot be read: the deletion is refused, nothing goes', async () => {
+  it('project.json cannot be read: the deletion is refused, nothing goes', async () => {
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -644,7 +644,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     await refused(two.world, { code: 'manifest_unreadable' }, () => two.one.drop(SCHEMA_X.id));
   });
 
-  describe('G-51 the contracts the user was told about lie elsewhere by now', () => {
+  describe('the contracts the user was told about lie elsewhere by now', () => {
     const MOVED = 'schemas/moved.json';
     const MOVED_CONTRACTS = 'schemas/moved.contracts.json';
 
@@ -728,7 +728,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     });
   });
 
-  it('FR-14 (1) a document of another schema is refused before any reading', async () => {
+  it('a document of another schema is refused before any reading', async () => {
     const world = await createWorld(kind);
     const one = await world.open();
     const { saveContracts } = await import('@/storage/projects');

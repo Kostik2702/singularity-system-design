@@ -37,8 +37,8 @@ function unique(names: string[]) {
   expect(new Set(names).size).toBe(names.length);
 }
 
-describe('имена кнопок копирования на карточке различимы (WCAG 2.4.6)', () => {
-  it('HTTP: запрос и ответы 200 и 409 с примерами', async () => {
+describe('the names of the copy buttons on a card are distinct', () => {
+  it('HTTP: the request and the 200 and 409 responses with examples', async () => {
     const names = await copyNames(
       'http',
       http('c1', {
@@ -60,7 +60,7 @@ describe('имена кнопок копирования на карточке �
     expect(screen.getAllByRole('button', { name: /^Copy:/ })[0]!.textContent).toBe('Copy');
   });
 
-  it('ru: видимый текст «Копировать», имя с подписью и кодом', async () => {
+  it('ru: the visible text "Копировать", the name with the caption and the code', async () => {
     const names = await copyNames(
       'http',
       http('c1', {
@@ -73,7 +73,7 @@ describe('имена кнопок копирования на карточке �
     expect(names).toEqual(['Копировать: Пример тела ответа, 409']);
   });
 
-  it('gRPC: запрос и ответ', async () => {
+  it('gRPC: the request and the response', async () => {
     const names = await copyNames('grpc', {
       id: 'g1',
       form: 'grpc',
@@ -88,7 +88,7 @@ describe('имена кнопок копирования на карточке �
     unique(names);
   });
 
-  it('WebSocket: сообщение и ответы с кодом-именем', async () => {
+  it('WebSocket: a message and responses with a code name', async () => {
     const names = await copyNames('websocket', {
       id: 'w1',
       form: 'websocket',
@@ -107,7 +107,7 @@ describe('имена кнопок копирования на карточке �
     unique(names);
   });
 
-  it('обобщённая форма (неизвестный тип связи): входной и выходной примеры', async () => {
+  it('the generic form (unknown edge type): the input and output examples', async () => {
     const generic = await copyNames('custom', {
       id: 'x1',
       form: 'generic',
@@ -120,7 +120,7 @@ describe('имена кнопок копирования на карточке �
     unique(generic);
   });
 
-  it('одинаковые имена получают порядковый номер: два ответа WebSocket с одним name', async () => {
+  it('equal names get an ordinal number: two WebSocket responses with one name', async () => {
     const names = await copyNames('websocket', {
       id: 'w1',
       form: 'websocket',
@@ -138,7 +138,7 @@ describe('имена кнопок копирования на карточке �
     ]);
   });
 
-  it('два HTTP-ответа без status: номера (1), (2); неповторяющееся имя без номера', async () => {
+  it('two HTTP responses without a status get numbers 1 and 2; a name that does not repeat has no number', async () => {
     const names = await copyNames(
       'http',
       http('c1', {
@@ -157,7 +157,7 @@ describe('имена кнопок копирования на карточке �
     ]);
   });
 
-  it('сырой JSON неописанной формы: имя — подпись блока', async () => {
+  it('raw JSON of an undescribed form: the name is the block caption', async () => {
     const user = userEvent.setup();
 
     mount(
@@ -177,7 +177,7 @@ describe('имена кнопок копирования на карточке �
     expect(raw.map((button) => button.getAttribute('aria-label'))).toEqual(['Copy: http']);
   });
 
-  it('буквальная подпись «Ack (1)» занята: номер пропускает её, все имена уникальны', async () => {
+  it('a literal caption already holds number 1 of "Ack": the numbering skips it, all names are unique', async () => {
     const names = await copyNames('websocket', {
       id: 'w1',
       form: 'websocket',
@@ -198,7 +198,7 @@ describe('имена кнопок копирования на карточке �
     unique(names);
   });
 
-  it('подписи, отличающиеся только пробелами, различимы по доступному имени (accname)', async () => {
+  it('captions that differ only in spaces are told apart by the accessible name (accname)', async () => {
     const names = await copyNames('websocket', {
       id: 'w1',
       form: 'websocket',
@@ -219,7 +219,7 @@ describe('имена кнопок копирования на карточке �
     unique(names);
   });
 
-  it('«Ack  (1)» с двойным пробелом занимает имя «Ack (1)»: номера двух «Ack» его пропускают', async () => {
+  it('a double-spaced literal caption holds number 1 of "Ack": the two "Ack" captions skip it', async () => {
     const names = await copyNames('websocket', {
       id: 'w1',
       form: 'websocket',
@@ -240,7 +240,7 @@ describe('имена кнопок копирования на карточке �
     unique(names);
   });
 
-  it('табуляция и перевод строки внутри подписи сводятся к пробелу: «Ack\\tx», «Ack x», «Ack\\nx» — (1)–(3)', async () => {
+  it('tab and line break in a caption collapse to a space: "Ack\\tx", "Ack x", "Ack\\nx" are numbered one to three', async () => {
     const names = await copyNames('websocket', {
       id: 'w1',
       form: 'websocket',
@@ -261,7 +261,7 @@ describe('имена кнопок копирования на карточке �
     unique(names);
   });
 
-  it('«Ack\\t (1)» (после сведения пробелов — «Ack (1)») занимает номер: два «Ack» получают (2) и (3)', async () => {
+  it('a literal caption with a tab holds number 1 of "Ack" once spaces collapse: the two "Ack" get 2 and 3', async () => {
     const names = await copyNames('websocket', {
       id: 'w1',
       form: 'websocket',

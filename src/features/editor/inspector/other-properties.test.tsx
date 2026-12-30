@@ -105,8 +105,8 @@ function pairs(element: HTMLElement) {
   ]);
 }
 
-describe('Inspector: прочие свойства узла', () => {
-  it('показывает props вне полей типа и незнакомый ключ узла, в порядке файла; tech не попадает', () => {
+describe('Inspector: other properties of a node', () => {
+  it('shows props outside the type fields and an unknown node key, in file order; tech is left out', () => {
     render(<Harness selection={nodeSelection('n1')} />);
     const element = block()!;
 
@@ -120,7 +120,7 @@ describe('Inspector: прочие свойства узла', () => {
     expect(element.textContent).toContain('только чтение');
   });
 
-  it('значения не строки показаны как JSON', () => {
+  it('non-string values are shown as JSON', () => {
     render(<Harness selection={nodeSelection('n1')} />);
     const pairList = pairs(block()!);
 
@@ -129,7 +129,7 @@ describe('Inspector: прочие свойства узла', () => {
     expect(pairList[3]![1]).toBe('null');
   });
 
-  it('строка с разметкой показана дословно как текст', () => {
+  it('a string with markup is shown verbatim as text', () => {
     render(<Harness selection={nodeSelection('n4')} />);
     const element = block()!;
 
@@ -137,7 +137,7 @@ describe('Inspector: прочие свойства узла', () => {
     expect(element.querySelector('b')).toBeNull();
   });
 
-  it('без незнакомых данных блока нет', () => {
+  it('without unknown data there is no block', () => {
     const { unmount } = render(<Harness selection={nodeSelection('n2')} />);
 
     expect(block()).toBeNull();
@@ -146,7 +146,7 @@ describe('Inspector: прочие свойства узла', () => {
     expect(block()).toBeNull();
   });
 
-  it('правка названия не теряет незнакомые данные ни в схеме, ни в блоке', async () => {
+  it('editing the name keeps unknown data both in the schema and in the block', async () => {
     const spy = vi.fn();
 
     function handleUpdateNode(id: string, patch: Parameters<typeof updateNode>[2]) {
@@ -171,7 +171,7 @@ describe('Inspector: прочие свойства узла', () => {
     expect(spy.mock.lastCall![0]).toMatchObject({ future: 42, props: base.nodes[0]!.props });
   });
 
-  it('правка названия и поля типа оставляет блок прежним', async () => {
+  it('editing the name and a type field leaves the block as it was', async () => {
     render(<Harness selection={nodeSelection('n1')} />);
     const before = pairs(block()!);
 
@@ -182,9 +182,9 @@ describe('Inspector: прочие свойства узла', () => {
   });
 });
 
-describe('Inspector: прочие свойства связи', () => {
+describe('Inspector: other properties of an edge', () => {
   // The registry gives edge types no fields, so every prop of an edge is an other property.
-  it('показывает props и незнакомый ключ связи; известные ключи связи не попадают', () => {
+  it('shows props and an unknown edge key; the known edge keys are left out', () => {
     render(<Harness selection={edgeSelection('e1')} />);
     const element = block()!;
 
@@ -195,12 +195,12 @@ describe('Inspector: прочие свойства связи', () => {
     ]);
   });
 
-  it('без незнакомых данных блока нет', () => {
+  it('without unknown data there is no block', () => {
     render(<Harness selection={edgeSelection('e2')} />);
     expect(block()).toBeNull();
   });
 
-  it('правка названия не теряет незнакомые данные', async () => {
+  it('editing the name keeps unknown data', async () => {
     render(<Harness selection={edgeSelection('e1')} />);
     const before = pairs(block()!);
 
@@ -209,8 +209,8 @@ describe('Inspector: прочие свойства связи', () => {
   });
 });
 
-describe('срез панели с незнакомыми ключами', () => {
-  it('узел в срезе - тот же объект, а правка чужого узла не даёт новый срез', () => {
+describe('the panel slice with unknown keys', () => {
+  it('the node in the slice is the same object, and an edit of another node gives no new slice', () => {
     const selection = nodeSelection('n1');
     const first = inspectorView(base, selection);
 
@@ -224,13 +224,13 @@ describe('срез панели с незнакомыми ключами', () =>
   });
 });
 
-describe('числа, которые приложение не понимает (SSD-844)', () => {
+describe('numbers the app does not understand', () => {
   const textsOf = (json: string) =>
     otherNodeProperties(JSON.parse(markExactNumbers(json)) as Record<string, unknown>, [
       'tech',
     ]).map((property) => property.text);
 
-  it('показаны теми же знаками, что в файле, остальные как раньше', () => {
+  it('are shown with the same characters as in the file, the rest as before', () => {
     const json =
       '{"props":{"ticket":12345678901234567890,"ratio":0.1234567890123456789,' +
       '"text":"12345678901234567890","count":1.0},"ext":{"l":[1e400,-0]}}';
@@ -244,7 +244,7 @@ describe('числа, которые приложение не понимает 
     ]);
   });
 
-  it('строка с видом метки остаётся строкой', () => {
+  it('a string that looks like the mark stays a string', () => {
     const text = '{"\\u0000n": "1e400"}';
 
     expect(textsOf(JSON.stringify({ props: { v: text, o: { v: text } } }))).toEqual([

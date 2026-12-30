@@ -50,7 +50,7 @@ function Example({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
 }
 
 describe('Dialog', () => {
-  it('закрыт, пока не нажата кнопка; потом показывает заголовок, тело и кнопки', async () => {
+  it('stays closed until the button is pressed; then shows the title, body and buttons', async () => {
     render(<Example />);
     expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
@@ -61,7 +61,7 @@ describe('Dialog', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
   });
 
-  it('закрывается по Esc и возвращает фокус на открывшую кнопку', async () => {
+  it('closes on Esc and returns focus to the button that opened it', async () => {
     const onOpenChange = vi.fn();
 
     render(<Example onOpenChange={onOpenChange} />);
@@ -75,7 +75,7 @@ describe('Dialog', () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
-  it('закрывающая кнопка закрывает окно и возвращает фокус', async () => {
+  it('the close button closes the dialog and returns focus', async () => {
     render(<Example />);
     const opener = screen.getByRole('button', { name: 'Open' });
 
@@ -85,7 +85,7 @@ describe('Dialog', () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
-  it('Tab и Shift+Tab не выходят из окна, внешние кнопки скрыты', async () => {
+  it('Tab and Shift+Tab do not leave the dialog, outside buttons are hidden', async () => {
     render(
       <>
         <Button>Before</Button>
@@ -123,7 +123,7 @@ describe('Dialog', () => {
     }
   });
 
-  it('без описания рендерится без предупреждений', async () => {
+  it('renders without a description and without warnings', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -137,7 +137,7 @@ describe('Dialog', () => {
     error.mockRestore();
   });
 
-  it('inline-окно не держит фокус: Tab с последней кнопки уходит наружу, Shift+Tab с первой тоже', async () => {
+  it('an inline dialog does not trap focus: Tab leaves from the last button, Shift+Tab from the first', async () => {
     render(
       <>
         <Button>Before</Button>
@@ -178,20 +178,20 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Before' }));
   });
 
-  it('inline-окно скрыто при open=false', () => {
+  it('an inline dialog is hidden when open=false', () => {
     render(<Dialog isInline open={false} title="Hidden" />);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('inline-окно не закрывается по Esc, если значение управляется снаружи', async () => {
+  it('an inline dialog does not close on Esc when the value is controlled from outside', async () => {
     render(<Dialog isInline open title="Static" />);
     await userEvent.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Static' })).toBeTruthy();
   });
 });
 
-describe('Dialog без trigger: возврат фокуса', () => {
-  it('Esc возвращает фокус на кнопку, открывшую окно', async () => {
+describe('Dialog without trigger: focus return', () => {
+  it('Esc returns focus to the button that opened the dialog', async () => {
     render(<Controlled />);
     const opener = screen.getByRole('button', { name: 'Settings' });
 
@@ -202,7 +202,7 @@ describe('Dialog без trigger: возврат фокуса', () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
-  it('кнопка действия возвращает фокус на кнопку, открывшую окно', async () => {
+  it('the action button returns focus to the button that opened the dialog', async () => {
     render(<Controlled />);
     const opener = screen.getByRole('button', { name: 'Settings' });
 
@@ -212,7 +212,7 @@ describe('Dialog без trigger: возврат фокуса', () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
-  it('если элемент удалён из документа к закрытию — без ошибок', async () => {
+  it('if the element is removed from the document by the time of closing, there are no errors', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const opener = document.createElement('button');
 
@@ -230,14 +230,14 @@ describe('Dialog без trigger: возврат фокуса', () => {
   });
 });
 
-describe('Dialog, открытый из пункта Select: возврат фокуса', () => {
+describe('Dialog opened from a Select option: focus return', () => {
   const closers: [string, () => Promise<unknown>][] = [
-    ['Отмена', () => userEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['Cancel', () => userEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
     ['Esc', () => userEvent.keyboard('{Escape}')],
-    ['подтверждение', () => userEvent.click(screen.getByRole('button', { name: 'Change' }))],
+    ['confirm', () => userEvent.click(screen.getByRole('button', { name: 'Change' }))],
   ];
 
-  it.each(closers)('%s: фокус на триггере списка, не на body', async (_name, close) => {
+  it.each(closers)('%s: focus is on the list trigger, not on body', async (_name, close) => {
     render(<FromSelect />);
     const trigger = screen.getByRole('combobox', { name: 'Type' });
 
@@ -256,7 +256,7 @@ describe('Dialog, открытый из пункта Select: возврат фо
 describe('Dialog size', () => {
   const inlineProps = { isInline: true, open: true, title: 'T' } as const;
 
-  it('по умолчанию окно прежней ширины 384px (w-96)', () => {
+  it('by default the dialog has its former width of 384px (w-96)', () => {
     render(<Dialog {...inlineProps} />);
     const className = screen.getByRole('dialog').className;
 
@@ -264,7 +264,7 @@ describe('Dialog size', () => {
     expect(className).not.toContain('w-150');
   });
 
-  it('size="lg" даёт 600px (w-150) и сохраняет max-w-full', () => {
+  it('size="lg" gives 600px (w-150) and keeps max-w-full', () => {
     render(<Dialog {...inlineProps} size="lg" />);
     const className = screen.getByRole('dialog').className;
 
@@ -273,36 +273,36 @@ describe('Dialog size', () => {
     expect(className).not.toContain('w-96');
   });
 
-  it('size="lg" действует и у окна в портале', async () => {
+  it('size="lg" applies to a dialog in a portal too', async () => {
     render(<Dialog defaultOpen title="T" size="lg" />);
     expect(screen.getByRole('dialog').className).toContain('w-150');
   });
 });
 
 describe('Dialog data-testid', () => {
-  it('в портале маркер стоит на самой панели (role=dialog)', () => {
+  it('in a portal the marker is on the panel itself (role=dialog)', () => {
     render(<Dialog defaultOpen title="T" data-testid="panel" />);
     expect(screen.getByTestId('panel')).toBe(screen.getByRole('dialog'));
   });
 
-  it('у inline-окна маркер тоже на панели', () => {
+  it('an inline dialog has the marker on the panel too', () => {
     render(<Dialog isInline open title="T" data-testid="panel" />);
     expect(screen.getByTestId('panel')).toBe(screen.getByRole('dialog'));
   });
 
-  it('без пропа на панели нет data-testid', () => {
+  it('without the prop the panel has no data-testid', () => {
     render(<Dialog defaultOpen title="T" />);
     expect(screen.getByRole('dialog').hasAttribute('data-testid')).toBe(false);
   });
 });
 
-describe('Dialog: длинное слово и высокое окно', () => {
+describe('Dialog: a long word and a tall dialog', () => {
   const panels: [string, boolean][] = [
-    ['в портале', false],
+    ['in a portal', false],
     ['inline', true],
   ];
 
-  it.each(panels)('%s: панель переносит слово, которое не помещается', (_name, isInline) => {
+  it.each(panels)('%s: the panel wraps a word that does not fit', (_name, isInline) => {
     render(<Dialog isInline={isInline} open title="T" />);
     const className = screen.getByRole('dialog').className.split(' ');
 
@@ -312,18 +312,21 @@ describe('Dialog: длинное слово и высокое окно', () => {
     expect(className).not.toContain('wrap-anywhere');
   });
 
-  it.each(panels)('%s: панель не выше экрана и прокручивается целиком', (_name, isInline) => {
-    render(<Dialog isInline={isInline} open title="T" />);
-    const className = screen.getByRole('dialog').className.split(' ');
+  it.each(panels)(
+    '%s: the panel is no taller than the screen and scrolls as a whole',
+    (_name, isInline) => {
+      render(<Dialog isInline={isInline} open title="T" />);
+      const className = screen.getByRole('dialog').className.split(' ');
 
-    expect(className).toContain('max-h-full');
-    expect(className).toContain('overflow-y-auto');
-    // The column does not squeeze its content when the dialog hits the screen height
-    expect(className).toContain('*:shrink-0');
-  });
+      expect(className).toContain('max-h-full');
+      expect(className).toContain('overflow-y-auto');
+      // The column does not squeeze its content when the dialog hits the screen height
+      expect(className).toContain('*:shrink-0');
+    },
+  );
 });
 
-describe('Dialog: прокручивается только тело', () => {
+describe('Dialog: only the body scrolls', () => {
   const props = {
     open: true,
     title: 'T',
@@ -332,20 +335,23 @@ describe('Dialog: прокручивается только тело', () => {
   } as const;
   const classes = (element: Element) => element.className.split(' ');
 
-  it.each([false, true])('без признака тело лежит прямо в панели (inline=%s)', (isInline) => {
-    render(
-      <Dialog {...props} isInline={isInline}>
-        <p>body</p>
-      </Dialog>,
-    );
-    const panel = screen.getByRole('dialog');
+  it.each([false, true])(
+    'without the flag the body sits directly in the panel (inline=%s)',
+    (isInline) => {
+      render(
+        <Dialog {...props} isInline={isInline}>
+          <p>body</p>
+        </Dialog>,
+      );
+      const panel = screen.getByRole('dialog');
 
-    expect(screen.getByText('body').parentElement).toBe(panel);
-    expect(classes(panel)).toContain('max-h-full');
-    expect(classes(panel)).not.toContain('scroll-p-1');
-  });
+      expect(screen.getByText('body').parentElement).toBe(panel);
+      expect(classes(panel)).toContain('max-h-full');
+      expect(classes(panel)).not.toContain('scroll-p-1');
+    },
+  );
 
-  it.each([false, true])('с признаком прокручивается обёртка тела (inline=%s)', (isInline) => {
+  it.each([false, true])('with the flag the body wrapper scrolls (inline=%s)', (isInline) => {
     render(
       <Dialog {...props} isInline={isInline} isBodyScrollable>
         <p>body</p>
@@ -368,7 +374,7 @@ describe('Dialog: прокручивается только тело', () => {
     expect(classes(panel)).toContain('scroll-p-1');
   });
 
-  it('с признаком без тела пустой обёртки нет', () => {
+  it('with the flag and no body there is no empty wrapper', () => {
     render(<Dialog isInline open title="T" isBodyScrollable />);
     expect(screen.getByRole('dialog').querySelector('div')).toBeNull();
   });

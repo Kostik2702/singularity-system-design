@@ -200,7 +200,7 @@ async function expectCommonRow(
 }
 
 for (const language of LANGUAGES) {
-  test(`S-1, S-9 ${language}: a common row, the schemas that stay open with what is theirs, the bar`, async ({
+  test(`${language}: a common row, the schemas that stay open with what is theirs, the bar`, async ({
     page,
   }) => {
     const files = await start(page, { language });
@@ -233,7 +233,7 @@ async function expectSavedAfterMove(page: Page): Promise<void> {
   await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
 }
 
-test('S-21, S-11: only the close button takes the bar away; after a save the next opening has none', async ({
+test('only the close button takes the bar away; after a save the next opening has none', async ({
   page,
 }) => {
   await open(page);
@@ -342,7 +342,7 @@ for (const theme of THEMES) {
     ['uk', 'contracts'],
     ['en', 'schema'],
   ] as const) {
-    test(`S-24 ${language}, ${view}, ${theme}: long names in the window 960x600`, async ({
+    test(`${language}, ${view}, ${theme}: long names in the window 960x600`, async ({
       page,
     }, info) => {
       await open(page, { language, theme, entries: many(2) });
@@ -424,7 +424,7 @@ for (const view of ['schema', 'contracts'] as const) {
   });
 }
 
-test('S-25 the close button pressed with Enter: where the focus goes', async ({ page }) => {
+test('the close button pressed with Enter: where the focus goes', async ({ page }) => {
   await open(page, {
     entries: [
       SCHEMA_Z,
@@ -455,7 +455,7 @@ test('S-25 the close button pressed with Enter: where the focus goes', async ({ 
   await expect(page.getByRole('button', { name: texts.en.toList })).toBeFocused();
 });
 
-test('S-25 no schema has opened: the first row takes the focus', async ({ page }) => {
+test('no schema has opened: the first row takes the focus', async ({ page }) => {
   await start(page, { entries: [SCHEMA_X, SCHEMA_Y, SCHEMA_Z] });
   await page.evaluate(
     ([path, text]) =>

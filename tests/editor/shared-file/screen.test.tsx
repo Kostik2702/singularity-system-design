@@ -259,7 +259,7 @@ function twoOwners(world: World) {
 }
 
 describe('the list of projects', () => {
-  it('S-5 the shared file cannot be read: the text of a project that was not read, and back again', async () => {
+  it('the shared file cannot be read: the text of a project that was not read, and back again', async () => {
     const { world, tap, user } = await start({}, { prepare: sound });
 
     expect(rowOf('Shop').textContent).toContain('2 схемы');
@@ -287,7 +287,7 @@ describe('the list of projects', () => {
     expect(listed()).toEqual([SCHEMA_Z.name, SCHEMA_Y.name]);
   });
 
-  it('S-9 a broken project is a common row, first by its date, and opens', async () => {
+  it('a broken project is a common row, first by its date, and opens', async () => {
     const { user } = await start(TWO, {
       prepare: async (world) => {
         await twoOwners(world);
@@ -308,7 +308,7 @@ describe('the list of projects', () => {
   });
 });
 
-it('S-10 looking, and a save without edits, writes nothing; the bar comes at every opening', async () => {
+it('looking, and a save without edits, writes nothing; the bar comes at every opening', async () => {
   const { world, tap, user } = await start({}, { prepare: (at) => putContracts(at, SCHEMA_Y) });
 
   await world.put('schemas/.x.json.0123abcd.tmp', 'half');
@@ -336,7 +336,7 @@ it('S-10 looking, and a save without edits, writes nothing; the bar comes at eve
   expect(tap.log.filter((call) => /^write/.test(call.op))).not.toEqual([]);
 });
 
-it('S-11 Y is saved: project.json is put right, the bar stays till the project is left and never comes again', async () => {
+it('Y is saved: project.json is put right, the bar stays till the project is left and never comes again', async () => {
   const { world, user } = await open();
 
   await pick(user, SCHEMA_Y.name);
@@ -350,7 +350,7 @@ it('S-11 Y is saved: project.json is put right, the bar stays till the project i
   expect(listed()).toEqual([SCHEMA_Z.name, SCHEMA_Y.name]);
 });
 
-it('S-13 the rename is refused: the common error beside the bar, and the bar at the next opening', async () => {
+it('the rename is refused: the common error beside the bar, and the bar at the next opening', async () => {
   const { world, tap, user } = await open();
   const before = await world.snap();
 
@@ -385,7 +385,7 @@ it.each<[string, HeldCase]>([
     'X is in the file, Y in the window',
     { inside: SCHEMA_X, held: SCHEMA_Y, left: [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id] },
   ],
-])('S-16 %s: the edits go to a schema of their own', async (_, { inside, held, left }) => {
+])('%s: the edits go to a schema of their own', async (_, { inside, held, left }) => {
   const { world, user } = await open({
     entries: held === SCHEMA_X ? [SCHEMA_X, SCHEMA_Z] : [SCHEMA_Z, SCHEMA_Y],
     inside: held,
@@ -407,7 +407,7 @@ it.each<[string, HeldCase]>([
   expect(bars()).toEqual([]);
 });
 
-it('S-18 the contracts of Y beside the sheet of X: not shown, then in a copy told once, the bar stays', async () => {
+it('the contracts of Y beside the sheet of X: not shown, then in a copy told once, the bar stays', async () => {
   const theirs = `\uFEFF${toJsonText({ 'x-team': 'платежи', ...contractsOf(SCHEMA_Y.id, '/of/other') })}`;
   const { world, user } = await open(
     { inside: SCHEMA_X },
@@ -449,7 +449,7 @@ describe('the bar', () => {
     ['ru', 'Оплата', ['Заказы']],
     ['en', '<b>Pay</b> {{file}}', ['Orders', '$t(common.delete)']],
     ['uk', 'Замовлення', ['Замовлення', 'Замовлення']],
-  ])('S-20 %s: the text letter by letter', async (language, kept, removed) => {
+  ])('%s: the text letter by letter', async (language, kept, removed) => {
     const entries = [
       ...removed.map((name, i) => createSeed(`sch_r${i}`, name, SHARED)),
       { ...SCHEMA_Y, name: kept },
@@ -466,52 +466,49 @@ describe('the bar', () => {
   it.each([
     ['is there', 1],
     ['was closed', 0],
-  ])(
-    'S-21 the bar %s: no other action changes that; another project has none',
-    async (_, count) => {
-      const { world, user } = await start({}, { prepare: sound });
+  ])('the bar %s: no other action changes that; another project has none', async (_, count) => {
+    const { world, user } = await start({}, { prepare: sound });
 
-      await enter(user);
-      await screen.findByTestId('title-block');
+    await enter(user);
+    await screen.findByTestId('title-block');
 
-      if (count === 0) {
-        await user.click(closerOf('project.json'));
-      }
+    if (count === 0) {
+      await user.click(closerOf('project.json'));
+    }
 
-      const same = () => expect(bars()).toEqual(count === 1 ? [USUAL] : []);
+    const same = () => expect(bars()).toEqual(count === 1 ? [USUAL] : []);
 
-      same();
-      await pick(user, SCHEMA_Y.name);
-      same();
-      await user.click(screen.getByTestId('create-schema'));
-      await user.clear(screen.getByRole('textbox', { name: 'Название схемы' }));
-      await user.type(screen.getByRole('textbox', { name: 'Название схемы' }), 'Ещё{Enter}');
-      await waitFor(() => expect(listed()).toEqual([SCHEMA_Z.name, SCHEMA_Y.name, 'Ещё']));
-      same();
-      await pick(user, SCHEMA_Z.name);
-      await user.click(within(item(SCHEMA_Z.name)).getByRole('button', { name: 'Переименовать' }));
-      await user.clear(screen.getByRole('textbox', { name: 'Название схемы' }));
-      await user.type(screen.getByRole('textbox', { name: 'Название схемы' }), 'Новая{Enter}');
-      await waitFor(() => expect(listed()).toEqual(['Новая', SCHEMA_Y.name, 'Ещё']));
-      same();
-      move();
-      await save(user);
-      expect(await moved(world, SCHEMA_Z.file)).toBe(true);
-      same();
-      await contracts(user);
-      same();
-      await user.click(screen.getByRole('button', { name: 'К схеме' }));
-      await screen.findByTestId('title-block');
-      same();
-      await leave(user);
-      await enter(user, 'Calm');
-      await screen.findByTestId('title-block');
-      expect(bars()).toEqual([]);
-      expect(listed()).toEqual(['Тихая']);
-    },
-  );
+    same();
+    await pick(user, SCHEMA_Y.name);
+    same();
+    await user.click(screen.getByTestId('create-schema'));
+    await user.clear(screen.getByRole('textbox', { name: 'Название схемы' }));
+    await user.type(screen.getByRole('textbox', { name: 'Название схемы' }), 'Ещё{Enter}');
+    await waitFor(() => expect(listed()).toEqual([SCHEMA_Z.name, SCHEMA_Y.name, 'Ещё']));
+    same();
+    await pick(user, SCHEMA_Z.name);
+    await user.click(within(item(SCHEMA_Z.name)).getByRole('button', { name: 'Переименовать' }));
+    await user.clear(screen.getByRole('textbox', { name: 'Название схемы' }));
+    await user.type(screen.getByRole('textbox', { name: 'Название схемы' }), 'Новая{Enter}');
+    await waitFor(() => expect(listed()).toEqual(['Новая', SCHEMA_Y.name, 'Ещё']));
+    same();
+    move();
+    await save(user);
+    expect(await moved(world, SCHEMA_Z.file)).toBe(true);
+    same();
+    await contracts(user);
+    same();
+    await user.click(screen.getByRole('button', { name: 'К схеме' }));
+    await screen.findByTestId('title-block');
+    same();
+    await leave(user);
+    await enter(user, 'Calm');
+    await screen.findByTestId('title-block');
+    expect(bars()).toEqual([]);
+    expect(listed()).toEqual(['Тихая']);
+  });
 
-  it('S-22 the first schema does not open: the red bar with the reason, the yellow one above it', async () => {
+  it('the first schema does not open: the red bar with the reason, the yellow one above it', async () => {
     const bad = sheet(SCHEMA_Y, {
       edges: [{ id: 'e_1', type: 'http', from: { node: 'n_1' }, to: { node: 'n_404' } }],
     });
@@ -530,7 +527,7 @@ describe('the bar', () => {
     expect(alerts()).toHaveLength(1);
   });
 
-  it('S-22 the first schema is still being read', async () => {
+  it('the first schema is still being read', async () => {
     const { tap, user } = await start({ entries: [SCHEMA_Z, SCHEMA_X, SCHEMA_Y] });
     let go = () => {};
     const held = new Promise<void>((resolve) => {
@@ -550,7 +547,7 @@ describe('the bar', () => {
     expect(bars()).toEqual([]);
   });
 
-  it('S-22 the last schema is deleted: the offer to make the first one, the bar above it', async () => {
+  it('the last schema is deleted: the offer to make the first one, the bar above it', async () => {
     const { world, user } = await open({ entries: [SCHEMA_X, SCHEMA_Y] });
 
     await user.click(within(item(SCHEMA_Y.name)).getByRole('button', { name: 'Удалить схему' }));
@@ -568,7 +565,7 @@ describe('the bar', () => {
     expect(document.activeElement).toBe(screen.getByTestId('create-schema'));
   });
 
-  it('S-23 two files, a message about Note and a failed save: each on its own', async () => {
+  it('two files, a message about Note and a failed save: each on its own', async () => {
     const { tap, user } = await open(TWO, { prepare: twoOwnersAndNote });
     const [first, second] = [USUAL, BAR.ru(schemaA.file, schemaB.name, schemaA.name)];
     const NOTE = 'убрана 1 связь, подключённая к узлу Note';
@@ -608,7 +605,7 @@ describe('the bar', () => {
     expect(order()).toEqual(['save']);
   });
 
-  it('S-27 the entry of X comes while the project is open: put right by the save, no bar', async () => {
+  it('the entry of X comes while the project is open: put right by the save, no bar', async () => {
     const { world, user } = await open({ entries: [SCHEMA_Z, SCHEMA_Y] });
 
     await setEntries(world, [SCHEMA_Z, SCHEMA_Y, SCHEMA_X]);
@@ -624,7 +621,7 @@ describe('the bar', () => {
   });
 });
 
-describe('S-25 the focus after the close button', () => {
+describe('the focus after the close button', () => {
   const press = async (user: Stage['user'], part = SHARED) => {
     closerOf(part).focus();
     await user.keyboard('{Enter}');

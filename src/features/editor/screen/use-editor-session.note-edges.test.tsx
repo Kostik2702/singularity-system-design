@@ -243,7 +243,7 @@ describe('switching to another schema', () => {
   });
 });
 
-describe('opening a schema that has layout entries of nothing (SSD-186)', () => {
+describe('opening a schema that has layout entries of nothing', () => {
   const withOrphans = (base: SchemaFile): SchemaFile => ({
     ...withNoteEdges(base),
     layout: {

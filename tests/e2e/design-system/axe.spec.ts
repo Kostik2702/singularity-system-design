@@ -3,7 +3,7 @@ import { THEMES, axeScan, describeViolations, openGallery, openLive } from './su
 
 // Contrast of text is among the rules axe runs by default, so none is switched on by hand and none is excluded.
 for (const theme of THEMES) {
-  test(`axe: галерея, тема ${theme}, нет serious/critical`, async ({ page }, info) => {
+  test(`axe: gallery, ${theme} theme, no serious/critical`, async ({ page }, info) => {
     await openGallery(page, theme);
     const { results, blocking } = await axeScan(page);
 
@@ -16,12 +16,14 @@ for (const theme of THEMES) {
       (violation) => violation.id === 'color-contrast',
     );
 
-    expect(contrast, 'правило color-contrast не выполнялось').toBeDefined();
+    expect(contrast, 'the color-contrast rule did not run').toBeDefined();
     expect(contrast?.nodes.length).toBeGreaterThan(20);
     expect(blocking.length, describeViolations(blocking)).toBe(0);
   });
 
-  test(`axe: живое окно и подсказка, тема ${theme}, нет serious/critical`, async ({ page }) => {
+  test(`axe: a live dialog and a tooltip, ${theme} theme, no serious/critical`, async ({
+    page,
+  }) => {
     await openLive(page, theme);
     await page.getByRole('button', { name: 'Open dialog' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -40,7 +42,7 @@ for (const theme of THEMES) {
 }
 
 for (const theme of THEMES) {
-  test(`axe: галерея с открытым списком Select, тема ${theme}, нет serious/critical`, async ({
+  test(`axe: gallery with an open Select list, ${theme} theme, no serious/critical`, async ({
     page,
   }) => {
     await openGallery(page, theme);
@@ -52,7 +54,7 @@ for (const theme of THEMES) {
   });
 }
 
-test('контроль: axe краснеет на заведомо плохом контрасте', async ({ page }) => {
+test('control: axe fails on deliberately bad contrast', async ({ page }) => {
   await page.setContent(
     '<!doctype html><html lang="en"><head><title>t</title></head><body><main><p style="color:#999;background:#aaa">low contrast</p></main></body></html>',
   );

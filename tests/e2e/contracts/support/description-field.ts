@@ -113,10 +113,10 @@ export function fitOf(field: Locator): Promise<Fit> {
 export async function expectFits(field: Locator, what: string): Promise<Fit> {
   const fit = await fitOf(field);
 
-  expect(fit.hiddenY, `${what}: скрыто по высоте`).toBeLessThanOrEqual(0);
-  expect(fit.hiddenX, `${what}: скрыто по ширине`).toBeLessThanOrEqual(0);
-  expect(fit.scrolled, `${what}: прокрутка внутри`).toBe(0);
-  expect(fit.resize, `${what}: ручка размера`).toBe('none');
+  expect(fit.hiddenY, `${what}: hidden vertically`).toBeLessThanOrEqual(0);
+  expect(fit.hiddenX, `${what}: hidden horizontally`).toBeLessThanOrEqual(0);
+  expect(fit.scrolled, `${what}: scrolls inside`).toBe(0);
+  expect(fit.resize, `${what}: resize handle`).toBe('none');
   expect(Math.abs(fit.height - fit.need), `${what}: ${JSON.stringify(fit)}`).toBeLessThanOrEqual(1);
 
   return fit;

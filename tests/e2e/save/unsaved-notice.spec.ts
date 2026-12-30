@@ -64,7 +64,7 @@ async function startRefused(page: Page): Promise<void> {
   await refusedAtTheWayOut(page);
 }
 
-test('S-1: the button "Save" takes the notice down, a later edit does not bring it back', async ({
+test('the button "Save" takes the notice down, a later edit does not bring it back', async ({
   page,
 }) => {
   await startRefused(page);
@@ -73,7 +73,7 @@ test('S-1: the button "Save" takes the notice down, a later edit does not bring 
   await thenALaterEditKeepsItAway(page);
 });
 
-test('S-1: the schema opened second, saved by Ctrl+S', async ({ page }) => {
+test('the schema opened second, saved by Ctrl+S', async ({ page }) => {
   await startPersistent(page, { isAutosaveOn: false });
   await createSchema(page, 'Second');
   await addSelectedNode(page, 'Kept');
@@ -84,7 +84,7 @@ test('S-1: the schema opened second, saved by Ctrl+S', async ({ page }) => {
   await expect(byTestId(page, 'title-block')).not.toContainText(FIRST_SCHEMA);
 });
 
-test('S-2: autosave switched on writes the changes and takes the notice down', async ({ page }) => {
+test('autosave switched on writes the changes and takes the notice down', async ({ page }) => {
   await startRefused(page);
   await autosaveSwitch(page).click();
   await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'true');
@@ -95,7 +95,7 @@ test('S-2: autosave switched on writes the changes and takes the notice down', a
   await expect(nodeByName(page, 'Kept')).toHaveCount(1);
 });
 
-test('S-3: Ctrl+S under the question of the next way out: the notice goes, the question stays', async ({
+test('Ctrl+S under the question of the next way out: the notice goes, the question stays', async ({
   page,
 }) => {
   await startRefused(page);
@@ -112,9 +112,7 @@ test('S-3: Ctrl+S under the question of the next way out: the notice goes, the q
   await expectState(page, 'saved');
 });
 
-test('S-4: only the contracts file refused: the notice stays until it is written', async ({
-  page,
-}) => {
+test('only the contracts file refused: the notice stays until it is written', async ({ page }) => {
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
   await setAutosave(page, { isOn: false });

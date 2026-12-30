@@ -197,10 +197,10 @@ function measure(panel: Locator) {
 type Measured = Awaited<ReturnType<typeof measure>>;
 
 function expectInside(measured: Measured): void {
-  expect(measured.outside, 'слова за краем окна').toEqual([]);
-  expect(measured.sideways, 'прокрутка вбок').toBe(0);
-  expect(measured.down, 'прокрутка вниз').toBe(0);
-  expect(measured.clipped, 'текст с многоточием').toBe(0);
+  expect(measured.outside, 'words past the dialog border').toEqual([]);
+  expect(measured.sideways, 'horizontal scrolling').toBe(0);
+  expect(measured.down, 'vertical scrolling').toBe(0);
+  expect(measured.clipped, 'truncated text').toBe(0);
   expect(measured.left).toBeGreaterThanOrEqual(0);
   expect(measured.top).toBeGreaterThanOrEqual(0);
   expect(measured.right).toBeLessThanOrEqual(measured.screen.width);
@@ -221,7 +221,9 @@ for (const [one, count] of [
   [LEAVE, 3],
   [START_OVER, 2],
 ] as const) {
-  test(`S-1 «${one.title}»: 200 букв без пробелов внутри окна, 1280 и 390`, async ({ page }) => {
+  test(`"${one.title}": 200 letters without spaces fit in the dialog, 1280 and 390`, async ({
+    page,
+  }) => {
     await openCase(page, one, LONG);
 
     for (const width of [1280, 390]) {
@@ -233,14 +235,14 @@ for (const [one, count] of [
       expectInside(measured);
       expect(
         measured.torn.some((word) => word.includes(LONG)),
-        'название перенесено',
+        'the name is wrapped',
       ).toBe(true);
       await expectAnswersSeen(page, count);
     }
   });
 }
 
-test('S-2 длинное слово в заголовке окна переносится, ширина окна та же', async ({ page }) => {
+test('a long word in the dialog title wraps, the dialog width stays the same', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: HEIGHT });
   await openLive(page, 'dark');
   await page.getByRole('button', { name: 'Open dialog' }).click();
@@ -267,9 +269,9 @@ test('S-2 длинное слово в заголовке окна перено�
 for (const one of [DELETE, APART]) {
   for (const [what, name] of [
     ['«Payment flow»', PLAIN],
-    ['199 знаков словами', WORDS],
+    ['199 characters in words', WORDS],
   ] as const) {
-    test(`S-3 «${one.title}», ${what}: слова целы, прокрутки нет`, async ({ page }) => {
+    test(`"${one.title}", ${what}: words stay whole, no scrolling`, async ({ page }) => {
       if (name === WORDS) {
         expect(name).toHaveLength(199);
       }
@@ -281,7 +283,7 @@ for (const one of [DELETE, APART]) {
         const measured = await measure(anyDialog(page));
 
         expect(measured.text).toContain(name);
-        expect(measured.torn, 'разорванные слова').toEqual([]);
+        expect(measured.torn, 'broken words').toEqual([]);
         expectInside(measured);
         await expectAnswersSeen(page, 2);
       }
@@ -289,7 +291,7 @@ for (const one of [DELETE, APART]) {
   }
 }
 
-test.describe('S-5: название из 2000 букв, экран 1280 x 800', () => {
+test.describe('a 2000-letter name, 1280 x 800 screen', () => {
   const scroll = (page: Page) =>
     anyDialog(page).evaluate((element) => ({
       above: element.scrollTop,
@@ -301,14 +303,16 @@ test.describe('S-5: название из 2000 букв, экран 1280 x 800',
     const measured = await measure(anyDialog(page));
 
     expect(measured.screen).toEqual({ width: 1280, height: HEIGHT });
-    expect(measured.outside, 'слова за краем окна').toEqual([]);
-    expect(measured.sideways, 'прокрутка вбок').toBe(0);
+    expect(measured.outside, 'words past the dialog border').toEqual([]);
+    expect(measured.sideways, 'horizontal scrolling').toBe(0);
     expect(measured.top).toBeGreaterThanOrEqual(0);
     expect(measured.bottom).toBeLessThanOrEqual(HEIGHT);
-    expect(measured.down, 'содержимое выше окна').toBeGreaterThan(0);
+    expect(measured.down, 'the content is taller than the dialog').toBeGreaterThan(0);
   });
 
-  test('колесо доводит до кнопок, лист под окном стоит, «Cancel» закрывает', async ({ page }) => {
+  test('the wheel reaches the buttons, the sheet under the dialog stays put, "Cancel" closes', async ({
+    page,
+  }) => {
     const sheet = await viewOf(page);
 
     await anyDialog(page).hover();
@@ -327,7 +331,7 @@ test.describe('S-5: название из 2000 букв, экран 1280 x 800',
     await expect(schemaItem(page, HUGE)).toHaveCount(1);
   });
 
-  test('Tab доводит до обеих кнопок и обратно', async ({ page }) => {
+  test('Tab reaches both buttons and back', async ({ page }) => {
     const cancel = anyDialog(page).getByRole('button', { name: 'Cancel' });
     const remove = anyDialog(page).getByRole('button', { name: 'Delete' });
 

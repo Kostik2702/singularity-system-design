@@ -59,7 +59,7 @@ function gone(rig: Stand, close: Closing, asked: string[]) {
   expect(rig.questions).toEqual([]);
 }
 
-describe('S-9: the window closes after the reversal', () => {
+describe('the window closes after the reversal', () => {
   it('autosave on: no question, both parts are written', async () => {
     const { rig, held, close } = await closing({});
 
@@ -106,7 +106,7 @@ async function expectLateReadIgnored(rig: Stand, held: Held) {
   });
 }
 
-describe('S-10: the read never ends', () => {
+describe('the read never ends', () => {
   it('no way out and no question in the app; the window asks every 5 seconds and can be closed', async () => {
     const rig = await stand();
     const held = await rig.wait();
@@ -153,7 +153,7 @@ describe('S-10: the read never ends', () => {
   });
 });
 
-describe('S-11: the read ends under "wait or close"', () => {
+describe('the read ends under "wait or close"', () => {
   it('autosave on: the question goes by itself, the window closes', async () => {
     const { rig, held, close } = await closing({}, { isSlow: true });
 
@@ -213,7 +213,7 @@ function expectNotAFailedWrite(rig: Stand) {
   expect(rig.guard.getState().error).not.toBeInstanceOf(ProjectOpError);
 }
 
-describe('S-12: the reversal is refused while the window waits', () => {
+describe('the reversal is refused while the window waits', () => {
   it.each([
     ['before 5 seconds', 'cancel'],
     ['under "wait or close"', 'cancel'],
@@ -252,7 +252,7 @@ function expectWindowAsks(rig: Stand, asked: string) {
   expect(rig.question()).toBeNull();
 }
 
-describe('S-13: a way out and the close wait for one read', () => {
+describe('a way out and the close wait for one read', () => {
   it.each([
     ['open Beta, then close', 'reversed', 'unsaved'],
     ['close, then to the projects', 'reversed', 'unsaved'],
@@ -293,7 +293,7 @@ describe('S-13: a way out and the close wait for one read', () => {
   });
 });
 
-describe('S-14: "Reverse" pressed while the window waits for a long write', () => {
+describe('"Reverse" pressed while the window waits for a long write', () => {
   it('the window waits for the read as well', async () => {
     const rig = await stand();
 
@@ -325,7 +325,7 @@ describe('S-14: "Reverse" pressed while the window waits for a long write', () =
   });
 });
 
-describe('S-15: the tab of a browser is closed', () => {
+describe('the tab of a browser is closed', () => {
   it.each([true, false])('the reversal waits, autosave %s: a warning', async (autosave) => {
     const rig = await stand({ autosave });
     const held = await rig.wait();
@@ -365,7 +365,7 @@ describe('S-15: the tab of a browser is closed', () => {
   });
 });
 
-describe('S-26: the read ends under "wait or close" and a write goes on', () => {
+describe('the read ends under "wait or close" and a write goes on', () => {
   it.each(['contracts', 'schema'] as const)('of the %s file: asked until its end', async (what) => {
     const { rig, held, close } = await closing({}, { isSlow: true });
     const write = holdWrite(rig, rig.paths[what]);
@@ -399,7 +399,7 @@ describe('S-26: the read ends under "wait or close" and a write goes on', () => 
   });
 });
 
-describe('S-27, S-32: "close anyway", and the window did not close', () => {
+describe('"close anyway", and the window did not close', () => {
   const step = (rig: Stand) => rig.editor().canUndo;
 
   it('the read ended while it was closing: nothing is changed, "Reverse" works again', async () => {
@@ -459,7 +459,7 @@ function expectEditKept(rig: Stand) {
   });
 }
 
-describe('S-28: refused at the close, and there are other edits', () => {
+describe('refused at the close, and there are other edits', () => {
   it.each(['save', 'discard', 'cancel'] as const)('two questions, then "%s"', async (answer) => {
     const { rig, held, close } = await closing(
       { autosave: false, ...CORRUPT },

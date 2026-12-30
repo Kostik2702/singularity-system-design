@@ -43,7 +43,7 @@ function storedContracts(page: Page) {
 }
 
 // The drafts are flushed at every beforeunload, so the second draft has to be counted too.
-test('S-16.5 / FR-98 черновик имени сообщения (группа 1) дважды: второй beforeunload учитывает второй черновик', async ({
+test('a message name draft (group 1) typed twice: the second beforeunload takes the second draft into account', async ({
   page,
 }) => {
   await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });

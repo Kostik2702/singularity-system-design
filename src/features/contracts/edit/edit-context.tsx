@@ -40,7 +40,7 @@ export function useEditCommands(): ContractEditCommandsContext {
   const context = useContext(EditCommandsContext);
 
   if (context === null) {
-    throw new Error('Поля правки живут внутри EditCommandsContext');
+    throw new Error('the edit fields live inside EditCommandsContext');
   }
 
   return context;
@@ -50,7 +50,7 @@ function useDataStore(): ContractEditDataStore {
   const store = useContext(EditDataContext);
 
   if (store === null) {
-    throw new Error('Поля правки живут внутри EditDataContext');
+    throw new Error('the edit fields live inside EditDataContext');
   }
 
   return store;

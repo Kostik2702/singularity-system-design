@@ -49,7 +49,7 @@ async function halfSaved(folderId: string | null) {
   return { session, onLeave };
 }
 
-describe('half of a linked step and a save that failed (SSD-799)', () => {
+describe('half of a linked step and a save that failed', () => {
   it('another project: "Don\'t save" is offered and lets go', async () => {
     const { session, onLeave } = await halfSaved('prj_theirs');
 

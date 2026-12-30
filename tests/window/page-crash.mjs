@@ -139,7 +139,7 @@ const linux = {
   }),
   async prepare(env) {
     if (!process.env.DISPLAY) {
-      throw new Error('нет DISPLAY: запускать под xvfb-run');
+      throw new Error('no DISPLAY: run under xvfb-run');
     }
 
     // Without a window manager there is nobody to pass the "close window" request to the app.
@@ -150,7 +150,7 @@ const linux = {
 
     for (let left = 100; command('wmctrl', ['-m']).status !== 0; left -= 1) {
       if (left === 0) {
-        throw new Error('оконный менеджер не отозвался на wmctrl -m');
+        throw new Error('the window manager did not answer wmctrl -m');
       }
 
       await sleep(100);
@@ -189,7 +189,7 @@ const linux = {
     const [window] = this.windows(pid);
 
     if (window === undefined) {
-      throw new Error(`wmctrl не видит окна процесса ${pid}`);
+      throw new Error(`wmctrl does not see the windows of process ${pid}`);
     }
 
     // _NET_CLOSE_WINDOW: the window manager sends WM_DELETE_WINDOW, the client is not killed.
@@ -251,7 +251,7 @@ const windows = {
     );
 
     if (!out.endsWith('sent=True')) {
-      throw new Error(`CloseMainWindow не отправил запрос: ${out}`);
+      throw new Error(`CloseMainWindow did not send the request: ${out}`);
     }
 
     return `CloseMainWindow (${out.replace(/\s+/g, ' ')})`;
@@ -280,11 +280,11 @@ function readArguments() {
   const platform = PLATFORMS[process.platform];
 
   if (!platform) {
-    throw new Error(`нет проверки для ${process.platform}: только Linux и Windows`);
+    throw new Error(`no check for ${process.platform}: Linux and Windows only`);
   }
 
   if (!process.argv[2]) {
-    throw new Error('аргумент: путь к отладочной сборке приложения');
+    throw new Error('argument: the path to the debug build of the app');
   }
 
   const binary = resolve(process.argv[2]);

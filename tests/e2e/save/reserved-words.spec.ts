@@ -214,42 +214,42 @@ async function exportWhole(page: Page, language: Language, format: Format): Prom
 }
 
 const RESERVED_WORD_CASES: Record<string, { word: string; section: Section; text: string }> = {
-  'узел constructor': {
+  'a constructor node': {
     word: 'constructor',
     section: 'nodes',
     text: pay((sheet) => renameNode(sheet, 1, 'constructor')),
   },
-  'связь prototype': {
+  'a prototype edge': {
     word: 'prototype',
     section: 'edges',
     text: pay((sheet) => renameEdge(sheet, 'prototype')),
   },
-  'узел __proto__, он же в layout': {
+  'a __proto__ node, also in layout': {
     word: PROTO,
     section: 'nodes',
     text: pay((sheet) => renameNode(sheet, 1, PROTO_KEY)),
   },
 };
 const PROTO_KEY_CASES: Record<string, { section: Section; text: string }> = {
-  'в layout.nodes, узла с таким id нет': {
+  'in layout.nodes, with no node of that id': {
     section: 'layout',
     text: pay((sheet) => {
       sheet.layout.nodes[PROTO_KEY] = { x: 0, y: 0 };
     }),
   },
-  'прямо в layout': {
+  'directly in layout': {
     section: 'layout',
     text: pay((sheet) => {
       sheet.layout[PROTO_KEY] = {};
     }),
   },
-  'в свойствах узла': {
+  'in node properties': {
     section: 'nodes',
     text: pay((sheet) => {
       sheet.nodes[1]!.props = { [PROTO_KEY]: 'x' };
     }),
   },
-  'внутри связи': {
+  'inside an edge': {
     section: 'edges',
     text: pay((sheet) => {
       sheet.edges[0]![PROTO_KEY] = 'x';
@@ -264,7 +264,7 @@ for (const language of LANGUAGES) {
     test.use({ locale: LOCALE[language] });
 
     for (const [where, row] of Object.entries(RESERVED_WORD_CASES)) {
-      test(`S-1 ${language}, ${where}: названы раздел, слово и путь, файл прежний, «Главная» открыта`, async ({
+      test(`${language}, ${where}: section, word and path are named, the file unchanged, "Главная" is open`, async ({
         page,
       }) => {
         await start(page, row.text);
@@ -282,7 +282,7 @@ for (const language of LANGUAGES) {
       });
     }
 
-    test(`S-2 ${language}: переименование называет слово, название и файлы прежние`, async ({
+    test(`${language}: a rename names the word, the name and files are unchanged`, async ({
       page,
     }) => {
       await start(
@@ -307,7 +307,7 @@ for (const language of LANGUAGES) {
     });
 
     for (const format of FORMATS) {
-      test(`S-3 ${language}, ${format}: экспорт называет слово и ничего не пишет; после замены слова пишет`, async ({
+      test(`${language}, ${format}: export names the word and writes nothing; after replacing the word it writes`, async ({
         page,
       }) => {
         await start(
@@ -333,7 +333,9 @@ for (const language of LANGUAGES) {
     }
 
     for (const [where, row] of Object.entries(PROTO_KEY_CASES)) {
-      test(`S-4 ${language}, ключ __proto__ ${where}: раздел по месту слова`, async ({ page }) => {
+      test(`${language}, key __proto__ ${where}: the section follows the place of the word`, async ({
+        page,
+      }) => {
         await start(page, row.text);
         await openMain(page);
         await schemaItem(page, PAY).click();
@@ -343,7 +345,7 @@ for (const language of LANGUAGES) {
       });
     }
 
-    test(`S-5 ${language}: слова названы по одному, после последней замены схема открыта`, async ({
+    test(`${language}: words are named one by one, the schema opens after the last replacement`, async ({
       page,
     }) => {
       // Each step is the file after one more replacement; the last has none left
@@ -383,7 +385,7 @@ for (const language of LANGUAGES) {
       for (const [i, [section, word]] of steps.entries()) {
         await edit(page, PATH, after(i));
         await schemaItem(page, PAY).click();
-        await expect(alertOf(page), `шаг ${i + 1}`).toHaveText([
+        await expect(alertOf(page), `step ${i + 1}`).toHaveText([
           `${say.open(PAY)} ${say.reserved(say.sections[section], word, PATH)}`,
         ]);
       }
@@ -397,38 +399,38 @@ for (const language of LANGUAGES) {
   });
 }
 
-test.describe('прежние тексты', () => {
+test.describe('former texts', () => {
   test.use({ locale: LOCALE.ru });
 
   const OLD_TEXT_FILES: Record<string, string> = {
-    'узел constructor и связь на несуществующий узел': pay((sheet) => {
+    'a constructor node and an edge to a missing node': pay((sheet) => {
       renameNode(sheet, 1, 'constructor');
       sheet.edges[0]!.to = { node: 'ghost' };
     }),
-    'два узла constructor': pay((sheet) => {
+    'two constructor nodes': pay((sheet) => {
       sheet.nodes[0]!.id = 'constructor';
       sheet.nodes[1]!.id = 'constructor';
       sheet.edges = [];
       sheet.layout = { nodes: {}, edges: {} };
     }),
-    'ключ __proto__ в узле, у другого узла нет названия': pay((sheet) => {
+    'a __proto__ key in a node, another node has no name': pay((sheet) => {
       sheet.nodes[0]!.props = { [PROTO_KEY]: 'x' };
       delete sheet.nodes[1]!.name;
     }),
-    'ключ __proto__ в корне': pay((sheet) => {
+    'a __proto__ key at the root': pay((sheet) => {
       sheet[PROTO_KEY] = {};
     }),
-    'ключ __proto__ в layoutOld': pay((sheet) => {
+    'a __proto__ key in layoutOld': pay((sheet) => {
       sheet.layoutOld = { [PROTO_KEY]: {} };
     }),
-    'ключ __proto__ в nodesOld': pay((sheet) => {
+    'a __proto__ key in nodesOld': pay((sheet) => {
       sheet.nodesOld = [{ [PROTO_KEY]: {} }];
     }),
-    'метка больших чисел на месте id узла': pay((sheet) => renameNode(sheet, 1, MARK)),
+    'the big number marker in place of a node id': pay((sheet) => renameNode(sheet, 1, MARK)),
   };
 
   for (const [trouble, body] of Object.entries(OLD_TEXT_FILES)) {
-    test(`S-6 ${trouble}: при открытии и при экспорте прежний текст`, async ({ page }) => {
+    test(`${trouble}: opening and export show the former text`, async ({ page }) => {
       await start(page, body);
       await openMain(page);
       const before = await files(page);
@@ -442,7 +444,9 @@ test.describe('прежние тексты', () => {
     });
   }
 
-  test('S-7 лишняя запись constructor в layout: схема открыта, отказа нет', async ({ page }) => {
+  test('an extra constructor entry in layout: the schema opens with no refusal', async ({
+    page,
+  }) => {
     await start(
       page,
       pay((sheet) => Object.assign(sheet.layout.nodes, { constructor: { x: 0, y: 0 } })),
@@ -466,13 +470,15 @@ test.describe('прежние тексты', () => {
       ...more,
     });
   const MANIFEST_CASES: Record<string, string> = {
-    'схема с id constructor': manifest('constructor'),
-    'ключ __proto__ в разделе layout': manifest('sch_pay', { layout: { [PROTO_KEY]: {} } }),
-    'ключ __proto__ в разделе edges': manifest('sch_pay', { edges: { [PROTO_KEY]: {} } }),
+    'a schema with the id constructor': manifest('constructor'),
+    'a __proto__ key in the layout section': manifest('sch_pay', { layout: { [PROTO_KEY]: {} } }),
+    'a __proto__ key in the edges section': manifest('sch_pay', { edges: { [PROTO_KEY]: {} } }),
   };
 
   for (const [what, body] of Object.entries(MANIFEST_CASES)) {
-    test(`S-8 project.json, ${what}: сам проект и список говорят по-прежнему`, async ({ page }) => {
+    test(`project.json, ${what}: the project itself and the list say what they did before`, async ({
+      page,
+    }) => {
       await start(page, pay());
       const row = byTestId(page, 'project-row').filter({ hasText: 'Shop' });
 
@@ -493,7 +499,7 @@ test.describe('прежние тексты', () => {
   }
 
   for (const section of ['edges', 'layout']) {
-    test(`S-8 файл контрактов, ключ __proto__ в разделе ${section}: вид «Контракты» говорит по-прежнему`, async ({
+    test(`contracts file, key __proto__ in section ${section}: the "Contracts" view says what it did before`, async ({
       page,
     }) => {
       const body = { formatVersion: 1, schemaId: 'sch_main', edges: {} };
@@ -518,11 +524,11 @@ test.describe('прежние тексты', () => {
   }
 });
 
-test.describe('знаки разметки и подстановки', () => {
+test.describe('markup and substitution characters', () => {
   test.use({ locale: LOCALE.ru });
 
   for (const odd of ['<b>x', '{{id}} {{path}}', '$t(errors.sectionEdges)', "$& $1 $'"]) {
-    test(`название, папка и файл «${odd}» показаны как есть`, async ({ page }) => {
+    test(`the name, folder and file "${odd}" are shown as they are`, async ({ page }) => {
       const path = `/projects/${odd}/schemas/${odd}.json`;
       const sheet = buildSheet('sch_pay', odd);
 

@@ -263,7 +263,7 @@ function expectOutcome(session: Session, { command, apply }: Attempt): void {
   const result = session.store.getState().dispatch(command);
 
   if (apply === null) {
-    expect(result.ok, `${JSON.stringify(command)} должна быть отклонена`).toBe(false);
+    expect(result.ok, `${JSON.stringify(command)} should be rejected`).toBe(false);
 
     if (!result.ok) {
       expect(['invalid_id', 'not_found', 'duplicate_id'].includes(result.error.code)).toBe(true);
@@ -272,7 +272,7 @@ function expectOutcome(session: Session, { command, apply }: Attempt): void {
     return;
   }
 
-  expect(result.ok, `${JSON.stringify(command)} должна пройти`).toBe(true);
+  expect(result.ok, `${JSON.stringify(command)} should pass`).toBe(true);
   session.undoStack.push(session.current);
   session.redoStack.length = 0;
   session.current = cloneRef(session.current);
@@ -301,9 +301,9 @@ function playStep(session: Session, step: number): void {
   expectOutcome(session, attempt(session, { id, step }));
 }
 
-describe('SSD-190: случайные команды с id из Object.prototype против модели на Map', () => {
+describe('random commands with ids from Object.prototype against a Map-based model', () => {
   for (let seed = 1; seed <= 40; seed++) {
-    it(`зерно ${seed}`, () => {
+    it(`seed ${seed}`, () => {
       const session = startSession(seed);
       const protoBefore = Object.getOwnPropertyNames(Object.prototype).join();
       const savesBefore = ownKeysOfMembers();
@@ -312,7 +312,7 @@ describe('SSD-190: случайные команды с id из Object.prototype
         playStep(session, step);
 
         // A command that changes nothing may make no history step, so only the model is compared
-        expect(fromSchema(session.store.getState().schema), `зерно ${seed}, шаг ${step}`).toBe(
+        expect(fromSchema(session.store.getState().schema), `seed ${seed}, step ${step}`).toBe(
           norm(session.current),
         );
       }

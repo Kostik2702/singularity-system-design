@@ -17,7 +17,7 @@ const rows: DataTableRow[] = [
 ];
 
 describe('DataTable', () => {
-  it('таблица с четырьмя заголовками колонок и доступным именем области', () => {
+  it('a table with four column headers and an accessible region name', () => {
     render(<DataTable label="Fields" columns={columns} rows={rows} />);
     expect(screen.getAllByRole('columnheader')).toHaveLength(4);
     expect(screen.getByRole('columnheader', { name: 'Type' }).getAttribute('scope')).toBe('col');
@@ -25,7 +25,7 @@ describe('DataTable', () => {
     expect(screen.getAllByRole('row')).toHaveLength(3);
   });
 
-  it('область прокрутки в порядке табуляции и прокручивается по горизонтали', () => {
+  it('the scroll region is in the tab order and scrolls horizontally', () => {
     render(<DataTable label="Fields" columns={columns} rows={rows} />);
     const region = screen.getByRole('region', { name: 'Fields' });
 
@@ -33,14 +33,14 @@ describe('DataTable', () => {
     expect(region.className).toContain('overflow-x-auto');
   });
 
-  it('скрытый заголовок остаётся доступным именем, но sr-only', () => {
+  it('a hidden header stays the accessible name, but is sr-only', () => {
     render(<DataTable label="Fields" columns={columns} rows={rows} />);
     const header = screen.getByRole('columnheader', { name: 'Actions' });
 
     expect(within(header).getByText('Actions').className).toContain('sr-only');
   });
 
-  it('отступ вложенности только у первой ячейки строки с depth', () => {
+  it('only the first cell of a row with depth is indented', () => {
     render(<DataTable label="Fields" columns={columns} rows={rows} />);
     const [flat, nested] = screen.getAllByRole('row').slice(1);
     const cells = (row: HTMLElement | undefined) => within(row as HTMLElement).getAllByRole('cell');
@@ -50,7 +50,7 @@ describe('DataTable', () => {
     expect(cells(nested)[1]?.getAttribute('style')).toBeNull();
   });
 
-  it('ширина колонки идёт на заголовок, отсутствующая ячейка пуста, пустая таблица не падает', () => {
+  it('column width applies to the header, a missing cell is empty, an empty table does not crash', () => {
     const { unmount } = render(<DataTable label="Fields" columns={columns} rows={rows} />);
 
     expect(screen.getByRole('columnheader', { name: 'Type' }).getAttribute('style')).toContain(

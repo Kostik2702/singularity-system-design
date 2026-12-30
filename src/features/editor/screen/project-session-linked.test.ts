@@ -93,7 +93,7 @@ const ways = {
 } as const;
 const wayNames = Object.keys(ways) as (keyof typeof ways)[];
 
-describe.each(wayNames)('%s with half of a linked step on disk (С-27)', (way) => {
+describe.each(wayNames)('%s with half of a linked step on disk', (way) => {
   describe('autosave off', () => {
     it('asks with the flag, and writes nothing and takes nothing', async () => {
       const context = await setup();

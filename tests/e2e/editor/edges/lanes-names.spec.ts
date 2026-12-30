@@ -117,7 +117,7 @@ async function check(page: Page, tag: string, list: string[]): Promise<void> {
 
     smallestGap = minGap(boxes);
     heights = JSON.stringify(boxes.map((box) => Math.round(box.height)));
-    expect(smallestGap, `${tag}: подписи не пересекаются`).toBeGreaterThan(0);
+    expect(smallestGap, `${tag}: the labels do not overlap`).toBeGreaterThan(0);
   }).toPass({ timeout: 5000 });
 
   console.log(
@@ -132,7 +132,7 @@ async function check(page: Page, tag: string, list: string[]): Promise<void> {
 
   expect(
     minGap([first, { ...first }]),
-    'контроль: совпадающие bbox дают зазор <= 0',
+    'control: coinciding bboxes give a gap <= 0',
   ).toBeLessThanOrEqual(0);
 }
 
@@ -148,7 +148,7 @@ async function dragNodeB(page: Page, node: Locator): Promise<void> {
 
 const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
   {
-    tag: 'v1 2 связи 3стр+2стр',
+    tag: 'v1 2 edges, 3+2 lines',
     specs: [
       { dir: 'ab', name: VERY_LONG_NAME, type: 'HTTP' },
       { dir: 'ab', name: LONG_NAME },
@@ -156,7 +156,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: true,
   },
   {
-    tag: 'v2 2 связи 1стр+3стр',
+    tag: 'v2 2 edges, 1+3 lines',
     specs: [
       { dir: 'ab', name: SHORT_NAME, type: 'HTTP' },
       { dir: 'ab', name: VERY_LONG_NAME },
@@ -164,7 +164,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: false,
   },
   {
-    tag: 'v3 2 связи 3стр+1стр',
+    tag: 'v3 2 edges, 3+1 lines',
     specs: [
       { dir: 'ab', name: VERY_LONG_NAME, type: 'HTTP' },
       { dir: 'ab', name: SHORT_NAME },
@@ -172,7 +172,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: true,
   },
   {
-    tag: 'v4 3 связи 3стр,1стр,2стр + встречная',
+    tag: 'v4 3 edges, 3,1,2 lines + an opposite one',
     specs: [
       { dir: 'ab', name: VERY_LONG_NAME, type: 'HTTP' },
       { dir: 'ab', name: SHORT_NAME },
@@ -181,7 +181,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: true,
   },
   {
-    tag: 'v5 3 связи 2стр,3стр,3стр встречные',
+    tag: 'v5 3 edges, 2,3,3 lines, opposite',
     specs: [
       { dir: 'ab', name: LONG_NAME, type: 'HTTP' },
       { dir: 'ba', name: VERY_LONG_NAME },
@@ -190,7 +190,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: true,
   },
   {
-    tag: 'v6 3 связи 1стр,1стр,3стр',
+    tag: 'v6 3 edges, 1,1,3 lines',
     specs: [
       { dir: 'ab', name: SHORT_NAME, type: 'HTTP' },
       { dir: 'ba', name: 'Ответ' },
@@ -201,11 +201,11 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
 ];
 
 for (const testCase of CASES) {
-  test(`D1 ${testCase.tag}`, async ({ page }) => {
+  test(`${testCase.tag}`, async ({ page }) => {
     const { ids: list, second } = await build(page, testCase.specs);
 
     await shot(page, `sheet-${testCase.tag.split(' ')[0]}-straight.png`);
-    await check(page, `${testCase.tag} прямая`, list);
+    await check(page, `${testCase.tag} straight`, list);
 
     if (testCase.isZoomed) {
       await dragNodeB(page, second);
@@ -215,7 +215,7 @@ for (const testCase of CASES) {
   });
 }
 
-test('D1 экспорт SVG и PNG: длинные подписи пары не перекрываются', async ({ page }) => {
+test('SVG and PNG export: the long labels of a pair do not overlap', async ({ page }) => {
   const { ids: list, second } = await build(page, CASES[3]!.specs);
 
   await dragNodeB(page, second);
@@ -241,7 +241,7 @@ test('D1 экспорт SVG и PNG: длинные подписи пары не 
 
     expect(
       title && widthMatch && heightMatch,
-      `подпись ${match[1]} в SVG с координатами и размером`,
+      `the label ${match[1]} in the SVG with coordinates and size`,
     ).toBeTruthy();
     inSvg.push({
       x: Number(title![1]),
@@ -251,8 +251,8 @@ test('D1 экспорт SVG и PNG: длинные подписи пары не 
     });
   }
 
-  expect(inSvg, 'три подписи в SVG').toHaveLength(list.length);
-  expect(minGap(inSvg), 'подписи в SVG не пересекаются').toBeGreaterThan(0);
+  expect(inSvg, 'three labels in the SVG').toHaveLength(list.length);
+  expect(minGap(inSvg), 'the labels in the SVG do not overlap').toBeGreaterThan(0);
 
   if (SHOTS) {
     writeFileSync(path.join(SHOTS, 'export-pair.svg'), text);

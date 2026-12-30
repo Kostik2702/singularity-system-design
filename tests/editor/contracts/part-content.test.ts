@@ -67,7 +67,7 @@ const p1 = { id: 'p1' };
 const REPLY = { id: 'p1', name: 'R', direction: 'backward' };
 const FIELD = { id: 'n1', name: 'n', type: 'string' };
 
-describe('S-1 a part the form does not read is refused', () => {
+describe('a part the form does not read is refused', () => {
   const inR1 = { responses: [r1] };
 
   interface NoPartCase {
@@ -259,7 +259,7 @@ LISTS.push(
   ),
 );
 
-describe('S-2 both commands answer as the strict schema of the form reads', () => {
+describe('both commands answer as the strict schema of the form reads', () => {
   // 18 blocks of fields, the responses, the replies and the errors of five forms
   it('the table names every list of the six forms', () => {
     expect(LISTS).toHaveLength(25);
@@ -291,7 +291,7 @@ describe('S-2 both commands answer as the strict schema of the form reads', () =
   }
 });
 
-describe('S-3 the history, the mark of unsaved changes and the file', () => {
+describe('the history, the mark of unsaved changes and the file', () => {
   const where = { edgeId: 'e1', contractId: 'c1' };
 
   it.each<[string, unknown]>([
@@ -324,7 +324,7 @@ describe('S-3 the history, the mark of unsaved changes and the file', () => {
   });
 });
 
-describe('S-4 the id of the part itself', () => {
+describe('the id of the part itself', () => {
   it.each<[RawRecord, string]>([
     [{ ...FIELD, id: '' }, 'invalid_id'],
     [{ name: 'n', type: 'string' }, 'invalid_id'],
@@ -354,7 +354,7 @@ describe('S-4 the id of the part itself', () => {
   });
 });
 
-describe('S-5 no object instead of a part', () => {
+describe('no object instead of a part', () => {
   it.each<[ContractPath, string, unknown]>([
     [['query'], 'null', null],
     [['responses'], 'null', null],
@@ -371,7 +371,7 @@ describe('S-5 no object instead of a part', () => {
   });
 });
 
-describe('S-7 a key no form names outlives the writing', () => {
+describe('a key no form names outlives the writing', () => {
   it.each<[string, RawRecord]>([
     ['query', { ...FIELD, 'x-note': { a: 1 } }],
     [
@@ -413,7 +413,7 @@ describe('S-7 a key no form names outlives the writing', () => {
   });
 });
 
-describe('S-8 a list outside the table', () => {
+describe('a list outside the table', () => {
   it.each<[ContractPath, string, unknown]>([
     [['x-newer'], 'x-newer', [{ id: 'n1', name: 5 }]],
     [['responsibility', 'x-notes'], 'responsibility', { 'x-notes': [{ id: 'n1', name: 5 }] }],
@@ -427,7 +427,7 @@ describe('S-8 a list outside the table', () => {
   });
 });
 
-describe('S-9 a contract or an edge that is not there keeps its own code', () => {
+describe('a contract or an edge that is not there keeps its own code', () => {
   interface NotFoundCase {
     edgeId: string;
     contractId: string;
@@ -456,7 +456,7 @@ describe('S-9 a contract or an edge that is not there keeps its own code', () =>
   });
 });
 
-describe('S-10 only errors depend on the form', () => {
+describe('only errors depend on the form', () => {
   it.each(['grpc', 'x-future'])('query of %s is judged by the table', (form) => {
     expectRefused(storeOf(rawOf(form)), add(['query'], { id: 'n1' }), 'invalid_path');
   });
@@ -473,7 +473,7 @@ describe('S-10 only errors depend on the form', () => {
   });
 });
 
-describe('S-11 a message of a queue', () => {
+describe('a message of a queue', () => {
   it('refuses and takes a part in all the copies at once', () => {
     const shared = { channel: 'orders', title: 'Created' };
     const { store } = readyStore({
@@ -506,7 +506,7 @@ describe('S-11 a message of a queue', () => {
   });
 });
 
-describe('S-12 a list broken before the fix', () => {
+describe('a list broken before the fix', () => {
   const broken = rawOf('http', { query: [{ id: 'q1' }] });
 
   it('takes a right part at its end', () => {

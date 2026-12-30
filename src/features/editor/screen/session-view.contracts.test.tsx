@@ -258,7 +258,7 @@ function editTitle(
   });
 }
 
-describe('SessionView: the entry button in the panel (criterion 2)', () => {
+describe('SessionView: the entry button in the panel', () => {
   it('shows the number of the index and reads no contracts file before the entry', async () => {
     const world = await open();
 
@@ -289,7 +289,7 @@ describe('SessionView: the entry button in the panel (criterion 2)', () => {
     ['two edges that are not a chain', 'e1-e4'],
     ['three edges', 'e1-e2-e3'],
     ['a node and an edge', 'a-e1'],
-  ])('%s: the hint of FR-04 and no button', async (_name, id) => {
+  ])('%s: the hint and no button', async (_name, id) => {
     await open();
     pick(id);
     expect(screen.getByTestId('contracts-hint').textContent).toContain('Contracts open for one');
@@ -306,8 +306,8 @@ describe('SessionView: the entry button in the panel (criterion 2)', () => {
   });
 });
 
-describe('SessionView: the two views (criterion 1)', () => {
-  it('the left column, which stands above the session, is not in the contracts view (SSD-924)', async () => {
+describe('SessionView: the two views', () => {
+  it('the left column, which stands above the session, is not in the contracts view', async () => {
     await open();
     const column = () => screen.queryAllByTestId('create-schema');
 
@@ -330,7 +330,7 @@ describe('SessionView: the two views (criterion 1)', () => {
     expect(screen.getAllByTestId('btn-back')).toHaveLength(1);
   });
 
-  it('the contracts view has no sheet; the sheet is taken down a task after the view is shown (Р-01)', async () => {
+  it('the contracts view has no sheet; the sheet is taken down a task after the view is shown', async () => {
     await open();
     pick('e1');
     const seen: string[] = [];
@@ -418,7 +418,7 @@ describe('SessionView: the two views (criterion 1)', () => {
   });
 });
 
-describe('SessionView: undo and redo in the contracts view (criterion 3)', () => {
+describe('SessionView: undo and redo in the contracts view', () => {
   it('a step of the schema is not undone here: the button says so, Ctrl+Z does nothing', async () => {
     const world = await open();
 
@@ -466,7 +466,7 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
     expect(world.store().getState().canUndo).toBe(true);
   });
 
-  it('in the schema view the undo of a contracts step says what it undid (FR-85)', async () => {
+  it('in the schema view the undo of a contracts step says what it undid', async () => {
     const world = await open();
 
     await enterContracts();
@@ -480,7 +480,7 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
     expect(screen.getByTestId('frame-status').textContent).toBe('Redone: contracts edit A → B');
   });
 
-  it('the message of a WebSocket edge reads with the two-way arrow, as the path of FR-05 does (FR-85)', async () => {
+  it('the message of a WebSocket edge reads with the two-way arrow, as the path does', async () => {
     const world = await open();
 
     await enterContracts('e6');
@@ -519,7 +519,7 @@ describe('SessionView: undo and redo in the contracts view (criterion 3)', () =>
   });
 });
 
-describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
+describe('SessionView: leaving with unsaved contracts', () => {
   const answer = (which: 'save' | 'discard' | 'cancel') =>
     fireEvent.click(screen.getByTestId(`leave-${which}`));
 
@@ -566,7 +566,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
     expect(world.store().getState().hasUnsavedContracts).toBe(true);
   });
 
-  it('autosave on: no question, both parts are written and it goes (С-15)', async () => {
+  it('autosave on: no question, both parts are written and it goes', async () => {
     const world = await open({ autosave: true });
 
     await enterContracts();
@@ -616,7 +616,7 @@ describe('SessionView: leaving with unsaved contracts (criterion 4)', () => {
   });
 });
 
-describe('SessionView: alerts of the frame (criterion 5)', () => {
+describe('SessionView: alerts of the frame', () => {
   it('a failed write of the contracts shows in the contracts view and in the schema view; the view stays', async () => {
     const world = await open();
 

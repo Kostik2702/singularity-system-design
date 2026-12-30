@@ -32,7 +32,7 @@ async function setup(nodes: string[], edges: string[] = []) {
   return { storage, project, id: schema.id, path };
 }
 
-describe('loadSchema tells how many entries of `layout` it left out (SSD-186)', () => {
+describe('loadSchema tells how many entries of `layout` it left out', () => {
   it('counts both sections together, one id in both twice; the schema comes without them', async () => {
     const { storage, project, id } = await setup(['gone', 'other'], ['gone']);
     const loaded = await loadSchema(storage, project, id);

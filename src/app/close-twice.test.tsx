@@ -179,7 +179,7 @@ describe('the platform counts the commands to close the window', () => {
       before: 1,
       prepare: () => commands[0]!.accept(),
     },
-  ])('S-2: $was: a new request sends exactly one more', async ({ before, prepare }) => {
+  ])('$was: a new request sends exactly one more', async ({ before, prepare }) => {
     const { asked, failed, request } = await subscribed();
 
     for (let i = 0; i < before; i += 1) {
@@ -198,7 +198,7 @@ describe('the platform counts the commands to close the window', () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
-  it('S-4: a refusal after an accepted command is not reported', async () => {
+  it('a refusal after an accepted command is not reported', async () => {
     const { failed, request } = await subscribed();
 
     await request();
@@ -211,7 +211,7 @@ describe('the platform counts the commands to close the window', () => {
   });
 
   it.each([{ order: [1] }, { order: [1, 2] }, { order: [2, 1] }, { order: [2, 3, 1] }])(
-    'S-5: refused in the order $order: reported once, with the last one',
+    'refused in the order $order: reported once, with the last one',
     async ({ order }) => {
       const { failed, request } = await subscribed();
 
@@ -233,7 +233,7 @@ describe('the platform counts the commands to close the window', () => {
     { kind: 'an Error', refuse: () => commands[0]!.refuse(new Error('no')) },
     { kind: 'a string, as the Tauri channel refuses', refuse: () => commands[0]!.refuse('no') },
     { kind: 'an exception of the call itself', refuse: null },
-  ])('S-7: a command refused with $kind leaves nothing counted', async ({ refuse }) => {
+  ])('a command refused with $kind leaves nothing counted', async ({ refuse }) => {
     const { asked, failed, request } = await subscribed();
 
     if (refuse === null) {
@@ -254,7 +254,7 @@ describe('the platform counts the commands to close the window', () => {
     expect(failed).toHaveBeenCalledTimes(2);
   });
 
-  it('S-9: a report that throws leaves nothing counted', async () => {
+  it('a report that throws leaves nothing counted', async () => {
     const { asked, failed, request } = await subscribed();
 
     failed.mockImplementationOnce(() => {
@@ -273,7 +273,7 @@ describe('the platform counts the commands to close the window', () => {
     expect(failed).toHaveBeenCalledTimes(2);
   });
 
-  it('S-12: a command without an answer is not reported, however long it takes', async () => {
+  it('a command without an answer is not reported, however long it takes', async () => {
     const { failed, request } = await subscribed();
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
@@ -285,7 +285,7 @@ describe('the platform counts the commands to close the window', () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
-  it('S-11: the command of a removed subscription counts for the next one', async () => {
+  it('the command of a removed subscription counts for the next one', async () => {
     const first = await subscribed();
 
     await first.request();
@@ -366,7 +366,7 @@ describe('the platform with the real guard', () => {
     return { open, guard, failed };
   }
 
-  it('S-6: a draft is held once and let go once, by the last refusal', async () => {
+  it('a draft is held once and let go once, by the last refusal', async () => {
     const { open, guard } = await guarded();
     const rig = makeWork();
 
@@ -771,7 +771,7 @@ describe('the whole app, autosave off', () => {
   };
 
   it.each(['the list of projects', 'another project, left since'])(
-    'S-13: command 1 was sent from %s and hangs: the work begun after it is asked about',
+    'command 1 was sent from %s and hangs: the work begun after it is asked about',
     async (from) => {
       const root = await configure();
       const { bends } = await addProject(root, 'Alpha', ['Main']);

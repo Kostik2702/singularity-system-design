@@ -46,7 +46,7 @@ function docOf(edges: Record<string, unknown[]>): ContractsFile {
 describe('queueEndOf, queueRole, directionFor', () => {
   const byId = (id: string) => graph.edges.find((edge) => edge.id === id)!;
 
-  it('the end that is a Queue, whatever the type of the edge (А-03)', () => {
+  it('the end that is a Queue, whatever the type of the edge', () => {
     expect(queueEndOf(graph, byId('out'))).toBe('to');
     expect(queueEndOf(graph, byId('in'))).toBe('from');
     expect(queueEndOf(graph, byId('pay'))).toBe('to');
@@ -60,7 +60,7 @@ describe('queueEndOf, queueRole, directionFor', () => {
     ).toBeNull();
   });
 
-  it('the role comes from the direction against the queue end (FR-68)', () => {
+  it('the role comes from the direction against the queue end', () => {
     expect(queueRole('forward', 'to')).toBe('publishes');
     expect(queueRole('backward', 'to')).toBe('reads');
     expect(queueRole('forward', 'from')).toBe('reads');
@@ -149,7 +149,7 @@ describe('queueMessages', () => {
     );
   });
 
-  it('the same key with another content: two groups, both marked as a conflict (FR-71)', () => {
+  it('the same key with another content: two groups, both marked as a conflict', () => {
     const doc = docOf({
       out: [createMessage('c1', 'M', { direction: 'forward', extra: { description: 'one' } })],
       in: [createMessage('c2', 'M', { direction: 'forward', extra: { description: 'two' } })],
@@ -206,7 +206,7 @@ describe('queueMessages', () => {
     ).toEqual(['c5']);
   });
 
-  it('the type of the edge does not matter: a message stays a member after Async → HTTP (А-03)', () => {
+  it('the type of the edge does not matter: a message stays a member after Async → HTTP', () => {
     const doc = docOf({
       pay: [createMessage('c1', 'M', { direction: 'forward' })],
       in: [createMessage('c2', 'M', { direction: 'forward' })],
@@ -239,7 +239,7 @@ describe('queueMessages', () => {
     expect(compareCodePoints('a', 'ab')).toBe(-1);
   });
 
-  describe('the ids of the parts are not content (SSD-526)', () => {
+  describe('the ids of the parts are not content', () => {
     const field = (id: string, extra: Record<string, unknown> = {}) => ({
       id,
       name: 'total',
@@ -479,7 +479,7 @@ describe('queueMessages', () => {
     expect(queueMessages(graph, emptyContractsFile('sch'), 'orders')).toEqual([]);
   });
 
-  it('QUEUE_OWN_KEYS lists what is not shared content (FR-70)', () => {
+  it('QUEUE_OWN_KEYS lists what is not shared content', () => {
     expect([...QUEUE_OWN_KEYS]).toEqual([
       'id',
       'form',
@@ -491,7 +491,7 @@ describe('queueMessages', () => {
   });
 });
 
-describe('queueGroupOf and usageCount (FR-70)', () => {
+describe('queueGroupOf and usageCount', () => {
   const doc = docOf({
     out: [
       createMessage('c1', 'M', { direction: 'forward', extra: { d: 1 } }),
@@ -525,7 +525,7 @@ describe('queueGroupOf and usageCount (FR-70)', () => {
   });
 });
 
-describe('duplicateMessageIds (FR-61)', () => {
+describe('duplicateMessageIds', () => {
   it('names, channels and directions that are the same on one edge: both messages are marked', () => {
     const doc = docOf({
       out: [
@@ -572,7 +572,7 @@ describe('duplicateMessageIds (FR-61)', () => {
     expect([...duplicateMessageIds(doc, 'plain')]).toEqual([]);
   });
 
-  it('answers by place: a repeated id alone marks nothing, and marks no namesake of its owner (SSD-820)', () => {
+  it('answers by place: a repeated id alone marks nothing, and marks no namesake of its owner', () => {
     const doc = docOf({
       plain: [
         createMessage('x', 'A', { direction: 'forward' }),
@@ -585,7 +585,7 @@ describe('duplicateMessageIds (FR-61)', () => {
   });
 });
 
-describe('a contract id that repeats on an edge (SSD-802)', () => {
+describe('a contract id that repeats on an edge', () => {
   const doc = docOf({
     out: [
       null,
@@ -620,7 +620,7 @@ describe('a contract id that repeats on an edge (SSD-802)', () => {
   });
 });
 
-describe('usageCount counts connections, not records (FR-70, SSD-815)', () => {
+describe('usageCount counts connections, not records', () => {
   const paid = (id: string, direction = 'forward') => createMessage(id, 'Paid', { direction });
 
   it.each([

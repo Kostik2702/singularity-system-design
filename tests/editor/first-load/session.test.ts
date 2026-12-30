@@ -52,7 +52,7 @@ function expectStillChosen(app: App, { chosen, session, names }: Chosen) {
   expect(app.names()).toEqual([...names, 'N']);
 }
 
-describe('S-1 the user already edits another schema when X has been read', () => {
+describe('the user already edits another schema when X has been read', () => {
   it.each([
     ['on', 'chose Y'],
     ['off', 'chose Y'],
@@ -88,7 +88,7 @@ describe('S-1 the user already edits another schema when X has been read', () =>
   });
 });
 
-it('S-2 X has been read while the user is asked about the unsaved Y', async () => {
+it('X has been read while the user is asked about the unsaved Y', async () => {
   const app = await open({ autosave: false });
 
   await app.choose(CONTRACTS_PATH_Y.id);
@@ -109,7 +109,7 @@ it('S-2 X has been read while the user is asked about the unsaved Y', async () =
   expect(app.onLeave).toHaveBeenCalledTimes(1);
 });
 
-describe('S-4 X is already open by another read while the first one still runs', () => {
+describe('X is already open by another read while the first one still runs', () => {
   it.each(['the user opened Y, then clicked X', '`start` was called again, as StrictMode does'])(
     '%s',
     async (how) => {
@@ -139,7 +139,7 @@ describe('S-4 X is already open by another read while the first one still runs',
   );
 });
 
-describe('S-5 X has been read while Y is being read', () => {
+describe('X has been read while Y is being read', () => {
   it.each([
     ['X, and Y later', (heldX: Held, heldY: Held) => [heldX, null, heldY]],
     ['X and Y in one tick, X first', (heldX: Held, heldY: Held) => [heldX, heldY]],
@@ -168,7 +168,7 @@ describe('S-5 X has been read while Y is being read', () => {
   });
 });
 
-describe('S-6 the action of the user failed, X opens after it', () => {
+describe('the action of the user failed, X opens after it', () => {
   /** Starts the action and gives its hold. */
   const actions: Record<string, { notice: string; begin: (app: World) => Held }> = {
     'choosing Y, its file cannot be read': {
@@ -244,7 +244,7 @@ describe('S-6 the action of the user failed, X opens after it', () => {
   });
 });
 
-describe('S-7 X has been read during a rename', () => {
+describe('X has been read during a rename', () => {
   it.each([
     ['nothing', CONTRACTS_PATH_X],
     ['Y', CONTRACTS_PATH_Y],
@@ -274,7 +274,7 @@ describe('S-7 X has been read during a rename', () => {
   });
 });
 
-describe('S-9 X was clicked last while another action ran (G-14)', () => {
+describe('X was clicked last while another action ran', () => {
   it.each([
     ['creating Z', 2],
     ['renaming Y, with a click on Y before', 1],
@@ -302,7 +302,7 @@ describe('S-9 X was clicked last while another action ran (G-14)', () => {
   });
 });
 
-it('S-10 X was clicked twice while it is being read', async () => {
+it('X was clicked twice while it is being read', async () => {
   const app = await open();
 
   app.session.select(CONTRACTS_PATH_X.id);
@@ -321,7 +321,7 @@ it('S-10 X was clicked twice while it is being read', async () => {
   expect(app.now()).toEqual(quiet(CONTRACTS_PATH_X.id));
 });
 
-it('S-11 X was deleted from the list while a third schema is open (G-13)', async () => {
+it('X was deleted from the list while a third schema is open', async () => {
   const app = await open({ schemas: 'XYW' });
 
   await app.choose(app.world.id);
@@ -341,7 +341,7 @@ it('S-11 X was deleted from the list while a third schema is open (G-13)', async
   expect(app.schemas()).toEqual(['Y', 'W']);
 });
 
-it('S-12 X could not be read, the user clicked it', async () => {
+it('X could not be read, the user clicked it', async () => {
   const app = await open();
 
   await app.xFails();
@@ -352,7 +352,7 @@ it('S-12 X could not be read, the user clicked it', async () => {
   expect(app.disk.readsOf('/x.json')).toBe(2);
 });
 
-describe('S-13 X was deleted while it is being read', () => {
+describe('X was deleted while it is being read', () => {
   it.each([
     [
       'X, Y and W',
@@ -427,7 +427,7 @@ describe('S-13 X was deleted while it is being read', () => {
   });
 });
 
-describe('S-14 X could not be read', () => {
+describe('X could not be read', () => {
   const failY = async (app: World) => {
     app.disk.failOn('readText', '/y.json', 1);
     await app.choose(CONTRACTS_PATH_Y.id);
@@ -504,7 +504,7 @@ describe('S-14 X could not be read', () => {
   });
 });
 
-it('S-15 no schema is left while the first read of X still runs', async () => {
+it('no schema is left while the first read of X still runs', async () => {
   const app = await open();
 
   await app.choose(CONTRACTS_PATH_Y.id);
@@ -524,7 +524,7 @@ it('S-15 no schema is left while the first read of X still runs', async () => {
   expect(app.openings).toEqual([CONTRACTS_PATH_Y.id, CONTRACTS_PATH_X.id]);
 });
 
-describe('S-16 the user does nothing', () => {
+describe('the user does nothing', () => {
   it.each([
     ['nodes and edges', null],
     ['not a single node', null],
@@ -559,7 +559,7 @@ describe('S-16 the user does nothing', () => {
   });
 });
 
-it('S-17 Y failed, and X that opened then has lost edges at a note (G-15)', async () => {
+it('Y failed, and X that opened then has lost edges at a note', async () => {
   const app = await open({ prepare: noteEdges(2) });
 
   app.disk.failOn('readText', '/y.json', 1);
@@ -574,7 +574,7 @@ it('S-17 Y failed, and X that opened then has lost edges at a note (G-15)', asyn
   });
 });
 
-describe('S-18 leaving does not wait for the read of X', () => {
+describe('leaving does not wait for the read of X', () => {
   it('"Back to projects", and the screen is closed', async () => {
     const app = await open();
 

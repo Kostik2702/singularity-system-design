@@ -238,8 +238,8 @@ describe('a linked step: the contracts first, the schema only after them', () =>
   });
 });
 
-describe('what the disk holds is known to the store (С-27)', () => {
-  it('F2: the reversal undone during the contracts write: the disk holds it, linkedHalfSaved is set until the next cycle', async () => {
+describe('what the disk holds is known to the store', () => {
+  it('the reversal undone during the contracts write: the disk holds it, linkedHalfSaved is set until the next cycle', async () => {
     const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
@@ -266,7 +266,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     expect(writer.isDiskStale).toBe(false);
   });
 
-  it('F2: a contracts edit during the contracts write also leaves linkedHalfSaved set', async () => {
+  it('a contracts edit during the contracts write also leaves linkedHalfSaved set', async () => {
     const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
@@ -277,7 +277,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     expect(store.getState()).toMatchObject({ hasHalfSavedLink: true, hasUnsavedContracts: true });
   });
 
-  it('F2: without a reversal nothing is half saved after an edit during the write', async () => {
+  it('without a reversal nothing is half saved after an edit during the write', async () => {
     const { store, mocks, writer, afterWrite } = setup();
 
     editContracts(store, 'One');
@@ -288,7 +288,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     expect(store.getState()).toMatchObject({ hasHalfSavedLink: false, hasUnsavedLink: false });
   });
 
-  it('F1: the contracts file written and only the stamp failed: half saved, the schema not written, the stamp repeated by the next cycle', async () => {
+  it('contracts written and only the stamp failed: half saved, schema not written, the next cycle repeats the stamp', async () => {
     const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
@@ -320,7 +320,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     });
   });
 
-  it('F1: a refusal that wrote nothing (no contractsWritten) leaves linkedHalfSaved unset', async () => {
+  it('a refusal that wrote nothing (no contractsWritten) leaves linkedHalfSaved unset', async () => {
     const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
@@ -330,7 +330,7 @@ describe('what the disk holds is known to the store (С-27)', () => {
     expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
-  it('F3: a refused manifest writes no byte of either part to the disk', async () => {
+  it('a refused manifest writes no byte of either part to the disk', async () => {
     const { store } = readyStore();
     const disk = { schema: 'S0', contracts: 'C0' };
     const writer = createWriter({
@@ -475,10 +475,10 @@ async function openLinkedDisk(dir: string, stampFailure: () => Error) {
   };
 }
 
-describe('the part follows the disk after a write whose stamp failed (F5, F6)', () => {
+describe('the part follows the disk after a write whose stamp failed', () => {
   const stampFailure = () => new WriteFailure('stamp', { hasWrittenContracts: true });
 
-  it('F5: a reversal written, the stamp failed, the reversal undone: the next save writes the contracts back', async () => {
+  it('a reversal written, the stamp failed, the reversal undone: the next save writes the contracts back', async () => {
     const dir = await fsp.mkdtemp(path.join(tmpdir(), 'ssd729-f5-'));
 
     try {
@@ -524,7 +524,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
     }
   });
 
-  it('F5: the reversal undone during the write whose stamp then failed: the part is dirty, the next cycle writes it back', async () => {
+  it('the reversal undone during the write whose stamp then failed: the part is dirty, the next cycle writes it back', async () => {
     const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
@@ -577,7 +577,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
     expect(store.getState()).toMatchObject({ isDirty: false, hasUnsavedContracts: false });
   });
 
-  it('F6: the schema replaced during the contracts write that then failed after the file: the new schema has no linked flags', async () => {
+  it('the schema replaced during the contracts write that then failed after the file: the new schema has no linked flags', async () => {
     const { store, mocks, writer, afterWrite } = setup();
 
     reverse(store);
@@ -594,7 +594,7 @@ describe('the part follows the disk after a write whose stamp failed (F5, F6)', 
   });
 });
 
-describe('the saved halves of a linked step on a real disk, in either direction (С-27)', () => {
+describe('the saved halves of a linked step on a real disk, in either direction', () => {
   interface Pair {
     from: string;
     dir: string | undefined;

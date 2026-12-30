@@ -340,7 +340,7 @@ describe('migrations through parse', () => {
   });
 });
 
-describe('the reserved word of a schema file (SSD-201)', () => {
+describe('the reserved word of a schema file', () => {
   it('reaches the format error', () => {
     const nodes = [{ id: 'constructor', type: 'client', name: 'A' }];
 

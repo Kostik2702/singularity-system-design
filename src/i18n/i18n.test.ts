@@ -39,26 +39,26 @@ describe('detectLanguage', () => {
   });
 
   it.each([[['de-DE']], [['fr', 'ja-JP']], [['be-BY']], [['']], [[]]] as const)(
-    'неподдерживаемое %j -> en',
+    'unsupported %j → en',
     (languages) => {
       mockNavigator({ languages });
       expect(detectLanguage()).toBe('en');
     },
   );
 
-  it('без navigator.languages берёт navigator.language', () => {
+  it('without navigator.languages takes navigator.language', () => {
     mockNavigator({ language: 'ru-RU' });
     expect(detectLanguage()).toBe('ru');
   });
 
-  it('без всякой информации -> en', () => {
+  it('without any information → en', () => {
     mockNavigator({ language: '' });
     expect(detectLanguage()).toBe('en');
   });
 });
 
-describe('импорт модуля', () => {
-  it('даёт переводы на en, а запуск включает язык системы, загрузив его файл', async () => {
+describe('module import', () => {
+  it('gives en translations, and startup switches on the system language after loading its file', async () => {
     vi.resetModules();
     mockNavigator({ languages: ['ru-RU'] });
     const fresh = await import('./index');
@@ -71,19 +71,19 @@ describe('импорт модуля', () => {
 });
 
 describe('initI18n / setLanguage', () => {
-  it('null определяет язык системы', () => {
+  it('null detects the system language', () => {
     mockNavigator({ languages: ['uk-UA'] });
     initI18n(null);
     expect(i18n.t('common.save')).toBe('Зберегти');
   });
 
-  it('явный язык важнее языка системы', () => {
+  it('an explicit language beats the system language', () => {
     mockNavigator({ languages: ['uk-UA'] });
     initI18n('ru');
     expect(i18n.t('common.save')).toBe('Сохранить');
   });
 
-  it('setLanguage переключает язык', async () => {
+  it('setLanguage switches the language', async () => {
     initI18n('en');
     expect(i18n.t('common.cancel')).toBe('Cancel');
     await setLanguage('uk');
@@ -92,7 +92,7 @@ describe('initI18n / setLanguage', () => {
     expect(i18n.t('common.cancel')).toBe('Отмена');
   });
 
-  it('все общие ключи переводятся на трёх языках', () => {
+  it('all common keys are translated in three languages', () => {
     const expected = {
       en: ['Save', 'Cancel', 'Delete', 'Done'],
       ru: ['Сохранить', 'Отмена', 'Удалить', 'Готово'],
@@ -111,7 +111,7 @@ describe('initI18n / setLanguage', () => {
   });
 });
 
-describe('формы числительных', () => {
+describe('plural forms', () => {
   // The expected strings are written by hand.
   const nodes = {
     en: { 0: '0 nodes', 1: '1 node', 2: '2 nodes', 5: '5 nodes', 21: '21 nodes', 101: '101 nodes' },
@@ -153,7 +153,7 @@ describe('формы числительных', () => {
   } as const;
 
   for (const language of ['en', 'ru', 'uk'] as const) {
-    it(`узлы, ${language}`, () => {
+    it(`nodes, ${language}`, () => {
       initI18n(language);
 
       for (const [count, text] of Object.entries(nodes[language])) {
@@ -161,7 +161,7 @@ describe('формы числительных', () => {
       }
     });
 
-    it(`связи, ${language}`, () => {
+    it(`edges, ${language}`, () => {
       initI18n(language);
 
       for (const [count, text] of Object.entries(edges[language])) {
@@ -171,21 +171,21 @@ describe('формы числительных', () => {
   }
 });
 
-describe('псевдоязык ?lang=qps', () => {
-  it('оборачивает простую строку', () => {
+describe('pseudo-language ?lang=qps', () => {
+  it('wraps a plain string', () => {
     setUrl('?lang=qps');
     initI18n('en');
     expect(i18n.t('common.save')).toBe('⟦Save⟧');
   });
 
-  it('оборачивает строку с числом, форма числительных сохраняется', () => {
+  it('wraps a string with a number, the plural form stays', () => {
     setUrl('?lang=qps');
     initI18n('ru');
     expect(i18n.t('count.nodes', { count: 2 })).toBe('⟦2 узла⟧');
     expect(i18n.t('count.nodes', { count: 5 })).toBe('⟦5 узлов⟧');
   });
 
-  it('работает при определении языка системы и после setLanguage', async () => {
+  it('works with system language detection and after setLanguage', async () => {
     setUrl('?lang=qps');
     mockNavigator({ languages: ['uk-UA'] });
     initI18n(null);
@@ -194,7 +194,7 @@ describe('псевдоязык ?lang=qps', () => {
     expect(i18n.t('common.done')).toBe('⟦Done⟧');
   });
 
-  it('оборачивает каждую переведённую строку, не только избранные', () => {
+  it('wraps every translated string, not only selected ones', () => {
     setUrl('?lang=qps');
     initI18n('en');
 
@@ -203,13 +203,13 @@ describe('псевдоязык ?lang=qps', () => {
     }
   });
 
-  it('другое значение параметра язык не меняет и строки не оборачивает', () => {
+  it('another parameter value leaves the language alone and wraps no strings', () => {
     setUrl('?lang=ru');
     initI18n('en');
     expect(i18n.t('common.save')).toBe('Save');
   });
 
-  it('без параметра строки не оборачиваются, и после qps обёртка не остаётся', () => {
+  it('without the parameter strings are not wrapped, and no wrapper is left after qps', () => {
     setUrl('?lang=qps');
     initI18n('en');
     setUrl('');
@@ -219,7 +219,7 @@ describe('псевдоязык ?lang=qps', () => {
 });
 
 describe('<html lang>', () => {
-  it('следует языку интерфейса: старт и каждая смена', async () => {
+  it('follows the interface language: startup and every change', async () => {
     initI18n('ru');
     expect(document.documentElement.lang).toBe('ru');
 
@@ -229,7 +229,7 @@ describe('<html lang>', () => {
     }
   });
 
-  it('при старте с языком системы ставит его, при неподдерживаемом - en', () => {
+  it('at startup with the system language sets it, with an unsupported one en', () => {
     mockNavigator({ languages: ['uk-UA'] });
     initI18n(null);
     expect(document.documentElement.lang).toBe('uk');
@@ -238,7 +238,7 @@ describe('<html lang>', () => {
     expect(document.documentElement.lang).toBe('en');
   });
 
-  it('импорт модуля ставит lang=en, запуск - язык системы вместе с его строками', async () => {
+  it('module import sets lang=en, startup the system language together with its strings', async () => {
     document.documentElement.lang = 'zz';
     vi.resetModules();
     mockNavigator({ languages: ['ru-RU'] });

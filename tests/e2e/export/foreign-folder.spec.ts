@@ -111,7 +111,9 @@ function added(after: FileTexts, before: FileTexts) {
 
 for (const language of ['ru', 'uk', 'en'] as const) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`S-1 ${language} ${theme}: проект подменили до открытия окна`, async ({ page }) => {
+    test(`${language} ${theme}: the project is swapped before the dialog opens`, async ({
+      page,
+    }) => {
       await start(page, language, { theme });
       await swap(page, NEW);
       const before = await diskFiles(page);
@@ -137,16 +139,16 @@ for (const language of ['ru', 'uk', 'en'] as const) {
 }
 
 const EXPORT_CASES = [
-  { format: 'markdown', isWholeProject: false, isSeeded: true, how: 'мышью' },
-  { format: 'png', isWholeProject: false, isSeeded: false, how: 'пробелом' },
-  { format: 'svg', isWholeProject: false, isSeeded: false, how: 'удержанным Enter' },
+  { format: 'markdown', isWholeProject: false, isSeeded: true, how: 'the button with the mouse' },
+  { format: 'png', isWholeProject: false, isSeeded: false, how: 'the button with Space' },
+  { format: 'svg', isWholeProject: false, isSeeded: false, how: 'the button with a held Enter' },
   { format: 'markdown', isWholeProject: true, isSeeded: false, how: 'Enter' },
 ] as const;
 
 async function pressRun(page: Page, how: string, outcome: Locator): Promise<void> {
   const run = byTestId(page, 'export-run');
 
-  if (how === 'мышью') {
+  if (how === 'the button with the mouse') {
     await run.click();
 
     return;
@@ -154,7 +156,7 @@ async function pressRun(page: Page, how: string, outcome: Locator): Promise<void
 
   await run.focus();
 
-  if (how === 'пробелом') {
+  if (how === 'the button with Space') {
     await page.keyboard.press('Space');
   } else if (how === 'Enter') {
     await page.keyboard.press('Enter');
@@ -176,7 +178,7 @@ async function expectNothingWritten(
 }
 
 for (const row of EXPORT_CASES) {
-  test(`S-2 ${row.format}${row.isWholeProject ? ', весь проект' : ''}: проект подменили под открытым окном, нажали ${row.how}`, async ({
+  test(`${row.format}${row.isWholeProject ? ', whole project' : ''}: the project is swapped under the open dialog, then ${row.how} is pressed`, async ({
     page,
   }) => {
     await start(page);
@@ -219,7 +221,7 @@ for (const row of EXPORT_CASES) {
 }
 
 for (const pick of [OUT, `${DIR}/docs`]) {
-  test(`S-3: в ответ на предупреждение выбрана ${pick}`, async ({ page }) => {
+  test(`${pick} is chosen in answer to the warning`, async ({ page }) => {
     await start(page);
     await swap(page, NEW);
     await openExport(page);
@@ -260,7 +262,7 @@ const REMEMBERED_FOLDERS = [
 ];
 
 for (const { folder, warns } of REMEMBERED_FOLDERS) {
-  test(`S-4: запомнена ${folder}, предупреждение ${warns ? 'есть' : 'нет'}`, async ({ page }) => {
+  test(`with ${folder} remembered, warning: ${warns ? 'shown' : 'none'}`, async ({ page }) => {
     await start(page, 'ru', { exportFolders: { [DIR]: folder } });
     await swap(page, NEW);
     const before = await disk(page);
@@ -290,14 +292,16 @@ for (const { folder, warns } of REMEMBERED_FOLDERS) {
 
 // The base 623fedb reads project.json 0 times in one opening and one export (counted by this very test there)
 const STATES: Record<string, string | null | undefined> = {
-  свой: undefined,
-  удалён: null,
-  'не разбирается': '{',
-  'более новой версии': JSON.stringify({ ...JSON.parse(OLD[MANIFEST]!), formatVersion: 99 }),
+  original: undefined,
+  deleted: null,
+  unparsable: '{',
+  'from a newer version': JSON.stringify({ ...JSON.parse(OLD[MANIFEST]!), formatVersion: 99 }),
 };
 
 for (const [state, text] of Object.entries(STATES)) {
-  test(`S-5: project.json ${state} - окно и выгрузка прежние`, async ({ page }, info) => {
+  test(`with project.json ${state} the dialog and the export stay as before`, async ({
+    page,
+  }, info) => {
     await start(page);
     // The bytes of the export of the untouched project, to compare with
     await openExport(page);
@@ -345,7 +349,9 @@ for (const [state, text] of Object.entries(STATES)) {
   });
 }
 
-test('S-6: ответ прошлого открытия, пришедший после нового, не действует', async ({ page }) => {
+test('an answer of the previous opening that arrives after a new one has no effect', async ({
+  page,
+}) => {
   await start(page);
   const was = await swap(page, NEW);
 
@@ -366,7 +372,7 @@ test('S-6: ответ прошлого открытия, пришедший по
   await offered(page, EXPORT);
 });
 
-test('L1: запомнена папка вне проекта, потом выбрана внутри: одно предупреждение, повторный выбор принят', async ({
+test('a folder outside the project is remembered, then one inside is picked: one warning, a second pick is taken', async ({
   page,
 }) => {
   await start(page, 'ru', { exportFolders: { [DIR]: OUT } });
@@ -386,7 +392,7 @@ test('L1: запомнена папка вне проекта, потом выб
   expect(await disk(page)).toEqual(before);
 });
 
-test('L2: после предупреждения выбрана папка вне проекта, затем внутри: выбор человека принят', async ({
+test("after the warning a folder outside the project is picked, then one inside: the user's choice is taken", async ({
   page,
 }) => {
   await start(page);
@@ -401,7 +407,7 @@ test('L2: после предупреждения выбрана папка вн
   await offered(page, `${DIR}/docs`);
 });
 
-test('L3: Escape и повторные нажатия, пока проверка нажатия не ответила: одна проверка, ни записи', async ({
+test('Escape and repeated presses before the press check answers: one check, nothing written', async ({
   page,
 }) => {
   await start(page);
@@ -428,7 +434,7 @@ test('L3: Escape и повторные нажатия, пока проверка
   await withheld(page);
 });
 
-test('L4: «Экспортировать» дважды подряд до ответа проверки: одна проверка, одна выгрузка', async ({
+test('"Export" twice in a row before the check answers: one check, one export', async ({
   page,
 }) => {
   await start(page, 'ru', { exportFolders: { [DIR]: `${DIR}/docs` } });
@@ -445,7 +451,7 @@ test('L4: «Экспортировать» дважды подряд до отв
   ]);
 });
 
-test('L5: выгрузка удалась, проект подменили, нажали ещё раз: ни записи, список файлов убран', async ({
+test('an export succeeds, the project is swapped, pressed again: nothing written, the file list is removed', async ({
   page,
 }) => {
   await start(page);
@@ -462,7 +468,9 @@ test('L5: выгрузка удалась, проект подменили, на
   expect(await diskFiles(page)).toEqual(before);
 });
 
-test('L6: выбор в окне листа не действует в окне вида «Контракты» (G-12)', async ({ page }) => {
+test('a choice made in the sheet dialog does not apply in the dialog of the "Contracts" view', async ({
+  page,
+}) => {
   await start(page);
   await swap(page, NEW);
   await openExport(page);
@@ -480,14 +488,12 @@ test('L6: выбор в окне листа не действует в окне 
   expect(await diskFiles(page)).toEqual(before);
 });
 
-for (const found of ['открытием', 'нажатием'] as const) {
-  test(`L7: предупреждение, полученное ${found}, не остаётся после возврата папки`, async ({
-    page,
-  }) => {
+for (const found of ['on opening', 'on a press'] as const) {
+  test(`a warning raised ${found} does not stay after the folder comes back`, async ({ page }) => {
     await start(page);
     let was: FileTexts;
 
-    if (found === 'открытием') {
+    if (found === 'on opening') {
       was = await swap(page, NEW);
       await openExport(page);
     } else {

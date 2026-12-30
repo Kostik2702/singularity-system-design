@@ -115,149 +115,146 @@ async function setup(name: 'memory' | 'disk') {
   };
 }
 
-describe.each(['memory', 'disk'] as const)(
-  'SSD-175: запись изломов в крайних сценариях (%s)',
-  (backend) => {
-    it('два жеста подряд, запись первого ещё идёт: итог второго на диске, порядок записей не нарушен, два шага истории', async () => {
-      const world = await setup(backend);
-      const original = await world.raw();
+describe.each(['memory', 'disk'] as const)('writing bends in edge cases (%s)', (backend) => {
+  it('two gestures in a row, the first still being written: the second result is on disk, in order, two history steps', async () => {
+    const world = await setup(backend);
+    const original = await world.raw();
 
-      world.gate.isHolding = true;
-      world.drag(pointsAt(1), 'g1');
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.gate.attempts.length === 1, 'w1');
-      world.drag(pointsAt(2), 'g1');
-      world.drag(pointsAt(3), 'g2'); // A new gesture is a new history step
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      world.gate.releaseNext();
-      await until(() => world.gate.attempts.length === 2, 'w2');
-      expect(bends(world.gate.attempts[1]!)).toEqual(pointsAt(3));
-      world.gate.releaseNext();
-      await until(() => world.persistence.status === 'saved', 'saved');
-      expect(bends(await world.raw())).toEqual(pointsAt(3));
-      expect(world.gate.maxActive).toBe(1);
-      world.gate.isHolding = false;
-      world.store.getState().undo();
-      expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(2));
-      expect(world.store.getState().canUndo).toBe(true);
-      world.store.getState().undo();
-      expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(0));
-      expect(world.store.getState().canUndo).toBe(false);
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.persistence.status === 'saved', 'saved after undo');
-      expect(await world.raw()).toBe(original);
+    world.gate.isHolding = true;
+    world.drag(pointsAt(1), 'g1');
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.gate.attempts.length === 1, 'w1');
+    world.drag(pointsAt(2), 'g1');
+    world.drag(pointsAt(3), 'g2'); // A new gesture is a new history step
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    world.gate.releaseNext();
+    await until(() => world.gate.attempts.length === 2, 'w2');
+    expect(bends(world.gate.attempts[1]!)).toEqual(pointsAt(3));
+    world.gate.releaseNext();
+    await until(() => world.persistence.status === 'saved', 'saved');
+    expect(bends(await world.raw())).toEqual(pointsAt(3));
+    expect(world.gate.maxActive).toBe(1);
+    world.gate.isHolding = false;
+    world.store.getState().undo();
+    expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(2));
+    expect(world.store.getState().canUndo).toBe(true);
+    world.store.getState().undo();
+    expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(0));
+    expect(world.store.getState().canUndo).toBe(false);
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.persistence.status === 'saved', 'saved after undo');
+    expect(await world.raw()).toBe(original);
+  });
+
+  it('undo during a write (the storage looks clean): the state before the gesture still goes to disk', async () => {
+    const world = await setup(backend);
+    const original = await world.raw();
+
+    world.gate.isHolding = true;
+    world.drag(pointsAt(1));
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.gate.attempts.length === 1, 'w1');
+    world.store.getState().undo();
+    expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(0));
+    world.gate.releaseNext();
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.gate.attempts.length === 2, 'w2 (stale disk fix)');
+    expect(bends(world.gate.attempts[1]!)).toEqual(pointsAt(0));
+    world.gate.releaseNext();
+    await until(() => world.persistence.status === 'saved', 'saved');
+    expect(await world.raw()).toBe(original);
+    expect(world.persistence.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('a failed project.json write mid-gesture: bends intact, status error, the new schema on disk, the next step recovers', async () => {
+    const world = await setup(backend);
+
+    world.gate.failOn('writeText', { match: (path) => path.endsWith('project.json') });
+    world.drag(pointsAt(1));
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.persistence.status === 'error', 'error');
+    expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(1));
+    expect(world.persistence.hasUnsavedChanges()).toBe(true);
+    expect(bends(await world.raw())).toEqual(pointsAt(1)); // The schema was written before the manifest write failed
+    world.drag(pointsAt(2));
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.persistence.status === 'saved', 'recovered');
+    expect(bends(await world.raw())).toEqual(pointsAt(2));
+    expect(await world.raw()).toBe(serializeSchema(world.store.getState().schema));
+    expect(world.persistence.lastError).toBeNull();
+  });
+
+  it('a rejected command (NaN, infinity, no edge) mid-gesture changes nothing and writes nothing', async () => {
+    const world = await setup(backend);
+
+    world.drag(pointsAt(1));
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.persistence.status === 'saved', 'saved');
+    const before = world.store.getState().schema;
+    const attempts = world.gate.attempts.length;
+    const bad = [
+      world.drag([{ x: Number.NaN, y: 0 }]),
+      world.drag([{ x: 1, y: Number.POSITIVE_INFINITY }]),
+      world.store
+        .getState()
+        .dispatch({ type: 'setEdgeWaypoints', id: 'nope', waypoints: [] }, { gesture: 'g1' }),
+    ];
+
+    for (const result of bad) {
+      expect(result.ok).toBe(false);
+    }
+
+    expect(world.store.getState().schema).toBe(before);
+    expect(world.store.getState().isDirty).toBe(false);
+    await advanceTime(AUTOSAVE_DELAY_MS * 5);
+    expect(world.gate.attempts).toHaveLength(attempts);
+    expect(world.persistence.status).toBe('saved');
+  });
+
+  it('the second write fails while memory already holds a third step: the edit is intact, the next step writes the result', async () => {
+    const world = await setup(backend);
+
+    world.gate.isHolding = true;
+    world.drag(pointsAt(1));
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.gate.attempts.length === 1, 'w1');
+    world.drag(pointsAt(2));
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    world.gate.releaseNext();
+    await until(() => world.gate.attempts.length === 2, 'w2');
+    world.drag(pointsAt(3));
+    world.gate.releaseNext(true); // The second write fails
+    await until(() => world.persistence.status === 'error', 'error');
+    expect(bends(await world.raw())).toEqual(pointsAt(1));
+    expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(3));
+    expect(world.persistence.hasUnsavedChanges()).toBe(true);
+    world.drag(pointsAt(4));
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.gate.attempts.length === 3, 'w3');
+    expect(bends(world.gate.attempts[2]!)).toEqual(pointsAt(4));
+    world.gate.releaseNext();
+    await until(() => world.persistence.status === 'saved', 'saved');
+    expect(bends(await world.raw())).toEqual(pointsAt(4));
+    expect(world.gate.maxActive).toBe(1);
+  });
+
+  it('reading the project during a write waits for it and sees the result, not the old state', async () => {
+    const world = await setup(backend);
+
+    world.gate.isHolding = true;
+    world.drag(pointsAt(1));
+    await advanceTime(AUTOSAVE_DELAY_MS);
+    await until(() => world.gate.attempts.length === 1, 'w1');
+    let read: Point[] | null = null;
+    const reading = loadSchema(world.gate, world.project, world.seeded.id).then((result) => {
+      read = unwrap(result).layout.edges[EDGE]!.waypoints;
     });
 
-    it('отмена посреди записи (хранилище выглядит чистым): на диск всё равно уходит состояние до жеста', async () => {
-      const world = await setup(backend);
-      const original = await world.raw();
-
-      world.gate.isHolding = true;
-      world.drag(pointsAt(1));
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.gate.attempts.length === 1, 'w1');
-      world.store.getState().undo();
-      expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(0));
-      world.gate.releaseNext();
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.gate.attempts.length === 2, 'w2 (stale disk fix)');
-      expect(bends(world.gate.attempts[1]!)).toEqual(pointsAt(0));
-      world.gate.releaseNext();
-      await until(() => world.persistence.status === 'saved', 'saved');
-      expect(await world.raw()).toBe(original);
-      expect(world.persistence.hasUnsavedChanges()).toBe(false);
-    });
-
-    it('отказ записи project.json посреди жеста: изломы в памяти целы, статус error, схема на диске новая, следующий шаг восстанавливает', async () => {
-      const world = await setup(backend);
-
-      world.gate.failOn('writeText', { match: (path) => path.endsWith('project.json') });
-      world.drag(pointsAt(1));
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.persistence.status === 'error', 'error');
-      expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(1));
-      expect(world.persistence.hasUnsavedChanges()).toBe(true);
-      expect(bends(await world.raw())).toEqual(pointsAt(1)); // The schema was written before the manifest write failed
-      world.drag(pointsAt(2));
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.persistence.status === 'saved', 'recovered');
-      expect(bends(await world.raw())).toEqual(pointsAt(2));
-      expect(await world.raw()).toBe(serializeSchema(world.store.getState().schema));
-      expect(world.persistence.lastError).toBeNull();
-    });
-
-    it('отклонённая команда (NaN, бесконечность, нет связи) посреди жеста: ничего не меняется и ничего не пишется', async () => {
-      const world = await setup(backend);
-
-      world.drag(pointsAt(1));
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.persistence.status === 'saved', 'saved');
-      const before = world.store.getState().schema;
-      const attempts = world.gate.attempts.length;
-      const bad = [
-        world.drag([{ x: Number.NaN, y: 0 }]),
-        world.drag([{ x: 1, y: Number.POSITIVE_INFINITY }]),
-        world.store
-          .getState()
-          .dispatch({ type: 'setEdgeWaypoints', id: 'nope', waypoints: [] }, { gesture: 'g1' }),
-      ];
-
-      for (const result of bad) {
-        expect(result.ok).toBe(false);
-      }
-
-      expect(world.store.getState().schema).toBe(before);
-      expect(world.store.getState().isDirty).toBe(false);
-      await advanceTime(AUTOSAVE_DELAY_MS * 5);
-      expect(world.gate.attempts).toHaveLength(attempts);
-      expect(world.persistence.status).toBe('saved');
-    });
-
-    it('падает повторная запись (вторая), пока в памяти уже третий шаг: правка цела, следующий шаг пишет итог', async () => {
-      const world = await setup(backend);
-
-      world.gate.isHolding = true;
-      world.drag(pointsAt(1));
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.gate.attempts.length === 1, 'w1');
-      world.drag(pointsAt(2));
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      world.gate.releaseNext();
-      await until(() => world.gate.attempts.length === 2, 'w2');
-      world.drag(pointsAt(3));
-      world.gate.releaseNext(true); // The second write fails
-      await until(() => world.persistence.status === 'error', 'error');
-      expect(bends(await world.raw())).toEqual(pointsAt(1));
-      expect(world.store.getState().schema.layout.edges[EDGE]?.waypoints).toEqual(pointsAt(3));
-      expect(world.persistence.hasUnsavedChanges()).toBe(true);
-      world.drag(pointsAt(4));
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.gate.attempts.length === 3, 'w3');
-      expect(bends(world.gate.attempts[2]!)).toEqual(pointsAt(4));
-      world.gate.releaseNext();
-      await until(() => world.persistence.status === 'saved', 'saved');
-      expect(bends(await world.raw())).toEqual(pointsAt(4));
-      expect(world.gate.maxActive).toBe(1);
-    });
-
-    it('чтение проекта во время записи ждёт её и видит итог, а не старое', async () => {
-      const world = await setup(backend);
-
-      world.gate.isHolding = true;
-      world.drag(pointsAt(1));
-      await advanceTime(AUTOSAVE_DELAY_MS);
-      await until(() => world.gate.attempts.length === 1, 'w1');
-      let read: Point[] | null = null;
-      const reading = loadSchema(world.gate, world.project, world.seeded.id).then((result) => {
-        read = unwrap(result).layout.edges[EDGE]!.waypoints;
-      });
-
-      await advanceTime(0);
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(read).toBeNull();
-      world.gate.releaseNext();
-      await reading;
-      expect(read).toEqual(pointsAt(1));
-    });
-  },
-);
+    await advanceTime(0);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(read).toBeNull();
+    world.gate.releaseNext();
+    await reading;
+    expect(read).toEqual(pointsAt(1));
+  });
+});

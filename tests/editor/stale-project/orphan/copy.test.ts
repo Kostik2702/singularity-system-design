@@ -40,7 +40,7 @@ async function looksRound(room: Room) {
   expect(await room.session.rename(SCHEMA_Z.id, 'Z two')).toEqual({ ok: true });
 }
 
-describe('S-1: the first write lays a copy and shows the bar, the second does neither', () => {
+describe('the first write lays a copy and shows the bar, the second does neither', () => {
   const GONE: Edges = { e1: [createCall('c1')], e9: [createCall('c9')] };
   const FROM: [string, () => Promise<Room>, Edges][] = [
     [
@@ -191,7 +191,7 @@ describe('S-1: the first write lays a copy and shows the bar, the second does ne
   });
 });
 
-describe('S-3: what lies on the disk at the moment of the write is copied', () => {
+describe('what lies on the disk at the moment of the write is copied', () => {
   it('the file was replaced, e2 is still in it: the copy is the new file', async () => {
     const room = await editedRoom();
     // A BOM, CRLF and a key the application does not know: the copy is bytes, not a document written anew
@@ -238,7 +238,7 @@ describe('S-3: what lies on the disk at the moment of the write is copied', () =
   });
 });
 
-describe('S-4: the copy cannot be made - the file is whole', () => {
+describe('the copy cannot be made, the file is whole', () => {
   it.each([
     ['the read of the contracts file', 'readBytes', CONTRACTS_PATH_X],
     ['the list of the folder', 'list', 'schemas'],
@@ -260,7 +260,7 @@ describe('S-4: the copy cannot be made - the file is whole', () => {
   });
 });
 
-describe('S-5: one loss is one copy and one bar', () => {
+describe('one loss is one copy and one bar', () => {
   const again = async (room: Room) => {
     room.title('again');
     await room.save();
@@ -332,7 +332,7 @@ describe('S-5: one loss is one copy and one bar', () => {
   });
 });
 
-describe('S-6: a refusal and the return of the schema do not call the copy off', () => {
+describe('a refusal and the return of the schema do not call the copy off', () => {
   it('the write was refused: another schema lay in the place of the sheet; it came back', async () => {
     const room = await editedRoom();
     const sheet = await room.world.get(SCHEMA_X.file);
@@ -401,7 +401,7 @@ describe('S-6: a refusal and the return of the schema do not call the copy off',
   });
 });
 
-describe('S-13: the copy was put back in its place while the window was open', () => {
+describe('the copy was put back in its place while the window was open', () => {
   it.each([
     ['the view was not left', ['e1'], () => {}],
     [
@@ -443,7 +443,7 @@ describe('S-13: the copy was put back in its place while the window was open', (
   });
 });
 
-describe('S-14: an edge deleted in this session is not a lying one, though the file is read before the write', () => {
+describe('an edge deleted in this session is not a lying one, though the file is read before the write', () => {
   const OWN: Edges = { e1: [createCall('c1')], e3: [createCall('c3')] };
   const expectQuietSave = async (room: Room, relativePath = CONTRACTS_PATH_X) => {
     expect(room.status()).toBe('saved');
@@ -497,7 +497,7 @@ interface Journalled {
   journal: string[];
 }
 
-describe('S-7: nothing to erase - no copy, no bar, no read more', () => {
+describe('nothing to erase: no copy, no bar, no read more', () => {
   const READ = `readText ${CONTRACTS_PATH_X}`;
   const WRITE = `writeText ${CONTRACTS_PATH_X}`;
   const edit = async (room: Room, title: string) => {
@@ -596,7 +596,7 @@ describe('S-7: nothing to erase - no copy, no bar, no read more', () => {
   });
 });
 
-describe('S-9: what lies in the place of the file is not of this schema - the write is refused', () => {
+describe('what lies in the place of the file is not of this schema: the write is refused', () => {
   it.each([
     [
       'contracts of X of a newer format',
@@ -628,7 +628,7 @@ interface Failure {
   bars: number;
 }
 
-describe('S-10: an edge is turned round while a lying edge is in the file', () => {
+describe('an edge is turned round while a lying edge is in the file', () => {
   const FULL = [
     `readBytes ${CONTRACTS_PATH_X}`,
     `writeBytes ${BACKUP}`,

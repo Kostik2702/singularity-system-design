@@ -1931,7 +1931,7 @@ function expectEdgeRedone(store: EditorStore, id: string) {
 
 // Ids that are keys of Object.prototype (but not the reserved constructor, prototype, __proto__) go through edit, undo
 // and redo like any other, and the layout maps stay plain own-key maps.
-describe('ids that are Object.prototype keys (SSD-190)', () => {
+describe('ids that are Object.prototype keys', () => {
   const own = (target: object, id: string) => Object.hasOwn(target, id);
   const protoKeys = () => [
     Reflect.ownKeys(Object.prototype).map(String).sort().join(','),

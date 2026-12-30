@@ -74,7 +74,7 @@ const VIEWPORTS = [
 
 for (const viewportSize of VIEWPORTS) {
   for (const type of ['gateway', 'note', 'queue'] as NodeType[]) {
-    test(`C1 ${viewportSize.width}x${viewportSize.height} ${type}: 9 drop points stay clear`, async ({
+    test(`${viewportSize.width}x${viewportSize.height} ${type}: 9 drop points stay clear`, async ({
       page,
     }) => {
       await openEmptySheet(page, { project: 'Clear', url: '/', viewport: viewportSize });
@@ -97,7 +97,7 @@ for (const viewportSize of VIEWPORTS) {
     });
   }
 
-  test(`C2 ${viewportSize.width}x${viewportSize.height}: bottom-right drop: count 1, inspector shows it`, async ({
+  test(`${viewportSize.width}x${viewportSize.height}: bottom-right drop: count 1, inspector shows it`, async ({
     page,
   }) => {
     await openEmptySheet(page, { project: 'Clear2', url: '/', viewport: viewportSize });
@@ -113,7 +113,7 @@ for (const viewportSize of VIEWPORTS) {
 }
 
 for (const zoom of [50, 200]) {
-  test(`C3 zoom ${zoom}: bottom-right drop clear`, async ({ page }) => {
+  test(`zoom ${zoom}: bottom-right drop clear`, async ({ page }) => {
     await openEmptySheet(page, { project: 'Zoom' });
     await zoomTo(page, zoom);
     const sheet = (await canvasOf(page).boundingBox())!;
@@ -128,7 +128,7 @@ for (const zoom of [50, 200]) {
     }
   });
 
-  test(`C3b zoom ${zoom}: palette Enter x6 stays clear and distinct`, async ({ page }) => {
+  test(`zoom ${zoom}: palette Enter x6 stays clear and distinct`, async ({ page }) => {
     await openEmptySheet(page, { project: 'ZoomEnter' });
     await zoomTo(page, zoom);
     const item = page.locator('[data-testid=palette-item][data-node-type=gateway]');
@@ -153,7 +153,7 @@ for (const zoom of [50, 200]) {
   });
 }
 
-test('N1 negative: a free spot is not moved; an existing node is not moved', async ({ page }) => {
+test('negative: a free spot is not moved; an existing node is not moved', async ({ page }) => {
   await openEmptySheet(page, { project: 'Neg' });
   const sheet = (await canvasOf(page).boundingBox())!;
   const centerX = Math.floor(sheet.width / 3);
@@ -172,7 +172,7 @@ test('N1 negative: a free spot is not moved; an existing node is not moved', asy
   expect(after).toEqual(firstBox);
 });
 
-test('N2 repeat drop at the same corner: no stack under the stamp, count grows', async ({
+test('repeat drop at the same corner: no stack under the title block, count grows', async ({
   page,
 }) => {
   await openEmptySheet(page, { project: 'Rep' });
@@ -190,7 +190,7 @@ test('N2 repeat drop at the same corner: no stack under the stamp, count grows',
   expect(await numberAt(page, 'node-count')).toBe(3);
 });
 
-test('P1 after pan: bottom-right drop clear', async ({ page }) => {
+test('after pan: bottom-right drop clear', async ({ page }) => {
   await openEmptySheet(page, { project: 'Pan' });
   const sheet = (await canvasOf(page).boundingBox())!;
 
@@ -227,7 +227,7 @@ async function pressEnter(page: Page, count: number): Promise<Set<string>> {
   return seen;
 }
 
-test('E1 Enter x20 at 100%: all inside the sheet and clear of the stamp, count 20', async ({
+test('Enter x20 at 100%: all inside the sheet and clear of the title block, count 20', async ({
   page,
 }) => {
   await pressEnter(page, 20);

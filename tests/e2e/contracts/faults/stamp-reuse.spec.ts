@@ -42,7 +42,7 @@ async function failStartOver(page: Page): Promise<{ contractsPath: string }> {
   return { contractsPath };
 }
 
-test('SSD-597 B: C fails after the copy — no bar, one copy; the repeat saves, the bar names that one copy', async ({
+test('C fails after the copy: no bar, one copy; the repeat saves, the bar names that one copy', async ({
   page,
 }) => {
   const { contractsPath, appeared } = await addOverAppearedFile(page);
@@ -69,7 +69,7 @@ test('SSD-597 B: C fails after the copy — no bar, one copy; the repeat saves, 
   await expect(asideBar(page)).toContainText(backups[0]!);
 });
 
-test('SSD-597 A: «Start over» fails at the empty C after the copy; the repeat passes — one copy, the message names it', async ({
+test('"Start over" fails at the empty C after the copy; the repeat passes: one copy, the message names it', async ({
   page,
 }) => {
   const { contractsPath } = await failStartOver(page);

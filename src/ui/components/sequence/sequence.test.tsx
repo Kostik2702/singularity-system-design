@@ -23,7 +23,7 @@ const steps: SequenceStep[] = [
 ];
 
 describe('Sequence', () => {
-  it('full: шапки дорожек, линии жизни, подпись под стрелкой', () => {
+  it('full: lane headers, lifelines, a caption under the arrow', () => {
     const { container } = render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
 
     expect(screen.getByText('Client')).toBeTruthy();
@@ -33,7 +33,7 @@ describe('Sequence', () => {
     expect(container.firstElementChild?.getAttribute('data-mode')).toBe('full');
   });
 
-  it('compact: без шапок, линий жизни и подписи под стрелкой, ширина дорожки 0', () => {
+  it('compact: no headers, lifelines or caption under the arrow, lane width 0', () => {
     const { container } = render(
       <Sequence mode="compact" label="Flow" lanes={lanes} steps={steps} />,
     );
@@ -45,7 +45,7 @@ describe('Sequence', () => {
     expect(screen.getByText('POST /x').className).toContain('truncate');
   });
 
-  it('шаги - список с доступным именем, текст для чтения с экрана перед подписью', () => {
+  it('steps are a list with an accessible name, the screen reader text comes before the label', () => {
     render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
     const list = screen.getByRole('list', { name: 'Flow' });
     const items = within(list).getAllByRole('listitem');
@@ -55,7 +55,7 @@ describe('Sequence', () => {
     expect(items[0]?.textContent).toContain('POST /x');
   });
 
-  it('шаг занимает столбцы от меньшей дорожки до большей независимо от направления', () => {
+  it('a step spans columns from the lower lane to the higher one regardless of direction', () => {
     render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
     const [one, two] = screen.getAllByRole('listitem');
 
@@ -64,7 +64,7 @@ describe('Sequence', () => {
     expect((two as HTMLElement).style.gridRow).toBe('2');
   });
 
-  it('направление справа налево рисует наконечник слева, пунктир только у dashed', () => {
+  it('a right-to-left direction draws the arrowhead on the left, only dashed is dashed', () => {
     render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
     const [one, two] = screen.getAllByRole('listitem');
     const arrow = (item: HTMLElement | undefined) =>
@@ -76,7 +76,7 @@ describe('Sequence', () => {
     expect(arrow(two)).toContain('border-dashed');
   });
 
-  it('в forced-colors наконечник обрезан в треугольник к получателю: система красит прозрачные рамки, выходит квадрат (SSD-932)', () => {
+  it('in forced-colors the arrowhead is clipped to a triangle: the system paints transparent borders, making a square', () => {
     render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
     const [right, left] = screen
       .getAllByRole('listitem')
@@ -90,7 +90,7 @@ describe('Sequence', () => {
     expect(left?.split(' ')).not.toContain(toRight);
   });
 
-  it('без SVG и без классов react-flow; нет шагов и нет дорожек не падают', () => {
+  it('no SVG and no react-flow classes; no steps and no lanes do not crash', () => {
     const { container, rerender } = render(<Sequence label="Flow" lanes={lanes} steps={steps} />);
 
     expect(container.querySelector('svg')).toBeNull();
@@ -99,7 +99,7 @@ describe('Sequence', () => {
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
   });
 
-  it('title шага виден только в compact; пустой title не ставится', () => {
+  it('a step title is visible only in compact; an empty title is not set', () => {
     const titled: SequenceStep[] = [
       { ...steps[0]!, title: 'POST /x' },
       { ...steps[1]!, title: '' },

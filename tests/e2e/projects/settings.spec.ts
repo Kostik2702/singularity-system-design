@@ -37,8 +37,8 @@ async function expectProjectsIn(page: Page, pageLanguage: Language): Promise<voi
   }
 }
 
-test.describe('язык по умолчанию и язык системы', () => {
-  test('P8: по умолчанию интерфейс английский', async ({ page }) => {
+test.describe('default language and system language', () => {
+  test('the interface is English by default', async ({ page }) => {
     await gotoProjects(page);
     await expectProjectsIn(page, 'en');
   });
@@ -48,20 +48,20 @@ test.describe('язык по умолчанию и язык системы', () 
     ['uk-UA', 'uk'],
     ['fr-FR', 'en'],
   ] as const) {
-    test.describe(`системный язык ${locale}`, () => {
+    test.describe(`system language ${locale}`, () => {
       test.use({ locale });
 
-      test(`P9: интерфейс на «${language}»`, async ({ page }) => {
+      test(`the interface is in "${language}"`, async ({ page }) => {
         await gotoProjects(page);
         await expectProjectsIn(page, language);
       });
     });
   }
 
-  test.describe('системный язык ru, явный выбор побеждает', () => {
+  test.describe('system language ru, an explicit choice wins', () => {
     test.use({ locale: 'ru-RU' });
 
-    test('P9b: выбрав uk в настройках, после перезагрузки остаётся uk, а не язык системы', async ({
+    test('after choosing uk in settings, a reload keeps uk, not the system language', async ({
       page,
     }) => {
       await gotoProjects(page);
@@ -75,8 +75,8 @@ test.describe('язык по умолчанию и язык системы', () 
   });
 });
 
-test.describe('окно настроек', () => {
-  test('P7, P23, P24: содержимое окна; папка проектов показана; ошибки нет', async ({ page }) => {
+test.describe('settings dialog', () => {
+  test('dialog contents; the projects folder is shown; no error', async ({ page }) => {
     await gotoProjects(page);
     await openSettings(page);
     const dialog = page.getByRole('dialog', { name: 'Settings' });
@@ -97,7 +97,7 @@ test.describe('окно настроек', () => {
     await expect(byTestId(page, 'settings-error')).toHaveCount(0);
   });
 
-  test('P25: Escape закрывает окно, фокус возвращается на кнопку настроек', async ({ page }) => {
+  test('Escape closes the dialog and focus returns to the settings button', async ({ page }) => {
     await gotoProjects(page);
     await openSettings(page);
     await page.keyboard.press('Escape');
@@ -113,7 +113,7 @@ test.describe('окно настроек', () => {
   });
 });
 
-test('P25b контроль: окно создания проекта возвращает фокус на кнопку, открывшую его', async ({
+test('control: the new project dialog returns focus to the button that opened it', async ({
   page,
 }) => {
   await gotoProjects(page);
@@ -124,9 +124,9 @@ test('P25b контроль: окно создания проекта возвр
   await expect(byTestId(page, 'create-project')).toBeFocused();
 });
 
-test.describe('язык: применяется сразу и сохраняется', () => {
+test.describe('language: applied at once and saved', () => {
   for (const language of LANGUAGES) {
-    test(`P10, P11: смена на «${language}» видна сразу, окно открыто; после перезагрузки сохранилась`, async ({
+    test(`switching to "${language}" shows at once with the dialog open, and survives a reload`, async ({
       page,
     }) => {
       await gotoProjects(page);
@@ -155,7 +155,9 @@ test.describe('язык: применяется сразу и сохраняет
     });
   }
 
-  test('P12, P21: язык виден в редакторе; данные и имена типов не переведены', async ({ page }) => {
+  test('the language shows in the editor; data and type names are not translated', async ({
+    page,
+  }) => {
     await gotoProjects(page);
     await createProject(page, 'Chat');
     await backToProjects(page);
@@ -180,7 +182,10 @@ test.describe('язык: применяется сразу и сохраняет
     await expect(row(page, 'Chat')).toContainText('1 схема');
   });
 
-  test('P22: язык из прогона не протекает в новый контекст браузера', async ({ page, browser }) => {
+  test('the language from one run does not leak into a new browser context', async ({
+    page,
+    browser,
+  }) => {
     await gotoProjects(page);
     await openSettings(page);
     await chooseLanguage(page, 'uk');
@@ -203,14 +208,14 @@ test.describe('язык: применяется сразу и сохраняет
   });
 });
 
-test.describe('тема: применяется сразу и сохраняется', () => {
-  test('P13: по умолчанию тёмная', async ({ page }) => {
+test.describe('theme: applied at once and saved', () => {
+  test('dark by default', async ({ page }) => {
     await gotoProjects(page);
     await expectTheme(page, 'dark');
   });
 
   for (const theme of THEMES) {
-    test(`P14, P15: смена на «${theme}» видна сразу (атрибут и цвет фона), сохраняется`, async ({
+    test(`switching to "${theme}" shows at once (attribute and background colour) and is saved`, async ({
       page,
     }) => {
       await gotoProjects(page);
@@ -241,7 +246,7 @@ test.describe('тема: применяется сразу и сохраняет
     });
   }
 
-  test('P14b: «Как в системе» следует настройке системы', async ({ page }) => {
+  test('"Match system" follows the system setting', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await gotoProjects(page);
     await openSettings(page);
@@ -251,7 +256,7 @@ test.describe('тема: применяется сразу и сохраняет
     await expectTheme(page, 'dark');
   });
 
-  test('P16: тема действует и в редакторе', async ({ page }) => {
+  test('the theme applies in the editor too', async ({ page }) => {
     await gotoProjects(page);
     await createProject(page, 'Chat');
     await backToProjects(page);
@@ -271,7 +276,7 @@ test.describe('тема: применяется сразу и сохраняет
     expect(await appBackground(page)).not.toBe(lightBackground);
   });
 
-  test('P17: язык и тема сохраняются независимо', async ({ page }) => {
+  test('language and theme are saved independently', async ({ page }) => {
     await gotoProjects(page);
     await openSettings(page);
     await chooseLanguage(page, 'ru');
@@ -289,8 +294,8 @@ test.describe('тема: применяется сразу и сохраняет
   });
 });
 
-test.describe('автосохранение и отрицательные случаи', () => {
-  test('P18: автосохранение включено по умолчанию; выключение сохраняется и видно в редакторе', async ({
+test.describe('autosave and negative cases', () => {
+  test('autosave is on by default; turning it off is saved and shows in the editor', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -310,7 +315,7 @@ test.describe('автосохранение и отрицательные слу
     await expect(byTestId(page, 'autosave-switch')).toHaveAttribute('aria-checked', 'false');
   });
 
-  test('P19: закрытие окна (кнопка и Escape) ничего не сбрасывает', async ({ page }) => {
+  test('closing the dialog (button and Escape) resets nothing', async ({ page }) => {
     await gotoProjects(page);
     await openSettings(page);
     await chooseLanguage(page, 'ru');
@@ -330,9 +335,7 @@ test.describe('автосохранение и отрицательные слу
     await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'false');
   });
 
-  test('P20: повторное открытие окна показывает текущие, а не исходные значения', async ({
-    page,
-  }) => {
+  test('reopening the dialog shows the current values, not the initial ones', async ({ page }) => {
     await gotoProjects(page);
     await openSettings(page);
     await expect(languageBox(page)).toContainText('English');

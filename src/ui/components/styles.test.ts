@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { joinClassNames, fieldClass, focusRing, labelledRowClass } from './styles';
 
 describe('styles', () => {
-  it('cx склеивает классы через пробел', () => {
+  it('cx joins classes with a space', () => {
     expect(joinClassNames('a', 'b c')).toBe('a b c');
   });
 
-  it('cx пропускает пустые и ложные значения', () => {
+  it('cx skips empty and falsy values', () => {
     const mixed = ['a', undefined, '', false, null, 'b'] as const;
     const onlyEmpty = [undefined, ''] as const;
 
@@ -14,24 +14,24 @@ describe('styles', () => {
     expect(joinClassNames(...onlyEmpty)).toBe('');
   });
 
-  it('cx с одним классом возвращает его без пробелов', () => {
+  it('cx with a single class returns it without spaces', () => {
     const oneAndAbsent = ['a', undefined] as const;
 
     expect(joinClassNames(...oneAndAbsent)).toBe('a');
   });
 
-  it('поле несёт кольцо фокуса слово в слово', () => {
+  it('a field carries the focus ring verbatim', () => {
     for (const token of focusRing.split(' ')) {
       expect(fieldClass.split(' ')).toContain(token);
     }
   });
 
-  it('поле в покое берёт рамку цвета элементов ввода', () => {
+  it('a field at rest takes the input control border colour', () => {
     expect(fieldClass.split(' ')).toContain('border-control');
     expect(fieldClass.split(' ')).not.toContain('border-border');
   });
 
-  it('строка с подписью не задаёт выравнивание сама', () => {
+  it('a row with a label does not set alignment itself', () => {
     expect(labelledRowClass.split(' ')).not.toContain('items-center');
     expect(labelledRowClass.split(' ')).not.toContain('items-start');
   });

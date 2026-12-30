@@ -201,7 +201,7 @@ const CHORDS: [string, [Button, 'down' | 'up'][]][] = [
 ];
 
 for (const [name, acts] of CHORDS) {
-  test(`S-1 the bend follows through: ${name}`, async ({ page }) => {
+  test(`the bend follows through: ${name}`, async ({ page }) => {
     const { point, before, errors } = await dragging(page);
     const sheet = await sheetAt(page);
     let step = 0;
@@ -227,7 +227,7 @@ for (const [name, acts] of CHORDS) {
   });
 }
 
-test('S-2 after the secondary is released one jump of 200 px off the handle is followed', async ({
+test('after the secondary is released one jump of 200 px off the handle is followed', async ({
   page,
 }) => {
   const { at } = await dragging(page);
@@ -240,9 +240,7 @@ test('S-2 after the secondary is released one jump of 200 px off the handle is f
 });
 
 for (const other of ['right', 'middle'] as const) {
-  test(`S-3 left released with the ${other} button still down: the bend stands`, async ({
-    page,
-  }) => {
+  test(`left released with the ${other} button still down: the bend stands`, async ({ page }) => {
     const { at, errors } = await dragging(page);
 
     await page.mouse.down({ button: other });
@@ -286,7 +284,7 @@ const held: [string, (page: Page, at: Point) => Promise<void>][] = [
 ];
 
 for (const [name, act] of held) {
-  test(`S-6 the sheet stays: ${name}`, async ({ page }) => {
+  test(`the sheet stays: ${name}`, async ({ page }) => {
     const { at } = await dragging(page);
     const sheet = await sheetAt(page);
 
@@ -299,7 +297,7 @@ for (const [name, act] of held) {
 }
 
 for (const where of ['the empty sheet', 'the bend handle']) {
-  test(`S-6 after the drag the middle button pans from ${where}`, async ({ page }) => {
+  test(`after the drag the middle button pans from ${where}`, async ({ page }) => {
     const { at } = await dragging(page);
 
     await page.mouse.down({ button: 'middle' });
@@ -331,7 +329,7 @@ function menus(page: Page) {
   return page.evaluate(() => (window as unknown as { menus: boolean[] }).menus.splice(0));
 }
 
-test('S-7 the menu is refused on the handle during a drag, and given back after it', async ({
+test('the menu is refused on the handle during a drag, and given back after it', async ({
   page,
 }) => {
   const { at } = await dragging(page);
@@ -349,7 +347,7 @@ test('S-7 the menu is refused on the handle during a drag, and given back after 
   expect(await menus(page)).toEqual([false]);
 });
 
-test('S-7 at 200 % the menu is refused half a grid step off the centre of the handle', async ({
+test('at 200 % the menu is refused half a grid step off the centre of the handle', async ({
   page,
 }) => {
   await openEmptySheet(page);
@@ -386,7 +384,7 @@ test('S-7 at 200 % the menu is refused half a grid step off the centre of the ha
   await page.mouse.up();
 });
 
-test('S-7 left released first with the secondary still down: no menu', async ({ page }) => {
+test('left released first with the secondary still down: no menu', async ({ page }) => {
   const { at } = await dragging(page);
 
   await watchMenu(page);
@@ -405,7 +403,7 @@ const STARTS: [string, Button[], boolean][] = [
 ];
 
 for (const [name, buttons, shouldPan] of STARTS) {
-  test(`S-8 no drag begins with ${name}`, async ({ page }) => {
+  test(`no drag begins with ${name}`, async ({ page }) => {
     await openEmptySheet(page);
     await sheetWithBend(page);
     // The line, not the handle: a left click let go off the edge takes the selection off it
@@ -435,7 +433,7 @@ for (const [name, buttons, shouldPan] of STARTS) {
   });
 }
 
-test('S-9 the wheel in the middle of a drag zooms, and the bend stays under the pointer', async ({
+test('the wheel in the middle of a drag zooms, and the bend stays under the pointer', async ({
   page,
 }) => {
   const { at } = await dragging(page);
@@ -451,7 +449,7 @@ test('S-9 the wheel in the middle of a drag zooms, and the bend stays under the 
   await page.mouse.up();
 });
 
-test('S-10 Escape takes the handle away with the secondary down: nothing stays held', async ({
+test('Escape takes the handle away with the secondary down: nothing stays held', async ({
   page,
 }) => {
   const { at, errors } = await dragging(page);
@@ -481,7 +479,7 @@ test('S-10 Escape takes the handle away with the secondary down: nothing stays h
   expect(errors).toEqual([]);
 });
 
-test('S-10 the link is deleted in the middle of a drag with the secondary down: nothing stays held', async ({
+test('the link is deleted in the middle of a drag with the secondary down: nothing stays held', async ({
   page,
 }) => {
   const { at, errors } = await dragging(page);

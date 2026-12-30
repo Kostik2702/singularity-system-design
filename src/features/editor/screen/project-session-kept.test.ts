@@ -55,7 +55,7 @@ async function swapped(open: 'Orders' | 'Stock') {
   return { session, ids, firstPath: first, state: () => session.getSnapshot() };
 }
 
-describe('the message about a kept file (SSD-790)', () => {
+describe('the message about a kept file', () => {
   beforeAll(async () => {
     await initI18n('ru');
   });

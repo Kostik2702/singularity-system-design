@@ -45,8 +45,8 @@ function docOf(schemaId: string, tag: string, count: number): ContractsFile {
   };
 }
 
-describe('T517-S saveContracts in slices', () => {
-  it('T517-S1 the yield fails after two slices: io error, no writeText at all, the previous file stays', async () => {
+describe('saveContracts in slices', () => {
+  it('the yield fails after two slices: io error, no writeText at all, the previous file stays', async () => {
     const { storage, project, schema, contractsPath } = await setup();
     const first = docOf(schema.id, 'v0', 4);
     const saved = unwrap(
@@ -84,7 +84,7 @@ describe('T517-S saveContracts in slices', () => {
     expect(await storage.readText(contractsPath)).toBe(before);
   });
 
-  it('T517-S2 control for S1: the same call with a working yield writes the new text', async () => {
+  it('control for the failing yield: the same call with a working yield writes the new text', async () => {
     const { storage, project, schema, contractsPath } = await setup();
     const first = docOf(schema.id, 'v0', 4);
     const saved = unwrap(
@@ -118,7 +118,7 @@ describe('T517-S saveContracts in slices', () => {
     expect(await storage.readText(contractsPath)).toBe(serializeContracts(next));
   });
 
-  it('T517-S3 without scheduler.yield (WebKit of Tauri): a zero timeout lets a page task run before the write', async () => {
+  it('without scheduler.yield (WebKit of Tauri): a zero timeout lets a page task run before the write', async () => {
     const { storage, project, schema, contractsPath } = await setup();
 
     mockSlowClock();

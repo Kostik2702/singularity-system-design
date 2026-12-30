@@ -93,7 +93,7 @@ describe('the first schema opens after an action that opened nothing', () => {
   });
 });
 
-describe('FR-6 the wait ends in the very step in which a schema is opened, or none is left', () => {
+describe('the wait ends in the very step in which a schema is opened, or none is left', () => {
   it.each([
     [
       'X by itself',
@@ -195,7 +195,7 @@ describe('X is awaited and its read failed during an action', () => {
   });
 });
 
-describe('SSD-382 a click that waits behind the running action', () => {
+describe('a click that waits behind the running action', () => {
   it('Y clicked while Z is being created, X has been read meanwhile: Z, then Y, never X', async () => {
     const app = await open();
     const write = app.disk.hold('writeText', '/project.json');
@@ -240,7 +240,7 @@ describe('SSD-382 a click that waits behind the running action', () => {
   });
 });
 
-describe('SSD-801 the question before leaving Y while X is still being read', () => {
+describe('the question before leaving Y while X is still being read', () => {
   const asked = async () => {
     const app = await open({ autosave: false, schemas: 'XYW' });
 
@@ -284,7 +284,7 @@ describe('SSD-801 the question before leaving Y while X is still being read', ()
   });
 });
 
-it('SSD-330 the window is asked to close twice while X is still being read: the edit of Y is on the disk', async () => {
+it('the window is asked to close twice while X is still being read: the edit of Y is on the disk', async () => {
   const app = await open();
 
   await app.choose(CONTRACTS_PATH_Y.id);
@@ -301,7 +301,7 @@ it('SSD-330 the window is asked to close twice while X is still being read: the 
   expect(app.disk.writesOf('/x.json')).toBe(0);
 });
 
-describe('SSD-805 the screen goes away while X is still being read', () => {
+describe('the screen goes away while X is still being read', () => {
   it('a new screen of the same project: its edit is not touched by the late read', async () => {
     const app = await open();
 

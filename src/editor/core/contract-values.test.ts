@@ -210,7 +210,7 @@ describe('assertContractValue', () => {
   });
 });
 
-describe('the store refuses a value of the wrong type (S3, the decision of CT-05: the consumer checks the type)', () => {
+describe('the store refuses a value of the wrong type', () => {
   const doc = () => ({
     ...emptyContractsFile('sch_1'),
     edges: {
@@ -393,7 +393,7 @@ describe('the store refuses a value of the wrong type (S3, the decision of CT-05
   });
 });
 
-describe('the contents of a list and of an object (SSD-518)', () => {
+describe('the contents of a list and of an object', () => {
   const FIELD_OK = { id: 'f1', name: 'n', type: 'string' };
   // Each of these is a list or an object the form cannot read.
   const BAD_LISTS: [string, unknown][] = [
@@ -789,7 +789,7 @@ describe('errors by the form of the contract', () => {
   });
 });
 
-describe('the store refuses a list or an object the form cannot read (SSD-518)', () => {
+describe('the store refuses a list or an object the form cannot read', () => {
   const doc = () => ({
     ...emptyContractsFile('sch_1'),
     edges: {
@@ -1000,7 +1000,7 @@ describe('Return 2: holes, inherited keys, edges named like Object.prototype key
   });
 });
 
-describe('SSD-529: a null or a non-object where a contract stands (the file layer lets any element through)', () => {
+describe('a null or a non-object where a contract stands (the file layer lets any element through)', () => {
   const dispatch = (edge: unknown, contractId: string) => {
     const { store } = readyStore({
       ...emptyContractsFile('sch_1'),
@@ -1049,7 +1049,7 @@ describe('SSD-529: a null or a non-object where a contract stands (the file laye
   });
 });
 
-describe('the store refuses a path the model would break the form with (SSD-766)', () => {
+describe('the store refuses a path the model would break the form with', () => {
   const doc = () => ({
     ...emptyContractsFile('sch_1'),
     edges: { web: [http('h1', { responses: [{ id: 'r1' }] })] },
@@ -1193,7 +1193,7 @@ describe('the store refuses a path the model would break the form with (SSD-766)
   });
 });
 
-describe('the store refuses a part the form cannot read (SSD-774)', () => {
+describe('the store refuses a part the form cannot read', () => {
   const GRPC = { id: 'g1', form: 'grpc', service: 's', method: 'm', call: 'unary' };
   const store = () =>
     readyStore({
@@ -1339,7 +1339,7 @@ describe('the store refuses a part the form cannot read (SSD-774)', () => {
   });
 });
 
-describe('the store refuses a whole contract the form cannot read (SSD-791)', () => {
+describe('the store refuses a whole contract the form cannot read', () => {
   const field = { id: 'f1', name: 'n', type: 'string' };
   const BASE: Record<ContractFormKey, Record<string, unknown>> = {
     http: { id: 'n1', form: 'http', method: 'GET', path: '' },
@@ -1524,7 +1524,7 @@ describe('the store refuses a whole contract the form cannot read (SSD-791)', ()
   });
 });
 
-describe('the store takes only JSON data into a contract (SSD-812)', () => {
+describe('the store takes only JSON data into a contract', () => {
   const field = { id: 'f1', name: 'n', type: 'string' };
   const doc = () => ({
     ...emptyContractsFile('sch_1'),
@@ -1778,7 +1778,7 @@ describe('the store takes only JSON data into a contract (SSD-812)', () => {
   });
 });
 
-describe('a proxy that throws stands for a whole argument (SSD-812, F1)', () => {
+describe('a proxy that throws stands for a whole argument', () => {
   const trap = () => {
     throw new TypeError('trap');
   };

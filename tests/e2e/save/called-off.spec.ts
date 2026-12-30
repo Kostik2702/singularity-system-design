@@ -46,7 +46,7 @@ test.beforeEach(async ({ page }) => {
   await heldDisk(page);
 });
 
-test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
+test.afterEach(() => expect(errors, 'no errors on the page').toEqual([]));
 
 function alert(page: Page) {
   return page.locator('main [role=alert]');
@@ -97,7 +97,7 @@ async function refusedDeletion(
   if (options.isEarly) {
     await pressExport(page);
     await pause(page, 300);
-    await expect(anyDialog(page), 'Y ещё в пути, окна нет').toHaveCount(0);
+    await expect(anyDialog(page), 'Y is still loading, no dialog').toHaveCount(0);
   }
 
   await confirmName(page);
@@ -141,7 +141,7 @@ async function opensOverX(page: Page): Promise<void> {
 
   await pressExport(page);
   await expect(exportWindow(page)).toBeVisible({ timeout: 3000 });
-  expect(await onDisk(page), 'имя W ещё не записано').toEqual(ALL);
+  expect(await onDisk(page), 'the name of W is not written yet').toEqual(ALL);
   const frames = await watch(page);
 
   await release(page);
@@ -158,7 +158,7 @@ async function opensOverX(page: Page): Promise<void> {
   expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
 }
 
-test('S-1: удаление V отказало', async ({ page }) => {
+test('the deletion of V fails', async ({ page }) => {
   await refusedDeletion(page);
   const told = await alert(page).innerText();
 
@@ -166,7 +166,7 @@ test('S-1: удаление V отказало', async ({ page }) => {
   await expect(alert(page)).toHaveText(told, { useInnerText: true });
 });
 
-test('S-1: запись X отказала, на вопрос ответили «Отмена»', async ({ page }) => {
+test('the write of X fails, the question is answered "Cancel"', async ({ page }) => {
   await start(page, { total: 4 });
   await hold(page, '^write');
   await shiftAlpha(page);
@@ -188,7 +188,7 @@ test('S-1: запись X отказала, на вопрос ответили �
   await expect(alert(page)).toContainText('Could not save the diagram');
 });
 
-test('S-5: Y не прочиталась', async ({ page }) => {
+test('Y cannot be read', async ({ page }) => {
   await start(page, { total: 4 });
   await spoilY(page);
   await hold(page);
@@ -202,10 +202,10 @@ test('S-5: Y не прочиталась', async ({ page }) => {
 });
 
 for (const [name, isAgain, shouldRemoveX] of [
-  ['после отказа снова выбрали Y', true, false],
-  ['после отказа удаление X ждёт очереди', false, true],
+  ['Y is picked again after the refusal', true, false],
+  ['after the refusal the deletion of X waits in the queue', false, true],
 ] as const) {
-  test(`S-2: ${name}`, async ({ page }) => {
+  test(`${name}`, async ({ page }) => {
     await refusedDeletion(page, { shouldChoose: isAgain, shouldRemoveX });
 
     if (isAgain) {
@@ -217,7 +217,7 @@ for (const [name, isAgain, shouldRemoveX] of [
 
     await pressExport(page);
     await pause(page, 400);
-    expect(await windows(), 'до конца очереди окна нет').toBe(0);
+    expect(await windows(), 'no dialog until the queue ends').toBe(0);
     expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
     await release(page);
     await expect(exportWindow(page)).toBeVisible({ timeout: 10_000 });
@@ -236,7 +236,7 @@ for (const [name, isAgain, shouldRemoveX] of [
   });
 }
 
-test('S-2: удаление X ждёт, «К проектам», затем «Экспорт»', async ({ page }) => {
+test('the deletion of X waits, "Back to projects", then "Export"', async ({ page }) => {
   await start(page, { total: 4 });
   await hold(page, '^write');
   await confirmDelete(page, FLOW_FOUR);
@@ -248,7 +248,7 @@ test('S-2: удаление X ждёт, «К проектам», затем «Э
 
   await pressExport(page);
   await pause(page, 400);
-  expect(await windows(), 'над X окна нет').toBe(0);
+  expect(await windows(), 'no dialog over X').toBe(0);
   expect(await openOrNone(page)).toBe(DIAGRAM_ONE);
   await release(page);
   await expect(exportWindow(page)).toBeVisible({ timeout: 10_000 });
@@ -267,15 +267,15 @@ test('S-2: удаление X ждёт, «К проектам», затем «Э
   expect(text).not.toContain('Alpha');
 });
 
-test('S-3: «Экспорт» нажат до отказа, потом ещё раз', async ({ page }) => {
+test('"Export" is pressed before the refusal, then once more', async ({ page }) => {
   await refusedDeletion(page, { isEarly: true });
   await pause(page, 400);
-  await expect(anyDialog(page), 'нажатое до отказа отменено').toHaveCount(0);
+  await expect(anyDialog(page), 'what was pressed before the refusal is cancelled').toHaveCount(0);
   await opensOverX(page);
   await expect(alert(page)).toHaveCount(1);
 });
 
-test('F-3: Y читается, «К проектам», затем «Экспорт»', async ({ page }) => {
+test('Y is being read, "Back to projects", then "Export"', async ({ page }) => {
   await start(page, { total: 4 });
   await hold(page);
   await choose(page, DIAGRAM_TWO);
@@ -292,14 +292,17 @@ test('F-3: Y читается, «К проектам», затем «Экспо�
   const during = (await frames()).filter((frame) => frame.window !== '');
 
   expect(during.map((frame) => frame.window)).toContain('export');
-  expect(new Set(during.map((frame) => frame.open)), 'под окном всегда одна схема').toEqual(
-    new Set([DIAGRAM_TWO]),
-  );
+  expect(
+    new Set(during.map((frame) => frame.open)),
+    'there is always one schema under the dialog',
+  ).toEqual(new Set([DIAGRAM_TWO]));
   // «Export» called off the leaving
   await expect(byTestId(page, 'project-row')).toHaveCount(0);
 });
 
-test('Y читается, «Экспорт», затем «К проектам»: окна не было', async ({ page }) => {
+test('Y is being read, "Export", then "Back to projects": there was no dialog', async ({
+  page,
+}) => {
   await start(page, { total: 4 });
   await hold(page);
   await choose(page, DIAGRAM_TWO);

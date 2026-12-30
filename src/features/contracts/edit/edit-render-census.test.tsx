@@ -157,8 +157,8 @@ const SHELLS = [
   'HttpForm',
 ];
 
-describe('нажатие в поле большого контракта перерисовывает только это поле (NFR-06)', () => {
-  it('«Поведение»: ни одной оболочки полей, ни карточки ответа, всего не больше 25 отрисовок', async () => {
+describe('a key press in a field of a large contract redraws only that field', () => {
+  it('"Behavior": no field shell and no response card, no more than 25 renders in all', async () => {
     await openBig();
     const behavior = screen.getByLabelText('Behavior');
 
@@ -180,7 +180,7 @@ describe('нажатие в поле большого контракта пер�
     expect(run.stringified).toBeLessThanOrEqual(10);
   });
 
-  it('имя поля блока: перерисовывается блок этого поля, остальные 40 блоков и 20 карточек - нет', async () => {
+  it('a block field name: the block of this field redraws, the other 40 blocks and 20 cards do not', async () => {
     await openBig();
     const name = screen.getAllByRole('textbox', { name: 'Field' })[3]!;
 
@@ -204,7 +204,7 @@ describe('нажатие в поле большого контракта пер�
     expect(run.stringified).toBeLessThanOrEqual(10);
   });
 
-  it('добавление ответа перерисовывает карточки: контроль, что перепись видит оболочки', async () => {
+  it('adding a response redraws the cards: control that the census sees the shells', async () => {
     const user = userEvent.setup();
 
     await openBig();

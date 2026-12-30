@@ -54,7 +54,7 @@ async function openDetail(
   }
 }
 
-describe('создание контракта: шесть форм (критерий 1, ux.md §1.4)', () => {
+describe('creating a contract: six forms', () => {
   const CASES = [
     ['http', 'client', 'service', 'Path'],
     ['grpc', 'client', 'service', 'Service'],
@@ -65,7 +65,7 @@ describe('создание контракта: шесть форм (критер
   ] as const;
 
   for (const [form, from, to, first] of CASES) {
-    it(`${form}: «Добавить контракт» создаёт контракт формы с умолчаниями, фокус - «${first}»`, async () => {
+    it(`${form}: "Add contract" creates a contract of the form with defaults, focus is "${first}"`, async () => {
       const user = userEvent.setup();
       const store = newStore(
         [createNode('a', from, 'A'), createNode('b', to, 'B')],
@@ -84,7 +84,7 @@ describe('создание контракта: шесть форм (критер
     });
   }
 
-  it('HTTP: метод GET, путь пуст - заметка «не заполнен» (FR-35)', async () => {
+  it('HTTP: method GET, empty path give the "not filled in" note', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -101,7 +101,7 @@ describe('создание контракта: шесть форм (критер
   });
 });
 
-describe('ввод в поле (критерий 2)', () => {
+describe('typing into a field', () => {
   const webStore = () =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -111,7 +111,7 @@ describe('ввод в поле (критерий 2)', () => {
       },
     );
 
-  it('набор текста - одна команда на нажатие, весь набор - один шаг истории', async () => {
+  it('typing text: one command per key press, the whole typing is one history step', async () => {
     const user = userEvent.setup();
     const store = webStore();
 
@@ -125,7 +125,7 @@ describe('ввод в поле (критерий 2)', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('пример сохраняется как введён: пробелы и пустые строки', async () => {
+  it('an example is saved as typed: spaces and blank lines', async () => {
     const user = userEvent.setup();
     const store = webStore();
 
@@ -138,7 +138,7 @@ describe('ввод в поле (критерий 2)', () => {
     expect(screen.getByText(/Example is not JSON/)).toBeTruthy();
   });
 
-  it('пустое необязательное поле удаляет ключ; обязательное остаётся пустой строкой', async () => {
+  it('an empty optional field removes the key; a required one stays an empty string', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -154,7 +154,7 @@ describe('ввод в поле (критерий 2)', () => {
     expect(list(store)[0]!['path']).toBe('');
   });
 
-  it('пустой «Тип содержимого» показывает образец, и только он; образец не значение (FR-44)', async () => {
+  it('an empty "Content type" shows the sample, and only it; the sample is not a value', async () => {
     const user = userEvent.setup();
     const store = webStore();
 
@@ -172,7 +172,7 @@ describe('ввод в поле (критерий 2)', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('блок полей: добавить, переименовать, переключить «Обяз.», удалить; предупреждение о повторе имени', async () => {
+  it('field block: add, rename, toggle "Req.", delete; a warning about a repeated name', async () => {
     const user = userEvent.setup();
     const store = webStore();
 
@@ -191,7 +191,7 @@ describe('ввод в поле (критерий 2)', () => {
     expect(list(store)[0]!['pathParams']).toHaveLength(1);
   });
 
-  it('ответы HTTP: код только цифрами, карточка добавляется и удаляется', async () => {
+  it('HTTP responses: the code takes digits only, a card is added and removed', async () => {
     const user = userEvent.setup();
     const store = webStore();
 
@@ -207,7 +207,7 @@ describe('ввод в поле (критерий 2)', () => {
   });
 });
 
-describe('удаление (критерий 3)', () => {
+describe('deletion', () => {
   const two = () =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -217,7 +217,7 @@ describe('удаление (критерий 3)', () => {
       },
     );
 
-  it('кнопка удаляет без диалога; объявление «Контракт удалён» с «Отменить» возвращает', async () => {
+  it('the button deletes without a dialog; the "Contract deleted" announcement with "Undo" brings it back', async () => {
     const user = userEvent.setup();
     const store = two();
 
@@ -232,7 +232,7 @@ describe('удаление (критерий 3)', () => {
     expect(list(store).map((contract) => contract['id'])).toEqual(['c1', 'c2']);
   });
 
-  it('Delete и Backspace на строке удаляют', async () => {
+  it('Delete and Backspace on a row delete', async () => {
     const user = userEvent.setup();
     const store = two();
 
@@ -247,7 +247,7 @@ describe('удаление (критерий 3)', () => {
     expect(list(store)).toHaveLength(0);
   });
 
-  it('удаление открытого контракта: список, одно объявление с «Отменить»', async () => {
+  it('deleting the open contract: the list, one announcement with "Undo"', async () => {
     const user = userEvent.setup();
     const store = two();
 
@@ -259,7 +259,7 @@ describe('удаление (критерий 3)', () => {
     expect(withinStatus().getByRole('button', { name: 'Undo' })).toBeTruthy();
   });
 
-  it('в цепочке: ни кнопок, ни Delete (критерий 6, FR-79)', async () => {
+  it('in a chain: neither buttons nor Delete', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([message('m1', 'OrderCreated')], [message('m2', 'OrderCreated')]);
 
@@ -280,11 +280,11 @@ describe('удаление (критерий 3)', () => {
   });
 });
 
-describe('дублирование (критерий 4)', () => {
+describe('duplication', () => {
   const SUFFIX = { en: '(copy)', ru: '(копия)', uk: '(копія)' } as const;
 
   for (const language of ['en', 'ru', 'uk'] as const) {
-    it(`${language}: копия после исходного с суффиксом «${SUFFIX[language]}»`, async () => {
+    it(`${language}: the copy follows the source with the suffix "${SUFFIX[language]}"`, async () => {
       const user = userEvent.setup();
       const store = newStore(
         [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -305,7 +305,7 @@ describe('дублирование (критерий 4)', () => {
     });
   }
 
-  it('сообщение очереди: к имени добавляется «Copy», это другое сообщение', async () => {
+  it('a queue message: "Copy" is added to the name, it is another message', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([message('m1', 'OrderCreated', { title: 'T' })], []);
 
@@ -320,11 +320,11 @@ describe('дублирование (критерий 4)', () => {
   });
 });
 
-describe('сообщения очереди (критерий 5, Н-2 B, S-12)', () => {
+describe('queue messages', () => {
   const same = { title: 'Created', payload: [field('orderId', 'p1')] };
   const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
 
-  it('имя пишется при уходе с поля одной командой; Enter - как Tab, редактор остаётся', async () => {
+  it('the name is written on leaving the field by one command; Enter acts like Tab, the editor stays', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([message('m1', 'OrderCreated', same)], []);
 
@@ -346,7 +346,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('группа из двух копий: вопрос «Переименовать на 2 связях?», Enter переименовывает обе, один шаг', async () => {
+  it('a group of two copies: the "Rename the message on 2 connections?" question, Enter renames both in one step', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [message('m1', 'OrderCreated', same)],
@@ -370,7 +370,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('Esc на вопросе - «Вернуть»: прежнее значение выделено, фокус в поле', async () => {
+  it('Esc on the question is "Revert": the former value is selected, focus is in the field', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [message('m1', 'OrderCreated', same)],
@@ -389,7 +389,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect([nameField().selectionStart, nameField().selectionEnd]).toEqual([0, 12]);
   });
 
-  it('уход при открытом вопросе = «Вернуть», переход выполняется', async () => {
+  it('leaving while the question is open means "Revert", the transition happens', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [message('m1', 'OrderCreated', same)],
@@ -406,7 +406,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect(list(store, 'e2')[0]!['name']).toBe('OrderCreated');
   });
 
-  it('проверка перед переходом: набранное имя пишется при клике «К списку»', async () => {
+  it('a check before the transition: the typed name is written on the "Back to list" click', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([message('m1', 'OrderCreated', same)], []);
 
@@ -417,7 +417,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect(list(store)[0]!['name']).toBe('OrderCreatedZ');
   });
 
-  it('S-12.6: пустое сообщение присоединяется, описание подставлено, объявление', async () => {
+  it('an empty message joins, the description is filled in, an announcement', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [message('m1', 'OrderCreated', same)],
@@ -433,7 +433,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect(screen.getAllByText('Queue message found, description filled in')).toHaveLength(2);
   });
 
-  it('S-12.7: своё описание - предупреждение, ничего не перезаписано, у обоих полей', async () => {
+  it('an own description: a warning, nothing is overwritten, at both fields', async () => {
     const user = userEvent.setup();
     const own = { payload: [field('id', 'p9')] };
     const store = newQueueStore(
@@ -450,7 +450,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect(screen.getAllByText(/already has a message with this channel and name/)).toHaveLength(2);
   });
 
-  it('SSD-532: совпавшее сообщение сливается сразу; объявление с N других связей и «Отменить»', async () => {
+  it('a matched message merges at once; an announcement with N other edges and "Undo"', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [message('m1', 'OrderCreated', same)],
@@ -470,7 +470,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect(list(store, 'e2')[0]!['name']).toBe('OrderCreatd');
   });
 
-  it('роль «публикует / читает» меняет только направление этой связи (FR-68)', async () => {
+  it('the "publishes / reads" role changes only the direction of this edge', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [message('m1', 'OrderCreated', same)],
@@ -484,7 +484,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect(list(store, 'e2')[0]!['direction']).toBe('forward');
   });
 
-  it('«Добавить сообщение»: выбор существующего без имён участников (S-12.9) и новое', async () => {
+  it('"Add message": picking an existing one without participant names, and a new one', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [message('m1', 'StockReserved', { channel: 'stock', ...same })],
@@ -505,7 +505,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
     expect(screen.getByText(/This message is used on 2 connections/)).toBeTruthy();
   });
 
-  it('«Добавить сообщение» -> «Новое сообщение»: пустое, фокус в «Имя сообщения»', async () => {
+  it('"Add message" → "New message": empty, focus in "Message name"', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([], []);
 
@@ -519,7 +519,7 @@ describe('сообщения очереди (критерий 5, Н-2 B, S-12)',
   });
 });
 
-describe('порядок и фильтр (FR-128, FR-129)', () => {
+describe('order and filter', () => {
   const three = () =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -533,7 +533,7 @@ describe('порядок и фильтр (FR-128, FR-129)', () => {
       },
     );
 
-  it('«Ниже» двигает контракт, это шаг истории', async () => {
+  it('"Move down" moves the contract, it is a history step', async () => {
     const user = userEvent.setup();
     const store = three();
 
@@ -546,7 +546,7 @@ describe('порядок и фильтр (FR-128, FR-129)', () => {
     expect(list(store).map((contract) => contract['id'])).toEqual(['c1', 'c2', 'c3']);
   });
 
-  it('фильтр скрывает строки без текста и не создаёт шага истории', async () => {
+  it('the filter hides rows without the text and makes no history step', async () => {
     const user = userEvent.setup();
     const store = three();
 
@@ -562,8 +562,8 @@ describe('порядок и фильтр (FR-128, FR-129)', () => {
   });
 });
 
-describe('другие формы: правка частей', () => {
-  it('gRPC: ошибка добавляется со статусом; WebSocket: ответ с обратным направлением', async () => {
+describe('other forms: editing parts', () => {
+  it('gRPC: an error is added with a status; WebSocket: a response with the reverse direction', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -594,7 +594,7 @@ describe('другие формы: правка частей', () => {
     expect(list(store, 'e2')[0]!['replies']).toMatchObject([{ name: '', direction: 'backward' }]);
   });
 
-  it('незнакомая форма: «Изменить» нет (FR-95)', async () => {
+  it('unknown form: there is no "Edit"', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -608,8 +608,8 @@ describe('другие формы: правка частей', () => {
   });
 });
 
-describe('FR-61: повтор сообщения на связи', () => {
-  it('два сообщения с тем же именем, каналом и направлением - предупреждение', async () => {
+describe('a repeated message on an edge', () => {
+  it('two messages with the same name, channel and direction give a warning', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([message('m1', 'A'), message('m2', 'A')], []);
 
@@ -619,7 +619,7 @@ describe('FR-61: повтор сообщения на связи', () => {
   });
 });
 
-describe('SSD-475 D1, FR-126: «Дублировать» открывает деталь копии в режиме правки', () => {
+describe('"Duplicate" opens the detail of the copy in edit mode', () => {
   const two = () =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -633,7 +633,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     );
   const detail = () => screen.getByTestId('contract-detail');
 
-  it('из строки списка: копия после исходного, деталь копии в режиме правки, фокус в первом обязательном поле', async () => {
+  it('from a list row: the copy follows the source, its detail is in edit mode, the first required field focused', async () => {
     const user = userEvent.setup();
     const store = two();
 
@@ -649,7 +649,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Path')));
   });
 
-  it('из детали, открытой для чтения: копия открывается в режиме правки', async () => {
+  it('from a detail opened for reading: the copy opens in edit mode', async () => {
     const user = userEvent.setup();
     const store = two();
 
@@ -662,7 +662,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     expect(detail().dataset['editing']).toBe('true');
   });
 
-  it('из детали в правке: копия в режиме правки (контроль)', async () => {
+  it('from a detail in edit mode: the copy is in edit mode (control)', async () => {
     const user = userEvent.setup();
     const store = two();
 
@@ -673,7 +673,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     expect(detail().dataset['editing']).toBe('true');
   });
 
-  it('незнакомая форма: копия открывается для чтения (правки у неё нет, FR-95)', async () => {
+  it('unknown form: the copy opens for reading (it has no edit mode)', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -690,7 +690,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
-  it('сообщение очереди в строке списка: копия «Copy» открыта в режиме правки', async () => {
+  it('a queue message in a list row: the "Copy" copy is open in edit mode', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([message('m1', 'OrderCreated', { title: 'T' })], []);
 
@@ -709,7 +709,7 @@ describe('SSD-475 D1, FR-126: «Дублировать» открывает де
   });
 });
 
-describe('SSD-649: у контракта без id в файле (null, не-объект) нет «Дублировать» и «Удалить»', () => {
+describe('a contract without an id in the file (null, non-object) has no "Duplicate" or "Delete contract"', () => {
   const unknownStore = (records: unknown[]) =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -721,7 +721,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
   const names = ['Duplicate', 'Delete contract'];
 
   for (const bad of [null, 0, 'x', { kind: 'http', method: 'GET', path: '/noid' }]) {
-    it(`${JSON.stringify(bad)} в списке и в детали: обеих кнопок нет, у соседа есть`, async () => {
+    it(`${JSON.stringify(bad)} in the list and the detail: neither button, the neighbour has them`, async () => {
       const user = userEvent.setup();
 
       mount(unknownStore([bad, http('c1', { title: 'One' })]), edgeSelection);
@@ -741,7 +741,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
     });
   }
 
-  it('обычный контракт: в детали обе кнопки есть (контроль)', async () => {
+  it('a plain contract: the detail has both buttons (control)', async () => {
     const user = userEvent.setup();
 
     mount(unknownStore([http('c1', { title: 'One' })]), edgeSelection);
@@ -750,7 +750,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
     expect(screen.getByRole('button', { name: 'Delete contract' })).toBeTruthy();
   });
 
-  it('объект неизвестной формы с id: кнопки остаются, дубль работает', async () => {
+  it('an object of an unknown form with an id: the buttons stay, duplication works', async () => {
     const user = userEvent.setup();
     const store = unknownStore([{ id: 'x1', form: 'soap', title: 'Old' }]);
 
@@ -763,7 +763,7 @@ describe('SSD-649: у контракта без id в файле (null, не-о�
   });
 });
 
-describe('SSD-654: у контракта без id в файле нет и «Вверх»/«Вниз», Delete/Backspace и стрелки ничего не публикуют', () => {
+describe('a contract without an id has no "Move up" or "Move down", Delete/Backspace and arrows publish nothing', () => {
   const noId = [null, 0, 'x', { kind: 'http', method: 'GET', path: '/noid' }];
   const mixed = (bad: unknown) =>
     newStore(
@@ -773,7 +773,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
     );
 
   for (const bad of noId) {
-    it(`${JSON.stringify(bad)}: кнопок «Вверх»/«Вниз» нет, у соседа с id есть`, async () => {
+    it(`${JSON.stringify(bad)}: no "Move up" or "Move down" buttons, the neighbour with an id has them`, async () => {
       mount(mixed(bad), edgeSelection);
       const rows = await screen.findAllByTestId('contract-row');
 
@@ -783,7 +783,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
       }
     });
 
-    it(`${JSON.stringify(bad)}: Delete, Backspace и стрелки - список не меняется, команды нет`, async () => {
+    it(`${JSON.stringify(bad)}: Delete, Backspace and arrows leave the list as it is, no command`, async () => {
       const user = userEvent.setup();
       const store = mixed(bad);
 
@@ -801,7 +801,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
     });
   }
 
-  it('строка с id: Вниз меняет порядок, Delete удаляет (контроль)', async () => {
+  it('a row with an id: Down changes the order, Delete deletes (control)', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -820,7 +820,7 @@ describe('SSD-654: у контракта без id в файле нет и «В�
   });
 });
 
-describe('SSD-665: строка без id и контракт с id «#N» - разные строки (ключ, Delete, стрелки)', () => {
+describe('a row without an id and a contract with the id "#N" are different rows (key, Delete, arrows)', () => {
   const hashStore = (records: unknown[]) =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -832,7 +832,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
       (element) => element.dataset['rowKey'],
     );
 
-  it('[null, {id:"#0"}]: data-row-key двух строк разные', async () => {
+  it('[null, {id:"#0"}]: the data-row-key of the two rows differs', async () => {
     mount(hashStore([null, http('#0', { title: 'Hash' })]), edgeSelection);
     await screen.findAllByTestId('contract-row');
     const keys = keysOnScreen();
@@ -841,14 +841,14 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     expect(new Set(keys).size).toBe(2);
   });
 
-  it('[{id:"#1"}, 0, {id:"#1x"}]: ключи на экране уникальны', async () => {
+  it('[{id:"#1"}, 0, {id:"#1x"}]: the keys on screen are unique', async () => {
     mount(hashStore([http('#1'), 0, http('#1x')]), edgeSelection);
     await screen.findAllByTestId('contract-row');
     expect(new Set(keysOnScreen()).size).toBe(3);
   });
 
   for (const key of ['{Delete}', '{Backspace}']) {
-    it(`${key} на строке «#0» после строки null: удаляет её одной командой, Undo возвращает`, async () => {
+    it(`${key} on the row "#0" after a null row: deletes it by one command, Undo brings it back`, async () => {
       const user = userEvent.setup();
       const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
 
@@ -870,7 +870,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     });
   }
 
-  it('Delete на строке null рядом с контрактом «#0»: ничего (защита removeRow - строка без id не публикует команду)', async () => {
+  it('Delete on a null row next to contract "#0": nothing (removeRow guard: a row without an id publishes no command)', async () => {
     const user = userEvent.setup();
     const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
 
@@ -886,7 +886,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     expect(screen.getAllByTestId('contract-row')).toHaveLength(3);
   });
 
-  it('после удаления «#0» фокус переходит на соседнюю строку (восстановление по ключу находит одну)', async () => {
+  it('after deleting "#0" focus moves to the neighbouring row (restoring by key finds one)', async () => {
     const user = userEvent.setup();
     const store = hashStore([null, http('#0', { title: 'Hash' }), http('c1', { title: 'One' })]);
 
@@ -900,7 +900,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     );
   });
 
-  it('«Вверх»/«Вниз» на строках с id «#N» работают в пределах строк с id', async () => {
+  it('"Move up"/"Move down" on rows with the id "#N" work within the rows that have an id', async () => {
     const user = userEvent.setup();
     const store = hashStore([http('#0', { title: 'Zero' }), http('#1', { title: 'One' })]);
 
@@ -915,7 +915,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
     expect(list(store).map((contract) => contract['id'])).toEqual(['#0', '#1']);
   });
 
-  it('деталь строки «#0» после строки null открывает именно её', async () => {
+  it('the detail of row "#0" after a null row opens that very row', async () => {
     const user = userEvent.setup();
 
     mount(hashStore([null, http('#0', { title: 'Hash' })]), edgeSelection);
@@ -926,7 +926,7 @@ describe('SSD-665: строка без id и контракт с id «#N» - р�
   });
 });
 
-describe('SSD-668: два контракта связи с одним id - разные строки (ключ, деталь, стрелки, возврат)', () => {
+describe('two contracts of an edge with one id are different rows (key, detail, arrows, return)', () => {
   const dupStore = () =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -938,7 +938,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
       (element) => element.dataset['rowKey'],
     );
 
-  it('data-row-key двух строк разные, первая «e1/x»', async () => {
+  it('the data-row-key of the two rows differs, the first is "e1/x"', async () => {
     mount(dupStore(), edgeSelection);
     await screen.findAllByTestId('contract-row');
     const keys = keysOnScreen();
@@ -948,7 +948,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
     expect(keys[0]).toBe('e1/x');
   });
 
-  it('деталь второй строки показывает второй контракт, первой - первый', async () => {
+  it('the detail of the second row shows the second contract, of the first the first', async () => {
     const user = userEvent.setup();
 
     mount(dupStore(), edgeSelection);
@@ -967,7 +967,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
     expect(first).not.toContain('Second');
   });
 
-  it('стрелки Вниз/Вверх проходят по обеим строкам по одной', async () => {
+  it('the Down/Up arrows pass through both rows one by one', async () => {
     const user = userEvent.setup();
 
     mount(dupStore(), edgeSelection);
@@ -980,7 +980,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
     expect(document.activeElement).toBe(rowButton(rows[0]!));
   });
 
-  it('возврат из детали второй строки ставит фокус на неё', async () => {
+  it('returning from the detail of the second row focuses it', async () => {
     const user = userEvent.setup();
 
     mount(dupStore(), edgeSelection);
@@ -995,7 +995,7 @@ describe('SSD-668: два контракта связи с одним id - ра�
   });
 });
 
-describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при исчезновении поля без blur', () => {
+describe('the "name"/"channel" draft when the field disappears without blur', () => {
   const same = { title: 'Created' };
   const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
   const channelField = () => screen.getByLabelText('Channel') as HTMLInputElement;
@@ -1016,7 +1016,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     newQueueStore([message('m1', 'OrderCreated', same)], [message('m2', 'OrderCreated', same)]);
   const ctrlS = () => fireEvent.keyDown(nameField(), { key: 's', code: 'KeyS', ctrlKey: true });
 
-  it('группа 1: рамка сменила выделение, поле в фокусе - набранное уже в модели', async () => {
+  it('group of 1: the frame changed the selection, the field focused: the typed text is already in the model', async () => {
     const user = userEvent.setup();
     const store = single();
     const view = mount(store, edgeSelection);
@@ -1028,7 +1028,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     expect(list(store, 'e1')[0]!['name']).toBe('OrderCreatedX');
   });
 
-  it('группа 1: вид размонтирован, в «Канале» набрано - значение в модели', async () => {
+  it('group of 1: the view is unmounted, "Channel" has typed text: the value is in the model', async () => {
     const user = userEvent.setup();
     const store = single();
     const view = mount(store, edgeSelection);
@@ -1040,7 +1040,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     expect(list(store, 'e1')[0]!['channel']).toBe('orders-v2');
   });
 
-  it('группа 1: уход после фиксации не пишет второй раз (один шаг истории)', async () => {
+  it('group of 1: leaving after the commit does not write a second time (one history step)', async () => {
     const user = userEvent.setup();
     const store = single();
     const view = mount(store, edgeSelection);
@@ -1053,7 +1053,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     expect(list(store, 'e1')[0]!['name']).toBe('OrderCreated');
   });
 
-  it('группа > 1: смена выделения - «Вернуть», массового переименования нет', async () => {
+  it('group of more than 1: a selection change means "Revert", no mass rename', async () => {
     const user = userEvent.setup();
     const store = group();
     const view = mount(store, edgeSelection);
@@ -1066,7 +1066,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('группа > 1: размонтирование - «Вернуть»', async () => {
+  it('group of more than 1: unmounting means "Revert"', async () => {
     const user = userEvent.setup();
     const store = group();
     const view = mount(store, edgeSelection);
@@ -1078,7 +1078,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     expect(list(store, 'e2')[0]!['channel']).toBe('orders');
   });
 
-  it('закрытие окна (beforeunload), группа 1: набранное в модели; группа > 1: нет', async () => {
+  it('closing the window (beforeunload), group of 1: the typed text is in the model; group of more than 1: no', async () => {
     const user = userEvent.setup();
     const one = single();
 
@@ -1098,7 +1098,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     expect(list(many, 'e2')[0]!['name']).toBe('OrderCreated');
   });
 
-  it('Ctrl+S, группа 1: имя в модели ДО обработчика сохранения редактора, поле остаётся в фокусе', async () => {
+  it('Ctrl+S, group of 1: the name is in the model before the editor save handler, the field stays focused', async () => {
     const user = userEvent.setup();
     const store = single();
 
@@ -1118,7 +1118,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     expect(screen.getByTestId('contract-detail').dataset['editing']).toBe('true');
   });
 
-  it('Ctrl+S, группа > 1: открывается вопрос, модель не тронута, фокус и режим прежние', async () => {
+  it('Ctrl+S, group of more than 1: the question opens, the model is untouched, focus and mode stay', async () => {
     const user = userEvent.setup();
     const store = group();
 
@@ -1134,7 +1134,7 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
     expect(list(store, 'e2')[0]!['name']).toBe('OrderCreatedX');
   });
 
-  it('Ctrl+S без черновика и с Shift: ничего не пишет', async () => {
+  it('Ctrl+S without a draft and with Shift: writes nothing', async () => {
     const user = userEvent.setup();
     const store = single();
 
@@ -1148,8 +1148,8 @@ describe('SSD-475 D2, FR-98: черновик «Имя»/«Канал» при �
   });
 });
 
-describe('SSD-559: дефекты редактора из CT-T5', () => {
-  it('F2, S-05.1: после «Добавить поле» фокус в имени нового поля; в блоке с полями - в последнем', async () => {
+describe('editor defects', () => {
+  it('after "Add field" the name of the new field is focused; in a block with fields, of the last one', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -1167,7 +1167,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
     await waitFor(() => expect(document.activeElement).toBe(names[1]));
   });
 
-  it('F3, S-07.4: у двух ошибок gRPC с одним статусом - «Status repeats» у обеих; у разных - нет', async () => {
+  it('two gRPC errors with one status both show "Status repeats"; different ones do not', async () => {
     const user = userEvent.setup();
     const errors = (left: string, right: string) => [
       { id: 'p1', status: left },
@@ -1203,7 +1203,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
     expect(screen.queryByText('Status repeats')).toBeNull();
   });
 
-  it('F4, S-09.2: у Async без очереди выбор направления; «против стрелки» пишет backward', async () => {
+  it('Async without a queue has a direction choice; "against the arrow" writes backward', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'service', 'Orders'), createNode('b', 'service', 'Payments')],
@@ -1220,7 +1220,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
     expect(list(store)[0]!['direction']).toBe('backward');
   });
 
-  it('F4: на связи с очередью выбора направления нет, остаётся роль (контроль)', async () => {
+  it('an edge with a queue has no direction choice, the role stays (control)', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([message('m1', 'A')], []);
 
@@ -1231,7 +1231,7 @@ describe('SSD-559: дефекты редактора из CT-T5', () => {
   });
 });
 
-describe('SSD-659: «Вверх»/«Вниз» переставляет строку с id через соседнюю строку без id', () => {
+describe('"Move up"/"Move down" moves a row with an id past a neighbouring row without an id', () => {
   const store3 = (records: unknown[]) =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -1254,7 +1254,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     await user.click(within(rows[at]!).getByRole('button', { name }));
   };
 
-  it('[null, c1, c2]: «Вверх» на c1 -> [c1, null, c2], одна команда, Undo возвращает', async () => {
+  it('[null, c1, c2]: "Move up" on c1 → [c1, null, c2], one command, Undo brings it back', async () => {
     const user = userEvent.setup();
     const store = store3([null, http('c1'), http('c2')]);
 
@@ -1269,7 +1269,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('[c1, 0, c2]: «Вниз» на c1 -> [0, c1, c2]', async () => {
+  it('[c1, 0, c2]: "Move down" on c1 → [0, c1, c2]', async () => {
     const user = userEvent.setup();
     const store = store3([http('c1'), 0, http('c2')]);
 
@@ -1278,7 +1278,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     expect(shape(store)).toEqual([0, 'c1', 'c2']);
   });
 
-  it('[c1, 0, c2]: «Вверх» на c2 -> [c1, c2, 0]', async () => {
+  it('[c1, 0, c2]: "Move up" on c2 → [c1, c2, 0]', async () => {
     const user = userEvent.setup();
     const store = store3([http('c1'), 0, http('c2')]);
 
@@ -1287,7 +1287,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     expect(shape(store)).toEqual(['c1', 'c2', 0]);
   });
 
-  it('[c1, {без id}, c2]: «Вниз» на c1 - объект без id цел и сохраняет данные', async () => {
+  it('[c1, {no id}, c2]: "Move down" on c1 keeps the object without an id and its data', async () => {
     const user = userEvent.setup();
     const bare = { kind: 'http', method: 'GET', path: '/noid' };
     const store = store3([http('c1'), bare, http('c2')]);
@@ -1298,7 +1298,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     expect(list(store)[0]).toEqual(bare);
   });
 
-  it('[null, c1, c2]: «Вниз» на c1 по-прежнему меняет c1 и c2 (обычный сосед)', async () => {
+  it('[null, c1, c2]: "Move down" on c1 still swaps c1 and c2 (a plain neighbour)', async () => {
     const user = userEvent.setup();
     const store = store3([null, http('c1'), http('c2')]);
 
@@ -1307,7 +1307,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
     expect(shape(store)).toEqual([null, 'c2', 'c1']);
   });
 
-  it('у строки без id кнопок по-прежнему нет, c1/c2 без строк без id - как прежде', async () => {
+  it('a row without an id still has no buttons, c1/c2 without rows lacking an id behave as before', async () => {
     const user = userEvent.setup();
     const store = store3([http('c1'), http('c2')]);
 
@@ -1317,7 +1317,7 @@ describe('SSD-659: «Вверх»/«Вниз» переставляет стро
   });
 });
 
-describe('SSD-659 (тестер SSD-671): индекс соседа без id - его позиция в массиве связи', () => {
+describe('the index of a neighbour without an id is its position in the edge array', () => {
   const store3 = (records: unknown[]) =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -1340,7 +1340,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     await user.click(within(rows[at]!).getByRole('button', { name }));
   };
 
-  it('T1 [c1,null,null,c2]: Up c2 дважды -> [c1,null,c2,null] -> [c1,c2,null,null]', async () => {
+  it('[c1,null,null,c2]: Up c2 twice → [c1,null,c2,null] → [c1,c2,null,null]', async () => {
     const user = userEvent.setup();
     const store = store3([http('c1'), null, null, http('c2')]);
 
@@ -1351,7 +1351,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     expect(shape(store)).toEqual(['c1', 'c2', null, null]);
   });
 
-  it('T2 [c1,7,"s",bare,c2]: Up c2 x3, Down x1 - порядок и данные строк без id целы', async () => {
+  it('[c1,7,"s",bare,c2]: Up c2 x3, Down x1 keeps the order and data of the rows without an id', async () => {
     const user = userEvent.setup();
     const bare = { form: 'http', method: 'GET', path: '/noid' };
     const store = store3([http('c1'), 7, 's', bare, http('c2')]);
@@ -1368,7 +1368,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     expect(list(store)[4]).toEqual(bare);
   });
 
-  it('T3 одна команда на нажатие: Undo возвращает байт-в-байт, Redo повторяет', async () => {
+  it('one command per press: Undo restores byte for byte, Redo repeats', async () => {
     const user = userEvent.setup();
     const store = store3([http('c1'), 0, http('c2')]);
 
@@ -1386,7 +1386,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     expect(JSON.stringify(contractsDocOf(store))).toBe(after);
   });
 
-  it('T4 сосед с настоящим id "#2" идёт по ветке id: [null,#2,c1] Up c1 -> [null,c1,#2]', async () => {
+  it('a neighbour with a real id "#2" goes by the id branch: [null,#2,c1] Up c1 → [null,c1,#2]', async () => {
     const user = userEvent.setup();
     const store = store3([null, http('#2'), http('c1')]);
 
@@ -1395,7 +1395,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     expect(shape(store)).toEqual([null, 'c1', '#2']);
   });
 
-  it('T5 сосед с настоящим id "#0": [c1,#0,null] Down c1 -> [#0,c1,null]', async () => {
+  it('a neighbour with a real id "#0": [c1,#0,null] Down c1 → [#0,c1,null]', async () => {
     const user = userEvent.setup();
     const store = store3([http('c1'), http('#0'), null]);
 
@@ -1404,7 +1404,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     expect(shape(store)).toEqual(['#0', 'c1', null]);
   });
 
-  it('T6 после удаления индексы пересчитаны: [c1,null,c2,null,c3] Delete c1, Up c3 -> [null,c2,c3,null]', async () => {
+  it('indexes are recounted after a deletion: [c1,null,c2,null,c3] Delete c1, Up c3 → [null,c2,c3,null]', async () => {
     const user = userEvent.setup();
     const store = store3([http('c1'), null, http('c2'), null, http('c3')]);
 
@@ -1417,7 +1417,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     expect(shape(store)).toEqual([null, 'c2', 'c3', null]);
   });
 
-  it('T7 [c1,null]: Down c1 -> [null,c1]; у c1 теперь только Up', async () => {
+  it('[c1,null]: Down c1 → [null,c1]; c1 now has only Up', async () => {
     const user = userEvent.setup();
     const store = store3([http('c1'), null]);
 
@@ -1432,7 +1432,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     expect(up.getAttribute('aria-disabled')).toBeNull();
   });
 
-  it('N1 у строк без id нет кнопок Up/Down (контроль - у строки с id есть), данные не меняются', async () => {
+  it('rows without an id have no Up/Down buttons (control: a row with an id has), the data stays', async () => {
     const store = store3([null, 0, { form: 'http', path: '/x' }, http('c1')]);
 
     mount(store, edgeSelection);
@@ -1448,7 +1448,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('Q1 очередь, группы не подряд [x1(soap), m1, null]: Down на x1 в группе «прочее» -> [m1,null,x1]', async () => {
+  it('a queue with groups apart [x1(soap), m1, null]: Down on x1 in the "other" group → [m1,null,x1]', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [
@@ -1473,7 +1473,7 @@ describe('SSD-659 (тестер SSD-671): индекс соседа без id - 
   });
 });
 
-describe('SSD-674: строка-повтор id не адресует первую запись с тем же id', () => {
+describe('a repeat-id row does not address the first record with the same id', () => {
   const editorWith = (records: unknown[]) =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -1483,7 +1483,7 @@ describe('SSD-674: строка-повтор id не адресует перву
   const titles = (store: EditorStore) => list(store).map((contract) => contract['title']);
 
   for (const key of ['{Delete}', '{Backspace}']) {
-    it(`${key} на строке-повторе: файл не меняется, первая запись на месте`, async () => {
+    it(`${key} on a repeat row: the file does not change, the first record stays`, async () => {
       const user = userEvent.setup();
       const store = editorWith([http('x', { title: 'First' }), http('x', { title: 'Second' })]);
 
@@ -1499,7 +1499,7 @@ describe('SSD-674: строка-повтор id не адресует перву
     });
   }
 
-  it('контроль: Delete на первой x удаляет её, Undo возвращает', async () => {
+  it('control: Delete on the first x removes it, Undo brings it back', async () => {
     const user = userEvent.setup();
     const store = editorWith([http('x', { title: 'First' }), http('x', { title: 'Second' })]);
 
@@ -1514,7 +1514,7 @@ describe('SSD-674: строка-повтор id не адресует перву
     expect(JSON.stringify(contractsDocOf(store))).toBe(before);
   });
 
-  it('«Вверх» y через соседа-повтор x: y встаёт на позицию повтора, Undo байт-в-байт', async () => {
+  it('"Move up" of y past a repeat neighbour x: y takes the place of the repeat, Undo is byte for byte', async () => {
     const user = userEvent.setup();
     const store = editorWith([
       http('x', { title: 'X1' }),
@@ -1532,7 +1532,7 @@ describe('SSD-674: строка-повтор id не адресует перву
     expect(JSON.stringify(contractsDocOf(store))).toBe(before);
   });
 
-  it('«Вниз» y через соседа-повтор x: y встаёт на позицию повтора, Undo байт-в-байт', async () => {
+  it('"Move down" of y past a repeat neighbour x: y takes the place of the repeat, Undo is byte for byte', async () => {
     const user = userEvent.setup();
     const store = editorWith([
       http('x', { title: 'X1' }),
@@ -1551,7 +1551,7 @@ describe('SSD-674: строка-повтор id не адресует перву
   });
 });
 
-describe('SSD-680: окно «Добавить сообщение» не предлагает повтор id и копирует показанную запись', () => {
+describe('the "Add message" dialog offers no repeat id and copies the record it shows', () => {
   const open = async (store: EditorStore) => {
     const user = userEvent.setup();
 
@@ -1561,7 +1561,7 @@ describe('SSD-680: окно «Добавить сообщение» не пре�
     return { user, dialog: await screen.findByRole('dialog') };
   };
 
-  it('повтор id (другое имя) не показан; выбор первой записи копирует её', async () => {
+  it('a repeat id (with another name) is not shown; picking the first record copies it', async () => {
     const store = newQueueStore(
       [],
       [message('x', 'Alpha', { channel: 'a' }), message('x', 'Beta', { channel: 'b' })],
@@ -1574,7 +1574,7 @@ describe('SSD-680: окно «Добавить сообщение» не пре�
     expect(list(store, 'e1')[0]).toMatchObject({ name: 'Alpha', channel: 'a' });
   });
 
-  it('записи с разными id и тем же именем-каналом, но другим содержимым, по-прежнему две группы', async () => {
+  it('records with different ids, the same name and channel but different content are still two groups', async () => {
     const store = newQueueStore(
       [],
       [message('x', 'Same', { note: '1' }), message('y', 'Same', { note: '2' })],
@@ -1585,7 +1585,7 @@ describe('SSD-680: окно «Добавить сообщение» не пре�
   });
 });
 
-describe('SSD-800: фокус в списке под фильтром не уходит с поля на появившуюся строку', () => {
+describe('focus in a filtered list does not move from the field to a row that appeared', () => {
   const webStore = (records: unknown[]) =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -1611,16 +1611,16 @@ describe('SSD-800: фокус в списке под фильтром не ух�
     return user;
   }
 
-  describe('удаление (FR-1)', () => {
+  describe('deletion', () => {
     it.each([
       ['Login', '{Delete}', 'Logout'],
-      ['Logout', 'кнопка', 'Logs'],
+      ['Logout', 'the button', 'Logs'],
       ['Logs', '{Backspace}', 'Logout'],
-    ])('удалена «%s» (%s): фокус на видимой строке «%s»', async (removed, how, focused) => {
+    ])('"%s" deleted (%s): focus is on the visible row "%s"', async (removed, how, focused) => {
       const store = titled('Login', 'Refund', 'Logout', 'Orders', 'Logs');
       const user = await filtered(store, 'log');
 
-      if (how === 'кнопка') {
+      if (how === 'the button') {
         await user.click(within(rowOf(removed)).getByRole('button', { name: 'Delete contract' }));
       } else {
         rowButton(rowOf(removed)).focus();
@@ -1633,7 +1633,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
       expect(document.activeElement).toBe(rowButton(rowOf(focused)));
     });
 
-    it('видимых не осталось: фокус в поле фильтра и остаётся в нём, пока фильтр стирают', async () => {
+    it('no visible ones left: focus goes to the filter field and stays while the filter is cleared', async () => {
       const store = titled('Login', 'Logout', 'Users');
       const user = await filtered(store, 'logi');
 
@@ -1653,7 +1653,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
       expect(ids(store)).toEqual(['Logout', 'Users']);
     });
 
-    it('удалён последний контракт связи при непустом фильтре: фокус на «Добавить контракт»', async () => {
+    it('the last contract of an edge deleted under a non-empty filter: focus is on "Add contract"', async () => {
       const store = titled('Login', 'Logout');
       const user = await filtered(store, 'log');
 
@@ -1665,22 +1665,25 @@ describe('SSD-800: фокус в списке под фильтром не ух�
     });
 
     it.each([
-      ['запись без id', [http('c1'), { form: 'http' }]],
-      ['две записи без id', [http('c1'), { form: 'http' }, { form: 'http' }]],
-      ['повтор id', [http('x', { title: 'First' }), http('x', { title: 'Second' })]],
-    ])('следом %s: фокус на строке, вставшей на место удалённой', async (_name, records) => {
-      const user = userEvent.setup();
-      const store = webStore(records);
+      ['a record without an id', [http('c1'), { form: 'http' }]],
+      ['two records without an id', [http('c1'), { form: 'http' }, { form: 'http' }]],
+      ['a repeat id', [http('x', { title: 'First' }), http('x', { title: 'Second' })]],
+    ])(
+      'followed by %s: focus is on the row that took the place of the deleted one',
+      async (_name, records) => {
+        const user = userEvent.setup();
+        const store = webStore(records);
 
-      mount(store, edgeSelection);
-      await focusRow((await screen.findAllByTestId('contract-row'))[0]!);
-      await user.keyboard('{Delete}');
-      expect(list(store)).toHaveLength(records.length - 1);
-      expect(document.activeElement).toBe(rowButton(screen.getAllByTestId('contract-row')[0]!));
-    });
+        mount(store, edgeSelection);
+        await focusRow((await screen.findAllByTestId('contract-row'))[0]!);
+        await user.keyboard('{Delete}');
+        expect(list(store)).toHaveLength(records.length - 1);
+        expect(document.activeElement).toBe(rowButton(screen.getAllByTestId('contract-row')[0]!));
+      },
+    );
   });
 
-  it('поля фильтра нет - фильтр не действует; «Отменить» возвращает поле с прежним текстом (FR-6)', async () => {
+  it('with no filter field the filter does not apply; "Undo" brings the field back with its former text', async () => {
     const store = titled('Login', 'Users');
     const user = await filtered(store, 'logi');
 
@@ -1695,7 +1698,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
     expect(rowOf('Login')).toBeTruthy();
   });
 
-  describe('возврат из детали (FR-4)', () => {
+  describe('returning from the detail', () => {
     type User = ReturnType<typeof userEvent.setup>;
     const press = (user: User, name: string) => user.click(screen.getByRole('button', { name }));
     const rename = async (user: User, title: string) => {
@@ -1706,29 +1709,32 @@ describe('SSD-800: фокус в списке под фильтром не ух�
     };
 
     it.each([
-      ['переименован', (user: User) => rename(user, 'Log')],
-      ['открыт соседний скрытый', (user: User) => press(user, 'Next contract')],
-    ])('%s, строка скрыта: фокус в поле фильтра и остаётся в нём', async (_name, leave) => {
-      const store = titled('Login', 'Logout', 'Users');
-      const user = await filtered(store, 'login');
+      ['renamed', (user: User) => rename(user, 'Log')],
+      ['a hidden neighbour opened', (user: User) => press(user, 'Next contract')],
+    ])(
+      '%s, the row is hidden: focus goes to the filter field and stays there',
+      async (_name, leave) => {
+        const store = titled('Login', 'Logout', 'Users');
+        const user = await filtered(store, 'login');
 
-      await user.click(rowButton(rowOf('Login')));
-      await leave(user);
-      await press(user, 'Back to list');
-      const field = filterField();
+        await user.click(rowButton(rowOf('Login')));
+        await leave(user);
+        await press(user, 'Back to list');
+        const field = filterField();
 
-      expect(document.activeElement).toBe(field);
-
-      for (let i = 0; i < 7; i++) {
-        await user.keyboard('{Backspace}');
         expect(document.activeElement).toBe(field);
-      }
 
-      expect(field.value).toBe('');
-      expect(ids(store)).toEqual(['Login', 'Logout', 'Users']);
-    });
+        for (let i = 0; i < 7; i++) {
+          await user.keyboard('{Backspace}');
+          expect(document.activeElement).toBe(field);
+        }
 
-    it('строка видна: фокус на ней', async () => {
+        expect(field.value).toBe('');
+        expect(ids(store)).toEqual(['Login', 'Logout', 'Users']);
+      },
+    );
+
+    it('the row is visible: focus is on it', async () => {
       const store = titled('Login', 'Logout', 'Users');
       const user = await filtered(store, 'log');
 
@@ -1739,9 +1745,9 @@ describe('SSD-800: фокус в списке под фильтром не ух�
     });
   });
 
-  describe('автоповтор клавиши (FR-5)', () => {
+  describe('key repeat', () => {
     it.each(['Delete', 'Backspace'])(
-      'удержание %s удаляет один контракт, новое нажатие - следующий',
+      'holding %s deletes one contract, a new press the next one',
       async (key) => {
         const user = userEvent.setup();
         const store = titled('A', 'B', 'C', 'D');
@@ -1756,7 +1762,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
       },
     );
 
-    it('удержание стрелки идёт по строкам', async () => {
+    it('holding an arrow walks the rows', async () => {
       const user = userEvent.setup();
       const store = titled('A', 'B', 'C', 'D');
 
@@ -1769,7 +1775,7 @@ describe('SSD-800: фокус в списке под фильтром не ух�
   });
 });
 
-describe('SSD-813: присоединение и слияние сообщений очереди', () => {
+describe('joining and merging queue messages', () => {
   const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
   // The notice above the fields; in the app the status line is replaced by the announcement of the sheet undo
   const notice = () =>
@@ -1798,7 +1804,7 @@ describe('SSD-813: присоединение и слияние сообщени
     return { user, store, before };
   }
 
-  it('переименование и подстановка описания - один шаг: одна отмена возвращает всё, уведомления нет (FR-1, FR-4)', async () => {
+  it('a rename and filling in the description are one step: one undo brings all back, no notice', async () => {
     const { store, before } = await join();
     const after = contractsDocOf(store);
 
@@ -1812,7 +1818,7 @@ describe('SSD-813: присоединение и слияние сообщени
     expect(contractsDocOf(store)).toEqual(after);
   });
 
-  it('уведомление переживает следующую правку и её отмену, гаснет с отменой присоединения (FR-4)', async () => {
+  it('the notice outlives the next edit and its undo, goes out with the undo of the join', async () => {
     const { store } = await join();
 
     act(() => {
@@ -1850,13 +1856,13 @@ describe('SSD-813: присоединение и слияние сообщени
     user.click(screen.getAllByRole('button', { name })[at]!);
 
   const EQUALIZE = [
-    ['удаление', ['orderId', 'note'], ['orderId'], /^Delete field/, 1],
-    ['перестановка', ['note', 'orderId'], ['orderId', 'note'], /^Move up/, 1],
-    ['добавление', ['orderId'], ['orderId', ''], /^Add field/, 1],
+    ['removing', ['orderId', 'note'], ['orderId'], /^Delete field/, 1],
+    ['reordering', ['note', 'orderId'], ['orderId', 'note'], /^Move up/, 1],
+    ['adding', ['orderId'], ['orderId', ''], /^Add field/, 1],
   ] as const;
 
   for (const [what, e1, e2, button, at] of EQUALIZE) {
-    it(`${what} поля, уравнявшее содержимое, объявляется с «Отменить» (FR-3)`, async () => {
+    it(`${what} a field that made the contents equal is announced with "Undo"`, async () => {
       const { user, store, before } = await two([...e1], [...e2]);
 
       await press(user, button, at);
@@ -1866,7 +1872,7 @@ describe('SSD-813: присоединение и слияние сообщени
     });
   }
 
-  it('удаление поля, ничего не слившее, объявлений не добавляет (NFR-1)', async () => {
+  it('removing a field that merged nothing adds no announcements', async () => {
     const { user } = await two(['orderId', 'note'], ['orderId', 'note']);
 
     await press(user, /^Delete field/, 1);
@@ -1874,7 +1880,7 @@ describe('SSD-813: присоединение и слияние сообщени
     expect(screen.getByText(/This message is used on 2 connections/)).toBeTruthy();
   });
 
-  it('текст и удаление одним щелчком: слияние первого шага не приписано удалению (FR-3, G-15)', async () => {
+  it('text and removal by one click: the merge of the first step is not attributed to the removal', async () => {
     const { user, store } = await two(['orderIdX', 'note'], ['orderId', 'note']);
     const cell = screen.getByDisplayValue('orderIdX') as HTMLInputElement;
 
@@ -1886,7 +1892,7 @@ describe('SSD-813: присоединение и слияние сообщени
   });
 });
 
-describe('SSD-808: фокус вида контрактов, «Отменить» в объявлении, объявление о входе', () => {
+describe('focus of the contracts view, "Undo" in the announcement, the entry announcement', () => {
   const three = () =>
     newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -1904,7 +1910,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
   const undoInStatus = () => withinStatus().queryByRole('button', { name: 'Undo' });
   const press = (name: string) => screen.getByRole('button', { name });
 
-  it('следующий шаг истории убирает «Отменить» сразу, и повтор его не оживляет (FR-1)', async () => {
+  it('the next history step removes "Undo" at once, and a redo does not revive it', async () => {
     const user = userEvent.setup();
     const store = three();
 
@@ -1923,7 +1929,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(titles(store)).toEqual(['Users', 'Logout']);
   });
 
-  it('нажатие, опоздавшее на шаг листа, ничего не отменяет (FR-1)', async () => {
+  it('a press that came a sheet step late undoes nothing', async () => {
     const user = userEvent.setup();
     const store = three();
 
@@ -1943,7 +1949,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(undoInStatus()).toBeNull();
   });
 
-  it('удаление из детали: фокус на строке, вставшей на место удалённой (FR-2)', async () => {
+  it('deletion from the detail: focus is on the row that took the place of the deleted one', async () => {
     const user = userEvent.setup();
     const store = three();
 
@@ -1953,7 +1959,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(focusedRow()?.getAttribute('data-contract-id')).toBe('c3');
   });
 
-  it('удаление из детали последней видимой под фильтром: фокус на предыдущей видимой (FR-2)', async () => {
+  it('deleting from the detail the last visible one under a filter: focus goes to the previous visible one', async () => {
     const user = userEvent.setup();
     const store = three();
 
@@ -1965,7 +1971,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(focusedRow()?.getAttribute('data-contract-id')).toBe('c1');
   });
 
-  it('повтор id: удаление из детали ведёт в список, следующая отмена объявлена (FR-2)', async () => {
+  it('a repeat id: deletion from the detail leads to the list, the next undo is announced', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -1987,7 +1993,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(focusedRow()).toBeTruthy();
   });
 
-  it('«Изменить» ставит фокус в «Путь», «Готово» на заголовок (FR-3)', async () => {
+  it('"Edit" focuses "Path", "Done" focuses the title', async () => {
     const user = userEvent.setup();
 
     mount(three(), edgeSelection);
@@ -1997,7 +2003,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 }));
   });
 
-  it('«Отменить» в объявлении: фокус на возвращённой строке, отмена названа один раз (FR-5, FR-6)', async () => {
+  it('"Undo" in the announcement: focus is on the restored row, the undo is named once', async () => {
     const user = userEvent.setup();
     const store = three();
     const onStep = vi.fn();
@@ -2024,7 +2030,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(onStep.mock.calls).toEqual([['undo', ['e1']]]);
   });
 
-  it('действие до объявления о входе: вход молчит, «Отменить» на месте (FR-5, G-22)', async () => {
+  it('an action before the entry announcement: the entry is silent, "Undo" stays', async () => {
     const store = three();
     // A click from a layout effect lands in the same commit, before the entry effect, however fast the machine is.
     let isClicked = false;
@@ -2072,7 +2078,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     );
   const fieldName = () => (document.activeElement as HTMLInputElement).value;
 
-  it('после «Удалить» у поля фокус в имени следующего, без него на «Добавить» этого блока (FR-4)', async () => {
+  it('after "Delete" at a field the next name is focused, without one "Add" of this block', async () => {
     const user = userEvent.setup();
 
     mount(withBody(['x', 'y']), edgeSelection);
@@ -2083,7 +2089,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(document.activeElement).toBe(press('Add field: Request body'));
   });
 
-  it('зажатый Enter на «Удалить» последнего поля не добавляет новое (FR-4)', async () => {
+  it('a held Enter on "Delete" of the last field adds no new one', async () => {
     const user = userEvent.setup();
     const store = withBody(['x']);
 
@@ -2093,7 +2099,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
     expect(fireEvent.keyDown(document.activeElement!, { key: 'Enter', repeat: true })).toBe(false);
   });
 
-  it('«Выше» на первом месте остаётся в фокусе и ничего не делает (FR-4)', async () => {
+  it('"Move up" at the first place stays focused and does nothing', async () => {
     const user = userEvent.setup();
     const store = withBody(['x', 'y']);
 
@@ -2115,7 +2121,7 @@ describe('SSD-808: фокус вида контрактов, «Отменить�
   });
 });
 
-describe('SSD-859: вопрос «Переименовать?» и фокус поля', () => {
+describe('the "Rename?" question and the field focus', () => {
   const nameField = () => screen.getByLabelText('Message name') as HTMLInputElement;
   const question = () => screen.queryByText('Rename the message on 2 connections?');
   const ctrlS = () => fireEvent.keyDown(nameField(), { key: 's', code: 'KeyS', ctrlKey: true });
@@ -2136,7 +2142,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
     return { user, store };
   }
 
-  it('после «Переименовать» фокус в том же поле, курсор в конце (FR-1)', async () => {
+  it('after "Rename" focus is in the same field, the cursor at the end', async () => {
     const { user } = await typed();
 
     await user.tab();
@@ -2145,7 +2151,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
     expect(caret()).toEqual([13, 13]);
   });
 
-  it('Enter в поле при открытом вопросе переименовывает, автоповтор - нет (FR-4)', async () => {
+  it('Enter in the field with the question open renames, a key repeat does not', async () => {
     const { user, store } = await typed();
 
     ctrlS();
@@ -2158,7 +2164,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
     expect(document.activeElement).toBe(nameField());
   });
 
-  it('Enter в поле с прежним значением только закрывает вопрос, шагов нет (FR-4)', async () => {
+  it('Enter in a field with the former value only closes the question, no steps', async () => {
     const { user, store } = await typed();
 
     ctrlS();
@@ -2167,7 +2173,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('значение сменилось не из поля: вопрос закрывается (FR-5)', async () => {
+  it('the value changed not from the field: the question closes', async () => {
     const { user, store } = await typed();
 
     await user.tab();
@@ -2184,11 +2190,11 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
   const editing = () => screen.getByTestId('contract-detail').dataset['editing'];
   const button = (name: 'Rename' | 'Revert') => screen.getByRole('button', { name });
 
-  describe.each(['Rename', 'Revert'] as const)('фокус на кнопке «%s» (AC-7)', (on) => {
+  describe.each(['Rename', 'Revert'] as const)('focus on the "%s" button', (on) => {
     it.each([
-      ['отмена шага', 'OrderCreated', (store: EditorStore) => store.getState().undo()],
+      ['undoing the step', 'OrderCreated', (store: EditorStore) => store.getState().undo()],
       [
-        'правка другой копии',
+        'an edit of another copy',
         'Elsewhere',
         (store: EditorStore) => {
           store.getState().dispatch({
@@ -2200,23 +2206,26 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
           });
         },
       ],
-    ])('%s снимает вопрос: фокус в поле, Esc оставляет в правке', async (_, value, change) => {
-      const { user, store } = await typed();
+    ])(
+      '%s removes the question: focus is in the field, Esc keeps edit mode',
+      async (_, value, change) => {
+        const { user, store } = await typed();
 
-      await user.keyboard('{Enter}{Enter}');
-      await user.type(nameField(), 'Y{Enter}');
-      act(() => button(on).focus());
-      act(() => change(store));
-      expect(question()).toBeNull();
-      expect(document.activeElement).toBe(nameField());
-      expect(nameField().value).toBe(value);
-      expect(caret()).toEqual([value.length, value.length]);
-      await user.keyboard('{Escape}');
-      expect(editing()).toBe('true');
-    });
+        await user.keyboard('{Enter}{Enter}');
+        await user.type(nameField(), 'Y{Enter}');
+        act(() => button(on).focus());
+        act(() => change(store));
+        expect(question()).toBeNull();
+        expect(document.activeElement).toBe(nameField());
+        expect(nameField().value).toBe(value);
+        expect(caret()).toEqual([value.length, value.length]);
+        await user.keyboard('{Escape}');
+        expect(editing()).toBe('true');
+      },
+    );
   });
 
-  it('щелчок мимо при фокусе на кнопке вопроса фокус в поле не возвращает (AC-7)', async () => {
+  it('a click away while a question button is focused does not return focus to the field', async () => {
     const { user } = await typed();
 
     await user.keyboard('{Enter}');
@@ -2227,11 +2236,11 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
     expect(document.activeElement).not.toBe(nameField());
   });
 
-  describe.each([{ isComposing: true }, { keyCode: 229 }])('клавиша ввода IME %o (AC-8)', (ime) => {
+  describe.each([{ isComposing: true }, { keyCode: 229 }])('an IME input key %o', (ime) => {
     const enter = () => fireEvent.keyDown(nameField(), { key: 'Enter', ...ime });
     const escape = () => fireEvent.keyDown(nameField(), { key: 'Escape', ...ime });
 
-    it('на двух связях вопрос не открывает, не подтверждает и не закрывает', async () => {
+    it('on two edges it does not open, confirm or close the question', async () => {
       const { user, store } = await typed();
 
       enter();
@@ -2248,7 +2257,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
       expect(names(store)).toEqual(['OrderCreatedX', 'OrderCreatedX']);
     });
 
-    it('на одной связи значение не пишет и набранное не возвращает', async () => {
+    it('on one edge it neither writes the value nor reverts the typed text', async () => {
       const user = userEvent.setup();
       const store = newQueueStore([message('m1', 'OrderCreated')], []);
 
@@ -2264,7 +2273,7 @@ describe('SSD-859: вопрос «Переименовать?» и фокус п
     });
   });
 
-  it('набранное равно значению документа: Esc закрывает вопрос и оставляет в правке (AC-9)', async () => {
+  it('typed text equals the document value: Esc closes the question and keeps edit mode', async () => {
     const { user, store } = await typed();
 
     ctrlS();

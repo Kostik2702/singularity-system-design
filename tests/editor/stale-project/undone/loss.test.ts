@@ -44,7 +44,7 @@ async function lie(stage: Stage) {
   return { names: await stage.world.names(), places: await stage.world.places() };
 }
 
-describe('S-1: «Отменить» while the contracts are written does not keep X from coming back', () => {
+describe('"Undo" while the contracts are written does not keep X from coming back', () => {
   const ACTS: Record<string, (stage: Stage) => void> = {
     undone: undo,
     'undone and done again': (stage) => {
@@ -114,7 +114,7 @@ describe('S-1: «Отменить» while the contracts are written does not kee
   }
 });
 
-describe('S-2: Y has taken the place of X, the edit is undone', () => {
+describe('Y has taken the place of X, the edit is undone', () => {
   it.each([
     ['before the look at project.json', true],
     ['right before the write of x.contracts.json', false],
@@ -155,7 +155,7 @@ describe('S-2: Y has taken the place of X, the edit is undone', () => {
     if (isEarly) {
       expect(now[CONTRACTS_PATH_X]).toBe(put[CONTRACTS_PATH_X]);
     } else {
-      expect(now[CONTRACTS_PATH_X], 'the limit Р-23').toBeUndefined();
+      expect(now[CONTRACTS_PATH_X], 'the known limit').toBeUndefined();
     }
 
     const idY = (JSON.parse(put[SCHEMA_X.file]!) as { id: string }).id;
@@ -175,7 +175,7 @@ const ROWS = [
   ['files', 'after the refusal'],
 ] as const satisfies readonly (readonly [Loss, When])[];
 
-describe('S-5: X could not be put back, the edit is undone', () => {
+describe('X could not be put back, the edit is undone', () => {
   it.each(ROWS)('%s gone, undone: %s: the error stands, both ways out ask', async (loss, when) => {
     const stage = await createRoom();
 
@@ -235,7 +235,7 @@ describe('S-5: X could not be put back, the edit is undone', () => {
   });
 });
 
-describe('S-6: refused, undone, and X came back from outside with another sheet', () => {
+describe('refused, undone, and X came back from outside with another sheet', () => {
   it.each([
     ['files', 'the contracts are written'],
     ['whole', 'the contracts are written'],
@@ -278,7 +278,7 @@ describe('S-6: refused, undone, and X came back from outside with another sheet'
   );
 });
 
-describe('S-11: refused, the edit of the contract stands, X came back from outside with another sheet', () => {
+describe('refused, the edit of the contract stands, X came back from outside with another sheet', () => {
   it.each(LOSSES)('%s gone: the sheet stays, the edited contracts lie beside it', async (loss) => {
     const stage = await createRoom();
 
@@ -295,7 +295,7 @@ describe('S-11: refused, the edit of the contract stands, X came back from outsi
   });
 });
 
-describe('S-12: the sheet of the cycle is written, X is erased before its contracts are', () => {
+describe('the sheet of the cycle is written, X is erased before its contracts are', () => {
   const CASES = [
     { what: 'undone once', times: 1, loss: 'files', x: 50, title: 'loaded' },
     { what: 'undone once', times: 1, loss: 'whole', x: 50, title: 'loaded' },
@@ -337,7 +337,7 @@ describe('S-12: the sheet of the cycle is written, X is erased before its contra
   }
 });
 
-describe('S-7: X is gone and nothing was written: it does not come back by itself', () => {
+describe('X is gone and nothing was written: it does not come back by itself', () => {
   it.each([
     [true, 'files', false],
     [true, 'whole', true],
@@ -372,7 +372,7 @@ describe('S-7: X is gone and nothing was written: it does not come back by itsel
   });
 });
 
-describe('S-8: a write of another order finds the loss', () => {
+describe('a write of another order finds the loss', () => {
   it.each(LOSSES)('a reversal, the contracts go first; %s gone, undone', async (loss) => {
     const stage = await createRoom();
 

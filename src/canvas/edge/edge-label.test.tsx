@@ -43,7 +43,7 @@ describe('EdgeLabel: a long name', () => {
   });
 });
 
-describe('EdgeLabel: its size is watched only where somebody reads it (SSD-427)', () => {
+describe('EdgeLabel: its size is watched only where somebody reads it', () => {
   const watched = new Set<Element>();
 
   beforeEach(() => {

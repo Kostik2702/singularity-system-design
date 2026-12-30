@@ -70,15 +70,15 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('смена языка и файл контрактов (SSD-900)', () => {
-  it('вид не открывали: язык меняется в том же вызове, файлы контрактов не читаются', async () => {
+describe('switching the language and the contracts file', () => {
+  it('a view never opened: the language changes in the same call, contracts files are not read', async () => {
     await open(['uk'], { isViewOpen: false });
     void i18nModule.setLanguage('uk');
     expect(i18nModule.i18n.language).toBe('uk');
     expect(reads).toEqual([]);
   });
 
-  it('основной файл загружен, контрактов нет: язык прежний, пока файл не пришёл', async () => {
+  it('main file loaded, no contracts one: the language stays until the file arrives', async () => {
     await open(['uk']);
     const done = i18nModule.setLanguage('uk');
 
@@ -99,7 +99,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
   it.each<[Language, string[]]>([
     ['uk', ['uk']],
     ['en', ['en']],
-  ])('ru, затем %s, файлы в обратном порядке: остаётся последний', async (second, changes) => {
+  ])('ru, then %s, files in reverse order: the last one stays', async (second, changes) => {
     await open(['ru', 'uk']);
     const first = i18nModule.setLanguage('ru');
     const last = i18nModule.setLanguage(second);
@@ -120,7 +120,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
     expect(seen).toEqual(changes);
   });
 
-  it('отказ файла: язык меняется, строки английские, одно чтение и одна запись', async () => {
+  it('a failed file: the language changes, the strings are English, one read and one write', async () => {
     await open(['uk']);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const done = i18nModule.setLanguage('uk');
@@ -136,7 +136,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
     expect(logged.mock.calls[0]![0]).toContain('"uk"');
   });
 
-  it('отказ после changeLanguage в обход setLanguage принят: одна запись', async () => {
+  it('a failure after changeLanguage bypassing setLanguage is handled: one write', async () => {
     await open(['uk']);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -147,7 +147,7 @@ describe('смена языка и файл контрактов (SSD-900)', () 
     expect(logged).toHaveBeenCalledTimes(1);
   });
 
-  it('экспорт при отказе файла языка отклоняется, когда английские строки уже есть', async () => {
+  it('export with a failed language file is rejected when the English strings are already there', async () => {
     await open(['en', 'uk'], { isViewOpen: false });
     await i18nModule.setLanguage('uk');
     let outcome = 'pending';

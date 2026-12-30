@@ -23,10 +23,8 @@ async function openAuth(page: Page) {
   return contractsPath;
 }
 
-test.describe('создание, изменение, удаление', () => {
-  test('S-04.1/S-04.2 создание контракта и заполнение общих частей — запись в файле', async ({
-    page,
-  }) => {
+test.describe('creating, editing, deleting', () => {
+  test('creating a contract and filling the common parts writes to the file', async ({ page }) => {
     const contractsPath = await openAuth(page);
 
     await page.getByRole('button', { name: 'Add contract' }).click();
@@ -50,9 +48,7 @@ test.describe('создание, изменение, удаление', () => {
     expect(contractsFile.edges.e_auth_bill ?? []).toHaveLength(0);
   });
 
-  test('S-04.4 пример не JSON — предупреждение, не запрет: значение сохраняется', async ({
-    page,
-  }) => {
+  test('a non-JSON example warns, it is not forbidden: the value is saved', async ({ page }) => {
     const contractsPath = await openAuth(page);
 
     await rowTarget(page, 0).click();
@@ -66,7 +62,7 @@ test.describe('создание, изменение, удаление', () => {
     );
   });
 
-  test('S-04.6 удаление контракта без диалога и его отмена', async ({ page }) => {
+  test('deleting a contract without a dialog and undoing it', async ({ page }) => {
     const contractsPath = await openAuth(page);
 
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
@@ -86,7 +82,7 @@ test.describe('создание, изменение, удаление', () => {
     );
   });
 
-  test('S-04.7 удаление клавишей в списке', async ({ page }) => {
+  test('deleting with a key in the list', async ({ page }) => {
     await openAuth(page);
     await rowTarget(page, 1).focus();
     await page.keyboard.press('Delete');
@@ -95,18 +91,18 @@ test.describe('создание, изменение, удаление', () => {
   });
 });
 
-test.describe('шесть форм', () => {
+test.describe('six forms', () => {
   const FORMS: [string, string][] = [
-    ['S-06 HTTP', 'http'],
-    ['S-08 WebSocket', 'websocket'],
-    ['S-07 gRPC', 'grpc'],
-    ['S-09 Async', 'async'],
-    ['S-10 Data', 'data'],
-    ['S-11 Generic', 'generic'],
+    ['HTTP', 'http'],
+    ['WebSocket', 'websocket'],
+    ['gRPC', 'grpc'],
+    ['Async', 'async'],
+    ['Data', 'data'],
+    ['Generic', 'generic'],
   ];
 
   for (const [label, key] of FORMS) {
-    test(`${label}: контракт формы «${key}» создаётся, поле сохраняется, форма совпадает с типом связи`, async ({
+    test(`${label}: a "${key}" form contract is created, the field is saved, the form matches the edge type`, async ({
       page,
     }) => {
       const { contractsPath } = await openWorld(page, TYPES_WORLD);
@@ -132,10 +128,8 @@ test.describe('шесть форм', () => {
   }
 });
 
-test.describe('дубль и порядок', () => {
-  test('S-21.1 дубль HTTP-контракта: появляется копия и открывается в режиме правки (FR-126)', async ({
-    page,
-  }) => {
+test.describe('duplicate and order', () => {
+  test('duplicating an HTTP contract: a copy appears and opens in edit mode', async ({ page }) => {
     const contractsPath = await openAuth(page);
 
     await rows(page).first().getByRole('button', { name: 'Duplicate' }).click();
@@ -149,7 +143,7 @@ test.describe('дубль и порядок', () => {
     await expect(rows(page)).toHaveCount(3);
   });
 
-  test('S-22.1 перемещение вниз меняет порядок в списке и в файле', async ({ page }) => {
+  test('moving down changes the order in the list and in the file', async ({ page }) => {
     const contractsPath = await openAuth(page);
 
     await rows(page).first().getByRole('button', { name: 'Move down' }).click();
@@ -163,7 +157,7 @@ test.describe('дубль и порядок', () => {
     expect(contractsFile.edges.e_web_auth!.map((contract) => contract.id)).toEqual(['c2', 'c1']);
   });
 
-  test('S-22.2/S-22.3 фильтр: совпадение и отсутствие совпадений', async ({ page }) => {
+  test('filter: a match and no matches', async ({ page }) => {
     await openAuth(page);
     const filter = page.getByRole('searchbox', { name: 'Filter' });
 

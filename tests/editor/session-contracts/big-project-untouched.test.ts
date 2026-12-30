@@ -92,8 +92,8 @@ function contractsCalls(world: World) {
   return world.calls().filter((call) => isContractsPath(call.path));
 }
 
-describe('NFR-23 on PERF500', () => {
-  it('NFR-23 PERF500: no entry and no export: moves, delete + undo of edges with contracts, saves, switches — 0 calls on *.contracts.json', async () => {
+describe('contract writes on PERF500', () => {
+  it('PERF500, no entry or export: moves, delete + undo, saves, switches: 0 calls on *.contracts.json', async () => {
     const world = await perf500World();
 
     // Precondition: the open sheet is PERF500 with its index (700 edges × 5)
@@ -126,7 +126,7 @@ describe('NFR-23 on PERF500', () => {
     expect(contractsCalls(world).length).toBeGreaterThan(0);
   });
 
-  it('NFR-23 PERF500: a sheet edit with 3500 loaded and clean contracts writes C 0 times', async () => {
+  it('PERF500: a sheet edit with 3500 loaded and clean contracts writes C 0 times', async () => {
     const world = await perf500World();
 
     await world.open().contracts.enter();

@@ -1123,7 +1123,7 @@ describe('close guard: a request after the decision to close', () => {
   });
 });
 
-describe('close guard: the draft of a field while the question is open (FR-98, SSD-587)', () => {
+describe('close guard: the draft of a field while the question is open', () => {
   /** The work of the session: it keeps the order of the calls that concern the draft. */
   function makeDraftWork(options: { isDirty?: boolean } = {}) {
     const work = makeWork(options);
@@ -1205,7 +1205,7 @@ describe('close guard: the draft of a field while the question is open (FR-98, S
   });
 });
 
-describe('close guard: a write under the open question (SSD-801)', () => {
+describe('close guard: a write under the open question', () => {
   afterEach(() => vi.useRealTimers());
 
   /** Unsaved work with a write under way that the test ends by hand. */

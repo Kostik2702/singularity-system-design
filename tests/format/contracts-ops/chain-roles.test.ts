@@ -75,7 +75,7 @@ const [labelX, labelY, labelZ] = ['X', 'Y', 'Z'];
 const PUBLISH = 'pub' as const;
 const READ = 'read' as const;
 
-describe('SSD-892 S-2: a key counts once, in any roles', () => {
+describe('a key counts once, in any roles', () => {
   const rows: [string, { first: MessageRow[]; second: MessageRow[]; count: number }][] = [
     ['r01 read/read', { first: [[READ, 'M', labelX]], second: [[READ, 'M', labelY]], count: 1 }],
     [
@@ -225,7 +225,7 @@ describe('SSD-892 S-2: a key counts once, in any roles', () => {
   });
 });
 
-describe('SSD-892 S-4 (model): no false difference', () => {
+describe('model: no false difference', () => {
   const field = (id: string) => ({ payload: [{ id, name: 'orderId', type: 'string' }] });
   const rows: [string, { first: MessageRow[]; second: MessageRow[]; third: MessageRow[] }][] = [
     [
@@ -304,7 +304,7 @@ describe('SSD-892 S-4 (model): no false difference', () => {
   });
 });
 
-describe('SSD-892 S-6 and neighbours', () => {
+describe('conflicts and item order', () => {
   it('schema edge order changes nothing; a difference is not an item', () => {
     for (const schemaGraph of [graph, reversed]) {
       const got = run(

@@ -233,7 +233,7 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
   });
 
   for (const kind of ['memory', 'disk'] as const) {
-    it(`[${kind}] R-E2n an NFD-named C with no live entry stays too (SSD-804)`, async () => {
+    it(`[${kind}] an NFD-named C with no live entry stays too`, async () => {
       const world = await createWorld(kind);
       const project = await createProjectWithFiles(world, ['schemas/live.json']);
 
@@ -261,7 +261,7 @@ describe('R-E the open leaves C under any spelling of the name (E)', () => {
 
 describe('R-D createSchema never takes a name whose C a live entry holds (D)', () => {
   for (const held of ['schemas/orders', 'schemas/ORDERS']) {
-    it(`R-D1 entry "${held}" -> new "Orders" is not schemas/orders.json`, async () => {
+    it(`entry "${held}" → new "Orders" is not schemas/orders.json`, async () => {
       const world = await createWorld('memory');
       let project = await createProjectWithFiles(world, [held]);
 
@@ -272,7 +272,7 @@ describe('R-D createSchema never takes a name whose C a live entry holds (D)', (
     });
   }
 
-  it('R-D1n control: unrelated entry -> new "Orders" is schemas/orders.json', async () => {
+  it('control: unrelated entry → new "Orders" is schemas/orders.json', async () => {
     const world = await createWorld('memory');
     let project = await createProjectWithFiles(world, ['schemas/billing.json']);
 
@@ -311,7 +311,7 @@ async function scripted() {
 
 describe('R-B saveContracts refuses a document of another schema (B)', () => {
   for (const base of [{ kind: 'ours' }, { kind: 'absent' }] as const) {
-    it(`R-B1 base ${base.kind}: schema_mismatch, no read, no write, bytes the same`, async () => {
+    it(`base ${base.kind}: schema_mismatch, no read, no write, bytes the same`, async () => {
       const {
         inner,
         storage,
@@ -341,7 +341,7 @@ describe('R-B saveContracts refuses a document of another schema (B)', () => {
     });
   }
 
-  it('R-B1n control: matching ids write', async () => {
+  it('control: matching ids write', async () => {
     const { inner, storage, project, a: firstId, contractsPathA } = await scripted();
 
     unwrap(
@@ -362,7 +362,7 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
   ];
 
   for (const { base, label } of cases) {
-    it(`R-C1/C2 base ${label}, formatVersion 2 appeared -> newer_version; no .bak; C and project.json the same`, async () => {
+    it(`base ${label}, formatVersion 2 appeared → newer_version; no.bak; C and project.json the same`, async () => {
       const { inner, storage, project, a: firstId, contractsPathA, projectJson } = await scripted();
       const newer = contractsText(firstId, 2);
 
@@ -386,7 +386,7 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
     });
   }
 
-  it('R-C1b newer file with an otherwise broken body (edges is an array) is still never replaced', async () => {
+  it('newer file with an otherwise broken body (edges is an array) is still never replaced', async () => {
     const { inner, storage, project, a: firstId, contractsPathA } = await scripted();
     const newer = `{"formatVersion":2,"schemaId":${JSON.stringify(firstId)},"edges":[]}`;
 
@@ -404,7 +404,7 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
     ).toBe(false);
   });
 
-  it('R-C3 boundary: base absent, own version 1 appeared -> copy (byte for byte) at -less name, then write (С-21)', async () => {
+  it('boundary: base absent, own version 1 appeared → copy (byte for byte) at -less name, then write', async () => {
     const { inner, storage, project, a: firstId, contractsPathA } = await scripted();
     const own = contractsText(firstId, 1);
 
@@ -422,7 +422,7 @@ describe('R-C a NEWER file that appeared is never copied over nor replaced (C)+(
     expect(await inner.readText(contractsPathA)).not.toBe(own);
   });
 
-  it('R-C3b base leftover, a file of ANOTHER (gone) owner at version 1 appeared -> copy then write', async () => {
+  it('base leftover, a file of ANOTHER (gone) owner at version 1 appeared → copy then write', async () => {
     const { inner, storage, project, a: firstId, contractsPathA } = await scripted();
     const other = contractsText('someone-else', 1);
 

@@ -37,14 +37,14 @@ async function openSheet(page: Page, world: World = AUTH_WORLD): Promise<void> {
 }
 
 const PLACES = [
-  { place: 'список контрактов', was: 'en', locale: 'en-US', heard: 'List opened: 2 contracts' },
-  { place: 'деталь контракта', was: 'ru', locale: 'ru-RU', heard: 'Открыт контракт: Login' },
-  { place: 'схема после ухода из вида', was: 'en', locale: 'en-US', heard: null },
+  { place: 'contract list', was: 'en', locale: 'en-US', heard: 'List opened: 2 contracts' },
+  { place: 'contract detail', was: 'ru', locale: 'ru-RU', heard: 'Открыт контракт: Login' },
+  { place: 'schema after leaving the view', was: 'en', locale: 'en-US', heard: null },
 ] as const;
 
 /** Puts the view announcement into the state the language switch will find it in. */
 async function leaveAt(page: Page, place: string, heard: string | null): Promise<void> {
-  if (place === 'деталь контракта') {
+  if (place === 'contract detail') {
     await page.locator('[data-row-key="e_web_auth/c1"]').click();
   }
 
@@ -77,10 +77,10 @@ function expectFramesSaid(
 }
 
 for (const { place, was, locale, heard } of PLACES) {
-  test.describe(`S-1 ${place}, ${was}`, () => {
+  test.describe(`${place}, ${was}`, () => {
     test.use({ locale });
 
-    test('смена языка ждёт и файл контрактов', async ({ page }) => {
+    test('the language switch also waits for the contracts file', async ({ page }) => {
       const uk = await gate(page, 'contracts', 'uk');
 
       await openSheet(page);
@@ -111,7 +111,7 @@ for (const { place, was, locale, heard } of PLACES) {
       await expect(settingsButton(page, 'uk')).toHaveCount(1);
 
       if (heard !== null) {
-        const key = place === 'деталь контракта' ? 'backToList' : 'backToSchema';
+        const key = place === 'contract detail' ? 'backToList' : 'backToSchema';
 
         await expect(backButton(page)).toContainText(contractsText('uk', key));
       }
@@ -145,10 +145,12 @@ function expectOnlyCleared(frames: Awaited<ReturnType<typeof watched>>['frames']
   expect(translated.filter((frame) => (frame.said ?? '') !== '')).toEqual([]);
 }
 
-test.describe('экран на английском', () => {
+test.describe('screen in English', () => {
   test.use({ locale: 'en-US' });
 
-  test('S-2 вид «Контракты» открыли, пока смена языка ждёт основной файл', async ({ page }) => {
+  test('the "Contracts" view is opened while the switch waits for the main file', async ({
+    page,
+  }) => {
     const base = await gate(page, 'main', 'uk');
     const uk = await gate(page, 'contracts', 'uk');
 
@@ -173,7 +175,7 @@ test.describe('экран на английском', () => {
     expect((await watched(page)).languages).toEqual(['uk']);
   });
 
-  test('S-4 вид «Контракты» не открывали, его файлы не читаются', async ({ page }) => {
+  test('the "Contracts" view was never opened, its files are not read', async ({ page }) => {
     const asked: string[] = [];
 
     page.on('request', (request) => {
@@ -200,7 +202,9 @@ test.describe('экран на английском', () => {
     expect(asked.sort()).toEqual(['en', 'ru']); // And the control: the same search finds the requests
   });
 
-  test('S-7 файл контрактов молчит, а настройка уже записана', async ({ page }) => {
+  test('the contracts file gives no answer while the setting is already written', async ({
+    page,
+  }) => {
     const uk = await gate(page, 'contracts', 'uk');
 
     await openSheet(page);
@@ -246,8 +250,8 @@ test.describe('экран на английском', () => {
     },
   };
 
-  for (const place of ['список контрактов', 'деталь другого контракта'] as const) {
-    test(`S-8 ${place}: смена языка сама ничего не объявляет, не прокручивает и не уводит фокус`, async ({
+  for (const place of ['contract list', 'detail of another contract'] as const) {
+    test(`${place}: a language switch by itself announces nothing, scrolls nothing and keeps the focus`, async ({
       page,
     }) => {
       await openWorld(page, many, { viewport: { width: 1280, height: 600 } });
@@ -258,7 +262,7 @@ test.describe('экран на английском', () => {
       await page.locator('[data-testid=btn-undo]:visible').click();
       await expect(said(page)).toHaveText('Contract deleted');
 
-      if (place === 'деталь другого контракта') {
+      if (place === 'detail of another contract') {
         await page.locator('[data-row-key="e_web_auth/c5"]').click();
         await expect(said(page)).toHaveText('Contract opened: T5');
       }
@@ -301,10 +305,10 @@ async function switchRefused(page: Page) {
   return { heard, uk };
 }
 
-test.describe('экран на русском', () => {
+test.describe('screen in Russian', () => {
   test.use({ locale: 'ru-RU' });
 
-  test('S-5 файл контрактов не загрузился при смене языка', async ({ page }) => {
+  test('the contracts file fails to load on a language switch', async ({ page }) => {
     const { heard, uk } = await switchRefused(page);
 
     await expect(
@@ -327,7 +331,7 @@ test.describe('экран на русском', () => {
     expect(heard.unhandled).toEqual([]);
   });
 
-  test('S-5 после отказа следующая смена языка берёт файл контрактов', async ({ page }) => {
+  test('after a refusal the next language switch fetches the contracts file', async ({ page }) => {
     const { heard, uk } = await switchRefused(page);
 
     await settle(page);

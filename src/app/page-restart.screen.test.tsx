@@ -87,8 +87,8 @@ async function open() {
   return userEvent.click(await screen.findByTestId('project-row'));
 }
 
-describe('SSD-852', () => {
-  it('S-6: leaving from the error screen of the project erases the record', async () => {
+describe('page restart: the record of the open project', () => {
+  it('leaving from the error screen of the project erases the record', async () => {
     const load = await app();
 
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -107,7 +107,7 @@ describe('SSD-852', () => {
     expect(message()).toBeNull();
   });
 
-  it('S-9: a start that failed keeps the record; after "Retry" the message is shown once', async () => {
+  it('a start that failed keeps the record; after "Retry" the message is shown once', async () => {
     const load = await app();
     const platform = makePlatform(new MemoryStorage());
 
@@ -133,7 +133,7 @@ describe('SSD-852', () => {
     expect(stored()).toBeNull();
   });
 
-  it('S-8: a storage that refuses as a whole: the project opens, no message, no error', async () => {
+  it('a storage that refuses as a whole: the project opens, no message, no error', async () => {
     const load = await app();
     const errors = vi.spyOn(console, 'error');
     const refused = vi.fn(() => {

@@ -274,11 +274,11 @@ async function handle(page: Page, name: string, side: string) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-test.describe('S-24: окно ждёт конца набора, жеста и другого окна', () => {
+test.describe('the dialog waits for typing, a gesture and another dialog to end', () => {
   const kept: Record<string, unknown> = {};
   const ROWS: Row[] = [
     {
-      what: 'тянет узел',
+      what: 'drags a node',
       start: async (page) => {
         kept.from = await center(page, 'Inventory');
         await drag(page, kept.from as Point, { x: 72, y: 48 });
@@ -293,7 +293,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
     {
-      what: 'тянет тип из палитры',
+      what: 'drags a type from the palette',
       start: async (page) => {
         const item = page.locator('[data-testid=palette-item][data-node-type=cache]');
 
@@ -315,7 +315,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
     {
-      what: 'тянет излом связи',
+      what: 'drags an edge bend',
       start: async (page) => {
         const box = (await byTestId(page, 'canvas-waypoint').first().boundingBox())!;
 
@@ -330,7 +330,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
     {
-      what: 'ведёт новую связь',
+      what: 'draws a new edge',
       start: async (page) => {
         const from = await handle(page, 'Order Service', 'bottom');
 
@@ -352,7 +352,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
     {
-      what: 'набирает имя узла',
+      what: 'types a node name',
       start: async (page) => typeName(page, ' two'),
       end: async (page) => {
         await blank(page);
@@ -360,7 +360,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
     {
-      what: 'набирает имя узла, Ctrl+S, остаётся в поле',
+      what: 'types a node name, Ctrl+S, stays in the field',
       start: async (page) => {
         await typeName(page, ' two');
         await page.keyboard.press('ControlOrMeta+s');
@@ -381,7 +381,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
     {
-      what: 'открыл поле названия другой схемы',
+      what: 'has opened the name field of another schema',
       start: async (page) => {
         await schemaItem(page, OTHER).getByRole('button', { name: 'Rename' }).click();
         await expect(diagramNameField(page)).toBeFocused();
@@ -392,7 +392,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
     {
-      what: 'открыл экспорт',
+      what: 'has opened the export',
       start: async (page) => {
         await byTestId(page, 'btn-export').click();
         await expect(page.getByRole('dialog')).toHaveCount(1);
@@ -400,7 +400,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       end: async (page) => page.keyboard.press('Escape'),
     },
     {
-      what: 'открыл настройки',
+      what: 'has opened the settings',
       start: async (page) => {
         await byTestId(page, 'btn-settings').click();
         await page.getByRole('radio', { name: 'Light', exact: true }).click();
@@ -411,7 +411,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
     {
-      what: 'открыл вопрос об удалении другой схемы',
+      what: 'has opened the delete question of another schema',
       start: async (page) => {
         await schemaItem(page, OTHER).getByRole('button', { name: 'Delete diagram' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(1);
@@ -422,7 +422,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
       },
     },
     {
-      what: 'раскрыл список типа связи',
+      what: 'has opened the edge type list',
       start: async (page) => {
         await clickEdge(page, 'e_bau');
         await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
@@ -437,10 +437,10 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
   ];
 
   for (const row of ROWS) {
-    test(`пользователь ${row.what}`, async ({ page }) => {
+    test(`the user ${row.what}`, async ({ page }) => {
       const paths = await start(page);
 
-      if (row.what.includes('излом')) {
+      if (row.what.includes('bend')) {
         const at = await page
           .locator('[data-testid=canvas-edge][data-edge-id="e_iq"] .react-flow__edge-path')
           .first()
@@ -481,7 +481,7 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
     });
   }
 
-  test('пользователь набирает имя сообщения в «Контрактах»', async ({ page }) => {
+  test('the user types a message name in "Contracts"', async ({ page }) => {
     const paths = await start(page);
 
     await clickEdge(page, 'e_oq');
@@ -509,8 +509,10 @@ test.describe('S-24: окно ждёт конца набора, жеста и д
   });
 });
 
-test.describe('S-25: границы помехи', () => {
-  test('из поля имени в поле описания: окна нет, пока человек в полях', async ({ page }) => {
+test.describe('the limits of the interference', () => {
+  test('from the name field to the description field: no dialog while the user is in fields', async ({
+    page,
+  }) => {
     const paths = await start(page);
 
     await takeOut(page, paths);
@@ -536,7 +538,9 @@ test.describe('S-25: границы помехи', () => {
     await comes(page);
   });
 
-  test('отпускание не пришло: окно после первого движения без кнопок', async ({ page }) => {
+  test('the release never arrives: the dialog comes after the first move with no buttons', async ({
+    page,
+  }) => {
     const paths = await start(page);
 
     await takeOut(page, paths);
@@ -558,7 +562,9 @@ test.describe('S-25: границы помехи', () => {
     await comes(page);
   });
 
-  test('код окна ещё грузится, начато перетаскивание: окна нет до отпускания', async ({ page }) => {
+  test('the dialog code still loads and a drag starts: no dialog until release', async ({
+    page,
+  }) => {
     let letGo = () => {};
     const gate = new Promise<void>((done) => {
       letGo = done;
@@ -587,7 +593,7 @@ test.describe('S-25: границы помехи', () => {
     await comes(page);
   });
 
-  test('из поля имени сразу нажата «+»: нажатие сработало, окна нет', async ({ page }) => {
+  test('"+" pressed straight from the name field: the press works, no dialog', async ({ page }) => {
     const paths = await start(page);
 
     await takeOut(page, paths);
@@ -602,7 +608,7 @@ test.describe('S-25: границы помехи', () => {
     await comes(page);
   });
 
-  test('фокус на кнопке, а не в поле: окно приходит само', async ({ page }) => {
+  test('focus on a button, not in a field: the dialog comes by itself', async ({ page }) => {
     const paths = await start(page);
 
     await takeOut(page, paths);
@@ -620,11 +626,11 @@ interface Closing {
 }
 
 function focusTargetOf(page: Page, place: string): Locator {
-  if (place === 'лист') {
+  if (place === 'sheet') {
     return nodeByName(page, 'Order Service');
   }
 
-  if (place === 'строка схемы') {
+  if (place === 'a schema row') {
     return schemaItem(page, FIRST_SCHEMA).getByRole('button').first();
   }
 
@@ -636,7 +642,7 @@ async function bringWindowFrom(page: Page, { paths, place, how }: Closing): Prom
   await nudge(page);
   const target = focusTargetOf(page, place);
 
-  if (place !== 'лист') {
+  if (place !== 'sheet') {
     await target.focus();
   }
 
@@ -671,14 +677,14 @@ async function closeWindow(page: Page, how: string): Promise<void> {
   }
 }
 
-test.describe('S-26: закрытие ничего не меняет и возвращает фокус', () => {
+test.describe('closing changes nothing and returns focus', () => {
   for (const { place, how } of [
-    { place: '«Сохранить» в шапке', how: '«Оставить»' },
-    { place: 'строка схемы', how: 'Esc' },
-    { place: 'лист', how: 'щелчок мимо окна' },
+    { place: '"Save" in the header', how: '«Оставить»' },
+    { place: 'a schema row', how: 'Esc' },
+    { place: 'sheet', how: 'a click outside the dialog' },
   ]) {
-    test(`фокус: ${place}, закрывает: ${how}`, async ({ page }) => {
-      const paths = await start(page, { isAutosaveOn: place !== '«Сохранить» в шапке' });
+    test(`focus: ${place}, closed by: ${how}`, async ({ page }) => {
+      const paths = await start(page, { isAutosaveOn: place !== '"Save" in the header' });
       const before = await placeOf(page, paths);
       const was = await bringWindowFrom(page, { paths, place, how });
 
@@ -701,7 +707,7 @@ test.describe('S-26: закрытие ничего не меняет и возв
       expect(await read()).toEqual(old);
       await page.keyboard.press('ControlOrMeta+z');
 
-      if (place === '«Сохранить» в шапке') {
+      if (place === '"Save" in the header') {
         await page.keyboard.press('ControlOrMeta+s');
       }
 
@@ -710,8 +716,8 @@ test.describe('S-26: закрытие ничего не меняет и возв
   }
 });
 
-test.describe('S-27: нажатие, что вызвало окно, его не закрывает', () => {
-  for (const how of ['двойной щелчок', 'зажатый Enter']) {
+test.describe('the press that raised the dialog does not close it', () => {
+  for (const how of ['double click', 'Enter held down']) {
     test(how, async ({ page }) => {
       const paths = await startManual(page);
 
@@ -719,7 +725,7 @@ test.describe('S-27: нажатие, что вызвало окно, его не
       await nudge(page);
       const box = (await saveButton(page).boundingBox())!;
 
-      if (how === 'двойной щелчок') {
+      if (how === 'double click') {
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.down({ clickCount: 1 });
         await page.mouse.up({ clickCount: 1 });
@@ -791,9 +797,9 @@ async function countKeyEvents(page: Page): Promise<void> {
   });
 }
 
-test.describe('SSD-921: окно, появившееся под зажатой клавишей, ею не отвечается', () => {
+test.describe('a dialog that appears under a held key is not answered by it', () => {
   for (const key of ['Enter', ' '] as const) {
-    test(key === ' ' ? 'пробел' : key, async ({ page }) => {
+    test(key === ' ' ? 'Space' : key, async ({ page }) => {
       const paths = await start(page, { isAutosaveOn: key === ' ' });
 
       await takeOut(page, paths);
@@ -863,7 +869,7 @@ async function expectOnlyTwinLeft(page: Page, paths: SchemaFilePaths, twin: Twin
   expect(await fileText(page, twin.path)).toBe(twin.text);
 }
 
-test('S-28: «Удалить схему» спрашивает и удаляет именно её, одноимённая цела', async ({ page }) => {
+test('"Delete diagram" asks and deletes exactly that one, its namesake stays', async ({ page }) => {
   const paths = await start(page);
   const twin = await makeTwin(page, paths);
 
@@ -882,7 +888,7 @@ test('S-28: «Удалить схему» спрашивает и удаляет
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('S-32: вкладку закрывают, браузер спрашивает, человек остаётся: окно приходит', async ({
+test('the tab is being closed, the browser asks, the user stays: the dialog comes', async ({
   page,
 }) => {
   const paths = await start(page);
@@ -906,7 +912,7 @@ test('S-32: вкладку закрывают, браузер спрашивае
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('S-33: сеть не отдала код окна: тот же текст жёлтой полосой, лист работает', async ({
+test('the network fails to deliver the dialog code: same text in a yellow bar, the sheet works', async ({
   page,
 }) => {
   let refused = 0;
@@ -943,19 +949,19 @@ test('S-33: сеть не отдала код окна: тот же текст �
   await expect(nodes(page)).toHaveCount(6);
 });
 
-test.describe('S-40: фокус не пропадает вместе с полосой', () => {
+test.describe('focus does not vanish with the bar', () => {
   for (const { how, view } of [
-    { how: 'Save diagram', view: 'схема' },
-    { how: 'Dismiss', view: 'схема' },
+    { how: 'Save diagram', view: 'schema' },
+    { how: 'Dismiss', view: 'schema' },
     { how: 'Dismiss', view: '«Контракты»' },
   ]) {
-    test(`${view}, Enter на «${how}»`, async ({ page }) => {
+    test(`${view}, Enter on "${how}"`, async ({ page }) => {
       const paths = await startManual(page);
 
       await takeOut(page, paths);
       await learn(page);
 
-      if (view !== 'схема') {
+      if (view !== 'schema') {
         await clickEdge(page, 'e_oq');
         await enterContracts(page);
         await expect(bar(page)).toHaveCount(1);
@@ -964,13 +970,13 @@ test.describe('S-40: фокус не пропадает вместе с поло
       await bar(page).getByRole('button', { name: how }).focus();
       await page.keyboard.press('Enter');
       await expect(bar(page)).toHaveCount(0);
-      await expect.poll(() => focused(page)).toBe(view === 'схема' ? 'row true' : 'back');
+      await expect.poll(() => focused(page)).toBe(view === 'schema' ? 'row true' : 'back');
       expect(await isFileLive(page, paths.schemaPath)).toBe(how === 'Save diagram');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
   }
 
-  test('автосохранение включено, буква в поле имени: полосы нет, фокус в поле', async ({
+  test('autosave on, a letter in the name field: no bar, focus stays in the field', async ({
     page,
   }) => {
     const paths = await start(page);
@@ -987,7 +993,9 @@ test.describe('S-40: фокус не пропадает вместе с поло
   });
 });
 
-test('уход к проектам: окна нет ни до него, ни над списком, правка на диске', async ({ page }) => {
+test('leaving for the projects: no dialog before it or over the list, the edit is on disk', async ({
+  page,
+}) => {
   const paths = await start(page);
   const before = await placeOf(page, paths);
 
@@ -1004,7 +1012,9 @@ test('уход к проектам: окна нет ни до него, ни н�
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('окно и полоса при 960 на 600: кнопки видны, страница не прокручивается', async ({ page }) => {
+test('the dialog and bar at 960 by 600: buttons visible, the page does not scroll', async ({
+  page,
+}) => {
   const paths = await startManual(page);
 
   await page.setViewportSize({ width: 960, height: 600 });

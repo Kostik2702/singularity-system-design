@@ -16,8 +16,8 @@ afterEach(async () => {
   backend = undefined;
 });
 
-describe('SSD-406 disk', () => {
-  it('D1 write failure leaves nothing on disk; retry gets the same folder; listProjects lists it once', async () => {
+describe('disk', () => {
+  it('write failure leaves nothing on disk; retry gets the same folder; listProjects lists it once', async () => {
     backend = await createDiskBackend();
     const storage = new ScriptedStorage(backend.adapter);
     const root = path.join(backend.root, 'projects');
@@ -38,7 +38,7 @@ describe('SSD-406 disk', () => {
     ]);
   });
 
-  it('D2 a folder made on disk by another process before our check, with a file, survives', async () => {
+  it('a folder made on disk by another process before our check, with a file, survives', async () => {
     backend = await createDiskBackend();
     const storage = new ScriptedStorage(backend.adapter);
     const root = path.join(backend.root, 'projects');

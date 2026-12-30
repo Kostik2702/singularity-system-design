@@ -111,7 +111,7 @@ async function nodesIn(world: World, file: string): Promise<string[]> {
   );
 }
 
-it('S-5 repeated saves make no more copies, also after window 2 deletes X once more', async () => {
+it('repeated saves make no more copies, also after window 2 deletes X once more', async () => {
   const screen = await openScreen({ autosave: true });
   const { world } = screen;
   const { idY } = await namesake(world);
@@ -154,7 +154,7 @@ it('S-5 repeated saves make no more copies, also after window 2 deletes X once m
   await world.healthy();
 }, 20_000);
 
-describe('S-7 the edit is not saved yet and X is left', () => {
+describe('the edit is not saved yet and X is left', () => {
   it.each<[string, (screen: Screen) => Promise<void>]>([
     [
       'to Z',
@@ -207,7 +207,7 @@ describe('S-7 the edit is not saved yet and X is left', () => {
   });
 });
 
-it('S-9 X is deleted in this window and its autosave comes late: X does not come back', async () => {
+it('X is deleted in this window and its autosave comes late: X does not come back', async () => {
   const screen = await openScreen({ autosave: true });
 
   screen.mark('late edit', 'n_late');
@@ -232,7 +232,7 @@ it('S-9 X is deleted in this window and its autosave comes late: X does not come
   await screen.world.healthy();
 });
 
-it('S-18 the name another window gave to Z is not taken back', async () => {
+it('the name another window gave to Z is not taken back', async () => {
   const screen = await openScreen({ autosave: false });
 
   ok(await (await screen.world.open()).rename(SCHEMA_Z.id, 'Новое имя'));
@@ -314,7 +314,7 @@ const quietly = {
 };
 
 // One save puts the schema and its contracts on the disk, where it used to be refused
-describe('S-21 the reversal of an edge in a schema that window 2 deleted is saved, and the user can go', () => {
+describe('the reversal of an edge in a schema that window 2 deleted is saved, and the user can go', () => {
   const rows: [string, string, (screen: Screen) => Promise<unknown>][] = [
     ['the namesake', 'schemas/x-2.json', (screen) => namesake(screen.world)],
     [
@@ -351,7 +351,7 @@ describe('S-21 the reversal of an edge in a schema that window 2 deleted is save
   });
 });
 
-describe('S-38 the reversal of an edge is refused: "Don’t save" lets the user out', () => {
+describe('the reversal of an edge is refused: "Don’t save" lets the user out', () => {
   const lost = (world: World) =>
     world.edit((all) => all.filter((entry) => entry.id !== SCHEMA_X.id));
   const newer = async (screen: Screen) => {
@@ -369,8 +369,8 @@ describe('S-38 the reversal of an edge is refused: "Don’t save" lets the user 
   };
 
   const rows: [string, (screen: Screen) => Promise<unknown>][] = [
-    ['S-38 the entry is gone, x.json is of a newer format', newer],
-    ['S-38 the entry is gone, x.json cannot be read', unreadable],
+    ['the entry is gone, x.json is of a newer format', newer],
+    ['the entry is gone, x.json cannot be read', unreadable],
   ];
 
   it.each(
@@ -440,7 +440,7 @@ function retitle(screen: Screen, value: string) {
   ).toMatchObject({ ok: true });
 }
 
-describe('S-50 through the session: the contracts of B lie at the corrected path', () => {
+describe('through the session: the contracts of B lie at the corrected path', () => {
   it.each<[string, (screen: Screen) => Promise<unknown>]>([
     ['nothing else was done', async () => {}],
     [
@@ -534,7 +534,7 @@ it.each<[string, string]>([
   ['not JSON', '{oops'],
   ['of a schema that is not in the project', toJsonText(contractsOf('sch_gone'))],
 ])(
-  'S-51 through the session: the file at the corrected path is %s: one copy, told once',
+  'through the session: the file at the corrected path is %s: one copy, told once',
   async (_, there) => {
     const screen = await openScreen({ autosave: false, seeds: [SCHEMA_A, SCHEMA_B] });
 
@@ -574,7 +574,7 @@ it.each<[string, string]>([
   },
 );
 
-it('Р-24 is gone: the reversal goes through at once, and so do its undo with an edit and the reversal again', async () => {
+it('the reversal goes through at once, and so do its undo with an edit and the reversal again', async () => {
   const screen = await openScreen({ autosave: false });
 
   await reversed(screen, async () => ok(await (await screen.world.open()).drop(SCHEMA_X.id)));
@@ -642,7 +642,7 @@ function inTheMiddle(screen: Screen, { side, file }: Moment, act: () => Promise<
   }
 }
 
-describe('S-52 through the session: the path of X is corrected in the middle of an operation', () => {
+describe('through the session: the path of X is corrected in the middle of an operation', () => {
   it.each(SIDES)(
     'a save of the sheet, %s the write: saved, and so is the next edit',
     async (side) => {
@@ -752,7 +752,7 @@ describe('S-52 through the session: the path of X is corrected in the middle of 
   );
 });
 
-describe('S-53 through the session: the repeat is refused, the edit stays in the window', () => {
+describe('through the session: the repeat is refused, the edit stays in the window', () => {
   it.each(SIDES)('a save, the new path leads out of schemas/ (%s the write)', async (side) => {
     const screen = await openScreen({ autosave: false });
 
@@ -799,7 +799,7 @@ describe('S-53 through the session: the repeat is refused, the edit stays in the
   );
 });
 
-describe('S-58 through the session: window 2 deletes X with its files when the file is already written', () => {
+describe('through the session: window 2 deletes X with its files when the file is already written', () => {
   const dropX = async (screen: Screen) => ok(await (await screen.world.open()).drop(SCHEMA_X.id));
 
   it.each([true, false])(
@@ -932,7 +932,7 @@ describe('S-58 through the session: window 2 deletes X with its files when the f
   });
 });
 
-it('S-57 through the session: a rename, x.json is of D by the second read: D is whole, the next edit is in moved.json', async () => {
+it('through the session: a rename, x.json is of D on the second read: D is whole, next edit in moved.json', async () => {
   const screen = await openScreen({ autosave: false });
   const theirs = toJsonText(schemaOf(SCHEMA_D.id, SCHEMA_D.name, 'work of D'));
 
@@ -956,7 +956,7 @@ it('S-57 through the session: a rename, x.json is of D by the second read: D is 
   await screen.world.healthy();
 });
 
-describe('SSD-829 the file of X holds another schema, X of a newer format, or cannot be read', () => {
+describe('the file of X holds another schema, X of a newer format, or cannot be read', () => {
   const swapped = (screen: Screen) => screen.world.swap(SCHEMA_X.file, SCHEMA_Z.file);
   const newer = (screen: Screen) =>
     screen.world.put(
@@ -985,7 +985,7 @@ describe('SSD-829 the file of X holds another schema, X of a newer format, or ca
     return errorReason(i18n.t, screen.open().persistence.lastError);
   };
 
-  it('S-22 the refusal is seen, the edit stays and is saved when the files are back', async () => {
+  it('the refusal is seen, the edit stays and is saved when the files are back', async () => {
     const screen = await openScreen({ autosave: true, seeds: [SCHEMA_A, SCHEMA_B] });
 
     await screen.world.swap(SCHEMA_A.file, SCHEMA_B.file);
@@ -1027,10 +1027,10 @@ describe('SSD-829 the file of X holds another schema, X of a newer format, or ca
   });
 
   const REFUSALS: [string, (screen: Screen) => Promise<unknown>, string][] = [
-    ['S-39 of a newer format', newer, 'newer_version'],
-    ['S-39 cannot be read', unreadable, 'io'],
-    ['S-39 a folder is there', folder, 'io'],
-    ['S-47 the files of X and Z are swapped', swapped, 'schema_mismatch'],
+    ['of a newer format', newer, 'newer_version'],
+    ['cannot be read', unreadable, 'io'],
+    ['a folder is there', folder, 'io'],
+    ['the files of X and Z are swapped', swapped, 'schema_mismatch'],
   ];
   const cases = REFUSALS.flatMap(([label, arrange, code]) =>
     (['leave', 'close'] as const).flatMap((way) =>
@@ -1061,7 +1061,7 @@ describe('SSD-829 the file of X holds another schema, X of a newer format, or ca
     });
   }
 
-  it('S-47 the files are back before the user leaves: both halves are written', async () => {
+  it('the files are back before the user leaves: both halves are written', async () => {
     const screen = await openScreen({ autosave: false });
 
     await reversed(screen, swapped);
@@ -1131,7 +1131,7 @@ describe('SSD-829 the file of X holds another schema, X of a newer format, or ca
   });
 });
 
-describe('G-51 "Start over" is about the file the user was told about', () => {
+describe('"Start over" is about the file the user was told about', () => {
   const kindOf = (screen: Screen) => screen.open().store.getState().contracts.kind;
   const startOver = (screen: Screen) =>
     screen

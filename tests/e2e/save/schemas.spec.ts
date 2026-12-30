@@ -67,12 +67,10 @@ async function createAfterEdit(
 }
 
 for (const autosave of [false, true]) {
-  const mode = autosave ? 'автосохранение включено' : 'автосохранение выключено';
+  const mode = autosave ? 'autosave on' : 'autosave off';
 
-  test.describe(`Переключение схем: ${mode}`, () => {
-    test(`S17/S18, П4: правки на двух схемах не пропадают при переходах A → B → A → B (${mode})`, async ({
-      page,
-    }) => {
+  test.describe(`switching schemas: ${mode}`, () => {
+    test(`edits on two schemas survive going A → B → A → B (${mode})`, async ({ page }) => {
       await startPersistent(page, { isAutosaveOn: autosave });
       await addSelectedNode(page, 'Alpha');
       // Created at once, before the autosave timer fires.
@@ -94,7 +92,7 @@ for (const autosave of [false, true]) {
       await expect(nodes(page)).toHaveCount(2);
     });
 
-    test(`S19, П4: после переключений явное сохранение пишет данные обеих схем (${mode})`, async ({
+    test(`after switching back and forth an explicit save writes both schemas (${mode})`, async ({
       page,
     }) => {
       await startPersistent(page, { isAutosaveOn: autosave });
@@ -119,7 +117,7 @@ for (const autosave of [false, true]) {
   });
 }
 
-test('S20, П4: настоящая смена схемы — без правок не dirty, первая правка на новой схеме dirty, история не переходит', async ({
+test('a real schema switch: not dirty without edits, the first edit is dirty, history does not carry over', async ({
   page,
 }) => {
   await startPersistent(page, { isAutosaveOn: false });
@@ -151,7 +149,7 @@ test('S20, П4: настоящая смена схемы — без правок
   await expect(nodeByName(page, 'Beta 2')).toHaveCount(0);
 });
 
-test('S26, П3/П4, UX-11 кр. 5: переход на другую схему, когда запись «Сохранить» не удалась, не теряет правки и сообщает об ошибке', async ({
+test('switching schemas after a failed "Save" keeps the edits and reports the error', async ({
   page,
 }) => {
   await startPersistent(page, { isAutosaveOn: false });

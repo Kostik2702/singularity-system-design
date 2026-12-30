@@ -61,9 +61,9 @@ const FORM_ROWS: [string, string, string[]][] = [
   ['Generic', 'generic', ['Sync', 'Done', 'E_TIMEOUT']],
 ];
 
-test.describe('строки списка по формам и счётчик', () => {
+test.describe('list rows by form and the counter', () => {
   for (const [label, key, texts] of FORM_ROWS) {
-    test(`S-02.3 строка формы ${label} содержит ${texts.join('; ')}`, async ({ page }) => {
+    test(`a ${label} form row contains ${texts.join('; ')}`, async ({ page }) => {
       await openWorld(page, TYPED);
       await selectEdge(page, `A ${key}`, `B ${key}`);
       await enterContracts(page);
@@ -89,7 +89,7 @@ test.describe('строки списка по формам и счётчик', (
   ];
 
   for (const [locale, count, text] of COUNTS) {
-    test(`S-02.7 склонение счётчика: ${locale} n=${count} → «${text}»`, async ({ browser }) => {
+    test(`counter plural form: ${locale} n=${count} → "${text}"`, async ({ browser }) => {
       const context = await browser.newContext({ locale });
       const page = await context.newPage();
       const list = Array.from({ length: count }, (_, i) =>
@@ -105,8 +105,8 @@ test.describe('строки списка по формам и счётчик', (
   }
 });
 
-test.describe('деталь, дополнение', () => {
-  test('S-03.2 видны все исходы: 200, 400, 401 и обе стороны', async ({ page }) => {
+test.describe('detail, additions', () => {
+  test('all outcomes are visible: 200, 400, 401 and both sides', async ({ page }) => {
     await openWorld(page, {
       ...AUTH_WORLD,
       contracts: {
@@ -138,7 +138,7 @@ test.describe('деталь, дополнение', () => {
     await expect(article).toContainText('Web App');
   });
 
-  test('S-03.2 схема: один запрос «Web App → Auth Service» и один ответ «Auth Service → Web App»; исходы 200, 400, 401 — метки на стрелке ответа, не на запросе', async ({
+  test('diagram: one request and one response arrow between the sides; 200, 400, 401 label the response, not the request', async ({
     page,
   }) => {
     await openWorld(page, {
@@ -179,7 +179,7 @@ test.describe('деталь, дополнение', () => {
     await expect(back).not.toContainText('404');
   });
 
-  test('S-03.8 отмена шага создания: список без нового контракта, диктор «Contract deleted»', async ({
+  test('undoing the creation step: the list without the new contract, the screen reader says "Contract deleted"', async ({
     page,
   }) => {
     await openAuth(page);
@@ -195,8 +195,8 @@ test.describe('деталь, дополнение', () => {
   });
 });
 
-test.describe('клавиатура, дополнение', () => {
-  test('S-19.2 Esc закрывает выпадающий список, а не деталь', async ({ page }) => {
+test.describe('keyboard, additions', () => {
+  test('Esc closes the dropdown list, not the detail', async ({ page }) => {
     await openAuth(page);
     await rowTarget(page, 0).click();
     await page.getByRole('button', { name: 'Edit' }).click();
@@ -210,7 +210,7 @@ test.describe('клавиатура, дополнение', () => {
     await expect(byTestId(page, 'contract-editor')).toBeVisible();
   });
 
-  test('S-19.3 объявление удаления: «Contract deleted» с действием «Undo»', async ({ page }) => {
+  test('deletion announcement: "Contract deleted" with an "Undo" action', async ({ page }) => {
     await openAuth(page);
     await rows(page).first().getByRole('button', { name: 'Delete contract' }).click();
     const announcement = byTestId(page, 'contracts-announcement');

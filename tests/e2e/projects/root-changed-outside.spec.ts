@@ -109,7 +109,7 @@ async function moveAndSave(page: Page): Promise<void> {
   await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
 }
 
-test('S-3 the new name is seen in the header, the stamp and the export after the first save', async ({
+test('the new name is seen in the header, the title block and the export after the first save', async ({
   page,
 }) => {
   const errors = await open(page);

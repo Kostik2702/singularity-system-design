@@ -39,7 +39,7 @@ interface Arrival {
   isStampRefused: boolean;
 }
 
-describe('SSD-832: write - the copy of a file that appeared is told only to the living session (С-16)', () => {
+describe('write: the copy of a file that appeared is told only to the living session', () => {
   const run = async ({ isGone, isStampRefused }: Arrival) => {
     const part = await createPart();
 
@@ -81,7 +81,7 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
   });
 });
 
-describe('SSD-832: arm - the release is asked from a microtask, not inside the notification', () => {
+describe('arm: the release is asked from a microtask, not inside the notification', () => {
   it('a listener subscribed after `leave` sees the release as one step, after the change that settled the part', async () => {
     const part = await createPart();
 

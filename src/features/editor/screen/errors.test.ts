@@ -94,7 +94,7 @@ describe('the plural of the dropped edges text', () => {
   });
 });
 
-describe('the plural of the removed layout entries text (SSD-186)', () => {
+describe('the plural of the removed layout entries text', () => {
   it.each([
     ['en', 1, 'removed 1 saved position '],
     ['en', 2, 'removed 2 saved positions'],
@@ -190,7 +190,7 @@ describe('no repeated "failed" in a notice, any language', () => {
   });
 });
 
-describe('contractsBlockOf: every error of loadContracts is one reason of a block (3.2.9, К-17)', () => {
+describe('contractsBlockOf: every error of loadContracts is one reason of a block', () => {
   const PATH = '/p/schemas/a.contracts.json';
   const project = {
     dir: '/p',
@@ -358,7 +358,7 @@ describe('contractsBlockOf: every error of loadContracts is one reason of a bloc
   );
 });
 
-describe('the one-time message about the copy of the contracts file (С-21)', () => {
+describe('the one-time message about the copy of the contracts file', () => {
   it.each(['en', 'ru', 'uk'] as const)(
     '%s: carries the path of the copy, no raw key or placeholder',
     async (language) => {
@@ -374,7 +374,7 @@ describe('the one-time message about the copy of the contracts file (С-21)', ()
   );
 });
 
-describe('the message about contracts of edges that are not in the schema (SSD-893)', () => {
+describe('the message about contracts of edges that are not in the schema', () => {
   it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own with the path', async (language) => {
     await setLanguage(language);
     const path = '/p/schemas/a.contracts.20261218T102030Z.bak.json';
@@ -386,7 +386,7 @@ describe('the message about contracts of edges that are not in the schema (SSD-8
   });
 });
 
-describe('the one-time message about "Start over" of a corrupt or foreign file (С-21)', () => {
+describe('the one-time message about "Start over" of a corrupt or foreign file', () => {
   it.each(['en', 'ru', 'uk'] as const)(
     '%s: the path of the copy, no raw key or placeholder',
     async (language) => {
@@ -401,7 +401,7 @@ describe('the one-time message about "Start over" of a corrupt or foreign file (
   );
 });
 
-describe('the notice of a view that failed (R-07)', () => {
+describe('the notice of a view that failed', () => {
   it.each(['en', 'ru', 'uk'] as const)('%s: a text of its own, no raw key', async (language) => {
     await setLanguage(language);
     const out = text({ kind: 'viewFailed' });
@@ -411,7 +411,7 @@ describe('the notice of a view that failed (R-07)', () => {
   });
 });
 
-describe('the messages about a copy of another file (SSD-968)', () => {
+describe('the messages about a copy of another file', () => {
   const path = '/p/schemas/b.contracts.20261218T102030Z.bak.json';
   const other = { owner: 'Orders', file: 'a.contracts.json' };
 

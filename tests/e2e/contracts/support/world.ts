@@ -116,7 +116,7 @@ async function schemaPath(page: Page): Promise<string> {
       }
     }
 
-    throw new Error('в снимке нет файла схемы');
+    throw new Error('the snapshot has no schema file');
   });
 }
 
@@ -139,7 +139,7 @@ async function nameRecordAsFile(page: Page, schemaFilePath: string): Promise<voi
     const record = project.schemas.find((schema) => dir + schema.file === path);
 
     if (!record) {
-      throw new Error(`в project.json нет записи схемы ${path}`);
+      throw new Error(`project.json has no entry for schema ${path}`);
     }
 
     record.name = name;
@@ -265,7 +265,7 @@ export async function viewOf(page: Page): Promise<{ x: number; y: number; zoom: 
     const element = document.querySelector('.react-flow__viewport') as HTMLElement | null;
 
     if (!element) {
-      throw new Error('нет области просмотра листа');
+      throw new Error('no sheet viewport');
     }
 
     const match = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(

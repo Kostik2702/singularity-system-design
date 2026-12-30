@@ -7,14 +7,14 @@ const PIXEL_SKIP_REASON =
 const SCREENSHOT_OPTIONS = { fullPage: true, animations: 'disabled', caret: 'hide' } as const;
 
 for (const theme of THEMES) {
-  test(`галерея, тема ${theme}: все компоненты на месте`, async ({ page }) => {
+  test(`gallery, ${theme} theme: all components are there`, async ({ page }) => {
     await openGallery(page, theme);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
     for (const component of COMPONENTS) {
       const items = itemsOf(page, component);
 
-      expect(await items.count(), `в галерее нет ${component}`).toBeGreaterThan(0);
+      expect(await items.count(), `the gallery has no ${component}`).toBeGreaterThan(0);
       await expect(items.first()).toBeVisible();
     }
 
@@ -27,14 +27,14 @@ for (const theme of THEMES) {
     ).toHaveAttribute('aria-checked', 'true');
   });
 
-  test(`снимок галереи, тема ${theme}: совпадает с эталоном`, async ({ page }) => {
+  test(`gallery screenshot, ${theme} theme: matches the reference`, async ({ page }) => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
     await openGallery(page, theme);
     await expect(page).toHaveScreenshot(`gallery-${theme}.png`, SCREENSHOT_OPTIONS);
   });
 
   // The default tolerance does not see a change of hue at equal brightness, so this section is also compared with none.
-  test(`снимок раздела Color, тема ${theme}: совпадает с эталоном без допуска`, async ({
+  test(`Color section screenshot, ${theme} theme: matches the reference with no tolerance`, async ({
     page,
   }) => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
@@ -52,17 +52,19 @@ for (const theme of THEMES) {
   });
 }
 
-test('снимки тёмной и светлой тем различаются', async ({ page }) => {
+test('the dark and light theme screenshots differ', async ({ page }) => {
   await openGallery(page, 'dark');
   const dark = await page.screenshot({ fullPage: true, animations: 'disabled' });
 
   await openGallery(page, 'light');
   const light = await page.screenshot({ fullPage: true, animations: 'disabled' });
 
-  expect(dark.equals(light), 'темы дали одинаковые картинки').toBe(false);
+  expect(dark.equals(light), 'the themes produced identical images').toBe(false);
 });
 
-test('снимок одной темы не принимается за эталон другой', async ({ page }) => {
+test('a screenshot of one theme is not accepted as the reference of the other', async ({
+  page,
+}) => {
   test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
   await openGallery(page, 'light');
   await expect(page).not.toHaveScreenshot('gallery-dark.png', SCREENSHOT_OPTIONS);

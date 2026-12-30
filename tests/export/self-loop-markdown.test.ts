@@ -18,17 +18,17 @@ function edgeSection(markdown: string): string[] {
   const lines = markdown.split('\n');
   const start = lines.indexOf('## Edges');
 
-  expect(start, 'раздел «Edges» есть').toBeGreaterThanOrEqual(0);
+  expect(start, 'the "Edges" section is missing').toBeGreaterThanOrEqual(0);
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => line.startsWith('## '));
 
   return (end === -1 ? rest : rest.slice(0, end)).filter((line) => line.trim() !== '');
 }
 
-describe('Экспорт Markdown: связь узла с самим собой', () => {
+describe('Markdown export: a self-loop', () => {
   const readSchema = () => mustParseSchema(readFixture('good', 'self-loop.schema.json'));
 
-  it('описана как обычная связь, один узел на обоих концах, с типом и именем', () => {
+  it('is described as an ordinary edge, one node at both ends, with type and name', () => {
     const edges = edgeSection(exportSchemaMarkdown(readSchema(), labels));
 
     expect(edges).toEqual([
@@ -37,14 +37,14 @@ describe('Экспорт Markdown: связь узла с самим собой'
     ]);
   });
 
-  it('не теряется и не двоится: ровно одна строка с узлом на обоих концах', () => {
+  it('is neither lost nor doubled: exactly one line with the node at both ends', () => {
     const markdown = exportSchemaMarkdown(readSchema(), labels);
     const loops = markdown.split('\n').filter((line) => /^- (.+) → \1, /.test(line));
 
     expect(loops).toHaveLength(1);
   });
 
-  it('тип берётся из связи: смена типа петли меняет строку', () => {
+  it('the type comes from the edge: changing the type of the loop changes the line', () => {
     const schema = readSchema();
 
     schema.edges.find((edge) => edge.id === 'e_retry')!.type = 'http';

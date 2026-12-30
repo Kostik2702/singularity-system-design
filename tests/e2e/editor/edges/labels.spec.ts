@@ -97,8 +97,8 @@ async function twoCrossingEdges(page: Page) {
   return { first, second, database };
 }
 
-test.describe('Редактор: подписи связей в слое над линиями', () => {
-  test('E25: линия другой связи не перекрывает подпись — в обычном состоянии, при выделенной связи и при выделенном узле', async ({
+test.describe('Editor: edge labels in a layer above the lines', () => {
+  test("another edge's line does not cover a label: plain, with the edge selected and with a node selected", async ({
     page,
   }) => {
     const { first, second, database } = await twoCrossingEdges(page);
@@ -111,36 +111,36 @@ test.describe('Редактор: подписи связей в слое над 
 
       expect(
         crossing.length,
-        `${stage}: линия второй связи проходит под подписью первой`,
+        `${stage}: the second edge's line runs under the first one's label`,
       ).toBeGreaterThan(3);
 
       for (const spot of crossing) {
         expect(
           await topAt(page, spot),
-          `${stage}: точка линии (${spot.x | 0}, ${spot.y | 0})`,
+          `${stage}: a point of the line (${spot.x | 0}, ${spot.y | 0})`,
         ).toBe(`label:${first}`);
       }
 
-      expect(await topAt(page, centre(box)), `${stage}: центр подписи`).toBe(`label:${first}`);
+      expect(await topAt(page, centre(box)), `${stage}: the label centre`).toBe(`label:${first}`);
     };
 
-    await expectLabelOnTop('без выделения');
+    await expectLabelOnTop('nothing selected');
 
     // A selected link: the library raises its line above the others
     const point = (await pathPoints(page, second, 10))[1]!;
 
     await page.mouse.click(point.x, point.y);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'true');
-    await expectLabelOnTop('вторая связь выделена');
+    await expectLabelOnTop('the second edge selected');
 
     // A selected node: the library raises the lines of its links
     await blank(page);
     await selectNode(page, database);
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'false');
-    await expectLabelOnTop('узел выделен');
+    await expectLabelOnTop('a node selected');
   });
 
-  test('E26: щелчок по подписи выделяет её связь, в том числе там, где под ней идёт линия другой связи', async ({
+  test("a click on a label selects its edge, even where another edge's line runs under it", async ({
     page,
   }) => {
     const { first, second } = await twoCrossingEdges(page);
@@ -161,17 +161,22 @@ test.describe('Редактор: подписи связей в слое над 
       (point) => isInside(firstBox, point) && !isInside(secondBox, point),
     );
 
-    expect(under.length, 'есть точка линии второй связи под подписью первой').toBeGreaterThan(0);
+    expect(
+      under.length,
+      "there is a point of the second edge's line under the first one's label",
+    ).toBeGreaterThan(0);
     const spot = under[Math.floor(under.length / 2)]!;
 
-    expect(await topAt(page, spot), 'в точке сверху подпись первой связи').toBe(`label:${first}`);
+    expect(await topAt(page, spot), "the first edge's label is on top at the point").toBe(
+      `label:${first}`,
+    );
     await page.mouse.click(spot.x, spot.y);
     await expect(edgeElement(page, first)).toHaveAttribute('data-selected', 'true');
     await expect(edgeElement(page, second)).toHaveAttribute('data-selected', 'false');
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
   });
 
-  test('E26: щелчок по подписи петли выделяет петлю', async ({ page }) => {
+  test('a click on a self-loop label selects the self-loop', async ({ page }) => {
     await openEmptySheet(page);
     const first = await place(page, { type: 'client', name: 'Alpha', x: 200, y: 300 });
 

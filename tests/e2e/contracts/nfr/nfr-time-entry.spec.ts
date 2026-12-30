@@ -82,7 +82,7 @@ test.beforeEach(async ({ page }) => {
   // An absolute limit holds only on the production build
   test.skip(
     test.info().project.name !== 'nfr-prod',
-    'абсолютный порог — только на production-сборке: npx playwright test -c playwright.nfr-prod.config.ts',
+    'the absolute threshold needs a production build: npx playwright test -c playwright.nfr-prod.config.ts',
   );
   test.setTimeout(600_000);
   PLACED = await putPair(page, 'PERF500-C50');
@@ -134,7 +134,7 @@ function clickEntry(page: Page) {
 async function chainReady(page: Page): Promise<void> {
   await expect(byTestId(page, 'contracts-sides')).toBeVisible();
   await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
-  await expect(rows(page), 'строк в цепочке').toHaveCount(CHAIN.rows);
+  await expect(rows(page), 'rows in the chain').toHaveCount(CHAIN.rows);
   await expect(byTestId(page, 'contracts-empty')).toHaveCount(0);
 }
 
@@ -149,7 +149,7 @@ async function checkChainRows(page: Page): Promise<void> {
   await backToSchema(page);
 }
 
-test('NFR-04 вход с чтением файла C (первый за сессию схемы или после отпускания) ≤ 400 мс на PERF500-C50', async ({
+test('entry that reads file C (first in a schema session or after release) ≤ 400 ms on PERF500-C50', async ({
   page,
 }) => {
   const series = async (seriesNumber: number) => {
@@ -159,7 +159,9 @@ test('NFR-04 вход с чтением файла C (первый за сесс
       const timing = await timeTo(page, { cdp: CDP, target: VIEW }, () => clickEntry(page));
 
       await viewReady(page, EDGE.rows);
-      expect(contractsReads(PLACED, await takeLog(page)), 'вход читает файл C').toBeGreaterThan(0);
+      expect(contractsReads(PLACED, await takeLog(page)), 'the entry reads file C').toBeGreaterThan(
+        0,
+      );
       // Without edits the return lets the file go: the next entry reads it again
       await backToSchema(page);
 
@@ -176,12 +178,12 @@ test('NFR-04 вход с чтением файла C (первый за сесс
     name: 'read',
     label: 'NFR-04',
     limit: LIMIT.read,
-    what: 'NFR-04 вход с чтением, медиана, мс',
+    what: 'entry with reading, median, ms',
     series,
   });
 });
 
-test('NFR-04 вход без чтения файла (документ удержан правкой) ≤ 200 мс на PERF500-C50', async ({
+test('entry without reading the file (document held by an edit) ≤ 200 ms on PERF500-C50', async ({
   page,
 }) => {
   await holdDocument(page);
@@ -193,7 +195,7 @@ test('NFR-04 вход без чтения файла (документ удер�
       const timing = await timeTo(page, { cdp: CDP, target: VIEW }, () => clickEntry(page));
 
       await viewReady(page, EDGE.rows);
-      expect(contractsReads(PLACED, await takeLog(page)), 'вход без чтения C').toBe(0);
+      expect(contractsReads(PLACED, await takeLog(page)), 'entry without reading C').toBe(0);
       longest.push(Math.round(timing.longest));
       await backToSchema(page);
 
@@ -212,12 +214,12 @@ test('NFR-04 вход без чтения файла (документ удер�
     name: 'no-read',
     label: 'NFR-04',
     limit: LIMIT.noRead,
-    what: 'NFR-04 вход без чтения, медиана, мс',
+    what: 'entry without reading, median, ms',
     series,
   });
 });
 
-test('NFR-04 деталь контракта ≤ 100 мс на PERF500-C50', async ({ page }) => {
+test('contract detail ≤ 100 ms on PERF500-C50', async ({ page }) => {
   await selectEdge(page, EDGE.node, EDGE.edge);
   await clickEntry(page);
   await viewReady(page, EDGE.rows);
@@ -247,12 +249,12 @@ test('NFR-04 деталь контракта ≤ 100 мс на PERF500-C50', asy
     name: 'detail',
     label: 'NFR-04',
     limit: LIMIT.detail,
-    what: 'NFR-04 деталь, медиана, мс',
+    what: 'detail, median, ms',
     series,
   });
 });
 
-test('NFR-04 деталь → список ≤ 100 мс на PERF500-C50', async ({ page }) => {
+test('detail → list ≤ 100 ms on PERF500-C50', async ({ page }) => {
   await selectEdge(page, EDGE.node, EDGE.edge);
   await clickEntry(page);
   await viewReady(page, EDGE.rows);
@@ -282,12 +284,12 @@ test('NFR-04 деталь → список ≤ 100 мс на PERF500-C50', async
     name: 'back-to-list',
     label: 'NFR-04',
     limit: LIMIT.back,
-    what: 'NFR-04 деталь → список, медиана, мс',
+    what: 'detail → list, median, ms',
     series,
   });
 });
 
-test('NFR-04 вход в цепочку через очередь ≤ 200 мс на PERF500-C50 (документ удержан)', async ({
+test('entering a chain through a queue ≤ 200 ms on PERF500-C50 (document held)', async ({
   page,
 }) => {
   await holdDocument(page);
@@ -299,7 +301,10 @@ test('NFR-04 вход в цепочку через очередь ≤ 200 мс �
       const timing = await timeTo(page, { cdp: CDP, target: CHAIN_VIEW }, () => clickEntry(page));
 
       await chainReady(page);
-      expect(contractsReads(PLACED, await takeLog(page)), 'вход в цепочку без чтения C').toBe(0);
+      expect(
+        contractsReads(PLACED, await takeLog(page)),
+        'entering a chain without reading C',
+      ).toBe(0);
       await backToSchema(page);
 
       return timing.ms;
@@ -315,12 +320,12 @@ test('NFR-04 вход в цепочку через очередь ≤ 200 мс �
     name: 'chain',
     label: 'NFR-04',
     limit: LIMIT.chain,
-    what: 'NFR-04 цепочка, медиана, мс',
+    what: 'chain, median, ms',
     series,
   });
 });
 
-test('NFR-04 вход в цепочку через очередь с чтением файла C ≤ 400 мс на PERF500-C50', async ({
+test('entering a chain through a queue with reading file C ≤ 400 ms on PERF500-C50', async ({
   page,
 }) => {
   await checkChainRows(page);
@@ -333,7 +338,7 @@ test('NFR-04 вход в цепочку через очередь с чтени�
       await chainReady(page);
       expect(
         contractsReads(PLACED, await takeLog(page)),
-        'вход в цепочку читает C',
+        'entering a chain reads C',
       ).toBeGreaterThan(0);
       // Without edits the return lets the file go: the next entry reads it again
       await backToSchema(page);
@@ -351,7 +356,7 @@ test('NFR-04 вход в цепочку через очередь с чтени�
     name: 'chain-read',
     label: 'NFR-04',
     limit: LIMIT.chainRead,
-    what: 'NFR-04 цепочка с чтением, медиана, мс',
+    what: 'chain with reading, median, ms',
     series,
   });
 });

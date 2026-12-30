@@ -97,7 +97,7 @@ function unsaved(session: ProjectSession) {
 
 type Setup = Awaited<ReturnType<typeof setup>>;
 
-describe('what is confirmed during an operation (FR-3)', () => {
+describe('what is confirmed during an operation', () => {
   const running: [string, (stage: Setup) => { release(): void }, string[]][] = [
     [
       'the opening of another schema',
@@ -162,7 +162,7 @@ describe('what is confirmed during an operation (FR-3)', () => {
     expect([...names(stage.session)].sort()).toEqual([...left].sort());
   });
 
-  it('after the first one failed: still done, and its notice stays (G-11)', async () => {
+  it('after the first one failed: still done, and its notice stays', async () => {
     const stage = await setup();
     const held = stage.holdList();
 
@@ -178,7 +178,7 @@ describe('what is confirmed during an operation (FR-3)', () => {
   });
 });
 
-describe('the way out goes last (FR-4)', () => {
+describe('the way out goes last', () => {
   it('the latest choice made during an opening, after what was confirmed', async () => {
     const stage = await setup();
     const held = stage.holdRead();
@@ -285,7 +285,7 @@ describe('the way out goes last (FR-4)', () => {
     expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('a schema that did not open does not cancel it, and its notice goes (G-7)', async () => {
+  it('a schema that did not open does not cancel it, and its notice goes', async () => {
     const stage = await setup();
     const held = stage.holdRead();
 
@@ -301,7 +301,7 @@ describe('the way out goes last (FR-4)', () => {
   it.each([
     ['another schema', 'alpha'],
     ['the open schema', 'main'],
-  ] as const)('a choice of %s deleted before it is passed over (G-26)', async (_, which) => {
+  ] as const)('a choice of %s deleted before it is passed over', async (_, which) => {
     const stage = await setup();
     const id = stage[which];
     const held = stage.holdList();
@@ -318,7 +318,7 @@ describe('the way out goes last (FR-4)', () => {
     expect(sessionState(stage.session).isMissed).toBeFalsy();
   });
 
-  it('the schema being opened, chosen again, is read once (G-32)', async () => {
+  it('the schema being opened, chosen again, is read once', async () => {
     const stage = await setup();
     const held = stage.holdRead();
 
@@ -346,7 +346,7 @@ describe('the way out goes last (FR-4)', () => {
     expect(stage.reads('alpha')).toBe(2);
   });
 
-  it('the sign of a choice that waits holds through the confirmed ones (G-31)', async () => {
+  it('the sign of a choice that waits holds through the confirmed ones', async () => {
     const stage = await setup();
     const seen: boolean[] = [];
 
@@ -382,7 +382,7 @@ describe('the way out goes last (FR-4)', () => {
   });
 });
 
-describe('the question that came up in the middle of the queue (G-24, G-25)', () => {
+describe('the question that came up in the middle of the queue', () => {
   /** An edit that cannot be written, `alpha` chosen, a name confirmed while that write runs. */
   async function asked(then?: (stage: Setup) => void) {
     const stage = await setup();
@@ -493,7 +493,7 @@ describe('the question that came up in the middle of the queue (G-24, G-25)', ()
   });
 });
 
-describe('something begun after "to the projects" (FR-10)', () => {
+describe('something begun after "to the projects"', () => {
   it('keeps the user in the project; the next press leaves once', async () => {
     const stage = await setup();
 
@@ -526,7 +526,7 @@ describe('something begun after "to the projects" (FR-10)', () => {
     expect(stage.onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('asks nothing when the write failed (G-30)', async () => {
+  it('asks nothing when the write failed', async () => {
     const stage = await setup();
 
     edit(stage.session);

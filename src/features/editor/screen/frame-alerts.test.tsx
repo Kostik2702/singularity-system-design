@@ -123,7 +123,7 @@ describe('FrameAlerts', () => {
   });
 });
 
-describe('the bars of shared schema files (SSD-796)', () => {
+describe('the bars of shared schema files', () => {
   const text = (file: string, kept: string, names: string) =>
     `In project.json, several diagrams pointed to the file ${file}. “${kept}” was kept: it is the one in the file. Removed from the list: ${names}. The diagram file was not changed; project.json will be corrected on the next save.`;
 
@@ -182,7 +182,7 @@ describe('the bars of shared schema files (SSD-796)', () => {
   });
 });
 
-describe('WarningBar: the screen is gone (SSD-835)', () => {
+describe('WarningBar: the screen is gone', () => {
   it('the focus was in the bar: the timer does not touch the document', () => {
     vi.useFakeTimers();
     const view = render(
@@ -204,7 +204,7 @@ describe('WarningBar: the screen is gone (SSD-835)', () => {
   });
 });
 
-describe('the bar of the sheet limit (SSD-910)', () => {
+describe('the bar of the sheet limit', () => {
   const far = (id: string, x: number) => ({
     node: { id, type: 'service', name: id },
     place: { x, y: 0 },
@@ -289,7 +289,7 @@ describe('the bar of the sheet limit (SSD-910)', () => {
   });
 });
 
-describe('the area of the yellow bars (SSD-914)', () => {
+describe('the area of the yellow bars', () => {
   const shared = [{ file: 'schemas/x.json', kept: 'X', removed: ['Y'] }];
   const area = () => screen.getByTestId('warning-bars');
   // `jsdom` has no layout: the area starts at 100 px, every bar in it at 400 px
@@ -412,7 +412,7 @@ describe('the area of the yellow bars (SSD-914)', () => {
   });
 });
 
-describe('the bars of what opening a schema took out of it (SSD-186)', () => {
+describe('the bars of what opening a schema took out of it', () => {
   const newStore = () => createEditorStore(blankSchema({ id: 's', name: 'S' }));
   const both = { noteEdgesDropped: 2, orphanLayout: 3 };
   // Yellow as the other bars of the project; the notice of the screen is an `alert`

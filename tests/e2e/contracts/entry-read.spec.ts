@@ -44,8 +44,8 @@ async function untilContractsRead(page: Page): Promise<void> {
   );
 }
 
-test.describe('первое чтение', () => {
-  test('S-01.10 первый вход читает файл: плейсхолдер, «К схеме» доступна, затем список из 2', async ({
+test.describe('first read', () => {
+  test('the first entry reads the file: placeholder, "Back to schema" available, then a list of 2', async ({
     page,
   }) => {
     await openWorld(page, AUTH_WORLD);
@@ -59,7 +59,7 @@ test.describe('первое чтение', () => {
     await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
   });
 
-  test('S-01.11 «К схеме» во время чтения: вид схемы с тем же выделением, список сам не открывается', async ({
+  test('"Back to schema" during reading: schema view with the same selection, the list does not open by itself', async ({
     page,
   }) => {
     await openWorld(page, AUTH_WORLD);
@@ -79,7 +79,7 @@ test.describe('первое чтение', () => {
     await expect(byTestId(page, 'contract-row')).toHaveCount(2);
   });
 
-  test('S-01.12 число в панели исправляется после чтения: «Contracts (3)» → «Contracts (2)», без «Не сохранено»', async ({
+  test('the panel number is corrected after reading: "Contracts" count 3 → 2, with no "Unsaved"', async ({
     page,
   }) => {
     const world = {
@@ -100,7 +100,7 @@ test.describe('первое чтение', () => {
     await expect(page.getByText(/unsaved|not saved/i)).toHaveCount(0);
   });
 
-  test('S-01.13 отменённое чтение не открывает список; повторный вход снова показывает плейсхолдер, затем список', async ({
+  test('a cancelled read does not open the list; re-entering shows the placeholder again, then the list', async ({
     page,
   }) => {
     await openWorld(page, AUTH_WORLD);

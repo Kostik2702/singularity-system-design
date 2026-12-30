@@ -676,7 +676,7 @@ describe('ExportDialog', () => {
 describe('ExportDialog and the contracts', () => {
   const path = '/projects/chat/schemas/overview.contracts.json';
 
-  it('S-17.11: an unreadable file of contracts is an error with the schema and the path, and no file', async () => {
+  it('an unreadable file of contracts is an error with the schema and the path, and no file', async () => {
     const readContracts = vi.fn(async () => ({
       ok: false as const,
       error: { code: 'corrupt' as const, path },
@@ -695,7 +695,7 @@ describe('ExportDialog and the contracts', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('S-17.14: pictures are made though the file of contracts is unreadable, and it is not asked for', async () => {
+  it('pictures are made though the file of contracts is unreadable, and it is not asked for', async () => {
     const readContracts = vi.fn(async () => ({
       ok: false as const,
       error: { code: 'corrupt' as const, path },
@@ -752,7 +752,7 @@ describe('ExportDialog layout', () => {
   });
 });
 
-describe('ExportDialog when a part of the app does not load (SSD-566)', () => {
+describe('ExportDialog when a part of the app does not load', () => {
   const withContract = async () => ({
     ok: true as const,
     value: {
@@ -826,7 +826,7 @@ describe('the read of the contracts throws: with and without the strings chunk',
     throw new Error('storage chunk');
   };
 
-  it('T566-D3 failure + loadFailed, nothing written, the dialog stays open', async () => {
+  it('failure + loadFailed, nothing written, the dialog stays open', async () => {
     namespaceFailure.on = true;
     const { storage, user, dir, onClose } = await setup({ readContracts: throwing });
 
@@ -838,7 +838,7 @@ describe('the read of the contracts throws: with and without the strings chunk',
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('T566-D4 control: the read throws, the strings load - not the load text', async () => {
+  it('control: the read throws, the strings load, not the load text', async () => {
     const { user } = await setup({ readContracts: throwing });
 
     await user.click(screen.getByTestId('export-run'));
@@ -849,7 +849,7 @@ describe('the read of the contracts throws: with and without the strings chunk',
   });
 });
 
-describe('ExportDialog and the drawing code (SSD-851)', () => {
+describe('ExportDialog and the drawing code', () => {
   it('does not load it to open the dialog or to export Markdown', async () => {
     const { user } = await setup({ renderer: null });
 
@@ -877,7 +877,7 @@ describe('ExportDialog and the drawing code (SSD-851)', () => {
   });
 });
 
-describe('ExportDialog and a schema file with a reserved word (SSD-201)', () => {
+describe('ExportDialog and a schema file with a reserved word', () => {
   it.each(['markdown', 'png', 'svg'] as const)(
     'says which word to replace and writes nothing, %s',
     async (format) => {
@@ -898,7 +898,7 @@ describe('ExportDialog and a schema file with a reserved word (SSD-201)', () => 
   );
 });
 
-describe('ExportDialog and a schema file that holds another diagram (SSD-790)', () => {
+describe('ExportDialog and a schema file that holds another diagram', () => {
   it.each(['markdown', 'svg'] as const)(
     'says whose it is and writes nothing, %s',
     async (format) => {
@@ -918,7 +918,7 @@ describe('ExportDialog and a schema file that holds another diagram (SSD-790)', 
   );
 });
 
-describe('ExportDialog and another project in the folder (SSD-904)', () => {
+describe('ExportDialog and another project in the folder', () => {
   const WARNING =
     'The project folder now holds a different project. Choose another folder for the export.';
   const manifestOf = (project: Project) => `${project.dir}/project.json`;
@@ -1115,7 +1115,7 @@ describe('ExportDialog and another project in the folder (SSD-904)', () => {
   });
 });
 
-describe('ExportDialog and the language of the export (SSD-964)', () => {
+describe('ExportDialog and the language of the export', () => {
   it('asks for the sheet in the language of the window', async () => {
     initI18n('uk');
     const { renderer, calls } = recordingRenderer();

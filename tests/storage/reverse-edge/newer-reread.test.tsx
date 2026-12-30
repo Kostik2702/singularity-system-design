@@ -28,7 +28,7 @@ function stateOf(world: Awaited<ReturnType<typeof setup>>['world']) {
 }
 
 describe('witness', () => {
-  it('M7 blocked newer_version: the second click is refused without a second read', async () => {
+  it('blocked newer_version: the second click is refused without a second read', async () => {
     const { world, click, reads } = await setup({ isEntered: false, before: newer });
 
     await click('in');

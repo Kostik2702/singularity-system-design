@@ -162,8 +162,8 @@ const LOGIN_SECTION = [
   '````',
 ].join('\n');
 
-describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-104, FR-105)', () => {
-  it('XC1.1 the whole text equals the hand-written reference placed between «Связи» and «Заметки»', () => {
+describe('reference: one HTTP contract', () => {
+  it('the whole text equals the hand-written reference placed between "Связи" and "Заметки"', () => {
     const schema = loginSchema();
     const base = exportSchemaMarkdown(schema, labels);
 
@@ -172,7 +172,7 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
     );
   });
 
-  it('XC1.2 S-17.9: the field row has as many columns as the header', () => {
+  it('the field row has as many columns as the header', () => {
     const schema = loginSchema();
     const markdown = withContracts(schema, docOf(schema, { e1: [tokenContract] }));
     const columnCount = (line: string) => line.replace(/\\\|/g, '').split('|').length;
@@ -182,7 +182,7 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
     expect(columnCount(row)).toBe(columnCount(header));
   });
 
-  it('XC1.3 S-17.7: the labels are the ones passed in; method, path and status codes are never translated', () => {
+  it('the labels are the ones passed in; method, path and status codes are never translated', () => {
     const schema = loginSchema();
     const en = createContractsMarkdown({
       ...RU_LABELS,
@@ -198,7 +198,7 @@ describe('XC1 reference: one HTTP contract (S-17.1, S-17.3, S-17.4, S-17.9, FR-1
     expect(markdown).toContain('**Response 401**');
   });
 
-  it('XC1.4 FR-110: the same model gives the same bytes, also with the edges of C in another key order', () => {
+  it('the same model gives the same bytes, also with the edges of C in another key order', () => {
     const schema = loginSchema();
 
     schema.edges.push(edge('e2', 'http', { from: 'auth', to: 'web' }));
@@ -285,7 +285,7 @@ const QUEUE_SECTION = [
   '- Analytics (поставщик)',
 ].join('\n');
 
-describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, S-17.8)', () => {
+describe('reference: a queue message and the marks', () => {
   const contracts = (schema: SchemaFile) =>
     docOf(schema, {
       p1: [message('m1')],
@@ -295,7 +295,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
       g1: [{ id: 'h1', form: 'http', title: 'Старый вход', method: 'POST', path: '/login' }],
     });
 
-  it('XC2.1 the edge subsections up to the queue subsection equal the hand-written reference', () => {
+  it('the edge subsections up to the queue subsection equal the hand-written reference', () => {
     const schema = queueSchema();
     const markdown = withContracts(schema, contracts(schema));
     const start = markdown.indexOf('## Контракты');
@@ -306,7 +306,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
     expect(markdown.slice(start, end)).toBe(`${QUEUE_SECTION}\n\n`);
   });
 
-  it('XC2.2 S-17.5: «Очередь Orders Queue» describes the message once, with all publishers and readers, the anchor the edges link to', () => {
+  it('"Очередь Orders Queue" describes the message once, with all publishers and readers; edges link there', () => {
     const schema = queueSchema();
     const markdown = withContracts(schema, contracts(schema));
     const queue = markdown.slice(
@@ -322,7 +322,7 @@ describe('XC2 reference: a queue message and the marks (S-17.5, FR-106, S-15.4, 
     expect(markdown.match(/\| orderId \| string \| да \|/g)).toHaveLength(1);
   });
 
-  it('XC2.3 S-17.8: a gRPC contract with an empty method is «(не заполнен)»; the marks are not warnings (FR-107)', () => {
+  it('a gRPC contract with an empty method is "(не заполнен)"; the marks are not warnings', () => {
     const schema = queueSchema();
     const doc = contracts(schema);
 
@@ -416,8 +416,8 @@ function clashingAnchorsMarkdown() {
   return markdown;
 }
 
-describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
-  it('XC4.1 the anchor of a group does not move when OTHER groups of the queue merge, split or appear', () => {
+describe('stable and unique anchors of queue messages', () => {
+  it('the anchor of a group does not move when other groups of the queue merge, split or appear', () => {
     const base = [
       edge('p1', 'async', { from: 'a', to: 'q' }),
       edge('p2', 'async', { from: 'b', to: 'q' }),
@@ -457,7 +457,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
     expect(anchorOfGroup(added, 'Beta @ orders')).toBe('msg-q-mB');
   });
 
-  it('XC4.2 the anchor is the contract id of the FIRST copy in the order of the edges of the schema, not of the records', () => {
+  it("the anchor is the contract id of the first copy in the schema's edge order, not in record order", () => {
     const edges = [
       edge('p1', 'async', { from: 'a', to: 'q' }),
       edge('p2', 'async', { from: 'b', to: 'q' }),
@@ -472,7 +472,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
     expect(anchorsOf(markdown)).toEqual(['msg-q-first']);
   });
 
-  it('XC4.3 a clash is resolved in the order of the document: the first anchor is plain, the next -2, -3; every link leads to its own group', () => {
+  it('a clash is resolved in document order: the first anchor is plain, then -2, -3; links stay right', () => {
     const markdown = clashingAnchorsMarkdown();
 
     expect(anchorOfGroup(markdown, 'One @ orders')).toBe('msg-a-b-c');
@@ -505,7 +505,7 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
     expect(sect('S → Queue ab, Async.')).toContain('(#msg-a-b-c-2)');
   });
 
-  it('XC4.4 an unnamed message: the title is «Сообщение без имени» + the mark, the link on the edge says the same; the channel is a signature line', () => {
+  it('unnamed message: title "Сообщение без имени" + mark, the edge link too; channel is a signature line', () => {
     for (const name of ['', '   ']) {
       const schema = schemaWithQueues([
         edge('p1', 'async', { from: 'a', to: 'q' }),
@@ -544,21 +544,21 @@ describe('XC4 SSD-533: stable and unique anchors of queue messages', () => {
   });
 });
 
-describe('XC3 S-17.2: no contracts -> the 0.1.0 text byte for byte', () => {
+describe('no contracts → the 0.1.0 text byte for byte', () => {
   const chat = () => mustParseSchema(fixture('chat.schema.json'));
   const expected = () => fixture('chat.expected.md.txt');
 
-  it('XC3.1 without the contracts argument', () => {
+  it('without the contracts argument', () => {
     expect(exportSchemaMarkdown(chat(), labels)).toBe(expected());
   });
 
-  it('XC3.2 with an empty contracts document', () => {
+  it('with an empty contracts document', () => {
     const schema = chat();
 
     expect(withContracts(schema, docOf(schema, {}))).toBe(expected());
   });
 
-  it('XC3.3 FR-89: records only for edges the schema does not have (orphans) are not exported', () => {
+  it('records only for edges the schema does not have (orphans) are not exported', () => {
     const schema = chat();
     const orphan = docOf(schema, {
       gone: [{ id: 'c', form: 'http', method: 'GET', path: '/x', title: 'Сирота' }],
@@ -575,7 +575,7 @@ describe('XC3 S-17.2: no contracts -> the 0.1.0 text byte for byte', () => {
     expect(withContracts(schema, real)).toContain('## Контракты');
   });
 
-  it('XC3.4 a document without a renderer is a programmer error, never a silent 0.1.0 text', () => {
+  it('a document without a renderer is a programmer error, never a silent 0.1.0 text', () => {
     const schema = chat();
 
     expect(() =>

@@ -393,7 +393,7 @@ function startRecording(element: HTMLButtonElement) {
   };
 }
 
-describe('S-2: a press of a held button does nothing', () => {
+describe('a press of a held button does nothing', () => {
   it.each([
     ['btn-undo', 'mouse'],
     ['btn-undo', '{Enter}'],
@@ -442,8 +442,8 @@ describe('S-2: a press of a held button does nothing', () => {
   });
 });
 
-describe('S-3, S-4, S-9: the contracts view', () => {
-  it('S-3: a wait that starts by itself dims the button with a step of the selection', async () => {
+describe('the contracts view', () => {
+  it('a wait that starts by itself dims the button with a step of the selection', async () => {
     await open();
     fireEvent.click(screen.getByTestId('pick-e1'));
     await enterContracts();
@@ -475,7 +475,7 @@ describe('S-3, S-4, S-9: the contracts view', () => {
     expect(states()).toEqual(['on', 'off']);
   });
 
-  it('S-4: the hint about a step on the schema is stronger than the wait', async () => {
+  it('the hint about a step on the schema is stronger than the wait', async () => {
     const world = await open();
 
     setName('Z');
@@ -490,7 +490,7 @@ describe('S-3, S-4, S-9: the contracts view', () => {
     await act(async () => held.release());
   });
 
-  it('S-9: the wait ends in the contracts view', async () => {
+  it('the wait ends in the contracts view', async () => {
     const world = await open();
     const held = await reverseParked(world);
 
@@ -505,8 +505,8 @@ describe('S-3, S-4, S-9: the contracts view', () => {
   });
 });
 
-describe('S-5, S-7: the start of the wait', () => {
-  it('S-5: the first step appears during the wait: off -> held, never on', async () => {
+describe('the start of the wait', () => {
+  it('the first step appears during the wait: off → held, never on', async () => {
     const world = await open();
     const held = await reverseParked(world);
 
@@ -523,7 +523,7 @@ describe('S-5, S-7: the start of the wait', () => {
   });
 
   it.each(['btn-undo', 'btn-redo'] as const)(
-    'S-7: %s keeps the focus when the wait starts and ends',
+    '%s keeps the focus when the wait starts and ends',
     async (id) => {
       await open();
       stepEachWay();
@@ -545,7 +545,7 @@ describe('S-5, S-7: the start of the wait', () => {
   );
 });
 
-describe('S-8: any outcome gives the buttons back to the history', () => {
+describe('any outcome gives the buttons back to the history', () => {
   type Outcome = 'done' | 'corrupt' | 'io' | 'no chunk' | 'exception';
   const cases: [Outcome, 'on' | 'off', RegExp | null][] = [
     ['done', 'off', null],
@@ -607,7 +607,7 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
   });
 });
 
-describe('S-10: another schema does not inherit the wait', () => {
+describe('another schema does not inherit the wait', () => {
   // The next schema must not open while the reversal of the open one still waits
   it('Beta opens after the read of Alpha, and its buttons are free from the start', async () => {
     const world = await open();
@@ -636,7 +636,7 @@ describe('S-10: another schema does not inherit the wait', () => {
   });
 });
 
-describe('S-11: nothing to wait for', () => {
+describe('nothing to wait for', () => {
   const NEWER = JSON.stringify({ formatVersion: 999, schemaId: 'x', edges: {} });
 
   it.each([

@@ -116,7 +116,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const mode of ['dark', 'light'] as const) {
-  test(`${mode}: SVG — в картинке у обрезанного имени «…» во второй строке`, async ({ page }) => {
+  test(`${mode}: SVG: in the picture a truncated name has "…" on the second line`, async ({
+    page,
+  }) => {
     await openSeeded(page, 'Ell', 'Лист');
     await setTheme(page, mode);
     await runExport(page, 'Текущая схема', 'svg');
@@ -130,22 +132,22 @@ for (const mode of ['dark', 'light'] as const) {
       writeFileSync(`${OUT}/export-${mode}.svg`, svg);
     }
 
-    expect(svg, 'правило в <style> картинки').toContain('-webkit-line-clamp');
+    expect(svg, "the rule is in the picture's <style>").toContain('-webkit-line-clamp');
     // Fonts are embedded (fontEmbedCSS is built by the application): without @font-face the picture draws a fallback
     // font
-    expect(svg, 'шрифты встроены в SVG').toMatch(/@font-face[^}]*IBM Plex Sans/);
+    expect(svg, 'the fonts are embedded in the SVG').toMatch(/@font-face[^}]*IBM Plex Sans/);
     const measured = await measureEllipsis(page, { svg });
 
     console.log('SVGINK', mode, JSON.stringify(measured));
     expect(
       measured.line1Top,
-      'контроль: у первой строки справа есть чернила букв «W»',
+      'control: the first line has ink of the "W" letters on the right',
     ).toBeGreaterThan(50);
-    expect(measured.line2Base, '«…» стоит у базовой линии второй строки').toBeGreaterThan(20);
-    expect(measured.line2Top, 'над «…» во второй строке чернил нет').toBeLessThan(25);
+    expect(measured.line2Base, '"…" sits at the baseline of the second line').toBeGreaterThan(20);
+    expect(measured.line2Top, 'there is no ink above "…" on the second line').toBeLessThan(25);
   });
 
-  test(`${mode}: PNG — правый край второй строки обрезанного имени без «шапок» букв (там «…»)`, async ({
+  test(`${mode}: PNG: the right side of a truncated name's second line has no letter tops (it is "…")`, async ({
     page,
   }) => {
     await openSeeded(page, 'Ell', 'Лист');
@@ -166,12 +168,12 @@ for (const mode of ['dark', 'light'] as const) {
     console.log('INK', mode, JSON.stringify(measured));
     expect(
       measured.line1Top,
-      'контроль: у первой строки справа есть чернила букв «W»',
+      'control: the first line has ink of the "W" letters on the right',
     ).toBeGreaterThan(50);
-    expect(measured.line2Base, '«…» стоит у базовой линии второй строки').toBeGreaterThan(20);
+    expect(measured.line2Base, '"…" sits at the baseline of the second line').toBeGreaterThan(20);
     expect(
       measured.line2Top,
-      'над «…» во второй строке чернил нет — букву не режет край',
+      'there is no ink above "…" on the second line: no letter is cut by the border',
     ).toBeLessThan(25);
   });
 }

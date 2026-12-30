@@ -75,7 +75,7 @@ function schemaReads(storage: ScriptedStorage) {
   return storage.log.filter((call) => call.op === 'readBytes').map((call) => call.path);
 }
 
-describe('a project whose entries share a schema file (SSD-796)', () => {
+describe('a project whose entries share a schema file', () => {
   it.each([
     ['sch_y', { left: ['Delivery', 'Payment'], kept: 'Payment', removed: ['Orders'] }],
     ['sch_x', { left: ['Orders', 'Delivery'], kept: 'Orders', removed: ['Payment'] }],

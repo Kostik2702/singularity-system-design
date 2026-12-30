@@ -130,7 +130,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
     expect(out).toEqual({ items: [], conflicts: 0 });
   });
 
-  it('FR-61: two unnamed messages with equal channel and direction on one edge are no duplicates', () => {
+  it('two unnamed messages with equal channel and direction on one edge are no duplicates', () => {
     const doc = file({ e1: [message('x1', name), message('x2', name)] });
 
     expect([...duplicateMessageIds(doc, 'e1')]).toEqual([]);
@@ -185,7 +185,7 @@ describe.each(NAMES)('unnamed (%s)', (_label, name) => {
 });
 
 describe('controls and consequences', () => {
-  it('named control: two Ord with equal content group together, usage 2, chain has the pair, FR-61 sees named duplicates', () => {
+  it('named control: two Ord with equal content group together, usage 2, chain has the pair, sees named duplicates', () => {
     const doc = file({
       e1: [message('m1', 'Ord', { description: 's' })],
       e2: [message('m2', 'Ord', { description: 's' })],
@@ -248,7 +248,7 @@ describe('controls and consequences', () => {
     expect(groups(withoutChannel)).toEqual([['e1/m1', 'e2/m2']]);
   });
 
-  it('CT-11 consequence: clearing the name of a group writes "" to all copies; they fall apart; re-typing edits one copy', () => {
+  it('consequence: clearing the name of a group writes "" to all copies; they fall apart; re-typing edits one copy', () => {
     const doc = file({
       e1: [message('m1', 'Ord', { description: 's' })],
       e2: [message('m2', 'Ord', { description: 's' })],

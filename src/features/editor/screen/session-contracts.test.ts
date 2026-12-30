@@ -219,7 +219,7 @@ function moveNode(world: World) {
     });
 }
 
-describe('a session that does not enter the contracts (NFR-23)', () => {
+describe('a session that does not enter the contracts', () => {
   it('moving nodes, deleting and undoing an edge with contracts and saving touch no *.contracts.json', async () => {
     const world = await createWorld({ autosave: true });
     const mark = world.storage.log.length;
@@ -276,7 +276,7 @@ describe('enter and leave', () => {
     expect(world.phase().kind).toBe('ready');
   });
 
-  it('leave while loading: phase unloaded, the late result never reaches the store (С-22)', async () => {
+  it('leave while loading: phase unloaded, the late result never reaches the store', async () => {
     const world = await createWorld();
     const held = world.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
     const { contracts, store } = world.open();
@@ -295,7 +295,7 @@ describe('enter and leave', () => {
     expect(store.getState().contracts.kind).toBe('ready');
   });
 
-  it('the result of a session that went away is dropped (С-16)', async () => {
+  it('the result of a session that went away is dropped', async () => {
     const world = await createWorld({ hasSecond: true });
     const held = world.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
     const old = world.open();
@@ -317,7 +317,7 @@ describe('enter and leave', () => {
     expect(world.calls('readText', '.contracts.json')).toHaveLength(reads);
   });
 
-  it('the late result of a cancelled load does not change the base of the write (С-22)', async () => {
+  it('the late result of a cancelled load does not change the base of the write', async () => {
     const world = await createWorld({ contracts: null, index: { e1: 0, e2: 0 } });
     const held = world.storage.hold('readText', (path) => path.endsWith('.contracts.json'));
     const { contracts, persistence, store } = world.open();
@@ -371,7 +371,7 @@ describe('enter and leave', () => {
     expect(world.phase().kind).toBe('ready');
   });
 
-  it('leave keeps the document while its write runs, although the store would release it (F1 of SSD-512)', async () => {
+  it('leave keeps the document while its write runs, although the store would release it', async () => {
     const world = await createWorld();
     const original = await world.onDisk();
     const { contracts, persistence, store } = world.open();
@@ -400,7 +400,7 @@ describe('enter and leave', () => {
   });
 });
 
-describe('the release after a write that the leave found running (NFR-22b, SSD-530)', () => {
+describe('the release after a write that the leave found running', () => {
   /**
    * The document is `ready`, no step of the contracts is left (the store would release it), and the part is
    * unsaved: the edit was saved, undone, and a step of the schema cut the redo. The write of the undone
@@ -538,7 +538,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
     expect(JSON.parse(await world.onDisk()).edges.e1[0].title).toBe('U');
   });
 
-  it('a session that went away while the release was armed: what settles in its store is not released (С-16)', async () => {
+  it('a session that went away while the release was armed: what settles in its store is not released', async () => {
     const world = await createWorld({ hasSecond: true });
     const { contracts, persistence, store } = world.open();
 
@@ -642,7 +642,7 @@ describe('the release after a write that the leave found running (NFR-22b, SSD-5
   });
 });
 
-describe('the reasons of a block (3.2.9, К-17)', () => {
+describe('the reasons of a block', () => {
   const expectNoWrite = (world: World) =>
     expect(world.calls('writeText', '.contracts.json')).toEqual([]);
 
@@ -712,7 +712,7 @@ describe('the reasons of a block (3.2.9, К-17)', () => {
     expectNoWrite(world);
   });
 
-  it('missing: no file while the index promises contracts (С-07)', async () => {
+  it('missing: no file while the index promises contracts', async () => {
     const world = await createWorld({ contracts: null });
 
     await world.open().contracts.enter();
@@ -769,7 +769,7 @@ describe('startOver', () => {
     });
   });
 
-  it('a file of another schema: the same message with the path of the copy (С-21)', async () => {
+  it('a file of another schema: the same message with the path of the copy', async () => {
     const world = await createWorld({ hasSecond: true, contracts: ({ beta }) => docOf(beta) });
     const { contracts } = world.open();
 
@@ -803,7 +803,7 @@ describe('startOver', () => {
     expect(JSON.parse(await world.onDisk()).edges).toHaveProperty('e1');
   });
 
-  it('the file the block told about is another by now: refused, nothing written (SSD-829)', async () => {
+  it('the file the block told about is another by now: refused, nothing written', async () => {
     const world = await createWorld({ hasSecond: true, contracts: 'not json' });
     const { contracts } = world.open();
 
@@ -866,7 +866,7 @@ describe('startOver', () => {
     expect(taken.phase().kind).toBe('blocked');
   });
 
-  it('for "not found" with a file that appeared: the copy is made and the frame is told once (С-21)', async () => {
+  it('for "not found" with a file that appeared: the copy is made and the frame is told once', async () => {
     const world = await createWorld({ contracts: null });
     const { contracts } = world.open();
 
@@ -887,7 +887,7 @@ describe('startOver', () => {
     expect(started).toEqual({ copy: world.storage.join(world.project.dir, 'schemas', copy[0]!) });
   });
 
-  it('only the stamp failed: the disk is changed, so it is done by the disk: ready, empty, the copy named, the next edit makes no copy (R1-2)', async () => {
+  it('only the stamp failed: the disk changed, so done by disk: ready, empty, copy named, the next edit makes no copy', async () => {
     const world = await createWorld({ contracts: 'not json' });
     const { contracts, persistence, store } = world.open();
 
@@ -915,7 +915,7 @@ describe('startOver', () => {
     expect((await world.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
   });
 
-  it('only the stamp failed on "not found" with a file that appeared: the copy is named and the frame is told (R1-2, С-21)', async () => {
+  it('only the stamp failed on "not found" with a file that appeared: the copy is named and the frame is told', async () => {
     const world = await createWorld({ contracts: null });
     const { contracts } = world.open();
 
@@ -931,7 +931,7 @@ describe('startOver', () => {
     expect(world.phase()).toEqual({ kind: 'ready', doc: docOf(world.alphaId, {}) });
   });
 
-  it('the empty file failed after the copy: null and the phase stays blocked (R1-2)', async () => {
+  it('the empty file failed after the copy: null and the phase stays blocked', async () => {
     const world = await createWorld({ contracts: 'not json' });
     const { contracts } = world.open();
 
@@ -946,7 +946,7 @@ describe('startOver', () => {
     expect(world.session.getSnapshot().notice).toBeNull();
   });
 
-  it('the empty file failed after the copy twice, then passed: one copy, the one the caller gets (SSD-597)', async () => {
+  it('the empty file failed after the copy twice, then passed: one copy, the one the caller gets', async () => {
     const world = await createWorld({ contracts: 'not json' });
     const { contracts } = world.open();
 
@@ -970,7 +970,7 @@ describe('startOver', () => {
     expect(world.phase()).toEqual({ kind: 'ready', doc: docOf(world.alphaId, {}) });
   });
 
-  it('the file changed between the failed start and the repeat: a copy of the new bytes too (SSD-597)', async () => {
+  it('the file changed between the failed start and the repeat: a copy of the new bytes too', async () => {
     const world = await createWorld({ contracts: 'not json' });
     const { contracts } = world.open();
 
@@ -1024,7 +1024,7 @@ describe('startOver', () => {
   });
 });
 
-describe('the first write of the contracts (С-21)', () => {
+describe('the first write of the contracts', () => {
   const noIndex = { e1: 0, e2: 0 };
 
   it('base absent, the file appeared: a copy next to it, the path once, then the base is ours', async () => {
@@ -1063,7 +1063,7 @@ describe('the first write of the contracts (С-21)', () => {
     expect(world.session.getSnapshot().notice).toBeNull();
   });
 
-  it('base leftover: the file of the other schema goes to a copy, the path is told (SSD-804)', async () => {
+  it('base leftover: the file of the other schema goes to a copy, the path is told', async () => {
     const other = docOf('sch_deleted', { e1: [createHttpEntry('old')] });
     const world = await createWorld({ index: noIndex, contracts: other });
     const { contracts, persistence } = world.open();
@@ -1142,7 +1142,7 @@ describe('the first write of the contracts (С-21)', () => {
     });
   };
 
-  it('a file appeared and only the stamp failed: the copy is told at once and the repeat keeps it, no second copy (R1-2)', async () => {
+  it('a file appeared and only the stamp failed: the copy is told at once, the repeat keeps it, no second copy', async () => {
     const world = await createWorld({ contracts: null, index: noIndex });
     const { contracts, persistence, store } = world.open();
 
@@ -1170,7 +1170,7 @@ describe('the first write of the contracts (С-21)', () => {
     expect(world.session.getSnapshot().notice).toEqual({ kind: 'contractsAside', path: copy });
   });
 
-  it('the stamp error names the folder, not project.json: C still counts as written, the repeat makes no copy (R1-2)', async () => {
+  it('the stamp error names the folder, not project.json: C still counts as written, the repeat makes no copy', async () => {
     const world = await createWorld({ contracts: null, index: noIndex });
     const { contracts, persistence, store } = world.open();
 
@@ -1215,7 +1215,7 @@ describe('the first write of the contracts (С-21)', () => {
     });
   });
 
-  it('the file failed after the copy twice, then passed: one copy, named once the write passes (SSD-597)', async () => {
+  it('the file failed after the copy twice, then passed: one copy, named once the write passes', async () => {
     const world = await createWorld({ contracts: null, index: noIndex });
     const { contracts, persistence, store } = world.open();
 
@@ -1248,7 +1248,7 @@ describe('the first write of the contracts (С-21)', () => {
     expect((await world.fileNames()).filter((name) => name.endsWith('.bak.json'))).toEqual(copies);
   });
 
-  it('the file changed between the failed write and the repeat: a copy of the new bytes too, the notice names the last (SSD-597)', async () => {
+  it('the file changed between the failed write and the repeat: a copy of the new bytes too, the notice names the last', async () => {
     const world = await createWorld({ contracts: null, index: noIndex });
     const { contracts, persistence, store } = world.open();
 
@@ -1304,7 +1304,7 @@ describe('the first write of the contracts (С-21)', () => {
   });
 });
 
-describe('both parts at leaving and closing (С-15)', () => {
+describe('both parts at leaving and closing', () => {
   it('unsavedWork and the question see an unsaved contracts part alone', async () => {
     const world = await createWorld();
 
@@ -1373,7 +1373,7 @@ describe('both parts at leaving and closing (С-15)', () => {
   });
 });
 
-describe('entering right after Ctrl+S while S is written (К-08)', () => {
+describe('entering right after Ctrl+S while S is written', () => {
   it('no "Unsaved" and no second write of S', async () => {
     // The document holds two contracts for e1 while the index says one: the load changes the index of the schema
     const world = await createWorld({
@@ -1483,7 +1483,7 @@ describe('the fixture', () => {
   });
 });
 
-describe('the base `ours` remembers its file (SSD-789)', () => {
+describe('the base `ours` remembers its file', () => {
   it('the path of the schema was corrected onto the contracts of another schema: the write is refused', async () => {
     const world = await createWorld({ hasSecond: true });
     const { contracts, persistence } = world.open();
@@ -1512,7 +1512,7 @@ describe('the base `ours` remembers its file (SSD-789)', () => {
   });
 });
 
-describe('after a refusal the file is read before every write until one passes (G-39)', () => {
+describe('after a refusal the file is read before every write until one passes', () => {
   const entered = async () => {
     const world = await createWorld({ hasSecond: true });
 
@@ -1721,7 +1721,7 @@ describe('after a refusal the file is read before every write until one passes (
   });
 });
 
-describe('after a repeat that was refused (SSD-864)', () => {
+describe('after a repeat that was refused', () => {
   const manifestOf = (world: World) => world.storage.join(world.project.dir, 'project.json');
   const schemaFile = (world: World, name: string) =>
     world.storage.join(world.project.dir, 'schemas', name);
@@ -1942,7 +1942,7 @@ describe('after a repeat that was refused (SSD-864)', () => {
   });
 });
 
-describe('startOver: a refused read is told, a refused write is left to the panel (SSD-835)', () => {
+describe('startOver: a refused read is told, a refused write is left to the panel', () => {
   it.each([
     [
       'the sheet file',
@@ -1983,7 +1983,7 @@ interface BringOptions {
   isRecordBack?: boolean;
 }
 
-describe('the save of a removed schema with nothing edited only adds what the disk lacks (SSD-835, G-53)', () => {
+describe('the save of a removed schema with nothing edited only adds what the disk lacks', () => {
   /** Alpha is taken out of the project, record and files; the window learns of it. */
   async function lost(isLoaded: boolean) {
     const world = await createWorld({ hasSecond: true, contracts: ({ alpha }) => docOf(alpha) });
@@ -2179,7 +2179,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
   };
 
   it.each(['entry', 'no entry', 'no project.json'])(
-    'a sheet file that does not say whose it is is not X (G-57): %s',
+    'a sheet file that does not say whose it is is not X: %s',
     async (how) => {
       const stage = await lost(true);
 
@@ -2214,7 +2214,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
     expect(await stage.read('contracts')).toBe(stage.other.contracts);
   });
 
-  it('no sheet, other contracts beside: they are copied, then written from the window (G-56)', async () => {
+  it('no sheet, other contracts beside: they are copied, then written from the window', async () => {
     const stage = await lost(true);
 
     await stage.bring(['contracts']);
@@ -2243,7 +2243,7 @@ describe('the save of a removed schema with nothing edited only adds what the di
   });
 });
 
-describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
+describe('the contracts of an edge that is not in the schema', () => {
   const edges = { e1: [createHttpEntry('c1')], gone: [createHttpEntry('g')] };
   const entered = async (list: Record<string, unknown[]> = edges, autosave = false) => {
     const world = await createWorld({
@@ -2355,7 +2355,7 @@ describe('the contracts of an edge that is not in the schema (SSD-893)', () => {
   });
 });
 
-describe('whose the copied file was (SSD-968)', () => {
+describe('whose the copied file was', () => {
   const beta = { owner: 'Beta', file: 'beta.contracts.json' };
   const noIndex = { e1: 0, e2: 0 };
 
@@ -2470,7 +2470,7 @@ describe('whose the copied file was (SSD-968)', () => {
     });
   });
 
-  it('"Start over" on its own file with an edge the schema does not have: the plain message (G-12)', async () => {
+  it('"Start over" on its own file with an edge the schema does not have: the plain message', async () => {
     const world = await createWorld({ contracts: 'not json' });
     const { contracts } = world.open();
 

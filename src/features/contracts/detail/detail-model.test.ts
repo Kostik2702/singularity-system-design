@@ -19,8 +19,8 @@ function first(contract: Contract, section: string) {
   return detailSections(contract).find((otherSection) => otherSection.key === section)?.items[0];
 }
 
-describe('путь WebSocket и сервис gRPC в чтении (SSD-816)', () => {
-  it('путь - первая строка раздела «Сообщения»', () => {
+describe('the WebSocket path and the gRPC service in reading', () => {
+  it('the path is the first line of the "Messages" section', () => {
     expect(first(webSocket({ path: '/ws/chat' }), 'messages')).toEqual({
       kind: 'text',
       label: 'form.wsPath',
@@ -30,11 +30,11 @@ describe('путь WebSocket и сервис gRPC в чтении (SSD-816)', ()
     });
   });
 
-  it.each([undefined, '', '   '])('путь %j не показывается: первым идёт сообщение', (path) => {
+  it.each([undefined, '', '   '])('the path %j is not shown: the message goes first', (path) => {
     expect(first(webSocket({ path }), 'messages')?.kind).toBe('outcome');
   });
 
-  it('сервис - первая строка «Запроса», раздел есть и с одной этой строкой', () => {
+  it('the service is the first line of "Request", the section exists even with this line alone', () => {
     expect(detailSections(grpc({ service: 'auth.AuthService' }))).toEqual([
       {
         key: 'request',
@@ -52,7 +52,7 @@ describe('путь WebSocket и сервис gRPC в чтении (SSD-816)', ()
     ]);
   });
 
-  it.each(['', '   '])('сервис %j: строки и пустого раздела нет', (service) => {
+  it.each(['', '   '])('service %j: neither the line nor an empty section', (service) => {
     expect(detailSections(grpc({ service }))).toEqual([]);
   });
 });

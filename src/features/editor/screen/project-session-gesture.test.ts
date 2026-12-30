@@ -92,7 +92,7 @@ beforeEach(() => {
 
 afterEach(() => release());
 
-describe('a way out waits for the gesture under way on the sheet (SSD-952)', () => {
+describe('a way out waits for the gesture under way on the sheet', () => {
   it('opens the next schema after the release, with the end of the gesture written', async () => {
     const { session, idX, secondId, edit, written, open } = await setup();
 
@@ -227,7 +227,7 @@ describe('a way out waits for the gesture under way on the sheet (SSD-952)', () 
   });
 });
 
-describe('what is started by a key during the wait is waited for too (SSD-952)', () => {
+describe('what is started by a key during the wait is waited for too', () => {
   const reversal = () => {
     let end!: (isRefused: boolean) => void;
     const done = new Promise<ReversalEnd>((resolve) => {
@@ -347,7 +347,7 @@ describe('what is started by a key during the wait is waited for too (SSD-952)',
   });
 });
 
-describe('the sheet held by a button stays live under what keeps the schema open (SSD-958)', () => {
+describe('the sheet held by a button stays live under what keeps the schema open', () => {
   type Setup = Awaited<ReturnType<typeof setup>>;
   const projectWrite = (storage: Setup['storage']) =>
     storage.hold('writeText', (path) => path.endsWith('/project.json'));

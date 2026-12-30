@@ -116,7 +116,7 @@ describe('ContractsEntry', () => {
     expect(onOpen).toHaveBeenCalledWith({ kind: 'chain', queueId: 'q', edges: ['e2', 'e3'] });
   });
 
-  it('a selection that cannot open the view gets the hint and no button (FR-04)', () => {
+  it('a selection that cannot open the view gets the hint and no button', () => {
     render(<ContractsEntry entry={{ kind: 'hint', reason: 'tooMany' }} onOpen={vi.fn()} />);
     expect(screen.getByTestId('contracts-hint').textContent).toContain('Contracts open for one');
     expect(screen.queryByTestId('contracts-entry')).toBeNull();

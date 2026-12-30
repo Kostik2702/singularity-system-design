@@ -373,7 +373,7 @@ describe('EditorScreen: the project is read from the disk at every mount', () =>
   });
 });
 
-describe('EditorScreen: the frame without a sheet (UX-07)', () => {
+describe('EditorScreen: the frame without a sheet', () => {
   const noEditButtons = () => {
     for (const id of ['btn-undo', 'btn-redo', 'btn-save', 'btn-export']) {
       expect(screen.queryByTestId(id)).toBeNull();
@@ -399,7 +399,7 @@ describe('EditorScreen: the frame without a sheet (UX-07)', () => {
     expect(document.activeElement).toBe(screen.getByTestId('btn-back'));
   });
 
-  it('a kept file is told by a yellow bar with no schema open too (SSD-790)', async () => {
+  it('a kept file is told by a yellow bar with no schema open too', async () => {
     const user = userEvent.setup();
     const { storage, project } = await open(['Alpha', 'Beta']);
     const [first, second] = project.manifest.schemas.map((entry) =>

@@ -173,8 +173,8 @@ async function createWorld(
 }
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] storage: only the stamp failed after C (R1-2, crit. 1)`, () => {
-    it('ST1 saveContracts, base absent, a file appeared: failure with written=true and the aside of the copy on disk', async () => {
+  describe(`[${kind}] storage: only the stamp failed after C`, () => {
+    it('saveContracts, base absent, a file appeared: failure with written=true and the aside of the copy on disk', async () => {
       const world = await createWorld(kind, null);
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
@@ -196,7 +196,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(world.manifest)).toBe(before);
     });
 
-    it('ST2 saveContracts, base ours: written=true, aside=null, no copy', async () => {
+    it('saveContracts, base ours: written=true, aside=null, no copy', async () => {
       const world = await createWorld(kind, null);
 
       await world.storage.writeText(world.contractsPath, serializeContracts(docOf(world.alphaId)));
@@ -216,7 +216,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.backups()).toEqual([]);
     });
 
-    it('ST3 saveContracts, C itself failed after the copy: written=false, aside = the copy, C as it was', async () => {
+    it('saveContracts, C itself failed after the copy: written=false, aside = the copy, C as it was', async () => {
       const world = await createWorld(kind, null);
       const appeared = serializeContracts(docOf(world.alphaId, { e2: [http('z')] }));
 
@@ -238,7 +238,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(world.contractsPath)).toBe(appeared);
     });
 
-    it('ST5 setAsideContracts with a file: written=true, aside = copy of the old bytes, C empty', async () => {
+    it('setAsideContracts with a file: written=true, aside = copy of the old bytes, C empty', async () => {
       const world = await createWorld(kind, 'not json');
 
       world.failStamp();
@@ -258,7 +258,7 @@ for (const kind of ['memory', 'disk'] as const) {
       });
     });
 
-    it('ST6 setAsideContracts without a file: written=true, aside=null, C empty', async () => {
+    it('setAsideContracts without a file: written=true, aside=null, C empty', async () => {
       const world = await createWorld(kind, null);
 
       world.failStamp();
@@ -272,7 +272,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(JSON.parse(await world.raw(world.contractsPath)).edges).toEqual({});
     });
 
-    it('ST7 setAsideContracts, C itself failed after the copy: written=false, aside named, C as it was', async () => {
+    it('setAsideContracts, C itself failed after the copy: written=false, aside named, C as it was', async () => {
       const world = await createWorld(kind, 'not json');
 
       world.storage.failOn('writeText', { match: (path) => path === world.contractsPath });
@@ -286,7 +286,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(world.contractsPath)).toBe('not json');
     });
 
-    it('ST8 without a failure the result has only ok and value (the success form unchanged), and project.json is stamped', async () => {
+    it('without a failure the result has only ok and value (the success form unchanged), and project.json is stamped', async () => {
       const world = await createWorld(kind, 'not json');
       const before = await world.raw(world.manifest);
       const started = await setAsideContracts(
@@ -314,8 +314,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] session: the write (case B, crit. 1–2)`, () => {
-    it('SE1 a file appeared, only the stamp failed: the С-21 notice names the copy at once; the repeat keeps it, no second copy, stamps', async () => {
+  describe(`[${kind}] session: the write`, () => {
+    it('a file appeared, only the stamp failed: the notice names the copy at once; the repeat keeps it and stamps', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 
@@ -349,7 +349,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(world.manifest)).not.toBe(before);
     });
 
-    it('SE7 the stamp fails twice: the second failure makes no copy and the notice stays; the third save is clean', async () => {
+    it('the stamp fails twice: the second failure makes no copy and the notice stays; the third save is clean', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 
@@ -375,7 +375,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.backups()).toEqual(backups);
     });
 
-    it('SE2 the stamp error carries the folder path (kindOf): still counted as written — notice once, the repeat makes no copy', async () => {
+    it('the stamp error carries the folder path (kindOf): still counted as written, notice once, the repeat makes no copy', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 
@@ -402,7 +402,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(session.session.getSnapshot().notice).toBeNull();
     });
 
-    it('SE9 negative: the copy itself failed — nothing written, the base stays: the repeat copies the appeared file before writing ours', async () => {
+    it('negative: the copy itself failed: nothing written, the base stays: the repeat copies the appeared file first', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 
@@ -428,7 +428,7 @@ for (const kind of ['memory', 'disk'] as const) {
       });
     });
 
-    it('SE6 control: without a failure the same harness sees the notice and no error', async () => {
+    it('control: without a failure the same harness sees the notice and no error', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 
@@ -449,8 +449,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] session: «Start over» (case A, crit. 2–3)`, () => {
-    it('SE3 corrupt C, only the stamp failed: done by the disk — {copy}, ready and empty; a new session reads the same disk', async () => {
+  describe(`[${kind}] session: "Start over"`, () => {
+    it('corrupt C, only the stamp failed: done by the disk ({copy}, ready and empty); a new session reads the same disk', async () => {
       const world = await createWorld(kind, 'not json');
       const session = await world.openSession();
 
@@ -482,7 +482,7 @@ for (const kind of ['memory', 'disk'] as const) {
       });
     });
 
-    it('SE4 «not found» and a file appeared, only the stamp failed: the С-21 notice names the copy', async () => {
+    it('"not found" and a file appeared, only the stamp failed: the notice names the copy', async () => {
       const world = await createWorld(kind, null, { e1: 1 });
       const session = await world.openSession();
 
@@ -504,7 +504,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(session.phase().kind).toBe('ready');
     });
 
-    it('SE5 negative: the empty C itself failed after the copy — null, blocked as before, C byte for byte', async () => {
+    it('negative: the empty C itself failed after the copy: null, blocked as before, C byte for byte', async () => {
       const world = await createWorld(kind, 'not json');
       const session = await world.openSession();
 
@@ -518,7 +518,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(session.session.getSnapshot().notice).toBeNull();
     });
 
-    it('SE8 after a stamp-only start the first edit saves clean: no second copy, C has the edit, project.json stamped', async () => {
+    it('after a stamp-only start the first edit saves clean: no second copy, C has the edit, project.json stamped', async () => {
       const world = await createWorld(kind, 'not json');
       const session = await world.openSession();
 

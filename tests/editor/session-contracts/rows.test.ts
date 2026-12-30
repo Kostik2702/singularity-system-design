@@ -13,8 +13,8 @@ function backup(names: string[]) {
   return names.filter((name) => name.endsWith('.bak.json'));
 }
 
-describe('session contracts: table 3.2.6 (CT-T4)', () => {
-  it('С-03: S newer than C (crash between the writes): contracts as of the last C, index reconciled on entry', async () => {
+describe('session contracts: table 3.2.6', () => {
+  it('the schema newer than C (crash between the writes): contracts as of the last C, index reconciled on entry', async () => {
     // S promises e1 = 1, e2 = 2; C holds only e1 (its last write was before the last S)
     const world = await createWorld({
       contracts: ({ alpha }) => docOf(alpha, { e1: [http('c1')] }),
@@ -42,7 +42,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     ]);
   });
 
-  it('С-06: no C, empty index: ready empty, nothing written; the first edit creates the file', async () => {
+  it('no C, empty index: ready empty, nothing written; the first edit creates the file', async () => {
     const world = await createWorld({ index: noIndex, contracts: null });
 
     await world.open().contracts.enter();
@@ -59,7 +59,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(world.open().persistence.status).toBe('saved');
   });
 
-  it('С-07: no C while the index promises 3: blocked missing with the path, nothing written, the schema works; retry reads again', async () => {
+  it('no C, index promises 3: blocked missing with path, nothing written, schema works; retry reads again', async () => {
     const world = await createWorld({ contracts: null });
 
     await world.open().contracts.enter();
@@ -78,7 +78,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(world.contractsWriteCalls()).toEqual([]);
   });
 
-  it('С-07: start over writes an empty C without a copy and the index becomes 0', async () => {
+  it('start over writes an empty C without a copy and the index becomes 0', async () => {
     const world = await createWorld({ contracts: null });
 
     await world.open().contracts.enter();
@@ -105,7 +105,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
       (ids: { alpha: string }) => `{"formatVersion":1,"schemaId":"${ids.alpha}","edges":[]}`,
     ],
   ])(
-    'С-08: corrupt C (%s): blocked corrupt with the path, C never rewritten by a schema write',
+    'corrupt C (%s): blocked corrupt with the path, C never rewritten by a schema write',
     async (_, contracts) => {
       const world = await createWorld({ contracts });
       const before = await world.onDisk();
@@ -124,7 +124,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     },
   );
 
-  it('С-08: start over puts the old bytes into <name>.contracts.<time>.bak.json, then an empty C; ready, no history step', async () => {
+  it('start over puts the old bytes into <name>.contracts.<time>.bak.json, then empty C, no history step', async () => {
     const world = await createWorld({ contracts: CORRUPT });
 
     await world.open().contracts.enter();
@@ -141,7 +141,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(world.open().store.getState().canUndo).toBe(false);
   });
 
-  it('С-08: a failed copy changes nothing: null, still blocked, C bytes the same, no copy left', async () => {
+  it('a failed copy changes nothing: null, still blocked, C bytes the same, no copy left', async () => {
     const world = await createWorld({ contracts: CORRUPT });
 
     await world.open().contracts.enter();
@@ -155,7 +155,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(backup(await world.names())).toEqual([]);
   });
 
-  it('С-09: newer version: blocked newer_version; start over refused without a copy or a write; the schema is edited', async () => {
+  it('newer version: blocked newer_version; start over refused, no copy or write; the schema is edited', async () => {
     const newer = (ids: { alpha: string }) =>
       JSON.stringify({ formatVersion: 2, schemaId: ids.alpha, edges: {} });
     const world = await createWorld({ contracts: newer });
@@ -177,7 +177,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(world.phase().kind).toBe('blocked');
   });
 
-  it('С-13: C of another live schema: blocked foreign naming its owner; start over copies it, then writes our empty C', async () => {
+  it('a C of another live schema: blocked foreign naming its owner; start over copies it, writes our empty C', async () => {
     const world = await createWorld({ hasBeta: true, contracts: ({ beta }) => docOf(beta) });
     const before = await world.onDisk();
 
@@ -192,7 +192,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(parse(await world.onDisk())['schemaId']).toBe(world.alphaId);
   });
 
-  it('С-15: unsaved C, autosave off: switching asks; "Don\'t save" drops both parts and leaves C on disk as it was', async () => {
+  it('unsaved C, autosave off: switching asks; "Don\'t save" drops both parts, C on disk stays as it was', async () => {
     const world = await createWorld({ hasBeta: true });
     const before = await world.onDisk();
 
@@ -210,7 +210,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(await world.onDisk()).toBe(before);
   });
 
-  it('С-15: unsaved C, autosave on: switching writes C quietly, no question', async () => {
+  it('unsaved C, autosave on: switching writes C quietly, no question', async () => {
     const world = await createWorld({ hasBeta: true, autosave: true });
 
     await world.open().contracts.enter();
@@ -225,7 +225,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(edges['e1']![0]!.title).toBe('Edited');
   });
 
-  it('С-16: the read of C is held and the user opens another schema: the late result reaches nothing', async () => {
+  it('the read of C is held and the user opens another schema: the late result reaches nothing', async () => {
     const world = await createWorld({ hasBeta: true });
     const held = world.storage.hold('readText', (path) => path === world.contractsPath);
     const alpha = world.open();
@@ -243,7 +243,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(world.calls('writeText', (path) => path.includes('.contracts.'))).toEqual([]);
   });
 
-  it('С-17: the read fails (io): blocked io with the path, nothing written; retry reads again', async () => {
+  it('the read fails (io): blocked io with the path, nothing written; retry reads again', async () => {
     const world = await createWorld();
 
     world.storage.failOn('readText', { match: (path) => path === world.contractsPath });
@@ -258,7 +258,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(world.contractsReads()).toHaveLength(2);
   });
 
-  it('С-18: the index says 5, C holds 3: wrong N before entry, right after', async () => {
+  it('the index says 5, C holds 3: wrong N before entry, right after', async () => {
     const world = await createWorld({ index: { e1: 4, e2: 1 } });
 
     expect(world.indexSum()).toBe(5);
@@ -272,7 +272,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(counts).toEqual([1, 2, 0]);
   });
 
-  it('С-20: the C path is the file of Beta: blocked conflict naming Beta, the file is never read as C nor written', async () => {
+  it('the C path is the file of Beta: blocked conflict naming Beta, the file is never read as C nor written', async () => {
     const world = await createWorld({ hasConflict: true });
     const before = await world.onDisk();
 
@@ -289,7 +289,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(await world.onDisk()).toBe(before);
   });
 
-  it('С-21: absent at entry, a file appears, then an edit: the file is copied aside, ours written, the user told once', async () => {
+  it('absent at entry, a file appears, then an edit: copied aside, ours written, the user told once', async () => {
     const world = await createWorld({ index: noIndex, contracts: null });
 
     await world.open().contracts.enter();
@@ -315,7 +315,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(backup(await world.names())).toHaveLength(1);
   });
 
-  it('С-21 control: absent at entry and nothing appears: no copy, no message', async () => {
+  it('control: absent at entry and nothing appears: no copy, no message', async () => {
     const world = await createWorld({ index: noIndex, contracts: null });
 
     await world.open().contracts.enter();
@@ -326,7 +326,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(world.contractsWriteCalls()).toHaveLength(1);
   });
 
-  it('С-21: a newer-version file appears over an absent base: С-09 wins, no copy and no write of C', async () => {
+  it('a newer-version file appears over an absent base: newer version wins, no copy and no write of C', async () => {
     const world = await createWorld({ index: noIndex, contracts: null });
 
     await world.open().contracts.enter();
@@ -340,7 +340,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(world.open().persistence.status).toBe('error');
   });
 
-  it('С-21 via start over for missing: a file that appeared meanwhile is copied aside and the user told', async () => {
+  it('start over for missing: a file that appeared meanwhile is copied aside and the user told', async () => {
     const world = await createWorld({ contracts: null });
 
     await world.open().contracts.enter();
@@ -359,7 +359,7 @@ describe('session contracts: table 3.2.6 (CT-T4)', () => {
     expect(parse(await world.onDisk())['edges']).toEqual({});
   });
 
-  it('С-22: the read is held and the user goes back: unloaded; the late text is not installed; entering again reads anew', async () => {
+  it('read held, user goes back: unloaded; the late text is not installed; entering again reads anew', async () => {
     const world = await createWorld();
     const held = world.storage.hold('readText', (path) => path === world.contractsPath);
     const entering = world.open().contracts.enter();

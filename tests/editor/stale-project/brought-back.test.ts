@@ -33,7 +33,7 @@ async function created(stage: Stage) {
   return (await stage.world.entries()).find((entry) => entry.name === 'New')?.id;
 }
 
-describe.each([false, true])('S-39 the entry of X is brought back, autosave %s', (autosave) => {
+describe.each([false, true])('the entry of X is brought back, autosave %s', (autosave) => {
   it.each(names)('the user %s: the contracts of the window lie beside it', async (name) => {
     const stage = await edited({ autosave });
     const doc = docOf(stage);
@@ -60,7 +60,7 @@ describe.each([false, true])('S-39 the entry of X is brought back, autosave %s',
   });
 });
 
-describe('the file beside it by the rules of G-28', () => {
+describe('the contracts file beside the entry that is brought back', () => {
   it.each(names)(
     'the user %s: an equal file is not written, a changed one is copied',
     async (name) => {
@@ -111,7 +111,7 @@ function expectLeftUnsaved(stage: Stage) {
   expect(stage.open().persistence.hasSettledContracts()).toBe(false);
 }
 
-describe('the contracts are refused (K-8)', () => {
+describe('the contracts are refused', () => {
   it.each(names)(
     'the user %s: X stays open, unsaved, with the reason, and nothing is a half',
     async (name) => {

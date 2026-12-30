@@ -20,7 +20,7 @@ function response(status: number, extra = {}) {
   return { id: `r_${status}`, status, ...extra };
 }
 
-describe('describeContract: a row of the table of FR-12', () => {
+describe('describeContract: a row of the table', () => {
   it('HTTP: method and path, codes ascending - the successful apart from errors', () => {
     const description = describeRaw(
       http({ title: 'Выдача токена', responses: [response(401), response(200), response(400)] }),
@@ -53,7 +53,7 @@ describe('describeContract: a row of the table of FR-12', () => {
   });
 
   it.each(['server-streaming', 'bidi-streaming'])(
-    'gRPC: %s without a response name and statuses keeps the stream arrow and the call kind (FR-12, FR-52)',
+    'gRPC: %s without a response name and statuses keeps the stream arrow and the call kind',
     (call) => {
       const description = describeRaw(
         { id: 'c', form: 'grpc', service: 'feed.v1.Feed', method: 'Watch', call },
@@ -127,7 +127,7 @@ describe('describeContract: a row of the table of FR-12', () => {
   });
 });
 
-describe('describeContract: the title (FR-15, 4.2)', () => {
+describe('describeContract: the title', () => {
   it('is the name when there is one', () => {
     expect(describeRaw(http({ title: 'Name' })).title).toBe('Name');
   });
@@ -144,7 +144,7 @@ describe('describeContract: the title (FR-15, 4.2)', () => {
 });
 
 describe('describeContract: flags', () => {
-  it('incomplete: set by an empty required part and tells which (FR-15)', () => {
+  it('incomplete: set by an empty required part and tells which', () => {
     const empty = describeRaw(http({ path: '' }));
 
     expect(empty.flags.isIncomplete).toBe(true);
@@ -155,7 +155,7 @@ describe('describeContract: flags', () => {
     expect(full.missing).toEqual([]);
   });
 
-  it('exampleNotJson: any example that does not parse; text that is not JSON does not stop anything (FR-16, FR-29)', () => {
+  it('exampleNotJson: any example that does not parse; text that is not JSON does not stop anything', () => {
     expect(describeRaw(http({ example: '{"a": 1}' })).flags.hasBrokenExample).toBe(false);
     expect(describeRaw(http({ example: 'login=a&password=b' })).flags.hasBrokenExample).toBe(true);
     expect(describeRaw(http({ example: '{"a": 1,}' })).flags.hasBrokenExample).toBe(true);
@@ -198,7 +198,7 @@ describe('describeContract: flags', () => {
     ).toBe(true);
   });
 
-  it('formMismatch: the form against the type of the edge (FR-91); an unknown edge type means generic', () => {
+  it('formMismatch: the form against the type of the edge; an unknown edge type means generic', () => {
     expect(describeRaw(http(), 'http').flags.hasFormMismatch).toBe(false);
     expect(describeRaw(http(), 'grpc').flags.hasFormMismatch).toBe(true);
     expect(describeRaw(http(), 'soap').flags.hasFormMismatch).toBe(true);
@@ -220,7 +220,7 @@ describe('describeContract: flags', () => {
   });
 });
 
-describe('describeContract: a contract that cannot be read (FR-95)', () => {
+describe('describeContract: a contract that cannot be read', () => {
   const UNKNOWN_FORMS = [
     ['an unknown form', { id: 'c', form: 'graphql', title: 'Заказы', x: 1 }, 'graphql', 'Заказы'],
     ['a damaged one', http({ method: 3, title: 'Сломан' }), 'http', 'Сломан'],
@@ -284,7 +284,7 @@ describe('describeContract: warnings', () => {
   });
 });
 
-describe('describeContract: the verdict on a long example is kept (NFR-06)', () => {
+describe('describeContract: the verdict on a long example is kept', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const long = (seed: number) =>

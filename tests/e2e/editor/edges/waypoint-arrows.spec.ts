@@ -117,7 +117,7 @@ async function expectSilentUndo(page: Page): Promise<void> {
   );
   const said = await announced(page);
 
-  expect(said, `объявлено: ${JSON.stringify(said)}`).toEqual([]);
+  expect(said, `announced: ${JSON.stringify(said)}`).toEqual([]);
 
   await page.evaluate(() => {
     const region = document.createElement('div');
@@ -131,7 +131,7 @@ async function expectSilentUndo(page: Page): Promise<void> {
   await page.evaluate(() => document.querySelector('body > [role=status]:last-child')!.remove());
 }
 
-test('SSD-195 S-1: удержанная стрелка отменяется одним нажатием', async ({ page }) => {
+test('a held arrow is undone with one press', async ({ page }) => {
   await open(page);
   await selectNode(page, nodeByName(page, 'Alpha'));
   await setName(page, 'Renamed');
@@ -163,9 +163,7 @@ test('SSD-195 S-1: удержанная стрелка отменяется од
   await expect(undoButton(page)).toBeDisabled();
 });
 
-test('SSD-195 S-4: сохранение между двумя удержаниями и Tab на другую ручку начинают новый шаг', async ({
-  page,
-}) => {
+test('a save between two holds and Tab to another handle start a new step', async ({ page }) => {
   await open(page);
   await tabToHandle(page);
   await holdKey(page, 'ArrowRight', 2);
@@ -202,7 +200,7 @@ test('SSD-195 S-4: сохранение между двумя удержания
   await expect(undoButton(page)).toBeDisabled();
 });
 
-test('SSD-195 с SSD-837: лист стал занят посреди удержания, нажатия занятости шагов не добавляют', async ({
+test('the sheet became busy in mid-hold, presses during the busy time add no steps', async ({
   page,
 }) => {
   await open(page);

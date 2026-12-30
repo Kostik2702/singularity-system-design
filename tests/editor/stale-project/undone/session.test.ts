@@ -65,7 +65,7 @@ async function during(stage: Stage, act: () => Promise<unknown>, meanwhile: () =
   await done;
 }
 
-describe('S-1 "Undo" after the record came back: unsaved, and the save puts the contracts there', () => {
+describe('"Undo" after the record came back: unsaved, and the save puts the contracts there', () => {
   const WAYS: Record<string, (stage: Stage) => Promise<unknown>> = {
     ...Object.fromEntries(
       Object.entries(ACTIONS).map(([name, act]) => [
@@ -104,7 +104,7 @@ describe('S-1 "Undo" after the record came back: unsaved, and the save puts the 
   });
 });
 
-describe('S-2 the edit is undone earlier, or redone', () => {
+describe('the edit is undone earlier, or redone', () => {
   it('undone before the action: the contracts lie there with it', async () => {
     const stage = await three();
 
@@ -140,7 +140,7 @@ describe('S-2 the edit is undone earlier, or redone', () => {
   });
 });
 
-describe('S-3 the autosave puts them there', () => {
+describe('the autosave puts them there', () => {
   it('on: within 1.2 s of the undoing, and then nothing more', async () => {
     vi.useFakeTimers();
     const stage = await undone({ autosave: true });
@@ -181,7 +181,7 @@ interface Repeat {
   go: (stage: Stage) => Promise<unknown>;
 }
 
-describe('S-6 a write is refused', () => {
+describe('a write is refused', () => {
   const refusedAt = (stage: Stage) => stage.storage.break('writeText', CONTRACTS_PATH_X);
 
   const REPEATS: Repeat[] = [
@@ -268,7 +268,7 @@ describe('S-6 a write is refused', () => {
   });
 });
 
-describe('S-7 the edit stands: the action asks nothing of the contracts, the save writes them as before', () => {
+describe('the edit stands: the action asks nothing of the contracts, the save writes them as before', () => {
   it.each([
     ['there', 'renames X'],
     ['there', 'deletes D'],
@@ -290,7 +290,7 @@ describe('S-7 the edit stands: the action asks nothing of the contracts, the sav
   });
 });
 
-describe('S-8 a document without contracts', () => {
+describe('a document without contracts', () => {
   const remove = (stage: Stage) =>
     stage.dispatch({ type: 'removeContract', edgeId: 'e_1', contractId: 'c_1' });
 
@@ -338,7 +338,7 @@ describe('S-8 a document without contracts', () => {
   );
 });
 
-describe('S-9 an edge is reversed, nothing is saved, and the record comes back', () => {
+describe('an edge is reversed, nothing is saved, and the record comes back', () => {
   it.each([true, false])('undone: %s', async (isUndone) => {
     const stage = await three();
 
@@ -386,7 +386,7 @@ describe('S-9 an edge is reversed, nothing is saved, and the record comes back',
   });
 });
 
-describe('S-10 a way out instead of the save', () => {
+describe('a way out instead of the save', () => {
   it('for the projects, "Save"', async () => {
     const stage = await undone();
 
@@ -476,7 +476,7 @@ describe('S-10 a way out instead of the save', () => {
   });
 });
 
-describe('S-11 the view of the contracts is left', () => {
+describe('the view of the contracts is left', () => {
   it('before "Undo": the document stays until it is saved, then it goes and is read again', async () => {
     const stage = await returned();
 
@@ -505,7 +505,7 @@ describe('S-11 the view of the contracts is left', () => {
   });
 });
 
-describe('S-12 no schema was lost', () => {
+describe('no schema was lost', () => {
   it('Z is renamed over an edit that is undone: the calls of a rename, "saved", and no call more', async () => {
     const stage = await three();
 

@@ -63,7 +63,7 @@ async function yIsWritable(world: World, box: { idY: string; two?: Window }) {
 }
 
 it.each(['W', 'Y'])(
-  'S-24 two windows create a schema of one name at once, the id of %s is in x.json',
+  'two windows create a schema of one name at once, the id of %s is in x.json',
   async (inside) => {
     const world = await memoryWorld([SCHEMA_Z]);
     const one = await world.open();
@@ -101,7 +101,7 @@ it.each(['W', 'Y'])(
   },
 );
 
-it.each(WHEN)('S-40 the path of X is taken %s of a save: X moves to a free name', async (when) => {
+it.each(WHEN)('the path of X is taken %s of a save: X moves to a free name', async (when) => {
   const world = await memoryWorld();
   const one = await world.open();
   const box = boxOf();
@@ -129,7 +129,7 @@ it.each(WHEN)('S-40 the path of X is taken %s of a save: X moves to a free name'
   expect(await world.markIn(SCHEMA_X.id)).toBe('edit');
 });
 
-it.each(WHEN)('S-41 the path of X is taken %s of a rename: refused', async (when) => {
+it.each(WHEN)('the path of X is taken %s of a rename: refused', async (when) => {
   const world = await memoryWorld();
   const one = await world.open();
   const box = boxOf();
@@ -156,7 +156,7 @@ it.each(WHEN)('S-41 the path of X is taken %s of a rename: refused', async (when
   await world.healthy();
 });
 
-describe('S-42 the path of X is taken in the middle of a write of its contracts', () => {
+describe('the path of X is taken in the middle of a write of its contracts', () => {
   const acts: [string, (one: Window) => Promise<unknown>][] = [
     ['written', (one) => one.contracts(SCHEMA_X.id, '/edit')],
     ['started over', (one) => one.startOver(SCHEMA_X.id)],

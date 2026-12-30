@@ -82,8 +82,8 @@ const LOOP_WORLD: World = {
   ],
 };
 
-test.describe('SSD-734: разворот связи', () => {
-  test('R1: «⇄ Reverse» — B → A на листе и в панели, контрактов столько же, «Unsaved», выделение на связи', async ({
+test.describe('edge reversal', () => {
+  test('"⇄ Reverse": B → A on sheet and panel, same number of contracts, "Unsaved", the edge stays selected', async ({
     page,
   }) => {
     await openAuthEdge(page);
@@ -112,7 +112,7 @@ test.describe('SSD-734: разворот связи', () => {
     );
   });
 
-  test('R2: отмена в виде схемы — «Undone: …, back to A → B», повтор — «Redone: …, now B → A»', async ({
+  test('undo in the schema view: "Undone: …, back to A → B", redo: "Redone: …, now B → A"', async ({
     page,
   }) => {
     await openAuthEdge(page);
@@ -140,7 +140,7 @@ test.describe('SSD-734: разворот связи', () => {
     await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
   });
 
-  test('R3: вид контрактов этой связи после разворота — отмена недоступна, подсказка FR-84; на схеме шаг цел', async ({
+  test('contracts view of this edge after reversal: undo unavailable, a tooltip says why; in the schema the step is intact', async ({
     page,
   }) => {
     await openAuthEdge(page);
@@ -166,7 +166,7 @@ test.describe('SSD-734: разворот связи', () => {
     );
   });
 
-  test('R4: петля — кнопка aria-disabled, фокус Tab доходит, подсказка через aria-describedby, Enter/Space ничего не меняют', async ({
+  test('self-loop: button aria-disabled, Tab reaches it, tooltip via aria-describedby, Enter/Space change nothing', async ({
     page,
   }) => {
     await openWorld(page, LOOP_WORLD);
@@ -185,7 +185,7 @@ test.describe('SSD-734: разворот связи', () => {
       );
     }
 
-    expect(isReached, 'Tab дошёл до кнопки').toBe(true);
+    expect(isReached, 'Tab reached the button').toBe(true);
     const before = await byTestId(page, 'canvas-edge').evaluateAll((elements) =>
       elements.map((element) => element.getAttribute('aria-label')),
     );
@@ -207,7 +207,7 @@ test.describe('SSD-734: разворот связи', () => {
     await expect(reverseButton(page)).not.toHaveAttribute('aria-disabled', 'true');
   });
 
-  test('R5: двойник — разворот даёт связь, совпадающую с обратной: сообщение, обе связи остаются', async ({
+  test('duplicate: reversal gives an edge matching the opposite one: a message, both edges stay', async ({
     page,
   }) => {
     await openWorld(page, TWIN_WORLD);
@@ -223,7 +223,7 @@ test.describe('SSD-734: разворот связи', () => {
     await expect(byTestId(page, 'canvas-edge')).toHaveCount(2);
   });
 
-  test('R6: связь без контрактов — разворот работает, отмена без сообщения', async ({ page }) => {
+  test('an edge without contracts: reversal works, undo without a message', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Auth Service', 'Billing');
     await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (0)');
@@ -250,7 +250,7 @@ test.describe('SSD-734: разворот связи', () => {
     await expect(status(page, UNDONE)).toHaveCount(1);
   });
 
-  test('R9: под окном настроек Ctrl/Cmd+Z не отменяет разворот; после закрытия отмена работает', async ({
+  test('Ctrl/Cmd+Z under the settings dialog does not undo the reversal; after closing undo works', async ({
     page,
   }) => {
     await openAuthEdge(page);
@@ -270,7 +270,7 @@ test.describe('SSD-734: разворот связи', () => {
     );
   });
 
-  test('R10: отмена по event.code при русской раскладке (key «я», code KeyZ)', async ({ page }) => {
+  test('undo by event.code with the Russian layout (key "я", code KeyZ)', async ({ page }) => {
     await openAuthEdge(page);
     await reverseButton(page).click();
     await expectEnds(page, 'Auth Service', 'Web App');
@@ -292,11 +292,11 @@ test.describe('SSD-734: разворот связи', () => {
   });
 
   for (const theme of ['light', 'dark'] as const satisfies readonly ThemeChoice[]) {
-    for (const kind of ['обычная', 'петля'] as const) {
-      test(`R7: axe, панель связи с кнопкой (${kind}), тема ${theme}: нет нарушений`, async ({
+    for (const kind of ['plain edge', 'self-loop'] as const) {
+      test(`axe, edge panel with the button (${kind}), ${theme} theme: no violations`, async ({
         page,
       }) => {
-        if (kind === 'обычная') {
+        if (kind === 'plain edge') {
           await openAuthEdge(page);
         } else {
           await openWorld(page, LOOP_WORLD);
@@ -346,9 +346,7 @@ test.describe('SSD-734: разворот связи', () => {
     }
   }
 
-  test('R8: после сохранения и повторного открытия схема развёрнута (файл и лист)', async ({
-    page,
-  }) => {
+  test('after save and reopen the schema stays reversed (file and sheet)', async ({ page }) => {
     const contractsPath = await openAuthEdge(page);
 
     await setAutosave(page, { isOn: true });

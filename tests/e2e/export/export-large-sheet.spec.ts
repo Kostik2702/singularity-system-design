@@ -189,7 +189,10 @@ async function picture(page: Page, sheet: Sheet): Promise<{ seen: Seen; bytes: n
   const files = await writtenFiles(page, '.png');
 
   expect(files).toHaveLength(1);
-  await expect(page.locator('[data-testid=export-sheet]'), 'лист картинки убран').toHaveCount(0);
+  await expect(
+    page.locator('[data-testid=export-sheet]'),
+    'the sheet of the picture is removed',
+  ).toHaveCount(0);
   const { bytes } = files[0]!;
 
   return { seen: await look(page, bytes, fill), bytes };
@@ -206,7 +209,7 @@ const CASES: {
   least: number;
 }[] = [
   {
-    name: 'узлы на -8000, 0 и 7992, 0, связь между ними с подписью',
+    name: 'nodes at -8000, 0 and 7992, 0, joined by a labelled edge',
     sheet: {
       nodes: [
         { id: 'A', x: -8000, y: 0 },
@@ -219,7 +222,7 @@ const CASES: {
     least: 1,
   },
   {
-    name: 'узлы на 0, -8000 и 0, 7992, нижний Note',
+    name: 'nodes at 0, -8000 and 0, 7992, the lower one a Note',
     sheet: {
       nodes: [
         { id: 'A', x: 0, y: -8000 },
@@ -230,7 +233,7 @@ const CASES: {
     least: 1,
   },
   {
-    name: 'узлы на -8000, 0 и -8000, 300, у связи излом на 7992, 150',
+    name: 'nodes at -8000, 0 and -8000, 300, with an edge bend at 7992, 150',
     sheet: {
       nodes: [
         { id: 'A', x: -8000, y: 0 },
@@ -243,7 +246,7 @@ const CASES: {
     least: 1,
   },
   {
-    name: 'узлы на -8000, 0 и 7992, 0, у правого петля с подписью в 240 точек',
+    name: 'nodes at -8000, 0 and 7992, 0, the right one with a self-loop and a 240 px label',
     sheet: {
       nodes: [
         { id: 'A', x: -8000, y: 0 },
@@ -256,7 +259,7 @@ const CASES: {
     least: 1,
   },
   {
-    name: 'узлы на -8000, 0, 7992, 0 и 7992, 300, между правыми три связи с подписями',
+    name: 'nodes at -8000, 0, 7992, 0 and 7992, 300, three labelled edges between the right ones',
     sheet: {
       nodes: [
         { id: 'A', x: -8000, y: 0 },
@@ -275,7 +278,7 @@ const CASES: {
     least: 1,
   },
   {
-    name: 'G-16: длинные подписи на обходах сразу у обоих краёв',
+    name: 'long labels on detours at both sides at once',
     sheet: {
       nodes: [
         { id: 'A', x: -8000, y: 0 },
@@ -294,17 +297,19 @@ const CASES: {
   },
 ];
 
-test.describe('S-11 PNG самой большой схемы не ужимается', () => {
+test.describe('the PNG of the largest schema is not scaled down', () => {
   for (const testCase of CASES) {
     test(testCase.name, async ({ page }) => {
       const { seen } = await picture(page, testCase.sheet);
 
       test.info().annotations.push({ type: 'seen', description: JSON.stringify(seen) });
       expect(Math.max(seen.width, seen.height)).toBeLessThanOrEqual(16384);
-      expect(seen.nodes, 'все узлы целиком (Note залит другим цветом)').toHaveLength(testCase.ends);
+      expect(seen.nodes, 'all nodes are whole (the Note has another fill colour)').toHaveLength(
+        testCase.ends,
+      );
 
       for (const node of seen.nodes) {
-        expect(node.width + BORDER, 'ширина узла на картинке').toBeGreaterThanOrEqual(
+        expect(node.width + BORDER, 'the node width in the picture').toBeGreaterThanOrEqual(
           184 * testCase.least,
         );
       }
@@ -313,7 +318,7 @@ test.describe('S-11 PNG самой большой схемы не ужимает
         const [axis, gap] = testCase.apart;
         const at = seen.nodes.map((node) => (axis === 'x' ? node.left : node.top));
 
-        expect(Math.max(...at) - Math.min(...at), 'масштаб по расстоянию').toBeGreaterThanOrEqual(
+        expect(Math.max(...at) - Math.min(...at), 'the scale by distance').toBeGreaterThanOrEqual(
           gap * testCase.least,
         );
       }
@@ -326,13 +331,15 @@ test.describe('S-11 PNG самой большой схемы не ужимает
 
       expect(seen.ink.top).toBeGreaterThan(0);
       expect(seen.ink.bottom).toBeLessThan(seen.height - 1);
-      expect(seen.stamp, 'рамка штампа, 320 точек, целиком').toBeGreaterThanOrEqual(
+      expect(seen.stamp, 'the title block frame, 320 px, is whole').toBeGreaterThanOrEqual(
         318 * testCase.least,
       );
     });
   }
 
-  test('контроль: узлы на 0 и 20000 ужаты, и та же проверка это видит', async ({ page }) => {
+  test('control: nodes at 0 and 20000 are scaled down, and the same check sees it', async ({
+    page,
+  }) => {
     const { seen } = await picture(page, {
       nodes: [
         { id: 'A', x: 0, y: 0 },
@@ -348,11 +355,11 @@ test.describe('S-11 PNG самой большой схемы не ужимает
   });
 });
 
-test.describe('S-12 лист не больше 8192 рисуется в прежней рамке, с запасом', () => {
+test.describe('a sheet of up to 8192 is drawn in the same frame as before, with a margin', () => {
   // `width`: (span of the nodes) x 1.25 + 96, at least 352; density 2
   for (const [name, sheet, width] of [
     [
-      'обычная',
+      'plain',
       {
         nodes: [
           { id: 'A', x: 0, y: 0 },
@@ -366,9 +373,9 @@ test.describe('S-12 лист не больше 8192 рисуется в преж
       },
       926,
     ],
-    ['пустая', { nodes: [] }, 352],
+    ['empty', { nodes: [] }, 352],
     [
-      'узлы на 0 и 6288: лист 8186',
+      'nodes at 0 and 6288: a sheet of 8186',
       {
         nodes: [
           { id: 'A', x: 0, y: 0 },
@@ -386,7 +393,7 @@ test.describe('S-12 лист не больше 8192 рисуется в преж
   }
 });
 
-test('большой лист не нарисовался: ошибка видна, файла и скрытого листа нет, повтор пишет картинку', async ({
+test('a large sheet fails to draw: the error shows, no file or hidden sheet remains, a retry writes the picture', async ({
   page,
 }) => {
   await seedProjects(page, [

@@ -60,7 +60,7 @@ function node(page: Page) {
 }
 
 for (const isRefused of [true, false]) {
-  test(`имя записывает нажатие на узел, узел отпущен, пока контракты пишутся (первая запись отказала: ${isRefused}): лист не сохранён без спроса`, async ({
+  test(`a node press writes the name, released during contract writes (first failed: ${isRefused}): no unasked sheet save`, async ({
     page,
   }) => {
     const paths = await renaming(page);
@@ -88,7 +88,7 @@ for (const isRefused of [true, false]) {
     await page.mouse.up();
     const moved = (await node(page).boundingBox())!;
 
-    expect(moved.x - box.x, 'узел сдвинут: перетаскивание дошло до листа').toBeGreaterThan(20);
+    expect(moved.x - box.x, 'the node moved: the drag reached the sheet').toBeGreaterThan(20);
     await expect(status(page)).not.toHaveAttribute('data-state', 'saving', { timeout: 15_000 });
     await setDelay(page, 0);
     expect(await placeOf(page, paths)).toBe(x);
@@ -99,7 +99,9 @@ for (const isRefused of [true, false]) {
   });
 }
 
-test('пока контракты пишутся, кнопки, поля и клавиши экрана ничего не меняют', async ({ page }) => {
+test('while contracts are written, screen buttons, fields and keys change nothing', async ({
+  page,
+}) => {
   const paths = await renaming(page);
 
   await clickEdge(page, 'e_oq');

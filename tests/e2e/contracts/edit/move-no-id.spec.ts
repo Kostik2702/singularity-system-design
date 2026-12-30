@@ -71,7 +71,7 @@ const CASES: {
   file: unknown[];
 }[] = [
   {
-    name: 'E1 [null,c1,c2] Up c1 -> [c1,null,c2]',
+    name: '[null,c1,c2] Up c1 → [c1,null,c2]',
     records: [
       null,
       createHttpEntry('c1', { title: 'One' }),
@@ -83,7 +83,7 @@ const CASES: {
     file: ['c1', null, 'c2'],
   },
   {
-    name: 'E2 [c1,0,c2] Down c1 -> [0,c1,c2]',
+    name: '[c1,0,c2] Down c1 → [0,c1,c2]',
     records: [createHttpEntry('c1', { title: 'One' }), 0, createHttpEntry('c2', { title: 'Two' })],
     at: 0,
     button: DOWN,
@@ -91,7 +91,7 @@ const CASES: {
     file: [0, 'c1', 'c2'],
   },
   {
-    name: 'E3 [c1,0,c2] Up c2 -> [c1,c2,0]',
+    name: '[c1,0,c2] Up c2 → [c1,c2,0]',
     records: [createHttpEntry('c1', { title: 'One' }), 0, createHttpEntry('c2', { title: 'Two' })],
     at: 2,
     button: UP,
@@ -101,7 +101,7 @@ const CASES: {
 ];
 
 for (const testCase of CASES) {
-  test(`${testCase.name}: экран, файл после сохранения, Undo`, async ({ page }) => {
+  test(`${testCase.name}: screen, file after saving, Undo`, async ({ page }) => {
     const contractsPath = await open(page, testCase.records);
     const before = await names(page);
     const fileBefore = shapeOf(JSON.stringify({ edges: { e_web_auth: testCase.records } }));

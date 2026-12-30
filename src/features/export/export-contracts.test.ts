@@ -138,7 +138,7 @@ async function failureOf(promise: Promise<unknown>): Promise<ExportError> {
 }
 
 describe('the contracts of the current schema (3.6)', () => {
-  it('S-17.13: the document the session lends goes into the spec, with its section', async () => {
+  it('the document the session lends goes into the spec, with its section', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Orders']);
 
@@ -156,7 +156,7 @@ describe('the contracts of the current schema (3.6)', () => {
     expect(text).toContain('Edited, unsaved');
   });
 
-  it('with no contracts the spec is the same as before they existed (FR-102)', async () => {
+  it('with no contracts the spec is the same as before they existed', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Orders']);
     const bare = exportSchemaMarkdown(made.schemas[0]!, LABELS);
@@ -176,7 +176,7 @@ describe('the contracts of the current schema (3.6)', () => {
     ['io', 'io'],
     ['contracts_path_conflict', 'conflict'],
   ] as const)(
-    'S-17.11: %s of the session is the reason %s, with the path of C and no file',
+    '%s of the session is the reason %s, with the path of C and no file',
     async (code, reason) => {
       const storage = new MemoryStorage();
       const made = await makeProject(storage, ['Orders']);
@@ -255,7 +255,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
     expect(await storage.readText('/out/gamma.md')).toContain('Gamma contract');
   });
 
-  it('S-17.6: the index of the project is the one of a project without contracts (FR-108)', async () => {
+  it('the index of the project is the one of a project without contracts', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta']);
 
@@ -273,7 +273,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
     expect(index.match(/^- \[/gm)).toHaveLength(manifest.schemas.length);
   });
 
-  it('S-17.12: a corrupt file of the second schema stops the export with its path and name; no index', async () => {
+  it('a corrupt file of the second schema stops the export with its path and name; no index', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta']);
 
@@ -488,7 +488,7 @@ describe('the whole project, one schema at a time (3.6)', () => {
   });
 });
 
-describe('pictures do not read the contracts (FR-111)', () => {
+describe('pictures do not read the contracts', () => {
   it.each(['png', 'svg'] as const)(
     '%s: no file of contracts is read and the session is not asked',
     async (format) => {

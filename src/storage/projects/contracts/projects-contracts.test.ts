@@ -63,7 +63,7 @@ async function projectWith(
   return { dir: created.dir, manifest: { ...created.manifest, schemas } };
 }
 
-describe('openProject leaves every contracts file alone (SSD-804)', () => {
+describe('openProject leaves every contracts file alone', () => {
   it.each([
     ['of a schema that is not in the project', ORPHAN],
     ['of a schema of the project under another name', contractsText('sch_0')],
@@ -231,7 +231,7 @@ describe.each(['stra\u1e9ee', 'stra\u00dfe'])(
 );
 
 describe('createSchema and the contracts files', () => {
-  it('writes the schema file only: no contracts file is created (FR-96)', async () => {
+  it('writes the schema file only: no contracts file is created', async () => {
     const storage = new MemoryStorage();
     const project = unwrap(
       await createProject(storage, { root: ROOT, name: 'Chat App' }, clockAt(FIRST_DAY)),
@@ -350,7 +350,7 @@ describe('deleteSchema and the contracts file', () => {
     expect(await names(storage)).toEqual(['other.json']);
   });
 
-  it('a failed removal of the contracts file does not fail the deletion; the next open leaves it (SSD-804)', async () => {
+  it('a failed removal of the contracts file does not fail the deletion; the next open leaves it', async () => {
     const { storage, project } = await setup();
 
     storage.failOn('remove', { match: (path) => path.endsWith('orders.contracts.json') });
@@ -447,7 +447,7 @@ describe('deleteSchema keeps a contracts file that a schema still in the project
   });
 });
 
-describe('deleteSchema looks inside the contracts file before it removes it (FR-8, FR-9, FR-12)', () => {
+describe('deleteSchema looks inside the contracts file before it removes it', () => {
   const contractsPath = `${SCHEMAS}/b.contracts.json`;
   /** Schemas A (`sch_0`) and B (`sch_1`); the contracts file of the name of B holds `content`. */
   const setup = async (content: string) => {
@@ -530,7 +530,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
     ['of "constructor"', contractsText('constructor')],
     ['of a gone schema in a newer format', '{"formatVersion":9,"schemaId":"sch_gone"}'],
     ['of a gone schema with the deleted id as `id`', '{"id":"sch_1","schemaId":"sch_gone"}'],
-  ])('a file %s stays byte for byte, no copy (FR-4, SSD-804)', async (_label, content) => {
+  ])('a file %s stays byte for byte, no copy', async (_label, content) => {
     const { storage, project } = await setup(content);
     const deleted = unwrap(
       await deleteSchema({ adapter: storage, project }, 'sch_1', clockAt(FIRST_DAY)),
@@ -571,7 +571,7 @@ describe('deleteSchema looks inside the contracts file before it removes it (FR-
 });
 
 describe('renameSchema and the contracts file', () => {
-  it('does not touch the contracts file: the file name stays, the file stays bound (FR-94)', async () => {
+  it('does not touch the contracts file: the file name stays, the file stays bound', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
     const project = await projectWith(storage, ['schemas/orders.json'], ['orders.contracts.json']);
 

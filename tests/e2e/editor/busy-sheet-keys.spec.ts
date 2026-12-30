@@ -184,10 +184,10 @@ function returnsTo(name: string) {
 }
 
 const ROWS: Row[] = [
-  { title: 'новое имя схемы, Enter', what: 'node', key: 'Backspace', act: rename, back: stays },
-  { title: 'новое имя схемы, Enter', what: 'edge', key: 'Delete', act: rename, back: stays },
+  { title: 'a new schema name, Enter', what: 'node', key: 'Backspace', act: rename, back: stays },
+  { title: 'a new schema name, Enter', what: 'edge', key: 'Delete', act: rename, back: stays },
   {
-    title: 'новое имя схемы, щелчок по узлу A',
+    title: 'a new schema name, click on node A',
     what: 'node',
     key: 'Delete',
     act: async (page) => {
@@ -197,7 +197,7 @@ const ROWS: Row[] = [
     back: stays,
   },
   {
-    title: 'удалена другая схема',
+    title: 'another schema deleted',
     what: 'edge',
     key: 'Backspace',
     hasSecond: true,
@@ -205,7 +205,7 @@ const ROWS: Row[] = [
     back: stays,
   },
   {
-    title: 'создана схема, возврат к первой',
+    title: 'a schema created, back to the first',
     what: 'node',
     key: 'Delete',
     act: async (page) => {
@@ -216,7 +216,7 @@ const ROWS: Row[] = [
     back: returnsTo(FIRST),
   },
   {
-    title: 'открыта другая схема, возврат к первой',
+    title: 'another schema opened, back to the first',
     what: 'node',
     key: 'Delete',
     hasSecond: true,
@@ -224,7 +224,7 @@ const ROWS: Row[] = [
     back: returnsTo(FIRST),
   },
   {
-    title: 'уход к проектам при автосохранении, проект открыт снова',
+    title: 'left for the projects with autosave, the project reopened',
     what: 'edge',
     key: 'Delete',
     isDirty: true,
@@ -237,7 +237,7 @@ const ROWS: Row[] = [
     },
   },
   {
-    title: 'новое имя схемы, до конца записи щелчок по другой схеме, возврат',
+    title: 'a new schema name, a click on another schema before the write ends, back',
     what: 'node',
     key: 'Delete',
     hasSecond: true,
@@ -255,9 +255,9 @@ const ROWS: Row[] = [
   },
 ];
 
-test.describe('SSD-837 S-1: Delete и Backspace на занятом листе ничего не удаляют', () => {
+test.describe('Delete and Backspace delete nothing on a busy sheet', () => {
   for (const [i, row] of ROWS.entries()) {
-    test(`строка ${i + 1}: ${row.title}; ${row.what}, ${row.key}`, async ({ page }) => {
+    test(`row ${i + 1}: ${row.title}; ${row.what}, ${row.key}`, async ({ page }) => {
       await openWorld(page, WORLD);
       await setAutosave(page, { isOn: true });
 
@@ -291,16 +291,16 @@ test.describe('SSD-837 S-1: Delete и Backspace на занятом листе �
   }
 });
 
-test.describe('SSD-837 S-2: операция не удалась, лист вернулся', () => {
-  for (const op of ['удаление', 'переименование'] as const) {
-    test(`${op} открытой схемы с отказом записи`, async ({ page }) => {
+test.describe('the operation failed, the sheet came back', () => {
+  for (const op of ['deletion', 'rename'] as const) {
+    test(`${op} of the open schema with a refused write`, async ({ page }) => {
       await openWorld(page, WORLD);
       await select(page, 'node');
       const before = await sheetState(page);
 
       await setDelay(page, DELAY);
       await failNextWrite(page);
-      await (op === 'удаление' ? removeSchema(page, FIRST) : rename(page));
+      await (op === 'deletion' ? removeSchema(page, FIRST) : rename(page));
       await pressBusy(page, 'Delete');
       await endBusy(page);
       await expect(alertOf(page).first()).toBeVisible();
@@ -308,9 +308,9 @@ test.describe('SSD-837 S-2: операция не удалась, лист ве�
       // After a refusal the name field stays open and focused: Esc closes it and leaves the sheet selection alone
       const field = page.getByRole('textbox', { name: 'Diagram name' });
 
-      await expect(field).toHaveCount(op === 'переименование' ? 1 : 0);
+      await expect(field).toHaveCount(op === 'rename' ? 1 : 0);
 
-      if (op === 'переименование') {
+      if (op === 'rename') {
         await field.press('Escape');
       }
 
@@ -323,7 +323,7 @@ test.describe('SSD-837 S-2: операция не удалась, лист ве�
   }
 });
 
-test.describe('SSD-837 S-3: после занятости одно нажатие удаляет выделенное одним шагом', () => {
+test.describe('after the busy time one press deletes the selection in one step', () => {
   for (const [what, key, left] of [
     ['node', 'Delete', 2],
     ['edge', 'Backspace', 3],
@@ -349,7 +349,7 @@ test.describe('SSD-837 S-3: после занятости одно нажати�
   }
 });
 
-test('SSD-837 S-4: клавишу держат дольше, чем занят лист', async ({ page }) => {
+test('the key is held longer than the sheet is busy', async ({ page }) => {
   await openWorld(page, WORLD);
   await select(page, 'node');
   const before = await sheetState(page);
@@ -374,7 +374,7 @@ test('SSD-837 S-4: клавишу держат дольше, чем занят �
   await expect(byTestId(page, 'btn-undo')).toBeDisabled();
 });
 
-test('SSD-837 S-5: клавишу нажали до занятости, а отпустили во время неё', async ({ page }) => {
+test('the key is pressed before the busy time and released during it', async ({ page }) => {
   await openWorld(page, WORLD);
   await select(page, 'node');
   await page.keyboard.down('Delete');
@@ -389,13 +389,13 @@ test('SSD-837 S-5: клавишу нажали до занятости, а от�
   await expect(nodeByName(page, 'Charlie')).toHaveCount(1);
 });
 
-test.describe('SSD-837 S-6: сочетания и кнопка истории на занятом листе', () => {
+test.describe('shortcuts and the history button on a busy sheet', () => {
   for (const what of [
     'Control+z',
     'Control+Shift+z',
     'Control+y',
     'Control+a',
-    'Enter на «Отменить»',
+    'Enter on "Undo"',
   ]) {
     test(what, async ({ page }) => {
       await openWorld(page, WORLD);
@@ -432,9 +432,11 @@ test.describe('SSD-837 S-6: сочетания и кнопка истории н
   }
 });
 
-test.describe('SSD-837 S-7: клавиши, которые React Flow слушает на самом узле', () => {
+test.describe('keys that React Flow listens to on the node itself', () => {
   for (const what of ['node', 'box'] as const) {
-    test(`щелчок по ${what === 'node' ? 'узлу' : 'рамке'} начал запись`, async ({ page }) => {
+    test(`a click on the ${what === 'node' ? 'node' : 'frame'} started a write`, async ({
+      page,
+    }) => {
       await openWorld(page, WORLD);
       await select(page, what);
       const before = await sheetState(page);
@@ -464,18 +466,18 @@ test.describe('SSD-837 S-7: клавиши, которые React Flow слуша
   }
 });
 
-test.describe('SSD-837 S-9: палитра на занятом экране не добавляет узел', () => {
-  for (const how of ['Enter', 'Space', 'щелчок', 'перетаскивание'] as const) {
+test.describe('the palette adds no node on a busy screen', () => {
+  for (const how of ['Enter', 'Space', 'click', 'drag'] as const) {
     test(how, async ({ page }) => {
       await openWorld(page, WORLD);
       const before = await sheetState(page);
       const item = page.locator('[data-testid=palette-item][data-node-type=queue]');
       const go = async () => {
-        if (how === 'щелчок') {
+        if (how === 'click') {
           return item.click();
         }
 
-        if (how === 'перетаскивание') {
+        if (how === 'drag') {
           const from = (await item.boundingBox())!;
           const sheet = (await canvasOf(page).boundingBox())!;
 
@@ -509,7 +511,7 @@ test.describe('SSD-837 S-9: палитра на занятом экране не
   }
 });
 
-test('SSD-837 S-10: вход в контракты не отдаёт Delete спрятанному листу', async ({ page }) => {
+test('entering the contracts does not give Delete to the hidden sheet', async ({ page }) => {
   await openWorld(page, WORLD);
   await select(page, 'edge');
 
@@ -545,7 +547,7 @@ test('SSD-837 S-10: вход в контракты не отдаёт Delete сп
   await expect(nodes(page)).toHaveCount(3);
 });
 
-test('SSD-837: кнопка удаления в панели свойств на занятом экране', async ({ page }) => {
+test('the delete button in the inspector on a busy screen', async ({ page }) => {
   await openWorld(page, WORLD);
   await select(page, 'node');
   const before = await sheetState(page);

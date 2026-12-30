@@ -8,13 +8,13 @@ import { IconButton } from './icon-button';
 afterEach(cleanup);
 
 describe('IconButton', () => {
-  it('без aria-label - ошибка типов', () => {
+  it('omitting aria-label is a type error', () => {
     // @ts-expect-error aria-label is required
     render(<IconButton icon="plus" />);
     expect(screen.getByRole('button')).toBeTruthy();
   });
 
-  it('доступное имя берётся из aria-label, ref и атрибуты проброшены', () => {
+  it('the accessible name comes from aria-label, the ref and attributes are forwarded', () => {
     const ref = createRef<HTMLButtonElement>();
 
     render(<IconButton ref={ref} icon="plus" aria-label="Add node" data-testid="ib" />);
@@ -25,7 +25,7 @@ describe('IconButton', () => {
     expect(element.getAttribute('type')).toBe('button');
   });
 
-  it('размеры 30 и 24 (jsdom не считает вёрстку: размер закреплён именем токена)', () => {
+  it('sizes 30 and 24 (jsdom does no layout: the size is pinned by the token name)', () => {
     render(
       <>
         <IconButton icon="plus" aria-label="a" />
@@ -36,7 +36,7 @@ describe('IconButton', () => {
     expect(screen.getByRole('button', { name: 'b' }).className).toContain('size-control-xs');
   });
 
-  it('выключенная не вызывает обработчик, включённая вызывает', async () => {
+  it('a disabled button does not call the handler, an enabled one does', async () => {
     const onClick = vi.fn();
 
     render(
@@ -51,7 +51,7 @@ describe('IconButton', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('фокус клавишей Tab: элемент в :focus-visible и несёт общее кольцо focusRing; выключенная пропускается', async () => {
+  it('Tab focus: the element is :focus-visible with the shared focusRing; a disabled one is skipped', async () => {
     render(
       <>
         <IconButton icon="plus" aria-label="off" disabled />
@@ -69,7 +69,7 @@ describe('IconButton', () => {
     }
   });
 
-  it('radius sm заменяет rounded-md на rounded-sm', () => {
+  it('radius sm replaces rounded-md with rounded-sm', () => {
     render(
       <>
         <IconButton icon="plus" aria-label="a" />

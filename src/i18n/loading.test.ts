@@ -52,8 +52,8 @@ afterEach(() => {
   vi.doUnmock('./locales/uk.json');
 });
 
-describe('загрузка перевода', () => {
-  it('при импорте на экране en, файлы ru и uk не запрошены', () => {
+describe('translation loading', () => {
+  it('on import en is on screen, the ru and uk files are not requested', () => {
     expect(i18nModule.i18n.hasResourceBundle('ru', 'translation')).toBe(false);
     expect(i18nModule.i18n.hasResourceBundle('uk', 'translation')).toBe(false);
     expect(screen()).toEqual(['Save', 'en']);
@@ -61,7 +61,7 @@ describe('загрузка перевода', () => {
     expect(uk.requested).not.toHaveBeenCalled();
   });
 
-  it('до прихода файла прежние строки и lang, потом новые', async () => {
+  it('until the file arrives the former strings and lang, then the new ones', async () => {
     const chosen = i18nModule.setLanguage('ru');
 
     await vi.waitFor(() => expect(ru.requested).toHaveBeenCalled());
@@ -71,7 +71,7 @@ describe('загрузка перевода', () => {
     expect(screen()).toEqual(['Сохранить', 'ru']);
   });
 
-  it('последний выбор побеждает, даже если его файл пришёл раньше', async () => {
+  it('the last choice wins even if its file arrived earlier', async () => {
     const first = i18nModule.setLanguage('ru');
     const second = i18nModule.setLanguage('uk');
 
@@ -84,7 +84,7 @@ describe('загрузка перевода', () => {
     expect(screen()).toEqual(['Зберегти', 'uk']);
   });
 
-  it('загруженный язык после нового выбора не перебивает его', async () => {
+  it('a language loaded after a new choice does not override it', async () => {
     const first = i18nModule.setLanguage('ru');
 
     await i18nModule.setLanguage('en');
@@ -93,7 +93,7 @@ describe('загрузка перевода', () => {
     expect(screen()).toEqual(['Save', 'en']);
   });
 
-  it('уже загруженный язык включается в том же вызове и без файла', async () => {
+  it('an already loaded language switches on in the same call and without a file', async () => {
     const loaded = i18nModule.setLanguage('ru');
 
     ru.arrive();
@@ -105,7 +105,7 @@ describe('загрузка перевода', () => {
     expect(ru.requested).toHaveBeenCalledTimes(1);
   });
 
-  it('отказ не выходит наружу, на экране прежний язык, причина в консоли', async () => {
+  it('a refusal does not escape, the former language stays on screen, the reason is in the console', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const loaded = i18nModule.setLanguage('uk');
 
@@ -119,7 +119,7 @@ describe('загрузка перевода', () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining('"ru"'), expect.anything());
   });
 
-  it('предел: 2999 мс ещё ждём, на 3000 мс идём дальше на прежнем языке', async () => {
+  it('the limit: at 2999 ms still waiting, at 3000 ms moving on in the former language', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     vi.useFakeTimers();
@@ -137,7 +137,7 @@ describe('загрузка перевода', () => {
     expect(log).toHaveBeenCalledTimes(1);
   });
 
-  it('второе ожидание того же файла не удваивает предел', async () => {
+  it('a second wait for the same file does not double the limit', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     vi.useFakeTimers();
@@ -154,7 +154,7 @@ describe('загрузка перевода', () => {
     expect(log).toHaveBeenCalledTimes(2);
   });
 
-  it('опоздавший файл экран не меняет, а следующий выбор мгновенный', async () => {
+  it('a late file does not change the screen, and the next choice is instant', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.useFakeTimers();
     const late = i18nModule.setLanguage('ru', i18nModule.STARTUP_LIMIT_MS);
@@ -172,7 +172,7 @@ describe('загрузка перевода', () => {
     expect(ru.requested).toHaveBeenCalledTimes(1);
   });
 
-  it('без предела ждёт дольше 3 с', async () => {
+  it('without a limit waits longer than 3 s', async () => {
     vi.useFakeTimers();
     let isDone = false;
 
@@ -184,7 +184,7 @@ describe('загрузка перевода', () => {
     expect(isDone).toBe(false);
   });
 
-  it('initI18n не называет язык, строк которого нет', () => {
+  it('initI18n does not name a language whose strings are missing', () => {
     i18nModule.initI18n('ru');
     expect(screen()).toEqual(['Save', 'en']);
   });

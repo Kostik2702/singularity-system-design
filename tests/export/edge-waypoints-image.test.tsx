@@ -68,9 +68,9 @@ function ends(pathData: string): {
   };
 }
 
-describe('Экспорт: связь с изломами в картинке', () => {
+describe('export: an edge with bends in the picture', () => {
   for (const format of ['png', 'svg'] as const) {
-    it(`${format}: путь связи равен orthogonalPath для тех же концов, изломов и радиуса`, async () => {
+    it(`${format}: the edge path equals orthogonalPath for the same ends, bends and radius`, async () => {
       const bends = [
         { x: 900, y: -300 },
         { x: 900, y: 400 },
@@ -95,7 +95,7 @@ describe('Экспорт: связь с изломами в картинке', (
     });
   }
 
-  it('идентификатор связи constructor: изломы читаются, путь тот же', async () => {
+  it('edge id constructor: the bends are read, the path is the same', async () => {
     const bends = [{ x: 900, y: -300 }];
 
     await domSheetRenderer.svg({ schema: withBends('constructor', bends), stamp });
@@ -104,7 +104,7 @@ describe('Экспорт: связь с изломами в картинке', (
     expect(drawn[0]![0]).toMatch(/[LQ] 900 -300(?= |$)/);
   });
 
-  it('связь без записи раскладки рисуется обычной ломаной, без ошибки', async () => {
+  it('an edge without a layout record is drawn as a plain polyline, without an error', async () => {
     const schema = sampleSchema();
 
     schema.layout.edges = {};
@@ -113,7 +113,7 @@ describe('Экспорт: связь с изломами в картинке', (
     expect(drawn[0]![0]).not.toContain('900');
   });
 
-  it('пустая схема: экспорт без ошибки', async () => {
+  it('empty schema: exports without an error', async () => {
     const schema = sampleSchema();
 
     schema.nodes = [];

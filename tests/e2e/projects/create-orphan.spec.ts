@@ -28,7 +28,9 @@ function underProjects(paths: string[]): string[] {
   return paths.filter((path) => path.startsWith('/projects/'));
 }
 
-test('O1: сбой записи → нет папки-сироты → повтор даёт то же имя', async ({ page }) => {
+test('a write failure leaves no orphan folder, and a retry gives the same name', async ({
+  page,
+}) => {
   await page.addInitScript(
     ([key, settings]) => {
       if (sessionStorage.getItem(key)) {

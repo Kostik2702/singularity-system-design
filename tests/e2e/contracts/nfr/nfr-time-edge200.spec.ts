@@ -53,18 +53,18 @@ async function editBig(page: Page): Promise<void> {
 /** Label for the test title, where the field is, and the limit of the median busy time of a press (ms) */
 const FIELDS: [string, (page: Page) => Locator, number][] = [
   [
-    'описание',
+    'description',
     (page) => editor(page).getByRole('textbox', { name: 'Behavior', exact: true }),
     LIMIT.median,
   ],
   [
-    'имя поля в блоке из 50 полей',
+    'field name in a block of 50 fields',
     (page) => editor(page).getByRole('textbox', { name: 'Field', exact: true }).first(),
     LIMIT.medianField,
   ],
   // A cell of the same table as the field name, so the same limit
   [
-    'описание поля в блоке из 50 полей',
+    'field description in a block of 50 fields',
     (page) =>
       blockOf(editor(page), 'Request body')
         .getByRole('textbox', { name: 'Description', exact: true })
@@ -114,7 +114,7 @@ test.beforeEach(async ({ page }) => {
   // An absolute limit holds only on the production build
   test.skip(
     test.info().project.name !== 'nfr-prod',
-    'абсолютный порог — только на production-сборке: npx playwright test -c playwright.nfr-prod.config.ts',
+    'the absolute threshold needs a production build: npx playwright test -c playwright.nfr-prod.config.ts',
   );
   test.setTimeout(900_000);
   await openList(page);
@@ -123,7 +123,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const [label, fieldOf, medianLimit] of FIELDS) {
-  test(`NFR-06 ввод на EDGE200 (${label}): busy нажатия, медиана ≤ ${medianLimit} мс`, async ({
+  test(`typing on EDGE200 (${label}): key press busy time, median ≤ ${medianLimit} ms`, async ({
     page,
   }) => {
     await editBig(page);
@@ -135,7 +135,7 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
       name: `typing-median ${label}`,
       label: 'NFR-06',
       limit: medianLimit,
-      what: `NFR-06 busy нажатия (${label}), медиана, мс`,
+      what: `key press busy time (${label}), median, ms`,
       series: async (seriesNumber) => {
         const { busy, longs } = await typing(
           page,
@@ -152,7 +152,7 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
     });
   });
 
-  test(`NFR-06 ввод на EDGE200 (${label}): busy нажатия, 95-й процентиль ≤ 50 мс`, async ({
+  test(`typing on EDGE200 (${label}): key press busy time, 95th percentile ≤ 50 ms`, async ({
     page,
   }) => {
     await editBig(page);
@@ -162,12 +162,10 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
     console.log(
       `NFR-06 ${label} p95 busy=${JSON.stringify(busy.map(Math.round))} p95=${p95(busy).toFixed(1)} limit=${Math.round(limit)} longs=${JSON.stringify(longs.map(Math.round))}`,
     );
-    expect(p95(busy), `NFR-06 busy нажатия (${label}), p95, мс`).toBeLessThanOrEqual(limit);
+    expect(p95(busy), `key press busy time (${label}), p95, ms`).toBeLessThanOrEqual(limit);
   });
 
-  test(`NFR-06 ввод на EDGE200 (${label}): ни одной задачи > 100 мс за 50 нажатий`, async ({
-    page,
-  }) => {
+  test(`typing on EDGE200 (${label}): no task > 100 ms over 50 key presses`, async ({ page }) => {
     await editBig(page);
     const { busy, longs } = await typing(page, fieldOf(page), 'abcdefghij');
     const limit = LIMIT.task06 * MACHINE.stretch;
@@ -177,7 +175,7 @@ for (const [label, fieldOf, medianLimit] of FIELDS) {
     );
     expect(
       longs.filter((duration) => duration > limit),
-      `NFR-06 задачи > 100 мс за 50 нажатий (${label})`,
+      `tasks > 100 ms over 50 key presses (${label})`,
     ).toEqual([]);
   });
 }
@@ -198,7 +196,7 @@ function markListScroller(page: Page): Promise<number> {
     }
 
     if (!element) {
-      throw new Error('нет прокручиваемого предка у строк списка');
+      throw new Error('the list rows have no scrollable ancestor');
     }
 
     element.setAttribute('data-nfr-scroll', '1');
@@ -214,12 +212,12 @@ async function scroll(page: Page, { steps, delta }: { steps: number; delta: numb
   }
 }
 
-test('NFR-09 прокрутка списка EDGE200 сверху вниз колесом за ≈ 2 с — 0 задач > 50 мс', async ({
+test('wheel scrolling of the EDGE200 list from top to bottom in ≈ 2 s has no tasks > 50 ms', async ({
   page,
 }) => {
   const max = await markListScroller(page);
 
-  expect(max, 'список длиннее окна').toBeGreaterThan(2000);
+  expect(max, 'the list is longer than the window').toBeGreaterThan(2000);
   const list = page.locator('[data-nfr-scroll="1"]');
   const top = () => list.evaluate((element) => element.scrollTop);
   const bounds = (await list.boundingBox())!;
@@ -243,13 +241,13 @@ test('NFR-09 прокрутка списка EDGE200 сверху вниз ко�
     const wall = Date.now() - startedAt;
     const longs = await stopLongTasks(page, 'keep');
 
-    await expect.poll(top, 'прокрутка дошла до конца списка').toBeGreaterThanOrEqual(max - 2);
+    await expect.poll(top, 'scrolling reached the end of the list').toBeGreaterThanOrEqual(max - 2);
     console.log(
       `NFR-09 pass=${round} wall=${wall} max=${max} delta=${delta} longs=${JSON.stringify(longs.map(Math.round))} limit=${Math.round(limit)}`,
     );
     expect(
       longs.filter((duration) => duration > limit),
-      `NFR-09 задачи > 50 мс за прокрутку (проход ${round})`,
+      `tasks > 50 ms during scrolling (pass ${round})`,
     ).toEqual([]);
     await pass(-1);
     await expect.poll(top).toBe(0);

@@ -889,7 +889,7 @@ describe('MemoryStorage log', () => {
   });
 });
 
-describe('MemoryStorage: a long text (NFR-21b)', () => {
+describe('MemoryStorage: a long text', () => {
   // 12 Mi characters of 2 and 3 bytes: the encoding of it is longer than one slice (ASCII alone is too quick)
   const long = 'я€'.repeat(6 << 20);
 
@@ -985,7 +985,7 @@ describe('MemoryStorage: a long text (NFR-21b)', () => {
   });
 });
 
-describe('MemoryStorage: the changes of one path go in the order of the calls (SSD-618)', () => {
+describe('MemoryStorage: the changes of one path go in the order of the calls', () => {
   // 1 Mi characters and a little more: longer than the threshold of the sliced encoding, so the write is pending
   const long = 'я€'.repeat((1 << 19) + 1000);
   const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);

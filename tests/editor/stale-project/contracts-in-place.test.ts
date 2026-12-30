@@ -52,7 +52,7 @@ function title(stage: Stage): string | undefined {
     : undefined;
 }
 
-describe('F5 of SSD-789: the contracts are erased once, the entry with them', () => {
+describe('the contracts are erased once, the entry with them', () => {
   it('one save puts the edit on the disk, and the project opened anew has it', async () => {
     const stage = await edited();
 
@@ -81,7 +81,7 @@ async function expectEditKept(stage: Stage) {
   expect(await stage.copies()).toEqual([]);
 }
 
-describe('S-31 the contracts are erased in the repeat too: refused, the edit stays, nothing goes on by itself', () => {
+describe('the contracts are erased in the repeat too: refused, the edit stays, nothing goes on by itself', () => {
   it.each<[string, boolean]>([
     ['autosave', true],
     ['"Save"', false],
@@ -130,7 +130,7 @@ async function expectStillRefused(stage: Stage) {
   expect(await stage.copies()).toEqual([]);
 }
 
-describe('S-33 the contracts of Z are not written over by the next save either', () => {
+describe('the contracts of Z are not written over by the next save either', () => {
   const NEXT_STEPS: [string, (stage: Stage) => void, boolean, string][] = [
     ['nothing is changed', () => {}, false, 'edited'],
     ['the field is edited once more', (stage) => stage.retitle('again'), false, 'again'],
@@ -174,7 +174,7 @@ describe('S-33 the contracts of Z are not written over by the next save either',
   });
 });
 
-describe('S-34 a reversal under the same interference: no half that can be kept', () => {
+describe('a reversal under the same interference: no half that can be kept', () => {
   const FORWARD = { from: 'n_1', responsibility: 'A' };
   /** The pair a reversal leaves on the disk when nobody interferes. */
   const reversed = async () => {
@@ -235,7 +235,7 @@ describe('S-34 a reversal under the same interference: no half that can be kept'
     expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
   });
 
-  it('AC-26 the repeat wrote the contracts, project.json refused: a half, "Don’t save" is closed', async () => {
+  it('the repeat wrote the contracts, project.json refused: a half, "Don’t save" is closed', async () => {
     const stage = await edited();
 
     stage.afterWrite(async () => {
@@ -401,7 +401,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
   });
 
   it.each(REFUSALS.filter(([, , place]) => place !== undefined))(
-    '%s of the repeat, X is gone: one save puts the schema and its contracts on the disk (S-40)',
+    '%s of the repeat, X is gone: one save puts the schema and its contracts on the disk',
     async (code, act, place) => {
       const stage = await edited();
 
@@ -564,7 +564,7 @@ describe('after a refusal of a repeat nothing at the path is taken for its own, 
   });
 });
 
-describe('x.json is of another: the answer has no repeat, and the doubt is there too (K-4)', () => {
+describe('x.json is of another: the answer has no repeat, and the doubt is there too', () => {
   it('put right with a foreign contracts file beside it: that file is not written over', async () => {
     const stage = await edited();
     const sheet = await stage.world.get(SCHEMA_X.file);

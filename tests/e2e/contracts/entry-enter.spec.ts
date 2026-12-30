@@ -25,8 +25,8 @@ function trail(page: Page) {
   return page.getByRole('navigation', { name: 'Contracts' });
 }
 
-test.describe('вход из панели', () => {
-  test('S-01.1 вход из панели одной связи: «Contracts (2)», путь, лист не показан', async ({
+test.describe('entry from the panel', () => {
+  test('entry from the panel of one edge: "Contracts" with count 2, the path, the sheet is not shown', async ({
     page,
   }) => {
     await openWorld(page, AUTH_WORLD, { schemaName: 'Overview' });
@@ -56,7 +56,9 @@ test.describe('вход из панели', () => {
   ];
 
   for (const [label, edgeId] of TYPES) {
-    test(`S-01.2 действие есть у связи любого типа без контрактов: ${label}`, async ({ page }) => {
+    test(`the action exists for an edge of any type without contracts: ${label}`, async ({
+      page,
+    }) => {
       await openWorld(page, TYPES_WORLD);
       await selectEdge(page, `A ${edgeId.slice(2)}`, `B ${edgeId.slice(2)}`);
       await expect(byTestId(page, 'inspector-type')).toContainText(label);
@@ -64,7 +66,7 @@ test.describe('вход из панели', () => {
     });
   }
 
-  test('S-01.3 связь незнакомого типа из файла: «Contracts (0)», при входе форма новых — Generic', async ({
+  test('an edge of an unknown type from a file: "Contracts" with count 0, on entry new contracts get the Generic form', async ({
     page,
   }) => {
     await openWorld(page, TYPES_WORLD);
@@ -83,7 +85,7 @@ test.describe('вход из панели', () => {
     await expect(page.getByRole('textbox', { name: 'Operation name', exact: true })).toBeVisible();
   });
 
-  test('S-01.4 связь узла с самим собой: путь заканчивается «Auth Service → Auth Service · Generic»', async ({
+  test('a self-loop: the path ends with "Auth Service → Auth Service · Generic"', async ({
     page,
   }) => {
     await openWorld(page, TYPES_WORLD);
@@ -93,7 +95,7 @@ test.describe('вход из панели', () => {
     await expect(trail(page)).toContainText('Auth Service → Auth Service · Generic');
   });
 
-  test('S-01.5 входа нет при неподходящем выделении (узел, заметка, пустое место, очередь)', async ({
+  test('no entry for an unsuitable selection (node, note, empty space, queue)', async ({
     page,
   }) => {
     await openWorld(page, TYPES_WORLD);
@@ -117,7 +119,7 @@ test.describe('вход из панели', () => {
     await expect(byTestId(page, 'contracts-hint')).toHaveCount(0);
   });
 
-  test('S-01.5 две несвязанные связи: входа нет, подсказка показана', async ({ page }) => {
+  test('two unrelated edges: no entry, the hint is shown', async ({ page }) => {
     await openWorld(page, QUEUE_WORLD);
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_bau', 'Shift');
@@ -125,7 +127,7 @@ test.describe('вход из панели', () => {
     await expect(byTestId(page, 'contracts-hint')).toBeVisible();
   });
 
-  test('S-01.7 возврат через путь в верхней панели: «Overview» → лист со связью выделенной', async ({
+  test('returning through the path in the top bar: "Overview" → sheet with the edge selected', async ({
     page,
   }) => {
     await openWorld(page, AUTH_WORLD, { schemaName: 'Overview' });
@@ -141,7 +143,7 @@ test.describe('вход из панели', () => {
     await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (2)');
   });
 
-  test('S-01.8 число в действии обновляется после правки: 0 → 1', async ({ page }) => {
+  test('the number in the action updates after an edit: 0 → 1', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Auth Service', 'Billing');
     await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (0)');
@@ -153,7 +155,7 @@ test.describe('вход из панели', () => {
     await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (1)');
   });
 
-  test('S-01.9 перезапуск открывает вид схемы, а не контрактов', async ({ page }) => {
+  test('a restart opens the schema view, not contracts', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
@@ -165,10 +167,10 @@ test.describe('вход из панели', () => {
   });
 });
 
-test.describe('цепочка через очередь', () => {
+test.describe('a chain through a queue', () => {
   const chainEntry = (page: Page) => byTestId(page, 'contracts-entry');
 
-  test('S-13.1 вход в цепочку: действие «Контракты Order Service ⇄ Billing через Orders Queue»', async ({
+  test('entering a chain: the action "Contracts Order Service ⇄ Billing via Orders Queue"', async ({
     page,
   }) => {
     await openWorld(page, QUEUE_WORLD);
@@ -182,15 +184,15 @@ test.describe('цепочка через очередь', () => {
 
   const PAIRS: [string, string, string, boolean][] = [
     ['e_oq', 'e_qb', 'Order Service → Orders Queue + Orders Queue → Billing', true],
-    ['e_qb', 'e_oq', 'в обратном порядке: тот же вход', true],
-    ['e_oq', 'e_iq', 'оба публикуют в одну очередь', true],
-    ['e_oq', 'e_bau', 'нет общего конца', false],
-    ['e_qb', 'e_bau', 'общий конец не Queue', false],
-    ['e_oq', 'e_qb_http', 'вторая связь не Async', false],
+    ['e_qb', 'e_oq', 'in reverse order: the same entry', true],
+    ['e_oq', 'e_iq', 'both publish to one queue', true],
+    ['e_oq', 'e_bau', 'no common end', false],
+    ['e_qb', 'e_bau', 'the common end is not a Queue', false],
+    ['e_oq', 'e_qb_http', 'the second edge is not Async', false],
   ];
 
   for (const [first, second, label, has] of PAIRS) {
-    test(`S-13.3 две связи — цепочка: ${label} (${has ? 'вход есть' : 'входа нет'})`, async ({
+    test(`two edges are a chain: ${label} (${has ? 'there is an entry' : 'no entry'})`, async ({
       page,
     }) => {
       await openWorld(page, QUEUE_WORLD);
@@ -206,7 +208,7 @@ test.describe('цепочка через очередь', () => {
     });
   }
 
-  test('S-13.7 возврат из цепочки к схеме выделяет обе связи', async ({ page }) => {
+  test('returning from a chain to the schema selects both edges', async ({ page }) => {
     await openWorld(page, QUEUE_WORLD);
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_qb', 'Shift');

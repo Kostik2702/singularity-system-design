@@ -50,14 +50,14 @@ const KINDS: {
   start: string;
 }[] = [
   {
-    key: 'описание (Behavior)',
+    key: 'description (Behavior)',
     extra: { description: 'Order created' },
     field: (page) => editor(page).getByRole('textbox', { name: 'Behavior', exact: true }),
     read: (contractsFile) => first(contractsFile)?.['description'],
     start: 'Order created',
   },
   {
-    key: 'TextField (Code ошибки обработки)',
+    key: 'TextField (processing error Code)',
     extra: { errors: [{ id: 'r1', code: 'E42' }] },
     field: (page) => editor(page).getByRole('textbox', { name: 'Code', exact: true }),
     read: (contractsFile) =>
@@ -67,7 +67,7 @@ const KINDS: {
     start: 'E42',
   },
   {
-    key: 'ячейка блока полей (Payload, имя)',
+    key: 'a field block cell (Payload, name)',
     extra: { payload: [{ id: 'p1', name: 'orderId', type: 'string' }] },
     field: (page) => editor(page).locator('[data-field-name="p1"]'),
     read: (contractsFile) =>
@@ -91,10 +91,10 @@ async function openMessage(page: Page, extra: Record<string, unknown>): Promise<
   return openFirst(page, world, 'e_oq');
 }
 
-test.describe('пустой черновик вносится', () => {
+test.describe('an empty draft is applied', () => {
   for (const kind of KINDS) {
     for (const via of ['Tab', 'ControlOrMeta+S'] as const) {
-      test(`E ${kind.key}: очистить до "" → ${via} — пусто на диске; один шаг отмены возвращает «${kind.start}»`, async ({
+      test(`${kind.key}: clear to "" → ${via}: empty on disk; one undo step restores "${kind.start}"`, async ({
         page,
       }) => {
         // The disk reader is controlled at the end: the file put by the world reaches the snapshot only with the app's
@@ -131,9 +131,11 @@ test.describe('пустой черновик вносится', () => {
   }
 });
 
-test.describe('Q1: «Undo» верхней панели во время набора Имени/Канала', () => {
+test.describe('top bar "Undo" while typing Name/Channel', () => {
   for (const name of ['Message name', 'Channel']) {
-    test(`Q1 ${name}: во время набора «Undo» недоступна; после Tab доступна`, async ({ page }) => {
+    test(`${name}: "Undo" is unavailable while typing; after Tab it is available`, async ({
+      page,
+    }) => {
       await openMessage(page, { description: 'Order created' });
       await expect(undoButton(page)).toBeDisabled();
       const field = editor(page).getByRole('textbox', { name, exact: true });

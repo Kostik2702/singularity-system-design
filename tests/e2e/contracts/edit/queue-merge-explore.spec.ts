@@ -31,8 +31,8 @@ const CONFLICT: World = {
   },
 };
 
-test.describe('исследование', () => {
-  test('X1 «Undo» верхней панели при черновике: недоступна, пока набор не внесён; после Tab один шаг отменяет слияние и набор', async ({
+test.describe('exploration', () => {
+  test('top bar "Undo" with a draft: unavailable until the typing is applied; after Tab one step undoes merge and typing', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
@@ -65,7 +65,7 @@ test.describe('исследование', () => {
     await expect(byTestId(page, 'btn-undo')).toBeDisabled();
   });
 
-  test('X2 фокус после слияния по Tab остаётся на следующем поле редактора', async ({ page }) => {
+  test('focus after a merge on Tab stays on the next editor field', async ({ page }) => {
     await openFirst(page, CONFLICT, 'e_oq');
     await retype(page, behavior(page), 'Order');
     await page.keyboard.press('Tab');
@@ -84,7 +84,7 @@ test.describe('исследование', () => {
     expect(isInEditor).toBe(true);
   });
 
-  test('X3 пример сообщения: совпадение на время набора не переписывает пример на in', async ({
+  test('message example: a match during typing does not overwrite the example on edge in', async ({
     page,
   }) => {
     const world: World = {
@@ -114,7 +114,7 @@ test.describe('исследование', () => {
     await expect(page.getByText(MERGED)).toHaveCount(0);
   });
 
-  test('X4 «Done» во время набора: текст в детали только для чтения и в файле', async ({
+  test('"Done" while typing: the text is in the read-only detail and in the file', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
@@ -131,7 +131,7 @@ test.describe('исследование', () => {
     );
   });
 
-  test('X5 Ctrl+S и сразу Tab: одна запись — одна отмена возвращает исходное описание', async ({
+  test('Ctrl+S then Tab at once: one write, and one undo restores the original description', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
@@ -156,7 +156,7 @@ test.describe('исследование', () => {
     );
   });
 
-  test('X6 однострочное поле (код ошибки обработки): совпадение на время набора не переписывает копию на in', async ({
+  test('single-line field (processing error code): a match during typing does not overwrite the copy on edge in', async ({
     page,
   }) => {
     const world: World = {

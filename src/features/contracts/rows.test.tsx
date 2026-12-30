@@ -128,7 +128,7 @@ const EXPECTED: Record<
   generic: { label: 'Sync', isDashed: false, outcomes: [{ text: 'E_TIMEOUT', tone: 'danger' }] },
 };
 
-describe('строка списка: подпись, стрелки и теги - литералы из ux.md для каждой из шести форм', () => {
+describe('list row: caption, arrows and tags are the ux.md literals for each of the six forms', () => {
   it.each(FORMS)('$type', ({ type, contract }) => {
     const { model } = modelOf(type, contract);
     const want = EXPECTED[type]!;
@@ -148,7 +148,7 @@ describe('строка списка: подпись, стрелки и теги 
   });
 
   it.each(FORMS)(
-    '$type: DOM строки показывает подпись и теги из ux.md',
+    '$type: the row DOM shows the caption and tags from ux.md',
     async ({ type, contract }) => {
       const { store } = modelOf(type, contract);
 
@@ -164,7 +164,7 @@ describe('строка списка: подпись, стрелки и теги 
     },
   );
 
-  it('сообщение очереди: роль берётся из группы, строка - одна пунктирная стрелка', () => {
+  it('a queue message: the role comes from the group, the row is one dashed arrow', () => {
     const { model } = (() => {
       const store = newStore(
         [createNode('s', 'service'), createNode('q', 'queue')],
@@ -196,7 +196,7 @@ describe('строка списка: подпись, стрелки и теги 
     expect(model!.rows[0]!.steps[0]!.label).toBe('OrderCreated @ orders');
   });
 
-  it('больше 6 меток - первые 6 и «+N»', () => {
+  it('more than 6 labels: the first 6 and "+N"', () => {
     const tags = Array.from({ length: 11 }, (_, i) => ({
       text: String(200 + i),
       tone: 'success' as const,
@@ -207,7 +207,7 @@ describe('строка списка: подпись, стрелки и теги 
   });
 });
 
-describe('SSD-665: ключ строки уникален, синтетический ключ строки без id не пересекается с id контрактов', () => {
+describe('a row key is unique, the synthetic key of a row without an id does not clash with contract ids', () => {
   const keysOf = (records: unknown[], edgeId = 'e1') => {
     const store = newStore(
       [createNode('a', 'client'), createNode('b', 'service')],
@@ -221,14 +221,14 @@ describe('SSD-665: ключ строки уникален, синтетичес�
 
   const http = (id: string) => ({ id, form: 'http', method: 'GET', path: `/${id}` });
 
-  it('[null, {id:"#0"}]: два разных ключа', () => {
+  it('[null, {id:"#0"}]: two different keys', () => {
     const keys = keysOf([null, http('#0')]);
 
     expect(keys).toHaveLength(2);
     expect(new Set(keys).size).toBe(2);
   });
 
-  it('[{id:"#1"}, 0, {id:"#1x"}]: ключи уникальны, ключ строки с id остаётся «связь/id»', () => {
+  it('[{id:"#1"}, 0, {id:"#1x"}]: the keys are unique, a row with an id keeps "edge/id"', () => {
     const keys = keysOf([http('#1'), 0, http('#1x')]);
 
     expect(new Set(keys).size).toBe(3);
@@ -236,14 +236,14 @@ describe('SSD-665: ключ строки уникален, синтетичес�
     expect(keys[2]).toBe('e1/#1x');
   });
 
-  it('несколько строк без id и любые id вида «#N», «#N…», «/…»: ключи уникальны', () => {
+  it('several rows without an id and any ids like "#N", "#N…", "/…": the keys are unique', () => {
     const ids = ['#0', '#1', '#2', '#3', '#0x', '/#0', '#', ''];
     const keys = keysOf([null, 0, 'x', { form: 'http' }, ...ids.map((id) => http(id))]);
 
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('ключ строки без id не начинается с «связь/», даже если id связи содержит «#» или «/»', () => {
+  it('the key of a row without an id does not start with "edge/", even if the edge id has "#" or "/"', () => {
     for (const edgeId of ['e1', 'e#1', 'e/1', 'e1/#0']) {
       const [noId, own] = keysOf([null, http('#0')], edgeId) as [string, string];
 
@@ -253,7 +253,7 @@ describe('SSD-665: ключ строки уникален, синтетичес�
   });
 });
 
-describe('SSD-668: два контракта связи с одним настоящим id - разные ключи строки', () => {
+describe('two contracts of an edge with one real id have different row keys', () => {
   const keysOf = (records: unknown[]) => {
     const store = newStore(
       [createNode('a', 'client'), createNode('b', 'service')],
@@ -269,18 +269,18 @@ describe('SSD-668: два контракта связи с одним насто
 
   const http = (id: string) => ({ id, form: 'http', method: 'GET', path: `/${id}` });
 
-  it('[{id:"x"}, {id:"x"}]: первая «связь/x», вторая «связь#1»', () => {
+  it('[{id:"x"}, {id:"x"}]: the first is "edge/x", the second "edge#1"', () => {
     expect(keysOf([http('x'), http('x')])).toEqual(['e1/x', 'e1#1']);
   });
 
-  it('[null, x, x]: ключи уникальны, первая строка с id сохраняет «связь/x»', () => {
+  it('[null, x, x]: the keys are unique, the first row with an id keeps "edge/x"', () => {
     const keys = keysOf([null, http('x'), http('x')]);
 
     expect(new Set(keys).size).toBe(3);
     expect(keys[1]).toBe('e1/x');
   });
 
-  it('три повтора id и «#N»-id рядом: ключи уникальны', () => {
+  it('three repeats of an id and "#N" ids side by side: the keys are unique', () => {
     const keys = keysOf([http('x'), http('#2'), http('x'), http('x'), http('#2')]);
 
     expect(new Set(keys).size).toBe(5);
@@ -289,8 +289,8 @@ describe('SSD-668: два контракта связи с одним насто
   });
 });
 
-describe('срез выборки: мемоизация', () => {
-  it('та же ссылка при правке листа и чужих полей стора; новая - при правке контракта выборки', () => {
+describe('selection slice: memoization', () => {
+  it('the same reference on a sheet edit and other store fields; a new one on a selected contract edit', () => {
     const { store } = modelOf('http', FORMS[0]!.contract);
     const snap = createContractsSliceSnapshot(store, { kind: 'edge', edgeId: 'e1' });
     const first = snap();
@@ -307,7 +307,7 @@ describe('срез выборки: мемоизация', () => {
     expect(snap()).not.toBe(first);
   });
 
-  it('до ready контракты и группы - null, концы есть', () => {
+  it('before ready the contracts and groups are null, the ends are there', () => {
     const store = newStore(
       [createNode('a', 'service'), createNode('b', 'service')],
       [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
@@ -320,7 +320,7 @@ describe('срез выборки: мемоизация', () => {
   });
 });
 
-describe('код вида: без выбора по форме, ключи переводов', () => {
+describe('view code: no choice by form, translation keys', () => {
   const dir = __dirname;
   const sources = readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file) && file !== 'test-support.tsx')
@@ -334,7 +334,7 @@ describe('код вида: без выбора по форме, ключи пе�
   );
   const spelled = (text: string) => text.replace(constant, "'$1$2'");
 
-  it('нет выбора по форме: константа формы берётся только по имени формы', () => {
+  it('no choice by form: a form constant is taken only by the form name', () => {
     for (const { file, text } of sources) {
       const code = spelled(
         text.replace(/^import\s*\{[^}]*\bEDGE_TYPE\b(?!\s+as\b)[^}]*\}[^;]*;/gm, ''),
@@ -353,7 +353,7 @@ describe('код вида: без выбора по форме, ключи пе�
     expect(sources.some(({ text }) => spelled(text) !== text)).toBe(true);
   });
 
-  it('нет выбора по форме: меток case с ключами форм нет', () => {
+  it('no choice by form: there are no case labels with form keys', () => {
     for (const { file, text } of sources) {
       expect(spelled(text), file).not.toMatch(
         /case ['"](http|grpc|websocket|async|data|generic)['"]/,
@@ -361,7 +361,7 @@ describe('код вида: без выбора по форме, ключи пе�
     }
   });
 
-  it('нет выбора по форме: сравнений с ключом формы нет сверх названных', () => {
+  it('no choice by form: there are no comparisons with a form key beyond the named ones', () => {
     // The comparisons that already exist: the queue message (`async`) and the name of the error code field (`grpc`).
     const KNOWN: Record<string, number> = {
       'detail/detail-model.ts grpc': 1,
@@ -385,7 +385,7 @@ describe('код вида: без выбора по форме, ключи пе�
     expect(found['rows.ts async']).toBe(1);
   });
 
-  it('каждый литеральный ключ t(...) есть в en.json', () => {
+  it('every literal t(...) key is in en.json', () => {
     const flat = new Set<string>();
     const walk = (value: object, path = '') => {
       for (const [key, item] of Object.entries(value)) {
@@ -420,7 +420,7 @@ describe('код вида: без выбора по форме, ключи пе�
   });
 });
 
-describe('счётчик: склонения для 0, 1, 2, 5, 11, 21, 22, 101 (FR-19, NFR-12)', () => {
+describe('counter: plural forms for 0, 1, 2, 5, 11, 21, 22, 101', () => {
   const EXPECT: Record<string, string[]> = {
     en: [
       '0 contracts',
@@ -471,7 +471,7 @@ describe('счётчик: склонения для 0, 1, 2, 5, 11, 21, 22, 101 
   });
 });
 
-describe('счётчик предупреждений: склонения (SSD-563)', () => {
+describe('warning counter: plural forms', () => {
   const EXPECT: Record<string, string[]> = {
     en: ['1 warning', '2 warnings', '5 warnings'],
     ru: ['1 предупреждение', '2 предупреждения', '5 предупреждений', '21 предупреждение'],
@@ -496,7 +496,7 @@ describe('счётчик предупреждений: склонения (SSD-5
   });
 });
 
-describe('repeated id of a queue message: each row is its own record (SSD-820)', () => {
+describe('repeated id of a queue message: each row is its own record', () => {
   const message = (id: string, name: string, direction = 'forward'): Contract =>
     ({ id, form: 'async', name, channel: 'orders', direction }) as Contract;
   const listOf = (e1: Contract[], selection: 'edge' | 'chain' = 'edge', e2: Contract[] = []) => {

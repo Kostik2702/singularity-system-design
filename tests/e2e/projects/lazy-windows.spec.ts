@@ -56,7 +56,7 @@ async function installGate(page: Page, pattern: string, start: 'pass' | 'fail' |
     mode: start,
     held: [] as Route[],
     async release(how: 'pass' | 'fail' = 'pass') {
-      expect(gate.held.length, 'запрос файла окна перехвачен').toBeGreaterThan(0);
+      expect(gate.held.length, 'the dialog file request is intercepted').toBeGreaterThan(0);
       gate.mode = how;
       const route = gate.held[0]!;
       const answered = { predicate: (request: Request) => request === route.request() };
@@ -142,23 +142,23 @@ const screens: {
   window: 'export' | 'settings';
   arrange(page: Page): Promise<void>;
 }[] = [
-  { screen: 'список проектов', window: 'settings', arrange: (page) => gotoProjects(page) },
+  { screen: 'project list', window: 'settings', arrange: (page) => gotoProjects(page) },
   {
-    screen: 'проект без схем',
+    screen: 'a project without schemas',
     window: 'settings',
     arrange: async (page) => {
       await gotoProjects(page);
       await createProject(page, 'Alpha');
     },
   },
-  { screen: 'лист', window: 'settings', arrange: sheet },
-  { screen: 'лист', window: 'export', arrange: sheet },
-  { screen: 'вид «Контракты»', window: 'export', arrange: contractsView },
-  { screen: 'вид «Контракты»', window: 'settings', arrange: contractsView },
+  { screen: 'sheet', window: 'settings', arrange: sheet },
+  { screen: 'sheet', window: 'export', arrange: sheet },
+  { screen: 'the "Contracts" view', window: 'export', arrange: contractsView },
+  { screen: 'the "Contracts" view', window: 'settings', arrange: contractsView },
 ];
 
 for (const screen of screens) {
-  test(`S-1: ${screen.screen}, окно ${screen.window} - первое и второе открытие`, async ({
+  test(`${screen.screen}, ${screen.window} dialog: the first and second opening`, async ({
     page,
   }) => {
     const file = await installGate(page, screen.window === 'export' ? EXPORT_FILE : SETTINGS_FILE);
@@ -167,7 +167,7 @@ for (const screen of screens) {
     const button = screen.window === 'export' ? exportButton(page) : settingsButton(page);
     const testWindow = screen.window === 'export' ? exportWindow(page) : settingsDialog(page);
 
-    expect(file.count, 'до первого открытия файл окна не читали').toBe(0);
+    expect(file.count, 'the dialog file was not read before the first opening').toBe(0);
     await button.click();
     await expect(testWindow).toBeVisible();
     await expect(anyDialog(page)).toHaveCount(1);
@@ -189,7 +189,9 @@ for (const screen of screens) {
   });
 }
 
-test('S-2: окна помнят выбранное, язык меняется в открытом окне', async ({ page }) => {
+test('dialogs remember the selection, and the language changes in an open dialog', async ({
+  page,
+}) => {
   await sheet(page);
   await exportButton(page).click();
   const scope = byTestId(page, 'export-scope').getByRole('radio');
@@ -265,24 +267,24 @@ function press(keys: string[]) {
 }
 
 const actions: [string, (page: Page) => Promise<void>][] = [
-  ['Delete, Backspace, стрелка, буква', press(['Delete', 'Backspace', 'ArrowRight', 'n'])],
+  ['Delete, Backspace, an arrow, a letter', press(['Delete', 'Backspace', 'ArrowRight', 'n'])],
   [
     'Ctrl+Z, Ctrl+Shift+Z, Ctrl+A, Ctrl+=',
     press(['ControlOrMeta+z', 'ControlOrMeta+Shift+z', 'ControlOrMeta+a', 'ControlOrMeta+=']),
   ],
   [
-    'щелчок по второму узлу',
+    'a click on the second node',
     async (page) => page.mouse.click(...(await centre(page, nodeByName(page, 'Api')))),
   ],
   [
-    'второй щелчок по «Экспорт»',
+    'a second click on "Export"',
     async (page) => page.mouse.click(...(await centre(page, exportButton(page)))),
   ],
-  ['Tab, потом Enter', press(['Tab', 'Enter', 'Space'])],
+  ['Tab, then Enter', press(['Tab', 'Enter', 'Space'])],
 ];
 
 for (const [name, act] of actions) {
-  test(`S-3: пока окно загружается - ${name}`, async ({ page }) => {
+  test(`while a dialog is loading: ${name}`, async ({ page }) => {
     await twoNodes(page);
     const file = await installGate(page, EXPORT_FILE, 'hold');
     const before = await picture(page);
@@ -301,7 +303,7 @@ for (const [name, act] of actions) {
   });
 }
 
-test('S-3: пока окно загружается - Esc отменяет открытие', async ({ page }) => {
+test('while a dialog is loading, Esc cancels the opening', async ({ page }) => {
   await twoNodes(page);
   const file = await installGate(page, EXPORT_FILE, 'hold');
   const before = await picture(page);
@@ -343,9 +345,9 @@ async function inLanguage(page: Page, language: Language): Promise<void> {
 for (const row of [
   { language: 'ru', window: 'export', how: '«Закрыть»' },
   { language: 'en', window: 'settings', how: 'Esc' },
-  { language: 'uk', window: 'settings', how: 'щелчок мимо' },
+  { language: 'uk', window: 'settings', how: 'a click outside' },
 ] as const) {
-  test(`S-4: отказ, ${row.language}, ${row.window}, ${row.how}`, async ({ page }) => {
+  test(`a failed load, ${row.language}, ${row.window}, ${row.how}`, async ({ page }) => {
     await inLanguage(page, row.language);
     const text = FAIL_TEXT[row.language];
     let button = page.getByRole('button', { name: TEXT[row.language].settings, exact: true });
@@ -407,11 +409,11 @@ async function expectExportOpened(page: Page): Promise<void> {
 }
 
 for (const row of [
-  { name: 'файл окна, «Повторить»', file: EXPORT_FILE, again: false },
-  { name: 'вложенный файл, «Повторить»', file: EXPORT_NESTED, again: false },
-  { name: 'файл окна, «Закрыть» и снова «Экспорт»', file: EXPORT_FILE, again: true },
+  { name: 'the dialog file, "Try again"', file: EXPORT_FILE, again: false },
+  { name: 'a nested file, "Try again"', file: EXPORT_NESTED, again: false },
+  { name: 'the dialog file, "Close" and "Export" again', file: EXPORT_FILE, again: true },
 ]) {
-  test(`S-5: повтор после отказа - ${row.name}`, async ({ page }) => {
+  test(`a retry after a failure: ${row.name}`, async ({ page }) => {
     await sheet(page);
     const file = await installGate(page, row.file, 'fail');
 
@@ -477,7 +479,7 @@ function countShown(page: Page, id: string) {
 }
 
 for (const key of ['Enter', 'Space']) {
-  test(`S-6: удержанная клавиша ${key}, файл приходит`, async ({ page }) => {
+  test(`the ${key} key is held while the file arrives`, async ({ page }) => {
     await sheet(page);
     const file = await installGate(page, EXPORT_FILE, 'hold');
 
@@ -497,7 +499,7 @@ for (const key of ['Enter', 'Space']) {
   });
 }
 
-test('S-6: удержанный Enter, файл не читается', async ({ page }) => {
+test('Enter is held and the file fails to load', async ({ page }) => {
   await sheet(page);
   const file = await installGate(page, EXPORT_FILE, 'fail');
 
@@ -510,7 +512,7 @@ test('S-6: удержанный Enter, файл не читается', async ({
   expect(file.count).toBe(1);
 });
 
-test.describe('S-7: приложение просят закрыть, пока «Настройки» загружаются', () => {
+test.describe('the app is asked to close while "Settings" is loading', () => {
   let built = '';
 
   test.beforeAll(async () => {
@@ -519,7 +521,7 @@ test.describe('S-7: приложение просят закрыть, пока �
   });
 
   for (const how of ['pass', 'fail'] as const) {
-    test(how === 'pass' ? 'файл приходит' : 'файл не читается', async ({ page }) => {
+    test(how === 'pass' ? 'the file arrives' : 'the file fails to load', async ({ page }) => {
       await fakeTauri(page);
 
       await page.addInitScript(() => {
@@ -580,7 +582,7 @@ async function removeFromManifest(page: Page, contractsPath: string): Promise<vo
   );
 }
 
-test('S-7: пропавшая схема ждёт, пока «Настройки» не закроют', async ({ page }) => {
+test('a lost schema waits until "Settings" is closed', async ({ page }) => {
   await catchStorageMaps(page);
   const file = await installGate(page, SETTINGS_FILE, 'hold');
   const { contractsPath } = await openWorld(page, QUEUE_WORLD);
@@ -600,7 +602,7 @@ test('S-7: пропавшая схема ждёт, пока «Настройки
   const entries = async () =>
     (JSON.parse((await fileText(page, manifest))!) as { schemas: unknown[] }).schemas.length;
 
-  await expect.poll(entries, { message: 'схема сохранена отдельно' }).toBe(2);
+  await expect.poll(entries, { message: 'the schema is saved separately' }).toBe(2);
   await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'saved');
   await page.evaluate(() => new Promise((done) => setTimeout(done, 1000)));
   const apart = page.getByRole('dialog', { name: 'Diagram saved separately' });

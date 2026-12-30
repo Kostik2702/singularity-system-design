@@ -217,7 +217,7 @@ describe('paneSize with bends of edges', () => {
     expect(width).toBe(Math.ceil(1216 * 1.25 + 96));
   });
 
-  it('a bend above and below grow the height around the centre (32)', () => {
+  it('a bend above and below grow the height around the centre', () => {
     expect(size(twoNodes({ e_1: { waypoints: [{ x: 300, y: -300 }] } })).height).toBe(
       Math.ceil(664 * 1.25 + 96),
     );
@@ -323,7 +323,7 @@ describe('which sheet is framed tight', () => {
   });
 });
 
-describe('the language of the sheet (SSD-964)', () => {
+describe('the language of the sheet', () => {
   it('is that of the job for the stamp, the date and the spoken names', async () => {
     await domSheetRenderer.png({ schema: schemaWith('service'), stamp, language: 'ru' });
     const { stampText, spoken } = captured[0]!;

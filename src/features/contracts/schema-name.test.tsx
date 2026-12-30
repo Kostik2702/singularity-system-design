@@ -22,7 +22,7 @@ function record(name: string) {
   return (id: string) => (id === 'sch_1' ? name : 'Other');
 }
 
-describe('the name of the open schema in the contracts view (SSD-872)', () => {
+describe('the name of the open schema in the contracts view', () => {
   it('a new name of the record reaches the open editor: same field, focus and caret', async () => {
     const user = userEvent.setup();
     const shared = store();

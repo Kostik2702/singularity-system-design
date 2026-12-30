@@ -10,7 +10,7 @@ const GOOD = ['all-forms.contracts.json', 'empty.contracts.json'];
 const APP_ONLY = ['unknown.contracts.json'];
 const ALL = [...GOOD, ...APP_ONLY];
 
-describe('reference contracts files (hand-written from architecture 3.2.3)', () => {
+describe('reference contracts files', () => {
   it('the inventory matches the directory (a file cannot silently drop out)', () => {
     const files = readdirSync(FIX)
       .filter((file) => file.endsWith('.contracts.json'))

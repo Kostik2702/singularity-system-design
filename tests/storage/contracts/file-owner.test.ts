@@ -270,7 +270,7 @@ const UNKNOWN: [string, string | Uint8Array][] = [
 describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) => {
   const OPEN = ['readText project.json', 'list', 'list schemas'];
 
-  it('S-1 ... S-6, S-10, S-11, S-18, S-20 whatever is in them: whole after two opens, three calls each', async () => {
+  it('whatever is in them: whole after two opens, three calls each', async () => {
     const files: Record<string, string | Uint8Array> = {
       'a.contracts.json': ORPHAN,
       'old.contracts.json': contractsText('sch_a', 'old'),
@@ -304,7 +304,7 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
     }
   });
 
-  it('S-12 a new schema does not take the name of a file that stayed', async () => {
+  it('a new schema does not take the name of a file that stayed', async () => {
     const world = await createWorld(kind, [], { 'orders.contracts.json': 'not json' });
     const opened = await world.open();
     const made = unwrap(
@@ -330,7 +330,7 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
     await world.expectWhole('orders.contracts.json', 'not json');
   });
 
-  it('S-16 the folder cannot be listed: the project opens, nothing is touched', async () => {
+  it('the folder cannot be listed: the project opens, nothing is touched', async () => {
     const world = await createWorld(kind, [SCHEMA_A], { 'gone.contracts.json': ORPHAN });
 
     world.storage.failOn('list', { match: (path) => path.endsWith('/schemas'), times: Infinity });
@@ -346,7 +346,7 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
     ['two entries of one id', [SCHEMA_A, ['sch_a', 'schemas/b.json']]],
     ['an entry of the id constructor', [['constructor', 'schemas/a.json']]],
   ] as [string, ManifestPair[] | null][])(
-    'S-17 project.json is refused (%s): nothing is touched',
+    'project.json is refused (%s): nothing is touched',
     async (_label, entries) => {
       const world = await createWorld(kind, [SCHEMA_A], { 'gone.contracts.json': ORPHAN });
 
@@ -363,7 +363,7 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
   );
 
   it.each([[['old.contracts.json']], [['old.contracts.json', 'old-2.contracts.json']]])(
-    'S-19 the contracts of a schema under other names outlive its deletion and the open: %j',
+    'the contracts of a schema under other names outlive its deletion and the open: %j',
     async (left) => {
       const files = Object.fromEntries(
         ['a.contracts.json', ...left].map((name) => [name, contractsText('sch_a', name)]),
@@ -382,8 +382,8 @@ describe.each(KINDS)('[%s] the open leaves the contracts files alone', (kind) =>
   );
 });
 
-describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
-  it('S-21 the contracts file goes with the schema, read once', async () => {
+describe.each(KINDS)('[%s] deleteSchema', (kind) => {
+  it('the contracts file goes with the schema, read once', async () => {
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], {
       'a.contracts.json': contractsText('sch_a'),
       'b.contracts.json': contractsText('sch_b'),
@@ -408,7 +408,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
   });
 
   it.each(UNKNOWN)(
-    'S-10, S-11, S-22 the owner cannot be told, the name says it: %s goes',
+    'the owner cannot be told, the name says it: %s goes',
     async (_label, content) => {
       const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], { 'b.contracts.json': content });
 
@@ -426,7 +426,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     ['sch_b', 'constructor'],
     ['sch_b', 'toString'],
     ['sch_b', '__proto__'],
-  ])('S-4, S-22 the deletion of %j leaves the contracts of %j', async (id, inFile) => {
+  ])('the deletion of %j leaves the contracts of %j', async (id, inFile) => {
     const files = { 'b.contracts.json': contractsText(inFile) };
     const world = await createWorld(kind, [SCHEMA_A, [id, 'schemas/b.json']], files);
 
@@ -435,7 +435,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     await world.expectWhole('b.contracts.json', contractsText(inFile));
   });
 
-  it.each(SHELLS)('S-5 schemaId tells the owner: %s', async (_label, make) => {
+  it.each(SHELLS)('schemaId tells the owner: %s', async (_label, make) => {
     for (const id of ['sch_b', 'sch_gone', 'sch_a']) {
       const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], { 'b.contracts.json': make(id) });
 
@@ -456,7 +456,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     ['sch_b', 'sch_gone', false],
     ['sch_a', 'sch_b', true],
     ['sch_gone', 'sch_b', true],
-  ])('S-6 top level %s, an earlier nested %s', async (top, nested, isKept) => {
+  ])('top level %s, an earlier nested %s', async (top, nested, isKept) => {
     const text = `{"edges":{"e_1":[{"id":"c_1","example":{"schemaId":"${nested}"}}]},"schemaId":"${top}"}`;
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], { 'b.contracts.json': text });
 
@@ -469,7 +469,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     }
   });
 
-  it('S-23 the file two entries share stays with the other one, unread', async () => {
+  it('the file two entries share stays with the other one, unread', async () => {
     const own = contractsText('sch_b');
     const world = await createWorld(kind, [SCHEMA_B, ['sch_c', 'schemas/b']], {
       'b.contracts.json': own,
@@ -482,7 +482,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     expect(world.readsOf('b.contracts.json')).toBe(0);
   });
 
-  it('S-24 the only contracts of A under the name of B outlive B, and A too', async () => {
+  it('the only contracts of A under the name of B outlive B, and A too', async () => {
     const text = contractsText('sch_a');
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], { 'b.contracts.json': text });
 
@@ -497,7 +497,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     await world.expectWhole('b.contracts.json', text);
   });
 
-  it('S-25 A was added by another writer and is not in the project in memory', async () => {
+  it('A was added by another writer and is not in the project in memory', async () => {
     const world = await createWorld(kind, [SCHEMA_B], {
       'b.contracts.json': contractsText('sch_a'),
     });
@@ -509,7 +509,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     await world.expectWhole('b.contracts.json', contractsText('sch_a'));
   });
 
-  it('S-26 U+FFFD in the id of the schema that stays', async () => {
+  it('U+FFFD in the id of the schema that stays', async () => {
     const id = 'sch_\uFFFD';
     const world = await createWorld(kind, [[id, 'schemas/a.json'], SCHEMA_B], {
       'b.contracts.json': contractsText(id),
@@ -522,7 +522,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
   });
 
   it.each(['sch_b', 'sch_a', 'sch_gone'])(
-    'S-13, S-14, S-27 the file is not read at the deletion: it stays, after the open too (%s)',
+    'the file is not read at the deletion: it stays, after the open too (%s)',
     async (id) => {
       const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], {
         'b.contracts.json': contractsText(id),
@@ -537,7 +537,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     },
   );
 
-  it('S-15 the removal fails: the schema is deleted, its contracts stay, after the open too', async () => {
+  it('the removal fails: the schema is deleted, its contracts stay, after the open too', async () => {
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], {
       'b.contracts.json': contractsText('sch_b'),
     });
@@ -549,7 +549,7 @@ describe.each(KINDS)('[%s] deleteSchema: FR-8, FR-9, FR-12', (kind) => {
     await world.expectWhole('b.contracts.json', contractsText('sch_b'));
   });
 
-  it('S-28 a folder of that name keeps what is in it', async () => {
+  it('a folder of that name keeps what is in it', async () => {
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B]);
 
     await world.storage.inner.mkdir(world.path('b.contracts.json'));
@@ -586,29 +586,26 @@ const WHERE: [string, number][] = [
 ];
 
 describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
-  it.each(WHERE)(
-    'deleteSchema: the owner is the %s of the four that stay (FR-9)',
-    async (_label, i) => {
-      const text = contractsText(MANY[i]![0]);
+  it.each(WHERE)('deleteSchema: the owner is the %s of the four that stay', async (_label, i) => {
+    const text = contractsText(MANY[i]![0]);
 
-      for (const entries of [
-        [SCHEMA_B, ...MANY],
-        [...MANY.slice(0, 2), SCHEMA_B, ...MANY.slice(2)],
-        [...MANY, SCHEMA_B],
-      ]) {
-        const world = await createWorld(kind, entries, { 'b.contracts.json': text });
+    for (const entries of [
+      [SCHEMA_B, ...MANY],
+      [...MANY.slice(0, 2), SCHEMA_B, ...MANY.slice(2)],
+      [...MANY, SCHEMA_B],
+    ]) {
+      const world = await createWorld(kind, entries, { 'b.contracts.json': text });
 
-        await world.drop('sch_b');
-        expect(await world.ids()).toEqual(MANY.map(([id]) => id));
-        await world.expectGone('b.json');
-        await world.expectWhole('b.contracts.json', text);
-        await world.open();
-        await world.expectWhole('b.contracts.json', text);
-      }
-    },
-  );
+      await world.drop('sch_b');
+      expect(await world.ids()).toEqual(MANY.map(([id]) => id));
+      await world.expectGone('b.json');
+      await world.expectWhole('b.contracts.json', text);
+      await world.open();
+      await world.expectWhole('b.contracts.json', text);
+    }
+  });
 
-  it.each(WHERE)('the %s of four schemas holds the name (FR-5, FR-8)', async (_label, i) => {
+  it.each(WHERE)('the %s of four schemas holds the name', async (_label, i) => {
     const name = MANY[i]![1].slice('schemas/'.length, -'.json'.length);
     // The text names the deleted schema: only the name keeps the file
     const own = contractsText('sch_x');
@@ -675,7 +672,7 @@ describe.each(KINDS)('[%s] many schemas, many files, long files', (kind) => {
     }
   });
 
-  it('open: a folder of 300 contracts files is left as it is, three calls (FR-6)', async () => {
+  it('open: a folder of 300 contracts files is left as it is, three calls', async () => {
     const files: Record<string, string> = {};
 
     // By turns: an orphan, the contracts of a live schema, a file that does not say whose it is

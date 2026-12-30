@@ -34,8 +34,8 @@ async function discard(world: World) {
   await until(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
 }
 
-describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', () => {
-  it('Д1: the C write fails -> S is not written, lastError, unsaved; "Don\'t save" leaves the old S and C (bytes)', async () => {
+describe('"Don\'t save" → both parts on disk are the old ones', () => {
+  it('the C write fails → S is not written, lastError, unsaved; "Don\'t save" leaves the old S and C (bytes)', async () => {
     const world = await createWorld();
     const bytesBefore = await bytes(world);
 
@@ -56,7 +56,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
   });
 
-  it('Д1 (autosave on): the quiet write on leave fails on C -> the question (no flag), "Don\'t save" leaves the old pair', async () => {
+  it('(autosave on): the quiet write on leave fails on C → the question (no flag), "Don\'t save" leaves the old pair', async () => {
     const world = await createWorld({ autosave: true, isEntered: true });
     const bytesBefore = await bytes(world);
 
@@ -73,7 +73,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
   });
 
   for (const damage of ['corrupt', 'io'] as const) {
-    it(`Д2 (${damage} project.json): neither S nor C of the linked step reaches the disk; "Don't save" leaves both old`, async () => {
+    it(`(${damage} project.json): neither S nor C of the linked step reaches the disk; "Don't save" leaves both old`, async () => {
       const world = await createWorld();
       const bytesBefore = await bytes(world);
 
@@ -100,7 +100,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
     });
   }
 
-  it('Д2 control: the same corrupt project.json with a plain schema edit -> the schema file IS written (hybrid SSD-710)', async () => {
+  it('control: the same corrupt project.json with a plain schema edit → the schema file IS written', async () => {
     const world = await createWorld();
     const bytesBefore = await bytes(world);
 
@@ -112,7 +112,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
     expect((await bytes(world)).schemaText).not.toBe(bytesBefore.schemaText);
   });
 
-  it('Д3: the reversal comes DURING the write of S of a plain edit -> that cycle writes no C; C of the next cycle fails; "Don\'t save" -> C old, S without the reversal', async () => {
+  it('reversal during the S write of a plain edit: that cycle writes no C, the next fails; "Don\'t save" → C old, S unreversed', async () => {
     const world = await createWorld();
     const contractsBefore = (await bytes(world)).contracts;
 
@@ -146,7 +146,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
     expect(await direction(world)).toEqual({ from: 'orders', dir: 'forward', agree: true });
   });
 
-  it('Д3 continued: without failures the same Save goes on with a new cycle — C, then S — reversed and agreed', async () => {
+  it('without failures the same Save goes on with a new cycle (C, then S), reversed and agreed', async () => {
     const world = await createWorld();
 
     move(world);

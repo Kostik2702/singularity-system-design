@@ -85,7 +85,7 @@ async function timeReads([url, texts, count]: readonly [string, string[], number
 }
 
 for (const { kind, name, chars, reads } of CASES) {
-  test(`S-16 ${name}: twice the file, at most ${LIMIT} times the time`, async ({ page }) => {
+  test(`${name}: twice the file, at most ${LIMIT} times the time`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('/');
     const series = async () => {

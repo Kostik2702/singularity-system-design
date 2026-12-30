@@ -23,8 +23,8 @@ const OFF: Paint = { frame: 'ButtonText', track: 'Canvas', thumb: 'ButtonText' }
 const DISABLED: Paint = { frame: 'GrayText', track: 'Canvas', thumb: 'GrayText' };
 
 const SIZES = [
-  { size: 'обычный', infix: '', width: 36, height: 20, on: 18 },
-  { size: 'малый', infix: 'small / ', width: 30, height: 16, on: 16 },
+  { size: 'regular', infix: '', width: 36, height: 20, on: 18 },
+  { size: 'small', infix: 'small / ', width: 30, height: 16, on: 16 },
 ] as const;
 
 type Size = (typeof SIZES)[number];
@@ -181,23 +181,23 @@ async function expectPaint(
     ...across.map((offset): Point => [x, size.height - offset]),
     ...across.map((offset): Point => [offset, y]),
   ]);
-  const frames = ['сверху', 'справа', 'снизу', 'слева'].map((side, i) => {
+  const frames = ['on top', 'on the right', 'at the bottom', 'on the left'].map((side, i) => {
     const line = dots.slice(i * across.length, (i + 1) * across.length);
     // Two equal pixels in a row are a solid colour; a single smoothed pixel does not count
     const solid = line.find((dot, index) => dot !== page0 && dot === line[index + 1]);
 
-    expect(solid, `рамка видна на фоне окна: ${side}`).toBeDefined();
+    expect(solid, `the border is visible against the window background: ${side}`).toBeDefined();
 
     return solid;
   });
 
-  expect(new Set(frames).size, 'рамка одного цвета со всех сторон').toBe(1);
-  expect(thumb, 'кружок виден на дорожке').not.toBe(track);
+  expect(new Set(frames).size, 'the border is one colour on every side').toBe(1);
+  expect(thumb, 'the thumb is visible on the track').not.toBe(track);
 
   if (want.track === 'Canvas') {
-    expect(track, 'заливки нет').toBe(page0);
+    expect(track, 'there is no fill').toBe(page0);
   } else {
-    expect(track, 'дорожка залита').not.toBe(page0);
+    expect(track, 'the track is filled').not.toBe(page0);
   }
 }
 
@@ -210,14 +210,14 @@ function outlineOf(autosaveSwitch: Locator) {
 }
 
 const SWITCH_STATES = [
-  { title: 'включён', isChecked: true, state: 'normal', want: ON },
-  { title: 'выключен', isChecked: false, state: 'normal', want: OFF },
-  { title: 'включён и недоступен', isChecked: true, state: 'disabled', want: DISABLED },
-  { title: 'выключен и недоступен', isChecked: false, state: 'disabled', want: DISABLED },
+  { title: 'on', isChecked: true, state: 'normal', want: ON },
+  { title: 'off', isChecked: false, state: 'normal', want: OFF },
+  { title: 'on and disabled', isChecked: true, state: 'disabled', want: DISABLED },
+  { title: 'off and disabled', isChecked: false, state: 'disabled', want: DISABLED },
 ] as const;
 
 for (const theme of THEMES) {
-  test.describe(`высокая контрастность, схема ${theme}`, () => {
+  test.describe(`high contrast, ${theme} scheme`, () => {
     test.beforeEach(async ({ page }) => {
       await openGallery(page, theme);
       await forceColors(page, theme);
@@ -225,7 +225,7 @@ for (const theme of THEMES) {
 
     for (const size of SIZES) {
       for (const { title, isChecked, state, want } of SWITCH_STATES) {
-        test(`S-1 ${size.size}, ${title}: рамка ${want.frame}, дорожка ${want.track}, кружок ${want.thumb}`, async ({
+        test(`${size.size}, ${title}: frame ${want.frame}, track ${want.track}, thumb ${want.thumb}`, async ({
           page,
         }) => {
           const autosaveSwitch = switchIn(page, labelOf(size, { isChecked, state }));
@@ -246,10 +246,10 @@ for (const theme of THEMES) {
       }
 
       for (const isChecked of [true, false]) {
-        const name = isChecked ? 'включённый' : 'выключенный';
+        const name = isChecked ? 'switched on' : 'switched off';
         const want = isChecked ? ON : OFF;
 
-        test(`S-2 ${size.size}, ${name} под мышью: цвета те же, контура фокуса нет`, async ({
+        test(`${size.size}, ${name} under the mouse: same colours, no focus outline`, async ({
           page,
         }) => {
           const autosaveSwitch = switchIn(page, labelOf(size, { isChecked, state: 'normal' }));
@@ -260,7 +260,7 @@ for (const theme of THEMES) {
           expect(await outlineOf(autosaveSwitch)).toBe('none');
         });
 
-        test(`S-2 ${size.size}, ${name} с фокусом от Tab: цвета те же, контур 2 px снаружи рамки`, async ({
+        test(`${size.size}, ${name} focused by Tab: same colours, a 2 px outline outside the border`, async ({
           page,
         }) => {
           const label = labelOf(size, { isChecked, state: 'normal' });
@@ -276,8 +276,8 @@ for (const theme of THEMES) {
             [size.width / 2, -3.6],
           ]);
 
-          expect(ring, 'контур виден').not.toBe(gap);
-          expect(out, 'контур кончается на 3 px').toBe(gap);
+          expect(ring, 'the outline is visible').not.toBe(gap);
+          expect(out, 'the outline ends at 3 px').toBe(gap);
           await autosaveSwitch.hover();
           await expectPaint(page, autosaveSwitch, { size, isChecked, want });
         });
@@ -287,7 +287,7 @@ for (const theme of THEMES) {
 }
 
 for (const size of SIZES) {
-  test(`S-3 ${size.size}: режим включили на открытой странице - размер, место кружка и зона нажатия прежние`, async ({
+  test(`${size.size}: the mode turned on in an open page keeps the size, the thumb place and the hit area`, async ({
     page,
   }) => {
     await openGallery(page, 'dark');
@@ -306,7 +306,7 @@ for (const size of SIZES) {
     expect(await place()).toEqual(before);
 
     const state = () => autosaveSwitch.getAttribute('aria-checked');
-    const grow = size.size === 'малый' ? 4 : 0;
+    const grow = size.size === 'small' ? 4 : 0;
 
     for (const [dy, isHit] of [
       [size.height / 2, true],
@@ -320,9 +320,9 @@ for (const size of SIZES) {
       await page.mouse.click(before!.x + size.width / 2, before!.y + dy);
 
       if (isHit) {
-        await expect.poll(state, { message: `щелчок на ${dy} px` }).not.toBe(was);
+        await expect.poll(state, { message: `click at ${dy} px` }).not.toBe(was);
       } else {
-        expect(await state(), `щелчок на ${dy} px`).toBe(was);
+        expect(await state(), `click at ${dy} px`).toBe(was);
       }
     }
 
@@ -341,18 +341,18 @@ for (const size of SIZES) {
 
 // The ancestors differ from the gallery ones, and the frame must still stay on the switch.
 const PLACES: { title: string; place: Place; at: (page: Page) => Locator; size: Size }[] = [
-  { title: 'строка состояния', place: 'sheet', at: CONTROLS.autosave.at, size: SIZES[1] },
+  { title: 'status bar', place: 'sheet', at: CONTROLS.autosave.at, size: SIZES[1] },
   {
-    title: 'настройки',
+    title: 'settings',
     place: 'settings',
     at: (page) => page.getByTestId('settings-autosave'),
     size: SIZES[0],
   },
-  { title: '«Обяз.» в правке контракта', place: 'edit', at: CONTROLS.required.at, size: SIZES[1] },
+  { title: '"Req." in contract editing', place: 'edit', at: CONTROLS.required.at, size: SIZES[1] },
 ];
 
 for (const { title, place, at, size } of PLACES) {
-  test(`в приложении, окно 960 x 600, ${title}: оба положения видны, под мышью тоже`, async ({
+  test(`in the app, a 960 x 600 window, ${title}: both positions are visible, under the mouse too`, async ({
     page,
   }) => {
     await openPlace(page, place, 'dark');

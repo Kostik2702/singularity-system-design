@@ -255,7 +255,7 @@ describe('inspectorView: bends of the selected link', () => {
   });
 });
 
-describe('inspectorView: the entry to the contracts (FR-01, FR-03, FR-75)', () => {
+describe('inspectorView: the entry to the contracts', () => {
   const graph: SchemaFile = {
     ...schema,
     nodes: [
@@ -297,12 +297,9 @@ describe('inspectorView: the entry to the contracts (FR-01, FR-03, FR-75)', () =
     ['two edges that are not a chain', edges('ab', 'aq'), 'notChain'],
     ['three edges', edges('ab', 'aq', 'qb'), 'tooMany'],
     ['a node and an edge', { nodes: ['a'], edges: ['ab'] }, 'mixed'],
-  ] satisfies [string, EditorSelection, string][])(
-    '%s: the hint of FR-04',
-    (_name, selection, reason) => {
-      expect(inspectorView(graph, selection).entry).toMatchObject({ kind: 'hint', reason });
-    },
-  );
+  ] satisfies [string, EditorSelection, string][])('%s: the hint', (_name, selection, reason) => {
+    expect(inspectorView(graph, selection).entry).toMatchObject({ kind: 'hint', reason });
+  });
 
   it('an edge that the schema does not hold is no entry', () => {
     expect(inspectorView(graph, edges('zz')).entry).toEqual({ kind: 'none' });

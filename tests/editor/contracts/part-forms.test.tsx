@@ -112,7 +112,7 @@ async function openAgain(world: Awaited<ReturnType<typeof createWorld>>) {
   return again.getSnapshot().session!;
 }
 
-it.each(FORMS)('S-6 %s: every «Add» adds one part', async (form, { blocks, cards, expected }) => {
+it.each(FORMS)('%s: every "Add" adds one part', async (form, { blocks, cards, expected }) => {
   const user = userEvent.setup();
   const world = await createWorld({ index: {}, contracts: ({ alpha }) => docOf(alpha, {}) });
   const { store } = world.open();

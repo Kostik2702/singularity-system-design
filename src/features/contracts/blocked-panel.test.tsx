@@ -224,7 +224,7 @@ describe.each([
   });
 });
 
-describe('SSD-715: строка сбоя «Начать заново»', () => {
+describe('the failure line of "Start over"', () => {
   const panel = (startRefusal?: { code: 'manifest_unreadable'; reason: 'io'; path: string }) => {
     const t = ((key: string, options?: Record<string, unknown>) =>
       i18n.t(key, { ns: 'contracts', ...options } as never)) as unknown as Translate;
@@ -246,7 +246,7 @@ describe('SSD-715: строка сбоя «Начать заново»', () => {
     ).container.textContent;
   };
 
-  it('отказ project.json: текст причины с путём, без «Could not start over»', async () => {
+  it('a project.json refusal: the reason text with the path, without "Could not start over"', async () => {
     await setLanguage('en');
     const text = panel({ code: 'manifest_unreadable', reason: 'io', path: 'p/project.json' });
 
@@ -256,7 +256,7 @@ describe('SSD-715: строка сбоя «Начать заново»', () => {
     expect(text).not.toContain('Could not start over');
   });
 
-  it('без отказа project.json: прежняя фраза с путём файла контрактов', async () => {
+  it('without a project.json refusal: the former phrase with the path of the contracts file', async () => {
     await setLanguage('en');
     expect(panel()).toContain(
       'Could not start over: check that the folder is writable. File: schemas/a.contracts.json. The contracts file has not been changed.',
@@ -264,7 +264,7 @@ describe('SSD-715: строка сбоя «Начать заново»', () => {
   });
 });
 
-describe('SSD-835: отказ чтения в «Начать заново»', () => {
+describe('a read refusal in "Start over"', () => {
   it.each([
     [true, 'the file is in place and readable'],
     [false, 'check that the folder is writable'],
@@ -296,7 +296,7 @@ describe('SSD-835: отказ чтения в «Начать заново»', ()
   });
 });
 
-describe('SSD-968: the panel of a file of another schema', () => {
+describe('the panel of a file of another schema', () => {
   const block = { code: 'foreign', path: PATH, ownerId: 'sch_a' } as ContractsBlock;
   const foreign = (ownerName: string | undefined) => {
     const t = ((key: string, options?: Record<string, unknown>) =>

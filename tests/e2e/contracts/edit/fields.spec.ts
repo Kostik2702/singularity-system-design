@@ -66,8 +66,8 @@ async function addField(
   return row;
 }
 
-test.describe('история и примеры', () => {
-  test('S-04.3 ввод в одном поле — один шаг истории: «Отменить» очищает описание целиком', async ({
+test.describe('history and examples', () => {
+  test('typing in one field is one history step: "Undo" clears the whole description', async ({
     page,
   }) => {
     await openNew(page, 'http');
@@ -81,14 +81,14 @@ test.describe('история и примеры', () => {
   });
 
   const EXAMPLES: [string, string, boolean][] = [
-    ['{"a": 1}', 'объект', false],
-    ['{\n\t"a": 1\n}\n\n', 'с переводами строк', false],
-    ['{"a": 1,}', 'висящая запятая', true],
-    ['[1, 2, 3]', 'массив', false],
+    ['{"a": 1}', 'object', false],
+    ['{\n\t"a": 1\n}\n\n', 'with line breaks', false],
+    ['{"a": 1,}', 'trailing comma', true],
+    ['[1, 2, 3]', 'array', false],
   ];
 
   for (const [text, label, shouldWarn] of EXAMPLES) {
-    test(`S-04.5 пример «${label}» сохраняется байт в байт, предупреждение ${shouldWarn ? 'показано' : 'не показано'}`, async ({
+    test(`the "${label}" example is saved byte for byte, warning ${shouldWarn ? 'shown' : 'not shown'}`, async ({
       page,
     }) => {
       const { contractsPath, edge } = await openNew(page, 'http');
@@ -111,7 +111,7 @@ test.describe('история и примеры', () => {
     });
   }
 
-  test('S-04.5 пустой пример: предупреждения нет, значение пусто', async ({ page }) => {
+  test('an empty example: no warning, the value is empty', async ({ page }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
     const schemaX = box(editor(page), 'Request body example');
 
@@ -129,8 +129,8 @@ test.describe('история и примеры', () => {
   });
 });
 
-test.describe('S-04.8, S-05 поля данных', () => {
-  test('S-05.1 новое поле: тип string, необязательное, фокус в имени', async ({ page }) => {
+test.describe('data fields', () => {
+  test('a new field: type string, optional, focus on the name', async ({ page }) => {
     await openNew(page, 'http');
     await editor(page).getByRole('button', { name: 'Add field: Request body' }).click();
     const row = blockOf(editor(page), 'Request body').getByRole('row').last();
@@ -140,7 +140,7 @@ test.describe('S-04.8, S-05 поля данных', () => {
     await expect(row.getByRole('switch', { name: 'Req.' })).not.toBeChecked();
   });
 
-  test('S-05.2 полное описание поля: в файле имя, тип, обязательное, описание; в чтении — всё это', async ({
+  test('a full field description: name, type, required and description in the file; reading shows all of it', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
@@ -168,7 +168,7 @@ test.describe('S-04.8, S-05 поля данных', () => {
     await expect(article).toContainText('password or refresh_token');
   });
 
-  test('S-05.4/S-05.5/S-05.6 повтор имени: предупреждение у обоих; в разных блоках и при разном регистре — нет', async ({
+  test('duplicate name: both get a warning; in different blocks or with a different case, no warning', async ({
     page,
   }) => {
     await openNew(page, 'http');
@@ -192,7 +192,7 @@ test.describe('S-04.8, S-05 поля данных', () => {
     await expect(dup(editor(page))).toHaveCount(2);
   });
 
-  test('S-05.7 поле без имени: предупреждение, контракт сохраняется', async ({ page }) => {
+  test('a field without a name: a warning, the contract is saved', async ({ page }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
 
     await editor(page).getByRole('button', { name: 'Add field: Request body' }).click();
@@ -207,7 +207,7 @@ test.describe('S-04.8, S-05 поля данных', () => {
     expect((contractsFile.edges[edge]![0]!.body as UnknownRecord[])[0]!.name).toBe('');
   });
 
-  test('S-05.8 перемещение поля вверх и отмена', async ({ page }) => {
+  test('moving a field up and undo', async ({ page }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
 
     for (const name of ['a', 'b', 'c']) {
@@ -236,7 +236,7 @@ test.describe('S-04.8, S-05 поля данных', () => {
       .toEqual(['a', 'b', 'c']);
   });
 
-  test('S-04.8 удаление части формы (ответ 401) и отмена', async ({ page }) => {
+  test('removing a part of the form (the 401 response) and undo', async ({ page }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
 
     for (const code of ['200', '401']) {
@@ -275,8 +275,8 @@ test.describe('S-04.8, S-05 поля данных', () => {
   });
 });
 
-test.describe('S-06 HTTP', () => {
-  test('S-06.1 пример владельца: POST /oauth/token, ответы 200, 400, 401 — строка и деталь', async ({
+test.describe('HTTP', () => {
+  test("owner's example: POST /oauth/token, responses 200, 400, 401: row and detail", async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
@@ -326,7 +326,7 @@ test.describe('S-06 HTTP', () => {
   ];
 
   for (const [path, warn] of PATHS) {
-    test(`S-06.2 путь «${path}»: ${warn ?? 'предупреждений нет'}`, async ({ page }) => {
+    test(`path "${path}": ${warn ?? 'no warnings'}`, async ({ page }) => {
       await openNew(page, 'http');
       await box(editor(page), 'Path').fill(path);
 
@@ -344,7 +344,7 @@ test.describe('S-06 HTTP', () => {
     });
   }
 
-  test('S-06.3 код 2a0 → «20»; 99 и 600 — предупреждение «Code outside 100–599»; 400 и 599 — в «Errors»', async ({
+  test('code 2a0 → "20"; 99 and 600 warn "Code outside 100–599"; 400 and 599 go to "Errors"', async ({
     page,
   }) => {
     await openNew(page, 'http');
@@ -363,7 +363,7 @@ test.describe('S-06 HTTP', () => {
     await expect(editor(page).getByText('Code outside 100–599')).toHaveCount(0);
   });
 
-  test('S-06.4/S-06.5 повтор кода; порядок 401, 200, 400 → «200 · 400 · 401»', async ({ page }) => {
+  test('duplicate code; order 401, 200, 400 → "200 · 400 · 401"', async ({ page }) => {
     await openNew(page, 'http');
 
     for (const code of ['401', '200', '200']) {
@@ -384,9 +384,7 @@ test.describe('S-06 HTTP', () => {
     await expect(rows(page).first()).toContainText(/200.*400.*401/);
   });
 
-  test('S-06.6 два контракта на один эндпоинт: в списке два, предупреждения о повторе нет', async ({
-    page,
-  }) => {
+  test('two contracts on one endpoint: two in the list, no duplicate warning', async ({ page }) => {
     await openWorld(page, {
       ...AUTH_WORLD,
       contracts: {
@@ -409,8 +407,8 @@ test.describe('S-06 HTTP', () => {
   });
 });
 
-test.describe('S-07 gRPC', () => {
-  test('S-07.1 unary с ошибками: строка «Service.Login → LoginReply · UNAUTHENTICATED · RESOURCE_EXHAUSTED»', async ({
+test.describe('gRPC', () => {
+  test('unary with errors: the row "Service.Login → LoginReply · UNAUTHENTICATED · RESOURCE_EXHAUSTED"', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'grpc');
@@ -452,7 +450,7 @@ test.describe('S-07 gRPC', () => {
     await expect(row).toContainText('RESOURCE_EXHAUSTED');
   });
 
-  test('S-07.3 пустой метод: «не заполнен»; после ввода метода — отметка исчезает', async ({
+  test('an empty method: "not filled in"; after typing the method the mark goes away', async ({
     page,
   }) => {
     await openNew(page, 'grpc');
@@ -462,7 +460,7 @@ test.describe('S-07 gRPC', () => {
     await expect(editor(page)).not.toContainText(/not filled in/i);
   });
 
-  test('S-07.4 повтор статуса ошибки: у обеих «Status repeats»', async ({ page }) => {
+  test('duplicate error status: both show "Status repeats"', async ({ page }) => {
     await openNew(page, 'grpc');
 
     for (let i = 0; i < 2; i++) {
@@ -479,8 +477,8 @@ test.describe('S-07 gRPC', () => {
   });
 });
 
-test.describe('S-08 WebSocket', () => {
-  test('S-08.1/S-08.3/S-08.4 начальное сообщение, ответы, ошибка; контракт без ответов заполнен', async ({
+test.describe('WebSocket', () => {
+  test('initial message, responses, error; a contract without responses is filled in', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'websocket');
@@ -518,7 +516,7 @@ test.describe('S-08 WebSocket', () => {
     await expect(article).toContainText('4401');
   });
 
-  test('S-08.2 направление начального сообщения против стрелки меняет стороны в детали', async ({
+  test('an initial message direction against the arrow swaps the sides in the detail', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'websocket');
@@ -551,8 +549,8 @@ const PAY_WORLD = {
   contracts: null,
 };
 
-test.describe('S-09 Async без очереди', () => {
-  test('S-09.1/S-09.2 имя и канал; направление против стрелки — строка с обратным порядком сторон', async ({
+test.describe('Async without a queue', () => {
+  test('name and channel; direction against the arrow gives a row with the sides in reverse order', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'async');
@@ -570,7 +568,7 @@ test.describe('S-09 Async без очереди', () => {
     await expect(rows(page).first()).toContainText('payments.events');
   });
 
-  test('S-09.2 направление «против стрелки» у Async без очереди: в детали «Orders → Payments», в файле backward', async ({
+  test('direction against the arrow on Async without a queue: "Orders → Payments" in the detail, backward in the file', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, PAY_WORLD);
@@ -597,7 +595,7 @@ test.describe('S-09 Async без очереди', () => {
     await expect(rows(page).first()).toContainText('RefundRequested');
   });
 
-  test('S-09.3 повтор сообщения: у обоих «Message repeats»', async ({ page }) => {
+  test('a duplicate message: both show "Message repeats"', async ({ page }) => {
     const { edge, contractsPath } = await openNew(page, 'async');
 
     await box(editor(page), 'Message name').fill('PaymentSucceeded');
@@ -619,8 +617,8 @@ test.describe('S-09 Async без очереди', () => {
   });
 });
 
-test.describe('S-10 Data, S-11 Generic', () => {
-  test('S-10.1/S-10.3 операция read, объект orders: строка «read orders»; пустой объект — «не заполнен»', async ({
+test.describe('Data and Generic', () => {
+  test('operation read, object orders: the row "read orders"; an empty object is "not filled in"', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'data');
@@ -654,7 +652,7 @@ test.describe('S-10 Data, S-11 Generic', () => {
     await expect(rows(page).first()).toContainText('read orders');
   });
 
-  test('S-11.1/S-11.3 Generic: имя, вход, выход, ошибка; пустое имя — «New contract» и «не заполнен»', async ({
+  test('Generic: name, input, output, error; an empty name gives "New contract" and "not filled in"', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'generic');
@@ -685,7 +683,7 @@ test.describe('S-10 Data, S-11 Generic', () => {
     }
   });
 
-  test('S-11.2 связь типа soap: новый контракт — Generic, тип связи в файле схемы остаётся «soap»', async ({
+  test('a soap edge: the new contract is Generic, the edge type in the schema file stays "soap"', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'soap');
@@ -713,8 +711,8 @@ test.describe('S-10 Data, S-11 Generic', () => {
 });
 
 // Scenarios on nested fields, the call kind, a queue-to-queue edge and a cache key.
-test.describe('SSD-560 вложенные поля, вид вызова, очередь-очередь, ключ кэша', () => {
-  test('S-05.3 вложенные поля через точку: в чтении «customer.id» с отступом под «customer», в файле и экспорте имена как введены', async ({
+test.describe('nested fields, call kind, queue-to-queue, cache key', () => {
+  test('nested dotted fields: "customer.id" indented under "customer" when reading, file and export keep names as typed', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
@@ -771,7 +769,7 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
   ];
 
   for (const [kind, senders] of CALLS) {
-    test(`S-07.2 вид вызова «${kind}»: стрелки потока — ${senders.length === 0 ? 'нет' : senders.join(' и ')}`, async ({
+    test(`call kind "${kind}": stream arrows ${senders.length === 0 ? 'none' : senders.join(' and ')}`, async ({
       page,
     }) => {
       const { contractsPath } = await openWorld(page, GATEWAY_WORLD);
@@ -812,7 +810,7 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
     });
   }
 
-  test('S-09.4 связь между двумя очередями: сообщение «OrderArchived» без ролей «публикует» и «читает»', async ({
+  test('an edge between two queues: message "OrderArchived" without the "publishes" and "reads" roles', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, {
@@ -856,7 +854,7 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
     await expect(contractsView(page)).not.toContainText(/publishes|reads/i);
   });
 
-  test('S-10.2 шаблон ключа кэша: upsert, объект «session:{userId}» — строка «upsert session:{userId}»', async ({
+  test('a cache key template: upsert, object "session:{userId}" gives the row "upsert session:{userId}"', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, {

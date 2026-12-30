@@ -41,7 +41,7 @@ const CUSTOM: Settings = {
   projectsRoot: '/Users/me/Docs/schemas',
 };
 
-describe.each(BACKENDS)('настройки, $name', ({ name }) => {
+describe.each(BACKENDS)('settings, $name', ({ name }) => {
   async function open(): Promise<{ backend: Backend; file: string; faulty: ScriptedStorage }> {
     let faulty: ScriptedStorage | undefined;
     const backend = await createBackend(name, (inner) => {
@@ -59,7 +59,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     return { backend, file: backend.adapter.join(backend.root, 'settings.json'), faulty };
   }
 
-  it('сохранённые настройки читаются теми же, без предупреждений', async () => {
+  it('saved settings are read back the same, with no warnings', async () => {
     const { backend, file } = await open();
 
     await saveSettings(backend.adapter, file, CUSTOM);
@@ -69,7 +69,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     expect(loaded.warnings).toEqual([]);
   });
 
-  it('файл на диске: JSON с известными ключами в порядке контракта, 2 пробела, LF, перевод строки в конце', async () => {
+  it('the file on disk: JSON with known keys in contract order, 2 spaces, LF, a newline at the end', async () => {
     const { backend, file } = await open();
 
     await saveSettings(backend.adapter, file, CUSTOM);
@@ -84,7 +84,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     );
   });
 
-  it('повторное сохранение заменяет файл целиком', async () => {
+  it('saving again replaces the file as a whole', async () => {
     const { backend, file } = await open();
 
     await saveSettings(backend.adapter, file, {
@@ -98,7 +98,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     ]);
   });
 
-  it('нет файла: значения по умолчанию, предупреждений нет, файл не создаётся', async () => {
+  it('no file: default values, no warnings, the file is not created', async () => {
     const { backend, file } = await open();
     const loaded = await loadSettings(backend.adapter, file);
 
@@ -108,7 +108,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     expect(await backend.adapter.list(backend.root)).toEqual([]);
   });
 
-  it('значения по умолчанию — свежая копия: правка результата не портит следующую загрузку', async () => {
+  it('default values are a fresh copy: editing the result does not spoil the next load', async () => {
     const { backend, file } = await open();
     const first = await loadSettings(backend.adapter, file);
 
@@ -121,7 +121,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     expect(second.warnings).toEqual([]);
   });
 
-  it('частичный файл: недостающие ключи по умолчанию, без предупреждений', async () => {
+  it('a partial file: missing keys get defaults, with no warnings', async () => {
     const { backend, file } = await open();
 
     await backend.adapter.writeText(file, '{"formatVersion":1,"theme":"system"}');
@@ -131,7 +131,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     expect(loaded.warnings).toEqual([]);
   });
 
-  it('неизвестные ключи переживают чтение и запись', async () => {
+  it('unknown keys survive a read and a write', async () => {
     const { backend, file } = await open();
 
     await backend.adapter.writeText(
@@ -173,16 +173,16 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     ]);
   });
 
-  describe('повреждённый файл не роняет загрузку', () => {
+  describe('a damaged file does not break loading', () => {
     it.each([
-      ['не JSON', 'this is { not json', 'invalid_json'],
-      ['пустой файл', '', 'invalid_json'],
-      ['оборванный JSON', '{"formatVersion":1,"theme":"da', 'invalid_json'],
-      ['массив', '[1,2]', 'invalid_shape'],
-      ['число', '42', 'invalid_shape'],
+      ['not JSON', 'this is { not json', 'invalid_json'],
+      ['empty file', '', 'invalid_json'],
+      ['truncated JSON', '{"formatVersion":1,"theme":"da', 'invalid_json'],
+      ['array', '[1,2]', 'invalid_shape'],
+      ['a number', '42', 'invalid_shape'],
       ['null', 'null', 'invalid_shape'],
-      ['строка', '"dark"', 'invalid_shape'],
-    ])('%s: настройки по умолчанию и предупреждение %s', async (_label, text, code) => {
+      ['string', '"dark"', 'invalid_shape'],
+    ])('%s: default settings and the warning %s', async (_label, text, code) => {
       const { backend, file } = await open();
 
       await backend.adapter.writeText(file, text);
@@ -195,7 +195,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       expect(await backend.readRaw(file)).toBe(text);
     });
 
-    it('formatVersion новее поддерживаемой: настройки по умолчанию и newer_version', async () => {
+    it('formatVersion newer than supported: default settings and newer_version', async () => {
       const { backend, file } = await open();
 
       await backend.adapter.writeText(file, '{"formatVersion":2,"theme":"light"}');
@@ -205,7 +205,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       expect(loaded.warnings.map((warning) => warning.code)).toEqual(['newer_version']);
     });
 
-    it('неверное значение одного ключа: он по умолчанию, остальные сохранены, invalid_value с путём', async () => {
+    it('a wrong value of one key: it gets the default, the rest are kept, invalid_value with the path', async () => {
       const { backend, file } = await open();
 
       await backend.adapter.writeText(
@@ -234,7 +234,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       ]);
     });
 
-    it('на месте файла настроек папка: не бросает, настройки по умолчанию, предупреждение unreadable', async () => {
+    it('a folder in place of the settings file: no throw, default settings, an unreadable warning', async () => {
       const { backend, file } = await open();
 
       await backend.adapter.mkdir(file);
@@ -245,8 +245,8 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     });
   });
 
-  describe('атомарность записи настроек', () => {
-    it('отказ записи: ошибка наружу, прежний файл цел и читается без предупреждений', async () => {
+  describe('atomic settings write', () => {
+    it('a failed write: the error surfaces, the earlier file is intact and reads with no warnings', async () => {
       const { backend, file, faulty } = await open();
 
       await saveSettings(faulty, file, CUSTOM);
@@ -273,7 +273,7 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
       ]);
     });
 
-    it('отказ первой записи: файла нет, загрузка даёт умолчания', async () => {
+    it('the first write fails: there is no file, loading gives the defaults', async () => {
       const { backend, file, faulty } = await open();
 
       failWriteAt(faulty, 1);
@@ -283,8 +283,8 @@ describe.each(BACKENDS)('настройки, $name', ({ name }) => {
     });
   });
 
-  describe('отрицательные случаи записи', () => {
-    it('папка для файла настроек отсутствует: StorageError not_found, папка не создана', async () => {
+  describe('negative write cases', () => {
+    it('the folder for the settings file is missing: StorageError not_found, the folder is not created', async () => {
       const { backend } = await open();
       const file = backend.adapter.join(backend.root, 'missing-dir', 'settings.json');
       let caught: unknown;

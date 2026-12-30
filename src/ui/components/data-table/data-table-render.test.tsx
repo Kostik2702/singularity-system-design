@@ -99,8 +99,8 @@ function update(rerender: () => void) {
   census.isOn = false;
 }
 
-describe('DataTable: перерисовка строк (NFR-06)', () => {
-  it('правка ячеек одной строки из пятидесяти перерисовывает одну строку', () => {
+describe('DataTable: row re-rendering', () => {
+  it('editing the cells of one row out of fifty re-renders one row', () => {
     const cells = Array.from({ length: ROWS }, (_, index) => cellsOf(index));
     const build = (): DataTableRow[] =>
       cells.map((cell, index) => ({ key: `r${index}`, cells: cell }));
@@ -117,7 +117,7 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
     expect(screen.getByTestId('a8').textContent).toBe('v8');
   });
 
-  it('новые узлы ячеек или другие столбцы перерисовывают строки: поведение прежнее', () => {
+  it('new cell nodes or different columns re-render the rows, as before', () => {
     const rows = (suffix: string): DataTableRow[] =>
       Array.from({ length: 5 }, (_, index) => ({
         key: `r${index}`,
@@ -140,7 +140,7 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
     expect(rendersOfRows()).toBeGreaterThanOrEqual(10);
   });
 
-  it('смена глубины и ключа строки доходит до разметки', () => {
+  it('a change of row depth and key reaches the markup', () => {
     const shared = cellsOf(1);
     const { rerender } = render(
       <DataTable label="L" columns={columns()} rows={[{ key: 'k', cells: shared }]} />,
@@ -153,7 +153,7 @@ describe('DataTable: перерисовка строк (NFR-06)', () => {
     expect(screen.getAllByRole('cell')[0]?.getAttribute('style')).toContain('10.5');
   });
 
-  it('строки без изменений не перерисовываются, пока таблица получает те же данные (контроль счётчика)', () => {
+  it('unchanged rows do not re-render while the table gets the same data (control of the counter)', () => {
     const cells = Array.from({ length: 3 }, (_, index) => cellsOf(index));
     const rows: DataTableRow[] = cells.map((cell, index) => ({ key: `r${index}`, cells: cell }));
     const { rerender } = render(<DataTable label="L" columns={columns()} rows={rows} />);

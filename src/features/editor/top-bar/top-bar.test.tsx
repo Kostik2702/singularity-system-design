@@ -49,13 +49,13 @@ function setup(over: Partial<Pick<TopBarProps, 'canUndo' | 'canRedo'>> = {}) {
 }
 
 describe('TopBar', () => {
-  it('показывает путь проект / схема', () => {
+  it('shows the project / schema path', () => {
     setup();
     expect(screen.getByText('Чат-приложение')).toBeTruthy();
     expect(screen.getByText('Обзор системы')).toBeTruthy();
   });
 
-  it('каждая кнопка вызывает свой обработчик ровно один раз', async () => {
+  it('each button calls its handler exactly once', async () => {
     const view = setup();
     const handlers = [
       'onUndo',
@@ -84,18 +84,18 @@ describe('TopBar', () => {
     }
   });
 
-  it('доступное имя кнопки проекта включает название проекта и «К проектам»', () => {
+  it('the accessible name of the project button includes the project name and "Back to projects"', () => {
     setup();
     expect(screen.getByRole('button', { name: 'Чат-приложение К проектам' })).toBeTruthy();
   });
 
-  it('кнопки-значки отмены и повтора имеют подписи', () => {
+  it('the undo and redo icon buttons have labels', () => {
     setup();
     expect(screen.getByRole('button', { name: 'Отменить' })).toBe(screen.getByTestId('btn-undo'));
     expect(screen.getByRole('button', { name: 'Повторить' })).toBe(screen.getByTestId('btn-redo'));
   });
 
-  describe('сочетания клавиш в подсказках', () => {
+  describe('keyboard shortcuts in the tooltips', () => {
     const platform = (name: string) =>
       Object.defineProperty(navigator, 'platform', { value: name, configurable: true });
 
@@ -107,7 +107,7 @@ describe('TopBar', () => {
       ['btn-undo', 'Отменить (Ctrl+Z)'],
       ['btn-redo', 'Повторить (Ctrl+Y)'],
       ['btn-save', 'Сохранить (Ctrl+S)'],
-    ])('%s на платформе не-Apple: «%s»', async (id, tip) => {
+    ])('%s on a non-Apple platform: "%s"', async (id, tip) => {
       platform('Win32');
       setup();
       await userEvent.hover(screen.getByTestId(id));
@@ -118,14 +118,14 @@ describe('TopBar', () => {
       ['btn-undo', 'Отменить (⌘Z)'],
       ['btn-redo', 'Повторить (⇧⌘Z)'],
       ['btn-save', 'Сохранить (⌘S)'],
-    ])('%s на Apple: «%s»', async (id, tip) => {
+    ])('%s on Apple: "%s"', async (id, tip) => {
       platform('MacIntel');
       setup();
       await userEvent.hover(screen.getByTestId(id));
       expect((await screen.findAllByText(tip)).length).toBeGreaterThan(0);
     });
 
-    it('у каждой из трёх кнопок есть aria-keyshortcuts, подпись не меняется', () => {
+    it('each of the three buttons has aria-keyshortcuts, the label does not change', () => {
       platform('Win32');
       setup();
       expect(screen.getByTestId('btn-undo').getAttribute('aria-keyshortcuts')).toBe('Control+Z');
@@ -137,7 +137,7 @@ describe('TopBar', () => {
       expect(screen.getByTestId('btn-save').textContent).toBe('Сохранить');
     });
 
-    it('на Apple aria-keyshortcuts называет Meta', () => {
+    it('on Apple aria-keyshortcuts names Meta', () => {
       platform('MacIntel');
       setup();
       expect(screen.getByTestId('btn-undo').getAttribute('aria-keyshortcuts')).toBe('Meta+Z');
@@ -148,7 +148,7 @@ describe('TopBar', () => {
     });
   });
 
-  it('кнопка настроек стоит последней, после «Экспорт», и имеет подпись из переводов', () => {
+  it('the settings button stands last, after "Export", and has a label from the translations', () => {
     setup();
     const settings = screen.getByRole('button', { name: 'Настройки' });
 
@@ -159,7 +159,7 @@ describe('TopBar', () => {
     expect(buttons[buttons.length - 2]).toBe(screen.getByTestId('btn-export'));
   });
 
-  it('при canUndo и canRedo false отмена и повтор выключены и не вызывают обработчик', async () => {
+  it('with canUndo and canRedo false undo and redo are disabled and call no handler', async () => {
     const view = setup({ canUndo: false, canRedo: false });
     const undo = screen.getByTestId<HTMLButtonElement>('btn-undo');
     const redo = screen.getByTestId<HTMLButtonElement>('btn-redo');
@@ -178,7 +178,7 @@ describe('TopBar', () => {
     expect(view.onRedo).not.toHaveBeenCalled();
   });
 
-  it('при canUndo и canRedo true кнопки включены; «Сохранить» и «Экспорт» не зависят от них', () => {
+  it('with canUndo and canRedo true the buttons are enabled; "Save" and "Export" do not depend on them', () => {
     setup({ canUndo: false, canRedo: true });
     expect(screen.getByTestId('btn-undo').getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByTestId('btn-redo').getAttribute('aria-disabled')).toBeNull();
@@ -186,7 +186,7 @@ describe('TopBar', () => {
     expect(screen.getByTestId<HTMLButtonElement>('btn-export').disabled).toBe(false);
   });
 
-  it('тексты кнопок идут из переводов на английском', () => {
+  it('the button texts come from the English translations', () => {
     initI18n('en');
     setup();
     expect(screen.getByTestId('btn-save').textContent).toBe('Save');
@@ -194,7 +194,7 @@ describe('TopBar', () => {
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
   });
 
-  it('в псевдоязыке весь текст и все подписи, кроме названий пользователя, идут через t', () => {
+  it('in the pseudo-language all text and labels except user names go through t', () => {
     window.history.replaceState({}, '', '/?lang=qps');
     initI18n('en');
     const { container } = render(
@@ -359,7 +359,7 @@ describe('TopBar: long names', () => {
   });
 });
 
-describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => {
+describe('TopBar: the contracts view path', () => {
   const view = (extra: Partial<TopBarProps> = {}) => {
     const onSchema = vi.fn();
     const onUndo = vi.fn();
@@ -385,7 +385,7 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
     return { onSchema, onUndo, onRedo };
   };
 
-  it('схема — ссылка назад, последнее звено — текущая страница, заголовок h1 называет выборку', () => {
+  it('the schema is a back link, the last crumb is the current page, the h1 title names the selection', () => {
     const { onSchema } = view();
 
     fireEvent.click(screen.getByRole('button', { name: 'Обзор системы' }));
@@ -398,14 +398,14 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
     );
   });
 
-  it('без пути (вид схемы) заголовок и имя схемы прежние, а ссылок нет', () => {
+  it('without a path (schema view) the title and schema name stay, and there are no links', () => {
     view({ trail: undefined });
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 }).textContent).not.toContain('Контракты');
     expect(screen.getByText('Обзор системы')).toBeTruthy();
   });
 
-  it('подсказка: кнопка остаётся доступной для фокуса, говорит почему, и не вызывает шаг', () => {
+  it('hint: the button stays focusable, says why, and calls no step', () => {
     const { onUndo, onRedo } = view({ undoHint: 'Шаг на схеме', redoHint: 'Шаг на схеме' });
 
     for (const [id, mocks] of [
@@ -422,7 +422,7 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
     }
   });
 
-  it('без подсказки и без шага кнопка просто выключена, а с шагом — вызывает его', () => {
+  it('without a hint and a step the button is just disabled, with a step it calls it', () => {
     const { onUndo } = view();
     const off = screen.getByTestId('btn-undo') as HTMLButtonElement;
 
@@ -440,7 +440,7 @@ describe('TopBar: путь вида контрактов (FR-05, FR-06)', () => 
   });
 });
 
-describe('TopBar: пока разворот ждёт чтения контрактов (SSD-770)', () => {
+describe('TopBar: while a reversal waits for the contracts to be read', () => {
   const handlers = () => ({ onUndo: vi.fn(), onRedo: vi.fn() });
   const bar = (extra: Record<string, unknown> = {}) => (
     <TopBar
@@ -467,7 +467,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
   const markup = () =>
     ['btn-undo', 'btn-redo'].map((id) => screen.getByTestId(id).outerHTML).join('');
 
-  it('кнопка с шагом приглушена, остаётся в фокусе и не вызывает шаг; подписи прежние', () => {
+  it('a button with a step is dimmed, stays focused and calls no step; the labels stay', () => {
     const { onUndo, onRedo } = handlers();
     const view = render(bar({ onUndo, onRedo }));
     const undo = screen.getByTestId('btn-undo') as HTMLButtonElement;
@@ -505,7 +505,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
     expect(onUndo).toHaveBeenCalledTimes(1);
   });
 
-  it('кнопка без шага при ожидании - aria-disabled без disabled и без вызова шага', () => {
+  it('a button without a step while waiting is aria-disabled, not disabled, and calls no step', () => {
     const { onUndo, onRedo } = handlers();
 
     render(bar({ canUndo: false, canRedo: false, isHistoryHeld: true, onUndo, onRedo }));
@@ -523,10 +523,10 @@ describe('TopBar: пока разворот ждёт чтения контрак
   });
 
   it.each([
-    ['есть шаг', {}],
-    ['нет шага', { canUndo: false, canRedo: false }],
-    ['подсказка', { canUndo: false, canRedo: false, undoHint: 'На схеме', redoHint: 'На схеме' }],
-  ])('без ожидания разметка та же, что без пропа: %s', (_, extra) => {
+    ['with a step', {}],
+    ['without a step', { canUndo: false, canRedo: false }],
+    ['a hint', { canUndo: false, canRedo: false, undoHint: 'На схеме', redoHint: 'На схеме' }],
+  ])('without waiting the markup is the same as without the prop: %s', (_, extra) => {
     render(bar(extra));
     const base = markup();
 
@@ -535,7 +535,7 @@ describe('TopBar: пока разворот ждёт чтения контрак
     expect(markup()).toBe(base);
   });
 
-  it('подсказка FR-84 сильнее ожидания: разметка та же', () => {
+  it('the reversal hint outweighs the waiting: the markup is the same', () => {
     const extra = { canUndo: false, canRedo: false, undoHint: 'На схеме', redoHint: 'На схеме' };
 
     render(bar(extra));

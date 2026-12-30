@@ -101,11 +101,11 @@ it.each<[string, string, string[]]>([
       'writeText project.json',
     ],
   ],
-])('S-26 %s, %s: these calls and no other', async (project, act, calls) => {
+])('%s, %s: these calls and no other', async (project, act, calls) => {
   expect(await callsOf(project, act)).toEqual(calls);
 });
 
-describe('S-26 the totals of the ticket', () => {
+describe('the call totals', () => {
   it.each<[string, string, number]>([
     ['sound', 'open', 3],
     ['sound', 'list', 3],

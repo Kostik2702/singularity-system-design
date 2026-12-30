@@ -152,8 +152,8 @@ function groupsOf(model: ContractListModel) {
   );
 }
 
-describe('S-1…S-3: строка цепочки - своя запись', () => {
-  it('S-1 две строки со своими именами, «повтор идентификатора» только у второй', async () => {
+describe('a chain row is its own record', () => {
+  it('two rows with their own names, "duplicate id" only on the second', async () => {
     const { user } = show({
       e1: [createFirstMessage('x'), createSecondMessage('x')],
       e2: [createFirstMessage('r1'), createSecondMessage('r2')],
@@ -175,7 +175,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('F2 @ orders');
   });
 
-  it('S-1 у повтора с названием заголовок - название, подпись стрелки прежняя', async () => {
+  it('a titled duplicate is headed by its title, the arrow label is unchanged', async () => {
     show({
       e1: [createFirstMessage('x'), createSecondMessage('x', { title: 'Second' })],
       e2: [createFirstMessage('r1'), createSecondMessage('r2')],
@@ -193,7 +193,7 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
     { firstIdOfE1: 'x', secondIdOfE1: 'x', firstIdOfE2: 'x', secondIdOfE2: 'x', to: 'e1' },
     { firstIdOfE1: 'x', secondIdOfE1: 'x', firstIdOfE2: 'x', secondIdOfE2: 'x', to: 'e2' },
   ] as const) {
-    it(`S-2 e1 [${firstIdOfE1}, ${secondIdOfE1}], e2 [${firstIdOfE2}, ${secondIdOfE2}]: переход на ${to}`, async () => {
+    it(`e1 [${firstIdOfE1}, ${secondIdOfE1}], e2 [${firstIdOfE2}, ${secondIdOfE2}]: go to ${to}`, async () => {
       // The copies differ in content, to tell a record of one connection from a record of the other
       const reader = (id: string, name: string) => message(id, name, { mark: `${name}-e2` });
       const { user } = show({
@@ -210,14 +210,14 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
   }
 
   it.each<[string, RawRecord, string]>([
-    ['контракт HTTP GET /a', createHttpContract('x'), '1 of 2'],
-    ['незнакомая форма soap', { id: 'x', form: 'soap', name: 'F1', channel: 'orders' }, '1 of 2'],
+    ['an HTTP contract GET /a', createHttpContract('x'), '1 of 2'],
+    ['an unknown form soap', { id: 'x', form: 'soap', name: 'F1', channel: 'orders' }, '1 of 2'],
     [
-      'Async F9 с испорченным списком полей',
+      'an Async "F9" with a broken field list',
       message('x', 'F9', { mark: '', extra: { payload: 'bad' } }),
       '2 of 2',
     ],
-  ])('S-3 первой стоит %s', async (_name, first, position) => {
+  ])('%s stands first', async (_name, first, position) => {
     const { user } = show({ e1: [first, createFirstMessage('x')], e2: [createFirstMessage('r1')] });
     const rows = await rowsNow();
 
@@ -233,15 +233,15 @@ describe('S-1…S-3: строка цепочки - своя запись', () =>
   });
 });
 
-describe('S-4, S-5: роль - у самой записи', () => {
+describe('the role belongs to the record itself', () => {
   it.each<[string, RawRecord[], Record<string, number[]>]>([
     [
-      'F1 публикует, F2 читает',
+      '"F1" publishes, "F2" reads',
       [createFirstMessage('x'), createSecondMessage('x', BACK)],
       { publishes: [0], reads: [1] },
     ],
     [
-      'F2 читает, F1 публикует',
+      '"F2" reads, "F1" publishes',
       [createSecondMessage('x', BACK), createFirstMessage('x')],
       { publishes: [1], reads: [0] },
     ],
@@ -251,47 +251,43 @@ describe('S-4, S-5: роль - у самой записи', () => {
       { publishes: [1], other: [0] },
     ],
     [
-      'F1, HTTP',
+      '"F1", HTTP',
       [createFirstMessage('x'), createHttpContract('x')],
       { publishes: [0], other: [1] },
     ],
     [
-      'F1, неизвестное направление',
+      '"F1", unknown direction',
       [createFirstMessage('x'), createSecondMessage('x', { direction: 'sideways' })],
       { publishes: [0], other: [1] },
     ],
-    [
-      'испорченный, без повторов',
-      [createFirstMessage('x', { payload: 'bad' })],
-      { publishes: [0] },
-    ],
+    ['broken, no duplicates', [createFirstMessage('x', { payload: 'bad' })], { publishes: [0] }],
   ])('%s', (_name, records, groups) => {
     expect(groupsOf(modelOf({ e1: records }))).toEqual(groups);
   });
 });
 
-describe('S-6, S-7, S-11: «Сообщение повторяется»', () => {
+describe('"Message repeats"', () => {
   it.each<[string, RawRecord[], number[]]>([
-    ['F1 (x), F2 (x)', [createFirstMessage('x'), createSecondMessage('x')], []],
-    ['F1 (x), F1 (y)', [createFirstMessage('x'), createFirstMessage('y')], [0, 1]],
-    ['F1 (x), F1 (x)', [createFirstMessage('x'), createFirstMessage('x')], [0, 1]],
+    ['"F1" (x), "F2" (x)', [createFirstMessage('x'), createSecondMessage('x')], []],
+    ['"F1" (x), "F1" (y)', [createFirstMessage('x'), createFirstMessage('y')], [0, 1]],
+    ['"F1" (x), "F1" (x)', [createFirstMessage('x'), createFirstMessage('x')], [0, 1]],
     [
-      'F1 (x), F2 (x), F2 (y)',
+      '"F1" (x), "F2" (x), "F2" (y)',
       [createFirstMessage('x'), createSecondMessage('x'), createSecondMessage('y')],
       [1, 2],
     ],
     [
-      'разные каналы',
+      'different channels',
       [createFirstMessage('x'), createFirstMessage('x', { channel: 'refunds' })],
       [],
     ],
-    ['разные направления', [createFirstMessage('x'), createFirstMessage('x', BACK)], []],
+    ['different directions', [createFirstMessage('x'), createFirstMessage('x', BACK)], []],
     [
-      'без имени',
+      'without a name',
       [createFirstMessage('x', { name: '' }), createFirstMessage('x', { name: ' ' })],
       [],
     ],
-  ])('S-6 %s', async (_name, records, marked) => {
+  ])('a button press between typing: %s', async (_name, records, marked) => {
     const model = modelOf({ e1: records });
 
     expect(model.rows.filter((row) => row.isDuplicateMessage).map((row) => row.index)).toEqual(
@@ -306,7 +302,7 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
   it.each([
     [1, 0],
     [3, 1],
-  ])('S-7 форма записи %i: отметок над полями %i', async (place, count) => {
+  ])('record form %i: marks above fields %i', async (place, count) => {
     const { user } = show(
       { e1: [createFirstMessage('x'), createSecondMessage('x'), createSecondMessage('y')] },
       on('e1'),
@@ -319,7 +315,7 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
   });
 
   // "F2 (y)" has its own content: otherwise both are one queue message and the rename would change both
-  it('S-7 отметка в форме уходит, когда имя стало другим, и возвращается после отмены', async () => {
+  it('the mark in the form goes when the name becomes different and returns after undo', async () => {
     const { store, user } = show(
       {
         e1: [
@@ -349,7 +345,7 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
     expect(screen.queryAllByText('Message repeats')).toHaveLength(1);
   });
 
-  it('S-11 повторены и id, и сообщение: одна строка, от первой записи', async () => {
+  it('both id and message repeated: one row, from the first record', async () => {
     const { user } = show({
       e1: [createFirstMessage('x'), message('x', 'F1', { mark: 'id2' })],
       e2: [createFirstMessage('r1')],
@@ -364,14 +360,14 @@ describe('S-6, S-7, S-11: «Сообщение повторяется»', () => 
   });
 });
 
-describe('S-8, S-9: листание, фокус, одинаковый id на разных связях', () => {
+describe('paging, focus, equal id on different edges', () => {
   const inactive = (name: string) => {
     const button = screen.getByRole<HTMLButtonElement>('button', { name });
 
     return button.disabled || button.getAttribute('aria-disabled') === 'true';
   };
 
-  it('S-8 «‹ ›» ходят между повторами, фокус возвращается на вторую строку', async () => {
+  it('"‹ ›" walk between duplicates, focus returns to the second row', async () => {
     const { user } = show({
       e1: [createFirstMessage('x'), createSecondMessage('x')],
       e2: [createFirstMessage('x'), createSecondMessage('x')],
@@ -393,14 +389,14 @@ describe('S-8, S-9: листание, фокус, одинаковый id на �
     await waitFor(() => expect(document.activeElement).toBe(rowButton(rows[1]!)));
   });
 
-  it('S-8 контроль: повтор ключа такое предупреждение React даёт', () => {
+  it('control: a repeated key does make React give such a warning', () => {
     render(<ul>{['k', 'k'].map((keyName) => [<li key={keyName} />]).flat()}</ul>);
     expect(keyWarnings().length).toBeGreaterThan(0);
     vi.mocked(console.error).mockClear();
   });
 
   it.each(['e1', 'e2'] as const)(
-    'S-9 один id на e1 и e2 - не повтор, переход на %s',
+    'one id on e1 and e2 is not a duplicate, going to %s',
     async (to) => {
       const { user } = show({
         e1: [createFirstMessage('x')],
@@ -433,7 +429,7 @@ function watched(raw: unknown, counter: { reads: number }): unknown {
   });
 }
 
-describe('S-10: без повторов модель прежняя', () => {
+describe('without duplicates the model is as before', () => {
   const many = (edgeId: string) =>
     Array.from({ length: 200 }, (_, i) =>
       message(`${edgeId}-${i}`, `M${i % 190}`, { mark: `u${i}`, extra: i % 3 === 0 ? BACK : {} }),
@@ -486,7 +482,7 @@ describe('S-10: без повторов модель прежняя', () => {
     expect(counter.reads).toBeLessThanOrEqual(GOLD[key].reads);
   });
 
-  it('смесь: ключи, группы и роли посчитаны руками', () => {
+  it('a mix: keys, groups and roles counted by hand', () => {
     const model = modelOf({ e1: mix, e2: [createFirstMessage('r1'), createSecondMessage('r2')] });
 
     expect(groupsOf(model)).toEqual({ publishes: [0, 2], other: [1, 3, 4] });
@@ -510,10 +506,10 @@ function fakeStore(doc: () => ContractsFile, edges = EDGES, nodes = NODES): Edit
   } as unknown as EditorStore;
 }
 
-describe('рядом: правка соседних строк, пока повтор на экране', () => {
+describe('nearby: editing neighbour rows while a duplicate is on screen', () => {
   const firstMessage = () => message('a', 'A0', { mark: 'idA' });
 
-  it('удалена первая запись с этим id: повтор стал первым, цепочка открывает его', async () => {
+  it('the first record with this id is deleted: the duplicate becomes first, the chain opens it', async () => {
     const { user } = show(
       {
         e1: [createFirstMessage('x'), createSecondMessage('x')],
@@ -533,41 +529,44 @@ describe('рядом: правка соседних строк, пока пов�
   });
 
   it.each([
-    ['список связи', on('e1')],
-    ['цепочка', CHAIN],
-  ])('%s: строка выше вернулась отменой при открытой детали повтора', async (_name, view) => {
-    const lists = {
-      e1: [firstMessage(), createFirstMessage('x'), createSecondMessage('x')],
-      e2: [createFirstMessage('r1'), createSecondMessage('r2')],
-    };
-    const store = storeOf(lists);
-    const user = userEvent.setup();
-    const first = render(<LiveContractsScreen store={store} first={on('e1')} />);
+    ['the edge list', on('e1')],
+    ['chain', CHAIN],
+  ])(
+    "%s: the row above came back by undo while the duplicate's detail is open",
+    async (_name, view) => {
+      const lists = {
+        e1: [firstMessage(), createFirstMessage('x'), createSecondMessage('x')],
+        e2: [createFirstMessage('r1'), createSecondMessage('r2')],
+      };
+      const store = storeOf(lists);
+      const user = userEvent.setup();
+      const first = render(<LiveContractsScreen store={store} first={on('e1')} />);
 
-    await user.click(within((await rowsNow())[0]!).getByRole('button', { name: /^Delete/ }));
-    first.unmount();
-    render(<LiveContractsScreen store={store} first={view} />);
-    await openRow(user, 1);
-    expect(marksIn(detail())).toEqual(['<id2>']);
+      await user.click(within((await rowsNow())[0]!).getByRole('button', { name: /^Delete/ }));
+      first.unmount();
+      render(<LiveContractsScreen store={store} first={view} />);
+      await openRow(user, 1);
+      expect(marksIn(detail())).toEqual(['<id2>']);
 
-    act(() => {
-      store.getState().undo();
-    });
+      act(() => {
+        store.getState().undo();
+      });
 
-    // A repeated record is keyed by its place: once it moves, the open row is gone and no other record is shown
-    expect(screen.queryByTestId('contract-detail')).toBeNull();
-    const rows = await rowsNow();
+      // A repeated record is keyed by its place: once it moves, the open row is gone and no other record is shown
+      expect(screen.queryByTestId('contract-detail')).toBeNull();
+      const rows = await rowsNow();
 
-    expect(rows.map((row) => nameOf(row).split(',')[0])).toEqual(
-      view.kind === 'chain'
-        ? ['F1 @ orders', 'F2 @ orders']
-        : ['A0 @ orders', 'F1 @ orders', 'New contract'],
-    );
-    await openRow(user, rows.length - 1);
-    expect(marksIn(detail())).toEqual(['<id2>']);
-  });
+      expect(rows.map((row) => nameOf(row).split(',')[0])).toEqual(
+        view.kind === 'chain'
+          ? ['F1 @ orders', 'F2 @ orders']
+          : ['A0 @ orders', 'F1 @ orders', 'New contract'],
+      );
+      await openRow(user, rows.length - 1);
+      expect(marksIn(detail())).toEqual(['<id2>']);
+    },
+  );
 
-  it('дублирование и перенос строки над повтором: цепочка ведёт к той же записи', async () => {
+  it('duplicating and moving a row above the duplicate: the chain leads to the same record', async () => {
     const lists = {
       e1: [firstMessage(), createFirstMessage('x'), createSecondMessage('x')],
       e2: [createFirstMessage('r1'), createSecondMessage('r2')],
@@ -932,7 +931,7 @@ function buttonsOf(want: Pair[]) {
   );
 }
 
-describe('случайная сверка с требованиями', () => {
+describe('random check against the requirements', () => {
   let met = { rows: 0, repeats: 0, chainRepeats: 0, peerRepeats: 0, marked: 0 };
 
   function chainRow(lists: RawEdgeLists, { publisher, read }: Pair) {
@@ -1029,7 +1028,7 @@ describe('случайная сверка с требованиями', () => {
     compareChains(lists, snapshot);
   }
 
-  it.each([1, 2, 3, 4])('списки и цепочки, до и после правок, зерно %i', (seed) => {
+  it.each([1, 2, 3, 4])('lists and chains, before and after edits, seed %i', (seed) => {
     met = { rows: 0, repeats: 0, chainRepeats: 0, peerRepeats: 0, marked: 0 };
     const pick = randomOf(seed);
 
@@ -1054,7 +1053,7 @@ describe('случайная сверка с требованиями', () => {
     }
   });
 
-  it.each([11, 12, 13])('экран: каждая строка цепочки и оба перехода, зерно %i', async (seed) => {
+  it.each([11, 12, 13])('screen: every chain row and both transitions, seed %i', async (seed) => {
     const pick = randomOf(seed);
     const user = userEvent.setup();
     let repeats = 0;

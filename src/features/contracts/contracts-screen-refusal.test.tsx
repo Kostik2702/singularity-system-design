@@ -16,8 +16,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('файл контрактов отказал (SSD-900)', () => {
-  it('вид и повторный вход в него - на английском, причина в консоли', async () => {
+describe('the contracts file is refused', () => {
+  it('the view and a second entry into it are in English, the reason is in the console', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await setLanguage('uk');

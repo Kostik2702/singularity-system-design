@@ -264,7 +264,7 @@ function pick(files: Files, names: readonly string[]): Files {
 }
 
 describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
-  it('S-1 the files of A and B are swapped: B under the name of A lives, also after a reopen', async () => {
+  it('the files of A and B are swapped: B under the name of A lives, also after a reopen', async () => {
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], SWAPPED);
 
     await world.drop();
@@ -277,7 +277,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
     await world.expectOnly(left);
   });
 
-  it('S-3 an ordinary deletion removes the two files of the schema and nothing else', async () => {
+  it('an ordinary deletion removes the two files of the schema and nothing else', async () => {
     const backup = 'a.contracts.20261224T102030Z.bak.json';
     const files = {
       ...OWN_FILE_B,
@@ -296,7 +296,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
     ['contracts of A', contractsOf('sch_a'), false],
     ['not JSON', NOT_JSON, false],
     ['contracts of B', contractsOf('sch_b'), true],
-  ])('S-10 the read of a.json fails, next to it %s', async (_label, contracts, isKept) => {
+  ])('the read of a.json fails, next to it %s', async (_label, contracts, isKept) => {
     const files = {
       ...OWN_FILE_B,
       [SHEET_FILE_A]: sheetOf('sch_a'),
@@ -318,7 +318,7 @@ describe.each(KINDS)('[%s] what is deleted and what stays', (kind) => {
   it.each<[string, Content, boolean]>([
     ['contracts of A', contractsOf('sch_a'), false],
     ['contracts of B', contractsOf('sch_b'), true],
-  ])('S-10 a folder in the place of a.json, next to it %s', async (_label, contracts, isKept) => {
+  ])('a folder in the place of a.json, next to it %s', async (_label, contracts, isKept) => {
     const world = await createWorld(kind, [SCHEMA_A, SCHEMA_B], {
       ...OWN_FILE_B,
       [CONTRACTS_PATH_A]: contracts,
@@ -424,14 +424,14 @@ describe('the pair under the name of the deleted schema', () => {
       contractsOf('sch_b'),
       [SHEET_FILE_A, CONTRACTS_PATH_A],
     ],
-  ])('S-4 the schema file stays: %s', async (_label, ...row) => {
+  ])('the schema file stays: %s', async (_label, ...row) => {
     const { world, expected } = await pair(row);
 
     await world.open();
     await world.expectOnly(expected);
   });
 
-  it('S-4 the schema file stays: schema B | contracts A that cannot be read', async () => {
+  it('the schema file stays: schema B | contracts A that cannot be read', async () => {
     const { world, expected } = await pair(
       [sheetOf('sch_b'), contractsOf('sch_a'), [SHEET_FILE_A, CONTRACTS_PATH_A]],
       [CONTRACTS_PATH_A],
@@ -467,15 +467,10 @@ describe('the pair under the name of the deleted schema', () => {
     ['no file | not JSON', null, NOT_JSON, []],
     ['contracts A | schema A', contractsOf('sch_a'), sheetOf('sch_a'), []],
     // The owner is known by the key of the other kind
-    [
-      'AC-10 contracts A | contracts B',
-      contractsOf('sch_a'),
-      contractsOf('sch_b'),
-      [CONTRACTS_PATH_A],
-    ],
-    ['AC-10 schema B | schema A', sheetOf('sch_b'), sheetOf('sch_a'), [SHEET_FILE_A]],
+    ['contracts A | contracts B', contractsOf('sch_a'), contractsOf('sch_b'), [CONTRACTS_PATH_A]],
+    ['schema B | schema A', sheetOf('sch_b'), sheetOf('sch_a'), [SHEET_FILE_A]],
   ])(
-    'S-5 only what is of a live schema and the contracts of another one stay: %s',
+    'only what is of a live schema and the contracts of another one stay: %s',
     async (_label, ...row) => {
       await pair(row);
     },
@@ -484,7 +479,7 @@ describe('the pair under the name of the deleted schema', () => {
   it.each<[string, Content]>([
     ['schema A', sheetOf('sch_a')],
     ['not JSON', NOT_JSON],
-  ])('S-5 the contracts file cannot be read and stays, next to it %s', async (_label, schema) => {
+  ])('the contracts file cannot be read and stays, next to it %s', async (_label, schema) => {
     await pair([schema, contractsOf('sch_a'), [CONTRACTS_PATH_A]], [CONTRACTS_PATH_A]);
   });
 
@@ -516,44 +511,41 @@ function concat(...parts: (string | number[])[]): Uint8Array {
   );
 }
 
-describe.each<Kind>(['memory', 'tauri adapter', 'disk'])(
-  '[%s] S-6 a live owner is seen',
-  (kind) => {
-    const big = (): string => {
-      const doc = { note: 'x'.repeat(14 * 1024 * 1024), id: 'sch_b' };
+describe.each<Kind>(['memory', 'tauri adapter', 'disk'])('[%s] a live owner is seen', (kind) => {
+  const big = (): string => {
+    const doc = { note: 'x'.repeat(14 * 1024 * 1024), id: 'sch_b' };
 
-      return JSON.stringify(doc);
+    return JSON.stringify(doc);
+  };
+
+  it.each<[string, () => Content, string]>([
+    ['formatVersion 99', () => sheetOf('sch_b', { formatVersion: 99 }), 'sch_b'],
+    ['only the key id', () => '{"id":"sch_b"}', 'sch_b'],
+    ['14 MB, id is the last key', big, 'sch_b'],
+    ['a BOM', () => concat([0xef, 0xbb, 0xbf], sheetOf('sch_b')), 'sch_b'],
+    [
+      'bytes that are not UTF-8 in the name of a node',
+      () => concat('{"id":"sch_b","nodes":[{"id":"n_1","name":"', [0xff, 0xc3, 0x28], '"}]}'),
+      'sch_b',
+    ],
+    ['id twice, the last is of B', () => '{"id":"sch_a","nodes":[],"id":"sch_b"}', 'sch_b'],
+    ['a node has the id sch_a', () => sheetOf('sch_b', { nodes: [{ id: 'sch_a' }] }), 'sch_b'],
+    ['U+FFFD in the id of B itself', () => sheetOf('sch_\uFFFD'), 'sch_\uFFFD'],
+  ])('%s', async (_label, make, liveId) => {
+    const content = make();
+    const files = {
+      [SHEET_FILE_A]: content,
+      [CONTRACTS_PATH_A]: contractsOf('sch_a'),
+      'b.json': sheetOf('sch_a'),
     };
+    const world = await createWorld(kind, [SCHEMA_A, [liveId, 'schemas/b.json']], files);
 
-    it.each<[string, () => Content, string]>([
-      ['formatVersion 99', () => sheetOf('sch_b', { formatVersion: 99 }), 'sch_b'],
-      ['only the key id', () => '{"id":"sch_b"}', 'sch_b'],
-      ['14 MB, id is the last key', big, 'sch_b'],
-      ['a BOM', () => concat([0xef, 0xbb, 0xbf], sheetOf('sch_b')), 'sch_b'],
-      [
-        'bytes that are not UTF-8 in the name of a node',
-        () => concat('{"id":"sch_b","nodes":[{"id":"n_1","name":"', [0xff, 0xc3, 0x28], '"}]}'),
-        'sch_b',
-      ],
-      ['id twice, the last is of B', () => '{"id":"sch_a","nodes":[],"id":"sch_b"}', 'sch_b'],
-      ['a node has the id sch_a', () => sheetOf('sch_b', { nodes: [{ id: 'sch_a' }] }), 'sch_b'],
-      ['U+FFFD in the id of B itself', () => sheetOf('sch_\uFFFD'), 'sch_\uFFFD'],
-    ])('%s', async (_label, make, liveId) => {
-      const content = make();
-      const files = {
-        [SHEET_FILE_A]: content,
-        [CONTRACTS_PATH_A]: contractsOf('sch_a'),
-        'b.json': sheetOf('sch_a'),
-      };
-      const world = await createWorld(kind, [SCHEMA_A, [liveId, 'schemas/b.json']], files);
+    await world.drop();
+    await world.expectOnly(pick(files, [SHEET_FILE_A, 'b.json']));
+  });
+});
 
-      await world.drop();
-      await world.expectOnly(pick(files, [SHEET_FILE_A, 'b.json']));
-    });
-  },
-);
-
-describe('S-7 a file without a live owner goes with the schema', () => {
+describe('a file without a live owner goes with the schema', () => {
   it.each<[string, Content]>([
     ['schema A, formatVersion 99', sheetOf('sch_a', { formatVersion: 99 })],
     ['schema A, a node has the id sch_b', sheetOf('sch_a', { nodes: [{ id: 'sch_b' }] })],
@@ -585,7 +577,7 @@ describe('S-7 a file without a live owner goes with the schema', () => {
   });
 });
 
-describe('S-8 a live schema is every one project.json has after the deletion', () => {
+describe('a live schema is every one project.json has after the deletion', () => {
   const many = (isFirst: boolean): ManifestPair[] => {
     const rest = Array.from({ length: 198 }, (_, i): ManifestPair => [
       `sch_${i}`,
@@ -664,7 +656,7 @@ describe('S-8 a live schema is every one project.json has after the deletion', (
   });
 });
 
-describe('S-9 the id of a live schema keeps the file, whichever key holds it', () => {
+describe('the id of a live schema keeps the file, whichever key holds it', () => {
   const contractsPathX = 'x.contracts.json';
 
   it.each<[string, string, object]>([
@@ -696,7 +688,7 @@ describe('S-9 the id of a live schema keeps the file, whichever key holds it', (
   });
 });
 
-describe('S-11 a path a live schema holds is neither read nor removed', () => {
+describe('a path a live schema holds is neither read nor removed', () => {
   const gone = { [SHEET_FILE_A]: sheetOf('sch_a') };
   const untouched = async (world: World): Promise<void> => {
     expect(await world.storage.inner.readText(world.path(SHEET_FILE_A))).toBe(gone[SHEET_FILE_A]);
@@ -771,7 +763,7 @@ describe('project.json, failures and repeats', () => {
       'manifest_unreadable',
       async (world) => world.storage.failOn('readText', { match: world.manifest }),
     ],
-  ])('S-12 %s: the answer is %s, no file of the pair is touched', async (_label, code, spoil) => {
+  ])('%s: the answer is %s, no file of the pair is touched', async (_label, code, spoil) => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
     const project = await world.inMemory();
 
@@ -787,7 +779,7 @@ describe('project.json, failures and repeats', () => {
     await world.expectOnly(SWAPPED);
   });
 
-  it('S-13 a repeat after a refused project.json spares the live schema too', async () => {
+  it('a repeat after a refused project.json spares the live schema too', async () => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
     const project = await world.inMemory();
 
@@ -801,7 +793,7 @@ describe('project.json, failures and repeats', () => {
     ['a.json', [SHEET_FILE_A], [SHEET_FILE_A]],
     ['a.contracts.json', [CONTRACTS_PATH_A], [CONTRACTS_PATH_A]],
     ['both files', [SHEET_FILE_A, CONTRACTS_PATH_A], [SHEET_FILE_A, CONTRACTS_PATH_A]],
-  ])('S-14 the removal of %s fails: the schema is deleted all the same', async (_, now, later) => {
+  ])('the removal of %s fails: the schema is deleted all the same', async (_, now, later) => {
     const files = {
       ...OWN_FILE_B,
       [SHEET_FILE_A]: sheetOf('sch_a'),
@@ -829,7 +821,7 @@ describe('project.json, failures and repeats', () => {
       { ...OWN_FILE_B, [SHEET_FILE_A]: NOT_JSON, [CONTRACTS_PATH_A]: contractsOf('sch_b') },
       [SHEET_FILE_A, CONTRACTS_PATH_A],
     ],
-  ])('S-15 a new schema «A» does not touch what is left: %s', async (_label, files, kept) => {
+  ])('a new schema "A" does not touch what is left: %s', async (_label, files, kept) => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], files);
     const project = await world.drop();
     const left = pick(files, [...kept, 'b.json', 'b.contracts.json']);
@@ -849,7 +841,7 @@ describe('project.json, failures and repeats', () => {
   it.each<[string, string, string]>([
     ['sch_a', 'sch_b', SHEET_FILE_A],
     ['sch_b', 'sch_a', 'b.json'],
-  ])('S-16 %s, then %s are deleted: one whole file is left, %s', async (first, second, stays) => {
+  ])('%s, then %s are deleted: one whole file is left, %s', async (first, second, stays) => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
     const project = await world.drop(first);
 
@@ -859,7 +851,7 @@ describe('project.json, failures and repeats', () => {
     await world.expectOnly(pick(SWAPPED, [stays]));
   });
 
-  it('S-17 A is deleted once more, from the old project and from the new one', async () => {
+  it('A is deleted once more, from the old project and from the new one', async () => {
     const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
     const old = await world.inMemory();
     const project = await world.drop('sch_a', old);
@@ -925,7 +917,7 @@ describe('project.json, failures and repeats', () => {
   });
 });
 
-describe('S-18, S-19 the journal of one deletion', () => {
+describe('the journal of one deletion', () => {
   const PAIR = [`schemas/${SHEET_FILE_A}`, `schemas/${CONTRACTS_PATH_A}`];
 
   const journals: [string, Content, Content, string[]][] = [
@@ -939,7 +931,7 @@ describe('S-18, S-19 the journal of one deletion', () => {
       ([label, schema, contracts, removed]) => [label, { schema, contracts, removed }] as const,
     ),
   )(
-    'S-18 project.json, both reads, then the removals: %s',
+    'project.json, both reads, then the removals: %s',
     async (_label, { schema, contracts, removed }) => {
       const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], {
         ...OWN_FILE_B,
@@ -1035,7 +1027,7 @@ describe('S-18, S-19 the journal of one deletion', () => {
       ([label, entryB, own, unread, schemaReads, contractsReads]) =>
         [label, { entryB, own, unread, schemaReads, contractsReads }] as const,
     ),
-  )('S-19 %s', async (_label, { entryB, own, unread, schemaReads, contractsReads }) => {
+  )('%s', async (_label, { entryB, own, unread, schemaReads, contractsReads }) => {
     const others = entryB === SCHEMA_B ? OWN_FILE_B : {};
     const files = {
       ...others,
@@ -1063,7 +1055,7 @@ describe('S-18, S-19 the journal of one deletion', () => {
   });
 });
 
-it('S-2 the live schema comes back from the file that was left', async () => {
+it('the live schema comes back from the file that was left', async () => {
   const world = await createWorld('memory', [SCHEMA_A, SCHEMA_B], SWAPPED);
 
   await world.drop();

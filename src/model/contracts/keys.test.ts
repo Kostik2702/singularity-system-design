@@ -94,7 +94,7 @@ describe('CONTRACT_PART_KEYS', () => {
 });
 
 describe('lists of values', () => {
-  it('match the requirements (FR-37, FR-43, FR-49, FR-51, FR-63)', () => {
+  it('match the requirements', () => {
     expect([...FIELD_TYPES]).toEqual([
       'string',
       'integer',
@@ -122,7 +122,7 @@ describe('formOfEdgeType', () => {
     expect(formOfEdgeType(type)).toBe(type satisfies ContractFormKey);
   });
 
-  it('turns an unknown edge type into generic, as the registry does (FR-67)', () => {
+  it('turns an unknown edge type into generic, as the registry does', () => {
     for (const type of ['soap', '', 'HTTP', 'constructor', 'toString', '__proto__']) {
       expect(formOfEdgeType(type), type).toBe('generic');
     }

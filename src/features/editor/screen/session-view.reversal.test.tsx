@@ -186,7 +186,7 @@ function status() {
   return screen.getByTestId('frame-status').textContent;
 }
 
-describe('SessionView: undo and redo of the reversal of an edge (FR-85)', () => {
+describe('SessionView: undo and redo of the reversal of an edge', () => {
   it('the undo says "back to" the arrow it returned, the redo "now" the arrow it made', async () => {
     await open();
     await reverseThroughView('e1');
@@ -208,7 +208,7 @@ describe('SessionView: undo and redo of the reversal of an edge (FR-85)', () => 
   });
 });
 
-describe('SessionView: the history stays still while a reversal waits for the contracts (SSD-753)', () => {
+describe('SessionView: the history stays still while a reversal waits for the contracts', () => {
   it('contracts view: keys and buttons move nothing; the reversal is the top step after the read', async () => {
     const { storage, contractsPath, held } = await reverseWithReadParked();
     const before = await storage.readText(contractsPath);

@@ -35,8 +35,8 @@ async function open(name: string) {
 describe.each([
   ['isComposing', { isComposing: true }],
   ['keyCode 229', { keyCode: 229 }],
-])('CreateProjectDialog: составной ввод (IME), признак %s', (_sign, ime) => {
-  it('Enter ввода и его автоповтор не создают проект, новое нажатие создаёт один', async () => {
+])('CreateProjectDialog: composed input (IME), marker %s', (_sign, ime) => {
+  it('the IME Enter and its repeat create no project, a new press creates one', async () => {
     const { field, onCreated } = await open('日本');
 
     // Not prevented: the key belongs to the input method
@@ -61,7 +61,7 @@ describe.each([
     expect(onCreated.mock.calls[0]![0]).toMatchObject({ manifest: { name: '日本' } });
   });
 
-  it('Enter ввода в пустом поле не показывает ошибку', async () => {
+  it('the IME Enter in an empty field shows no error', async () => {
     const { field } = await open('');
 
     fireEvent.keyDown(field, { key: 'Enter', ...ime });

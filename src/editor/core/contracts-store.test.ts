@@ -191,7 +191,7 @@ const CASES: Case[] = [
   },
 ];
 
-describe('contract commands: one history entry with the parts they change (criterion 1)', () => {
+describe('contract commands: one history entry with the parts they change', () => {
   it.each(CASES)('$name', ({ command, doc, isSchemaStep, scope }) => {
     const { store } = readyStore(doc ?? contractsDoc());
     const before = written(store);
@@ -302,7 +302,7 @@ describe('contract commands are refused while the document is not ready', () => 
   });
 });
 
-describe('isDirtyPart by part (criterion 2)', () => {
+describe('isDirtyPart by part', () => {
   it('a contract text edit makes the contracts dirty and the schema not; a schema edit the other way', () => {
     const { store } = readyStore();
 
@@ -380,7 +380,7 @@ describe('isDirtyPart by part (criterion 2)', () => {
   });
 });
 
-describe('the scope of a step (criterion 3)', () => {
+describe('the scope of a step', () => {
   const contracts = (...edges: string[]): HistoryScope => ({ kind: 'contracts', edges });
   const SCHEMA: HistoryScope = { kind: 'schema' };
 
@@ -472,7 +472,7 @@ describe('the scope of a step (criterion 3)', () => {
   });
 });
 
-describe('typing into a field (criterion 4)', () => {
+describe('typing into a field', () => {
   it('the same field within the window is one entry; one undo returns the text from before the typing', () => {
     const { store, clock } = readyStore();
 
@@ -542,7 +542,7 @@ describe('typing into a field (criterion 4)', () => {
   });
 });
 
-describe('the phases of the contracts (criterion 5)', () => {
+describe('the phases of the contracts', () => {
   const fresh = () => createEditorStore(contractsSchema(), { now: createClock().now });
   const doc = (): { kind: 'doc'; doc: ContractsFile } => ({ kind: 'doc', doc: contractsDoc() });
 
@@ -629,7 +629,7 @@ describe('the phases of the contracts (criterion 5)', () => {
     expect(ready.getState().contracts).toBe(held);
   });
 
-  it('settleContractsLoad outside loading changes nothing (С-22)', () => {
+  it('settleContractsLoad outside loading changes nothing', () => {
     const store = fresh();
     const state = store.getState();
 
@@ -660,7 +660,7 @@ describe('the phases of the contracts (criterion 5)', () => {
     expect(store.getState()).toBe(state);
   });
 
-  it('absent while the index promises contracts: blocked missing with the sum of the index (С-07)', () => {
+  it('absent while the index promises contracts: blocked missing with the sum of the index', () => {
     const store = fresh();
     const token = store.getState().beginContractsLoad();
 
@@ -769,7 +769,7 @@ describe('the phases of the contracts (criterion 5)', () => {
   });
 });
 
-describe('the settle of a load changes nothing in the history (criterion 6; С-10, С-18)', () => {
+describe('the settle of a load changes nothing in the history', () => {
   /** A schema with a wrong index and a document with the record of an edge the session never had. */
   function setup() {
     const schema = contractsSchema();
@@ -906,7 +906,7 @@ describe('the settle of a load changes nothing in the history (criterion 6; С-1
   });
 });
 
-describe('releaseContracts (criterion 7)', () => {
+describe('releaseContracts', () => {
   it('a document that was only read goes: unloaded, true, the schema steps still undo', () => {
     const { store } = readyStore();
 
@@ -1009,7 +1009,7 @@ describe('releaseContracts (criterion 7)', () => {
   });
 });
 
-describe('the schema commands leave the contracts alone (criterion 8; С-11)', () => {
+describe('the schema commands leave the contracts alone', () => {
   const SCHEMA_COMMANDS: EditorCommand[] = [
     { type: 'addNode', args: { id: 'n1', type: 'service', name: 'N1', position: { x: 1, y: 1 } } },
     { type: 'updateNode', id: 'order', patch: { name: 'Order 2' } },
@@ -1042,7 +1042,7 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
     },
   );
 
-  it('a removed edge with contracts: the document stays, the undo brings the edge back with its index (FR-89, FR-90)', () => {
+  it('a removed edge with contracts: the document stays, the undo brings the edge back with its index', () => {
     const { store } = readyStore();
     const before = written(store);
 
@@ -1078,7 +1078,7 @@ describe('the schema commands leave the contracts alone (criterion 8; С-11)', (
   });
 });
 
-describe('the index after an undo or a redo while the document is held (С-18)', () => {
+describe('the index after an undo or a redo while the document is held', () => {
   const countOf = (store: EditorStore, id: string) =>
     store.getState().schema.edges.find((edge) => edge.id === id)?.contractCount;
 
@@ -1170,7 +1170,7 @@ describe('the index after an undo or a redo while the document is held (С-18)',
   });
 });
 
-describe('a step of the contracts that cannot be applied is not skipped silently (S4)', () => {
+describe('a step of the contracts that cannot be applied is not skipped silently', () => {
   it('the undo and the redo of a step of the contracts throw when the document is not held', () => {
     for (const phase of ['unloaded', 'loading'] as const) {
       const { store } = readyStore();
@@ -1234,7 +1234,7 @@ describe('the store is what persistence reads (7.6)', () => {
   });
 });
 
-describe('the reversal of an edge needs the chunk of the contracts too (NFR-07)', () => {
+describe('the reversal of an edge needs the chunk of the contracts too', () => {
   it('without the registered body the step is refused as unavailable, with nothing applied; after the registration it runs', async () => {
     // A fresh module graph starts as the first load of the app does: no contract operations registered
     vi.resetModules();
@@ -1258,7 +1258,7 @@ describe('the reversal of an edge needs the chunk of the contracts too (NFR-07)'
     expect(store.getState().undoScope).toEqual({ kind: 'reversal', edges: ['in'] });
   });
 
-  it('a reversal in the history does not make the schema commands touch the contracts (CT-07 control)', () => {
+  it('a reversal in the history does not make the schema commands touch the contracts', () => {
     const { store } = readyStore();
 
     run(store, { type: 'reverseEdge', id: 'in' });

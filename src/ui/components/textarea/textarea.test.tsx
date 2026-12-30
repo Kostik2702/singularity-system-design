@@ -8,7 +8,7 @@ import { Textarea } from './textarea';
 afterEach(cleanup);
 
 describe('Textarea', () => {
-  it('подпись связана с полем: поиск по подписи находит настоящий textarea', () => {
+  it('the label is tied to the field: searching by label finds a real textarea', () => {
     render(<Textarea label="Name" />);
     const field = screen.getByLabelText('Name');
 
@@ -19,7 +19,7 @@ describe('Textarea', () => {
     expect(label.getAttribute('for')).toBe(field.id);
   });
 
-  it('два поля получают разные id, явный id уважается', () => {
+  it('two fields get different ids, an explicit id is respected', () => {
     render(
       <>
         <Textarea label="A" />
@@ -31,7 +31,7 @@ describe('Textarea', () => {
     expect(screen.getByLabelText('C').id).toBe('custom');
   });
 
-  it('фокус переходит клавишей Tab; выключенное поле пропускается', async () => {
+  it('Tab moves focus; a disabled field is skipped', async () => {
     render(
       <>
         <Textarea label="Off" disabled />
@@ -42,13 +42,13 @@ describe('Textarea', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('On'));
   });
 
-  it('клик по подписи переводит фокус на поле', async () => {
+  it('clicking the label moves focus to the field', async () => {
     render(<Textarea label="Name" />);
     await userEvent.click(screen.getByText('Name'));
     expect(document.activeElement).toBe(screen.getByLabelText('Name'));
   });
 
-  it('пробрасывает ref, onChange и атрибуты; принимает ввод', async () => {
+  it('forwards the ref, onChange and attributes; accepts typing', async () => {
     const ref = createRef<HTMLTextAreaElement>();
     const onChange = vi.fn();
 
@@ -63,7 +63,7 @@ describe('Textarea', () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
-  it('выключенное поле не принимает ввод', async () => {
+  it('a disabled field does not accept typing', async () => {
     const onChange = vi.fn();
 
     render(<Textarea label="Name" disabled onChange={onChange} />);
@@ -71,12 +71,12 @@ describe('Textarea', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('высота поля 32 (control-md): jsdom не считает вёрстку, размер закреплён именем токена', () => {
+  it('field height 32 (control-md): jsdom does no layout, so the size is pinned by the token name', () => {
     render(<Textarea label="Name" />);
     expect(screen.getByLabelText('Name').className).toContain('control-md');
   });
 
-  it('сфокусированное клавишей поле в :focus-visible и несёт общее кольцо focusRing', async () => {
+  it('a field focused by keyboard is :focus-visible and has the shared focusRing', async () => {
     render(<Textarea label="Name" />);
     await userEvent.tab();
     const element = screen.getByLabelText('Name');
@@ -89,13 +89,13 @@ describe('Textarea', () => {
     }
   });
 
-  it('hideLabel оставляет подпись доступным именем, но убирает с экрана', () => {
+  it('hideLabel keeps the label as the accessible name but removes it from the screen', () => {
     render(<Textarea label="Name" isLabelHidden />);
     expect(screen.getByLabelText('Name').tagName).toBe('TEXTAREA');
     expect(screen.getByText('Name').className).toBe('sr-only');
   });
 
-  it('autoGrow: копия текста для высоты лежит в атрибуте, переносы приведены к одному виду', () => {
+  it('autoGrow: a copy of the text for height is in an attribute, line breaks are normalized', () => {
     const value = 'a\r\nb\rc\n';
 
     render(<Textarea label="Name" shouldAutoGrow value={value} readOnly />);
@@ -111,7 +111,7 @@ describe('Textarea', () => {
     expect(field.parentElement!.classList.contains('[contain:layout]')).toBe(true);
   });
 
-  it('без autoGrow ручка размера и три строки на месте, копии нет', () => {
+  it('without autoGrow the resize handle and three rows are there, there is no copy', () => {
     render(<Textarea label="Name" />);
     const field = screen.getByLabelText('Name');
 

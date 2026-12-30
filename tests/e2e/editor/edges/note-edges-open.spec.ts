@@ -114,10 +114,10 @@ function noteBar(page: Page) {
   return byTestId(page, 'warning-bars').getByRole('status');
 }
 
-test.describe('SSD-266: opening a schema with edges at a note', () => {
+test.describe('opening a schema with edges at a note', () => {
   test.use({ locale: 'en-US' });
 
-  test('O1: the edges at a note are gone from the sheet, the message tells 4, the schema is not dirty, the file is untouched until the first edit', async ({
+  test('the edges at a note leave the sheet, the message says 4, not dirty, the file untouched until the first edit', async ({
     page,
   }) => {
     const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
@@ -144,7 +144,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expectUntouched(page, written);
   });
 
-  test('O1: the first edit writes the file without the edges at a note, and the next opening has nothing to tell', async ({
+  test('the first edit writes the file without the edges at a note, and the next opening has nothing to tell', async ({
     page,
   }) => {
     const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
@@ -167,7 +167,7 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
-  test('O2 (control): a file without edges at a note opens with all its edges and no message', async ({
+  test('(control): a file without edges at a note opens with all its edges and no message', async ({
     page,
   }) => {
     const written = await openWithFile(
@@ -185,10 +185,10 @@ test.describe('SSD-266: opening a schema with edges at a note', () => {
   });
 });
 
-test.describe('SSD-266: the message in Russian', () => {
+test.describe('the message in Russian', () => {
   test.use({ locale: 'ru-RU' });
 
-  test('O3: four edges at a note — «убраны 4 связи»', async ({ page }) => {
+  test('four edges at a note: "убраны 4 связи"', async ({ page }) => {
     // The language follows the browser locale; the sheet is prepared by the same steps as in English
     const written = await openWithFile(page, sheet(WITH_NOTE_EDGES));
 

@@ -89,11 +89,9 @@ async function openDialogWithName(page: Page, name: string): Promise<void> {
   await page.getByRole('dialog').locator('input').fill(name);
 }
 
-test.describe('SSD-377: удержание Enter при создании проекта', () => {
+test.describe('Enter held while creating a project', () => {
   for (const ms of [600, 1500]) {
-    test(`H1 (кр. 1, 3): Enter удержан ${ms} мс при создании — пользователь остаётся в редакторе`, async ({
-      page,
-    }) => {
+    test(`Enter held for ${ms} ms on creation leaves the user in the editor`, async ({ page }) => {
       await installProbe(page);
       await gotoProjects(page);
       await openDialogWithName(page, `Held-${ms}`);
@@ -116,7 +114,7 @@ test.describe('SSD-377: удержание Enter при создании про�
     });
   }
 
-  test('H2 (кр. 2): после удержания новое нажатие Enter по btn-back уводит на список; проект один', async ({
+  test('after the hold a new Enter press on btn-back goes to the list; there is one project', async ({
     page,
   }) => {
     await installProbe(page);
@@ -133,7 +131,7 @@ test.describe('SSD-377: удержание Enter при создании про�
     await expect(row(page, 'Held-Then-Press')).toHaveCount(1);
   });
 
-  test('H3 (−, контроль оракула): без удержания возврат кнопкой даёт в пробе список после редактора', async ({
+  test('negative, oracle control: without a hold, going back by button shows the list after the editor in the probe', async ({
     page,
   }) => {
     await installProbe(page);

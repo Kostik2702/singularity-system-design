@@ -60,7 +60,7 @@ function fastest(run: () => unknown): number {
   return best;
 }
 
-describe('long foreign texts (SSD-809)', () => {
+describe('long foreign texts', () => {
   const spaced = `x${' '.repeat(100_000)}y`;
 
   it.each([

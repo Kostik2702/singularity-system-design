@@ -104,7 +104,7 @@ function overlaps(point: { x: number; y: number }, other: { x: number; y: number
   return Math.abs(point.x - other.x) < NAME_WIDTH && Math.abs(point.y - other.y) < NAME_HEIGHT;
 }
 
-describe('a single edge between two nodes is drawn as it always was (SSD-355)', () => {
+describe('a single edge between two nodes is drawn as it always was', () => {
   it('has the very path of the line React Flow draws for it', () => {
     mount(pair([{ id: 'e1', type: 'http', from: 'a', to: 'b' }]));
     expect(pathOf('e1')).toBe(ALONE);
@@ -135,7 +135,7 @@ describe('a single edge between two nodes is drawn as it always was (SSD-355)', 
   });
 });
 
-describe('the edges of one pair of nodes are drawn side by side (SSD-355)', () => {
+describe('the edges of one pair of nodes are drawn side by side', () => {
   it('draws two edges of different types between the same nodes as two different lines', () => {
     mount(
       pair([
@@ -275,7 +275,7 @@ function expectNamesApart(ids: string[]) {
   }
 }
 
-describe('the names of a pair that wrap to several lines do not overlap (SSD-355)', () => {
+describe('the names of a pair that wrap to several lines do not overlap', () => {
   it('keeps the names of 2 and 3 lines of two edges apart', () => {
     mount(
       pair(

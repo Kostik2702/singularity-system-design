@@ -32,7 +32,7 @@ async function out(world: World) {
   return { sheet, contracts };
 }
 
-describe('S-12: loaded contracts, no edit: «Сохранить схему» writes both files', () => {
+describe('loaded contracts, no edit: "Save diagram" writes both files', () => {
   it.each([true, false])('autosave %s', async (autosave) => {
     const stage = await createStage({ autosave });
 
@@ -57,7 +57,7 @@ describe('S-12: loaded contracts, no edit: «Сохранить схему» wri
   });
 });
 
-describe('G-44: `onlyGone`', () => {
+describe('`onlyGone`', () => {
   const mine = schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'of the window');
   const theirs = toJsonText(schemaOf(SCHEMA_X.id, SCHEMA_X.name, 'of the disk'));
   const call = async (

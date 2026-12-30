@@ -93,7 +93,7 @@ interface NameOptions {
   isListFailing?: boolean;
 }
 
-describe('SSD-877: the name of an entry whose file is taken, when the folder cannot be listed', () => {
+describe('the name of an entry whose file is taken, when the folder cannot be listed', () => {
   const LONG = 'a'.repeat(60);
   const id = 'sch_4y7vj81i';
 
@@ -188,7 +188,7 @@ interface MergeOptions {
   isReadFailing?: boolean;
 }
 
-describe('SSD-877: an entry gone from project.json whose file is named by its own id', () => {
+describe('an entry gone from project.json whose file is named by its own id', () => {
   const BY_ID = 'schemas/x-sch-x.json';
   const MARKERS = '<<<<<<< HEAD';
   const OWN = JSON.stringify({ id: 'sch_x' });

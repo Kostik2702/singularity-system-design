@@ -15,7 +15,7 @@ const ORDER = ['client', 'service', 'database', 'cache', 'queue', 'gateway', 'ex
 const LABELS = ['Client', 'Service', 'Database', 'Cache', 'Queue', 'Gateway', 'External', 'Note'];
 
 describe('Palette', () => {
-  it('восемь пунктов в порядке реестра, подписи английские', () => {
+  it('eight items in registry order, the labels are English', () => {
     render(<Palette onAdd={vi.fn()} />);
     const items = screen.getAllByTestId('palette-item');
 
@@ -23,13 +23,13 @@ describe('Palette', () => {
     expect(items.map((item) => item.textContent)).toEqual(LABELS);
   });
 
-  it('заголовок и подсказка из переводов', () => {
+  it('the title and the hint come from the translations', () => {
     render(<Palette onAdd={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Узлы' })).toBeTruthy();
     expect(screen.getByText('Перетащите узел на лист.')).toBeTruthy();
   });
 
-  it('начало перетаскивания кладёт ключ типа под application/x-ssd-node-type', () => {
+  it('a drag start puts the type key under application/x-ssd-node-type', () => {
     render(<Palette onAdd={vi.fn()} />);
     const store = new Map<string, string>();
     const dataTransfer = {
@@ -41,7 +41,7 @@ describe('Palette', () => {
     expect([...store.entries()]).toEqual([['application/x-ssd-node-type', 'database']]);
   });
 
-  it('пункты перетаскиваемые', () => {
+  it('the items are draggable', () => {
     render(<Palette onAdd={vi.fn()} />);
 
     for (const item of screen.getAllByTestId('palette-item')) {
@@ -49,7 +49,7 @@ describe('Palette', () => {
     }
   });
 
-  it('Enter на пункте вызывает onAdd с ключом типа, один раз', async () => {
+  it('Enter on an item calls onAdd with the type key, once', async () => {
     const onAdd = vi.fn();
 
     render(<Palette onAdd={onAdd} />);
@@ -58,7 +58,7 @@ describe('Palette', () => {
     expect(onAdd.mock.calls).toEqual([['queue']]);
   });
 
-  it('щелчок мышью вызывает onAdd с ключом типа, один раз', async () => {
+  it('a mouse click calls onAdd with the type key, once', async () => {
     const onAdd = vi.fn();
 
     render(<Palette onAdd={onAdd} />);
@@ -66,7 +66,7 @@ describe('Palette', () => {
     expect(onAdd.mock.calls).toEqual([['cache']]);
   });
 
-  it('начало перетаскивания узел не добавляет', () => {
+  it('a drag start adds no node', () => {
     const onAdd = vi.fn();
 
     render(<Palette onAdd={onAdd} />);
@@ -77,7 +77,7 @@ describe('Palette', () => {
     expect(onAdd).not.toHaveBeenCalled();
   });
 
-  it('другие клавиши onAdd не вызывают', async () => {
+  it('other keys do not call onAdd', async () => {
     const onAdd = vi.fn();
 
     render(<Palette onAdd={onAdd} />);

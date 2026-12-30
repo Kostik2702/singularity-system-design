@@ -47,10 +47,10 @@ function codeOf(act: () => unknown): ModelOpErrorCode {
   throw new Error('operation did not throw');
 }
 
-describe('П6: удаление узла из примера из §6', () => {
+describe('removing a node from the spec example', () => {
   const overview = () => mustParseSchema(readFixture('good', 'chat-overview.schema.json'));
 
-  it('удаление n_srv убирает узел, связь e_ws и обе записи раскладки', () => {
+  it('removing n_srv takes away the node, the e_ws edge and both layout entries', () => {
     const after = produce(overview(), (editedDraft) => removeNodes(editedDraft, ['n_srv']));
 
     expect(ids(after.nodes)).toEqual(['n_ui']);
@@ -59,7 +59,7 @@ describe('П6: удаление узла из примера из §6', () => {
     expect(after.layout.edges).toEqual({});
   });
 
-  it('удаление n_ui (начало связи) тоже убирает связь', () => {
+  it('removing n_ui (the start of an edge) takes the edge away too', () => {
     const after = produce(overview(), (editedDraft) => removeNodes(editedDraft, ['n_ui']));
 
     expect(ids(after.nodes)).toEqual(['n_srv']);
@@ -68,7 +68,7 @@ describe('П6: удаление узла из примера из §6', () => {
     expect(after.layout.nodes).toEqual({ n_srv: { x: 360, y: 268 } });
   });
 
-  it('результат записывается в точности как файл, в котором сразу остался один узел', () => {
+  it('the result is written exactly like a file that held a single node from the start', () => {
     const after = produce(overview(), (editedDraft) => removeNodes(editedDraft, ['n_srv']));
     const expected = `{
   "formatVersion": 1,
@@ -100,8 +100,8 @@ describe('П6: удаление узла из примера из §6', () => {
   });
 });
 
-describe('П6: узел с несколькими связями (chat-full)', () => {
-  it('удаление n_chat убирает все 4 его связи в обоих направлениях и их раскладку', () => {
+describe('a node with several edges (chat-full)', () => {
+  it('removing n_chat takes away all 4 of its edges in both directions and their layout', () => {
     const before = full();
 
     expect(
@@ -124,7 +124,7 @@ describe('П6: узел с несколькими связями (chat-full)', (
     expectConsistent(after);
   });
 
-  it('оставшиеся узлы, связи и раскладка равны исходным (ничего лишнего не тронуто)', () => {
+  it('the remaining nodes, edges and layout equal the originals (nothing extra is touched)', () => {
     const before = full();
     const after = produce(before, (editedDraft) => removeNodes(editedDraft, ['n_chat']));
 
@@ -148,7 +148,7 @@ describe('П6: узел с несколькими связями (chat-full)', (
     expect(after.name).toBe(before.name);
   });
 
-  it('удаление узла без связей (заметка) убирает только его и его позицию', () => {
+  it('removing a node with no edges (a note) takes only it and its position', () => {
     const before = full();
     const after = produce(before, (editedDraft) => removeNodes(editedDraft, ['n_note']));
 
@@ -159,7 +159,7 @@ describe('П6: узел с несколькими связями (chat-full)', (
     expectConsistent(after);
   });
 
-  it('удаление двух узлов сразу; связь между ними учитывается один раз', () => {
+  it('removing two nodes at once; the edge between them is counted once', () => {
     const after = produce(full(), (editedDraft) => removeNodes(editedDraft, ['n_queue', 'n_push']));
 
     expect(ids(after.nodes)).toEqual(['n_client', 'n_gw', 'n_chat', 'n_cache', 'n_db', 'n_note']);
@@ -167,7 +167,7 @@ describe('П6: узел с несколькими связями (chat-full)', (
     expectConsistent(after);
   });
 
-  it('удаление всех узлов оставляет пустую, но корректную схему', () => {
+  it('removing all nodes leaves an empty but valid schema', () => {
     const before = full();
     const after = produce(before, (editedDraft) => removeNodes(editedDraft, ids(before.nodes)));
 
@@ -178,7 +178,7 @@ describe('П6: узел с несколькими связями (chat-full)', (
     expect(ajvText('schema', serializeSchema(after)).isValid).toBe(true);
   });
 
-  it('путь связи в раскладке (waypoints) исчезает вместе со связью', () => {
+  it('the edge path in the layout (waypoints) goes away with the edge', () => {
     const before = full();
 
     expect(before.layout.edges.e_ws?.waypoints).toHaveLength(2);
@@ -188,7 +188,7 @@ describe('П6: узел с несколькими связями (chat-full)', (
     expect(serializeSchema(after)).not.toContain('"e_ws"');
   });
 
-  it('результат проходит круг записи и Ajv', () => {
+  it('the result passes the write round trip and Ajv', () => {
     const after = produce(full(), (editedDraft) => removeNodes(editedDraft, ['n_gw']));
     const text = serializeSchema(after);
 
@@ -196,7 +196,7 @@ describe('П6: узел с несколькими связями (chat-full)', (
     expect(ajvText('schema', text).isValid).toBe(true);
   });
 
-  it('порядок оставшихся узлов и связей не меняется, незнакомые поля уцелели', () => {
+  it('the order of the remaining nodes and edges does not change, unknown fields survive', () => {
     const text = readFixture('good', 'unknown-fields.schema.json');
     const after = produce(mustParseSchema(text), (editedDraft) => {
       addNode(editedDraft, { id: 'n_c', type: 'cache', name: 'C', position: { x: 1, y: 1 } });
@@ -211,8 +211,8 @@ describe('П6: узел с несколькими связями (chat-full)', (
   });
 });
 
-describe('П6: отрицательные случаи и неизменность исходных данных', () => {
-  it('несуществующий узел: ошибка not_found, схема не изменилась', () => {
+describe('negative cases and unchanged input data', () => {
+  it('a missing node: a not_found error, the schema is unchanged', () => {
     const before = full();
     const snapshot = structuredClone(before);
 
@@ -222,14 +222,14 @@ describe('П6: отрицательные случаи и неизменност
     expect(before).toEqual(snapshot);
   });
 
-  it('все или ничего: один несуществующий id среди настоящих — черновик остался нетронутым', () => {
+  it('all or nothing: one missing id among real ones leaves the draft untouched', () => {
     const draft = createDraft(full());
 
     expect(() => removeNodes(draft, ['n_gw', 'n_nowhere'])).toThrow(ModelError);
     expect(serializeSchema(finishDraft(draft))).toBe(fullText());
   });
 
-  it('исходная схема не мутируется удалением', () => {
+  it('removal does not mutate the source schema', () => {
     const before = full();
     const snapshot = structuredClone(before);
 
@@ -237,21 +237,21 @@ describe('П6: отрицательные случаи и неизменност
     expect(before).toEqual(snapshot);
   });
 
-  it('пустой список id ничего не меняет', () => {
+  it('an empty id list changes nothing', () => {
     const before = full();
     const after = produce(before, (editedDraft) => removeNodes(editedDraft, []));
 
     expect(serializeSchema(after)).toBe(fullText());
   });
 
-  it('повторный id в списке считается один раз', () => {
+  it('an id repeated in the list is counted once', () => {
     const after = produce(full(), (editedDraft) => removeNodes(editedDraft, ['n_db', 'n_db']));
 
     expect(ids(after.nodes)).not.toContain('n_db');
     expectConsistent(after);
   });
 
-  it('связи без узла не может остаться после цепочки операций: добавить, соединить, удалить', () => {
+  it('no edge without its node can remain after a chain of operations: add, connect, remove', () => {
     const after = produce(full(), (editedDraft) => {
       addNode(editedDraft, { id: 'n_x', type: 'service', name: 'X', position: { x: 0, y: 0 } });
       addEdge(editedDraft, { id: 'e_x1', type: 'http', from: 'n_x', to: 'n_gw' });
@@ -262,7 +262,7 @@ describe('П6: отрицательные случаи и неизменност
     expect(serializeSchema(after)).toBe(fullText());
   });
 
-  it('удаление связи убирает её раскладку, но оставляет узлы', () => {
+  it('removing an edge takes its layout away but keeps the nodes', () => {
     const before = full();
     const after = produce(before, (editedDraft) => removeEdges(editedDraft, ['e_ws']));
 
@@ -276,7 +276,7 @@ describe('П6: отрицательные случаи и неизменност
   });
 });
 
-describe('П6: раскладка не переживает свой элемент и при чтении файла', () => {
+describe('layout does not outlive its element when a file is read either', () => {
   const orphaned = (patch: (editedDraft: RawRecord) => void): string => {
     const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as RawRecord;
 
@@ -285,7 +285,7 @@ describe('П6: раскладка не переживает свой элеме�
     return JSON.stringify(doc);
   };
 
-  it('позиция несуществующего узла: не пишется обратно, и об этом есть предупреждение', () => {
+  it('a position of a missing node is not written back, and there is a warning about it', () => {
     const text = orphaned((editedDraft) => {
       subtreeOf(editedDraft, 'layout.nodes').n_ghost = { x: 1, y: 2 };
     });
@@ -299,7 +299,7 @@ describe('П6: раскладка не переживает свой элеме�
     expect(serializeSchema(result.data)).toBe(readFixture('good', 'chat-overview.schema.json'));
   });
 
-  it('путь несуществующей связи: не пишется обратно, и об этом есть предупреждение', () => {
+  it('a path of a missing edge is not written back, and there is a warning about it', () => {
     const text = orphaned((editedDraft) => {
       subtreeOf(editedDraft, 'layout.edges').e_ghost = { waypoints: [] };
     });
@@ -314,30 +314,30 @@ describe('П6: раскладка не переживает свой элеме�
   });
 });
 
-describe('Операции: коды ошибок публичного контракта (опора для П4 и П6)', () => {
+describe('operations: error codes of the public contract', () => {
   const schema = () => mustParseSchema(readFixture('good', 'chat-overview.schema.json'));
   const node = { id: 'n_new', type: 'cache', name: 'New', position: { x: 1, y: 2 } };
 
   it.each([
-    ['NaN по x', { ...node, position: { x: Number.NaN, y: 0 } }],
-    ['Infinity по y', { ...node, position: { x: 0, y: Number.POSITIVE_INFINITY } }],
+    ['NaN for x', { ...node, position: { x: Number.NaN, y: 0 } }],
+    ['Infinity for y', { ...node, position: { x: 0, y: Number.POSITIVE_INFINITY } }],
     ['-Infinity', { ...node, position: { x: Number.NEGATIVE_INFINITY, y: 0 } }],
-  ])('addNode: позиция %s отклонена кодом invalid_position', (_label, args) => {
+  ])('addNode: position %s is rejected with invalid_position', (_label, args) => {
     expect(codeOf(() => produce(schema(), (editedDraft) => addNode(editedDraft, args)))).toBe(
       'invalid_position',
     );
   });
 
   it.each([
-    ['пустой id', ''],
-    ['служебный __proto__', '__proto__'],
-  ])('addNode: %s отклонён кодом invalid_id', (_label, id) => {
+    ['an empty id', ''],
+    ['the reserved __proto__', '__proto__'],
+  ])('addNode: %s is rejected with invalid_id', (_label, id) => {
     expect(
       codeOf(() => produce(schema(), (editedDraft) => addNode(editedDraft, { ...node, id }))),
     ).toBe('invalid_id');
   });
 
-  it('addNode: повтор id узла — duplicate_id', () => {
+  it('addNode: a repeated node id gives duplicate_id', () => {
     expect(
       codeOf(() =>
         produce(schema(), (editedDraft) => addNode(editedDraft, { ...node, id: 'n_ui' })),
@@ -345,7 +345,7 @@ describe('Операции: коды ошибок публичного конт�
     ).toBe('duplicate_id');
   });
 
-  it('addNode: пустое имя — empty_name', () => {
+  it('addNode: an empty name gives empty_name', () => {
     expect(
       codeOf(() =>
         produce(schema(), (editedDraft) => addNode(editedDraft, { ...node, name: '   ' })),
@@ -353,7 +353,7 @@ describe('Операции: коды ошибок публичного конт�
     ).toBe('empty_name');
   });
 
-  it('addEdge: узла нет — unknown_node, и «сироты» в схеме не появляется', () => {
+  it('addEdge: a missing node gives unknown_node, and no orphan appears in the schema', () => {
     const before = schema();
 
     expect(
@@ -373,7 +373,7 @@ describe('Операции: коды ошибок публичного конт�
     expect(before.edges).toHaveLength(1);
   });
 
-  it('addEdge: связь узла с самим собой принимается (SSD-89, §6 п.9): оба конца — один узел, раскладка и Ajv в порядке', () => {
+  it('addEdge: a self-loop is accepted: both ends are one node, the layout and Ajv are fine', () => {
     const after = produce(schema(), (editedDraft) =>
       addEdge(editedDraft, { id: 'e_new', type: 'async', from: 'n_ui', to: 'n_ui' }),
     );
@@ -393,7 +393,7 @@ describe('Операции: коды ошибок публичного конт�
     expect(selfLoopEdgeIds(text)).toEqual(['e_new']);
   });
 
-  it('addEdge при from === to: прежние отказы остаются (занятый id, пустой id, неизвестный узел)', () => {
+  it('addEdge with from === to: the earlier refusals remain (taken id, empty id, unknown node)', () => {
     const loop = (id: string, node: string) =>
       produce(schema(), (editedDraft) =>
         addEdge(editedDraft, { id, type: 'http', from: node, to: node }),
@@ -415,7 +415,7 @@ describe('Операции: коды ошибок публичного конт�
     ); // No orphan appeared
   });
 
-  it('T9.3: удаление узла убирает его связь с самим собой вместе с раскладкой; чужие остаются', () => {
+  it("removing a node takes away its self-loop along with the layout; others' self-loops stay", () => {
     const loopSchema = () => mustParseSchema(readFixture('good', 'self-loop.schema.json'));
 
     expect(ids(loopSchema().edges)).toEqual(['e_retry', 'e_pull']);
@@ -438,7 +438,7 @@ describe('Операции: коды ошибок публичного конт�
     expectConsistent(noLoop);
   });
 
-  it('addEdge: повтор id связи — duplicate_id; пустой id — invalid_id', () => {
+  it('addEdge: a repeated edge id gives duplicate_id; an empty id gives invalid_id', () => {
     expect(
       codeOf(() =>
         produce(schema(), (editedDraft) =>
@@ -455,7 +455,7 @@ describe('Операции: коды ошибок публичного конт�
     ).toBe('invalid_id');
   });
 
-  it('moveNodes: неверная позиция — invalid_position, несуществующий узел — not_found', () => {
+  it('moveNodes: a bad position gives invalid_position, a missing node gives not_found', () => {
     const before = schema();
 
     expect(
@@ -472,7 +472,7 @@ describe('Операции: коды ошибок публичного конт�
     ).toBe('not_found');
   });
 
-  it('moveNodes: всё или ничего — первая допустимая правка не остаётся, если вторая отклонена', () => {
+  it('moveNodes: all or nothing: the first valid edit does not stay if the second is rejected', () => {
     const draft = createDraft(schema());
 
     expect(() =>
@@ -484,7 +484,7 @@ describe('Операции: коды ошибок публичного конт�
     expect(finishDraft(draft).layout.nodes.n_ui).toEqual({ x: 72, y: 268 });
   });
 
-  it('addNode и addEdge: отклонённая операция ничего не пишет в черновик', () => {
+  it('addNode and addEdge: a rejected operation writes nothing to the draft', () => {
     const draft = createDraft(schema());
 
     expect(() => addNode(draft, { ...node, id: 'n_ui' })).toThrow(ModelError);
@@ -496,7 +496,7 @@ describe('Операции: коды ошибок публичного конт�
     );
   });
 
-  it('успешные операции дают схему, которая проходит Ajv и круг записи', () => {
+  it('successful operations give a schema that passes Ajv and the write round trip', () => {
     const after = produce(schema(), (editedDraft) => {
       addNode(editedDraft, node);
       addEdge(editedDraft, { id: 'e_new', type: 'async', from: 'n_srv', to: 'n_new' });

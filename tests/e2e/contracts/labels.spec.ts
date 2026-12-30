@@ -61,7 +61,7 @@ for (const [name, trail] of [
   ['Открыть на связи Order Service — Orders Queue', 'Order Service → Orders Queue · Async'],
   ['Открыть на связи Orders Queue — Billing', 'Orders Queue → Billing · Async'],
 ] as const) {
-  test(`S-3 «${name}» открывает названную связь`, async ({ page }) => {
+  test(`"${name}" opens the named edge`, async ({ page }) => {
     await openWorld(
       page,
       queue({
@@ -89,7 +89,7 @@ for (const [type, arrow] of [
   ['http', '→'],
   ['soap', '→'],
 ] as const) {
-  test(`S-5 ${type}: в пути, в отмене и в экспорте «${arrow}»`, async ({ page }) => {
+  test(`${type}: the path, the undo and the export show "${arrow}"`, async ({ page }) => {
     const id = `e_${type}`;
     const { contractsPath } = await openWorld(page, {
       ...TYPES_WORLD,
@@ -121,7 +121,7 @@ for (const [type, arrow] of [
   });
 }
 
-test('S-9 одна связь в двух ролях: строки «используется на …» нет', async ({ page }) => {
+test('one edge in two roles: there is no "used on …" line', async ({ page }) => {
   await openMessage(page, {
     e_oq: [
       message('m1', 'Paid', { direction: 'forward' }),
@@ -132,7 +132,7 @@ test('S-9 одна связь в двух ролях: строки «испол�
   await expect(editor(page).getByText(/используется на|Изменится на всех/)).toHaveCount(0);
 });
 
-test('S-9 три связи, на первой две роли: «на 3 связях»', async ({ page }) => {
+test('three edges, two roles on the first: "on 3 connections"', async ({ page }) => {
   await openMessage(page, {
     e_oq: [
       message('m1', 'Paid', { direction: 'forward' }),
@@ -145,9 +145,7 @@ test('S-9 три связи, на первой две роли: «на 3 свя�
   await expect(editor(page).getByText('Изменится на всех 3 связях')).toHaveCount(2);
 });
 
-test('S-13 одна связь: удержание Enter меняет имя у обеих записей одним шагом', async ({
-  page,
-}) => {
+test('one edge: holding Enter renames both entries in one step', async ({ page }) => {
   const contractsPath = await openMessage(page, {
     e_oq: [
       message('m1', 'Paid', { direction: 'forward' }),
@@ -178,7 +176,9 @@ test('S-13 одна связь: удержание Enter меняет имя у 
   await expect(name).toHaveValue('Paid');
 });
 
-test('S-13 две связи: вопрос о двух, после подтверждения имя у трёх записей', async ({ page }) => {
+test('two edges: the question is about two, after confirming three entries have the new name', async ({
+  page,
+}) => {
   const contractsPath = await openMessage(page, {
     e_oq: [
       message('m1', 'Paid', { direction: 'forward' }),

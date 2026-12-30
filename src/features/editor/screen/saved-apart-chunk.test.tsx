@@ -90,8 +90,8 @@ async function createStage() {
   };
 }
 
-describe('the code of the window does not come (SSD-835)', () => {
-  it('the bar of the lost schema keeps its button, and it saves (FR-12)', async () => {
+describe('the code of the window does not come', () => {
+  it('the bar of the lost schema keeps its button, and it saves', async () => {
     const stage = await createStage();
 
     await stage.drop();

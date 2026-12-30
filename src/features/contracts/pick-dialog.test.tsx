@@ -30,7 +30,7 @@ function open(names: string[]) {
 }
 
 describe('PickDialog', () => {
-  it.each([1, 3])('чужих сообщений %i: прокручивается только список', (count) => {
+  it.each([1, 3])('%i foreign messages: only the list scrolls', (count) => {
     const body = open(['a', 'b', 'c'].slice(0, count));
 
     expect(body).not.toBe(screen.getByTestId('pick-message-dialog'));
@@ -38,7 +38,7 @@ describe('PickDialog', () => {
     expect(body.contains(screen.getByRole('button', { name: 'queue.pickConfirm' }))).toBe(false);
   });
 
-  it('без чужих сообщений обёртки нет: прокручивать нечего', () => {
+  it('with no foreign messages there is no wrapper: nothing to scroll', () => {
     expect(open([])).toBe(screen.getByTestId('pick-message-dialog'));
   });
 });

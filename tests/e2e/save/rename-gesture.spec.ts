@@ -53,7 +53,7 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
   await diagramNameField(page).fill(to);
 }
 
-type Gesture = 'щелчок' | 'двойной' | 'лист' | 'связь';
+type Gesture = 'click' | 'double click' | 'sheet' | 'edge';
 
 /** `held` runs while the button is down. Answers with the drop point. */
 async function gesture(
@@ -61,7 +61,7 @@ async function gesture(
   how: Gesture,
   held: () => Promise<unknown>,
 ): Promise<Point | null> {
-  if (how === 'лист') {
+  if (how === 'sheet') {
     const to = await emptySpot(page);
 
     await carry(page, 'queue', { to });
@@ -71,7 +71,7 @@ async function gesture(
     return to;
   }
 
-  if (how === 'связь') {
+  if (how === 'edge') {
     const handle = (name: string, side: string) =>
       centre(page, nodeByName(page, name).locator(`.react-flow__handle-${side}`).first());
     const [from, to] = [await handle('Alpha', 'right'), await handle('Beta', 'left')];
@@ -93,7 +93,7 @@ async function gesture(
   await held();
   await page.mouse.up();
 
-  if (how === 'двойной') {
+  if (how === 'double click') {
     await pause(page, 80);
     await page.mouse.click(point.x, point.y);
   }
@@ -101,26 +101,26 @@ async function gesture(
   return null;
 }
 
-type Write = 'до' | 'после' | 'отказ до' | 'отказ после';
+type Write = 'before' | 'after' | 'refused before' | 'refused after';
 type Row = [whose: 'X' | 'Y', how: Gesture, write: Write, autosave: boolean];
 // Pairwise: every pair of values of any two columns is in some row; the full table of 64 was run once.
 const ROWS: Row[] = [
-  ['X', 'щелчок', 'до', true],
-  ['Y', 'щелчок', 'после', false],
-  ['X', 'щелчок', 'отказ до', false],
-  ['Y', 'щелчок', 'отказ после', true],
-  ['Y', 'двойной', 'до', false],
-  ['X', 'двойной', 'после', true],
-  ['Y', 'двойной', 'отказ до', true],
-  ['X', 'двойной', 'отказ после', false],
-  ['X', 'лист', 'до', false],
-  ['Y', 'лист', 'после', true],
-  ['X', 'лист', 'отказ до', true],
-  ['Y', 'лист', 'отказ после', false],
-  ['Y', 'связь', 'до', true],
-  ['X', 'связь', 'после', false],
-  ['Y', 'связь', 'отказ до', false],
-  ['X', 'связь', 'отказ после', true],
+  ['X', 'click', 'before', true],
+  ['Y', 'click', 'after', false],
+  ['X', 'click', 'refused before', false],
+  ['Y', 'click', 'refused after', true],
+  ['Y', 'double click', 'before', false],
+  ['X', 'double click', 'after', true],
+  ['Y', 'double click', 'refused before', true],
+  ['X', 'double click', 'refused after', false],
+  ['X', 'sheet', 'before', false],
+  ['Y', 'sheet', 'after', true],
+  ['X', 'sheet', 'refused before', true],
+  ['Y', 'sheet', 'refused after', false],
+  ['Y', 'edge', 'before', true],
+  ['X', 'edge', 'after', false],
+  ['Y', 'edge', 'refused before', false],
+  ['X', 'edge', 'refused after', true],
 ];
 
 async function namesOnDisk(page: Page): Promise<string[]> {
@@ -153,17 +153,20 @@ async function expectRenameRefused(page: Page): Promise<void> {
 }
 
 function nodesAddedBy(how: Gesture): number {
-  if (how === 'двойной') {
+  if (how === 'double click') {
     return 2;
   }
 
-  return how === 'связь' ? 0 : 1;
+  return how === 'edge' ? 0 : 1;
 }
 
 /** Without autosave the file still holds the former sheet until it is saved by hand. */
 async function saveByHand(page: Page, open: string): Promise<void> {
   await expectState(page, 'dirty');
-  expect(await typesIn(page, open), 'без автосохранения в файле ещё прежнее').toEqual(OF_X);
+  expect(
+    await typesIn(page, open),
+    'without autosave the file still holds the old content',
+  ).toEqual(OF_X);
   await saveButton(page).click();
 }
 
@@ -199,18 +202,18 @@ async function expectAdded(page: Page, { types, links, at }: Added): Promise<voi
   }
 
   await pause(page, 400);
-  expect(await typesOn(page), 'позже ничего не добавилось').toEqual(types);
+  expect(await typesOn(page), 'nothing was added later').toEqual(types);
 }
 
-test.describe('FR-11: переименование нажатием мимо поля, жест один и в открытой схеме', () => {
+test.describe('a rename by a click outside: one gesture, applied in the open schema', () => {
   for (const [whose, how, write, autosave] of ROWS) {
-    test(`${whose}, ${how}, запись: ${write}, автосохранение ${autosave ? 'есть' : 'нет'}`, async ({
+    test(`${whose}, ${how}, write: ${write}, autosave: ${autosave ? 'on' : 'off'}`, async ({
       page,
     }) => {
       await start(page, { autosave });
       const old = whose === 'X' ? DIAGRAM_ONE : DIAGRAM_TWO;
-      const isRefused = write.startsWith('отказ');
-      const isEarly = write.endsWith('до');
+      const isRefused = write.startsWith('refused');
+      const isEarly = write.endsWith('before');
       const renamed = whose === 'X' ? [NEW_NAME, DIAGRAM_TWO] : [DIAGRAM_ONE, NEW_NAME];
 
       await rename(page, old, NEW_NAME);
@@ -233,7 +236,7 @@ test.describe('FR-11: переименование нажатием мимо п�
       const added = nodesAddedBy(how);
 
       const types = [...OF_X, ...Array<string>(added).fill('queue')];
-      const links = how === 'связь' ? 1 : 0;
+      const links = how === 'edge' ? 1 : 0;
 
       await expectAdded(page, { types, links, at });
 
@@ -260,15 +263,15 @@ test.describe('FR-11: переименование нажатием мимо п�
   }
 });
 
-test.describe('FR-11, FR-3: поле ушло без записи', () => {
+test.describe('the field is left without a write', () => {
   for (const [name, typed] of [
-    ['название не меняли', null],
-    ['название стёрли', ''],
+    ['the name was not changed', null],
+    ['the name was erased', ''],
   ] as const) {
-    test(`${name}, двойной щелчок по типу`, async ({ page }) => {
+    test(`${name}, a double click on a type`, async ({ page }) => {
       await start(page);
       await rename(page, DIAGRAM_ONE, typed ?? DIAGRAM_ONE);
-      await gesture(page, 'двойной', () => pause(page, 100));
+      await gesture(page, 'double click', () => pause(page, 100));
       await expect(diagramNameField(page)).toHaveCount(0);
       await expect.poll(() => typesIn(page, DIAGRAM_ONE)).toEqual([...OF_X, 'queue', 'queue']);
       expect((await disk(page)).names).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
@@ -276,28 +279,28 @@ test.describe('FR-11, FR-3: поле ушло без записи', () => {
   }
 });
 
-test.describe('FR-11: отпустили поздно или отпускание потеряно', () => {
-  test('кнопку держали на типе 1,5 с: один узел', async ({ page }) => {
+test.describe('released late or the release is lost', () => {
+  test('the button held on a type for 1,5 s: one node', async ({ page }) => {
     await start(page);
     await rename(page, DIAGRAM_ONE, NEW_NAME);
-    await gesture(page, 'щелчок', () => pause(page, 1500));
+    await gesture(page, 'click', () => pause(page, 1500));
     await ended(page, NEW_NAME, [NEW_NAME, DIAGRAM_TWO]);
     await expect.poll(() => typesIn(page, NEW_NAME)).toEqual([...OF_X, 'queue']);
     await pause(page, 400);
     expect(await typesOn(page)).toEqual([...OF_X, 'queue']);
   });
 
-  test('тип тянули 2,5 с: один узел под рукой', async ({ page }) => {
+  test('a type dragged for 2,5 s: one node under the pointer', async ({ page }) => {
     await start(page);
     await rename(page, DIAGRAM_ONE, NEW_NAME);
-    const at = await gesture(page, 'лист', () => pause(page, 2500));
+    const at = await gesture(page, 'sheet', () => pause(page, 2500));
 
     await ended(page, NEW_NAME, [NEW_NAME, DIAGRAM_TWO]);
     await expect.poll(() => typesIn(page, NEW_NAME)).toEqual([...OF_X, 'queue']);
     await under(page, 'queue', at!);
   });
 
-  test('отпускание не дошло: через секунду экран доступен, следующий щелчок даёт один узел', async ({
+  test('the release never arrives: the screen is available in a second, the next click gives one node', async ({
     page,
   }) => {
     await start(page);
@@ -317,7 +320,7 @@ test.describe('FR-11: отпустили поздно или отпускани�
       }
     });
 
-    await gesture(page, 'щелчок', () => pause(page, 50));
+    await gesture(page, 'click', () => pause(page, 50));
 
     await page.evaluate(() => {
       (window as unknown as { __LOST__: boolean }).__LOST__ = false;
@@ -332,11 +335,11 @@ test.describe('FR-11: отпустили поздно или отпускани�
   });
 });
 
-test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
+test.describe('left right after the gesture', () => {
   for (const autosave of [true, false]) {
     for (const delay of [0, SLOW]) {
-      for (const where of ['Y', 'к проектам'] as const) {
-        test(`${where}, ${delay ? 'медленно' : 'быстро'}, автосохранение ${autosave ? 'есть' : 'нет'}`, async ({
+      for (const where of ['Y', 'for the projects'] as const) {
+        test(`${where}, ${delay ? 'slow' : 'fast'}, autosave: ${autosave ? 'on' : 'off'}`, async ({
           page,
         }) => {
           await start(page, { autosave });
@@ -348,7 +351,7 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
 
           await rename(page, DIAGRAM_ONE, NEW_NAME);
           await setDelay(page, delay);
-          await gesture(page, 'щелчок', () => pause(page, 60));
+          await gesture(page, 'click', () => pause(page, 60));
           await page.mouse.click(way.x, way.y);
 
           if (!autosave) {
@@ -373,14 +376,16 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
     }
   }
 
-  test('переименование отказало: уход не случился, узел и сообщение на месте', async ({ page }) => {
+  test('the rename is refused: no leaving, the node and the message are there', async ({
+    page,
+  }) => {
     await start(page);
     const way = await centre(page, byTestId(page, 'btn-back'));
 
     await rename(page, DIAGRAM_ONE, NEW_NAME);
     await setDelay(page, SLOW);
     await failNextWrite(page);
-    await gesture(page, 'щелчок', () => pause(page, 60));
+    await gesture(page, 'click', () => pause(page, 60));
     await page.mouse.click(way.x, way.y);
     await expect(alertOf(page)).toHaveCount(1, { timeout: 10_000 });
     await setDelay(page, 0);
@@ -391,10 +396,10 @@ test.describe('FR-11, FR-10: сразу после жеста ушли', () => {
   });
 });
 
-test.describe('FR-2, FR-15: тип, принятый в последний миг, не теряется', () => {
+test.describe('a type accepted at the last moment is not lost', () => {
   // The creation does not wait for the presses: one of them falls on the moment Z opens, wherever that is
   for (const delay of [0, 15, 40]) {
-    test(`Enter на типе 24 раза подряд, задержка записи ${delay} мс`, async ({ page }) => {
+    test(`Enter on a type 24 times in a row, write delay ${delay} ms`, async ({ page }) => {
       await start(page);
       await setDelay(page, delay);
       await plus(page);
@@ -407,7 +412,7 @@ test.describe('FR-2, FR-15: тип, принятый в последний ми�
       }
 
       if (delay > 0) {
-        expect(before, 'первые нажатия пришлись на создание').toBe(DIAGRAM_ONE);
+        expect(before, 'the first presses fell within creation').toBe(DIAGRAM_ONE);
       }
 
       await setDelay(page, 0);
@@ -420,9 +425,9 @@ test.describe('FR-2, FR-15: тип, принятый в последний ми�
   }
 });
 
-test.describe('FR-8: тип неудавшегося создания не достаёт никакое следующее действие', () => {
+test.describe('no next action gets the type of a failed creation', () => {
   const NEXT: Record<string, [(page: Page) => Promise<void>, string[]]> = {
-    'переименование нажатием мимо поля': [
+    'a rename by a click outside': [
       async (page) => {
         await rename(page, DIAGRAM_ONE, NEW_NAME);
         const point = await emptySpot(page);
@@ -431,7 +436,7 @@ test.describe('FR-8: тип неудавшегося создания не до�
       },
       [NEW_NAME, DIAGRAM_TWO],
     ],
-    'удаление Y': [
+    'deleting Y': [
       async (page) => {
         await schemaItem(page, DIAGRAM_TWO).hover();
         await schemaItem(page, DIAGRAM_TWO).getByRole('button', { name: 'Delete' }).click();
@@ -439,8 +444,8 @@ test.describe('FR-8: тип неудавшегося создания не до�
       },
       [DIAGRAM_ONE],
     ],
-    'открытие Y': [(page) => schemaItem(page, DIAGRAM_TWO).click(), [DIAGRAM_ONE, DIAGRAM_TWO]],
-    'создание по Enter': [
+    'opening Y': [(page) => schemaItem(page, DIAGRAM_TWO).click(), [DIAGRAM_ONE, DIAGRAM_TWO]],
+    'creation by Enter': [
       async (page) => {
         await plus(page);
         await page.keyboard.press('Enter');
@@ -469,7 +474,7 @@ test.describe('FR-8: тип неудавшегося создания не до�
   }
 });
 
-test.describe('FR-16: колонка стоит, где стояла', () => {
+test.describe('the column stays where it was', () => {
   const scroll = (page: Page) => column(page).evaluate((element) => element.scrollTop);
   const roll = async (page: Page, to: number) => {
     await column(page).evaluate((element, top) => {
@@ -483,11 +488,11 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
 
   for (const isChosen of [false, true]) {
     for (const [what, name] of [
-      ['короткое', 'Zed'],
-      ['длинное', LONG],
-      ['повтор, предупреждение', DIAGRAM_TWO],
+      ['short name', 'Zed'],
+      ['long name', LONG],
+      ['a duplicate, a warning', DIAGRAM_TWO],
     ] as const) {
-      test(`создание: ${what}${isChosen ? ', прежде выбрали схему из прокрученного списка' : ''}`, async ({
+      test(`creation: ${what}${isChosen ? ', after a schema was picked from the scrolled list' : ''}`, async ({
         page,
       }) => {
         await start(page, { total: 28 });
@@ -508,7 +513,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
         // With a warning under the field one click only: between two the field goes away and the palette moves up
         const clicks = name === DIAGRAM_TWO ? 1 : 2;
 
-        await gesture(page, clicks === 1 ? 'щелчок' : 'двойной', () => pause(page, 60));
+        await gesture(page, clicks === 1 ? 'click' : 'double click', () => pause(page, 60));
         await expect.poll(async () => (await disk(page)).names).toHaveLength(29);
         await expect.poll(() => typesOn(page)).toEqual(Array<string>(clicks).fill('queue'));
         expect(await openName(page)).toBe(name);
@@ -522,9 +527,9 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
     }
   }
 
-  for (const by of ['Enter', 'нажатие на тип'] as const) {
+  for (const by of ['Enter', 'a press on a type'] as const) {
     for (const isChosen of [false, true]) {
-      test(`переименование, ${by}${isChosen ? ', прежде выбрали схему из прокрученного списка' : ''}`, async ({
+      test(`rename, ${by}${isChosen ? ', after a schema was picked from the scrolled list' : ''}`, async ({
         page,
       }) => {
         await start(page, { total: 28 });
@@ -546,7 +551,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
           await getPaletteItem(page, 'queue').scrollIntoViewIfNeeded();
           const was = await scroll(page);
 
-          await gesture(page, 'двойной', () => pause(page, 60));
+          await gesture(page, 'double click', () => pause(page, 60));
           await expect.poll(() => typesOn(page)).toHaveLength((isChosen ? 0 : 2) + 2);
           expect(await scroll(page)).toBe(was);
         }
@@ -568,7 +573,7 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
     }
   }
 
-  test('выбрали схему из прокрученного списка, «+» и Enter: прежняя прокрутка не вернулась', async ({
+  test('a schema picked from the scrolled list, "+" and Enter: the former scroll does not come back', async ({
     page,
   }) => {
     // A short list in a low window: the field is visible without scrolling, only the palette scrolls
@@ -577,14 +582,14 @@ test.describe('FR-16: колонка стоит, где стояла', () => {
     await schemaItem(page, 'Flow 5').click();
     await expect.poll(() => openName(page)).toBe('Flow 5');
     await plus(page, 'Diagram 12');
-    expect(await scroll(page), 'поле видно, колонка вверху').toBe(0);
+    expect(await scroll(page), 'the field is visible, the column is at the top').toBe(0);
     await page.keyboard.press('Enter');
     await expect.poll(() => openName(page)).toBe('Diagram 12');
     await pause(page, 300);
     expect(await scroll(page)).toBe(0);
   });
 
-  test('удаление чужой схемы: прокрутка прежняя', async ({ page }) => {
+  test('deleting another schema leaves the scroll unchanged', async ({ page }) => {
     await start(page, { total: 28 });
     await roll(page, 200);
     await schemaItem(page, 'Flow 14').hover();
@@ -654,34 +659,34 @@ async function answerQuestion(page: Page, { was, asked, write, mend }: Answered)
   await expectAsking(page, { was, asked });
   await mend?.();
 
-  if (write === 'отказала') {
+  if (write === 'refused') {
     await pause(page, 50);
   }
 
   // The last arming may remain: «Don't save» takes it off, as it does not write X
-  await answer(page, write === 'отказала' ? 'discard' : 'save');
+  await answer(page, write === 'refused' ? 'discard' : 'save');
 }
 
-test.describe('FR-7: вопрос есть, когда X закрывают и в ней есть что терять', () => {
-  const WHERE = ['Сохранить', 'автосохранение', 'палитра', 'лист'] as const;
+test.describe('there is a question when X is being closed and has something to lose', () => {
+  const WHERE = ['Save', 'autosave', 'palette', 'sheet'] as const;
 
   const pickPoint = async (page: Page, where: (typeof WHERE)[number]) => {
-    if (where === 'лист') {
+    if (where === 'sheet') {
       return emptySpot(page);
     }
 
     const controls = {
-      Сохранить: () => saveButton(page),
-      автосохранение: () => autosaveSwitch(page),
-      палитра: () => getPaletteItem(page, 'queue'),
+      Save: () => saveButton(page),
+      autosave: () => autosaveSwitch(page),
+      palette: () => getPaletteItem(page, 'queue'),
     };
 
     return centre(page, controls[where]());
   };
 
   for (const where of WHERE) {
-    for (const write of ['быстрая', 'медленная', 'отказала'] as const) {
-      test(`X изменена, нажали на «${where}», запись X ${write}`, async ({ page }) => {
+    for (const write of ['fast', 'slow', 'refused'] as const) {
+      test(`X is changed, "${where}" is pressed, the write of X: ${write}`, async ({ page }) => {
         await start(page, { autosave: false });
         const was = await placeOf(page, DIAGRAM_ONE, 'n_a');
 
@@ -692,17 +697,17 @@ test.describe('FR-7: вопрос есть, когда X закрывают и �
         const point = await pickPoint(page, where);
 
         // The refusal is armed every 4 ms: the write is longer, so a retry cannot slip past it
-        await setDelay(page, { быстрая: 0, медленная: SLOW, отказала: 30 }[write]);
-        const mend = write === 'отказала' ? await breakX(page) : null;
+        await setDelay(page, { fast: 0, slow: SLOW, refused: 30 }[write]);
+        const mend = write === 'refused' ? await breakX(page) : null;
 
         await page.mouse.move(point.x, point.y);
         await page.mouse.down();
         await pause(page, 300);
-        expect(await asked(), 'под нажатой кнопкой вопроса нет').toBe(0);
+        expect(await asked(), 'no question under the pressed button').toBe(0);
         await page.mouse.up();
         // «Save» and turning autosave on write X themselves: nothing to lose if the write went through
-        const isSaving = where === 'Сохранить' || where === 'автосохранение';
-        const hasQuestion = !isSaving || write === 'отказала';
+        const isSaving = where === 'Save' || where === 'autosave';
+        const hasQuestion = !isSaving || write === 'refused';
 
         if (hasQuestion) {
           await answerQuestion(page, { was, asked, write, mend });
@@ -713,16 +718,16 @@ test.describe('FR-7: вопрос есть, когда X закрывают и �
         await pause(page, 300);
         expect(await asked()).toBe(hasQuestion ? 1 : 0);
 
-        const isMoveDropped = hasQuestion && write === 'отказала';
+        const isMoveDropped = hasQuestion && write === 'refused';
 
         await expectMoveKept(page, { was, isDropped: isMoveDropped });
-        expect(await typesOn(page)).toEqual(where === 'палитра' ? ['queue'] : []);
+        expect(await typesOn(page)).toEqual(where === 'palette' ? ['queue'] : []);
         expect(await typesIn(page, DIAGRAM_ONE)).toEqual(OF_X);
       });
     }
   }
 
-  test('X не меняли: вопроса нет', async ({ page }) => {
+  test('X was not changed: no question', async ({ page }) => {
     await start(page, { autosave: false });
     await plus(page);
     const asked = await countDialogs(page);
@@ -734,7 +739,7 @@ test.describe('FR-7: вопрос есть, когда X закрывают и �
   });
 });
 
-test.describe('SSD-921: Enter в поле названия зажат', () => {
+test.describe('Enter held in the name field', () => {
   const hold = async (page: Page) => {
     for (let i = 0; i < 12; i++) {
       await page.keyboard.down('Enter');
@@ -743,7 +748,7 @@ test.describe('SSD-921: Enter в поле названия зажат', () => {
   };
 
   for (const delay of [0, 60]) {
-    test(`создание, ${delay ? 'медленно' : 'быстро'}: схема одна, проект открыт`, async ({
+    test(`creation, ${delay ? 'slow' : 'fast'}: one schema, the project is open`, async ({
       page,
     }) => {
       await start(page);
@@ -760,7 +765,7 @@ test.describe('SSD-921: Enter в поле названия зажат', () => {
     });
   }
 
-  test('создание, X изменена, автосохранения нет: вопрос один и стоит, отдельный Enter отвечает', async ({
+  test('creation, X changed, no autosave: one question that stays, a separate Enter answers it', async ({
     page,
   }) => {
     await start(page, { autosave: false });
@@ -781,7 +786,7 @@ test.describe('SSD-921: Enter в поле названия зажат', () => {
   });
 
   for (const delay of [0, 60]) {
-    test(`переименование, ${delay ? 'медленно' : 'быстро'}: одно, фокус не в палитре`, async ({
+    test(`rename, ${delay ? 'slow' : 'fast'}: only one, focus not in the palette`, async ({
       page,
     }) => {
       await start(page);
@@ -799,7 +804,7 @@ test.describe('SSD-921: Enter в поле названия зажат', () => {
     });
   }
 
-  test('Enter зажат на типе палитры во время создания: Z одна, узлы только в ней', async ({
+  test('Enter held on a palette type during creation: one Z, the nodes are only in it', async ({
     page,
   }) => {
     await start(page);

@@ -36,7 +36,7 @@ async function journal(world: Awaited<ReturnType<typeof shop>>, storage = new Ta
 }
 
 describe.each(KINDS)('%s', (kind) => {
-  it('S-1 the project is opened on the other branch and on the first one again', async () => {
+  it('the project is opened on the other branch and on the first one again', async () => {
     const world = await shop(kind, [SCHEMA_F, SCHEMA_O]);
 
     await putBytes(world, PLACE, FILE_F);
@@ -85,7 +85,7 @@ describe.each(KINDS)('%s', (kind) => {
         'schemas/old.contracts.20261227T090000Z-2.bak.json',
       ],
     ],
-  ])('S-2 the opening neither reads nor changes %s', async (label, content, more = []) => {
+  ])('the opening neither reads nor changes %s', async (label, content, more = []) => {
     const world = await shop(kind, [SCHEMA_O]);
 
     for (const name of [OLD, ...more]) {
@@ -119,7 +119,7 @@ describe.each(KINDS)('%s', (kind) => {
     [[PLACE], 'billing-2'],
     [['schemas/Billing.contracts.json'], 'billing-2'],
     [[PLACE, 'schemas/billing-2.contracts.json'], 'billing-3'],
-  ])('S-4 a new schema «Billing» goes round %j', async (there, name) => {
+  ])('a new schema "Billing" goes round %j', async (there, name) => {
     const world = await shop(kind, [SCHEMA_O]);
 
     for (const one of there) {
@@ -149,7 +149,7 @@ describe.each(KINDS)('%s', (kind) => {
       'the application was closed after project.json was written',
       (storage) => ['remove', 'readBytes'].forEach((op) => storage.break(op as 'remove', '.json')),
     ],
-  ])('S-14 %s: what is left is of nobody', async (_label, spoil) => {
+  ])('%s: what is left is of nobody', async (_label, spoil) => {
     const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
     await putBytes(world, PLACE, theirs(SCHEMA_M.id));
@@ -169,7 +169,7 @@ describe.each(KINDS)('%s', (kind) => {
     expect(await bytesAt(world, PLACE)).toBe(latin(theirs(SCHEMA_M.id)));
   });
 
-  it('S-24 the contracts of the deleted schema under another name stay', async () => {
+  it('the contracts of the deleted schema under another name stay', async () => {
     const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
     await putBytes(world, 'schemas/old.contracts.json', theirs(SCHEMA_M.id));
@@ -186,7 +186,7 @@ describe.each(KINDS)('%s', (kind) => {
     expect({ ...after, 'project.json': '' }).toEqual({ ...before, 'project.json': '' });
   });
 
-  it('S-10 the application fell between the copy and the write', async () => {
+  it('the application fell between the copy and the write', async () => {
     const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
     await putBytes(world, PLACE, FILE_F);
@@ -211,7 +211,7 @@ describe.each(KINDS)('%s', (kind) => {
     await expectMine(world, { id: SCHEMA_M.id, mark: '/m' });
   });
 
-  it('S-21 both branches write contracts under one name, nothing is lost', async () => {
+  it('both branches write contracts under one name, nothing is lost', async () => {
     const world = await shop(kind, [SCHEMA_F, SCHEMA_O]);
 
     await putBytes(world, PLACE, FILE_F);
@@ -256,7 +256,7 @@ describe.each(KINDS)('%s', (kind) => {
 });
 
 it.each([0, 1, 50])(
-  'S-3 %i contracts files of no schema: the opening is three calls',
+  '%i contracts files of no schema: the opening is three calls',
   async (count) => {
     const world = await shop('memory', [SCHEMA_O]);
 

@@ -113,7 +113,7 @@ async function swappedAndDeleted() {
   return { ...stage, left };
 }
 
-describe('S-4: the bar as drawn', () => {
+describe('the bar as drawn', () => {
   it('no schema open: one yellow bar, no red one', async () => {
     await swappedAndDeleted();
     expect(screen.queryByTestId('title-block')).toBeNull();
@@ -144,7 +144,7 @@ describe('S-4: the bar as drawn', () => {
   });
 });
 
-describe('S-6: what happens to the bar afterwards', () => {
+describe('what happens to the bar afterwards', () => {
   it('Close removes it, with no schema open', async () => {
     const stage = await swappedAndDeleted();
 
@@ -197,7 +197,7 @@ describe('S-6: what happens to the bar afterwards', () => {
   });
 });
 
-describe('S-3: exporting the whole project', () => {
+describe('exporting the whole project', () => {
   type Row = [string, string, ExportedCase];
   const FAILURE: Record<Language, string> = {
     ru: 'Не удалось выполнить экспорт.',

@@ -111,7 +111,7 @@ function view() {
   return screen.queryByTestId('contracts-view');
 }
 
-describe('SessionView: a failed part of the code is not "loaded" (SSD-875, S-4)', () => {
+describe('SessionView: a failed part of the code is not "loaded"', () => {
   it.each(['./contracts-branch', './session-contracts', '@/features/contracts'])(
     '%s',
     async (part) => {
@@ -136,7 +136,7 @@ describe('SessionView: a failed part of the code is not "loaded" (SSD-875, S-4)'
   );
 });
 
-describe('SessionView: two presses in a row are one entry (SSD-875, S-5)', () => {
+describe('SessionView: two presses in a row are one entry', () => {
   it.each([false, true])('code loaded: %s', async (isLoaded) => {
     const { contracts } = await setup();
 

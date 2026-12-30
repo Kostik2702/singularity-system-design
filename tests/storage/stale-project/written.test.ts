@@ -65,7 +65,7 @@ async function started() {
   return { world, one: await world.open() };
 }
 
-describe('S-1 the text of this save lies in the file named: written', () => {
+describe('the text of this save lies in the file named: written', () => {
   it.each<[string, string, (world: World, one: Window) => void]>([
     [
       'the files moved, the repeat cannot write',
@@ -111,7 +111,7 @@ describe('S-1 the text of this save lies in the file named: written', () => {
   });
 });
 
-describe('S-2 something else is there: not written', () => {
+describe('something else is there: not written', () => {
   const [first] = contractsOf(SCHEMA_X.id, '/edit').edges.e_1!;
   const other = {
     ...contractsOf(SCHEMA_X.id),
@@ -189,7 +189,7 @@ describe('S-2 something else is there: not written', () => {
   });
 });
 
-it('S-3 the name leads out of schemas/: nothing out of the project is touched, not written', async () => {
+it('the name leads out of schemas/: nothing out of the project is touched, not written', async () => {
   const { world, one } = await started();
   const outside = world.inner.join(world.root, 'outside.contracts.json');
 
@@ -211,7 +211,7 @@ it('S-3 the name leads out of schemas/: nothing out of the project is touched, n
   ).toEqual([]);
 });
 
-it('S-4 the name differs in case only, in a storage that tells names apart: not written', async () => {
+it('the name differs in case only, in a storage that tells names apart: not written', async () => {
   const { world, one } = await started();
 
   one.storage.break('writeText', 'schemas/X.contracts.json');
@@ -220,7 +220,7 @@ it('S-4 the name differs in case only, in a storage that tells names apart: not 
   expect(await world.get(CONTRACTS_PATH_X)).toBe(EDIT);
 });
 
-describe('S-5 the file named is there and cannot be read', () => {
+describe('the file named is there and cannot be read', () => {
   interface UnreadableCase {
     act: (one: Window) => Promise<unknown>;
     isWritten: boolean;
@@ -243,7 +243,7 @@ describe('S-5 the file named is there and cannot be read', () => {
   });
 });
 
-it('S-7 what one operation noticed is nothing to another one', async () => {
+it('what one operation noticed is nothing to another one', async () => {
   const [first, second] = [await started(), await started()];
 
   first.one.storage.break('writeText', MOVED_CONTRACTS);
@@ -293,7 +293,7 @@ it('S-7 what one operation noticed is nothing to another one', async () => {
   expect(again).not.toHaveProperty('isRepeated');
 });
 
-describe('S-17 the calls, in their order (taken from 95f93e5, before the change)', () => {
+describe('the calls, in their order (taken before the change)', () => {
   const PLAIN = [
     `readText ${MANIFEST}`,
     `readBytes ${SCHEMA_X.file}`,
@@ -401,7 +401,7 @@ async function removeIfThere(world: World, file: string): Promise<void> {
   }
 }
 
-describe('S-18 every place of a change and every failure: the answer is what the disk holds', () => {
+describe('every place of a change and every failure: the answer is what the disk holds', () => {
   type Act = (world: World, index: number) => Promise<unknown>;
   const now = (world: World) => world.fileOf(SCHEMA_X.id);
   const both = (file: string) => [file, contractsFileOf(file)] as const;

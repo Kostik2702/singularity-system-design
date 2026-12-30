@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { describeContract, readContract } from '@/model/contracts/forms';
 
 it.each(['server-streaming', 'bidi-streaming'])(
-  'D-1 %s without response name and statuses keeps the server stream mark',
+  '%s without response name and statuses keeps the server stream mark',
   (call) => {
     const result = readContract({
       id: 'c',

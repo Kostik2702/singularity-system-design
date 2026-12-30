@@ -35,7 +35,7 @@ import type { Scene } from './support';
 
 afterEach(cleanup);
 
-describe.each(KINDS)('S-8 another project comes while the project is created: %s', (kind) => {
+describe.each(KINDS)('another project comes while the project is created: %s', (kind) => {
   it.each<[string, FileTexts]>([
     [
       'without schemas, the folder schemas is empty',
@@ -69,7 +69,7 @@ it.each<[string, string, string]>([
   ['of a newer format', '{"formatVersion":99}', 'newer_version'],
   ['closed to reading', '{}', 'io'],
 ])(
-  'S-27 a project.json that came and is %s: the empty schemas stays',
+  'a project.json that came and is %s: the empty schemas stays',
   async (label, content, reason) => {
     const { inner, root } = await rootOf('memory');
     const storage = new Tap(inner);
@@ -100,7 +100,7 @@ it('control: a creation that fails by itself still takes its empty folder away',
   expect(await inner.list(root)).toEqual([]);
 });
 
-describe('S-9 a schema opened in the window names the other project', () => {
+describe('a schema opened in the window names the other project', () => {
   it.each([SCHEMA_X, SCHEMA_Z])('$name', async (seed) => {
     const scene = await createScene();
 
@@ -114,7 +114,7 @@ it.each([
   ['not JSON', '<<<<'],
   ['of a newer format', toJsonText({ ...schemaOf(SCHEMA_Y.id, 'y'), formatVersion: 99 })],
   ['cannot be read', null],
-])('S-10 the schema file of the other project is %s: its project is told', async (_, content) => {
+])('the schema file of the other project is %s: its project is told', async (_, content) => {
   const tree = theirTree();
 
   if (content !== null) {
@@ -133,7 +133,7 @@ it.each([
   expect(await scene.now()).toEqual(tree);
 });
 
-describe('S-11 an opening that failed answers as before in the own project or in one nobody knows', () => {
+describe('an opening that failed answers as before in the own project or in one nobody knows', () => {
   const ofY = toJsonText(schemaOf(SCHEMA_Y.id, 'y'));
 
   it.each<[string, string, (scene: Scene) => Promise<void>]>([
@@ -172,63 +172,60 @@ describe('S-11 an opening that failed answers as before in the own project or in
   });
 });
 
-describe.each(KINDS)(
-  'S-12 the folder is swapped between two readings of project.json: %s',
-  (kind) => {
-    const written: Record<string, string> = {
-      'saves X': SCHEMA_X.file,
-      'renames X': SCHEMA_X.file,
-      'creates W': 'schemas/w.json',
-      'writes the contracts of X': CONTRACTS_PATH_X,
-      'starts the contracts of X over': CONTRACTS_PATH_X,
+describe.each(KINDS)('the folder is swapped between two readings of project.json: %s', (kind) => {
+  const written: Record<string, string> = {
+    'saves X': SCHEMA_X.file,
+    'renames X': SCHEMA_X.file,
+    'creates W': 'schemas/w.json',
+    'writes the contracts of X': CONTRACTS_PATH_X,
+    'starts the contracts of X over': CONTRACTS_PATH_X,
+  };
+
+  it.each([
+    ...Object.keys(written).map((label) => ['found the project', label] as const),
+    ['found no file', 'saves X'] as const,
+  ])('the first one %s: %s', async (first, label) => {
+    const scene = await createScene(kind);
+
+    if (first === 'found no file') {
+      await scene.world.remove(MANIFEST);
+    }
+
+    scene.one.storage.before({ op: 'readText', ends: MANIFEST, nth: 2 }, async () => {
+      expect(callsOf(scene)).toContain(`writeText ${written[label]!}`);
+      await scene.swap();
+    });
+
+    const answer = await ACTS[label]!(scene.one);
+    const { copies, last } = {
+      copies: Object.keys(await treeOf(scene.inner, scene.aside)).filter((key) =>
+        key.endsWith('.bak.json'),
+      ),
+      last: callsOf(scene).at(-1),
     };
 
-    it.each([
-      ...Object.keys(written).map((label) => ['found the project', label] as const),
-      ['found no file', 'saves X'] as const,
-    ])('the first one %s: %s', async (first, label) => {
-      const scene = await createScene(kind);
-
-      if (first === 'found no file') {
-        await scene.world.remove(MANIFEST);
-      }
-
-      scene.one.storage.before({ op: 'readText', ends: MANIFEST, nth: 2 }, async () => {
-        expect(callsOf(scene)).toContain(`writeText ${written[label]!}`);
-        await scene.swap();
-      });
-
-      const answer = await ACTS[label]!(scene.one);
-      const { copies, last } = {
-        copies: Object.keys(await treeOf(scene.inner, scene.aside)).filter((key) =>
-          key.endsWith('.bak.json'),
-        ),
-        last: callsOf(scene).at(-1),
-      };
-
-      expect(answer).toMatchObject({
-        ok: false,
-        error: { code: 'project_mismatch', path: scene.world.path(MANIFEST) },
-      });
-      expect(answer).not.toHaveProperty('error.schemaLost');
-
-      if (ofContracts(label)) {
-        const copy = label.startsWith('starts')
-          ? scene.world.path(`schemas/${copies[0]?.slice(8)}`)
-          : null;
-
-        expect(answer).toMatchObject({ isWritten: false, aside: copy });
-        expect(copies).toHaveLength(copy === null ? 0 : 1);
-      }
-
-      // The reading is the last thing the window asks of the folder
-      expect(last).toBe(`readText ${MANIFEST}`);
-      await scene.intact();
+    expect(answer).toMatchObject({
+      ok: false,
+      error: { code: 'project_mismatch', path: scene.world.path(MANIFEST) },
     });
-  },
-);
+    expect(answer).not.toHaveProperty('error.schemaLost');
 
-describe('S-12 what the folder of the window lacked before the swap is not said of the other one', () => {
+    if (ofContracts(label)) {
+      const copy = label.startsWith('starts')
+        ? scene.world.path(`schemas/${copies[0]?.slice(8)}`)
+        : null;
+
+      expect(answer).toMatchObject({ isWritten: false, aside: copy });
+      expect(copies).toHaveLength(copy === null ? 0 : 1);
+    }
+
+    // The reading is the last thing the window asks of the folder
+    expect(last).toBe(`readText ${MANIFEST}`);
+    await scene.intact();
+  });
+});
+
+describe('what the folder of the window lacked before the swap is not said of the other one', () => {
   it.each<[string, (scene: Scene) => Promise<void>]>([
     ['the file of X was gone', (scene) => scene.world.remove(SCHEMA_X.file)],
     [
@@ -263,7 +260,7 @@ describe('S-12 what the folder of the window lacked before the swap is not said 
   });
 });
 
-describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
+describe.each(KINDS)('the tidying at the opening: %s', (kind) => {
   it.each(['swapped', 'left alone'])('the folder is %s', async (what) => {
     const orphan = 'schemas/w.contracts.json';
     const content = toJsonText(contractsOf('sch_gone'));
@@ -299,7 +296,7 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
 
 // The lists were recorded before the folder check existed; the opening now has one `list` less. Saves, creations,
 // renames, deletions, contracts and a new project are in ../stale-project/journal.test.ts and root.test.ts.
-describe('S-24 the calls to the disk in the own project', () => {
+describe('the calls to the disk in the own project', () => {
   it('opens the project', async () => {
     const scene = await createScene();
     const storage = new Tap(scene.inner);

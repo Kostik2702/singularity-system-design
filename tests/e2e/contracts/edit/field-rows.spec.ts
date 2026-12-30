@@ -78,7 +78,7 @@ async function readContracts(page: Page, contractsPath: string): Promise<RawReco
   );
 }
 
-test('R6 Next to a contract with identical fields, then edit name, type and delete: only the shown contract changes', async ({
+test('next to a contract with identical fields, editing name, type and delete changes only the shown contract', async ({
   page,
 }) => {
   const contractsPath = await openEditor(page, SAME, 2);
@@ -113,7 +113,7 @@ test('R6 Next to a contract with identical fields, then edit name, type and dele
   await expect.poll(disk).toEqual(['a/string,b1/string', 'a2/string']);
 });
 
-test('R7 type, required and description of one row change on screen and in C, undo returns them', async ({
+test('type, required and description of one row change on screen and in C, undo returns them', async ({
   page,
 }) => {
   const contractsPath = await openEditor(page, FOUR, 4);

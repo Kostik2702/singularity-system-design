@@ -1140,7 +1140,7 @@ function expectAllMet(met: Met) {
   }
 }
 
-describe('random runs (SSD-949)', () => {
+describe('random runs', () => {
   it.each([949, 924, 446, 959])('seed %i', { timeout: 900_000 }, async (first) => {
     const met = nobody();
     const bad: string[] = [];

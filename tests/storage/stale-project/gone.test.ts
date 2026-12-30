@@ -64,7 +64,7 @@ const WRITES: Record<string, (one: Window) => Promise<unknown>> = {
   'starts the contracts of X over': (one) => one.startOver(SCHEMA_X.id),
 };
 
-describe.each(KINDS)('S-14 every write names the lost schemas: %s', (kind) => {
+describe.each(KINDS)('every write names the lost schemas: %s', (kind) => {
   it.each(Object.keys(WRITES))('%s', async (label) => {
     const act = WRITES[label]!;
     const world = await createWorld(kind);
@@ -186,7 +186,7 @@ async function sheetOf(world: World): Promise<string | null> {
   return isThere ? world.get(SCHEMA_Y.file) : null;
 }
 
-describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: %s', (kind) => {
+describe.each(KINDS)('what is on the disk or cannot be judged is not lost: %s', (kind) => {
   it.each(Object.keys(KEPT))('%s', async (label) => {
     const { does, isBroughtBack } = KEPT[label]!;
     const world = await createWorld(kind);
@@ -266,7 +266,7 @@ describe.each(KINDS)('S-17 what is on the disk or cannot be judged is not lost: 
   });
 });
 
-describe.each(KINDS)('S-20 the refusal says that the schema was removed: %s', (kind) => {
+describe.each(KINDS)('the refusal says that the schema was removed: %s', (kind) => {
   const LOST: Record<string, (world: World) => Promise<void>> = {
     'was taken out': (world) => take(world, SCHEMA_Y),
     'was taken out, another schema is at its path': (world) => occupy(world, SCHEMA_Y),
@@ -303,7 +303,7 @@ describe.each(KINDS)('S-20 the refusal says that the schema was removed: %s', (k
   });
 });
 
-describe.each(KINDS)('S-21 another refusal is not told as a removal: %s', (kind) => {
+describe.each(KINDS)('another refusal is not told as a removal: %s', (kind) => {
   it.each([
     ['is damaged', (world: World) => world.put(SCHEMA_Y.file, 'not json'), 'corrupt'],
     ['is erased', (world: World) => world.remove(SCHEMA_Y.file), 'not_found'],
@@ -327,7 +327,7 @@ describe.each(KINDS)('S-21 another refusal is not told as a removal: %s', (kind)
     expect(await world.fileOf(SCHEMA_Y.id)).toBe(SCHEMA_Y.file);
   });
 
-  it('S-20 row 6: the file alone is erased, "Start over" says schemaLost and does not call it lost', async () => {
+  it('the file alone is erased, "Start over" says schemaLost and does not call it lost', async () => {
     const world = await createWorld(kind);
     const one = await world.open();
 
@@ -342,7 +342,7 @@ describe.each(KINDS)('S-21 another refusal is not told as a removal: %s', (kind)
   });
 });
 
-describe.each(KINDS)('S-23 the folder holds another project: nobody is lost: %s', (kind) => {
+describe.each(KINDS)('the folder holds another project: nobody is lost: %s', (kind) => {
   it.each([...Object.keys(ACTS), 'opens Z'])('%s', async (label) => {
     const scene = await createScene(kind);
 
@@ -361,84 +361,81 @@ describe.each(KINDS)('S-23 the folder holds another project: nobody is lost: %s'
   });
 });
 
-describe.each(KINDS)(
-  'SSD-796 and a loss at once: the entry of Y names the file of X: %s',
-  (kind) => {
-    const pointed = async (isSheetOfY: boolean) => {
-      const world = await createWorld(kind, [SCHEMA_X, SCHEMA_Y, SCHEMA_Z]);
-      const one = await world.open();
+describe.each(KINDS)('and a loss at once: the entry of Y names the file of X: %s', (kind) => {
+  const pointed = async (isSheetOfY: boolean) => {
+    const world = await createWorld(kind, [SCHEMA_X, SCHEMA_Y, SCHEMA_Z]);
+    const one = await world.open();
 
-      await world.edit((all) =>
-        all.map((entry) => (entry.id === SCHEMA_Y.id ? { ...entry, file: SCHEMA_X.file } : entry)),
-      );
-
-      if (!isSheetOfY) {
-        await world.remove(SCHEMA_Y.file);
-      }
-
-      return { world, one, textX: await world.get(SCHEMA_X.file) };
-    };
-
-    it('y.json is in its place: Y opens, is not lost, and its entry names y.json again', async () => {
-      const { world, one, textX } = await pointed(true);
-
-      expect(ok(await one.load(SCHEMA_Y.id)).id).toBe(SCHEMA_Y.id);
-      const answer = said(await one.rename(SCHEMA_Z.id, 'Новая'));
-
-      expect(goneIn(answer)).toBeUndefined();
-      expect(Object.fromEntries(await world.places())).toEqual({
-        [SCHEMA_X.id]: SCHEMA_X.file,
-        [SCHEMA_Y.id]: SCHEMA_Y.file,
-        [SCHEMA_Z.id]: SCHEMA_Z.file,
-      });
-      expect(await world.get(SCHEMA_X.file)).toBe(textX);
-      await world.healthy();
-    });
-
-    it('y.json is not there: Y is lost, X is not, and the file of X is whole', async () => {
-      const { world, one, textX } = await pointed(false);
-
-      expect(said(await one.load(SCHEMA_Y.id))).toMatchObject({
-        error: { isRemoved: true, gone: [SCHEMA_Y.id] },
-      });
-      expect(goneIn(await one.rename(SCHEMA_Z.id, 'Новая'))).toEqual([SCHEMA_Y.id]);
-      expect(await idsOnDisk(world)).toEqual([SCHEMA_X.id, SCHEMA_Z.id]);
-      expect(await world.get(SCHEMA_X.file)).toBe(textX);
-      await world.healthy();
-    });
-
-    it.each([true, false])(
-      'Y open here is saved (y.json there: %s): both live on',
-      async (isThere) => {
-        const { world, one, textX } = await pointed(isThere);
-        const saved = said(await one.save(SCHEMA_Y.id, 'edit of Y'));
-
-        expect(saved.ok).toBe(true);
-        expect(goneIn(saved)).toBeUndefined();
-        expect(await world.get(SCHEMA_X.file)).toBe(textX);
-        expect(await world.markIn(SCHEMA_Y.id)).toBe('edit of Y');
-        expect((await idsOnDisk(world)).sort()).toEqual(idsOf(SCHEMA_X, SCHEMA_Y, SCHEMA_Z));
-        await world.healthy();
-      },
+    await world.edit((all) =>
+      all.map((entry) => (entry.id === SCHEMA_Y.id ? { ...entry, file: SCHEMA_X.file } : entry)),
     );
 
-    it('x.json holds Y: X is lost, Y is read from there', async () => {
-      const world = await createWorld(kind, [SCHEMA_X, SCHEMA_Y, SCHEMA_Z]);
-      const one = await world.open();
+    if (!isSheetOfY) {
+      await world.remove(SCHEMA_Y.file);
+    }
 
-      await world.edit((all) =>
-        all.map((entry) => (entry.id === SCHEMA_Y.id ? { ...entry, file: SCHEMA_X.file } : entry)),
-      );
-      await world.move(SCHEMA_Y.file, SCHEMA_X.file);
-      expect(goneIn(await one.rename(SCHEMA_Z.id, 'Новая'))).toEqual([SCHEMA_X.id]);
-      expect(Object.fromEntries(await world.places())).toEqual({
-        [SCHEMA_Y.id]: SCHEMA_X.file,
-        [SCHEMA_Z.id]: SCHEMA_Z.file,
-      });
-      expect(ok(await one.load(SCHEMA_Y.id)).id).toBe(SCHEMA_Y.id);
+    return { world, one, textX: await world.get(SCHEMA_X.file) };
+  };
+
+  it('y.json is in its place: Y opens, is not lost, and its entry names y.json again', async () => {
+    const { world, one, textX } = await pointed(true);
+
+    expect(ok(await one.load(SCHEMA_Y.id)).id).toBe(SCHEMA_Y.id);
+    const answer = said(await one.rename(SCHEMA_Z.id, 'Новая'));
+
+    expect(goneIn(answer)).toBeUndefined();
+    expect(Object.fromEntries(await world.places())).toEqual({
+      [SCHEMA_X.id]: SCHEMA_X.file,
+      [SCHEMA_Y.id]: SCHEMA_Y.file,
+      [SCHEMA_Z.id]: SCHEMA_Z.file,
     });
-  },
-);
+    expect(await world.get(SCHEMA_X.file)).toBe(textX);
+    await world.healthy();
+  });
+
+  it('y.json is not there: Y is lost, X is not, and the file of X is whole', async () => {
+    const { world, one, textX } = await pointed(false);
+
+    expect(said(await one.load(SCHEMA_Y.id))).toMatchObject({
+      error: { isRemoved: true, gone: [SCHEMA_Y.id] },
+    });
+    expect(goneIn(await one.rename(SCHEMA_Z.id, 'Новая'))).toEqual([SCHEMA_Y.id]);
+    expect(await idsOnDisk(world)).toEqual([SCHEMA_X.id, SCHEMA_Z.id]);
+    expect(await world.get(SCHEMA_X.file)).toBe(textX);
+    await world.healthy();
+  });
+
+  it.each([true, false])(
+    'Y open here is saved (y.json there: %s): both live on',
+    async (isThere) => {
+      const { world, one, textX } = await pointed(isThere);
+      const saved = said(await one.save(SCHEMA_Y.id, 'edit of Y'));
+
+      expect(saved.ok).toBe(true);
+      expect(goneIn(saved)).toBeUndefined();
+      expect(await world.get(SCHEMA_X.file)).toBe(textX);
+      expect(await world.markIn(SCHEMA_Y.id)).toBe('edit of Y');
+      expect((await idsOnDisk(world)).sort()).toEqual(idsOf(SCHEMA_X, SCHEMA_Y, SCHEMA_Z));
+      await world.healthy();
+    },
+  );
+
+  it('x.json holds Y: X is lost, Y is read from there', async () => {
+    const world = await createWorld(kind, [SCHEMA_X, SCHEMA_Y, SCHEMA_Z]);
+    const one = await world.open();
+
+    await world.edit((all) =>
+      all.map((entry) => (entry.id === SCHEMA_Y.id ? { ...entry, file: SCHEMA_X.file } : entry)),
+    );
+    await world.move(SCHEMA_Y.file, SCHEMA_X.file);
+    expect(goneIn(await one.rename(SCHEMA_Z.id, 'Новая'))).toEqual([SCHEMA_X.id]);
+    expect(Object.fromEntries(await world.places())).toEqual({
+      [SCHEMA_Y.id]: SCHEMA_X.file,
+      [SCHEMA_Z.id]: SCHEMA_Z.file,
+    });
+    expect(ok(await one.load(SCHEMA_Y.id)).id).toBe(SCHEMA_Y.id);
+  });
+});
 
 // `constructor` and `__proto__` are refused by the format of project.json itself
 describe('ids that are names of Object or have a quote in them', () => {

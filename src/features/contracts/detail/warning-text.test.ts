@@ -5,8 +5,8 @@ import { warningText } from './detail-model';
 
 const t = ((key: string) => key) as unknown as Translate;
 
-describe('warningText: повтор статуса (SSD-695)', () => {
-  it('ответ HTTP (путь responses) - «Код повторяется»', () => {
+describe('warningText: repeated status', () => {
+  it('an HTTP response (path responses) gives "Code repeats"', () => {
     const warning: ContractWarning = {
       code: 'duplicate_status',
       path: ['responses', { id: 'r1' }, 'status'],
@@ -16,7 +16,7 @@ describe('warningText: повтор статуса (SSD-695)', () => {
     expect(warningText(warning, t)).toBe('warn.duplicateCode');
   });
 
-  it('ошибка gRPC (путь errors) - прежнее «Статус повторяется»', () => {
+  it('a gRPC error (path errors) gives the former "Status repeats"', () => {
     const warning: ContractWarning = {
       code: 'duplicate_status',
       path: ['errors', { id: 'e1' }, 'status'],
@@ -26,7 +26,7 @@ describe('warningText: повтор статуса (SSD-695)', () => {
     expect(warningText(warning, t)).toBe('warn.duplicateStatus');
   });
 
-  it('другой код с путём responses не меняется', () => {
+  it('another code with the responses path does not change', () => {
     const warning: ContractWarning = {
       code: 'status_range',
       path: ['responses', { id: 'r1' }, 'status'],

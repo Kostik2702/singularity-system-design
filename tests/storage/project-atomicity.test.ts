@@ -157,9 +157,9 @@ async function expectNameHealed(stage: Setup, schema: Parameters<typeof saveSche
   ).toBe('Alpha v2');
 }
 
-describe.each(BACKENDS)('атомарность операций проектов, $name', ({ name }) => {
+describe.each(BACKENDS)('atomicity of project operations, $name', ({ name }) => {
   describe('createSchema', () => {
-    it('отказ 1-й записи (файл схемы): ничего не изменилось, ошибка io', async () => {
+    it('the 1st write (schema file) fails: nothing changed, an io error', async () => {
       const stage = await setup(name);
       const before = await stage.backend.tree(stage.root);
 
@@ -177,7 +177,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       await expectConsistent(stage);
     });
 
-    it('отказ 2-й записи (project.json): манифест прежний, на схему из него нет висящих ссылок', async () => {
+    it('the 2nd write (project.json) fails: the manifest is unchanged, it has no dangling links to a schema', async () => {
       const stage = await setup(name);
       const before = await stage.backend.tree(stage.root);
       const manifestPath = 'chat/project.json';
@@ -203,7 +203,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       await expectConsistent(stage);
     });
 
-    it('после отказа повтор проходит, и в проекте ровно одна новая схема', async () => {
+    it('after a failure the retry passes, and the project has exactly one new schema', async () => {
       const stage = await setup(name);
 
       failWriteAt(stage.faulty, 2);
@@ -225,7 +225,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
   });
 
   describe('renameSchema', () => {
-    it('отказ 1-й записи: файл схемы и project.json байт в байт прежние', async () => {
+    it('the 1st write fails: the schema file and project.json are unchanged byte for byte', async () => {
       const stage = await setup(name);
       const before = await stage.backend.tree(stage.root);
 
@@ -240,7 +240,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       expect(await stage.backend.tree(stage.root)).toEqual(before);
     });
 
-    it('отказ 2-й записи: project.json прежний, файл схемы читается целым, file не менялся', async () => {
+    it('the 2nd write fails: project.json is unchanged, the schema file reads whole, file was not changed', async () => {
       const stage = await setup(name);
       const before = await stage.backend.tree(stage.root);
 
@@ -262,7 +262,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       await expectConsistent(stage);
     });
 
-    it('отказ 2-й записи: имя схемы в её файле и в project.json не расходятся', async () => {
+    it('the 2nd write fails: the schema name in its file and in project.json do not diverge', async () => {
       const stage = await setup(name);
 
       failWriteAt(stage.faulty, 2);
@@ -303,7 +303,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       layout: { nodes: { n_ui: { x: 1, y: 2 }, n_srv: { x: 3, y: 4 } }, edges: {} },
     });
 
-    it('отказ записи файла схемы: прежний файл схемы и project.json байт в байт', async () => {
+    it('the schema file write fails: the old schema file and project.json byte for byte', async () => {
       const stage = await setup(name);
       const before = await stage.backend.tree(stage.root);
 
@@ -321,7 +321,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       ).toHaveLength(1);
     });
 
-    it('отказ записи project.json: манифест прежний, файл схемы либо прежний, либо новый целиком', async () => {
+    it('the project.json write fails: the manifest is unchanged, the schema file is wholly old or wholly new', async () => {
       const stage = await setup(name);
       const before = await stage.backend.tree(stage.root);
 
@@ -342,7 +342,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       await expectConsistent(stage);
     });
 
-    it('отказ записи project.json при смене имени: данные схемы сохранены, манифест прежний, следующее сохранение выравнивает имя', async () => {
+    it('the project.json write fails on rename: schema data is saved, the manifest is old, the next save aligns the name', async () => {
       const stage = await setup(name);
       const manifestBefore = await stage.backend.readRaw(
         stage.backend.adapter.join(stage.project.dir, 'project.json'),
@@ -378,7 +378,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
   });
 
   describe('deleteSchema', () => {
-    it('отказ записи project.json: запись и файл схемы остались, всё прежнее', async () => {
+    it('the project.json write fails: the entry and the schema file remain, everything as before', async () => {
       const stage = await setup(name);
       const before = await stage.backend.tree(stage.root);
 
@@ -393,7 +393,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
       expect(await stage.backend.tree(stage.root)).toEqual(before);
     });
 
-    it('отказ удаления файла после записи манифеста: записи в манифесте нет, остальное цело', async () => {
+    it('deleting the file fails after the manifest write: no entry in the manifest, the rest is intact', async () => {
       const stage = await setup(name);
 
       stage.faulty.failOn('remove', { times: Infinity });
@@ -415,7 +415,7 @@ describe.each(BACKENDS)('атомарность операций проекто�
   });
 
   describe('createProject', () => {
-    it('отказ записи project.json: проекта в списке нет, ошибки не видно, повтор создаёт проект', async () => {
+    it('the project.json write fails: the project is not listed, no error is visible, a retry creates the project', async () => {
       const stage = await setup(name);
       const root2 = stage.backend.adapter.join(stage.backend.root, 'second-root');
 

@@ -87,7 +87,7 @@ function isOnLine(points: Point[], point: Point): boolean {
   });
 }
 
-test('W1: излом рисуется ортогонально через точки', async ({ page }) => {
+test('a bend is drawn orthogonally through the points', async ({ page }) => {
   const topBend = { x: 350, y: 60 };
   const bottomBend = { x: 350, y: 400 };
 
@@ -100,13 +100,15 @@ test('W1: излом рисуется ортогонально через точ
   expect(pathData).not.toMatch(/[CSAZ]/);
   expect(pathData).toMatch(/Q/);
   expect(pathData).not.toContain('NaN');
-  expect(isAxisAligned(points), 'все отрезки H/V').toBe(true);
+  expect(isAxisAligned(points), 'all segments are H/V').toBe(true);
   expect(points).toContainEqual(topBend);
   expect(points).toContainEqual(bottomBend);
   expect(points.length).toBeGreaterThanOrEqual(4);
 });
 
-test('W2: сдвиг узла мышью — изломы на месте, конец второго узла на месте', async ({ page }) => {
+test("moving a node with the mouse keeps the bends and the other node's end in place", async ({
+  page,
+}) => {
   const topBend = { x: 350, y: 60 };
   const bottomBend = { x: 350, y: 400 };
 
@@ -124,20 +126,20 @@ test('W2: сдвиг узла мышью — изломы на месте, ко�
   expect(isAxisAligned(pointsAfter)).toBe(true);
   expect(pointsAfter).toContainEqual(topBend);
   expect(pointsAfter).toContainEqual(bottomBend);
-  expect(pointsAfter[0], 'ручка источника сместилась').not.toEqual(pointsBefore[0]);
-  expect(pointsAfter[pointsAfter.length - 1], 'ручка второго узла на месте').toEqual(
+  expect(pointsAfter[0], 'the source handle moved').not.toEqual(pointsBefore[0]);
+  expect(pointsAfter[pointsAfter.length - 1], "the second node's handle is in place").toEqual(
     pointsBefore[pointsBefore.length - 1],
   );
 });
 
-test('W3: waypoints [] — автомаршрут (smoothstep)', async ({ page }) => {
+test('waypoints [] give an automatic route (smoothstep)', async ({ page }) => {
   await openWith(page, []);
   const pathData = await pathOf(page);
 
   expect(pathData).toMatch(/[LQ]/);
 });
 
-test('W4: самосвязь игнорирует изломы', async ({ page }) => {
+test('a self-loop ignores bends', async ({ page }) => {
   await openWith(page, [{ x: 350, y: 60 }], { hasLoop: true });
   const withWaypoints = await pathOf(page, 'e_2');
   const other = await page.context().newPage();
@@ -146,7 +148,7 @@ test('W4: самосвязь игнорирует изломы', async ({ page }
   expect(await pathOf(other, 'e_2')).toBe(withWaypoints);
 });
 
-test('W5: излом назад — ортогонально, без NaN', async ({ page }) => {
+test('a backward bend: orthogonal, no NaN', async ({ page }) => {
   await openWith(page, [{ x: 40, y: 200 }]);
   const pathData = await pathOf(page);
 

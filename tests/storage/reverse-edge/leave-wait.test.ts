@@ -143,7 +143,7 @@ interface HeldCase {
   marks: Partial<Record<'title' | 'name', string>>;
 }
 
-describe('S-10: a way out waits for the whole save under way and asks nothing', () => {
+describe('a way out waits for the whole save under way and asks nothing', () => {
   const nothing = () => {};
   const undoAndRename = (world: World) => {
     openState(world).undo();
@@ -223,7 +223,7 @@ describe('S-10: a way out waits for the whole save under way and asks nothing', 
   });
 });
 
-describe('S-11: the awaited save fails: one question with its reason', () => {
+describe('the awaited save fails: one question with its reason', () => {
   const rows = (['C', 'C-stamp', 'S'] as const).flatMap((point) =>
     WAYS.map((way) => [point, way] as const),
   );
@@ -279,7 +279,7 @@ function expectStillWaiting(world: World, questions: Questions) {
   expect(openState(world).schema.edges.find((edge) => edge.id === 'in')!.from.node).toBe('billing');
 }
 
-describe('S-12: a save that does not end', () => {
+describe('a save that does not end', () => {
   it.each(['C', 'S'] as const)(
     'held at %s: no question for 60 s, and the window asks at 5 s',
     async (point) => {
@@ -313,7 +313,7 @@ describe('S-12: a save that does not end', () => {
   );
 });
 
-describe('S-15: "Don\'t save" after Ctrl+S under the open question', () => {
+describe('"Don\'t save" after Ctrl+S under the open question', () => {
   const ends: [string, Point | null, 'held' | 'ended', typeof STRAIGHT][] = [
     ['goes through', null, 'held', REVERSED],
     ['fails at C', 'C', 'held', STRAIGHT],
@@ -412,7 +412,7 @@ async function expectClosingOutcome(world: World, { closing, point, pair }: Clos
   expect(world.adapter.writes).toEqual(before);
 }
 
-describe('S-16: the same when the window closes', () => {
+describe('the same when the window closes', () => {
   it.each<[string, ClosingCase]>([
     [
       'autosave false, the save goes through (null), answered while it is held',
@@ -477,7 +477,7 @@ describe('S-16: the same when the window closes', () => {
   });
 });
 
-describe('S-17: a save begun under the question of the window that does not end', () => {
+describe('a save begun under the question of the window that does not end', () => {
   it('5 s after "Don\'t save", not sooner, the window can be closed anyway', async () => {
     const world = await createWorld();
 
@@ -523,7 +523,7 @@ async function expectAutosaveOnNextEdit(world: World) {
   expect(await nameOnDisk(world)).toBe('The next edit');
 }
 
-describe('S-18: the changes given up are not written while the next schema opens', () => {
+describe('the changes given up are not written while the next schema opens', () => {
   /** Autosave on; the save failed at C, the question is open, one more edit came in under it. */
   async function givenUp(way: Way) {
     const world = await createWorld({ autosave: true, hasOtherSchema: true });
@@ -647,7 +647,7 @@ describe('S-18: the changes given up are not written while the next schema opens
   );
 });
 
-describe('S-19: autosave is switched while the save runs', () => {
+describe('autosave is switched while the save runs', () => {
   async function switchedOff() {
     const world = await createWorld({ autosave: true });
 
@@ -740,7 +740,7 @@ function expectOutcome(world: World, { pair, opened, timesRead, newAtLeave }: Ou
 
 // The latest choice of the user counts: the older rule, where the first way out counted and the next one did nothing,
 // is taken back.
-describe('S-20: a second way out while the first one waits: the latest one counts', () => {
+describe('a second way out while the first one waits: the latest one counts', () => {
   it.each([
     { pair: 'select + select', opened: 'third' },
     { pair: 'leave + select', opened: 'other' },
@@ -800,7 +800,7 @@ describe('S-20: a second way out while the first one waits: the latest one count
   });
 });
 
-describe('S-21: project.json is never written: there is still a way out', () => {
+describe('project.json is never written: there is still a way out', () => {
   it('"Cancel", the reversal undone, "Save": "Don\'t save" is back and the pair is straight', async () => {
     const world = await createWorld();
     const disk = diskOf(world);
@@ -865,7 +865,7 @@ async function expectAnswered(world: World, { closing, answer }: Answered) {
   }
 }
 
-describe('S-22: the window closes while a way out waits for a save that fails', () => {
+describe('the window closes while a way out waits for a save that fails', () => {
   const rows = WAYS.flatMap((way) =>
     (['cancel', 'save'] as const).map((answer) => [way, answer] as const),
   );
@@ -900,7 +900,7 @@ describe('S-22: the window closes while a way out waits for a save that fails', 
   });
 });
 
-describe('S-23: "Cancel" and "Save" while a save runs under the question', () => {
+describe('"Cancel" and "Save" while a save runs under the question', () => {
   const rows = WAYS.flatMap((way) =>
     (['cancel', 'save'] as const).map((answer) => [way, answer] as const),
   );
@@ -944,7 +944,7 @@ describe('S-23: "Cancel" and "Save" while a save runs under the question', () =>
   });
 });
 
-describe('S-24: no save under way: the question opens in the same call and touches no file', () => {
+describe('no save under way: the question opens in the same call and touches no file', () => {
   const failedAt = (point: Point) => async (world: World) => {
     const disk = diskOf(world);
 
@@ -1011,7 +1011,7 @@ describe('S-24: no save under way: the question opens in the same call and touch
   });
 });
 
-describe('S-26: the open question changes by itself when the save under it ends', () => {
+describe('the open question changes by itself when the save under it ends', () => {
   it.each(WAYS)('%s', async (way) => {
     const world = await createWorld({ hasOtherSchema: true });
     const questions = countQuestions(world);

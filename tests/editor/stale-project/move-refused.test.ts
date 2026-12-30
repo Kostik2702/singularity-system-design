@@ -61,7 +61,7 @@ const EDITS = {
 
 type Edit = keyof typeof EDITS;
 
-describe('S-8 X came back and the contracts are refused: the next save writes only them', () => {
+describe('X came back and the contracts are refused: the next save writes only them', () => {
   it.each<[Place, Edit, string]>([
     ['gone', 'field', 'nothing'],
     ['twin', 'sheet', 'nothing'],
@@ -102,40 +102,37 @@ it.each<[Edit, keyof typeof discardBy]>([
   ['reversal', 'leave'],
   ['field', 'close'],
   ['sheet', 'select'],
-])(
-  'S-9 X came back without contracts, %s: "Don’t save" lets the user out (%s)',
-  async (edit, way) => {
-    const stage = await edited();
+])('X came back without contracts, %s: "Don’t save" lets the user out (%s)', async (edit, way) => {
+  const stage = await edited();
 
-    await takeOut(stage);
-    stage.storage.break('writeText', CONTRACTS_PATH_X);
-    EDITS[edit](stage);
-    await stage.save();
-    expectRefused(stage, 'io', CONTRACTS_PATH_X);
-    const from = stage.storage.log.length;
+  await takeOut(stage);
+  stage.storage.break('writeText', CONTRACTS_PATH_X);
+  EDITS[edit](stage);
+  await stage.save();
+  expectRefused(stage, 'io', CONTRACTS_PATH_X);
+  const from = stage.storage.log.length;
 
-    await discardBy[way](stage);
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(allWrites(stage, from)).toEqual([]);
-    expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
-    expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
-    const schema = await jsonAt(stage, SCHEMA_X.file);
+  await discardBy[way](stage);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(allWrites(stage, from)).toEqual([]);
+  expect(await stage.world.fileOf(SCHEMA_X.id)).toBe(SCHEMA_X.file);
+  expect(await stage.world.has(CONTRACTS_PATH_X)).toBe(false);
+  const schema = await jsonAt(stage, SCHEMA_X.file);
 
-    expect(schema.edges[0]!.from.node).toBe(edit === 'reversal' ? 'n_2' : 'n_1');
+  expect(schema.edges[0]!.from.node).toBe(edit === 'reversal' ? 'n_2' : 'n_1');
 
-    if (edit === 'sheet') {
-      expect(schema.layout.nodes.n_1.x).toBe(40);
-    }
+  if (edit === 'sheet') {
+    expect(schema.layout.nodes.n_1.x).toBe(40);
+  }
 
-    // The view of the contracts of the project opened anew says that the file is not there
-    expect((await reopened(stage)).contracts).toMatchObject({
-      ok: true,
-      value: { kind: 'absent' },
-    });
-  },
-);
+  // The view of the contracts of the project opened anew says that the file is not there
+  expect((await reopened(stage)).contracts).toMatchObject({
+    ok: true,
+    value: { kind: 'absent' },
+  });
+});
 
-describe('S-10 the schema is in the project and the contracts are refused: the reversal writes no schema', () => {
+describe('the schema is in the project and the contracts are refused: the reversal writes no schema', () => {
   it.each<[string, (stage: Stage) => unknown, string]>([
     [
       'no room for the contracts',
@@ -176,7 +173,7 @@ describe('S-10 the schema is in the project and the contracts are refused: the r
   });
 });
 
-it('S-11 X is put back before the repeat: the answer of now decides the order, not the memory', async () => {
+it('X is put back before the repeat: the answer of now decides the order, not the memory', async () => {
   const stage = await edited();
   const [sheet, contracts] = [
     await stage.world.get(SCHEMA_X.file),
@@ -218,7 +215,7 @@ it.each<[Place, Edit]>([
   ['gone', 'reversal'],
   ['twin', 'sheet'],
 ])(
-  'S-12 %s, %s: the schema cannot be written, so no contracts, and its reason is told',
+  '%s, %s: the schema cannot be written, so no contracts, and its reason is told',
   async (place, edit) => {
     const stage = await edited();
 
@@ -309,7 +306,7 @@ async function expectRemoved(
   expect(await restOf(stage, place)).toEqual(rest);
 }
 
-describe('S-18, S-37 X is removed in this window: the late save does not bring it back', () => {
+describe('X is removed in this window: the late save does not bring it back', () => {
   it.each<LateSave>([
     { label: 'the save waits', place: 'gone', edit: 'field' },
     { label: 'the refusal', place: 'gone', edit: 'reversal', at: [MANIFEST, 'readText'] },
@@ -326,15 +323,15 @@ describe('S-18, S-37 X is removed in this window: the late save does not bring i
       edit: 'reversal',
       at: [CONTRACTS_PATH_X, 'writeText'],
     },
-    { label: 'S-37 the save waits', place: 'x.json stays', edit: 'sheet' },
+    { label: 'the save waits', place: 'x.json stays', edit: 'sheet' },
     {
-      label: 'S-37 x.json',
+      label: 'x.json',
       place: 'x.json stays',
       edit: 'sheet',
       at: [SCHEMA_X.file, 'writeText'],
     },
     {
-      label: 'S-37 the contracts',
+      label: 'the contracts',
       place: 'x.json stays',
       edit: 'sheet',
       at: [CONTRACTS_PATH_X, 'writeText'],
@@ -421,7 +418,7 @@ async function expectLeftAfterWrite(
   expect(stage.question()).toBeNull();
 }
 
-describe('S-19 a way out in the middle of the return waits for both parts', () => {
+describe('a way out in the middle of the return waits for both parts', () => {
   it.each<[boolean, Edit, 'leave' | 'close' | 'select']>([
     [false, 'reversal', 'leave'],
     [false, 'field', 'close'],
@@ -453,7 +450,7 @@ describe('S-19 a way out in the middle of the return waits for both parts', () =
   });
 });
 
-describe('S-20 what is known of X says nothing of Z', () => {
+describe('what is known of X says nothing of Z', () => {
   const CONTRACTS_PATH_Z = OF_SCHEMA_Z[1];
   const atSchemaZ = async () => {
     const stage = await edited();
@@ -516,7 +513,7 @@ describe('S-20 what is known of X says nothing of Z', () => {
   });
 });
 
-describe('S-24 the contracts of X stayed: no half after any refusal (G-26)', () => {
+describe('the contracts of X stayed: no half after any refusal', () => {
   it.each(['the contracts', 'x.json', 'project.json'] as const)('%s refuse(s)', async (what) => {
     const stage = await createStage();
 
@@ -590,7 +587,7 @@ it.each<[Place, 'leave' | 'close']>([
   ['gone', 'leave'],
   ['twin', 'close'],
 ])(
-  'S-25 the reversal wrote only the schema, project.json is never written (%s): "Don’t save" by %s',
+  'the reversal wrote only the schema, project.json is never written (%s): "Don’t save" by %s',
   async (place, way) => {
     const stage = await edited();
 
@@ -616,7 +613,7 @@ interface Change {
   what: string;
 }
 
-describe('S-26, S-36 contracts nobody changed here, and their file beside the record that comes back (FR-3, G-28)', () => {
+describe('contracts nobody changed here, and their file beside the record that comes back', () => {
   const NEWER = mine('later', { formatVersion: 99 });
   const SCHEMA_Z_THERE = toJsonText(contractsOf(SCHEMA_Z.id, '/put there'));
 
@@ -661,9 +658,9 @@ describe('S-26, S-36 contracts nobody changed here, and their file beside the re
       'of the live Z',
       { files: [], there: () => SCHEMA_Z_THERE, outcome: 'schema_mismatch', what: 'kept' },
     ],
-    ['S-26 equal', { files: [SCHEMA_X.file], there: (now) => now, outcome: 'saved', what: 'kept' }],
+    ['equal', { files: [SCHEMA_X.file], there: (now) => now, outcome: 'saved', what: 'kept' }],
     [
-      'S-26 changed outside',
+      'changed outside',
       { files: [SCHEMA_X.file], there: () => mine('theirs'), outcome: 'saved', what: 'copied' },
     ],
   ])('%s', async (_label, { files, there, outcome, what }) => {
@@ -770,7 +767,7 @@ describe('S-26, S-36 contracts nobody changed here, and their file beside the re
   );
 });
 
-it('S-34 the contracts are erased once and x.json is refused: a half, as in С-27', async () => {
+it('the contracts are erased once and x.json is refused: a half', async () => {
   const stage = await edited();
   const sheet = await stage.world.get(SCHEMA_X.file);
 
@@ -792,7 +789,7 @@ it('S-34 the contracts are erased once and x.json is refused: a half, as in С-2
   expect(await pairAt(stage, SCHEMA_X.file)).toEqual(REVERSED);
 });
 
-it('S-38 the record came back and the contracts are refused: the next save writes only them', async () => {
+it('the record came back and the contracts are refused: the next save writes only them', async () => {
   const stage = await edited();
 
   await takeOut(stage, [CONTRACTS_PATH_X]);
@@ -812,7 +809,7 @@ it('S-38 the record came back and the contracts are refused: the next save write
   expect(writesOf(stage, SCHEMA_X.file, from)).toBe(0);
 });
 
-describe('S-42 nothing to write beside the record that came back: no file and no read', () => {
+describe('nothing to write beside the record that came back: no file and no read', () => {
   it.each<[string, boolean, number]>([
     ['the view was never opened', false, 0],
     ['the document is empty', true, 1],
@@ -847,7 +844,7 @@ describe('S-42 nothing to write beside the record that came back: no file and no
   });
 });
 
-describe('S-44 the former file of X itself is put in the place of the written one (G-42)', () => {
+describe('the former file of X itself is put in the place of the written one', () => {
   it('the former contracts: the edit is on the disk, no copies', async () => {
     const stage = await edited();
     const old = await stage.world.get(CONTRACTS_PATH_X);
@@ -884,7 +881,7 @@ describe('S-44 the former file of X itself is put in the place of the written on
   });
 });
 
-describe('S-45 the path of X was given to Y and back, a file of another beside it (G-43)', () => {
+describe('the path of X was given to Y and back, a file of another beside it', () => {
   it.each<[string, string, boolean]>([
     ['a schema that is not in the project', toJsonText(contractsOf('sch_gone', '/gone')), true],
     ['the live Z', toJsonText(contractsOf(SCHEMA_Z.id, '/z')), false],

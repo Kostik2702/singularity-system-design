@@ -50,7 +50,7 @@ function nameIs(id: string, name: string) {
   return (body: UnknownRecord[]) => body.some((field) => field.id === id && field.name === name);
 }
 
-test.describe('S-7 переносы доходят до файла', () => {
+test.describe('line breaks reach the file', () => {
   const reopened = async (page: Page, want: string) => {
     await page.reload();
     await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
@@ -61,8 +61,8 @@ test.describe('S-7 переносы доходят до файла', () => {
   };
 
   for (const [name, enters, want] of [
-    ['Enter и two', 1, 'one\ntwo'],
-    ['Enter дважды и two', 2, 'one\n\ntwo'],
+    ['Enter and two', 1, 'one\ntwo'],
+    ['Enter twice and two', 2, 'one\n\ntwo'],
   ] as const) {
     test(name, async ({ page }) => {
       const contractsPath = await openEdit(page, bodyOf(['one']));
@@ -84,7 +84,7 @@ test.describe('S-7 переносы доходят до файла', () => {
     });
   }
 
-  test('вставка трёх строк из буфера', async ({ page, context }) => {
+  test('pasting three lines from the clipboard', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const contractsPath = await openEdit(page, bodyOf(['one']));
 
@@ -101,8 +101,10 @@ test.describe('S-7 переносы доходят до файла', () => {
   });
 });
 
-test.describe('S-8 описание, которого не касались, прежнее', () => {
-  test('one\\ntwo: правят имя и тип этого поля и описание соседнего', async ({ page }) => {
+test.describe('an untouched description stays as it was', () => {
+  test("one\\ntwo: editing this field's name and type and the next field's description", async ({
+    page,
+  }) => {
     const contractsPath = await openEdit(page, bodyOf(['one\ntwo', 'x']));
 
     await box(fieldRow(page, 0), 'Field').fill('renamed');
@@ -121,7 +123,7 @@ test.describe('S-8 описание, которого не касались, п�
     expect(got).toEqual({ p1: 'one\ntwo', p2: 'near' });
   });
 
-  test('one\\ntwo: переставляют поле вниз и удаляют другое', async ({ page }) => {
+  test('one\\ntwo: moving the field down and deleting another one', async ({ page }) => {
     const contractsPath = await openEdit(page, bodyOf(['one\ntwo', 'x', 'y']));
 
     await fieldRow(page, 0).getByRole('button', { name: 'Move down' }).click();
@@ -135,7 +137,9 @@ test.describe('S-8 описание, которого не касались, п�
     expect(got).toEqual({ p2: 'x', p1: 'one\ntwo' });
   });
 
-  test('one\\r\\ntwo: заходят в описание, уходят по Tab и правят имя', async ({ page }) => {
+  test('one\\r\\ntwo: entering the description, leaving with Tab and editing the name', async ({
+    page,
+  }) => {
     const contractsPath = await openEdit(page, bodyOf(['one\r\ntwo', 'x']));
 
     await descriptionAt(page, 0).click();
@@ -152,7 +156,7 @@ for (const [name, text] of [
   ['one\\ntwo', 'one\ntwo'],
   ['one\\r\\ntwo', 'one\r\ntwo'],
 ] as const) {
-  test(`S-9 ${name}: дописали «!», отмена и возврат`, async ({ page }) => {
+  test(`${name}: adding "!", undo and redo`, async ({ page }) => {
     const contractsPath = await openEdit(page, bodyOf([text]));
     const field = descriptionAt(page, 0);
 
@@ -181,7 +185,7 @@ for (const [name, text] of [
   });
 }
 
-test.describe('сообщение очереди на двух связях', () => {
+test.describe('a queue message on two edges', () => {
   const shared = (id: string, description: string): UnknownRecord => ({
     id,
     form: 'async',
@@ -206,7 +210,7 @@ test.describe('сообщение очереди на двух связях', ()
   const both = (contractsFile: ContractsFile) =>
     ['e_oq', 'e_qb'].map((edge) => bodyIn(contractsFile, edge, 'payload')[0]?.description);
 
-  test('S-10 набранное ждёт ухода с поля, затем на обеих связях; одна отмена возвращает', async ({
+  test('typed text waits until the field loses focus, then reaches both edges; one undo reverts it', async ({
     page,
   }) => {
     const contractsPath = await openQueue(page, 'old');
@@ -242,7 +246,7 @@ test.describe('сообщение очереди на двух связях', ()
     await expect(box(fieldRow(page, 0, 'payload'), 'Field')).toHaveValue('orderKey');
   });
 
-  test('S-8 очередь, one\\r\\ntwo: заход и Tab не меняют описание, правка имени тоже', async ({
+  test('queue, one\\r\\ntwo: entering and Tab do not change the description, nor does editing the name', async ({
     page,
   }) => {
     const contractsPath = await openQueue(page, 'one\r\ntwo');
@@ -260,9 +264,7 @@ test.describe('сообщение очереди на двух связях', ()
     expect(both(contractsFile)).toEqual(['one\r\ntwo', 'one\r\ntwo']);
   });
 
-  test('S-9 очередь, one\\r\\ntwo: дописали «!», отмена возвращает прежние байты', async ({
-    page,
-  }) => {
+  test('queue, one\\r\\ntwo: after adding "!", undo restores the old bytes', async ({ page }) => {
     const contractsPath = await openQueue(page, 'one\r\ntwo');
 
     await descriptionAt(page, 0, 'payload').click();
@@ -291,7 +293,7 @@ async function expectTabToDescription(page: Page, row: Locator): Promise<void> {
   await page.keyboard.press('Tab');
 }
 
-test('S-11 клавиатура, диктор и число шагов отмены', async ({ page }) => {
+test('keyboard, screen reader and the number of undo steps', async ({ page }) => {
   await openEdit(page, bodyOf(['first']));
   const undo = byTestId(page, 'btn-undo');
   /** Adds a field with a description and returns how many steps of undo lead back to the start. */
@@ -343,26 +345,26 @@ test('S-11 клавиатура, диктор и число шагов отме�
   expect(two).toBe(one);
 });
 
-test.describe('S-12 остальные поля прежние', () => {
+test.describe('the other fields stay as they were', () => {
   // The heights are those of the fields before the description could grow
   const REST: [string, (page: Page) => ReturnType<typeof box>, number, string, string][] = [
     [
-      'описание поведения',
+      'the behaviour description',
       (page) => box(editor(page), 'Behavior'),
       64.5625,
       'vertical',
       'one\ntwo',
     ],
     [
-      'пример запроса',
+      'the request example',
       (page) => box(editor(page), 'Request body example'),
       82.75,
       'vertical',
       'one\ntwo',
     ],
-    ['имя поля', (page) => box(fieldRow(page, 0), 'Field'), 32, 'none', 'onetwo'],
+    ['the field name', (page) => box(fieldRow(page, 0), 'Field'), 32, 'none', 'onetwo'],
     [
-      'описание ответа HTTP',
+      'the HTTP response description',
       (page) =>
         editor(page)
           .locator('input')

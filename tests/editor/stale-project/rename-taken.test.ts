@@ -72,7 +72,7 @@ const ROWS: Row[] = [
   ],
 ];
 
-describe('S-3: X is open, its entry is gone, x.json is changed while it is renamed', () => {
+describe('X is open, its entry is gone, x.json is changed while it is renamed', () => {
   it.each(ROWS)('after the reading %i: %s', async (nth, what, { content, code, isStanding }) => {
     const stage = await createRoom();
 
@@ -122,7 +122,7 @@ describe('S-3: X is open, its entry is gone, x.json is changed while it is renam
   });
 });
 
-describe('S-4: not X alone is lost, or another schema is renamed', () => {
+describe('not X alone is lost, or another schema is renamed', () => {
   it('X, Z and D are lost, Y comes while z.json is looked for', async () => {
     const stage = await createRoom();
 
@@ -195,7 +195,7 @@ interface UndoneWrite {
 }
 
 /** The lists were recorded by this very file, before saves learned to find a moved schema. */
-describe('S-9: X is in its place: the calls are what they were, with «Отменить» in the middle too', () => {
+describe('X is in its place: the calls are what they were, with "Undo" in the middle too', () => {
   const [look, put] = ['readText project.json', 'writeText project.json'];
   const [seen, sheet, contracts] = [
     'readBytes schemas/x.json',

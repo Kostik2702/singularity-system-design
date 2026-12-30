@@ -207,7 +207,7 @@ describe('contractCount', () => {
   );
 });
 
-describe('contractCount of an edge read from a schema file (Gherkin of CT-01)', () => {
+describe('contractCount of an edge read from a schema file', () => {
   const schemaWith = (value: unknown) => ({
     formatVersion: 1,
     id: 'sch_a',

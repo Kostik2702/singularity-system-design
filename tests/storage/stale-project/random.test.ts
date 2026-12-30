@@ -1251,7 +1251,7 @@ async function explore(
 }
 
 describe('random runs', () => {
-  it('S-26 two windows, 200 runs of 20 actions', async () => {
+  it('two windows, 200 runs of 20 actions', async () => {
     const stats = await explore(WINDOW_ACTIONS, { windows: 2, runs: 200, length: 20 });
 
     for (const kind of WINDOW_ACTIONS) {
@@ -1292,7 +1292,7 @@ describe('random runs', () => {
     expect(stats.repeats).toBeGreaterThanOrEqual(100);
   }, 120_000);
 
-  it('SSD-829 another program changes what is inside the files, three windows, 300 runs of 30 actions', async () => {
+  it('another program changes what is inside the files, three windows, 300 runs of 30 actions', async () => {
     const outer = [...INSIDE, 'drop the entry', 'return the entry'] as const;
     const stats = await explore([...MORE_WINDOW_ACTIONS, ...MORE_WINDOW_ACTIONS, ...outer], {
       windows: 3,
@@ -1309,7 +1309,7 @@ describe('random runs', () => {
     }
   }, 120_000);
 
-  it('SSD-829 the same in the middle of the operations of two windows, 300 runs of 20 actions', async () => {
+  it('the same in the middle of the operations of two windows, 300 runs of 20 actions', async () => {
     const middle = ['swap the entries', 'move, a newer format'] as const;
     const stats = await explore([...MORE_WINDOW_ACTIONS, ...MORE_WINDOW_ACTIONS, 'put it right'], {
       windows: 2,
@@ -1328,7 +1328,7 @@ describe('random runs', () => {
     }
   }, 120_000);
 
-  it('SSD-860 another program changes the root of project.json too, three windows, 300 runs of 30 actions', async () => {
+  it('another program changes the root of project.json too, three windows, 300 runs of 30 actions', async () => {
     const stats = await explore(
       [...MORE_WINDOW_ACTIONS, ...MORE_WINDOW_ACTIONS, ...OUTSIDE, ...INSIDE, ROOT, ROOT, ROOT],
       { windows: 3, runs: 300, length: 30 },
@@ -1341,7 +1341,7 @@ describe('random runs', () => {
     expect(stats.staleRoots).toBeGreaterThanOrEqual(500);
   }, 120_000);
 
-  it('SSD-860 the same in the middle of the operations of two windows, 300 runs of 20 actions', async () => {
+  it("the root of project.json changes too, in the middle of two windows' operations, 300 runs of 20 actions", async () => {
     const middle = [ROOT, 'move', 'drop the entry'] as const;
     const stats = await explore([...MORE_WINDOW_ACTIONS, ROOT], {
       windows: 2,

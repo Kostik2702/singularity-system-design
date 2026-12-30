@@ -36,7 +36,7 @@ function title(page: Page) {
   return page.getByRole('textbox', { name: /^(Title|Назва)$/ });
 }
 
-test('ушли из вида и открыли другую схему, пока файл стоит: язык сменился один раз', async ({
+test('leaving the view and opening another schema while the file is held: the language changes once', async ({
   page,
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
@@ -67,7 +67,7 @@ test('ушли из вида и открыли другую схему, пока
   await expect(backButton(page)).toContainText(contractsText('uk', 'backToSchema'));
 });
 
-test('uk, пока файл стоит, и сразу обратно en: файл пришёл позже, экран остался на en', async ({
+test('uk while the file is held, then en at once: the file arrives later, the screen stays in en', async ({
   page,
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
@@ -91,7 +91,7 @@ test('uk, пока файл стоит, и сразу обратно en: фай�
   expect(uk.reads()).toBe(1);
 });
 
-test('«Отменить» на экране: язык убирает объявление, Ctrl+Z возвращает контракт', async ({
+test('with "Undo" on screen, a language change removes the announcement and Ctrl+Z brings the contract back', async ({
   page,
 }) => {
   await openAuth(page);
@@ -117,7 +117,7 @@ test('«Отменить» на экране: язык убирает объяв
   await expect(page.locator('[data-row-key]')).toHaveCount(2);
 });
 
-test('язык сменился, пока печатают в поле: набранное, каретка и фокус на месте', async ({
+test('a language change while typing in a field keeps the typed text, caret and focus', async ({
   page,
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
@@ -142,7 +142,7 @@ test('язык сменился, пока печатают в поле: набр
   await expect(title(page)).toHaveValue('LoginX-Y');
 });
 
-test('файл отказывает дважды: на каждый выбор одно чтение и одна запись', async ({ page }) => {
+test('the file fails twice: one read and one write per choice', async ({ page }) => {
   const heard = complaints(page, 'uk');
   const uk = await gate(page, 'contracts', 'uk');
 
@@ -162,7 +162,9 @@ test('файл отказывает дважды: на каждый выбор �
   expect(heard.unhandled).toEqual([]);
 });
 
-test('выгрузка, пока смена языка ждёт файл: весь файл на языке экрана', async ({ page }) => {
+test('an export while a language change waits for its file is wholly in the screen language', async ({
+  page,
+}) => {
   const uk = await gate(page, 'contracts', 'uk');
 
   await openAuth(page);
@@ -189,10 +191,10 @@ async function expectEmptyPlace(page: Page): Promise<void> {
   await expect(contractsView(page)).toHaveCount(0);
 }
 
-test.describe('экран на русском', () => {
+test.describe('screen in Russian', () => {
   test.use({ locale: 'ru-RU' });
 
-  test('отказали файлы ru и en: место вида пустое, ключей нет, выход есть, потом вид на русском', async ({
+  test('the ru and en files fail: the view area is empty, no keys, there is a way out, then the view is in Russian', async ({
     page,
   }) => {
     const heard = complaints(page, 'ru');

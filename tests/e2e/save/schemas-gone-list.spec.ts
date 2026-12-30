@@ -29,7 +29,7 @@ function manifestOf(page: Page): Promise<string> {
       }
     }
 
-    throw new Error('в хранилище страницы нет project.json');
+    throw new Error('the page storage has no project.json');
   });
 }
 
@@ -92,7 +92,7 @@ for (const [names, pressed] of [
   [[OPENED, 'Gone', 'Absent'], 'Gone'],
   [['Absent', OPENED, 'Gone'], 'Gone'],
 ] as const) {
-  test(`S-19: ${names.join(', ')}; Enter на «${pressed}» - строки нет, фокус на строке открытой`, async ({
+  test(`${names.join(', ')}; Enter on "${pressed}": the row is gone, focus on the open one's row`, async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -121,7 +121,7 @@ for (const [names, pressed] of [
   });
 }
 
-test('вопрос об удалении, вынесенный из списка: зажатый на корзине Enter схему не удаляет', async ({
+test('the delete question raised from the list: Enter held on the trash button deletes no schema', async ({
   page,
 }) => {
   await startPersistent(page, { isAutosaveOn: true });

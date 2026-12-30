@@ -49,7 +49,7 @@ export function simSlowdown(): number {
   const sim = Number(process.env.PERF_SIM_SLOWDOWN ?? 1);
 
   if (!Number.isFinite(sim) || sim < 1) {
-    throw new Error('PERF_SIM_SLOWDOWN: число не меньше 1');
+    throw new Error('PERF_SIM_SLOWDOWN: a number no less than 1');
   }
 
   return sim;

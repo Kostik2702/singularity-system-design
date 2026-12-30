@@ -46,10 +46,13 @@ const TEXTS = {
 
 type Language = keyof typeof TEXTS;
 const LANGUAGES = ['ru', 'en'] as const;
-const WAYS = ['уходит к проектам', 'закрывает окно'] as const;
+const WAYS = ['leaves for the projects', 'closes the window'] as const;
 
 type Way = (typeof WAYS)[number];
-const ID: Record<Way, string> = { 'уходит к проектам': 'leave', 'закрывает окно': 'close-guard' };
+const ID: Record<Way, string> = {
+  'leaves for the projects': 'leave',
+  'closes the window': 'close-guard',
+};
 
 type Fake = Window & {
   __FAKE_TAURI__: { destroyed: number; put(path: string, text: string): void };
@@ -199,7 +202,7 @@ async function nudge(page: Page): Promise<void> {
 }
 
 async function go(page: Page, way: Way) {
-  if (way === 'закрывает окно') {
+  if (way === 'closes the window') {
     await requestClose(page);
   } else {
     await byTestId(page, 'btn-back').click();
@@ -232,9 +235,7 @@ async function bothTell(page: Page, language: Language, { part, path }: Told) {
 
 for (const language of LANGUAGES) {
   for (const way of WAYS) {
-    test(`S-1, S-2 ${language}: человек ${way}: отказали контракты, потом оба файла`, async ({
-      page,
-    }) => {
+    test(`${language}: the user ${way}: contracts fail, then both files`, async ({ page }) => {
       const { schemaPath, contractsPath } = await start(page, { language, autosave: true });
 
       await refuse(page, contractsPath);
@@ -270,7 +271,7 @@ for (const language of LANGUAGES) {
       await expectFakeComplete(page);
     });
 
-    test(`S-4 ${language}: ${way}, Ctrl+S под открытым окном: оба файла, потом одни контракты`, async ({
+    test(`${language}: ${way}, Ctrl+S under an open dialog: both files, then only contracts`, async ({
       page,
     }) => {
       const { schemaPath, contractsPath } = await start(page, { language, autosave: false });
@@ -289,7 +290,7 @@ for (const language of LANGUAGES) {
       await refuse(page);
       await byTestId(page, `${ID[way]}-save`).click();
 
-      if (way === 'закрывает окно') {
+      if (way === 'closes the window') {
         await expect.poll(() => destroyed(page)).toBe(1);
       } else {
         await expect(byTestId(page, 'project-row')).toHaveCount(1);
@@ -305,15 +306,18 @@ for (const language of LANGUAGES) {
 const LONG = { folder: 'p'.repeat(200), file: 's'.repeat(200) };
 
 for (const way of WAYS) {
-  for (const what of ['разворот записан наполовину', 'в папке другой проект'] as const) {
-    test(`окно 960 на 600, самый длинный путь, ${what}: ${way}`, async ({ page }) => {
+  for (const what of [
+    'the reversal is half written',
+    'another project is in the folder',
+  ] as const) {
+    test(`a 960 by 600 window, the longest path, ${what}: ${way}`, async ({ page }) => {
       const { schemaPath, manifest } = await start(page, {
         language: 'ru',
         autosave: false,
         ...LONG,
         size: { width: 960, height: 600 },
       });
-      const isHalf = what === 'разворот записан наполовину';
+      const isHalf = what === 'the reversal is half written';
 
       if (isHalf) {
         await clickEdge(page, 'e_1');

@@ -113,9 +113,9 @@ const breakers = {
   io: (path: string) => fs.chmod(path, 0o000),
 } as const;
 
-describe('SSD-723 session «Start over» with an unreadable project.json', () => {
+describe('session "Start over" with an unreadable project.json', () => {
   for (const reason of ['corrupt', 'newer_version', 'io'] as const) {
-    it(`P715-S1 ${reason}: rejects ProjectOpError with reason and the project.json path; no byte; not stuck`, async () => {
+    it(`${reason}: rejects ProjectOpError with reason and the project.json path; no byte; not stuck`, async () => {
       const world = await createWorld();
 
       await world.open().contracts.enter();
@@ -162,7 +162,7 @@ describe('SSD-723 session «Start over» with an unreadable project.json', () =>
     });
   }
 
-  it('N715-S2 negative: project.json readable, the write of C refused (folder read-only) - null, as before', async () => {
+  it('negative: project.json readable, the write of C refused (folder read-only): null, as before', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();

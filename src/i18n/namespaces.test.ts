@@ -30,8 +30,8 @@ function title() {
   });
 }
 
-describe('пространство contracts', () => {
-  it('до загрузки пакета нет, после - есть для текущего языка и для запасного en', async () => {
+describe('contracts namespace', () => {
+  it('there is no bundle before loading; after it there is one for the current language and the fallback en', async () => {
     await i18nModule.setLanguage('ru');
     await i18nModule.ensureContractsNamespace();
     expect(i18nModule.i18n.hasResourceBundle('ru', 'contracts')).toBe(true);
@@ -40,7 +40,7 @@ describe('пространство contracts', () => {
     expect(title()).toBe('Контракты');
   });
 
-  it('после смены языка загружено на новом языке и строки на нём', async () => {
+  it('after a language change it is loaded in the new language and the strings are in it', async () => {
     await i18nModule.ensureContractsNamespace();
     expect(title()).toBe('Contracts');
     await i18nModule.setLanguage('uk');
@@ -50,7 +50,7 @@ describe('пространство contracts', () => {
     await vi.waitFor(() => expect(title()).toBe('Контракты'));
   });
 
-  it('смена языка ждёт пакет: подписчики перерисовываются один раз', async () => {
+  it('a language change waits for the bundle: subscribers re-render once', async () => {
     await i18nModule.ensureContractsNamespace();
     const seen: string[] = [];
 
@@ -61,7 +61,7 @@ describe('пространство contracts', () => {
     expect(seen).toEqual(['ru', 'en']);
   });
 
-  it('смена в обход setLanguage: после подгрузки приходит ещё один languageChanged', async () => {
+  it('a change bypassing setLanguage: after loading, one more languageChanged comes', async () => {
     await i18nModule.ensureContractsNamespace();
     const seen: string[] = [];
 
@@ -71,7 +71,7 @@ describe('пространство contracts', () => {
     expect(title()).toBe('Контракты');
   });
 
-  it('повторный вызов безопасен и не плодит слушателей', async () => {
+  it('a repeated call is safe and does not pile up listeners', async () => {
     await Promise.all([
       i18nModule.ensureContractsNamespace(),
       i18nModule.ensureContractsNamespace(),
@@ -86,8 +86,8 @@ describe('пространство contracts', () => {
   });
 });
 
-describe('пространство contracts для языка выгрузки (SSD-964)', () => {
-  it('грузит названный язык и en, а не язык интерфейса', async () => {
+describe('contracts namespace for the export language', () => {
+  it('loads the named language and en, not the interface language', async () => {
     await i18nModule.setLanguage('uk');
     await vi.waitFor(() => expect(i18nModule.i18n.hasResourceBundle('uk', 'contracts')).toBe(true));
     i18nModule.i18n.removeResourceBundle('uk', 'contracts');
@@ -97,7 +97,7 @@ describe('пространство contracts для языка выгрузки 
     expect(i18nModule.i18n.hasResourceBundle('uk', 'contracts')).toBe(false);
   });
 
-  it('незнакомый язык - как без языка', async () => {
+  it('an unknown language is treated as no language', async () => {
     await i18nModule.setLanguage('ru');
     i18nModule.i18n.removeResourceBundle('ru', 'contracts');
     await i18nModule.ensureContractsNamespace('de');

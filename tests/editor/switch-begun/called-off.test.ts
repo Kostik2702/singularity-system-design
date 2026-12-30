@@ -83,7 +83,7 @@ function reversal(world: Four, first: () => void): Off {
   return () => end({ notice, isRefused: true, isUntold: true } as never);
 }
 
-describe('S-1: the sign goes at once, the queue goes on', () => {
+describe('the sign goes at once, the queue goes on', () => {
   interface SignCase {
     notice: string | null;
     begin: (world: Four) => Promise<Off> | Off;
@@ -204,7 +204,7 @@ describe('S-1: the sign goes at once, the queue goes on', () => {
   });
 });
 
-describe('S-2: something else is on its way, the sign stays', () => {
+describe('something else is on its way, the sign stays', () => {
   const ROWS: [
     string,
     (world: Four) => Promise<{ off: Off; name: string; late?(): void; after?(): void }>,
@@ -283,7 +283,7 @@ describe('S-2: something else is on its way, the sign stays', () => {
   });
 });
 
-describe('S-2: "To the projects" while the deletion of X waits (F-1)', () => {
+describe('"To the projects" while the deletion of X waits', () => {
   it.each([
     ['done', null],
     ['refused', null],
@@ -344,7 +344,7 @@ describe('S-2: "To the projects" while the deletion of X waits (F-1)', () => {
   });
 });
 
-describe('S-4: the export stands over X, the queue goes on', () => {
+describe('the export stands over X, the queue goes on', () => {
   it.each(['a name', 'a refused name', 'a deletion'] as const)('%s', async (step) => {
     const world = await four();
     const off = await deletion(world);
@@ -383,7 +383,7 @@ describe('S-4: the export stands over X, the queue goes on', () => {
   });
 });
 
-describe('S-5: Y cannot be read, the name of W is being written', () => {
+describe('Y cannot be read, the name of W is being written', () => {
   it.each([false, true])('V chosen after Y: %s', async (isThirdChosen) => {
     const world = await four();
     const read = world.stop('readText', world.fileOf[world.y]!);
@@ -431,7 +431,7 @@ function withShortFiles(entry: string, of: Four) {
   return text;
 }
 
-describe('S-6: the disk is asked for the same, in the same order', () => {
+describe('the disk is asked for the same, in the same order', () => {
   const run = async (press: 'nothing' | 'export' | 'leave') => {
     const world = await four();
     const off = await deletion(world);
@@ -651,7 +651,7 @@ function readsOfY(world: Four) {
   ).length;
 }
 
-describe('F-3: "To the projects" while the chosen schema is already being read', () => {
+describe('"To the projects" while the chosen schema is already being read', () => {
   it('then "Export": the sign stands until Y opens', async () => {
     const { world, read } = await readingY();
 
@@ -711,7 +711,7 @@ describe('F-3: "To the projects" while the chosen schema is already being read',
   });
 });
 
-describe('the chosen schema is deleted before its turn (SSD-959)', () => {
+describe('the chosen schema is deleted before its turn', () => {
   it('V chosen while Y is read, V deleted: passed over, the sign stands until Y, then off', async () => {
     const { world, read } = await readingY();
 
@@ -806,7 +806,7 @@ describe('the chosen schema is deleted before its turn (SSD-959)', () => {
   });
 });
 
-describe('"To the projects" while X is written by the answer "Save" (SSD-959)', () => {
+describe('"To the projects" while X is written by the answer "Save"', () => {
   const saving = async () => {
     const world = await four({ autosave: false });
 
@@ -874,7 +874,7 @@ describe('"To the projects" while X is written by the answer "Save" (SSD-959)', 
   });
 });
 
-describe('the window of the app is closed while Y is read (SSD-959)', () => {
+describe('the window of the app is closed while Y is read', () => {
   it('Y opens, nothing hangs', async () => {
     const { world, read } = await readingY();
     let isFlushed = false;
@@ -891,7 +891,7 @@ describe('the window of the app is closed while Y is read (SSD-959)', () => {
   });
 });
 
-describe('a third one chosen while Y is read, then "To the projects" (SSD-959)', () => {
+describe('a third one chosen while Y is read, then "To the projects"', () => {
   it('V is off, Y is still on its way, nothing is missed when it opens', async () => {
     const { world, read } = await readingY();
 

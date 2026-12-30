@@ -138,7 +138,7 @@ describe('allowsSystemMenu: selected text that cannot be selected by hand', () =
   });
 });
 
-describe('S-8 the ban depends neither on the screen nor on other handlers', () => {
+describe('the ban depends neither on the screen nor on other handlers', () => {
   const expectBan = (place: Element) => {
     const field = put('<input>').querySelector('input')!;
 
@@ -196,7 +196,7 @@ describe('S-8 the ban depends neither on the screen nor on other handlers', () =
   });
 });
 
-describe('S-9 main.tsx installs the listener in the built app only', () => {
+describe('main.tsx installs the listener in the built app only', () => {
   const seen: { isRefusedAtRender: boolean | null } = { isRefusedAtRender: null };
 
   beforeEach(() => {

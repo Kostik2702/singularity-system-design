@@ -195,7 +195,7 @@ describe('contracts that did not go beside the returned record', () => {
     expect(stage.persistence.status).toBe('saved');
   });
 
-  it('G-8: the record is lost again and the save of an edited sheet brings it back', async () => {
+  it('the record is lost again and the save of an edited sheet brings it back', async () => {
     const stage = await held();
 
     editSheet(stage.store);
@@ -204,7 +204,7 @@ describe('contracts that did not go beside the returned record', () => {
     expect(stage.persistence.status).toBe('saved');
   });
 
-  it('G-8: the record is lost again and "Save the schema" brings it back', async () => {
+  it('the record is lost again and "Save the schema" brings it back', async () => {
     const stage = await held();
 
     stage.setGone();
@@ -213,7 +213,7 @@ describe('contracts that did not go beside the returned record', () => {
     expect(stage.persistence.status).toBe('saved');
   });
 
-  it('"Save the schema" beside a sheet left as it lay keeps the contracts (G-53)', async () => {
+  it('"Save the schema" beside a sheet left as it lay keeps the contracts', async () => {
     const stage = await held();
 
     stage.setGone();
@@ -221,7 +221,7 @@ describe('contracts that did not go beside the returned record', () => {
     expect(await stage.save()).toEqual(['schema onlyGone', 'contracts keep']);
   });
 
-  it('G-8: the contracts are refused after the second return, then the edit is undone', async () => {
+  it('the contracts are refused after the second return, then the edit is undone', async () => {
     const stage = setup();
 
     editSheet(stage.store);

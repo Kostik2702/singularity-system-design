@@ -157,17 +157,22 @@ async function writesX(page: Page) {
   return writesOf(page, (await fileOf(page, DIAGRAM_ONE)).split('/').pop()!);
 }
 
-test.describe('S-1: связь, отпущенная до конца записи, создана', () => {
+test.describe('an edge released before the write ends is created', () => {
   const cases = [
     [
-      'имя Y',
+      'the name of Y',
       (page: Page) => rename(page, DIAGRAM_TWO, NEW),
       DIAGRAM_ONE,
       [DIAGRAM_ONE, NEW, FLOW_THREE],
     ],
-    ['имя X', (page: Page) => rename(page, DIAGRAM_ONE, NEW), NEW, [NEW, DIAGRAM_TWO, FLOW_THREE]],
     [
-      'удаление Flow 3',
+      'the name of X',
+      (page: Page) => rename(page, DIAGRAM_ONE, NEW),
+      NEW,
+      [NEW, DIAGRAM_TWO, FLOW_THREE],
+    ],
+    [
+      'deletion of Flow 3',
       (page: Page) => remove(page, FLOW_THREE),
       DIAGRAM_ONE,
       [DIAGRAM_ONE, DIAGRAM_TWO],
@@ -196,7 +201,7 @@ test.describe('S-1: связь, отпущенная до конца запис�
   }
 
   for (const [what, act, , list] of cases) {
-    test(`узел, ${what}: регрессия`, async ({ page }) => {
+    test(`a node, ${what}: regression`, async ({ page }) => {
       await createWorld(page);
       const was = (await placeOf(page, DIAGRAM_ONE, 'n_a'))!;
       const on = await grab(page, 'node');
@@ -208,7 +213,7 @@ test.describe('S-1: связь, отпущенная до конца запис�
       await page.mouse.up();
       await release(page);
       await expect.poll(() => onDisk(page)).toEqual([...list]);
-      const name = what === 'имя X' ? NEW : DIAGRAM_ONE;
+      const name = what === 'the name of X' ? NEW : DIAGRAM_ONE;
       const { zoom } = await viewOf(page);
 
       await expect
@@ -218,13 +223,13 @@ test.describe('S-1: связь, отпущенная до конца запис�
   }
 });
 
-test.describe('S-2: создание не уносит начатое вместе с X', () => {
+test.describe('creation does not carry off what was started along with X', () => {
   for (const [what, isLate] of [
     ['link', false],
     ['link', true],
     ['node', true],
   ] as const) {
-    test(`${what}, отпускают ${isLate ? 'через 1 с после записи' : 'пока Zulu пишется'}`, async ({
+    test(`${what}, released ${isLate ? '1 s after the write' : 'while Zulu is written'}`, async ({
       page,
     }) => {
       await createWorld(page);
@@ -277,7 +282,7 @@ test.describe('S-2: создание не уносит начатое вмест
   }
 });
 
-test('S-3: связь бросили на пустом месте - открыта Zulu после отпускания', async ({ page }) => {
+test('an edge dropped on an empty spot: Zulu opens after release', async ({ page }) => {
   await createWorld(page);
   await grab(page, 'link');
   await create(page);
@@ -293,7 +298,9 @@ test('S-3: связь бросили на пустом месте - открыт
   await quiet(page);
 });
 
-test('S-5: удаляют открытую X - лист закрыт сразу, файл не появился заново', async ({ page }) => {
+test('deleting the open X: the sheet closes at once, the file does not reappear', async ({
+  page,
+}) => {
   await createWorld(page);
   const file = (await fileOf(page, DIAGRAM_ONE)).split('/').pop()!;
   const on = await grab(page, 'node');
@@ -323,8 +330,8 @@ test('S-5: удаляют открытую X - лист закрыт сразу,
   await quiet(page);
 });
 
-test.describe('S-6: лист, пока пишется имя Y', () => {
-  test('кнопку не нажимали: закрыт', async ({ page }) => {
+test.describe('the sheet while the name of Y is written', () => {
+  test('no button pressed: closed', async ({ page }) => {
     await createWorld(page);
     await hold(page, '^writeText .*project\\.json');
     await rename(page, DIAGRAM_TWO, NEW);
@@ -334,7 +341,7 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
     await expect(closed(page)).toHaveCount(0);
   });
 
-  test('держали связь и отпустили на Beta: после отпускания живой', async ({ page }) => {
+  test('an edge held and released on Beta: live after release', async ({ page }) => {
     await createWorld(page);
     const on = await grab(page, 'link');
 
@@ -348,7 +355,7 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
     await release(page);
   });
 
-  test('держали пустое место и отпустили: после отпускания закрыт', async ({ page }) => {
+  test('an empty spot held and released: closed after release', async ({ page }) => {
     await createWorld(page);
     const at = await emptySpot(page);
 
@@ -364,7 +371,7 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
     await expect(closed(page)).toHaveCount(0);
   });
 
-  test('держат кнопку на списке схем: закрыт', async ({ page }) => {
+  test('a button held on the schema list: closed', async ({ page }) => {
     await createWorld(page);
     const row = (await schemaItem(page, FLOW_THREE).boundingBox())!;
 
@@ -379,10 +386,10 @@ test.describe('S-6: лист, пока пишется имя Y', () => {
   });
 });
 
-test.describe('S-7: операция отказала, жест цел', () => {
+test.describe('an operation fails, the gesture is intact', () => {
   for (const [what, act] of [
-    ['имя Y', (page: Page) => rename(page, DIAGRAM_TWO, NEW)],
-    ['создание Zulu', create],
+    ['the name of Y', (page: Page) => rename(page, DIAGRAM_TWO, NEW)],
+    ['creating Zulu', create],
   ] as const) {
     test(what, async ({ page }) => {
       await createWorld(page);
@@ -404,7 +411,7 @@ test.describe('S-7: операция отказала, жест цел', () => {
   }
 });
 
-test('S-8: автосохранение выключено, «Не сохранять» с узлом в руке оставляет X с прежней правкой', async ({
+test('autosave off, "Don\'t save" with a node in hand leaves X with its previous edit', async ({
   page,
 }) => {
   await createManualWorld(page);
@@ -435,11 +442,9 @@ test('S-8: автосохранение выключено, «Не сохран�
 });
 
 // Extra cases: another button, a release outside the window, the delete key on a live sheet, no bend.
-test.describe('рядом со сценариями', () => {
+test.describe('alongside the scenarios', () => {
   for (const button of ['right', 'middle'] as const) {
-    test(`на пустом месте держат кнопку ${button}: Zulu открыта после отпускания`, async ({
-      page,
-    }) => {
+    test(`button ${button} held on an empty spot: Zulu opens after release`, async ({ page }) => {
       await createWorld(page);
       const at = await emptySpot(page);
 
@@ -456,7 +461,7 @@ test.describe('рядом со сценариями', () => {
     });
   }
 
-  test('связь отпустили за краем окна: ожидание кончилось', async ({ page }) => {
+  test('an edge released outside the window: the wait is over', async ({ page }) => {
     await createWorld(page);
     await grab(page, 'link');
     await create(page);
@@ -470,7 +475,7 @@ test.describe('рядом со сценариями', () => {
     await quiet(page);
   });
 
-  test('связь в руке, создание отказало на списке, потом отпускают: лист свободен', async ({
+  test('an edge in hand, creation fails on the list, then release: the sheet is free', async ({
     page,
   }) => {
     await createWorld(page);
@@ -486,7 +491,9 @@ test.describe('рядом со сценариями', () => {
     await expect.poll(() => linksOfX(page)).toEqual(LINK);
   });
 
-  test('после записи журнал обращений с жестом: Zulu записана до отпускания', async ({ page }) => {
+  test('after a write, the access log with a gesture: Zulu is written before release', async ({
+    page,
+  }) => {
     await createWorld(page);
     await grab(page, 'link');
     await create(page);

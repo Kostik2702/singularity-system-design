@@ -21,7 +21,7 @@ test.use({ locale: 'en-US' });
 type Key = 'Enter' | ' ';
 
 function nameOf(key: Key) {
-  return key === ' ' ? 'пробел' : key;
+  return key === ' ' ? 'space' : key;
 }
 
 function button(on: Page | Locator, name: string) {
@@ -90,13 +90,13 @@ async function openSettings(page: Page): Promise<void> {
   await expect(byTestId(page, 'settings-dialog')).toBeVisible();
 }
 
-test.describe('S-1: вопрос об удалении открыт один раз', () => {
+test.describe('the delete question opens once', () => {
   for (const [isVisited, key] of [
     [false, 'Enter'],
     [true, 'Enter'],
     [false, ' '],
   ] as const) {
-    test(`${isVisited ? 'после контрактов' : 'без контрактов'}, ${nameOf(key)}`, async ({
+    test(`${isVisited ? 'after the contracts' : 'without the contracts'}, ${nameOf(key)}`, async ({
       page,
     }) => {
       await openWorld(page, AUTH_WORLD);
@@ -128,7 +128,7 @@ test.describe('S-1: вопрос об удалении открыт один р�
   }
 });
 
-test.describe('S-2: ответ на вопрос один', () => {
+test.describe('the question gets one answer', () => {
   for (const [name, key] of [
     ['Cancel', 'Enter'],
     ['Delete', 'Enter'],
@@ -163,10 +163,10 @@ test.describe('S-2: ответ на вопрос один', () => {
   }
 });
 
-test.describe('S-3: удержание на том же элементе прежнее', () => {
+test.describe('holding on the same element works as before', () => {
   const cache = (page: Page) => page.locator('[data-testid=palette-item][data-node-type=cache]');
 
-  test('тип в палитре: восемь узлов рядами', async ({ page }) => {
+  test('a palette type: eight nodes in rows', async ({ page }) => {
     await openEmptySheet(page);
     await cache(page).focus();
     await hold(page, 'Enter', 7);
@@ -183,7 +183,7 @@ test.describe('S-3: удержание на том же элементе пре�
     expect(new Set(places).size).toBe(8);
   });
 
-  test('«Отменить»: три шага из трёх, фокус на кнопке', async ({ page }) => {
+  test('"Undo": three steps of three, the focus on the button', async ({ page }) => {
     await openEmptySheet(page);
     await cache(page).focus();
 
@@ -201,7 +201,7 @@ test.describe('S-3: удержание на том же элементе пре�
     await expect(visibleUndoButton(page)).toBeFocused();
   });
 
-  test('многострочное описание узла: шесть новых строк', async ({ page }) => {
+  test('a multiline node description: six new lines', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await nodes(page).filter({ hasText: 'Billing' }).click();
     const text = byTestId(page, 'inspector').getByRole('textbox', { name: 'Description' });
@@ -213,10 +213,10 @@ test.describe('S-3: удержание на том же элементе пре�
   });
 });
 
-test.describe('S-4: список, открытый зажатой клавишей, ничего не выбирает', () => {
+test.describe('a list opened by a held key selects nothing', () => {
   for (const key of ['Enter', ' '] as const) {
     for (const repeats of [11, 10]) {
-      test(`${nameOf(key)}, повторов ${repeats}`, async ({ page }) => {
+      test(`${nameOf(key)}, repeats ${repeats}`, async ({ page }) => {
         await openWorld(page, AUTH_WORLD);
         await openSettings(page);
         const language = byTestId(page, 'settings-language');
@@ -240,12 +240,12 @@ test.describe('S-4: список, открытый зажатой клавише
   }
 });
 
-test.describe('S-6: экран сменился под зажатым Enter', () => {
+test.describe('the screen changed under a held Enter', () => {
   const entry = (page: Page) => byTestId(page, 'contracts-entry');
   const firstRow = (page: Page) => page.locator('[data-row-key="e_web_auth/c1"]');
   const level = (page: Page) => byTestId(page, 'contracts-view');
 
-  test('«Контракты»: открыт список, ни один контракт не открыт', async ({ page }) => {
+  test('"Contracts": the list is open, no contract is opened', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');
     await entry(page).focus();
@@ -260,7 +260,7 @@ test.describe('S-6: экран сменился под зажатым Enter', ()
     await expect(level(page)).toHaveAttribute('data-level', 'detail');
   });
 
-  test('«К схеме»: открыт лист, контракты снова не открылись', async ({ page }) => {
+  test('"Back to schema": the sheet is open, the contracts did not reopen', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await selectEdge(page, 'Web App', 'Auth Service');
     await enterContracts(page);
@@ -275,7 +275,7 @@ test.describe('S-6: экран сменился под зажатым Enter', ()
     await expect(firstRow(page)).toBeFocused();
   });
 
-  test('«К проектам»: открыт список проектов, проект не открыт', async ({ page }) => {
+  test('"Back to projects": the projects list is open, no project is opened', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await byTestId(page, 'btn-back').focus();
     // For 400 ms after a screen change the button ignores the key that opened the screen
@@ -295,7 +295,7 @@ test.describe('S-6: экран сменился под зажатым Enter', ()
   });
 });
 
-test.describe('S-7: выключатель под зажатой клавишей переключается один раз', () => {
+test.describe('a switch under a held key toggles once', () => {
   const settingsWrites = (page: Page) =>
     page.evaluate(
       () =>
@@ -305,7 +305,7 @@ test.describe('S-7: выключатель под зажатой клавише�
     );
   const PLACES = [
     {
-      what: 'строка состояния',
+      what: 'status bar',
       open: async (page: Page) => {
         await openWorld(page, AUTH_WORLD);
         await setAutosave(page, { isOn: false });
@@ -314,7 +314,7 @@ test.describe('S-7: выключатель под зажатой клавише�
       },
     },
     {
-      what: '«Настройки» экрана проекта',
+      what: '"Settings" of the project screen',
       open: async (page: Page) => {
         await openWorld(page, AUTH_WORLD);
         await setAutosave(page, { isOn: false });
@@ -324,7 +324,7 @@ test.describe('S-7: выключатель под зажатой клавише�
       },
     },
     {
-      what: '«Настройки» списка проектов',
+      what: '"Settings" of the projects list',
       open: async (page: Page) => {
         await page.goto('/?storage=session');
         await openSettings(page);
@@ -343,7 +343,7 @@ test.describe('S-7: выключатель под зажатой клавише�
 
   for (const { what, open } of PLACES) {
     for (const repeats of [11, 10]) {
-      test(`${what}, Enter, повторов ${repeats}: одна запись настроек`, async ({ page }) => {
+      test(`${what}, Enter, repeats ${repeats}: one settings write`, async ({ page }) => {
         const toggle = await open(page);
 
         await expect(toggle).not.toBeChecked();
@@ -373,7 +373,7 @@ test.describe('S-7: выключатель под зажатой клавише�
 
   for (const key of ['Enter', ' '] as const) {
     for (const repeats of [11, 10]) {
-      test(`«Обяз.», ${nameOf(key)}, повторов ${repeats}: один шаг истории`, async ({ page }) => {
+      test(`"Req.", ${nameOf(key)}, repeats ${repeats}: one history step`, async ({ page }) => {
         const body = [{ id: 'f_a', name: 'a', type: 'string' }];
 
         await openWorld(page, {
@@ -407,7 +407,7 @@ test.describe('S-7: выключатель под зажатой клавише�
 });
 
 // The rule covers the whole projects screen, not only the sheet: "Settings" open, the language list stays closed.
-test.describe('правило действует на каждом виде экрана проекта (FR-3)', () => {
+test.describe('the rule applies on every kind of project screen', () => {
   const heldSettings = async (page: Page) => {
     const shown = await countShown(page, '[role=listbox]');
 
@@ -423,13 +423,13 @@ test.describe('правило действует на каждом виде эк
     await expect(listbox(page)).toHaveCount(1);
   };
 
-  test('открыта схема', async ({ page }) => {
+  test('a schema is open', async ({ page }) => {
     await openWorld(page, AUTH_WORLD);
     await blank(page);
     await heldSettings(page);
   });
 
-  test('в проекте нет схем', async ({ page }) => {
+  test('the project has no schemas', async ({ page }) => {
     await page.goto('/?storage=session');
     await byTestId(page, 'create-project').click();
     await anyDialog(page).locator('input').fill('Bare');
@@ -438,7 +438,7 @@ test.describe('правило действует на каждом виде эк
     await heldSettings(page);
   });
 
-  test('проект не прочитан', async ({ page }) => {
+  test('the project could not be read', async ({ page }) => {
     const { contractsPath } = await openWorld(page, AUTH_WORLD);
 
     await byTestId(page, 'btn-back').click();

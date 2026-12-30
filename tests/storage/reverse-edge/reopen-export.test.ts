@@ -132,7 +132,7 @@ describe('A: reversal -> Save -> reopen -> export', () => {
     expect(markdown).toContain('**Responsibility: billing (reads)**');
   });
 
-  it('A1: the reopened project has B -> A with swapped ports, reversed bends, contracts in place and swapped responsibility', async () => {
+  it('the reopened project has B → A with swapped ports, reversed bends, contracts and swapped responsibility', async () => {
     const world = await createWorld({ schema: withPorts, doc: withResponsibility });
 
     reverse(world, 'web');
@@ -175,7 +175,7 @@ describe('A: reversal -> Save -> reopen -> export', () => {
     });
   });
 
-  it('A2: the Markdown export of the reopened project says billing → order and keeps each responsibility under its own node', async () => {
+  it('the Markdown export of the reopened project says billing → order, each responsibility under its own node', async () => {
     const world = await createWorld({ schema: withPorts, doc: withResponsibility });
 
     reverse(world, 'web');

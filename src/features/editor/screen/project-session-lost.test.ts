@@ -109,8 +109,8 @@ async function createStage() {
   };
 }
 
-describe('the open schema was taken out of the project from outside (SSD-798)', () => {
-  it('a contracts edit, X gone with its files: one save puts both back (S-3)', async () => {
+describe('the open schema was taken out of the project from outside', () => {
+  it('a contracts edit, X gone with its files: one save puts both back', async () => {
     const stage = await createStage();
 
     await stage.drop();
@@ -124,7 +124,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     expect(await stage.title()).toMatchObject({ title: 'Edited' });
   });
 
-  it('x.json gone, its contracts there: contracts, then the clean schema (G-26)', async () => {
+  it('x.json gone, its contracts there: contracts, then the clean schema', async () => {
     const stage = await createStage();
 
     await stage.drop();
@@ -140,7 +140,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     expect(await stage.copies()).toEqual([]);
   });
 
-  it('a sheet edit: contracts nobody changed come back beside it (S-5)', async () => {
+  it('a sheet edit: contracts nobody changed come back beside it', async () => {
     const stage = await createStage();
 
     await stage.drop();
@@ -152,7 +152,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     expect(await stage.has(stage.CONTRACTS_PATH_X)).toBe(true);
   });
 
-  it('a file beside it that someone changed is copied; an equal one is not written (G-28)', async () => {
+  it('a file beside it that someone changed is copied; an equal one is not written', async () => {
     for (const isChanged of [true, false]) {
       const stage = await createStage();
 
@@ -174,7 +174,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     }
   });
 
-  it('a blank document nobody edited does not touch the disk (G-30)', async () => {
+  it('a blank document nobody edited does not touch the disk', async () => {
     const stage = await createStage();
 
     stage.open().store.setState({
@@ -209,7 +209,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
       'creates a schema',
       (stage: Awaited<ReturnType<typeof createStage>>) => stage.session.create('New'),
     ],
-  ])('the user %s: the record comes back with the contracts (G-41)', async (_, act) => {
+  ])('the user %s: the record comes back with the contracts', async (_, act) => {
     const stage = await createStage();
 
     await stage.drop();
@@ -225,7 +225,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
       (stage: Awaited<ReturnType<typeof createStage>>) => stage.session.rename(stage.zId, 'Y'),
     ],
     ['create', (stage: Awaited<ReturnType<typeof createStage>>) => stage.session.create('New')],
-  ])('%s, and the contracts cannot be written: X stays open, unsaved (K-8)', async (name, act) => {
+  ])('%s, and the contracts cannot be written: X stays open, unsaved', async (name, act) => {
     const stage = await createStage();
     const before = stage.open();
 
@@ -242,7 +242,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
     expect((await stage.entries()).length).toBe(name === 'create' ? 3 : 2);
   });
 
-  it('create, and the contracts are written at the second attempt: the new schema opens (K-8)', async () => {
+  it('create, and the contracts are written at the second attempt: the new schema opens', async () => {
     const stage = await createStage();
     const before = stage.open();
 
@@ -263,7 +263,7 @@ describe('the open schema was taken out of the project from outside (SSD-798)', 
   });
 });
 
-describe('the write of the contracts after another action is a cycle of the writer (SSD-798)', () => {
+describe('the write of the contracts after another action is a cycle of the writer', () => {
   /** X is out of the project, its contracts erased; "rename Z" brings the entry back and the write of XC is parked. */
   async function parked(
     act: 'rename' | 'create' = 'rename',
@@ -284,7 +284,7 @@ describe('the write of the contracts after another action is a cycle of the writ
   }
 
   it.each(['rename', 'create'] as const)(
-    'X is taken out again meanwhile (%s): it is put back, not shown as saved without it (G-26)',
+    'X is taken out again meanwhile (%s): it is put back, not shown as saved without it',
     async (act) => {
       const stage = await parked(act);
       const before = stage.open();
@@ -312,7 +312,7 @@ describe('the write of the contracts after another action is a cycle of the writ
   }
 
   it.each(['a reversal', 'the undo of a saved reversal'])(
-    '%s while the refused write runs is not half of one (FR-5)',
+    '%s while the refused write runs is not half of one',
     async (what) => {
       const isUndo = what !== 'a reversal';
       const stage = await parked('rename', isUndo ? saveReversed : undefined);
@@ -353,7 +353,7 @@ describe('the write of the contracts after another action is a cycle of the writ
   });
 });
 
-describe('a save asked for while the next schema is made or read (SSD-946)', () => {
+describe('a save asked for while the next schema is made or read', () => {
   type Stage = Awaited<ReturnType<typeof createStage>>;
   type Way = 'create' | 'select';
 

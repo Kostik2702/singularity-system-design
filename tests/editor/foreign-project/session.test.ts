@@ -24,7 +24,7 @@ function twoAutosaves() {
 
 const BROKEN = '<<<<<<< HEAD\n{"was": "mine"}';
 
-describe('S-13 contracts written at the moment of the swap are not taken for saved', () => {
+describe('contracts written at the moment of the swap are not taken for saved', () => {
   it.each([
     ['before the empty file is written', { op: 'writeText', path: CONTRACTS_PATH_X, nth: 1 }],
     ['before the second reading of project.json', { op: 'readText', path: MANIFEST, nth: 2 }],
@@ -74,7 +74,7 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
   });
 });
 
-describe('S-16 the question of a way out names the reason', () => {
+describe('the question of a way out names the reason', () => {
   it.each(['the projects', 'Z'])('autosave on: the way to %s', async (where) => {
     const room = await createRoom('memory', { autosave: true });
     const screen = await room.start();
@@ -121,7 +121,7 @@ describe('S-16 the question of a way out names the reason', () => {
   });
 });
 
-describe.each(KINDS)('S-19 the folder came back, nothing is opened anew: %s', (kind) => {
+describe.each(KINDS)('the folder came back, nothing is opened anew: %s', (kind) => {
   it.each(['presses Save', 'moves one more node'])('the person %s', async (what) => {
     const room = await createRoom(kind, { autosave: true });
     const screen = await room.start();
@@ -158,7 +158,7 @@ describe.each(KINDS)('S-19 the folder came back, nothing is opened anew: %s', (k
   });
 });
 
-describe.each(KINDS)('S-20 "Don\'t save" lets go and nothing is written after it: %s', (kind) => {
+describe.each(KINDS)('"Don\'t save" lets go and nothing is written after it: %s', (kind) => {
   it.each(['to the projects', 'and closes the window'])('the person goes %s', async (way) => {
     const room = await createRoom(kind, { autosave: true });
     const screen = await room.start();
@@ -199,7 +199,7 @@ describe.each(KINDS)('S-20 "Don\'t save" lets go and nothing is written after it
   });
 });
 
-describe('S-22 a refusal does not change the list of the window', () => {
+describe('a refusal does not change the list of the window', () => {
   type Screen = Awaited<ReturnType<Awaited<ReturnType<typeof createRoom>>['start']>>;
   const acts: Record<string, (screen: Screen) => Promise<{ ok: boolean; error?: unknown }>> = {
     'creates W': (screen) => screen.session.create('w'),
@@ -279,7 +279,7 @@ describe('a reversal and the folder of another project', () => {
     return { room, reversedScreen };
   };
 
-  it('S-23 swapped before the save: not even half of it is written', async () => {
+  it('swapped before the save: not even half of it is written', async () => {
     const { room, reversedScreen } = await reversed();
 
     reversedScreen.reverse();
@@ -302,7 +302,7 @@ describe('a reversal and the folder of another project', () => {
     expect(await room.pair()).toEqual(REVERSED);
   });
 
-  it('S-25 swapped between its halves: the folder comes back and the other half follows', async () => {
+  it('swapped between its halves: the folder comes back and the other half follows', async () => {
     const { room, reversedScreen } = await half();
 
     // Autosave off: the question is asked before a write is tried, the reason comes with "Save"
@@ -331,7 +331,7 @@ describe('a reversal and the folder of another project', () => {
     expect(reversedScreen.question()).toBeNull();
   });
 
-  it('S-25 the half is not forgotten: the own folder came back and cannot be written', async () => {
+  it('the half is not forgotten: the own folder came back and cannot be written', async () => {
     const { room, reversedScreen } = await half();
 
     await room.back();
@@ -346,7 +346,7 @@ describe('a reversal and the folder of another project', () => {
   });
 
   it.each(['to the projects', 'and closes the window', 'to Z'])(
-    'S-26 half of it does not lock the person in: the way out %s',
+    'half of it does not lock the person in: the way out %s',
     async (way) => {
       const { room, reversedScreen } = await half();
 
@@ -387,7 +387,7 @@ describe('a reversal and the folder of another project', () => {
     },
   );
 
-  it('S-26 autosave on: the question has the reason at once and lets go', async () => {
+  it('autosave on: the question has the reason at once and lets go', async () => {
     const { room, reversedScreen } = await half(true);
 
     reversedScreen.session.leave();

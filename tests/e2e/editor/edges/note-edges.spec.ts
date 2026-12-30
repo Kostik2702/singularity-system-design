@@ -41,8 +41,8 @@ async function sheetWithEdges(page: Page) {
   return { a: first, sigmaNode: sigma, c: third, d: fourth };
 }
 
-test.describe('SSD-212: заметка и связи', () => {
-  test('N1: смена типа на Note убирает входящую и исходящую связи, чужая связь остаётся; один Ctrl/Cmd+Z возвращает тип и связи', async ({
+test.describe('a note and edges', () => {
+  test('changing to Note removes the incoming and outgoing edges, not others; one Ctrl/Cmd+Z restores type and edges', async ({
     page,
   }) => {
     const { sigmaNode } = await sheetWithEdges(page);
@@ -79,7 +79,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await expect(edges(page)).toHaveCount(1);
   });
 
-  test('N2: связи удалены, а не спрятаны: узел, ставший заметкой и вернувшийся в Service, остаётся без связей', async ({
+  test('edges are removed, not hidden: a node turned note and back to Service stays without edges', async ({
     page,
   }) => {
     const { sigmaNode } = await sheetWithEdges(page);
@@ -100,7 +100,7 @@ test.describe('SSD-212: заметка и связи', () => {
     await expect(edges(page)).toHaveCount(1);
   });
 
-  test('N3: связь, протянутая к заметке, не создаётся; та же связь к сервису создаётся (контроль жеста)', async ({
+  test('an edge drawn to a note is not created; the same edge to a service is (gesture control)', async ({
     page,
   }) => {
     await openEmptySheet(page, { project: 'Notes' });

@@ -162,7 +162,7 @@ function loading() {
   };
 }
 
-describe('S-14 the user goes back into the project right after the sheet fell', () => {
+describe('the user goes back into the project right after the sheet fell', () => {
   it.each([
     ['"Try again"', retry],
     [
@@ -202,7 +202,7 @@ describe('S-14 the user goes back into the project right after the sheet fell', 
   });
 });
 
-it('S-4 the contracts are refused: the project opens, and the window says what was not saved and why', async () => {
+it('the contracts are refused: the project opens, and the window says what was not saved and why', async () => {
   const { disk, schema, fall, files } = await editing();
 
   disk.failOn('writeText', '/x.contracts.json', 1);
@@ -301,9 +301,9 @@ async function expectLeftWindow(language: keyof typeof LEFT, file: string) {
   expect(text.textContent).toBe(want.text);
 }
 
-describe('SSD-843 the window about the changes that were not saved', () => {
+describe('the window about the changes that were not saved', () => {
   it.each(['ru', 'en', 'uk'] as const)(
-    'S-1 %s: only the contracts are refused, the window speaks of the changes',
+    '%s: only the contracts are refused, the window speaks of the changes',
     async (language) => {
       const { disk, schema, fall, files } = await editing(language);
 
@@ -323,7 +323,7 @@ describe('SSD-843 the window about the changes that were not saved', () => {
     ['the schema file', ['/x.json'], CONTRACTS_PATH_X.file],
     // The reason and the path are those of the refused sheet
     ['both files', ['/x.json', '/x.contracts.json'], CONTRACTS_PATH_X.file],
-  ] as const)('S-2 ru: %s refused, the same text', async (_what, refused, named) => {
+  ] as const)('ru: %s refused, the same text', async (_what, refused, named) => {
     const { disk, schema, fall, files } = await editing('ru');
 
     await fall();

@@ -243,7 +243,7 @@ const CLASHES: [string[], ExportFormat, string[]][] = [
   ],
 ];
 
-describe('S-2, S-3, S-4: names that collide in one export', () => {
+describe('names that collide in one export', () => {
   it.each(CLASHES)(
     '%j as %s is written as %j, whichever schema is open',
     async (files, format, names) => {
@@ -289,7 +289,7 @@ describe('S-2, S-3, S-4: names that collide in one export', () => {
   });
 });
 
-describe('S-5: one schema exported alone has the name the project export gives it (SSD-842)', () => {
+describe('one schema exported alone has the name the project export gives it', () => {
   it.each([
     ['markdown', 'index-2.md'],
     ['png', 'index.png'],
@@ -307,7 +307,7 @@ describe('S-5: one schema exported alone has the name the project export gives i
   });
 });
 
-describe('on the disk of this machine (S-6, S-12)', () => {
+describe('on the disk of this machine', () => {
   const NFC = 'café'.normalize('NFC');
   const NFD = 'café'.normalize('NFD');
   const rows: [string, string, string[]][] = [
@@ -369,7 +369,7 @@ describe('on the disk of this machine (S-6, S-12)', () => {
     expect(await readdir(dir)).toHaveLength(3);
   });
 
-  it('S-6: a second export into the same folder makes no new names and leaves a foreign file', async () => {
+  it('a second export into the same folder makes no new names and leaves a foreign file', async () => {
     const world = await createWorld(
       [
         { file: 'schemas/index.json', node: 'Portal' },
@@ -514,7 +514,7 @@ function runButton() {
 }
 
 describe('the export window', () => {
-  it('S-1: three different paths, the spec of Index is kept', async () => {
+  it('three different paths, the spec of Index is kept', async () => {
     const { storage, dir, user } = await windowOn(['Index', 'Orders']);
 
     await user.click(runButton());
@@ -538,7 +538,7 @@ describe('the export window', () => {
     ['Orders', 'orders.md'],
     ['Index', 'index-2.md'],
   ])(
-    'S-9: the text of %s fails: the window names %s, a second press writes all',
+    'the text of %s fails: the window names %s, a second press writes all',
     async (second, file) => {
       const { storage, dir, user } = await windowOn(['Overview', second, 'Billing']);
 
@@ -558,7 +558,7 @@ describe('the export window', () => {
     },
   );
 
-  it.each(['png', 'svg'] as const)('S-10: the drawing of Orders fails in %s', async (format) => {
+  it.each(['png', 'svg'] as const)('the drawing of Orders fails in %s', async (format) => {
     const failing = async (job: { schema: SchemaFile }) => {
       if (job.schema.name === 'Orders') {
         throw new Error('boom');
@@ -580,7 +580,7 @@ describe('the export window', () => {
     expect(await storage.exists(dir)).toBe(false);
   });
 
-  it('S-11: the part for the contracts does not load: its own words, no file', async () => {
+  it('the part for the contracts does not load: its own words, no file', async () => {
     const { storage, dir, user } = await windowOn(['Overview', 'Orders'], { contracts: 'ok' });
 
     fault.chunk = true;
@@ -591,7 +591,7 @@ describe('the export window', () => {
     expect(await storage.exists(dir)).toBe(false);
   });
 
-  it('S-11: the contracts file cannot be read: the schema and the path, no file', async () => {
+  it('the contracts file cannot be read: the schema and the path, no file', async () => {
     const { storage, dir, user } = await windowOn(['Overview', 'Orders'], { contracts: 'broken' });
 
     await user.click(runButton());

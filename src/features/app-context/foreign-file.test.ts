@@ -85,7 +85,7 @@ const OUTSIDER =
 const NOT_THIS =
   'В файле <path> лежит не эта схема. Похоже, файлы проекта переставили вне приложения. Не удаляйте этот файл: верните файлы на свои места, например из git, и попробуйте ещё раз.';
 
-describe('the file of a schema holds something else (SSD-790)', () => {
+describe('the file of a schema holds something else', () => {
   const contents: [string, (stage: Stage) => Promise<string>, string][] = [
     ['a whole schema of the project', (stage) => stage.text('payments.json'), FOREIGN],
     ['a broken one', async (stage) => broken(await stage.text('payments.json')), FOREIGN],
@@ -197,7 +197,7 @@ describe('the file of a schema holds something else (SSD-790)', () => {
   });
 });
 
-describe('a file of a deleted schema that was kept (SSD-790)', () => {
+describe('a file of a deleted schema that was kept', () => {
   const remove = async (stage: Stage) => {
     const kept: KeptFile[] = [];
 

@@ -128,7 +128,7 @@ async function again({ world }: Room) {
 
 const WAYS = ['the button', 'Ctrl+S'];
 
-describe('S-38: X came back: what lies there stays to the byte', () => {
+describe('X came back: what lies there stays to the byte', () => {
   it.each([true, false].flatMap((isLoaded) => WAYS.map((how) => ({ isLoaded, how }))))(
     'project.json was refused, then all of X came back, other; contracts loaded: $isLoaded; $how',
     async ({ isLoaded, how }) => {
@@ -175,7 +175,7 @@ describe('S-38: X came back: what lies there stays to the byte', () => {
   );
 });
 
-describe('S-41: at the place of X lies not all of X', () => {
+describe('at the place of X lies not all of X', () => {
   const copies = async ({ world }: Room) =>
     (await world.names()).filter((name) => name.endsWith('.bak.json'));
   /** The sheet and the contracts at this place are those of the window, and X opens with them. */
@@ -279,7 +279,7 @@ describe('S-41: at the place of X lies not all of X', () => {
   });
 });
 
-describe('FR-20: whose sheet lies there is asked of this very save and of the refused one (SSD-930)', () => {
+describe('whose sheet lies there is asked of this very save and of the refused one', () => {
   const copies = async ({ world }: Room) =>
     (await world.names()).filter((name) => name.endsWith('.bak.json'));
 
@@ -391,7 +391,7 @@ describe('FR-20: whose sheet lies there is asked of this very save and of the re
   });
 });
 
-describe('G-54: only a save of X itself keeps its window away', () => {
+describe('only a save of X itself keeps its window away', () => {
   /** X came back with an edit while a mouse button was down, and then `next` is on the sheet, edited. */
   const waiting = async (next: 'X' | 'Y') => {
     const room = await enter({ autosave: false });

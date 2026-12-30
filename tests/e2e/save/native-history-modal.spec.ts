@@ -32,9 +32,9 @@ interface TestWindow {
   close: (page: Page) => Promise<void>;
 }
 const WINDOWS: TestWindow[] = [
-  { name: 'окно настроек', open: (page) => openSettings(page), close: closeSettings },
+  { name: 'the settings dialog', open: (page) => openSettings(page), close: closeSettings },
   {
-    name: 'вопрос об уходе',
+    name: 'the question on leaving',
     open: async (page) => {
       await page.getByRole('banner').getByRole('button', { name: 'Back to projects' }).click();
       await expect(byTestId(page, 'leave-dialog')).toBeVisible();
@@ -45,7 +45,7 @@ const WINDOWS: TestWindow[] = [
     },
   },
   {
-    name: 'окно экспорта',
+    name: 'export dialog',
     open: openExportDialog,
     close: async (page) => {
       await byTestId(page, 'export-cancel').click();
@@ -75,8 +75,8 @@ async function withNativeRedo(page: Page): Promise<string> {
 }
 
 for (const testWindow of WINDOWS) {
-  test.describe(`Нативная история под окном — ${testWindow.name}`, () => {
-    test(`${UNDO} не откатывает имя узла за окном`, async ({ page }) => {
+  test.describe(`native history under a dialog: ${testWindow.name}`, () => {
+    test(`${UNDO} does not roll back the node name behind the dialog`, async ({ page }) => {
       await withNativeUndo(page);
       await testWindow.open(page);
       await page.keyboard.press(UNDO);
@@ -91,7 +91,7 @@ for (const testWindow of WINDOWS) {
     });
 
     for (const key of [REDO, CTRL_Y]) {
-      test(`${key} не повторяет отменённое имя за окном`, async ({ page }) => {
+      test(`${key} does not redo an undone name behind the dialog`, async ({ page }) => {
         const before = await withNativeRedo(page);
 
         await testWindow.open(page);
@@ -106,7 +106,7 @@ for (const testWindow of WINDOWS) {
   });
 }
 
-test('Три Ctrl/Cmd+Z под окном настроек, затем сохранение и перезагрузка: имя на диске прежнее', async ({
+test('Ctrl/Cmd+Z three times under the settings dialog, then save and reload: the name on disk is unchanged', async ({
   page,
 }) => {
   await withNativeUndo(page);

@@ -71,7 +71,7 @@ async function hintFor(next: ContractsFrameParts['level'], trail: number): Promi
   return text;
 }
 
-describe('the Esc hint of the status bar follows the level of the view (SSD-537)', () => {
+describe('the Esc hint of the status bar follows the level of the view', () => {
   it('list: back to schema', async () => {
     expect(await hintFor('list', 2)).toBe('Esc — back to schema');
   });

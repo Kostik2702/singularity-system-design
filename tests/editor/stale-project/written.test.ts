@@ -112,7 +112,7 @@ async function theOnlyCopy(stage: Stage) {
   return copies[0]!;
 }
 
-describe('S-6 the edit is undone after the refusal', () => {
+describe('the edit is undone after the refusal', () => {
   it('autosave off: "saved" only after "Save" has put the former text there', async () => {
     const stage = await edited();
 
@@ -205,7 +205,7 @@ const WAYS: Record<string, (stage: Stage) => Promise<void>> = {
   },
 };
 
-describe('S-8 a half of the reversal under the new name: no way out has "Don\'t save"', () => {
+describe('a half of the reversal under the new name: no way out has "Don\'t save"', () => {
   it.each(
     Object.keys(REFUSALS).flatMap((key) => Object.keys(WAYS).map((way) => [key, way] as const)),
   )('%s; the person %s', async (refusal, way) => {
@@ -227,7 +227,7 @@ describe('S-8 a half of the reversal under the new name: no way out has "Don\'t 
   });
 });
 
-it('S-9 only the schema is under the new name: no half there, "Don\'t save" lets out', async () => {
+it('only the schema is under the new name: no half there, "Don\'t save" lets out', async () => {
   const stage = await edited();
 
   stage.reverse();
@@ -249,7 +249,7 @@ it('S-9 only the schema is under the new name: no half there, "Don\'t save" lets
 });
 
 it.each(Object.keys(WAYS))(
-  'S-10 the entry and the schema file went and came back: the half is seen all the time; the person %s',
+  'the entry and the schema file went and came back: the half is seen all the time; the person %s',
   async (way) => {
     const stage = await edited();
 
@@ -285,7 +285,7 @@ it.each<[string, (stage: Stage) => void, typeof FORWARD | typeof REVERSED]>([
     },
     REVERSED,
   ],
-])('S-11 the person %s: a write ends the half, not the undo', async (_what, act, end) => {
+])('the person %s: a write ends the half, not the undo', async (_what, act, end) => {
   const stage = await edited();
 
   stage.reverse();
@@ -319,7 +319,7 @@ describe('"Start over" whose repeat was refused', () => {
       REFUSALS['project.json cannot be read on the repeat']!.arm,
     ],
     ['the entry and the schema file went', (stage) => stage.afterWrite(() => takeSchema(stage))],
-  ])('S-12 the empty file lies there: done; %s', async (_what, meddle) => {
+  ])('the empty file lies there: done; %s', async (_what, meddle) => {
     const stage = await corrupt();
     const told = messages(stage);
 
@@ -343,7 +343,7 @@ describe('"Start over" whose repeat was refused', () => {
     expect(await stage.copies()).toEqual(copies);
   });
 
-  it('S-13 the corrupt file is under the new name: not done', async () => {
+  it('the corrupt file is under the new name: not done', async () => {
     const stage = await corrupt();
     const told = messages(stage);
 
@@ -362,7 +362,7 @@ describe('"Start over" whose repeat was refused', () => {
     expect(await stage.world.get(MOVED_CONTRACTS)).toBe(JUNK);
   });
 
-  it('S-5 the empty file cannot be read: not done, the screen is the former one', async () => {
+  it('the empty file cannot be read: not done, the screen is the former one', async () => {
     const stage = await corrupt();
     const told = messages(stage);
 
@@ -378,7 +378,7 @@ describe('"Start over" whose repeat was refused', () => {
     expect(told).toEqual([]);
   });
 
-  it('S-14 the entry and the schema file went: the next edit returns the whole pair', async () => {
+  it('the entry and the schema file went: the next edit returns the whole pair', async () => {
     const stage = await corrupt();
 
     stage.afterWrite(() => takeSchema(stage));
@@ -472,8 +472,8 @@ function appearedAs(stage: Stage, copy: string) {
   };
 }
 
-describe('the copy of the first pass is named once (FR-5, G-16)', () => {
-  it('S-15 the text lies under the new name: named after the refusal, and not again', async () => {
+describe('the copy of the first pass is named once', () => {
+  it('the text lies under the new name: named after the refusal, and not again', async () => {
     const stage = await appeared();
     const told = messages(stage);
 
@@ -661,7 +661,7 @@ describe('X is saved while Z is read: Z opens after that write, and the copy is 
   });
 });
 
-describe('S-16 a file of another put at the path after "written"', () => {
+describe('a file of another put at the path after "written"', () => {
   it.each<[string, string, string | null]>([
     ['the contracts of the live Z', toJsonText(contractsOf(SCHEMA_Z.id)), 'schema_mismatch'],
     [

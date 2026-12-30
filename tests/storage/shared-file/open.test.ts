@@ -61,7 +61,7 @@ describe.each(KINDS)('%s', (kind) => {
     ['Y', { inside: SCHEMA_Y, left: [SCHEMA_Z, SCHEMA_Y], out: SCHEMA_X }],
     ['X', { inside: SCHEMA_X, left: [SCHEMA_X, SCHEMA_Z], out: SCHEMA_Y }],
   ])(
-    'S-1 the sheet of %s is in the file: its entry stays in its place',
+    'the sheet of %s is in the file: its entry stays in its place',
     async (_, { inside, left, out }) => {
       const world = await broken({ kind, inside });
 
@@ -130,7 +130,7 @@ describe.each(KINDS)('%s', (kind) => {
         SCHEMA_Y,
       ],
     ],
-  ])('S-4 the owner is not seen, %s: corrupt, every file whole', async (_, arrange, entries) => {
+  ])('the owner is not seen, %s: corrupt, every file whole', async (_, arrange, entries) => {
     const world = await broken({ kind, entries });
 
     await arrange(world);
@@ -153,7 +153,7 @@ describe.each(KINDS)('%s', (kind) => {
     expect(await world.snap()).toEqual(before);
   });
 
-  it('S-4 the control: the owner comes back, and the same project opens', async () => {
+  it('the control: the owner comes back, and the same project opens', async () => {
     const world = await broken({ kind, entries: [{ ...SCHEMA_X, id: '123' }, SCHEMA_Z, SCHEMA_Y] });
 
     for (const inside of [null, '<<<<', sheet(SCHEMA_Y, { id: 123 }), { id: 'constructor' }]) {
@@ -171,7 +171,7 @@ function many(count: number, one: Seed, file = SHARED) {
   );
 }
 
-describe('S-2 more entries and more shared files', () => {
+describe('more entries and more shared files', () => {
   const schemaW = createSeed('sch_w', 'Склад', SHARED);
   const [schemaA, schemaB] = [
     createSeed('sch_a', 'A', 'schemas/a.json'),
@@ -259,7 +259,7 @@ describe('S-2 more entries and more shared files', () => {
     expect(listed).toMatchObject({ manifest: { schemas: left.map((id) => ({ id })) } });
   });
 
-  it('entries of X.json and x.json alone are no damage (G-4)', async () => {
+  it('entries of X.json and x.json alone are no damage', async () => {
     const world = await broken({
       entries: [SCHEMA_X, SCHEMA_Z, { ...SCHEMA_Y, file: 'schemas/X.json' }],
       inside: SCHEMA_X,
@@ -272,7 +272,7 @@ describe('S-2 more entries and more shared files', () => {
   });
 });
 
-describe('S-3 only the id is asked of the shared file', () => {
+describe('only the id is asked of the shared file', () => {
   const { nodes, edges, layout } = schemaOf(SCHEMA_Y.id, 'Старое') as unknown as Record<
     string,
     object[]
@@ -326,7 +326,7 @@ describe('S-3 only the id is asked of the shared file', () => {
   });
 });
 
-describe('S-5 the shared file cannot be read: io, never "damaged", and asked again', () => {
+describe('the shared file cannot be read: io, never "damaged", and asked again', () => {
   it.each<[string, (tap: Tap, world: World) => Promise<unknown>, object]>([
     [
       'the list',
@@ -375,7 +375,7 @@ describe('S-5 the shared file cannot be read: io, never "damaged", and asked aga
   });
 });
 
-describe('S-6 a shared file beside another damage is not repaired', () => {
+describe('a shared file beside another damage is not repaired', () => {
   const raw = (world: World, change: (all: Record<string, unknown>) => object) => async () =>
     world.put('project.json', toJsonText(change(await world.raw())));
   const OUT = 'schemas/../x.json';
@@ -485,7 +485,7 @@ describe('S-6 a shared file beside another damage is not repaired', () => {
   });
 });
 
-it('S-9 the list: the broken project keeps its place by date, with the schemas that stay', async () => {
+it('the list: the broken project keeps its place by date, with the schemas that stay', async () => {
   const sheetPathA = createSeed('sch_a', 'A', 'schemas/a.json');
   const world = await broken({
     entries: [SCHEMA_X, sheetPathA, SCHEMA_Z, SCHEMA_Y, { ...sheetPathA, id: 'sch_b' }],

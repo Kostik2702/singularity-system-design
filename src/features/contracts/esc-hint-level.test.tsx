@@ -40,7 +40,7 @@ function mountSpy(store: ReturnType<typeof newStore>, selection: ContractSelecti
   return () => seen[seen.length - 1]!;
 }
 
-describe('the level of the contracts view for the Esc hint (SSD-537)', () => {
+describe('the level of the contracts view for the Esc hint', () => {
   it('edge: list is "list", an opened contract is "detail", Esc returns to "list"', async () => {
     const user = userEvent.setup();
     const last = mountSpy(

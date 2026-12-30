@@ -19,12 +19,12 @@ async function expectFocusRingByTab(
 ): Promise<void> {
   expect(
     await outlineVisible(focusTarget),
-    'до фокуса контур уже виден: проверка ничего не доказывает',
+    'the outline is visible before focus: the check proves nothing',
   ).toBe(false);
   await tabTo(page, focusTarget, { from });
   await expect(focusTarget).toBeFocused();
   expect(await focusTarget.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
-  expect(await outlineVisible(focusTarget), 'фокус не виден').toBe(true);
+  expect(await outlineVisible(focusTarget), 'the focus is not visible').toBe(true);
 }
 
 /**
@@ -102,7 +102,7 @@ async function walkByTab(page: Page, limit: number) {
 }
 
 for (const theme of THEMES) {
-  test.describe(`клавиатура, тема ${theme}`, () => {
+  test.describe(`keyboard, ${theme} theme`, () => {
     test.beforeEach(async ({ page }) => {
       await openGallery(page, theme);
     });
@@ -112,7 +112,7 @@ for (const theme of THEMES) {
       ['IconButton', 'IconButton / 30 / normal'],
       ['ListItem', 'ListItem / обычный / normal'],
     ] as const) {
-      test(`${component}: Tab, фокус виден, Enter и пробел срабатывают`, async ({ page }) => {
+      test(`${component}: Tab, focus is visible, Enter and space work`, async ({ page }) => {
         const target = item(page, label).getByRole('button');
 
         await expect(target).toHaveCount(1);
@@ -121,15 +121,15 @@ for (const theme of THEMES) {
         await expectFocusRingByTab(page, target, captionOf(page, label));
         expect(await clicks()).toBe(0);
         await page.keyboard.press('Enter');
-        expect(await clicks(), 'Enter не сработал').toBe(1);
+        expect(await clicks(), 'Enter did not work').toBe(1);
         await page.keyboard.press('Space');
-        expect(await clicks(), 'пробел не сработал').toBe(2);
+        expect(await clicks(), 'space did not work').toBe(2);
         await page.keyboard.press('a');
-        expect(await clicks(), 'посторонняя клавиша сработала как нажатие').toBe(2);
+        expect(await clicks(), 'an unrelated key acted as a press').toBe(2);
       });
     }
 
-    test('Button disabled: Tab его не берёт, Enter не срабатывает', async ({ page }) => {
+    test('Button disabled: Tab skips it, Enter does nothing', async ({ page }) => {
       const target = item(page, 'Button / default / disabled').getByRole('button');
 
       await expect(target).toBeDisabled();
@@ -147,7 +147,7 @@ for (const theme of THEMES) {
       ['Input', 'Input / placeholder', 'abc'],
       ['Textarea', 'Textarea / placeholder', 'abc'],
     ] as const) {
-      test(`${component}: Tab, фокус виден, ввод попадает в поле`, async ({ page }) => {
+      test(`${component}: Tab, focus is visible, typing goes into the field`, async ({ page }) => {
         const target = item(page, label).getByRole('textbox');
 
         await expect(target).toHaveCount(1);
@@ -158,7 +158,7 @@ for (const theme of THEMES) {
       });
     }
 
-    test('Textarea: Enter переносит строку', async ({ page }) => {
+    test('Textarea: Enter breaks the line', async ({ page }) => {
       const target = item(page, 'Textarea / placeholder').getByRole('textbox');
 
       await tabTo(page, target, { from: captionOf(page, 'Textarea / placeholder') });
@@ -168,7 +168,7 @@ for (const theme of THEMES) {
       await expect(target).toHaveValue('a\nb');
     });
 
-    test('Select: Tab, фокус виден, открывается Enter, стрелки меняют выбор (отключённый пропускается), Enter подтверждает', async ({
+    test('Select: Tab, focus is visible, Enter opens, arrows change the choice (skipping the disabled one), Enter confirms', async ({
       page,
     }) => {
       const trigger = item(page, 'Select / normal').getByRole('combobox');
@@ -190,7 +190,7 @@ for (const theme of THEMES) {
       await page.keyboard.press('ArrowDown');
       await expect(
         list.getByRole('option', { name: 'Queue' }),
-        'фокус ушёл на отключённый Cache',
+        'the focus moved to the disabled Cache',
       ).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(list).toBeHidden();
@@ -198,7 +198,7 @@ for (const theme of THEMES) {
       await expect(trigger).toBeFocused();
     });
 
-    test('Select: Escape закрывает список без изменения значения и возвращает фокус', async ({
+    test('Select: Escape closes the list without changing the value and returns the focus', async ({
       page,
     }) => {
       const trigger = item(page, 'Select / normal').getByRole('combobox');
@@ -213,7 +213,7 @@ for (const theme of THEMES) {
       await expect(trigger).toBeFocused();
     });
 
-    test('Switch: Tab, фокус виден, пробел переключает туда и обратно', async ({ page }) => {
+    test('Switch: Tab, focus is visible, space toggles back and forth', async ({ page }) => {
       const target = item(page, 'Switch / выключен / normal').getByRole('switch');
 
       await expect(target).toHaveAttribute('aria-checked', 'false');
@@ -224,7 +224,7 @@ for (const theme of THEMES) {
       await expect(target).toHaveAttribute('aria-checked', 'false');
     });
 
-    test('Switch disabled: Tab его не берёт, пробел не переключает', async ({ page }) => {
+    test('Switch disabled: Tab skips it, space does not toggle', async ({ page }) => {
       const target = item(page, 'Switch / выключен / disabled').getByRole('switch');
 
       await expect(target).toBeDisabled();
@@ -234,7 +234,7 @@ for (const theme of THEMES) {
     });
 
     // A radio group needs the arrow held down, or the press is not handled in time.
-    test('SegmentedControl: Tab берёт выбранный сегмент, стрелки меняют выбор', async ({
+    test('SegmentedControl: Tab takes the selected segment, arrows change the choice', async ({
       page,
     }) => {
       const group = item(page, 'SegmentedControl / normal').getByRole('radiogroup');
@@ -251,7 +251,7 @@ for (const theme of THEMES) {
       await expect(select).toHaveAttribute('aria-checked', 'true');
     });
 
-    test('RadioCard: Tab берёт выбранную карточку, стрелки меняют выбор', async ({ page }) => {
+    test('RadioCard: Tab takes the selected card, arrows change the choice', async ({ page }) => {
       const group = item(page, 'RadioCard / normal').getByRole('radiogroup');
       const png = group.getByRole('radio', { name: /PNG image/ });
       const svg = group.getByRole('radio', { name: /SVG image/ });
@@ -264,7 +264,7 @@ for (const theme of THEMES) {
       await expect(svg).toBeFocused();
     });
 
-    test('Icon: декоративный значок не получает фокус и скрыт от чтения, подписанный имеет имя', async ({
+    test('Icon: a decorative icon takes no focus and is hidden from screen readers, a labelled one has a name', async ({
       page,
     }) => {
       const decorative = item(page, 'Icon / settings').locator('svg');
@@ -284,7 +284,7 @@ for (const theme of THEMES) {
       expect(focusable).toBe(0);
     });
 
-    test('обход Tab по всей галерее: нет ловушки, достигнуты все интерактивные элементы, отключённые пропущены', async ({
+    test('Tab through the whole gallery: no trap, every interactive element is reached, disabled ones are skipped', async ({
       page,
     }) => {
       const expected = await countExpectedStops(page);
@@ -297,7 +297,7 @@ for (const theme of THEMES) {
 
       expect(
         isTrapped,
-        `Tab не вышел из галереи за ${limit} нажатий (ловушка клавиатуры), последние остановки: ${[...new Set(reached.slice(-5).map((stop) => stop.where))].join(' | ')}`,
+        `expected Tab to leave the gallery, but it did not in ${limit} presses (keyboard trap); last stops: ${[...new Set(reached.slice(-5).map((stop) => stop.where))].join(' | ')}`,
       ).toBe(false);
       expect(reached.filter((stop) => stop.disabled)).toEqual([]);
       expect(reached.filter((stop) => stop.role !== 'radio').length).toBeGreaterThanOrEqual(
@@ -314,12 +314,12 @@ for (const theme of THEMES) {
 // The gallery shows Dialog and Tooltip only inline; live behaviour is checked on real components mounted by
 // live-harness.js.
 for (const theme of THEMES) {
-  test.describe(`Dialog и Tooltip с клавиатуры, тема ${theme}`, () => {
+  test.describe(`Dialog and Tooltip from the keyboard, ${theme} theme`, () => {
     test.beforeEach(async ({ page }) => {
       await openLive(page, theme);
     });
 
-    test('Dialog: Enter открывает, фокус внутри, Tab не выходит, Escape закрывает и возвращает фокус', async ({
+    test('Dialog: Enter opens, the focus is inside, Tab does not leave, Escape closes and returns the focus', async ({
       page,
     }) => {
       const trigger = page.getByRole('button', { name: 'Open dialog' });
@@ -338,7 +338,7 @@ for (const theme of THEMES) {
         await page.keyboard.press('Tab');
         expect(
           await dialog.evaluate((element) => element.contains(document.activeElement)),
-          `Tab №${i + 1} вывел фокус из окна`,
+          `Tab press ${i + 1} took the focus out of the dialog`,
         ).toBe(true);
       }
 
@@ -350,7 +350,9 @@ for (const theme of THEMES) {
       await expect(trigger).toBeFocused();
     });
 
-    test('Dialog: кнопка «Cancel» закрывает окно Enter-ом и возвращает фокус', async ({ page }) => {
+    test('Dialog: the "Cancel" button closes the dialog on Enter and returns the focus', async ({
+      page,
+    }) => {
       const trigger = page.getByRole('button', { name: 'Open dialog' });
 
       await trigger.focus();
@@ -364,7 +366,7 @@ for (const theme of THEMES) {
       await expect(trigger).toBeFocused();
     });
 
-    test('Tooltip: появляется по фокусу Tab, исчезает по Escape и когда фокус уходит', async ({
+    test('Tooltip: appears on Tab focus, goes away on Escape and when the focus leaves', async ({
       page,
     }) => {
       const anchor = page.getByRole('button', { name: 'Undo' });

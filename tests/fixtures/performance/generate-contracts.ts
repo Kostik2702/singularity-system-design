@@ -184,7 +184,7 @@ interface Subject {
 /** `count` must not exceed the number of codes; descriptions depend on the seed */
 function manyResponses(random: Random, { id, resource }: Subject, count: number) {
   if (count > STATUSES.length) {
-    throw new Error(`ответов не больше ${STATUSES.length}`);
+    throw new Error(`no more than ${STATUSES.length} responses`);
   }
 
   return Array.from({ length: count }, (_, i) => ({
@@ -300,7 +300,7 @@ function withId(text: string, schemaId: string): string {
   const line = `  "id": ${JSON.stringify(DEFAULT_SCHEMA_ID)},\n`;
 
   if (!text.includes(line)) {
-    throw new Error('эталон: нет строки id схемы');
+    throw new Error('reference: the schema id line is missing');
   }
 
   return text.replace(line, `  "id": ${JSON.stringify(schemaId)},\n`);

@@ -132,7 +132,7 @@ function confirmDelete(world: World) {
   );
 }
 
-describe('begun over the open schema during a creation (SSD-905)', () => {
+describe('begun over the open schema during a creation', () => {
   it('a name field stays with its letters, the new schema waits in the list', async () => {
     const world = await open();
     const write = await creating(world);
@@ -191,7 +191,7 @@ describe('begun over the open schema during a creation (SSD-905)', () => {
   });
 });
 
-describe('the second "+" during a creation (SSD-905)', () => {
+describe('the second "+" during a creation', () => {
   it('its field opens once the new schema is in the list, over the open one', async () => {
     const world = await open();
     const write = await creating(world);
@@ -316,7 +316,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
     expect(field()).toBeNull();
   });
 
-  it('the second click of a double one is not a second "+" (G-35)', async () => {
+  it('the second click of a double one is not a second "+"', async () => {
     const world = await open();
     const write = holdManifestWrite(world.storage);
 
@@ -370,7 +370,7 @@ describe('the second "+" during a creation (SSD-905)', () => {
   });
 });
 
-describe('the screen with no open schema (SSD-905, G-16)', () => {
+describe('the screen with no open schema', () => {
   it('a name field keeps the new schema closed, and the first one opens after it', async () => {
     const world = await project();
     const hold = () =>

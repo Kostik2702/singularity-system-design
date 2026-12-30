@@ -89,16 +89,14 @@ async function enter(
 }
 
 for (const language of LANGUAGES) {
-  test(`S-1 the file holds another diagram of the project (${language})`, async ({ page }) => {
+  test(`the file holds another diagram of the project (${language})`, async ({ page }) => {
     await enter(page, language, { left: SCHEMA_B, right: SCHEMA_B });
     await expect(page.getByRole('alert')).toHaveText(
       `${OPEN[language]} ${say('schemaFileForeign', language, { path: PATH, owner: 'Оплата' })}`,
     );
   });
 
-  test(`S-1 the file holds a diagram that is not in the project (${language})`, async ({
-    page,
-  }) => {
+  test(`the file holds a diagram that is not in the project (${language})`, async ({ page }) => {
     await enter(page, language, { left: OUTSIDER, right: SCHEMA_B });
     await expect(page.getByRole('alert')).toHaveText(
       `${OPEN[language]} ${say('schemaFileOutsider', language, { path: PATH, owner: 'Чужая' })}`,
@@ -106,7 +104,7 @@ for (const language of LANGUAGES) {
   });
 }
 
-test('S-4 swapped files, the diagram deleted: one yellow bar, closed by its button', async ({
+test('swapped files, the diagram deleted: one yellow bar, closed by its button', async ({
   page,
 }) => {
   await enter(page, 'ru', { left: SCHEMA_B, right: SCHEMA_A });

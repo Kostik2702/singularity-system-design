@@ -88,7 +88,7 @@ function renameField(world: World) {
   return world.user.click(screen.getByRole('button', { name: 'Rename' }));
 }
 
-describe('a window that comes up over a name field (SSD-905, G-39)', () => {
+describe('a window that comes up over a name field', () => {
   it.each([
     ['of a new schema', newField],
     ['of a renaming', renameField],
@@ -186,7 +186,7 @@ describe('a window that comes up over a name field (SSD-905, G-39)', () => {
   });
 });
 
-describe('the second "+" at the close of the window (SSD-905)', () => {
+describe('the second "+" at the close of the window', () => {
   it('is forgotten, and holds till the creation is over: it may not have decided yet', async () => {
     const release = vi.fn();
     const holdOpen = vi.fn<(newer: (closing?: true) => void) => () => void>(() => release);

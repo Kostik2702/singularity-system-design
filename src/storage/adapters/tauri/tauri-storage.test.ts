@@ -273,7 +273,7 @@ describe('tauri storage: plugin errors become StorageError', () => {
 
 // The window has no `fs:allow-remove`; removal is the app's command `remove_entry`, which refuses the roots of the
 // scope. Rust tests prove the refusals; here is what the adapter makes of them.
-describe('tauri storage: remove through remove_entry (SSD-153)', () => {
+describe('tauri storage: remove through remove_entry', () => {
   const storage = createTauriStorage();
 
   beforeEach(() => fake.reset());
@@ -316,7 +316,7 @@ describe('tauri storage: remove through remove_entry (SSD-153)', () => {
 
 // The plugin rejects exists/stat outside $DOCUMENT and $CONFIG, the home folder included. Without ~/Documents or
 // ~/.config the climb to an existing ancestor reaches $HOME, and that rejection must not fail.
-describe('tauri storage: first run without ~/Documents and ~/.config (SSD-86)', () => {
+describe('tauri storage: first run without ~/Documents and ~/.config', () => {
   const storage = createTauriStorage();
   const GRANTED = ['/home/u/Documents', '/home/u/.config'];
   const outsideGrant = (path: string): boolean =>
@@ -419,7 +419,7 @@ describe('tauri storage: atomic write', () => {
   });
 });
 
-describe('tauri storage: a long text (NFR-21b)', () => {
+describe('tauri storage: a long text', () => {
   const storage = createTauriStorage();
   // 12 Mi characters of 2 and 3 bytes: the encoding of it is longer than one slice (ASCII alone is too quick)
   const long = 'я€'.repeat(6 << 20);
@@ -513,7 +513,7 @@ describe('tauri storage: a long text (NFR-21b)', () => {
   });
 });
 
-describe('tauri storage: the changes of one path go in the order of the calls (SSD-618)', () => {
+describe('tauri storage: the changes of one path go in the order of the calls', () => {
   const storage = createTauriStorage();
   // 1 Mi characters and a little more: longer than the threshold of the sliced encoding, so the write is pending
   const long = 'я€'.repeat((1 << 19) + 1000);

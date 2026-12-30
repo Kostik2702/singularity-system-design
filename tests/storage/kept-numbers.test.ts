@@ -271,7 +271,7 @@ function renamedNodeC(text: string, name: string) {
   return text.replace('"name": "C"', `"name": "${name}"`);
 }
 
-describe('S-1: an edit of a neighbour node changes nothing else in the file', () => {
+describe('an edit of a neighbour node changes nothing else in the file', () => {
   it.each(PLACES)('%s', async (place) => {
     const world = await openWorld((id) => pretty(docOf(id, [place])));
 
@@ -286,7 +286,7 @@ describe('S-1: an edit of a neighbour node changes nothing else in the file', ()
   });
 });
 
-describe('S-2: an action with the same element, a save and another opening', () => {
+describe('an action with the same element, a save and another opening', () => {
   const contract = { id: 'k', form: 'http', method: 'GET', path: '/x' };
   const tech = (world: World, value: string) =>
     world.do({
@@ -401,7 +401,7 @@ describe('S-2: an action with the same element, a save and another opening', () 
   });
 });
 
-describe('S-3: a rename of the schema keeps its numbers', () => {
+describe('a rename of the schema keeps its numbers', () => {
   const crlf = (id: string) => `\uFEFF${pretty(docOf(id)).replaceAll('\n', '\r\n')}`;
 
   it.each([
@@ -421,7 +421,7 @@ describe('S-3: a rename of the schema keeps its numbers', () => {
   });
 });
 
-it('S-4: edits of a schema removed in another window are saved with its numbers', async () => {
+it('edits of a schema removed in another window are saved with its numbers', async () => {
   const world = await openWorld();
   let other = unwrap(
     await deleteSchema(
@@ -455,7 +455,7 @@ it('S-4: edits of a schema removed in another window are saved with its numbers'
   );
 });
 
-describe('S-5: project.json keeps the numbers at every write', () => {
+describe('project.json keeps the numbers at every write', () => {
   const contracts = (id: string) => ({ formatVersion: 1, schemaId: id, edges: {} }) as never;
   const CASES: [
     string,
@@ -535,7 +535,7 @@ describe('S-5: project.json keeps the numbers at every write', () => {
   });
 });
 
-it('S-6: the numbers of the disk and of the memory of the window meet in one project.json', async () => {
+it('the numbers of the disk and of the memory of the window meet in one project.json', async () => {
   const world = await openWorld();
   const gamma = {
     ...entryOf({ id: 'g', file: 'schemas/g.json', name: 'G' }),
@@ -612,7 +612,7 @@ function outcome(result: ReturnType<typeof parseSchemaFile | typeof parseProject
   );
 }
 
-describe('S-8: what «Other properties» and the export show', () => {
+describe('what "Other properties" and the export show', () => {
   const LABELS = {
     nodes: 'Узлы',
     edges: 'Связи',
@@ -651,7 +651,7 @@ describe('S-8: what «Other properties» and the export show', () => {
     },
   );
 
-  it('S-7 below the window: an unknown key of the node, the props of an edge', () => {
+  it('below the window: an unknown key of the node, the props of an edge', () => {
     const { data } = read(
       small({
         node: ',"ext":{"l":[1e400,-0]}',
@@ -671,7 +671,7 @@ describe('S-8: what «Other properties» and the export show', () => {
   });
 });
 
-describe('S-9: one name at its own place and at another', () => {
+describe('one name at its own place and at another', () => {
   const layout = ({ entry = '"x":0,"y":0', bend = '"x":1,"y":1', edge = '', rest = '' } = {}) =>
     `{"nodes":{"n":{${entry}}},"edges":{"e":{"waypoints":[{${bend}}]${edge}}}${rest}}`;
   const withEdge = (own = '', at = layout()) => small({ edges: edgeText(own), layout: at });
@@ -784,7 +784,7 @@ async function expectRefused(text: string, reason: string[]) {
   expect(bytes).toEqual(new TextEncoder().encode(text));
 }
 
-describe('S-10: a number at a known place is refused as before', () => {
+describe('a number at a known place is refused as before', () => {
   it.each([
     ['name', small({ name: '1e400' }), 'name'],
     ['props', small({ props: '1e400' }), 'nodes[0].props'],
@@ -811,7 +811,7 @@ describe('S-10: a number at a known place is refused as before', () => {
   });
 });
 
-it('S-11: files without such numbers are read and written as before', async () => {
+it('files without such numbers are read and written as before', async () => {
   const odd = {
     '12345678901234567890': '1e400',
     json: `{"a": "\\"", "b": 12345678901234567890}`,
@@ -852,7 +852,7 @@ it('S-11: files without such numbers are read and written as before', async () =
   expect(await again.disk()).toBe(renamedNodeC(file(written)(again.firstEntry.id), 'C2'));
 });
 
-describe('S-12: an unusual file with a dangerous number', () => {
+describe('an unusual file with a dangerous number', () => {
   const lines = ['{', '"formatVersion":1,', `"a":${BIG},`, '"b":-0,', '"c":1,', '"d":1,'];
   const broken = [...lines, '"e":1e400x', '}'];
 
@@ -999,7 +999,7 @@ it('a schema of 500 nodes and 700 edges: a number of its own at every place, all
   expect(written).toHaveLength(lines.length);
 });
 
-describe('S-13: a file with the key of the mark is not opened and not written', () => {
+describe('a file with the key of the mark is not opened and not written', () => {
   it.each([
     ['props, a number in it', small({ props: `{"o":{${MARK_KEY}:"1e400"}}` }), 'nodes[0].props.o'],
     ['props, a word in it', small({ props: `{"o":{${MARK_KEY}:"привет"}}` }), 'nodes[0].props.o'],
@@ -1050,7 +1050,7 @@ describe('S-13: a file with the key of the mark is not opened and not written', 
   );
 });
 
-describe('S-14: the name of the mark that is not a key, and the order of the reasons', () => {
+describe('the name of the mark that is not a key, and the order of the reasons', () => {
   it.each([
     ['a text', small({ description: MARK_KEY, props: `{"v":${MARK_KEY},"z":-0}` }), MARK_KEY],
     [
@@ -1076,7 +1076,7 @@ describe('S-14: the name of the mark that is not a key, and the order of the rea
   });
 });
 
-it('S-15: the key of the mark came into project.json while the project is open', async () => {
+it('the key of the mark came into project.json while the project is open', async () => {
   const world = await openWorld();
   const broken = world.manifest.replace(
     '"list": [',
@@ -1097,7 +1097,7 @@ it('S-15: the key of the mark came into project.json while the project is open',
   await world.expectManifest(world.firstEntry, world.secondEntry);
 });
 
-describe('S-16: a file of an older version is read as JSON.parse reads it', () => {
+describe('a file of an older version is read as JSON.parse reads it', () => {
   type Raw = Record<string, unknown> & { nodes: { props: RawRecord }[] };
   const onProps = (change: (props: RawRecord) => RawRecord) => (raw: RawRecord) => {
     const { nodes } = raw as Raw;
@@ -1163,7 +1163,7 @@ describe('S-16: a file of an older version is read as JSON.parse reads it', () =
   );
 });
 
-describe('S-17: an id equal to the name of the mark', () => {
+describe('an id equal to the name of the mark', () => {
   it.each([
     ['a node', small({ nodeId: MARK_KEY }), 'nodes[0].id'],
     ['an edge', small({ edges: edgeText('', '{"node":"m"}', MARK_KEY) }), 'edges[0].id'],
@@ -1715,7 +1715,7 @@ const projectKind = {
   write: (data: never) => serializeProject(data),
 };
 
-describe('S-18: random files against the reference of the test', () => {
+describe('random files against the reference of the test', () => {
   it.each([
     [
       'a schema file with dangerous numbers',

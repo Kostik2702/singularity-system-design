@@ -114,8 +114,8 @@ async function dragBlank(page: Page, isShiftHeld = false) {
   }
 }
 
-test.describe('UX-04: рамка и плашка', () => {
-  test('К1: панорама мышью сдвигает лист, выделение цело, плашка один раз и уходит', async ({
+test.describe('selection box and notice', () => {
+  test('a mouse pan moves the sheet, keeps the selection, the notice shows once and goes away', async ({
     page,
   }) => {
     const { first } = await threeNodes(page);
@@ -136,7 +136,7 @@ test.describe('UX-04: рамка и плашка', () => {
     await expect(hint(page)).toHaveCount(0);
   });
 
-  test('К1-: колесо (панорама и Ctrl+колесо) плашку не вызывает и не тратит её', async ({
+  test('the wheel (pan and Ctrl+wheel) neither raises the notice nor uses it up', async ({
     page,
   }) => {
     // Nothing moves the view before the wheel: a move made by code would use up the hint before the gesture.
@@ -151,16 +151,14 @@ test.describe('UX-04: рамка и плашка', () => {
     await page.mouse.wheel(0, -120);
     await page.keyboard.up('Control');
     await nextTwoFrames(page);
-    expect(await viewportStyle(page), 'контроль: колесо сдвинуло/масштабировало').not.toBe(before);
+    expect(await viewportStyle(page), 'control: the wheel moved or zoomed').not.toBe(before);
     await expect(hint(page)).toHaveCount(0);
     // Control of the same query: a real pan by mouse shows the hint, so the wheel has not used it up.
     await dragBlank(page);
     await expect(hint(page)).toBeVisible();
   });
 
-  test('К2: Shift+перетаскивание выделяет рамкой, плашки нет, и после неё тоже', async ({
-    page,
-  }) => {
+  test('Shift+drag selects with a box, no notice, nor after it', async ({ page }) => {
     const { first, second, third } = await threeNodes(page);
     const box = (await canvasOf(page).boundingBox())!;
     const firstBox = (await first.boundingBox())!;
@@ -187,13 +185,13 @@ test.describe('UX-04: рамка и плашка', () => {
   });
 });
 
-test.describe('UX-04: Shift+клик и мультивыбор', () => {
+test.describe('Shift+click and multiple selection', () => {
   // On macOS Ctrl+click is the system right click (contextmenu), so the key depends on the platform of the runner.
   const MULTI_KEYS =
     process.platform === 'darwin' ? ['Shift', 'Meta'] : ['Shift', 'Control', 'Meta'];
 
   for (const key of MULTI_KEYS) {
-    test(`К3 (${key}): клик A, ${key}+клик B — оба; ${key}+клик A — остаётся B`, async ({
+    test(`(${key}): click A, ${key}+click B selects both; ${key}+click A leaves B`, async ({
       page,
     }) => {
       const { first, second, third } = await threeNodes(page);
@@ -210,7 +208,7 @@ test.describe('UX-04: Shift+клик и мультивыбор', () => {
     });
   }
 
-  test('К3-: Shift+клик по связи добавляет её к выделенному узлу', async ({ page }) => {
+  test('Shift+click on an edge adds it to the selected node', async ({ page }) => {
     const { first } = await threeNodes(page);
 
     await selectNode(page, first);
@@ -227,7 +225,7 @@ test.describe('UX-04: Shift+клик и мультивыбор', () => {
     await expect(first).toHaveAttribute('data-selected', 'true');
   });
 
-  test('Риск: Shift+нажатие на узел и протяжка — рамка (как на BASE), узел не сдвигается', async ({
+  test('risk: Shift+press on a node and drag makes a selection box (as on BASE), the node stays', async ({
     page,
   }) => {
     const { first, second } = await threeNodes(page);
@@ -251,9 +249,9 @@ test.describe('UX-04: Shift+клик и мультивыбор', () => {
   });
 });
 
-test.describe('UX-04: Cmd/Ctrl+A', () => {
+test.describe('Cmd/Ctrl+A', () => {
   for (const modifier of ['Control', 'Meta']) {
-    test(`К4 (${modifier}+A): выделены все узлы и связи, текст интерфейса не выделен`, async ({
+    test(`(${modifier}+A): all nodes and edges are selected, interface text is not`, async ({
       page,
     }) => {
       await threeNodes(page);
@@ -265,7 +263,7 @@ test.describe('UX-04: Cmd/Ctrl+A', () => {
     });
   }
 
-  test('К4 (ControlOrMeta, раскладка ru: key=ф, code=KeyA)', async ({ page }) => {
+  test('(ControlOrMeta, ru layout: key="ф", code=KeyA)', async ({ page }) => {
     await threeNodes(page);
 
     await page.evaluate(() => {
@@ -277,7 +275,7 @@ test.describe('UX-04: Cmd/Ctrl+A', () => {
     await expect(selectedNodes(page)).toHaveCount(3);
   });
 
-  test('К5: Ctrl+A в поле «Название» выделяет текст поля, выделение листа цело', async ({
+  test('Ctrl+A in the "Title" field selects the field text, the sheet selection stays', async ({
     page,
   }) => {
     const { first } = await threeNodes(page);
@@ -300,7 +298,7 @@ test.describe('UX-04: Cmd/Ctrl+A', () => {
     expect(selection[2]).toBeGreaterThan(0);
   });
 
-  test('К6: с открытым диалогом настроек Ctrl/Cmd+A выделения листа не меняет', async ({
+  test('with the settings dialog open Ctrl/Cmd+A does not change the sheet selection', async ({
     page,
   }) => {
     const { first } = await threeNodes(page);
@@ -318,8 +316,8 @@ test.describe('UX-04: Cmd/Ctrl+A', () => {
   });
 });
 
-test.describe('UX-04: масштаб с клавиатуры', () => {
-  test('К10: Cmd/Ctrl+= / − / 0 и Shift+1, страница не масштабируется', async ({ page }) => {
+test.describe('keyboard zoom', () => {
+  test('Cmd/Ctrl+= / − / 0 and Shift+1, the page is not zoomed', async ({ page }) => {
     await threeNodes(page);
     const pageZoomBefore = await pageZoom(page);
     const zoomBefore = await zoom(page);
@@ -342,7 +340,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     expect(await pageZoom(page)).toEqual(pageZoomBefore);
   });
 
-  test('К10 (раскладка): code=Equal/Minus/Digit0 при key кириллицы или иной', async ({ page }) => {
+  test('(layout): code=Equal/Minus/Digit0 with a Cyrillic or other key', async ({ page }) => {
     await threeNodes(page);
     const fire = (key: string, code: string) =>
       page.evaluate(
@@ -367,7 +365,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await expect.poll(() => zoom(page)).toBe(100);
   });
 
-  test('К10 (решение лида): в поле и под диалогом сочетания не масштабируют ни страницу, ни лист; Shift+1 в поле — ввод', async ({
+  test('in a field and under a dialog shortcuts zoom neither page nor sheet; Shift+1 in a field types', async ({
     page,
   }) => {
     const { first } = await threeNodes(page);
@@ -415,7 +413,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     expect(await pageZoom(page)).toEqual(pageZoomBefore);
   });
 
-  test('К11: границы 25 % и 200 %: «−»/«+» отключаются', async ({ page }) => {
+  test('limits 25 % and 200 %: "−"/"+" are disabled', async ({ page }) => {
     await threeNodes(page);
     const zoomOut = byTestId(page, 'zoom-out');
     const zoomIn = byTestId(page, 'zoom-in');
@@ -435,7 +433,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     expect(await zoom(page)).toBe(200);
   });
 
-  test('К11: колесо за границу — тоже отключает кнопку', async ({ page }) => {
+  test('the wheel past a limit also disables the button', async ({ page }) => {
     await threeNodes(page);
     const canvasBox = (await canvasOf(page).boundingBox())!;
 
@@ -451,7 +449,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await expect(byTestId(page, 'zoom-out')).toBeDisabled();
   });
 
-  test('К12: 30 узлов на 3000×2000, «Показать всё» — все узлы в холсте', async ({ page }) => {
+  test('30 nodes on 3000×2000, "Show all": all nodes are in the canvas', async ({ page }) => {
     await openEmptySheet(page, { project: 'Fit', url: '/?storage=session' });
     const found = [] as unknown[];
     const layout: Record<string, { x: number; y: number }> = {};
@@ -499,7 +497,7 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
     await page.screenshot({ path: 'test-results-fit-25.png' });
   });
 
-  test('Точки фона: 25 % и 50 % (скриншоты), 100 % — есть', async ({ page }) => {
+  test('background dots: 25 % and 50 % (screenshots), present at 100 %', async ({ page }) => {
     await threeNodes(page);
     const dots = page.locator('.react-flow__background');
 
@@ -521,8 +519,8 @@ test.describe('UX-04: масштаб с клавиатуры', () => {
   });
 });
 
-test.describe('UX-04: выделение всего на большом листе', () => {
-  test('Риск: Ctrl/Cmd+A на 500 узлах и 700 связях — инспектор «Выбрано N», время в лог', async ({
+test.describe('select all on a large sheet', () => {
+  test('risk: Ctrl/Cmd+A on 500 nodes and 700 edges: the inspector says "Выбрано N", the time is logged', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -545,10 +543,8 @@ test.describe('UX-04: выделение всего на большом лист
   });
 });
 
-test.describe('UX-04: повтор', () => {
-  test('Ctrl+Y повторяет отменённое действие на любой платформе; Cmd+Y не повторяет', async ({
-    page,
-  }) => {
+test.describe('redo', () => {
+  test('Ctrl+Y redoes an undone action on any platform; Cmd+Y does not', async ({ page }) => {
     await openEmptySheet(page, { project: 'Redo' });
     await dropNode(page, 'service', { x: 300, y: 300 });
     await byTestId(page, 'btn-undo').click();

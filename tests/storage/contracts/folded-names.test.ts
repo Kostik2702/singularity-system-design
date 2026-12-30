@@ -69,7 +69,7 @@ const FOLDS = [
   ['capital sharp s / ß', 'ẞ', 'ß'],
 ] as const;
 
-describe.each(FOLDS)('R2-C the open, %s', (_label, letter, folded) => {
+describe.each(FOLDS)('the open, %s', (_label, letter, folded) => {
   for (const [entry, onDisk] of [
     [letter, folded],
     [folded, letter],
@@ -127,7 +127,7 @@ describe.each(FOLDS)('R2-C the open, %s', (_label, letter, folded) => {
   }
 });
 
-describe.each(FOLDS)('R2-D deleteSchema, %s', (_label, letter, folded) => {
+describe.each(FOLDS)('deleteSchema, %s', (_label, letter, folded) => {
   for (const [live, gone] of [
     [letter, folded],
     [folded, letter],
@@ -162,7 +162,7 @@ describe.each(FOLDS)('R2-D deleteSchema, %s', (_label, letter, folded) => {
   }
 });
 
-describe('R2-D control: a name that does not fold is removed with its schema', () => {
+describe('control: a name that does not fold is removed with its schema', () => {
   it('[memory] delete "schemas/bq", live "schemas/bz.json": bq.contracts.json is removed', async () => {
     const world = await createWorld('memory');
     const project = await createProjectWithFiles(world, ['schemas/bq', 'schemas/bz.json']);
@@ -204,7 +204,7 @@ const ASCII_FOLDS = [
   ['capital sharp s', 'cẞ', 'css'],
 ] as const;
 
-describe.each(ASCII_FOLDS)('R2-N createSchema, %s', (_label, entryStem, title) => {
+describe.each(ASCII_FOLDS)('createSchema, %s', (_label, entryStem, title) => {
   it(`[memory] entry "schemas/${entryStem}.json": a new schema "${title}" gets neither ${title}.json nor its C`, async () => {
     const world = await createWorld('memory');
     const project = await createProjectWithFiles(world, [`schemas/${entryStem}.json`]);
@@ -232,7 +232,7 @@ describe.each(ASCII_FOLDS)('R2-N createSchema, %s', (_label, entryStem, title) =
   });
 });
 
-describe('R2-O observation (safe side of (H)): dotless i folds in the key, not on APFS', () => {
+describe('observation (the safe side): dotless i folds in the key, not on APFS', () => {
   it('[memory] live "schemas/dı.json", delete "schemas/di": di.contracts.json is kept (removes less)', async () => {
     const world = await createWorld('memory');
     const project = await createProjectWithFiles(world, [
@@ -268,7 +268,7 @@ describe('R2-O observation (safe side of (H)): dotless i folds in the key, not o
 describe.each([
   ['sharp s', 'ß', 'ss'],
   ['long s', 'ſ', 's'],
-] as const)('R2-P single place of the rule, %s', (_label, letter, folded) => {
+] as const)('single place of the rule, %s', (_label, letter, folded) => {
   it(`[memory] freeSchemaStem: schema file "schemas/e${letter}.json" on disk, no entry: "e${folded}" gets another file`, async () => {
     const world = await createWorld('memory');
     const project = await createProjectWithFiles(world, []);
@@ -281,7 +281,7 @@ describe.each([
     expect(made.manifest.schemas[0]!.file).not.toBe(`schemas/e${folded}.json`);
   });
 
-  it(`[memory] the open: "schemas/f${letter}.json" on disk, no entry: "f${folded}.contracts.json" is kept (3.2.2 X.json exists)`, async () => {
+  it(`[memory] the open: "schemas/f${letter}.json" on disk, no entry: "f${folded}.contracts.json" is kept`, async () => {
     const world = await createWorld('memory');
 
     await createProjectWithFiles(world, []);

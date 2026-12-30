@@ -19,7 +19,7 @@ beforeAll(() => {
 });
 
 describe('Tooltip', () => {
-  it('появляется при фокусе и связана с элементом', async () => {
+  it('appears on focus and is linked to the element', async () => {
     render(
       <Tooltip content="Undo last change">
         <Button>Undo</Button>
@@ -36,7 +36,7 @@ describe('Tooltip', () => {
     );
   });
 
-  it('скрывается по Esc', async () => {
+  it('hides on Esc', async () => {
     render(
       <Tooltip content="Undo last change">
         <Button>Undo</Button>
@@ -48,7 +48,7 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
-  it('не открывается, когда фокус поставили не клавишей Tab (возврат фокуса после диалога)', async () => {
+  it('does not open when focus was not set by Tab (focus returned after a dialog)', async () => {
     render(
       <Tooltip content="Undo last change">
         <Button>Undo</Button>
@@ -60,7 +60,7 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
-  it('при наведении указателя показывается как раньше', async () => {
+  it('shows on pointer hover as before', async () => {
     render(
       <Tooltip content="Undo last change">
         <Button>Undo</Button>
@@ -70,7 +70,7 @@ describe('Tooltip', () => {
     expect((await screen.findByRole('tooltip')).textContent).toBe('Undo last change');
   });
 
-  it('inline и open показывают подсказку сразу', () => {
+  it('inline and open show the tooltip at once', () => {
     render(
       <Tooltip isInline open content="Hint">
         <Button>Go</Button>

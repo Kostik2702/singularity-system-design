@@ -62,22 +62,22 @@ async function expectGhostsClear(page: Page, what: string): Promise<Box> {
 
     expect(
       isOverlapping(ghostBox, labelBox),
-      `${what}: заготовка ${i} не под подписью ${JSON.stringify(labelBox)}`,
+      `${what}: ghost bend ${i} is not under the label ${JSON.stringify(labelBox)}`,
     ).toBe(false);
   }
 
   return labelBox;
 }
 
-test.describe('SSD-427 размер подписи и заготовки изломов', () => {
-  test('W1: имя заменено, связь снята, выделена снова — заготовки обходят подпись нового размера', async ({
+test.describe('label size and ghost bends', () => {
+  test('the name replaced, the edge deselected and selected again: ghost bends avoid the label of the new size', async ({
     page,
   }) => {
     await twoNodes(page);
     const small = await (async () => {
       await selectEdge(page);
 
-      return expectGhostsClear(page, 'до переименования');
+      return expectGhostsClear(page, 'before the rename');
     })();
 
     await byTestId(page, 'inspector-name').fill(LONG);
@@ -85,12 +85,12 @@ test.describe('SSD-427 размер подписи и заготовки изл�
     await blank(page);
     await expect(ghosts(page)).toHaveCount(0);
     await selectEdge(page);
-    const big = await expectGhostsClear(page, 'после переименования и выделения');
+    const big = await expectGhostsClear(page, 'after the rename and selection');
 
-    expect(big.height, 'контроль: подпись выросла в высоту').toBeGreaterThan(small.height * 2);
+    expect(big.height, 'control: the label grew in height').toBeGreaterThan(small.height * 2);
   });
 
-  test('W2: имя меняется ВНЕ выделения (отмена и повтор при снятой связи) — заготовки по новому размеру', async ({
+  test('the name changes outside selection (undo and redo while deselected): ghost bends follow the new size', async ({
     page,
   }) => {
     await twoNodes(page);
@@ -105,19 +105,22 @@ test.describe('SSD-427 размер подписи и заготовки изл�
     await expect(labelOf(page)).toHaveText(LONG);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'false');
     await selectEdge(page);
-    const big = await expectGhostsClear(page, 'имя сменено без выделения');
+    const big = await expectGhostsClear(page, 'the name changed without selection');
 
-    expect(big.height, 'контроль: подпись многострочная').toBeGreaterThan(40);
+    expect(big.height, 'control: the label is multiline').toBeGreaterThan(40);
   });
 
-  for (const when of ['пока связь выделена', 'пока связь снята, затем выделена'] as const) {
-    test(`W3: размер подписи меняется без смены текста (стиль) — ${when}`, async ({ page }) => {
+  for (const when of [
+    'while the edge is selected',
+    'while the edge is deselected, then selected',
+  ] as const) {
+    test(`the label size changes without a text change (style): ${when}`, async ({ page }) => {
       await twoNodes(page);
       await selectEdge(page);
       await byTestId(page, 'inspector-name').fill(LONG);
       await expect(labelOf(page)).toHaveText(LONG);
 
-      if (when === 'пока связь снята, затем выделена') {
+      if (when === 'while the edge is deselected, then selected') {
         await blank(page);
       }
 
@@ -127,10 +130,10 @@ test.describe('SSD-427 размер подписи и заготовки изл�
         content: '[data-testid=canvas-edge-label]{font-size:22px !important}',
       });
       await expect
-        .poll(async () => (await labelOf(page).boundingBox())!.height, 'контроль: подпись выросла')
+        .poll(async () => (await labelOf(page).boundingBox())!.height, 'control: the label grew')
         .toBeGreaterThan(before.height * 1.3);
 
-      if (when === 'пока связь снята, затем выделена') {
+      if (when === 'while the edge is deselected, then selected') {
         await selectEdge(page);
       }
 
@@ -141,11 +144,11 @@ test.describe('SSD-427 размер подписи и заготовки изл�
             requestAnimationFrame(() => requestAnimationFrame(() => done())),
           ),
       );
-      await expectGhostsClear(page, `стиль, ${when}`);
+      await expectGhostsClear(page, `style, ${when}`);
     });
   }
 
-  test('W5: подпись без наблюдателя (связь не выделена) меняет размер стилем, затем связь выделена — размер свежий', async ({
+  test('an unobserved label (edge not selected) is resized by style, then the edge is selected: the size is fresh', async ({
     page,
   }) => {
     await twoNodes(page);
@@ -163,7 +166,7 @@ test.describe('SSD-427 размер подписи и заготовки изл�
       content: '[data-testid=canvas-edge-label]{font-size:22px !important}',
     });
     await expect
-      .poll(async () => (await labelOf(page).boundingBox())!.height, 'контроль: подпись выросла')
+      .poll(async () => (await labelOf(page).boundingBox())!.height, 'control: the label grew')
       .toBeGreaterThan(before.height * 1.3);
     await selectEdge(page);
     await page.evaluate(
@@ -172,6 +175,6 @@ test.describe('SSD-427 размер подписи и заготовки изл�
           requestAnimationFrame(() => requestAnimationFrame(() => done())),
         ),
     );
-    await expectGhostsClear(page, 'стиль при снятой связи, затем выделение');
+    await expectGhostsClear(page, 'style while deselected, then selection');
   });
 });

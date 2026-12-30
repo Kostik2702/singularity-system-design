@@ -109,8 +109,8 @@ async function selectEdge(page: Page): Promise<void> {
 async function firstLegGhostSpot(page: Page): Promise<Point> {
   const corners = await readCorners(page);
 
-  expect(corners.length, `Z-линия: 4 угла, получено ${JSON.stringify(corners)}`).toBe(4);
-  expect(corners[0]!.y, 'первый отрезок горизонтален').toBe(corners[1]!.y);
+  expect(corners.length, `Z line: 4 corners, got ${JSON.stringify(corners)}`).toBe(4);
+  expect(corners[0]!.y, 'the first segment is horizontal').toBe(corners[1]!.y);
 
   return { x: Math.round((corners[0]!.x + corners[1]!.x) / 2 / GRID) * GRID, y: corners[0]!.y };
 }
@@ -135,19 +135,19 @@ async function handlePoints(page: Page): Promise<Point[]> {
 
 test.use({ locale: 'en-US' });
 
-test.describe('UX-03 заготовки изломов', () => {
-  for (const target of ['лист', 'подпись', 'линия+5px'] as const) {
-    test(`G1 (кр.1): двойной щелчок — ${target} — не зумит`, async ({ page }) => {
+test.describe('ghost bends', () => {
+  for (const target of ['sheet', 'label', 'line+5px'] as const) {
+    test(`a double click (${target}) does not zoom`, async ({ page }) => {
       await twoNodes(page);
       const zoomBefore = await zoom(page);
       const viewportBefore = await viewportStyle(page);
       let point: Point;
 
-      if (target === 'лист') {
+      if (target === 'sheet') {
         const box = (await byTestId(page, 'canvas').boundingBox())!;
 
         point = { x: box.x + box.width - 60, y: box.y + 60 };
-      } else if (target === 'подпись') {
+      } else if (target === 'label') {
         point = await centreOfLocator(labelOf(page));
       } else {
         const spot = await onLine(page, 0.35);
@@ -157,14 +157,16 @@ test.describe('UX-03 заготовки изломов', () => {
 
       await page.mouse.dblclick(point.x, point.y);
       await frames(page, 30);
-      expect(await viewportStyle(page), `${target}: transform листа после двойного щелчка`).toBe(
+      expect(await viewportStyle(page), `${target}: the sheet transform after a double click`).toBe(
         viewportBefore,
       );
       expect(await zoom(page), `${target}: zoom-level`).toBe(zoomBefore);
     });
   }
 
-  test('G2 (кр.2): двойной щелчок по подписи — ровно один излом, форма та же', async ({ page }) => {
+  test('a double click on the label adds exactly one bend, the shape is the same', async ({
+    page,
+  }) => {
     await twoNodes(page);
     const tokensBefore = await tokens(page);
 
@@ -172,24 +174,24 @@ test.describe('UX-03 заготовки изломов', () => {
     const point = await centreOfLocator(labelOf(page));
 
     await page.mouse.dblclick(point.x, point.y);
-    await expect(bendHandles(page), 'двойной щелчок по подписи добавил излом').toHaveCount(1);
+    await expect(bendHandles(page), 'a double click on the label added a bend').toHaveCount(1);
     await pause(page, CLICK_WINDOW);
-    await expect(bendHandles(page), 'ровно один излом').toHaveCount(1);
-    expect(await tokens(page), 'форма до и после').toEqual(tokensBefore);
+    await expect(bendHandles(page), 'exactly one bend').toHaveCount(1);
+    expect(await tokens(page), 'the shape before and after').toEqual(tokensBefore);
     expect(await zoom(page)).toBe('100%');
   });
 
-  test('G3 (кр.3): заготовки у выделенной — по одной на отрезок; у невыделенной нет; с изломами есть', async ({
+  test('ghosts on a selected edge: one per segment; none on an unselected one; present with bends', async ({
     page,
   }) => {
     await twoNodes(page);
     // Control of the «no ghosts» query: the same locator finds them after the selection.
-    await expect(ghosts(page), 'невыделенная связь без заготовок').toHaveCount(0);
+    await expect(ghosts(page), 'an unselected edge has no ghost bends').toHaveCount(0);
     await selectEdge(page);
-    await expect(ghosts(page), 'по одной заготовке на отрезок Z-линии (3)').toHaveCount(3);
+    await expect(ghosts(page), 'one ghost bend per segment of the Z line').toHaveCount(3);
     await expect(ghosts(page).first()).toBeVisible();
     await blank(page);
-    await expect(ghosts(page), 'после снятия выделения заготовок нет').toHaveCount(0);
+    await expect(ghosts(page), 'no ghost bends after the selection is cleared').toHaveCount(0);
 
     // Two bends a usual step apart: ghosts stand between the handles and none under a handle.
     for (const fraction of [0.3, 0.7]) {
@@ -203,7 +205,7 @@ test.describe('UX-03 заготовки изломов', () => {
 
     expect(
       count,
-      'заготовок не меньше, чем отрезков у линии с 2 изломами (3)',
+      'no fewer ghost bends than segments of a line with 2 bends',
     ).toBeGreaterThanOrEqual(3);
     const heights = [
       await bendOf(bendHandles(page).nth(0)),
@@ -216,13 +218,13 @@ test.describe('UX-03 заготовки изломов', () => {
       for (const spot of heights) {
         expect(
           Math.hypot(point.x - spot.x, point.y - spot.y),
-          `заготовка ${i} не под ручкой`,
+          `ghost bend ${i} is not under a handle`,
         ).toBeGreaterThanOrEqual(GRID);
       }
     }
   });
 
-  test('G4 (кр.4): клик по заготовке — излом в её координатах (сетка), один Ctrl+Z убирает', async ({
+  test('a click on a ghost makes a bend at its coordinates (grid), one Ctrl+Z removes it', async ({
     page,
   }) => {
     await twoNodes(page);
@@ -235,17 +237,19 @@ test.describe('UX-03 заготовки изломов', () => {
     await page.mouse.click(point.x, point.y);
     expect(
       await bendHandles(page).count(),
-      'сразу после клика излома ещё нет (ждёт второго щелчка)',
+      'right after the click there is no bend yet (waits for a second click)',
     ).toBe(0);
-    await expect(bendHandles(page), 'одиночный клик по заготовке добавил излом').toHaveCount(3);
-    expect(await handlePoints(page), 'излом в точке заготовки, углы Z на месте').toEqual(want);
+    await expect(bendHandles(page), 'a single click on a ghost added a bend').toHaveCount(3);
+    expect(await handlePoints(page), 'the bend is at the ghost point, the Z corners stay').toEqual(
+      want,
+    );
     await pressUndo(page);
     await expect(bendHandles(page)).toHaveCount(0);
-    expect(await tokens(page), 'Ctrl+Z вернул линию').toEqual(tokensBefore);
+    expect(await tokens(page), 'Ctrl+Z brought the line back').toEqual(tokensBefore);
     await expect(edges(page)).toHaveCount(1);
   });
 
-  test('G4b (кр.4, задержка): двойной щелчок по заготовке — ровно один излом; один Ctrl+Z', async ({
+  test('(delay): a double click on a ghost makes exactly one bend; one Ctrl+Z', async ({
     page,
   }) => {
     await twoNodes(page);
@@ -253,25 +257,25 @@ test.describe('UX-03 заготовки изломов', () => {
     const tokensBefore = await tokens(page);
     const spot = await firstLegGhostSpot(page);
 
-    await expect(ghosts(page).first(), 'заготовка первого отрезка на месте').toHaveAttribute(
-      'transform',
-      `translate(${spot.x} ${spot.y})`,
-    );
+    await expect(
+      ghosts(page).first(),
+      'the ghost bend of the first segment is there',
+    ).toHaveAttribute('transform', `translate(${spot.x} ${spot.y})`);
     const want = await bendAtFirstLeg(page, spot);
     const point = await toScreen(page, spot);
 
     await page.mouse.dblclick(point.x, point.y);
     await expect(bendHandles(page)).toHaveCount(3);
     await pause(page, CLICK_WINDOW);
-    await expect(bendHandles(page), 'отложенный клик не добавил второй излом').toHaveCount(3);
-    expect(await handlePoints(page), 'один излом в точке щелчка').toEqual(want);
+    await expect(bendHandles(page), 'the delayed click did not add a second bend').toHaveCount(3);
+    expect(await handlePoints(page), 'one bend at the click point').toEqual(want);
     expect(await zoom(page)).toBe('100%');
     await pressUndo(page);
-    await expect(bendHandles(page), 'один Ctrl+Z убрал излом').toHaveCount(0);
+    await expect(bendHandles(page), 'one Ctrl+Z removed the bend').toHaveCount(0);
     expect(await tokens(page)).toEqual(tokensBefore);
   });
 
-  test('G4c (задержка): два одиночных клика с паузой > 250 мс в одну точку', async ({ page }) => {
+  test('(delay): two single clicks > 250 ms apart at one point', async ({ page }) => {
     await twoNodes(page);
     await selectEdge(page);
     const spot = await firstLegGhostSpot(page);
@@ -283,18 +287,23 @@ test.describe('UX-03 заготовки изломов', () => {
     await pause(page, CLICK_WINDOW);
     await page.mouse.click(point.x, point.y); // A handle is there now, on top of the ghosts.
     await pause(page, CLICK_WINDOW);
-    expect(await handlePoints(page), 'второй клик попал в ручку, а не в заготовку').toEqual(want);
+    expect(await handlePoints(page), 'the second click hit the handle, not the ghost').toEqual(
+      want,
+    );
     await pressUndo(page);
     await expect(bendHandles(page)).toHaveCount(0);
   });
 
-  test('G5 (кр.5): заготовка (элемент с testid) не пересекается с подписью «Generic»', async ({
+  test('a ghost bend (element with testid) does not cross the "Generic" label', async ({
     page,
   }) => {
     await twoNodes(page);
     await expect(labelOf(page)).toHaveText('Generic');
     await selectEdge(page);
-    await expect(ghosts(page), 'заготовка есть и на отрезке под подписью').toHaveCount(3);
+    await expect(
+      ghosts(page),
+      'there is a ghost bend on the segment under the label too',
+    ).toHaveCount(3);
     const labelBox = (await labelOf(page).boundingBox())!;
 
     for (let i = 0; i < 3; i++) {
@@ -302,12 +311,12 @@ test.describe('UX-03 заготовки изломов', () => {
 
       expect(
         isOverlapping(ghostBox, labelBox),
-        `заготовка ${i} ${JSON.stringify(ghostBox)} vs подпись ${JSON.stringify(labelBox)}`,
+        `ghost bend ${i} ${JSON.stringify(ghostBox)} vs label ${JSON.stringify(labelBox)}`,
       ).toBe(false);
     }
   });
 
-  test('G8 (кр.8): Tab по ручкам не заходит в заготовки', async ({ page }) => {
+  test('Tab through the handles does not enter the ghost bends', async ({ page }) => {
     await twoNodes(page);
 
     for (const fraction of [0.3, 0.7]) {
@@ -333,12 +342,12 @@ test.describe('UX-03 заготовки изломов', () => {
     }
 
     expect(seen[0]).toBe('canvas-waypoint');
-    expect(seen[1], 'вторая ручка идёт следом').toBe('canvas-waypoint');
-    expect(seen, 'фокус не попал в заготовку').not.toContain('canvas-waypoint-ghost');
+    expect(seen[1], 'the second handle comes next').toBe('canvas-waypoint');
+    expect(seen, 'the focus did not land on a ghost bend').not.toContain('canvas-waypoint-ghost');
     await expect(ghosts(page).first()).toHaveAttribute('aria-label', 'Add bend');
   });
 
-  test('G9 (риск): ручка рядом с заготовкой перетаскивается, выделение не теряется', async ({
+  test('(risk): a handle next to a ghost is dragged, the selection is not lost', async ({
     page,
   }) => {
     await twoNodes(page);
@@ -356,7 +365,7 @@ test.describe('UX-03 заготовки изломов', () => {
     await page.mouse.move(spot.x + 40, spot.y + 24, { steps: 6 });
     await page.mouse.up();
     await expect(bendHandles(page)).toHaveCount(1);
-    expect(await bendOf(bendHandles(page).first()), 'ручка сдвинулась').not.toEqual(start);
+    expect(await bendOf(bendHandles(page).first()), 'the handle moved').not.toEqual(start);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'true');
     expect(await zoom(page)).toBe('100%');
   });

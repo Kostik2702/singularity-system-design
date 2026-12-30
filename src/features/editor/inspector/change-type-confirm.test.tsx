@@ -93,8 +93,8 @@ function types(store: EditorStore) {
   return store.getState().schema.nodes.map((node) => node.type);
 }
 
-describe('Inspector: смена типа на тип без связей у узла со связями', () => {
-  it('открывает вопрос с числом связей и ничего не меняет, пока нет ответа', async () => {
+describe('Inspector: changing a node with edges to a type without edges', () => {
+  it('opens a question with the number of edges and changes nothing until answered', async () => {
     const store = setup('s');
 
     await pick('Note');
@@ -105,7 +105,7 @@ describe('Inspector: смена типа на тип без связей у уз
     expect(screen.getByTestId('inspector-type').textContent).toBe('Service');
   });
 
-  it('«Change»: тип и связи меняются одной записью истории, один undo возвращает всё', async () => {
+  it('"Change": type and edges change in one history entry, one undo brings everything back', async () => {
     const store = setup('s');
     const before = JSON.stringify(store.getState().schema);
     const user = await pick('Note');
@@ -119,7 +119,7 @@ describe('Inspector: смена типа на тип без связей у уз
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('«Cancel»: ничего не меняется, записи нет, селект показывает прежний тип', async () => {
+  it('"Cancel": nothing changes, no entry, the select shows the former type', async () => {
     const store = setup('s');
     const user = await pick('Note');
 
@@ -130,7 +130,7 @@ describe('Inspector: смена типа на тип без связей у уз
     expect(screen.getByTestId('inspector-type').textContent).toBe('Service');
   });
 
-  it('Esc закрывает вопрос как «Cancel»', async () => {
+  it('Esc closes the question like "Cancel"', async () => {
     const store = setup('s');
     const user = await pick('Note');
 
@@ -141,7 +141,7 @@ describe('Inspector: смена типа на тип без связей у уз
     expect(screen.getByTestId('inspector-type').textContent).toBe('Service');
   });
 
-  it('петля узла считается одной связью', async () => {
+  it('a self-loop of the node counts as one edge', async () => {
     const store = setup('loopy');
     const user = await pick('Note');
 
@@ -151,13 +151,13 @@ describe('Inspector: смена типа на тип без связей у уз
     expect(store.getState().schema.nodes.find((node) => node.id === 'loopy')?.type).toBe('note');
   });
 
-  it('связь в обе стороны считается одной', async () => {
+  it('an edge both ways counts as one', async () => {
     setup('a');
     await pick('Note');
     expect(dialog()!.textContent).toContain('3 edges of this node');
   });
 
-  it('текст на ru и uk с нужной формой числительного', async () => {
+  it('text in ru and uk with the right plural form', async () => {
     initI18n('ru');
     const first = setup('loopy');
 
@@ -171,7 +171,7 @@ describe('Inspector: смена типа на тип без связей у уз
     expect(dialog()!.textContent).toContain('Буде видалено 3 зв’язки');
   });
 
-  it('Ctrl+Z и Ctrl+Shift+Z листа под открытым вопросом не работают (Delete и Backspace держит canvas той же проверкой окна)', async () => {
+  it('sheet Ctrl+Z and Ctrl+Shift+Z do not work under the open question', async () => {
     const store = setup('s');
 
     await pick('Note');
@@ -183,7 +183,7 @@ describe('Inspector: смена типа на тип без связей у уз
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('без вопроса те же клавиши работают (контроль)', () => {
+  it('without the question the same keys work (control)', () => {
     setup('s');
     expect(dialog()).toBeNull();
     const event = new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true });
@@ -192,8 +192,8 @@ describe('Inspector: смена типа на тип без связей у уз
   });
 });
 
-describe('Inspector: смена типа без вопроса', () => {
-  it('узел без связей: сразу, одна запись', async () => {
+describe('Inspector: type change without a question', () => {
+  it('a node without edges: at once, one entry', async () => {
     const store = setup('lone');
 
     await pick('Note');
@@ -202,7 +202,7 @@ describe('Inspector: смена типа без вопроса', () => {
     expect(store.getState().schema.edges).toHaveLength(4);
   });
 
-  it('узел со связями, другой тип со связями: сразу, связи на месте', async () => {
+  it('a node with edges, another type with edges: at once, the edges stay', async () => {
     const store = setup('s');
 
     await pick('Database');
@@ -251,8 +251,8 @@ async function text(file: SchemaFile) {
   return dialog()!.textContent;
 }
 
-describe('Inspector: вопрос о смене типа называет и контракты', () => {
-  it('нет контрактов: прежний текст', async () => {
+describe('Inspector: the type change question names the contracts too', () => {
+  it('no contracts: the former text', async () => {
     expect(await text(withContracts([0, 0]))).toContain(
       'Type “Note” takes no edges. 2 edges of this node will be removed.',
     );
@@ -269,7 +269,7 @@ describe('Inspector: вопрос о смене типа называет и к�
     );
   });
 
-  it('очередь: только сообщения; смешанный случай: контракты', async () => {
+  it('a queue: only messages; the mixed case: contracts', async () => {
     expect(await text(withContracts([], [2, 0]))).toContain('2 edges and 2 messages.');
     cleanup();
     expect(await text(withContracts([0], [1]))).toContain('2 edges and 1 message.');
@@ -277,7 +277,7 @@ describe('Inspector: вопрос о смене типа называет и к�
     expect(await text(withContracts([1], [2]))).toContain('2 edges and 3 contracts.');
   });
 
-  it('связь с контрактами к не-очереди: контракты', async () => {
+  it('an edge with contracts to a non-queue: contracts', async () => {
     expect(await text(withContracts([2]))).toContain('1 edge and 2 contracts.');
   });
 
@@ -292,7 +292,7 @@ describe('Inspector: вопрос о смене типа называет и к�
     expect(await text(withContracts([...counts]))).toContain(phrase);
   });
 
-  it('ru: сообщения очереди', async () => {
+  it('ru: queue messages', async () => {
     initI18n('ru');
     expect(await text(withContracts([], [1, 4]))).toContain('2 связи и 5 сообщений.');
   });

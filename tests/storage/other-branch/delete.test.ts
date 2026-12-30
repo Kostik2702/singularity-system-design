@@ -47,7 +47,7 @@ describe.each(KINDS)('%s', (kind) => {
     holdings.map(
       ([name, content, isStaying, sheet]) => [name, { content, isStaying, sheet }] as const,
     ),
-  )('S-12 the place holds %s', async (_, { content, isStaying, sheet }) => {
+  )('the place holds %s', async (_, { content, isStaying, sheet }) => {
     const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
     await putBytes(world, PLACE, content);
@@ -75,7 +75,7 @@ describe.each(KINDS)('%s', (kind) => {
     expect(await backupCopies(world)).toEqual([]);
   });
 
-  it('S-13 an ordinary schema goes with its contracts and nothing else', async () => {
+  it('an ordinary schema goes with its contracts and nothing else', async () => {
     const world = await shop(kind, [SCHEMA_M, SCHEMA_O]);
 
     await putBytes(world, PLACE, theirs(SCHEMA_M.id));

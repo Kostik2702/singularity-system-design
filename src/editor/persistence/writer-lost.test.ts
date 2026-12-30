@@ -60,7 +60,7 @@ function setup(schema: Step[] = [], contracts: Step[] = []) {
 
 const LOST = { fail: { isSchemaLost: true } };
 
-describe('contracts refused because the schema is gone (FR-2)', () => {
+describe('contracts refused because the schema is gone', () => {
   it.each([
     ['a contracts edit', editContractTitle],
     ['a reversal', reverse],
@@ -75,7 +75,7 @@ describe('contracts refused because the schema is gone (FR-2)', () => {
     expect(stage.state().hasHalfSavedLink).toBe(false);
   });
 
-  it('one pass a cycle: refused again after the schema, it is an ordinary error (S-17)', async () => {
+  it('one pass a cycle: refused again after the schema, it is an ordinary error', async () => {
     const stage = setup([{ ok: { hasSchemaReturned: true } }], [LOST, LOST]);
 
     reverse(stage.store);
@@ -84,7 +84,7 @@ describe('contracts refused because the schema is gone (FR-2)', () => {
     expect(stage.state()).toMatchObject({ hasUnsavedContracts: true, hasHalfSavedLink: false });
   });
 
-  it('a refusal without the sign does not let the schema go first (FR-4)', async () => {
+  it('a refusal without the sign does not let the schema go first', async () => {
     const stage = setup([], [{ fail: {} }]);
 
     reverse(stage.store);
@@ -92,7 +92,7 @@ describe('contracts refused because the schema is gone (FR-2)', () => {
     expect(stage.log).toEqual(['contracts']);
   });
 
-  it('the schema of the pass fails: its error alone, no contracts (FR-6)', async () => {
+  it('the schema of the pass fails: its error alone, no contracts', async () => {
     const stage = setup([LOST], [LOST]);
 
     editContractTitle(stage.store);
@@ -102,7 +102,7 @@ describe('contracts refused because the schema is gone (FR-2)', () => {
   });
 });
 
-describe('the signs of a refused schema (the table of K-2), after a reversal', () => {
+describe('the signs of a refused schema, after a reversal', () => {
   // The contracts are on disk first, then the schema fails
   it.each([
     ['1 no sign: the half stands', {}, { half: true, contracts: false, schema: true }],
@@ -164,7 +164,7 @@ describe('the signs of a refused schema (the table of K-2), after a reversal', (
     expect(stage.writer.hasUnsavedChanges).toBe(false);
   });
 
-  it('8 the record came back and the contracts fail: unsaved, not a half (G-5)', async () => {
+  it('8 the record came back and the contracts fail: unsaved, not a half', async () => {
     const stage = setup([{ ok: { hasSchemaReturned: true } }], [LOST, { fail: {} }]);
 
     reverse(stage.store);
@@ -187,7 +187,7 @@ describe('the signs of a refused schema (the table of K-2), after a reversal', (
   });
 });
 
-describe('contracts written beside a schema that has no record (G-26)', () => {
+describe('contracts written beside a schema that has no record', () => {
   it('the clean schema is written in the same cycle, then the contracts as untouched', async () => {
     const stage = setup([{ ok: { hasSchemaReturned: true } }], [{ ok: { isSchemaLost: true } }]);
 
@@ -237,7 +237,7 @@ interface SessionOptions {
   schema?: Step[];
 }
 
-describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
+describe('the cycle of the contracts alone', () => {
   /** A session over the store: each write of the contracts answers by the next step, or waits for `finish`. */
   function session({
     contracts = [],
@@ -401,7 +401,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
     vi.useRealTimers();
   });
 
-  it('a sheet edited while the refused contracts are repeated is not written unasked (K-9)', async () => {
+  it('a sheet edited while the refused contracts are repeated is not written unasked', async () => {
     const stage = session({ contracts: [{ fail: {} }, { during: () => editSheet(stage.store) }] });
 
     await expect(stage.persistence.bringContracts()).resolves.toBe(true);
@@ -413,7 +413,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
     expect(stage.persistence.hasUnsavedChanges()).toBe(true);
   });
 
-  it('the reason of a refused sheet outlives it, until the sheet is written (FR-6)', async () => {
+  it('the reason of a refused sheet outlives it, until the sheet is written', async () => {
     const stage = session({
       contracts: [],
       isAutosaveOn: false,
@@ -434,7 +434,7 @@ describe('the cycle of the contracts alone (`bringContracts`, G-41)', () => {
   });
 });
 
-describe('a loss found by the contracts is not undone with the edit (SSD-944)', () => {
+describe('a loss found by the contracts is not undone with the edit', () => {
   /** As `setup`, but the log says how each part was asked: `shouldWriteOnlyMissing`, `isUntouched`, `shouldKeep`. */
   function told(schema: Step[] = [], contracts: Step[] = []) {
     const { store } = readyStore();
@@ -516,7 +516,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
 
   it.each([
     ['while the sheet is written', true],
-    ['after the refusal (G-11)', false],
+    ['after the refusal', false],
   ])('refused return, undone %s: the error stands, the repeat adds only', async (_, isDuring) => {
     const steps: Step[] = [];
     const stage = told(steps, [LOST]);
@@ -535,7 +535,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     expect(stage.persistence.status).toBe('saved');
   });
 
-  it('the sheet came back from outside: the repeat keeps it and its contracts (FR-5)', async () => {
+  it('the sheet came back from outside: the repeat keeps it and its contracts', async () => {
     const steps: Step[] = [];
     const stage = told([REFUSED, { ok: { isSheetKept: true } }], steps);
 
@@ -546,7 +546,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     expect(stage.persistence.status).toBe('saved');
   });
 
-  it('an edit of the contracts stands: the pass writes the sheet, a repeat only adds it (G-13)', async () => {
+  it('an edit of the contracts stands: the pass writes the sheet, a repeat only adds it', async () => {
     const stage = told([REFUSED, { ok: { isSheetKept: true } }], [LOST]);
 
     editContractTitle(stage.store);
@@ -569,22 +569,19 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
   it.each([
     ['undone', true, 'contracts untouched'],
     ['standing', false, 'contracts'],
-  ])(
-    'the sheet of the cycle is written, the edit of the contracts %s (S-12)',
-    async (_, isOff, then) => {
-      const steps: Step[] = [];
-      const stage = told([{}, RETURNED], steps);
+  ])('the sheet of the cycle is written, the edit of the contracts %s', async (_, isOff, then) => {
+    const steps: Step[] = [];
+    const stage = told([{}, RETURNED], steps);
 
-      steps.push({ ...LOST, during: isOff ? () => undo(stage.store) : undefined });
-      editSheet(stage.store);
-      editContractTitle(stage.store);
-      expect(await stage.save()).toEqual(['schema', 'contracts']);
-      expect(stage.persistence.status).toBe('error');
-      expect(stage.persistence.hasUnsavedChanges()).toBe(true);
-      expect(await stage.save()).toEqual(['schema onlyGone', then]);
-      expect(stage.persistence.status).toBe('saved');
-    },
-  );
+    steps.push({ ...LOST, during: isOff ? () => undo(stage.store) : undefined });
+    editSheet(stage.store);
+    editContractTitle(stage.store);
+    expect(await stage.save()).toEqual(['schema', 'contracts']);
+    expect(stage.persistence.status).toBe('error');
+    expect(stage.persistence.hasUnsavedChanges()).toBe(true);
+    expect(await stage.save()).toEqual(['schema onlyGone', then]);
+    expect(stage.persistence.status).toBe('saved');
+  });
 
   it('refused again after the pass, then undone: the sheet is still owed', async () => {
     const steps: Step[] = [LOST];
@@ -607,7 +604,7 @@ describe('a loss found by the contracts is not undone with the edit (SSD-944)', 
     expect(await stage.save()).toEqual(['contracts', 'schema', 'contracts untouched']);
   });
 
-  it('a refusal without the sign, undone: nothing is owed (FR-4)', async () => {
+  it('a refusal without the sign, undone: nothing is owed', async () => {
     const steps: Step[] = [];
     const stage = told([], steps);
 

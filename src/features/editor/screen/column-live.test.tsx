@@ -77,8 +77,8 @@ function exportButton() {
   return screen.getByRole('button', { name: /export/i });
 }
 
-describe('what is begun in the left column while the schema changes (SSD-924)', () => {
-  it('a name field stays the same element, with its letters and the focus (G-21)', async () => {
+describe('what is begun in the left column while the schema changes', () => {
+  it('a name field stays the same element, with its letters and the focus', async () => {
     const { read, user } = await open();
     const held = read();
 
@@ -113,7 +113,7 @@ describe('what is begun in the left column while the schema changes (SSD-924)', 
   });
 });
 
-describe('the focus after a schema is chosen (SSD-924, G-2)', () => {
+describe('the focus after a schema is chosen', () => {
   it('a click that gives no focus, as in WebKit: the row of the chosen schema takes it', async () => {
     await open();
     (document.activeElement as HTMLElement | null)?.blur();
@@ -145,7 +145,7 @@ describe('the focus after a schema is chosen (SSD-924, G-2)', () => {
   });
 });
 
-describe('"Export" pressed while the schema changes (SSD-924, G-3, G-4)', () => {
+describe('"Export" pressed while the schema changes', () => {
   it('the window comes once the chosen schema is open', async () => {
     const { read, user } = await open();
     const held = read();
@@ -163,7 +163,7 @@ describe('"Export" pressed while the schema changes (SSD-924, G-3, G-4)', () => 
     expect(screen.getByTestId('title-block').textContent).toContain('Beta');
   });
 
-  it('the choice that waits for a creation: the window shows that one, not the one before (G-31)', async () => {
+  it('the choice that waits for a creation: the window shows that one, not the one before', async () => {
     const { storage, user } = await open();
     const write = storage.hold('writeText', (path) => path.endsWith('/project.json'));
 

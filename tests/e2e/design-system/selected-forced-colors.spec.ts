@@ -150,12 +150,15 @@ async function expectFilled(page: Page, box: Locator, texts: Locator[]) {
   const shot = await shoot(page);
   const whole = await shot.main(await boxOf(box));
 
-  expect(near(whole, rgbOf(window)), `элемент залит, а не цвета окна: ${whole}`).toBe(false);
+  expect(
+    near(whole, rgbOf(window)),
+    `the element is filled with a colour other than the window's: ${whole}`,
+  ).toBe(false);
 
   for (const text of texts) {
     const under = await shot.main(await textBox(text));
 
-    expect(near(under, whole), `за буквами заливка: ${under} против ${whole}`).toBe(true);
+    expect(near(under, whole), `fill behind the letters: ${under} against ${whole}`).toBe(true);
   }
 }
 
@@ -224,7 +227,7 @@ async function expectRow(page: Page, row: Row, buttons: Locator[] = [row.rename,
   await expectFilled(page, row.row, [row.name]);
   const ink = await sys(row.row, 'HighlightText');
 
-  expect((await styleOf(row.icon)).color, 'значок листа').toBe(ink);
+  expect((await styleOf(row.icon)).color, 'sheet icon').toBe(ink);
   const shot = await shoot(page);
   const fill = await shot.main(await boxOf(row.row));
 
@@ -232,11 +235,11 @@ async function expectRow(page: Page, row: Row, buttons: Locator[] = [row.rename,
     await expect.poll(async () => (await styleOf(button)).color).toBe(ink);
     const style = await styleOf(button);
 
-    expect(style.border, 'рамка кнопки').toBe(ink);
+    expect(style.border, 'button border').toBe(ink);
     expect(style.opacity).toBe('1');
     const under = await shot.main(await boxOf(button));
 
-    expect(near(under, fill), `под значком кнопки заливка: ${under} против ${fill}`).toBe(true);
+    expect(near(under, fill), `fill under the button icon: ${under} against ${fill}`).toBe(true);
   }
 }
 
@@ -261,8 +264,8 @@ async function expectNode(page: Page, node: Locator, { isNote }: { isNote: boole
   const [fill, ink] = [await sys(node, 'Highlight'), await sys(node, 'HighlightText')];
   const style = await styleOf(node);
 
-  expect(style.border, 'рамка узла').toBe(fill);
-  expect(noShadow(style.shadow), `каймы цвета темы нет: ${style.shadow}`).toBe(true);
+  expect(style.border, 'node border').toBe(fill);
+  expect(noShadow(style.shadow), `there is no theme colour rim: ${style.shadow}`).toBe(true);
 
   if (isNote) {
     return;
@@ -270,8 +273,10 @@ async function expectNode(page: Page, node: Locator, { isNote }: { isNote: boole
 
   const tile = node.locator(':scope > span').first();
 
-  expect((await styleOf(tile)).color, 'значок типа').toBe(ink);
-  expect((await styleOf(tile)).background, 'плитка типа без своего фона').toBe('rgba(0, 0, 0, 0)');
+  expect((await styleOf(tile)).color, 'type icon').toBe(ink);
+  expect((await styleOf(tile)).background, 'the type tile has no background of its own').toBe(
+    'rgba(0, 0, 0, 0)',
+  );
   expect((await styleOf(tile.locator('svg'))).color).toBe(ink);
 }
 
@@ -345,7 +350,9 @@ async function expectGrayOutlinedSegment(
   const box = await boxOf(target);
   const shot = await shoot(page);
 
-  expect(near(await shot.main(box), rgbOf(await sys(target, 'Canvas'))), 'заливки нет').toBe(true);
+  expect(near(await shot.main(box), rgbOf(await sys(target, 'Canvas'))), 'there is no fill').toBe(
+    true,
+  );
   const edge: RgbColor[] = [];
 
   for (const offset of [0, 0.5, 1]) {
@@ -354,7 +361,7 @@ async function expectGrayOutlinedSegment(
 
   expect(
     edge.some((color) => near(color, rgbOf(gray))),
-    `рамка по краю: ${edge.join(' / ')} против ${gray}`,
+    `border along the side: ${edge.join(' / ')} against ${gray}`,
   ).toBe(true);
 }
 
@@ -379,7 +386,7 @@ async function startLinkDrag(page: Page, { source, goal }: LinkEnds): Promise<Sc
   const sourceBox = await boxOf(source.locator('.react-flow__handle-right'));
   const goalBox = await boxOf(goal);
 
-  expect(goalBox.width, 'масштаб 100 %').toBe(
+  expect(goalBox.width, 'zoom 100 %').toBe(
     await goal.evaluate((element) => (element as HTMLElement).offsetWidth),
   );
   await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
@@ -420,25 +427,25 @@ async function expectInnerFrame(
   const y = goalBox.y + goalBox.height / 4;
 
   for (const [side, fromX, fromY, dx, dy] of [
-    ['сверху', x, goalBox.y, 0, 1],
-    ['снизу', x, goalBox.y + goalBox.height - 0.5, 0, -1],
-    ['слева', goalBox.x, y, 1, 0],
-    ['справа', goalBox.x + goalBox.width - 0.5, y, -1, 0],
+    ['on top', x, goalBox.y, 0, 1],
+    ['at the bottom', x, goalBox.y + goalBox.height - 0.5, 0, -1],
+    ['on the left', goalBox.x, y, 1, 0],
+    ['on the right', goalBox.x + goalBox.width - 0.5, y, -1, 0],
   ] as const) {
     for (const offset of [1, 2.5]) {
       expect(
         near(await shot.at(fromX + dx * offset, fromY + dy * offset), lit),
-        `${side}: рамка на ${offset} px внутрь: ${await shot.at(fromX + dx * offset, fromY + dy * offset)} против ${lit}; узел ${JSON.stringify(goalBox)}`,
+        `${side}: expected the frame ${offset} px inwards to be ${lit}, got ${await shot.at(fromX + dx * offset, fromY + dy * offset)}; node ${JSON.stringify(goalBox)}`,
       ).toBe(true);
     }
 
     expect(
       near(await shot.at(fromX + dx * 6, fromY + dy * 6), windowColor),
-      `${side}: дальше 4 px окно`,
+      `${side}: beyond 4 px is the window`,
     ).toBe(true);
     expect(
       near(await shot.at(fromX - dx * 2, fromY - dy * 2), lit),
-      `${side}: снаружи рамки нет`,
+      `${side}: there is no frame outside`,
     ).toBe(false);
   }
 }
@@ -460,84 +467,82 @@ async function expectHandleRings(
     ] as const) {
       expect(
         near(await shot.at(centerX + dx * 5, centerY + dy * 5), lineColor),
-        `${side}: обводка ${dx},${dy}`,
+        `${side}: outline ${dx},${dy}`,
       ).toBe(true);
       expect(
         near(await shot.at(centerX + dx * 2, centerY + dy * 2), windowColor),
-        `${side}: внутри ${dx},${dy}`,
+        `${side}: inside ${dx},${dy}`,
       ).toBe(true);
     }
   }
 }
 
 for (const theme of THEMES) {
-  test.describe(`высокая контрастность, палитра ${theme}`, () => {
-    for (const state of ['без мыши и фокуса', 'под мышью', 'в фокусе'] as const) {
-      test(`S-1 отрезок переключателя, ${state}: залит, название читается`, async ({ page }) => {
+  test.describe(`high contrast, ${theme} palette`, () => {
+    for (const state of ['without mouse or focus', 'under the mouse', 'focused'] as const) {
+      test(`a segment of the toggle, ${state}: filled, the name is readable`, async ({ page }) => {
         await openExport(page, theme);
         const segment = chosenSegment(page);
 
         await away(page);
 
-        if (state === 'под мышью') {
+        if (state === 'under the mouse') {
           await segment.hover();
         }
 
-        if (state === 'в фокусе') {
+        if (state === 'focused') {
           await tabTo(page, segment);
         }
 
         await expectFilled(page, segment, [segment]);
 
-        if (state === 'в фокусе') {
+        if (state === 'focused') {
           await expectRing(segment, 'Highlight');
         }
       });
 
-      test(`S-1 строка открытой схемы, ${state}: название, значок и обе кнопки на заливке`, async ({
+      test(`the open schema row, ${state}: name, icon and both buttons on the fill`, async ({
         page,
       }) => {
         const row = await openRow(page, theme);
 
         await away(page);
 
-        if (state === 'под мышью') {
+        if (state === 'under the mouse') {
           await row.name.hover();
         }
 
-        if (state === 'в фокусе') {
+        if (state === 'focused') {
           await tabTo(page, row.row);
         }
 
         await expectRow(page, row);
 
-        if (state === 'в фокусе') {
+        if (state === 'focused') {
           await expectRing(row.row, 'Highlight');
         }
       });
 
-      test(`S-1 обычный узел, ${state}: название, ключ и значок типа на заливке`, async ({
-        page,
-      }) => {
+      test(`a plain node, ${state}: name, key and type icon on the fill`, async ({ page }) => {
         const node = await openNode(page, theme, 'service');
 
-        if (state === 'под мышью') {
+        if (state === 'under the mouse') {
           await node.hover();
         }
 
-        if (state === 'в фокусе') {
+        if (state === 'focused') {
           await tabTo(page, wrapperOf(page, node));
         }
 
         await expectNode(page, node, { isNote: false });
 
-        if (state === 'в фокусе') {
+        if (state === 'focused') {
           await expectRing(node, 'Highlight');
         }
       });
     }
 
-    test('S-1 строка открытой схемы, мышь на кнопке удаления: значок и рамка кнопки', async ({
+    test('the open schema row, mouse on the delete button: the button icon and border', async ({
       page,
     }) => {
       const row = await openRow(page, theme);
@@ -547,9 +552,7 @@ for (const theme of THEMES) {
       await expectRow(page, row);
     });
 
-    test('S-1 строка открытой схемы, кнопка переименования в фокусе: рамка фокуса 2 px', async ({
-      page,
-    }) => {
+    test('the open schema row, the rename button focused: a 2 px focus ring', async ({ page }) => {
       const row = await openRow(page, theme);
 
       await away(page);
@@ -558,7 +561,9 @@ for (const theme of THEMES) {
       await expectRing(row.rename, 'HighlightText');
     });
 
-    test('S-1 внешний узел: залит, в просветах пунктирной рамки лист', async ({ page }) => {
+    test('an external node: filled, the sheet shows in the gaps of the dashed border', async ({
+      page,
+    }) => {
       const node = await openNode(page, theme, 'external');
 
       await expectNode(page, node, { isNote: false });
@@ -577,24 +582,29 @@ for (const theme of THEMES) {
 
       expect(
         seen.some((color) => near(color, fill)),
-        'штрихи цвета заливки',
+        'dashes of the fill colour',
       ).toBe(true);
       expect(
         seen.some((color) => near(color, window)),
-        'просветы с листом',
+        'gaps showing the sheet',
       ).toBe(true);
     });
 
-    test('S-1 заметка: залита, текст читается', async ({ page }) => {
+    test('a note: filled, the text is readable', async ({ page }) => {
       const node = await openNode(page, theme, 'note');
 
       await expectNode(page, node, { isNote: true });
     });
 
-    for (const state of ['без мыши и фокуса', 'под мышью', 'в фокусе', 'не выбрана'] as const) {
-      const isChosen = state !== 'не выбрана';
+    for (const state of [
+      'without mouse or focus',
+      'under the mouse',
+      'focused',
+      'not selected',
+    ] as const) {
+      const isChosen = state !== 'not selected';
 
-      test(`S-2 карточка формата, ${state}: ${isChosen ? 'рамка 2 px и точка Highlight' : 'рамка 1 px, точки нет'}`, async ({
+      test(`a format card, ${state}: ${isChosen ? '2 px border and a Highlight dot' : '1 px border, no dot'}`, async ({
         page,
       }) => {
         await openExport(page, theme);
@@ -608,11 +618,11 @@ for (const theme of THEMES) {
 
         await away(page);
 
-        if (state === 'под мышью') {
+        if (state === 'under the mouse') {
           await target.hover();
         }
 
-        if (state === 'в фокусе') {
+        if (state === 'focused') {
           await tabTo(page, target);
         }
 
@@ -621,14 +631,14 @@ for (const theme of THEMES) {
 
           await expect.poll(async () => (await styleOf(target)).border).toBe(fill);
           expect((await styleOf(target)).borderWidth).toBe('2px');
-          expect((await styleOf(circleOf(target))).border, 'кружок').toBe(fill);
-          expect((await styleOf(dotOf(target))).background, 'точка').toBe(fill);
+          expect((await styleOf(circleOf(target))).border, 'circle').toBe(fill);
+          expect((await styleOf(dotOf(target))).background, 'dot').toBe(fill);
           const dotBox = await boxOf(dotOf(target));
           const shot = await shoot(page);
 
           expect(
             near(await shot.main(dotBox), rgbOf(await sys(target, 'Canvas'))),
-            'точка нарисована',
+            'the dot is drawn',
           ).toBe(false);
           const plain = await styleOf(others.first());
           const own = await styleOf(target);
@@ -640,7 +650,7 @@ for (const theme of THEMES) {
           await expect(dotOf(target)).toHaveCount(0);
         }
 
-        if (state === 'в фокусе') {
+        if (state === 'focused') {
           await expectRing(target, 'Highlight');
           expect((await styleOf(target)).outlineOffset).toBe('1px');
         }
@@ -648,15 +658,15 @@ for (const theme of THEMES) {
     }
 
     for (const what of [
-      'выбранная карточка',
-      'невыбранная карточка',
-      'выбранный отрезок',
-      'невыбранный отрезок',
+      'selected card',
+      'unselected card',
+      'selected segment',
+      'unselected segment',
     ]) {
-      test(`S-3 запись задержана, ${what}: по G-6`, async ({ page }) => {
+      test(`a write is held, ${what}: as agreed for forced colors`, async ({ page }) => {
         await openExport(page, theme);
-        const isChecked = what.startsWith('выбранн');
-        const isCard = what.endsWith('карточка');
+        const isChecked = what.startsWith('selected');
+        const isCard = what.endsWith('card');
         const target = heldTarget(page, { isCard, isChecked });
 
         await away(page);
@@ -682,11 +692,11 @@ for (const theme of THEMES) {
     }
 
     for (const action of [
-      'список только что открыли',
-      'нажали стрелку вниз',
-      'навели мышь на последний пункт',
+      'just opened',
+      'after the down arrow',
+      'with the mouse over the last item',
     ]) {
-      test(`S-4 открытый список, ${action}: залит один пункт, галочка у текущего`, async ({
+      test(`an open list, ${action}: one item is filled, the check mark is on the current one`, async ({
         page,
       }) => {
         const node = await openNode(page, theme, 'service');
@@ -700,14 +710,14 @@ for (const theme of THEMES) {
         await expect(current).toHaveAttribute('data-highlighted', '');
         let lit = current;
 
-        if (action === 'нажали стрелку вниз') {
+        if (action === 'after the down arrow') {
           await page.keyboard.press('ArrowDown');
           const names = await options.allTextContents();
 
           lit = options.nth(names.indexOf('Service') + 1);
         }
 
-        if (action === 'навели мышь на последний пункт') {
+        if (action === 'with the mouse over the last item') {
           lit = options.last();
           await lit.hover();
         }
@@ -723,15 +733,15 @@ for (const theme of THEMES) {
         await expect(page.locator('[role=option] svg')).toHaveCount(1);
         const mark = (await styleOf(current.locator('svg'))).color;
 
-        if (action === 'список только что открыли') {
+        if (action === 'just opened') {
           expect(mark).toBe(await sys(lit, 'HighlightText'));
         } else {
-          expect(mark, 'цвет текста списка').toBe((await styleOf(current)).color);
+          expect(mark, 'list text colour').toBe((await styleOf(current)).color);
         }
       });
     }
 
-    test('S-5 цель связи: рамка 4 px внутри границ, точки поверх; отпустили - рамки нет', async ({
+    test('edge target: a 4 px frame inside the bounds, the dots on top; after release there is no frame', async ({
       page,
     }) => {
       const { picked, focused, goal, source } = await placeLinkNodes(page);
@@ -755,7 +765,7 @@ for (const theme of THEMES) {
       await expectInnerFrame(shot, goalBox, { windowColor, lit });
       const name = await shot.main(await textBox(goal.getByTestId('canvas-node-name')));
 
-      expect(near(name, windowColor), 'под текстом цвет окна').toBe(true);
+      expect(near(name, windowColor), 'window colour under the text').toBe(true);
       await expectHandleRings(shot, goal, { windowColor, lineColor });
       await expectFilled(page, picked, [picked.getByTestId('canvas-node-name')]);
       const empty = { x: goalBox.x + 400, y: goalBox.y + 200 };
@@ -773,7 +783,7 @@ for (const theme of THEMES) {
     });
 
     for (const app of THEMES) {
-      test(`S-6 тема приложения ${app}: фокус Highlight, точки цвета окна с обводкой текста`, async ({
+      test(`app theme ${app}: Highlight focus, window colour dots with a text colour stroke`, async ({
         page,
       }) => {
         await openEmptySheet(page);
@@ -844,7 +854,7 @@ async function expectSamePlaces(page: Page, selector: string, atLeast: number) {
   expect(await rects(page, selector)).toEqual(before);
 }
 
-test('S-7 галерея: прямоугольники в режиме и вне его равны', async ({ page }) => {
+test('gallery: the rectangles are equal in the mode and outside it', async ({ page }) => {
   await openGallery(page, 'dark');
   await expect(item(page, 'RadioCard / normal')).toBeVisible();
   await expectSamePlaces(
@@ -856,7 +866,7 @@ test('S-7 галерея: прямоугольники в режиме и вне
   );
 });
 
-test('S-7 окно экспорта: прямоугольники в режиме и вне его равны', async ({ page }) => {
+test('export dialog: the rectangles are equal in the mode and outside it', async ({ page }) => {
   await openEmptySheet(page);
   await byTestId(page, 'btn-export').click();
   await expect(byTestId(page, 'export-folder')).not.toBeEmpty();
@@ -868,7 +878,7 @@ test('S-7 окно экспорта: прямоугольники в режим�
   );
 });
 
-test('S-7 лист со списком схем, узел выбран и ведут связь: прямоугольники равны', async ({
+test('a sheet with the schema list, a node selected and an edge being drawn: the rectangles are equal', async ({
   page,
 }) => {
   await openEmptySheet(page);
@@ -896,7 +906,7 @@ test('S-7 лист со списком схем, узел выбран и вед
   );
 });
 
-test('S-7 открытый список типов: прямоугольники равны', async ({ page }) => {
+test('the open type list: the rectangles are equal', async ({ page }) => {
   await openEmptySheet(page);
   const node = await place(page, { type: 'service', name: 'Alpha', x: 400, y: 250 });
 

@@ -233,7 +233,7 @@ const PALETTE: unknown[] = [
   null,
 ];
 
-describe('R1 return item 1: a value of the wrong type is refused without a trace', () => {
+describe('a value of the wrong type is refused without a trace', () => {
   const CASES: { kind: string; form: string; path: Step[]; bad: unknown[] }[] = [
     { kind: 'text (form key)', form: 'http', path: ['path'], bad: [42, true, null, ['x'], {}] },
     { kind: 'text (common key)', form: 'http', path: ['title'], bad: [7, false] },
@@ -325,7 +325,7 @@ describe('R1 return item 1: a value of the wrong type is refused without a trace
   }
 });
 
-describe('R2 return item 1: right values pass as before', () => {
+describe('right values pass as before', () => {
   const RIGHT: { name: string; form: string; path: Step[]; value: unknown; expect: unknown }[] = [
     { name: 'text', form: 'http', path: ['path'], value: '/z', expect: '/z' },
     { name: "'' required text keeps ''", form: 'http', path: ['path'], value: '', expect: '' },
@@ -481,7 +481,7 @@ function writesOf(form: string) {
   return pathsOf(SAMPLES[form]!).flatMap((path) => PALETTE.map((value) => ({ path, value })));
 }
 
-describe('R3 return item 1 against the Zod forms (second implementation), every key x a palette', () => {
+describe('against the Zod forms (second implementation), every key x a palette', () => {
   it('no false refusal; every accepted value the form rejects is a list/object (fork 3)', () => {
     const falseRefusals: string[] = [];
     const leaks: string[] = [];
@@ -521,7 +521,7 @@ describe('R3 return item 1 against the Zod forms (second implementation), every 
   });
 });
 
-describe('R4 return item 2: walk throws outside ready, and only for a step of the contracts', () => {
+describe('walk throws outside ready, and only for a step of the contracts', () => {
   for (const phase of ['unloaded', 'loading', 'blocked'] as const) {
     it(`undo of a contract step with the contracts ${phase} throws; nothing is published`, () => {
       const store = loadedWith(createDoc());
@@ -572,7 +572,7 @@ describe('R4 return item 2: walk throws outside ready, and only for a step of th
   });
 });
 
-describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back with the index of C, outside the history', () => {
+describe('an undo/redo in ready brings an edge back with the index of C, outside the history', () => {
   /** The same sequence on a schema whose index for `web` is `webCount`. */
   function run(webCount: number, doc: ContractsFile = createDoc()) {
     const store = createEditorStore(buildSchema({ ...DEFAULT_COUNTS, web: webCount }));
@@ -585,7 +585,7 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
     return store;
   }
 
-  it('K7.6: stale 5, C holds 2 -> after undo in ready the index is 2; positions equal those of a store with a right index', () => {
+  it('stale 5, C holds 2 → after undo in ready the index is 2; positions equal those with a right index', () => {
     const stale = run(5);
     const right = run(2);
     const doc = readyDoc(stale);
@@ -688,7 +688,7 @@ describe('R5 return item 3 (С-18): an undo/redo in ready brings an edge back wi
   });
 });
 
-describe('E5 prototype keys at the store level (catalog 5)', () => {
+describe('prototype keys at the store level', () => {
   it('__proto__ / constructor / prototype as the last key: refused, nothing published, no pollution', () => {
     for (const key of ['__proto__', 'constructor', 'prototype']) {
       const store = loadedWith(createDoc());
@@ -737,7 +737,7 @@ describe('fixture sanity', () => {
     expect(createField('a')).toEqual({ id: 'a', name: 'a', type: 'string' }));
 });
 
-describe("R2b '' on a key that takes no text goes to the model (clearing), not to the type check", () => {
+describe("'' on a key that takes no text goes to the model (clearing), not to the type check", () => {
   const CASES: { name: string; form: string; path: Step[]; ok: boolean }[] = [
     {
       name: 'optional flag of a field: removed',

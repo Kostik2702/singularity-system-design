@@ -453,7 +453,7 @@ describe('exportSchemaMarkdown: layout is not meaning', () => {
   });
 });
 
-describe('exportSchemaMarkdown: contracts (FR-102, FR-110)', () => {
+describe('exportSchemaMarkdown: contracts', () => {
   const renderer = createContractsMarkdown(RU_LABELS);
   const withContracts = (edges: ContractsFile['edges']): ContractsFile => ({
     ...emptyContractsFile(CHAT.id),
@@ -464,7 +464,7 @@ describe('exportSchemaMarkdown: contracts (FR-102, FR-110)', () => {
     [firstEdge.id]: [{ id: 'c1', form: 'http', method: 'GET', path: '/ping' }],
   });
 
-  it('S-17.2: an empty document and no third parameter give the same bytes', () => {
+  it('an empty document and no third parameter give the same bytes', () => {
     const plain = exportSchemaMarkdown(CHAT, LABELS);
 
     expect(plain).toBe(CHAT_EXPECTED);
@@ -523,7 +523,7 @@ describe('exportSchemaMarkdown: contracts (FR-102, FR-110)', () => {
   });
 });
 
-describe('SSD-809', () => {
+describe('exportSchemaMarkdown: long names', () => {
   it('a node name with 100 000 spaces is flattened in no more than 50 ms', () => {
     const name = `x${' '.repeat(100_000)}y`;
     const spaced = buildSchema('S', [{ id: 'n', type: 'service', name }]);
@@ -553,7 +553,7 @@ describe('SSD-809', () => {
   });
 });
 
-describe('SSD-844: numbers the app cannot keep', () => {
+describe('numbers the app cannot keep', () => {
   const exportLine = (props: string): string =>
     exportSchemaMarkdown(
       buildSchema('S', [

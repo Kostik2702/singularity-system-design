@@ -78,7 +78,7 @@ function without(id: string): Prep {
   return (world) => world.edit((entries) => entries.filter((entry) => entry.id !== id));
 }
 
-describe('S-4: after A is deleted the message is about the file that was left', () => {
+describe('after A is deleted the message is about the file that was left', () => {
   interface RemovalCase {
     prepare: Prep;
     open: string;
@@ -134,7 +134,7 @@ describe('S-4: after A is deleted the message is about the file that was left', 
   });
 });
 
-describe('S-5: no message', () => {
+describe('no message', () => {
   it.each<[string, Prep, string | null]>([
     ['files in place', async () => undefined, null],
     ['a whole outsider', (world) => world.put(SCHEMA_A.file, whole('sch_z', 'Чужая')), null],
@@ -199,7 +199,7 @@ describe('S-5: no message', () => {
   });
 });
 
-describe('S-6: the owner deleted right after', () => {
+describe('the owner deleted right after', () => {
   it('B confirmed while A was being deleted: no message is left', async () => {
     const stage = await start();
 
@@ -218,7 +218,7 @@ describe('S-6: the owner deleted right after', () => {
   });
 });
 
-describe('S-8: the name to give back and the title of the owner', () => {
+describe('the name to give back and the title of the owner', () => {
   it('different folders: the path of project.json', async () => {
     const stage = await start(async (world) => {
       await world.inner.mkdir(world.path('schemas/sub'));

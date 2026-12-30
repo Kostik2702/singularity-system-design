@@ -27,8 +27,8 @@ function classes(element: Element) {
   return element.className.split(' ');
 }
 
-describe('строка действий и строка таблицы полей: раскладка', () => {
-  it('строка действий прилипает к верху области, минуя её поле, а прокрутка к фокусу оставляет под неё место', async () => {
+describe('the action row and the field table row: layout', () => {
+  it('the action row sticks to the top of the area, past its padding, and focus scrolling leaves room for it', async () => {
     await openEditor();
     const bar = document.querySelector('[data-actions]')!;
     const area = screen.getByTestId('contracts-view').parentElement!;
@@ -39,7 +39,7 @@ describe('строка действий и строка таблицы поле�
     expect(classes(bar)).not.toContain('top-0');
   });
 
-  it('выключатель и значки стоят по середине поля имени в первой строке', async () => {
+  it('the switch and the icons sit at the middle of the name field in the first line', async () => {
     await openEditor();
     const row = screen.getAllByRole('row')[1]!;
 

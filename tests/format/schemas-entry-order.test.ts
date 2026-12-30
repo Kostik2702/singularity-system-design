@@ -33,8 +33,8 @@ function entryText(lines: string[]) {
   ].join('\n');
 }
 
-describe('порядок ключей элемента schemas в project.json', () => {
-  it('updatedAt пишется среди незнакомых ключей по кодовым единицам, а не четвёртым', () => {
+describe('key order of a schemas element in project.json', () => {
+  it('updatedAt is written among unknown keys by code units, not as the fourth one', () => {
     const text = wrap({ zz: 3, updatedAt: 't', alpha: 1, name: 'n', file: 'f', id: 'i', Upd: 2 });
 
     expect(text).toBe(
@@ -50,7 +50,7 @@ describe('порядок ключей элемента schemas в project.json',
     );
   });
 
-  it('порядок входа не влияет: обратный порядок ключей даёт те же байты', () => {
+  it('input order has no effect: reversed keys give the same bytes', () => {
     const first = wrap({ id: 'i', file: 'f', name: 'n', updatedAt: 't', alpha: 1 });
     const second = wrap({ alpha: 1, updatedAt: 't', name: 'n', file: 'f', id: 'i' });
 
@@ -60,7 +60,7 @@ describe('порядок ключей элемента schemas в project.json',
     );
   });
 
-  it('без незнакомых ключей updatedAt остаётся последним', () => {
+  it('without unknown keys updatedAt stays last', () => {
     const text = wrap({ updatedAt: 't', name: 'n', file: 'f', id: 'i' });
 
     expect(text).toBe(

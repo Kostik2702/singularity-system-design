@@ -42,7 +42,7 @@ vi.mock('./contracts-branch', async (importOriginal) => {
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
 
-describe('"to the projects", then "Export" (SSD-949, FR-10)', () => {
+describe('"to the projects", then "Export"', () => {
   it('the way out is off, and the next one goes', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
     const created = await createProject(storage, { root: '/p', name: 'Chat' });
@@ -127,7 +127,7 @@ async function createLinkedProject(storage: ScriptedStorage) {
   return saved.value;
 }
 
-describe('"Export" pressed while the code of the contracts view comes (SSD-949, FR-11)', () => {
+describe('"Export" pressed while the code of the contracts view comes', () => {
   it('is one window over the view, and once closed it does not come back', async () => {
     const storage = new ScriptedStorage(new MemoryStorage());
     const project = await createLinkedProject(storage);

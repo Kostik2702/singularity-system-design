@@ -20,22 +20,21 @@ function item(page: Page) {
   return page.locator('[data-testid=palette-item][data-node-type=service]');
 }
 
-test.describe('S-8 новый узел, когда лист прокручен за границу', () => {
+test.describe('a new node when the sheet is scrolled past the limit', () => {
   for (const [view, how] of [
-    [{ x: 12000, y: 12000 }, 'щелчок'],
-    [{ x: 12000, y: 12000 }, 'перетаскивание'],
-    [{ x: -14000, y: 0 }, 'щелчок'],
-    [{ x: 7600, y: 0 }, 'перетаскивание к правому краю'],
+    [{ x: 12000, y: 12000 }, 'click'],
+    [{ x: 12000, y: 12000 }, 'drag'],
+    [{ x: -14000, y: 0 }, 'click'],
+    [{ x: 7600, y: 0 }, 'drag to the right border'],
   ] as [Point, string][]) {
-    test(`вид от ${view.x}, ${view.y}: ${how}`, async ({ page }) => {
+    test(`view from ${view.x}, ${view.y}: ${how}`, async ({ page }) => {
       await openSheet(page, { nodes: [{ id: 'A', x: 0, y: 0 }] });
       await panTo(page, view, { x: 0, y: 0 });
       const box = (await canvasOf(page).boundingBox())!;
-      const target =
-        how === 'перетаскивание' ? { x: 300, y: 300 } : { x: Math.floor(box.width) - 3, y: 300 };
+      const target = how === 'drag' ? { x: 300, y: 300 } : { x: Math.floor(box.width) - 3, y: 300 };
 
       for (let i = 0; i < 2; i++) {
-        if (how === 'щелчок') {
+        if (how === 'click') {
           await item(page).click();
         } else {
           await item(page).dragTo(canvasOf(page), { targetPosition: target });
@@ -66,22 +65,22 @@ test.describe('S-8 новый узел, когда лист прокручен �
         expect(places[0]!.y).toBe(7992);
       }
 
-      expect(places[1], 'второй не на первом').not.toEqual(places[0]);
+      expect(places[1], 'the second is not on top of the first').not.toEqual(places[0]);
       const selected = page.locator('[data-testid=canvas-node][data-selected=true]');
 
       await expect(selected).toHaveCount(1);
       await expect(selected).toHaveAttribute('data-node-id', added[1]!);
-      expect(saved.nodes.A, 'прежний узел на месте').toEqual({ x: 0, y: 0 });
+      expect(saved.nodes.A, 'the earlier node is in place').toEqual({ x: 0, y: 0 });
     });
   }
 });
 
-test.describe('S-8 новый узел у границы: не в чужой точке и не под штампом', () => {
+test.describe('a new node at the limit: not on another point and not under the title block', () => {
   for (const [name, view] of [
-    ['вид целиком за границей', { x: 12000, y: 12000 }],
-    ['угол листа на виду', { x: -8250, y: -8200 }],
+    ['the view is entirely past the limit', { x: 12000, y: 12000 }],
+    ['the sheet corner is in view', { x: -8250, y: -8200 }],
   ] as [string, Point][]) {
-    test(`Enter 40 раз подряд, ${name}: двух в одной точке нет`, async ({ page }) => {
+    test(`Enter 40 times in a row, ${name}: no two at one point`, async ({ page }) => {
       await openSheet(page, { nodes: [{ id: 'A', x: 0, y: 7000 }] });
       await panTo(page, view, { x: 0, y: 0 });
       await item(page).focus();
@@ -97,14 +96,14 @@ test.describe('S-8 новый узел у границы: не в чужой т�
     });
   }
 
-  for (const side of ['левая', 'верхняя']) {
-    test(`бросок рядом со штампом, ${side} граница на виду: узел не под штампом`, async ({
+  for (const side of ['left', 'top']) {
+    test(`a drop next to the title block, ${side} limit in view: the node is not under the title block`, async ({
       page,
     }) => {
       await openSheet(page, { nodes: [{ id: 'A', x: 0, y: 0 }] });
       const canvasBox = (await canvasOf(page).boundingBox())!;
       const box = (await byTestId(page, 'title-block').boundingBox())!;
-      const isLeft = side === 'левая';
+      const isLeft = side === 'left';
 
       // The limit runs so that a node pressed to it after the place is chosen would lie under the title block
       await panTo(
@@ -121,21 +120,21 @@ test.describe('S-8 новый узел у границы: не в чужой т�
       const bounds = (await nodes(page).last().boundingBox())!;
       const isCovering = isOverlapping(bounds, box);
 
-      expect(isCovering, 'узел под штампом').toBe(false);
+      expect(isCovering, 'the node is under the title block').toBe(false);
     });
   }
 });
 
 // The point of the first row is on the vertical start of the line (x = 15000 + 92): with equal shifts it leaves
 // downwards.
-test.describe('S-9 новый излом на линии за границей', () => {
+test.describe('a new bend on a line past the limit', () => {
   const line = (page: Page) =>
     page.locator('.react-flow__edge-path').first().getAttribute('d') as Promise<string>;
 
   async function expectBendOnLine(page: Page, at: Point): Promise<void> {
     const [spot] = await bendsAt(page);
 
-    expect(spot!.y, 'излом на линии').toBe(32);
+    expect(spot!.y, 'the bend is on the line').toBe(32);
     expect(Math.abs(spot!.x - at.x)).toBeLessThanOrEqual(6);
     const xs = (await line(page)).match(/-?[\d.]+/g)!.map(Number);
 
@@ -157,7 +156,7 @@ test.describe('S-9 новый излом на линии за границей',
     ],
     [{ x: 0, y: 0 }, { x: 600, y: 0 }, { x: 390, y: 32 }, null],
   ] as [Point, Point, Point, Point | null][]) {
-    test(`узлы на ${firstPoint.x}, ${firstPoint.y} и ${secondPoint.x}, ${secondPoint.y}`, async ({
+    test(`nodes at ${firstPoint.x}, ${firstPoint.y} and ${secondPoint.x}, ${secondPoint.y}`, async ({
       page,
     }) => {
       await openSheet(page, {
@@ -189,7 +188,7 @@ test.describe('S-9 новый излом на линии за границей',
       expect(saved.nodes.B).toEqual(secondPoint);
       await undoOnly(page);
       await expect(bendHandles(page)).toHaveCount(0);
-      expect(await line(page), 'линия прежняя').toBe(before);
+      expect(await line(page), 'the line is unchanged').toBe(before);
       await expect(byTestId(page, 'btn-redo')).toBeEnabled();
     });
   }

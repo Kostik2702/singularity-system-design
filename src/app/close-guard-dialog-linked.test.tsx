@@ -150,7 +150,7 @@ describe('CloseGuardDialog without the flag', () => {
   });
 });
 
-describe('what the window says was not saved (SSD-943)', () => {
+describe('what the window says was not saved', () => {
   const CONTRACTS = {
     ru: 'Не удалось сохранить контракты схемы. Правки остались несохранёнными.',
     en: "Could not save the diagram's contracts. The changes are still unsaved.",

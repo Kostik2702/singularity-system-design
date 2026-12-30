@@ -328,7 +328,7 @@ async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
     const color = await sys(sheet, want(id));
 
     await expect
-      .poll(() => paintOf(lineOf(page, id)), { message: `${id}: вычисленный цвет` })
+      .poll(() => paintOf(lineOf(page, id)), { message: `${id}: computed colour` })
       .toEqual(Array.from({ length: 1 + 2 * TIPS[id] }, () => color));
   }
 
@@ -356,7 +356,7 @@ async function expectEdges(page: Page, selected?: EdgeId): Promise<void> {
     wanted[`${id}, наконечники`] = Array.from({ length: TIPS[id] * 2 }, () => want(id));
   });
 
-  expect(got, 'линии и наконечники на снимке').toEqual(wanted);
+  expect(got, 'lines and arrowheads in the screenshot').toEqual(wanted);
 }
 
 async function selectEdge(page: Page, id: EdgeId): Promise<void> {
@@ -375,7 +375,7 @@ async function selectEdge(page: Page, id: EdgeId): Promise<void> {
 }
 
 for (const [theme, palette] of PAIRS) {
-  test(`S-1 тема ${theme}, палитра ${palette}: фон, точки, линии и наконечники системные`, async ({
+  test(`theme ${theme}, palette ${palette}: background, dots, lines and arrowheads are system colours`, async ({
     page,
   }) => {
     await openSheet(page, theme);
@@ -400,13 +400,13 @@ for (const [theme, palette] of PAIRS) {
     const ground = seen.slice(0, empty.length);
 
     expect(most(ground)).toBe('Canvas');
-    expect(most(seen.slice(empty.length)), 'панель рядом того же цвета').toBe('Canvas');
+    expect(most(seen.slice(empty.length)), 'the adjacent panel is the same colour').toBe('Canvas');
     expect(ground.filter((one) => one === 'GrayText').length).toBeGreaterThanOrEqual(8);
     await expectEdges(page);
   });
 }
 
-test('S-2 фон листа один при любом масштабе', async ({ page }) => {
+test('the sheet background is the same at any zoom', async ({ page }) => {
   await openSheet(page, 'dark');
   await force(page, 'dark', 'light');
   const sheet = canvasOf(page);
@@ -418,7 +418,7 @@ test('S-2 фон листа один при любом масштабе', async 
   const ground = async () => {
     const at = await zoom();
 
-    expect(most(await sample(page, sheet, patch(point, 24))), `масштаб ${at} %`).toBe('Canvas');
+    expect(most(await sample(page, sheet, patch(point, 24))), `zoom ${at} %`).toBe('Canvas');
   };
 
   await page.mouse.move(point.x, point.y);
@@ -495,19 +495,19 @@ async function expectKnob(
     }));
   const seen = await sample(page, sheet, [...on(6), ...on(3.2)]);
 
-  expect(most(seen.slice(0, 4)), 'обводка').toBe('Highlight');
-  expect(most(seen.slice(4)), 'внутри').toBe(fill);
+  expect(most(seen.slice(0, 4)), 'outline').toBe('Highlight');
+  expect(most(seen.slice(4)), 'inside').toBe(fill);
 }
 
 for (const palette of ['dark', 'light'] as const) {
-  test.describe(`S-3 палитра ${palette}`, () => {
+  test.describe(`palette ${palette}`, () => {
     test.beforeEach(async ({ page }) => {
       await openSheet(page, 'dark');
       await force(page, 'dark', palette);
     });
 
     for (const id of ['both', 'loop', 'dashed'] as const) {
-      test(`выбрана связь «${id}»: она и её наконечники Highlight, остальные CanvasText`, async ({
+      test(`edge "${id}" is selected: it and its arrowheads are Highlight, the others CanvasText`, async ({
         page,
       }) => {
         await selectEdge(page, id);
@@ -515,7 +515,7 @@ for (const palette of ['dark', 'light'] as const) {
       });
     }
 
-    test('выбрана связь с изгибом: ручка и заготовки обведены Highlight, внутри Canvas', async ({
+    test('an edge with a bend is selected: the handle and ghosts are outlined in Highlight, Canvas inside', async ({
       page,
     }) => {
       await selectEdge(page, 'bent');
@@ -529,13 +529,15 @@ for (const palette of ['dark', 'light'] as const) {
       await expectKnob(page, ghost, { fill: 'Highlight' });
     });
 
-    test('ручка изгиба в фокусе: обводка и заливка Highlight', async ({ page }) => {
+    test('a focused bend handle: outline and fill are Highlight', async ({ page }) => {
       await selectEdge(page, 'bent');
       await tabTo(page, byTestId(page, 'canvas-waypoint'));
       await expectKnob(page, byTestId(page, 'canvas-waypoint'), { fill: 'Highlight' });
     });
 
-    test('связь ведут: линия Highlight, остальные CanvasText', async ({ page }) => {
+    test('an edge is being drawn: its line is Highlight, the others CanvasText', async ({
+      page,
+    }) => {
       await nodeElement(page, 'd').hover();
       const box = (await nodeElement(page, 'd')
         .locator('.react-flow__handle-bottom')
@@ -625,10 +627,10 @@ async function failSave(page: Page): Promise<void> {
 
 for (const palette of ['dark', 'light'] as const) {
   for (const { name, bar, marks, hasStripe } of [
-    { name: 'красная полоса: круг с «!» и черта', bar: redBar, marks: ERROR, hasStripe: true },
-    { name: 'жёлтая полоса: треугольник', bar: yellowBar, marks: WARNING, hasStripe: false },
+    { name: 'red bar: circle with "!" and a stripe', bar: redBar, marks: ERROR, hasStripe: true },
+    { name: 'yellow bar: triangle', bar: yellowBar, marks: WARNING, hasStripe: false },
   ]) {
-    test(`S-4 палитра ${palette}, над листом, ${name}`, async ({ page }) => {
+    test(`palette ${palette}, over the sheet, ${name}`, async ({ page }) => {
       await openSheet(page, 'dark', { isFar: true });
       await failSave(page);
       const one = bar(page);
@@ -650,7 +652,7 @@ for (const palette of ['dark', 'light'] as const) {
     { name: 'danger / inline', box: 'div:has(> svg)', marks: WARNING, hasStripe: false },
     { name: 'danger / panel', box: 'div:has(> svg)', marks: WARNING, hasStripe: false },
   ]) {
-    test(`S-4 палитра ${palette}, галерея, ${name}: ${hasStripe ? 'круг с «!» и черта' : 'вид прежний'}`, async ({
+    test(`palette ${palette}, gallery, ${name}: ${hasStripe ? 'circle with "!" and a stripe' : 'looks as before'}`, async ({
       page,
     }) => {
       await openGallery(page, 'dark');
@@ -699,7 +701,7 @@ function same(left: number[], right: number[]) {
   return Buffer.from(left).equals(Buffer.from(right));
 }
 
-test.describe('S-5 картинка листа не зависит от режима', () => {
+test.describe('the sheet picture does not depend on the mode', () => {
   // The export window is driven by a helper that knows the Russian labels
   test.use({ locale: 'ru-RU', deviceScaleFactor: 1 });
 
@@ -722,7 +724,7 @@ test.describe('S-5 картинка листа не зависит от режи
   };
 
   for (const [theme, palette] of PAIRS) {
-    test(`PNG, тема ${theme}, палитра ${palette}, выбран узел: файлы равны до байта`, async ({
+    test(`PNG, theme ${theme}, palette ${palette}, a node selected: the files are equal byte for byte`, async ({
       page,
     }) => {
       await open(page, theme);
@@ -737,7 +739,7 @@ test.describe('S-5 картинка листа не зависит от режи
     });
   }
 
-  test('PNG, выбрана связь с изгибом: файлы равны до байта', async ({ page }) => {
+  test('PNG, an edge with a bend selected: the files are equal byte for byte', async ({ page }) => {
     await open(page, 'dark');
     await selectEdge(page, 'bent');
     const { normal, forced } = await normalThenForced(page, 'png', {
@@ -748,7 +750,9 @@ test.describe('S-5 картинка листа не зависит от режи
     expect(same(forced, normal)).toBe(true);
   });
 
-  test('PNG листа длиннее 8192 px: файлы равны до байта', async ({ page }) => {
+  test('PNG of a sheet longer than 8192 px: the files are equal byte for byte', async ({
+    page,
+  }) => {
     await open(page, 'dark', { isFar: true });
     const { normal, forced } = await normalThenForced(page, 'png', {
       theme: 'dark',
@@ -765,7 +769,7 @@ test.describe('S-5 картинка листа не зависит от режи
     ['dark', 'light'],
     ['light', 'dark'],
   ] as const) {
-    test(`SVG, тема ${theme}, палитра ${palette}: снимки в обычном окне равны`, async ({
+    test(`SVG, theme ${theme}, palette ${palette}: screenshots in a normal window are equal`, async ({
       page,
       context,
     }) => {
@@ -797,7 +801,7 @@ test.describe('S-5 картинка листа не зависит от режи
 });
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`S-6 тема ${theme}: режим включили и выключили, высота красной полосы одна, значка и черты вне режима нет`, async ({
+  test(`theme ${theme}: mode turned on and off, the red bar height holds, no icon or stripe outside the mode`, async ({
     page,
   }) => {
     await openSheet(page, theme);
@@ -831,13 +835,16 @@ type Side = (ratio: number, offset: number) => Point;
 
 function sidesOf(bounds: { x: number; y: number; width: number; height: number }) {
   const sides: Record<string, Side> = {
-    сверху: (ratio, offset) => ({ x: bounds.x + bounds.width * ratio, y: bounds.y + offset }),
-    снизу: (ratio, offset) => ({
+    'on top': (ratio, offset) => ({ x: bounds.x + bounds.width * ratio, y: bounds.y + offset }),
+    'at the bottom': (ratio, offset) => ({
       x: bounds.x + bounds.width * ratio,
       y: bounds.y + bounds.height - offset,
     }),
-    слева: (ratio, offset) => ({ x: bounds.x + offset, y: bounds.y + bounds.height * ratio }),
-    справа: (ratio, offset) => ({
+    'on the left': (ratio, offset) => ({
+      x: bounds.x + offset,
+      y: bounds.y + bounds.height * ratio,
+    }),
+    'on the right': (ratio, offset) => ({
       x: bounds.x + bounds.width - offset,
       y: bounds.y + bounds.height * ratio,
     }),
@@ -865,12 +872,12 @@ async function expectFrameVisible(
       return seen.slice(at, at + ACROSS.length).includes('Highlight');
     });
 
-    expect(hits.length, `рамка видна ${side}`).toBeGreaterThanOrEqual(ALONG.length - 3);
+    expect(hits.length, `the frame is visible ${side}`).toBeGreaterThanOrEqual(ALONG.length - 3);
   });
 }
 
 for (const [theme, palette] of PAIRS) {
-  test(`S-7 тема ${theme}, палитра ${palette}: рамку выделения видно, пока её тянут`, async ({
+  test(`theme ${theme}, palette ${palette}: the selection box is visible while being dragged`, async ({
     page,
   }) => {
     await openSheet(page, theme);

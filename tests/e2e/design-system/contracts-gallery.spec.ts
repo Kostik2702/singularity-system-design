@@ -8,8 +8,8 @@ const TONES = ['danger', 'warning', 'info', 'neutral'];
 const KINDS = ['bar', 'inline', 'panel'];
 
 for (const theme of THEMES) {
-  test.describe(`галерея контрактов, тема ${theme}`, () => {
-    test('инвентарь: каждый новый пример на месте и виден', async ({ page }) => {
+  test.describe(`contracts gallery, ${theme} theme`, () => {
+    test('inventory: every new sample is there and visible', async ({ page }) => {
       await openGallery(page, theme);
 
       for (const [component, count] of Object.entries(NEW)) {
@@ -54,7 +54,7 @@ for (const theme of THEMES) {
       expect(await itemsOf(page, 'NoSuchComponent').count()).toBe(0);
     });
 
-    test('axe: новые и расширенные примеры, нет serious/critical; контраст текста проверялся', async ({
+    test('axe: new and extended samples have no serious/critical; text contrast was checked', async ({
       page,
     }) => {
       await openGallery(page, theme);
@@ -80,7 +80,7 @@ for (const theme of THEMES) {
       expect(contrast?.nodes.length ?? 0).toBeGreaterThan(30);
     });
 
-    test('контроль: тот же узкий axe краснеет на плохом контрасте внутри примера Tag', async ({
+    test('control: the same narrow axe run fails on bad contrast inside the Tag sample', async ({
       page,
     }) => {
       await openGallery(page, theme);
@@ -102,7 +102,7 @@ for (const theme of THEMES) {
       expect(results.violations.map((violation) => violation.id)).toContain('color-contrast');
     });
 
-    test('Notice по ux.md §6: значок по тону (warning, warning, info, без значка); role у полосы: alert у danger, status у остальных', async ({
+    test('Notice: an icon by tone (warning, warning, info, none); bar role: alert for danger, status for the rest', async ({
       page,
     }) => {
       await openGallery(page, theme);
@@ -140,7 +140,7 @@ for (const theme of THEMES) {
   });
 }
 
-test('NFR-16: каждый новый компонент выглядит по-разному в двух темах (тема действительно применяется)', async ({
+test('every new component looks different in the two themes (the theme really applies)', async ({
   page,
 }) => {
   const look = async (theme: 'dark' | 'light') => {
@@ -176,7 +176,7 @@ test('NFR-16: каждый новый компонент выглядит по-�
   }
 });
 
-test('CodeBlock: «Копировать» кладёт в буфер ровно показанный пример; без кнопки примера кнопки нет', async ({
+test('CodeBlock: "Copy" puts exactly the shown sample on the clipboard; no button on a sample without one', async ({
   page,
   context,
 }) => {
@@ -202,7 +202,7 @@ test('CodeBlock: «Копировать» кладёт в буфер ровно 
   expect((await withButton.locator('pre').textContent()) ?? '').toBe(shown);
 });
 
-test('CodeBlock: область кода фокусируется, высота ограничена и текст прокручивается', async ({
+test('CodeBlock: the code area takes focus, its height is limited and the text scrolls', async ({
   page,
 }) => {
   await openGallery(page, 'dark');

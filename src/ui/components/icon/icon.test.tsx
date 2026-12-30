@@ -38,12 +38,12 @@ const expected = [
 afterEach(cleanup);
 
 describe('Icon', () => {
-  it('набор имён совпадает с тикетом', () => {
+  it('the set of names matches the specified one', () => {
     expect([...iconNames]).toEqual(expected);
   });
 
   it.each(expected as (typeof iconNames)[number][])(
-    '%s: svg со stroke=currentColor и контурами',
+    '%s: an svg with stroke=currentColor and paths',
     (name) => {
       const { container } = render(<Icon name={name} />);
       const svg = container.querySelector('svg');
@@ -59,7 +59,7 @@ describe('Icon', () => {
     },
   );
 
-  it('декоративный скрыт от скринридера, с aria-label - role=img', () => {
+  it('a decorative icon is hidden from screen readers, with aria-label it is role=img', () => {
     const first = render(<Icon name="plus" />);
 
     expect(first.container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
@@ -69,7 +69,7 @@ describe('Icon', () => {
     expect(svg.getAttribute('aria-hidden')).toBeNull();
   });
 
-  it('размеры sm (16) и md (20): jsdom не считает вёрстку, закреплено классами и их различием', () => {
+  it('the sm 16 and md 20 sizes: jsdom does no layout, so pinned by the classes and their difference', () => {
     const { container } = render(
       <>
         <Icon name="plus" />
@@ -84,14 +84,14 @@ describe('Icon', () => {
     expect(second?.classList.contains('size-4')).toBe(false);
   });
 
-  it('размер xs (12) вместо переопределения с !: один класс размера', () => {
+  it('the xs size of 12 instead of an override with !: a single size class', () => {
     const { container } = render(<Icon name="check" size="xs" className="text-success" />);
     const svg = container.querySelector('svg');
 
     expect(svg?.getAttribute('class')).toBe('size-3 shrink-0 text-success');
   });
 
-  it('incomplete рисуется пунктиром, остальные сплошной линией', () => {
+  it('incomplete is drawn dashed, the others with a solid line', () => {
     const { container } = render(
       <>
         <Icon name="incomplete" />

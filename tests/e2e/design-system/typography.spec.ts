@@ -12,7 +12,7 @@ const EXPECTED = [
 ] as const;
 
 for (const theme of THEMES) {
-  test(`раздел Typography, тема ${theme}: шесть размеров текста видны и равны заявленным`, async ({
+  test(`Typography section, ${theme} theme: six text sizes are visible and equal to the declared ones`, async ({
     page,
   }) => {
     await openGallery(page, theme);

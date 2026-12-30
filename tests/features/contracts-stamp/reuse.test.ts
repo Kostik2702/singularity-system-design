@@ -140,8 +140,8 @@ function appearedText(id: string) {
 }
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] storage: reuseAside (crit. 1–2)`, () => {
-    it('RU1 probe 1→2: C fails after the copy, the repeat with that aside passes — one copy, the result names it', async () => {
+  describe(`[${kind}] storage: reuseAside`, () => {
+    it('probe 1→2: C fails after the copy, the repeat with that aside passes: one copy, the result names it', async () => {
       const world = await createWorld(kind, null);
       const appeared = appearedText(world.alphaId);
 
@@ -177,7 +177,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(JSON.parse(await world.raw(world.contractsPath)).edges.e1[0].id).toBe('n1');
     });
 
-    it('RU1b fail, fail, pass: still one copy', async () => {
+    it('fail, fail, pass: still one copy', async () => {
       const world = await createWorld(kind, null);
 
       await world.storage.inner.writeText(world.contractsPath, appearedText(world.alphaId));
@@ -212,7 +212,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.backups()).toEqual([reuse]);
     });
 
-    it('RU2 boundary: C changed by one byte (same length) between the attempts — a new copy of the new bytes, the first copy intact', async () => {
+    it('boundary: C changed by one byte (same length) between attempts: a new copy of the new bytes, the first one intact', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
       const changedText = originalText.replace('"z"', '"y"');
@@ -251,7 +251,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(second)).toBe(changedText);
     });
 
-    it('RU2b boundary: C grew by one byte between the attempts — a new copy', async () => {
+    it('boundary: C grew by one byte between the attempts: a new copy', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
 
@@ -280,7 +280,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(first)).toBe(originalText);
     });
 
-    it('RU3 the copy was deleted between the attempts — a new copy that holds C, the write passes', async () => {
+    it('the copy was deleted between the attempts: a new copy that holds C, the write passes', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
 
@@ -313,7 +313,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(copies[0]!)).toBe(originalText);
     });
 
-    it('RU4 the copy was damaged between the attempts — a new copy; the damaged one is not overwritten', async () => {
+    it('the copy was damaged between the attempts: a new copy; the damaged one is not overwritten', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
 
@@ -345,7 +345,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(second)).toBe(originalText);
     });
 
-    it('RU5 the copy cannot be read between the attempts — a new copy, the old one untouched', async () => {
+    it('the copy cannot be read between the attempts: a new copy, the old one untouched', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
 
@@ -378,7 +378,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(second)).toBe(originalText);
     });
 
-    it('RU7 «Start over» fails at the empty C twice, then passes — one copy, the result names it', async () => {
+    it('"Start over" fails at the empty C twice, then passes: one copy, the result names it', async () => {
       const world = await createWorld(kind, 'not json');
       let reuse: string | null = null;
 
@@ -413,7 +413,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(reuse!)).toBe('not json');
     });
 
-    it('RU9 regression: without reuseAside every conflicting write copies as before (two copies of the same bytes)', async () => {
+    it('regression: without reuseAside every conflicting write copies as before (two copies of the same bytes)', async () => {
       const world = await createWorld(kind, null);
       const originalText = appearedText(world.alphaId);
 
@@ -437,8 +437,8 @@ for (const kind of ['memory', 'disk'] as const) {
     });
   });
 
-  describe(`[${kind}] session: the repeat reuses the copy (crit. 1, 3)`, () => {
-    it('RS1 a C appeared, the write of C fails after the copy: no notice yet; the repeat saves — one copy, С-21 names it', async () => {
+  describe(`[${kind}] session: the repeat reuses the copy`, () => {
+    it('a C appeared, writing C fails after the copy: no notice yet; the repeat saves: one copy, the notice names it', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 
@@ -466,7 +466,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(copies[0]!)).toBe(appeared);
     });
 
-    it('RS2 boundary: C changed between the attempts — a second copy, С-21 names the new one, the first intact', async () => {
+    it('boundary: C changed between the attempts: a second copy, the notice names the new one, the first is intact', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 
@@ -496,7 +496,7 @@ for (const kind of ['memory', 'disk'] as const) {
       });
     });
 
-    it('RS3 «Start over» with the same failure twice, then passes — one copy, {copy} names it', async () => {
+    it('"Start over" with the same failure twice, then passes: one copy, {copy} names it', async () => {
       const world = await createWorld(kind, 'not json');
       const session = await world.openSession();
 
@@ -514,7 +514,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.raw(copies[0]!)).toBe('not json');
     });
 
-    it('RS4 no carry-over: after a passed «Start over» the same damaged bytes again get a copy of their own', async () => {
+    it('no carry-over: after a passed "Start over" the same damaged bytes again get a copy of their own', async () => {
       const world = await createWorld(kind, 'not json');
       const session = await world.openSession();
 
@@ -536,7 +536,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(again).toEqual({ copy: copies.find((copy) => copy !== first) });
     });
 
-    it('RS5 control: without any failure the save copies the appeared file once and names it', async () => {
+    it('control: without any failure the save copies the appeared file once and names it', async () => {
       const world = await createWorld(kind, null);
       const session = await world.openSession();
 

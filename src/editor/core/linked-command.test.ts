@@ -492,7 +492,7 @@ describe('linkedHalfSaved', () => {
     expect(store.getState().hasHalfSavedLink).toBe(false);
   });
 
-  it('the schema saved and the contracts not: true too (either side, SSD-743); the contracts saved after it clear it', () => {
+  it('the schema saved and the contracts not: true too; the contracts saved after it clear it', () => {
     const { store } = readyStore();
 
     run(store, reverse('in'));

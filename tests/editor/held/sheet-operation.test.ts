@@ -43,7 +43,7 @@ function fake() {
   return vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
 }
 
-describe('S-3: the gesture changes nothing, the new schema is opened after the release', () => {
+describe('the gesture changes nothing, the new schema is opened after the release', () => {
   it.each(['a link dropped on an empty place', 'the view is moved'])('%s', async (what) => {
     const world = await createWorld();
 
@@ -65,7 +65,7 @@ describe('S-3: the gesture changes nothing, the new schema is opened after the r
   });
 });
 
-describe('S-4: what ends the wait', () => {
+describe('what ends the wait', () => {
   const held = async () => {
     const world = await createWorld();
 
@@ -129,7 +129,7 @@ describe('S-4: what ends the wait', () => {
   });
 });
 
-describe('S-5: the open schema is deleted while a node is held', () => {
+describe('the open schema is deleted while a node is held', () => {
   const gone = async (world: World) => {
     await calm();
     expect(world.open()).toBe('Y');
@@ -185,7 +185,7 @@ describe('S-5: the open schema is deleted while a node is held', () => {
   });
 });
 
-describe('S-6: the sheet while the name of Y is being written', () => {
+describe('the sheet while the name of Y is being written', () => {
   const writing = async (world: World) => {
     const gate = world.stop('writeText', 'project.json');
     const done = world.session.rename(A.id, 'Zed');
@@ -239,7 +239,7 @@ describe('S-6: the sheet while the name of Y is being written', () => {
   );
 });
 
-describe('S-8: autosave off, X is changed, a creation with a node in hand', () => {
+describe('autosave off, X is changed, a creation with a node in hand', () => {
   it.each([
     ['save', true, ['earlier']],
     ['discard', true, []],
@@ -271,7 +271,7 @@ describe('S-8: autosave off, X is changed, a creation with a node in hand', () =
   });
 });
 
-describe('S-9: the disk is called the same with and without a button', () => {
+describe('the disk is called the same with and without a button', () => {
   const acts: [string, (world: World) => Promise<unknown>][] = [
     ['the name of Y', (world) => world.session.rename(A.id, 'Zed')],
     ['the deletion of Beta', (world) => world.session.remove(world.entryB.id)],
@@ -384,7 +384,7 @@ describe('beside the scenarios', () => {
   });
 });
 
-describe('a node removed by a key while a creation is being written (FR-7 of SSD-822)', () => {
+describe('a node removed by a key while a creation is being written', () => {
   it.each([true, false])('a button held on the sheet: %s', async (isHeld) => {
     const world = await createWorld();
 

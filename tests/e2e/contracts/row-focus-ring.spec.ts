@@ -102,7 +102,7 @@ async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Ta
     }
   }
 
-  throw new Error(`${key}: фокус не дошёл до элемента`);
+  throw new Error(`${key}: the focus did not reach the element`);
 }
 
 /** Rows not yet seen get their height while scrolling. */
@@ -254,11 +254,11 @@ async function expectRing(page: Page, element: Locator, { name, color, at = 0 }:
 
   expect(
     got.map(({ color, solid, thin }) => ({ color, solid, thin })),
-    `${name}: сверху, справа, снизу, слева`,
+    `${name}: top, right, bottom, left`,
   ).toEqual(Array.from({ length: 4 }, () => ({ color, solid: 1, thin: 1 })));
 
   for (const side of got) {
-    expect(side.inside, `${name}: фон у рамки`).not.toBe(color);
+    expect(side.inside, `${name}: background at the ring`).not.toBe(color);
   }
 
   return got;
@@ -269,22 +269,22 @@ function accent(page: Page) {
 }
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`S-1, S-2 рамка строки со всех сторон, ${theme}`, async ({ page }) => {
+  test(`the row focus ring shows on every side, ${theme}`, async ({ page }) => {
     await openList(page, theme);
     const color = await accent(page);
 
     if (theme === 'dark') {
       await tabTo(page, rows(page).first());
-      await expectRing(page, rows(page).first(), { name: 'первая', color });
+      await expectRing(page, rows(page).first(), { name: 'first', color });
     }
 
     const middle = rows(page).nth(5);
 
     await tabTo(page, middle);
-    const [rest] = await expectRing(page, middle, { name: 'средняя', color });
+    const [rest] = await expectRing(page, middle, { name: 'middle', color });
 
     await middle.hover({ position: { x: 60, y: 20 } });
-    const [hovered] = await expectRing(page, middle, { name: 'средняя под указателем', color });
+    const [hovered] = await expectRing(page, middle, { name: 'middle, under the pointer', color });
 
     // Control: the pointer really does change the row background
     expect(hovered!.inside).not.toBe(rest!.inside);
@@ -292,11 +292,11 @@ for (const theme of ['dark', 'light'] as const) {
     if (theme === 'dark') {
       await page.mouse.move(0, 0);
       await tabTo(page, rows(page).last());
-      await expectRing(page, rows(page).last(), { name: 'последняя', color });
+      await expectRing(page, rows(page).last(), { name: 'last', color });
     }
   });
 
-  test(`S-1 рамка строки в forced-colors, палитра ${theme}`, async ({ page }) => {
+  test(`the row focus ring in forced-colors, ${theme} palette`, async ({ page }) => {
     await openList(page, theme, { isForced: true });
     const middle = rows(page).nth(5);
 
@@ -306,22 +306,24 @@ for (const theme of ['dark', 'light'] as const) {
     const system = await Promise.all(['Canvas', 'ButtonFace'].map((name) => colorOf(page, name)));
 
     expect(system).toContain(top!.inside);
-    expect(top!.color, 'цвет рамки задаёт система, а не тема').not.toBe(await accent(page));
-    await expectRing(page, middle, { name: 'средняя', color: top!.color });
+    expect(top!.color, 'the ring colour comes from the system, not the theme').not.toBe(
+      await accent(page),
+    );
+    await expectRing(page, middle, { name: 'middle', color: top!.color });
   });
 }
 
-test('S-2 рамка строки после возврата из контракта клавишей Esc', async ({ page }) => {
+test('the row focus ring after returning from a contract with Esc', async ({ page }) => {
   await openList(page, 'dark');
   await tabTo(page, rows(page).nth(5));
   await page.keyboard.press('Enter');
   await expect(byTestId(page, 'contract-detail')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(rows(page).nth(5)).toBeFocused();
-  await expectRing(page, rows(page).nth(5), { name: 'после Esc', color: await accent(page) });
+  await expectRing(page, rows(page).nth(5), { name: 'after Esc', color: await accent(page) });
 });
 
-test('S-2 рамка строки в цепочке через очередь, она только для чтения', async ({ page }) => {
+test('the row focus ring in a chain through a queue, which is read only', async ({ page }) => {
   await openSheet(page, 'dark');
   await clickEdge(page, 'e1');
   await clickEdge(page, 'e2', 'Shift');
@@ -329,10 +331,10 @@ test('S-2 рамка строки в цепочке через очередь, �
   await expect(rows(page).first()).toBeVisible();
   await expect(byTestId(page, 'row-actions')).toHaveCount(0);
   await tabTo(page, rows(page).first());
-  await expectRing(page, rows(page).first(), { name: 'цепочка', color: await accent(page) });
+  await expectRing(page, rows(page).first(), { name: 'chain', color: await accent(page) });
 });
 
-test('S-2 ход назад Shift+Tab по прокрученному списку: рамка каждой строки видна', async ({
+test("going back with Shift+Tab through a scrolled list shows each row's focus ring", async ({
   page,
 }) => {
   test.slow();
@@ -356,13 +358,13 @@ test('S-2 ход назад Shift+Tab по прокрученному списк
 
   for (let i = 10; i >= 0; i--) {
     await tabTo(page, rows(page).nth(i), 'Shift+Tab');
-    await expectRing(page, rows(page).nth(i), { name: `вверх, строка ${i}`, color });
+    await expectRing(page, rows(page).nth(i), { name: `up, row ${i}`, color });
   }
 
   expect(await scrolled()).toBeLessThan(end);
 });
 
-test('S-3 у строки, на которой держат кнопку мыши, рамки нет', async ({ page }) => {
+test('a row under a held mouse button has no focus ring', async ({ page }) => {
   await openList(page, 'dark');
   const color = await accent(page);
   const row = rows(page).nth(2);
@@ -383,10 +385,10 @@ test('S-3 у строки, на которой держат кнопку мыш�
   await page.mouse.up();
   await tabTo(page, rows(page).nth(3));
   await tabTo(page, row, 'Shift+Tab');
-  await expectRing(page, row, { name: 'та же строка с клавиатуры', color });
+  await expectRing(page, row, { name: 'the same row from the keyboard', color });
 });
 
-test('S-4 рамка кнопок строки, списка схем и связи узла снаружи, просвет 1 px', async ({
+test('focus rings of the row buttons, the schema list and the node edge are outside, with a 1 px gap', async ({
   page,
 }) => {
   await openSheet(page, 'dark');
@@ -396,11 +398,11 @@ test('S-4 рамка кнопок строки, списка схем и свя�
   const edge = byTestId(page, 'inspector-edge-row').first();
 
   await tabTo(page, edge);
-  await expectRing(page, edge, { name: 'связь узла', color, at: -3 });
+  await expectRing(page, edge, { name: 'node edge', color, at: -3 });
   const schema = page.locator('button[aria-current="true"]').first();
 
   await tabTo(page, schema, 'Shift+Tab');
-  await expectRing(page, schema, { name: 'строка списка схем', color, at: -3 });
+  await expectRing(page, schema, { name: 'schema list row', color, at: -3 });
 
   await clickEdge(page, 'eh');
   await enterContracts(page);
@@ -408,9 +410,9 @@ test('S-4 рамка кнопок строки, списка схем и свя�
   const buttons = item.getByTestId('row-actions').getByRole('button');
 
   await tabTo(page, buttons.first());
-  await expectRing(page, buttons.first(), { name: 'первая кнопка строки', color, at: -3 });
+  await expectRing(page, buttons.first(), { name: 'first row button', color, at: -3 });
   await tabTo(page, buttons.last());
-  await expectRing(page, buttons.last(), { name: 'последняя кнопка строки', color, at: -3 });
+  await expectRing(page, buttons.last(), { name: 'last row button', color, at: -3 });
   expect(await item.evaluate((listItem) => getComputedStyle(listItem).contentVisibility)).toBe(
     'auto',
   );

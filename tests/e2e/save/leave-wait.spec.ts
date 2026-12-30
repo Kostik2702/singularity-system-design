@@ -50,7 +50,7 @@ async function expectSheetStill(page: Page, box: Box): Promise<void> {
   await expect(projectRow(page)).toHaveCount(0);
 }
 
-test('W1: S-13, пока уход ждёт, лист не меняется ни клавишами, ни мышью', async ({ page }) => {
+test('while leaving waits, neither keys nor the mouse change the sheet', async ({ page }) => {
   const paths = await openReversed(page);
   const before = await filesOf(page, paths);
 
@@ -85,7 +85,7 @@ test('W1: S-13, пока уход ждёт, лист не меняется ни 
   await expect(queueEdge(page)).toHaveAttribute('aria-label', REVERSED);
 });
 
-test('W1к: контроль, те же клавиши и мышь на доступном листе действуют', async ({ page }) => {
+test('control: the same keys and mouse act on an available sheet', async ({ page }) => {
   await openReversed(page);
   await order(page).click();
   const start = await order(page).boundingBox();
@@ -101,10 +101,10 @@ test('W1к: контроль, те же клавиши и мышь на дост
 });
 
 for (const { id, two, names } of [
-  { id: 'W2', two: false, names: ['Order created v2'] },
-  { id: 'W3', two: true, names: ['Order created', 'Order created'] },
+  { id: 'one contract', two: false, names: ['Order created v2'] },
+  { id: 'two contracts', two: true, names: ['Order created', 'Order created'] },
 ]) {
-  test(`${id}: S-14, набранное имя, когда уход ждёт; контрактов с сообщением: ${names.length}`, async ({
+  test(`${id}: a name typed while leaving waits; contracts with a message: ${names.length}`, async ({
     page,
   }) => {
     const paths = await openReversed(page, two);
@@ -136,7 +136,7 @@ for (const { id, two, names } of [
   });
 }
 
-test('W4: «Не сохранять», пока под вопросом идёт запись: вопрос закрыт, лист ждёт, потом уход', async ({
+test('"Don\'t save" while a write is in progress: the question closes, the sheet waits, then leaving', async ({
   page,
 }) => {
   const paths = await openReversed(page);

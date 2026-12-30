@@ -134,21 +134,21 @@ export async function panTo(page: Page, point: Point, at: Point): Promise<void> 
       return null;
     }, canvasBox);
 
-    expect(from, 'на листе есть пустое место').not.toBeNull();
+    expect(from, 'there is empty space on the sheet').not.toBeNull();
     await page.mouse.move(from!.x, from!.y);
     await page.mouse.down();
     await page.mouse.move(from!.x + dx, from!.y + dy, { steps: 2 });
     await page.mouse.up();
   }
 
-  throw new Error('лист не прокрутился к нужному месту');
+  throw new Error('the sheet did not scroll to the needed spot');
 }
 
 function pointOf(transform: string | null): Point {
   const match = /translate\((-?[\d.]+)(?:px)?[ ,]+(-?[\d.]+)(?:px)?\)/.exec(transform ?? '');
 
   if (!match) {
-    throw new Error(`нет translate в «${transform}»`);
+    throw new Error(`no translate in "${transform}"`);
   }
 
   return { x: Number(match[1]), y: Number(match[2]) };
@@ -181,7 +181,7 @@ export function expectNode(
   return expect.poll(() => nodeAt(page, id), { message: label }).toEqual(at);
 }
 
-export function expectBends(page: Page, at: Point[], label = 'изломы') {
+export function expectBends(page: Page, at: Point[], label = 'bends') {
   return expect.poll(() => bendsAt(page), { message: label }).toEqual(at);
 }
 
@@ -212,7 +212,7 @@ export async function moveAndSettle(page: Page, point: Point): Promise<void> {
     canvasBox.y + canvasBox.height - point.y,
   );
 
-  expect(edge, 'указатель вне полос прокрутки у края').toBeGreaterThan(40);
+  expect(edge, 'the pointer is outside the side scrolling bands').toBeGreaterThan(40);
   await page.mouse.move(point.x, point.y);
 
   await expect
@@ -229,7 +229,7 @@ export async function moveAndSettle(page: Page, point: Point): Promise<void> {
               );
             }),
         ),
-      { message: 'лист стоит' },
+      { message: 'the sheet holds still' },
     )
     .toBe(true);
 }
@@ -262,7 +262,7 @@ export async function pickEdge(page: Page, id: string): Promise<void> {
       return null;
     });
 
-  expect(at, 'линия связи видна на листе').not.toBeNull();
+  expect(at, 'the edge line is visible on the sheet').not.toBeNull();
   await page.mouse.click(at!.x, at!.y);
   await expect(edge).toHaveAttribute('data-selected', 'true');
 }
@@ -277,7 +277,7 @@ export async function expectUntouched(page: Page): Promise<void> {
 export async function undoOnly(page: Page): Promise<void> {
   await expect(byTestId(page, 'btn-undo')).toBeEnabled();
   await pressUndo(page);
-  await expect(byTestId(page, 'btn-undo'), 'шаг отмены был один').toBeDisabled();
+  await expect(byTestId(page, 'btn-undo'), 'there was one undo step').toBeDisabled();
 }
 
 /** Selects all nodes with the focus on node `id`: the arrow keys move them together. */

@@ -43,7 +43,7 @@ function focusedTestId(page: Page): Promise<string> {
 function expectRightAngled(pathData: string): void {
   const tokens = pathData.match(/[MLQ]|-?\d+(?:\.\d+)?(?:e-?\d+)?/gi) ?? [];
 
-  expect(tokens.length, `путь разобран: ${pathData}`).toBeGreaterThan(3);
+  expect(tokens.length, `the path is parsed: ${pathData}`).toBeGreaterThan(3);
   let command = '';
   let current: Point | null = null;
   const numbers: number[] = [];
@@ -52,7 +52,7 @@ function expectRightAngled(pathData: string): void {
 
     expect(
       isStraight,
-      `отрезок ${left.x},${left.y} → ${right.x},${right.y} ортогонален (d=${pathData})`,
+      `segment ${left.x},${left.y} → ${right.x},${right.y} is orthogonal (d=${pathData})`,
     ).toBe(true);
   };
 
@@ -88,7 +88,7 @@ function expectRightAngled(pathData: string): void {
     if (/^[MLQ]$/i.test(styleToken)) {
       flush();
       command = styleToken.toUpperCase();
-      expect(styleToken, 'команды пути абсолютные').toBe(styleToken.toUpperCase());
+      expect(styleToken, 'the path commands are absolute').toBe(styleToken.toUpperCase());
     } else {
       numbers.push(Number(styleToken));
     }
@@ -179,8 +179,8 @@ function expectSnappedDown(from: Point, to: Point): void {
 
 test.use({ locale: 'en-US' });
 
-test.describe('Ручки изломов', () => {
-  test('W1 (+/−): ручки только у выделенной связи; снятие выделения убирает их; без изломов ручек нет', async ({
+test.describe('bend handles', () => {
+  test('(+/−): only a selected edge has handles; clearing the selection removes them; no bends, no handles', async ({
     page,
   }) => {
     const { first } = await openLinkedSheet(page);
@@ -205,7 +205,7 @@ test.describe('Ручки изломов', () => {
       handleCentre,
     );
 
-    expect(isHandleHit, 'ручка принимает указатель в своём центре').toBe(true);
+    expect(isHandleHit, 'the handle takes the pointer at its centre').toBe(true);
     await blank(page);
     await expect(edges(page).first()).toHaveAttribute('data-selected', 'false');
     await expect(bendHandles(page)).toHaveCount(0);
@@ -214,7 +214,7 @@ test.describe('Ручки изломов', () => {
     await expect(bendHandles(page)).toHaveCount(0);
   });
 
-  test('W7: двойной щелчок по линии без изломов ставит излом на эту же линию — форма не меняется', async ({
+  test('a double click on a line without bends puts a bend on that line: the shape is the same', async ({
     page,
   }) => {
     await openLinkedSheet(page);
@@ -230,12 +230,12 @@ test.describe('Ручки изломов', () => {
 
     expect(
       Math.abs(placed.x - clicked.x),
-      `излом ${JSON.stringify(placed)} на линии щелчка ${JSON.stringify(clicked)}`,
+      `bend ${JSON.stringify(placed)} on the clicked line ${JSON.stringify(clicked)}`,
     ).toBeLessThan(0.5);
     expect(Math.abs(placed.y - clicked.y)).toBeLessThanOrEqual(6);
   });
 
-  test('W2: перетаскивание с паузой и автосохранением — один Undo возвращает излом, линия ортогональна, после перезагрузки излом на месте', async ({
+  test('drag with a pause and autosave: one Undo restores the bend, orthogonal line, kept after reload', async ({
     page,
   }) => {
     recordDialogs(page);
@@ -257,9 +257,9 @@ test.describe('Ручки изломов', () => {
     await page.mouse.up();
     const end = await bendOf(bendHandles(page).first());
 
-    expect(end, 'излом сдвинулся').not.toEqual(start);
-    expect(end.x % 12, 'x на сетке').toBe(0);
-    expect(end.y % 12, 'y на сетке').toBe(0);
+    expect(end, 'the bend moved').not.toEqual(start);
+    expect(end.x % 12, 'x is on the grid').toBe(0);
+    expect(end.y % 12, 'y is on the grid').toBe(0);
     expectRightAngled(await lineD(page));
     await pressUndo(page);
     await expect.poll(() => lineD(page)).toBe(directionsBefore);
@@ -275,7 +275,7 @@ test.describe('Ручки изломов', () => {
     expect(await bendOf(bendHandles(page).first())).toEqual(end);
   });
 
-  test('W3 (−): двойной щелчок по ручке удаляет излом и не добавляет новый; связь и узлы на месте', async ({
+  test('(−): a double click on a handle removes the bend, adds no new one; edge and nodes stay', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -296,7 +296,7 @@ test.describe('Ручки изломов', () => {
     expectRightAngled(await lineD(page));
   });
 
-  test('W4: Tab до ручки, стрелки 12 / Shift 48, серия нажатий — один шаг Undo', async ({
+  test('Tab to a handle, arrows 12 / Shift 48, a series of presses is one undo step', async ({
     page,
   }) => {
     await page.clock.setFixedTime(new Date('2026-12-25T12:00:00Z'));
@@ -340,7 +340,7 @@ test.describe('Ручки изломов', () => {
     await expect.poll(async () => bendOf(bendHandles(page).first())).toEqual(bendAfterShiftLeft);
   });
 
-  test('W4: Delete на ручке удаляет только излом; второй Delete удаляет связь', async ({
+  test('Delete on a handle removes only the bend; a second Delete removes the edge', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -359,7 +359,7 @@ test.describe('Ручки изломов', () => {
     await expect(edges(page)).toHaveCount(1);
   });
 
-  test('W5: Backspace на средней ручке из трёх: удалена только она, фокус остаётся на ручке', async ({
+  test('Backspace on the middle handle of three removes only it, the focus stays on a handle', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -388,7 +388,7 @@ test.describe('Ручки изломов', () => {
     await expect(edges(page)).toHaveCount(1);
   });
 
-  test('W8: сквозной сценарий — добавить, перетащить, удалить (Delete и двойной щелчок), отменить, повторить: изломы на месте', async ({
+  test('end to end: add, drag, delete (Delete and double click), undo, redo: the bends stay in place', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -403,9 +403,9 @@ test.describe('Ручки изломов', () => {
 
     expect(
       await bendOf(bendHandles(page).nth(0)),
-      'перетащенный излом встал в клетку у указателя',
+      'the dragged bend went to the cell at the pointer',
     ).toEqual(dragged);
-    expect(await bendOf(bendHandles(page).nth(1)), 'второй излом не двигался').toEqual(other);
+    expect(await bendOf(bendHandles(page).nth(1)), 'the second bend did not move').toEqual(other);
     await bendHandles(page).nth(1).focus();
     await page.keyboard.press('Delete');
     await expect(bendHandles(page)).toHaveCount(1);
@@ -418,12 +418,13 @@ test.describe('Ручки изломов', () => {
     expect(await nodes(page).count()).toBe(2);
     await walkHistory(page);
 
-    expect(await bendPair(page), 'после отмены изломы там же, где были').toEqual([dragged, other]);
+    expect(await bendPair(page), 'after undo the bends are where they were').toEqual([
+      dragged,
+      other,
+    ]);
   });
 
-  test('W8: после удаления, отмены и повтора сохранить и перезагрузить: изломы на месте', async ({
-    page,
-  }) => {
+  test('after delete, undo and redo, save and reload: the bends are in place', async ({ page }) => {
     recordDialogs(page);
     await startPersistent(page, { isAutosaveOn: true });
     await sheetWithBend(page);
@@ -449,10 +450,10 @@ for (const [locale, word] of [
   ['ru-RU', /Излом|излом/],
   ['uk-UA', /Злам|злам/],
 ] as const) {
-  test.describe(`Имя ручки излома, ${locale}`, () => {
+  test.describe(`bend handle name, ${locale}`, () => {
     test.use({ locale });
 
-    test(`W6: доступное имя ручки на ${locale} — по-своему, с номером и числом`, async ({
+    test(`the accessible name of a handle in ${locale} is its own, with number and count`, async ({
       page,
     }) => {
       await openEmptySheet(page);

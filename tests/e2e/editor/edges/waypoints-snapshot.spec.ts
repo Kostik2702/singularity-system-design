@@ -49,8 +49,8 @@ function options(page: Page) {
   };
 }
 
-test.describe('Снимок листа: связь с изломами', () => {
-  test('связь без выделения: ломаная со скруглёнными углами совпадает с эталоном', async ({
+test.describe('sheet screenshot: an edge with bends', () => {
+  test('an edge not selected: the polyline with rounded corners matches the reference', async ({
     page,
   }) => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
@@ -63,7 +63,9 @@ test.describe('Снимок листа: связь с изломами', () => {
     );
   });
 
-  test('связь выделена: ручки трёх изломов на месте и совпадают с эталоном', async ({ page }) => {
+  test('the edge selected: the handles of three bends are there and match the reference', async ({
+    page,
+  }) => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
     await openBent(page);
     // Select the link by clicking its line: the middle of the first segment from the node to the first bend
@@ -92,7 +94,9 @@ test.describe('Снимок листа: связь с изломами', () => {
     );
   });
 
-  test('контроль: снимок с изломами не принимается за эталон связи без них', async ({ page }) => {
+  test('control: a screenshot with bends is not accepted as the reference of an edge without them', async ({
+    page,
+  }) => {
     test.skip(process.platform !== 'darwin', PIXEL_SKIP_REASON);
     await openBent(page);
     await page.mouse.move(2, 2);

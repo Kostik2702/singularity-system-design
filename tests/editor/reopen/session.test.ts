@@ -61,7 +61,7 @@ function failWrites(disk: Awaited<ReturnType<typeof openScreen>>['disk'], what: 
   }
 }
 
-describe('S-1 the open waits for both parts of the final save', () => {
+describe('the open waits for both parts of the final save', () => {
   it.each([
     ['N and C apart', 'x.json', 'x.contracts.json'],
     ['a reversal, one step over both parts', 'x.contracts.json', 'x.json'],
@@ -111,7 +111,7 @@ describe('S-1 the open waits for both parts of the final save', () => {
   });
 });
 
-describe('S-2 an edit made while an earlier write ran', () => {
+describe('an edit made while an earlier write ran', () => {
   it.each(['N', 'C'] as const)('%s is waited for and is there after the open', async (edit) => {
     const screen = await openScreen({ autosave: true });
 
@@ -152,7 +152,7 @@ describe('S-2 an edit made while an earlier write ran', () => {
   });
 });
 
-describe('S-3 the parts of the final save fail apart', () => {
+describe('the parts of the final save fail apart', () => {
   it.each([
     ['the schema file', { schema: false, contracts: true }],
     ['the contracts file', { schema: true, contracts: false }],
@@ -208,7 +208,7 @@ describe('S-3 the parts of the final save fail apart', () => {
   });
 });
 
-describe('S-6 the screen closed in the middle of an operation: nobody waits for himself', () => {
+describe('the screen closed in the middle of an operation: nobody waits for himself', () => {
   it('the open X is being deleted', async () => {
     const screen = await openScreen({ autosave: true });
     const held = screen.disk.hold('writeText', '/project.json', 'temp');
@@ -251,7 +251,7 @@ describe('S-6 the screen closed in the middle of an operation: nobody waits for 
   });
 });
 
-it('S-7 the creation of Z began after the screen had gone', async () => {
+it('the creation of Z began after the screen had gone', async () => {
   const screen = await openScreen({ autosave: true });
 
   screen.addNode('N');
@@ -285,7 +285,7 @@ it('S-7 the creation of Z began after the screen had gone', async () => {
   expect(await screen.files.nodes()).toContain('N');
 });
 
-describe('S-8 the screen closes twice, or before the schema is loaded', () => {
+describe('the screen closes twice, or before the schema is loaded', () => {
   const NEXT_OPEN = [`readText ${DIR}/project.json`, `list ${DIR}`, `list ${DIR}/schemas`];
 
   it('X has N: it is written once', async () => {
@@ -337,7 +337,7 @@ describe('S-8 the screen closes twice, or before the schema is loaded', () => {
   });
 });
 
-it('S-11 autosave is off and nothing was being written: no write, the files are byte for byte the same', async () => {
+it('autosave is off and nothing was being written: no write, the files are byte for byte the same', async () => {
   const screen = await openScreen({ autosave: false });
   const before = await screen.files.all();
 
@@ -354,7 +354,7 @@ it('S-11 autosave is off and nothing was being written: no write, the files are 
   });
 });
 
-it('S-12 the screen fell during a manual save: the contracts of that save are waited for, no new save begins', async () => {
+it("the screen fell during a manual save: that save's contracts are awaited, no new save begins", async () => {
   const screen = await openScreen({ autosave: false });
 
   screen.addNode('N');
@@ -384,7 +384,7 @@ it('S-12 the screen fell during a manual save: the contracts of that save are wa
   expect(await screen.files.nodes()).not.toContain('N2');
 });
 
-it('S-13 the final save of A hangs: B opens and is cleaned, A opens only after its save', async () => {
+it('the final save of A hangs: B opens and is cleaned, A opens only after its save', async () => {
   const otherFolder = '/projects/b';
   const screen = await openScreen({ autosave: true });
 

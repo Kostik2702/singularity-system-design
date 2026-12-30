@@ -119,7 +119,7 @@ async function creating({ storage, user }: Awaited<ReturnType<typeof open>>) {
   return write;
 }
 
-describe('the palette while a schema is created (SSD-878)', () => {
+describe('the palette while a schema is created', () => {
   it('two clicks add two nodes to the new schema, one step of history each', async () => {
     const world = await open();
     const write = await creating(world);
@@ -306,7 +306,7 @@ describe('the palette while a schema is created (SSD-878)', () => {
   });
 
   it.each(['renaming', 'creation'])(
-    'a schema chosen from the scrolled list, then a %s: the column keeps its scroll (SSD-924)',
+    'a schema chosen from the scrolled list, then a %s: the column keeps its scroll',
     async (what) => {
       const world = await open();
 
@@ -432,7 +432,7 @@ async function startWork(world: Awaited<ReturnType<typeof open>>, what: string) 
   return write;
 }
 
-describe('what the sheet promises to a type of the palette (SSD-947)', () => {
+describe('what the sheet promises to a type of the palette', () => {
   it.each(['creates a schema', 'deletes another one', 'renames by a key', 'does nothing'])(
     'the program %s: "copy" only if the drop will be taken',
     async (what) => {

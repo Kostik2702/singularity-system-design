@@ -33,7 +33,7 @@ function untouched(mem: ReturnType<typeof message>) {
   return () => expect(mem).toEqual(copy);
 }
 
-it('W1 the entry of the disk wins over the one in memory with the same id', () => {
+it('the entry of the disk wins over the one in memory with the same id', () => {
   const onDisk = { ...expected('sch_a', 'schemas/other.json', 'X'), note: 'by hand' };
   const mem = message([SHEET_PATH_A]);
   const same = untouched(mem);
@@ -42,7 +42,7 @@ it('W1 the entry of the disk wins over the one in memory with the same id', () =
   same();
 });
 
-it('W1 of the entry of the operation only the named fields come from memory', () => {
+it('of the entry of the operation only the named fields come from memory', () => {
   const onDisk = { ...expected('sch_a', 'schemas/other.json', 'X'), note: 'by hand' };
   const sheetPathB = expected('sch_b', 'schemas/b.json');
   const mem = message([
@@ -57,7 +57,7 @@ it('W1 of the entry of the operation only the named fields come from memory', ()
   same();
 });
 
-it('W2 removedId is not brought back; the order is that of the disk, what the disk lost goes last', () => {
+it('removedId is not brought back; the order is that of the disk, what the disk lost goes last', () => {
   const lost = expected('sch_l', 'schemas/l.json');
   const disk = message([
     expected('sch_z', 'schemas/z.json'),
@@ -77,7 +77,7 @@ it('W2 removedId is not brought back; the order is that of the disk, what the di
   same();
 });
 
-it('W3 nothing added: the same content; no disk file: the manifest of memory', () => {
+it('nothing added: the same content; no disk file: the manifest of memory', () => {
   const mem = message([SHEET_PATH_A]);
   const same = untouched(mem);
 

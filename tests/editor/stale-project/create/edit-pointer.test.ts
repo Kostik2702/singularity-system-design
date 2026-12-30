@@ -43,7 +43,7 @@ async function ended(stage: Stage, done: Promise<unknown>) {
   expect(openName(stage)).toBe('new');
 }
 
-describe('S-3 the release is lost after a move', () => {
+describe('the release is lost after a move', () => {
   it.each([
     ['a move without a button', () => mouse.move(0)],
     [
@@ -71,7 +71,7 @@ describe('S-3 the release is lost after a move', () => {
   });
 });
 
-describe('S-16 another button and another press while it waits', () => {
+describe('another button and another press while it waits', () => {
   it('the right one is pressed, the mouse stands still; both are released', async () => {
     const { stage, done } = await pressed(create);
 
@@ -148,7 +148,7 @@ describe('several pointers: the release is told by the pointer of the latest pre
   });
 });
 
-it('S-17 a renaming waits in the same way, the name is written once', async () => {
+it('a renaming waits in the same way, the name is written once', async () => {
   const { stage: scene, done } = await pressed((stage) =>
     stage.session.rename(SCHEMA_X.id, 'renamed'),
   );

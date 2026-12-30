@@ -239,7 +239,7 @@ async function askStartOver() {
   return screen.getByRole('dialog');
 }
 
-describe('S-1 the path after a rename begins with the new name', () => {
+describe('the path after a rename begins with the new name', () => {
   it.each([
     ['the list of the link', { edges: ['e_1'], isOpened: false, rest: [LINK] }],
     ['an open contract of the link', { edges: ['e_1'], isOpened: true, rest: [LINK, CONTRACT] }],
@@ -265,7 +265,7 @@ describe('S-1 the path after a rename begins with the new name', () => {
   });
 });
 
-describe('S-3 the name in the file or in the field differs from the record', () => {
+describe('the name in the file or in the field differs from the record', () => {
   it('the rename was refused on project.json and the field was closed with Esc', async () => {
     const disk = await openApplication();
 
@@ -294,7 +294,7 @@ describe('S-3 the name in the file or in the field differs from the record', () 
   });
 });
 
-describe('S-4 a rename does not become an edit of the sheet', () => {
+describe('a rename does not become an edit of the sheet', () => {
   it('nothing to undo, nothing unsaved, no write after the rename', async () => {
     const disk = await openApplication({ autosave: false });
 
@@ -323,7 +323,7 @@ describe('S-4 a rename does not become an edit of the sheet', () => {
   });
 });
 
-describe('S-5 "Start over" names the schema by its new name', () => {
+describe('"Start over" names the schema by its new name', () => {
   it('the contracts file is damaged', async () => {
     const disk = await openApplication({ contracts: '{ broken' });
 
@@ -351,7 +351,7 @@ describe('S-5 "Start over" names the schema by its new name', () => {
   });
 });
 
-describe('S-6 the record gets a new name while the view is open', () => {
+describe('the record gets a new name while the view is open', () => {
   it('the open "Start over" question stays and names the new one, the focus inside', async () => {
     const [nodes, edges] = webApi();
     const block: ContractsBlock = { code: 'corrupt', path: 'schemas/a.contracts.json' };
@@ -390,7 +390,7 @@ describe('S-6 the record gets a new name while the view is open', () => {
   });
 });
 
-describe('S-7 the name was changed in project.json from outside', () => {
+describe('the name was changed in project.json from outside', () => {
   it('the write of a contract brings the new name into the open view', async () => {
     const disk = await openApplication();
 

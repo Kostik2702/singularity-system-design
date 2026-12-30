@@ -81,7 +81,7 @@ async function settle(
   };
 }
 
-test('S-15.1 удаление связи с 5 контрактами без диалога и одна отмена: S и C побайтно как до удаления', async ({
+test('deleting an edge with 5 contracts shows no dialog, one undo: S and C match byte for byte as before', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld(FIVE));
@@ -111,7 +111,7 @@ test('S-15.1 удаление связи с 5 контрактами без ди
   await expect(rows(page)).toHaveCount(5);
 });
 
-test('S-15.2 удаление узла удаляет контракты его связей; одна отмена возвращает узел, связь и контракты побайтно', async ({
+test("deleting a node deletes its edges' contracts; one undo restores the node, edge and contracts byte for byte", async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld([TOKEN, PROFILE]));
@@ -139,7 +139,7 @@ test('S-15.2 удаление узла удаляет контракты его 
   await expect(rows(page)).toHaveCount(2);
 });
 
-test('S-15.3 смена типа связи HTTP → gRPC → HTTP: контракты на месте, отметка только у чужой формы', async ({
+test('edge type HTTP → gRPC → HTTP: the contracts stay, only the foreign form is marked', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld([TOKEN, PROFILE]));
@@ -210,7 +210,7 @@ const QUEUE_WORLD: World = {
   },
 };
 
-test('S-15.5 очередь перестаёт быть очередью: сообщения на обеих связях со всеми полями; отмена — снова общее', async ({
+test('a queue stops being a queue: messages on both edges keep every field; undo makes them shared again', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, QUEUE_WORLD);
@@ -289,7 +289,7 @@ const DIVERGED_WORLD: World = {
   },
 };
 
-test('S-15.6 узел становится очередью, описания расходятся: поля сохранены, у обоих предупреждение', async ({
+test('a node becomes a queue, descriptions differ: fields are kept, both get a warning', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, DIVERGED_WORLD);
@@ -324,7 +324,7 @@ test('S-15.6 узел становится очередью, описания р
   }
 });
 
-test('S-15.7 узел становится заметкой: подтверждение, одна отмена возвращает связь и 2 контракта', async ({
+test('a node becomes a note: confirmation, one undo brings back the edge and 2 contracts', async ({
   page,
 }) => {
   const world = tokenWorld([TOKEN, PROFILE]);
@@ -356,7 +356,7 @@ test('S-15.7 узел становится заметкой: подтвержд�
   await expect(rows(page)).toHaveCount(2);
 });
 
-test('S-15.7 (Should, FR-92) текст диалога смены на Note называет число удаляемых контрактов', async ({
+test('(Should) the text of the change to Note dialog names how many contracts will be deleted', async ({
   page,
 }) => {
   // The warning counts both the edges and their contracts
@@ -374,7 +374,7 @@ test('S-15.7 (Should, FR-92) текст диалога смены на Note на
   );
 });
 
-test('S-15.8 переименование узла: путь и деталь называют новое имя', async ({ page }) => {
+test('renaming a node: the path and the detail use the new name', async ({ page }) => {
   await openWorld(page, tokenWorld([TOKEN, PROFILE]), { schemaName: 'Overview' });
   await selectNode(page, nodeByName(page, 'Auth Service'));
   await setName(page, 'Identity');
@@ -393,7 +393,7 @@ test('S-15.8 переименование узла: путь и деталь н�
   await expect(page.getByRole('article')).not.toContainText('Auth Service');
 });
 
-test('S-15.9 незнакомая форма из новой версии: запись в C не меняется, в списке «unknown form», только чтение', async ({
+test('an unknown form from a new version: its record in C is not changed, "unknown form" in the list, read only', async ({
   page,
 }) => {
   const GRAPHQL: UnknownRecord = {

@@ -32,7 +32,7 @@ function Controlled({ onChange }: { onChange?: (value: string) => void }) {
 }
 
 describe('SegmentedControl', () => {
-  it('роли radiogroup и radio, выбран один сегмент', () => {
+  it('radiogroup and radio roles, one segment is selected', () => {
     render(<Controlled />);
     expect(screen.getByRole('radiogroup', { name: 'Mode' })).toBeTruthy();
     const radios = screen.getAllByRole('radio');
@@ -45,7 +45,7 @@ describe('SegmentedControl', () => {
     ]);
   });
 
-  it('стрелки меняют значение', async () => {
+  it('arrows change the value', async () => {
     const onChange = vi.fn();
 
     render(<Controlled onChange={onChange} />);
@@ -60,7 +60,7 @@ describe('SegmentedControl', () => {
     await userEvent.keyboard('{/ArrowLeft}');
   });
 
-  it('клик выбирает сегмент', async () => {
+  it('a click selects a segment', async () => {
     const onChange = vi.fn();
 
     render(<Controlled onChange={onChange} />);
@@ -68,7 +68,7 @@ describe('SegmentedControl', () => {
     expect(onChange).toHaveBeenCalledWith('c');
   });
 
-  it('выключенная группа не меняет значение и не зовёт обработчик', async () => {
+  it('a disabled group does not change the value or call the handler', async () => {
     const onValueChange = vi.fn();
 
     render(
@@ -89,7 +89,7 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('radio', { name: 'Alpha' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('выключенный сегмент не выбирается', async () => {
+  it('a disabled segment cannot be selected', async () => {
     const onValueChange = vi.fn();
 
     render(
@@ -104,7 +104,7 @@ describe('SegmentedControl', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  it('data-testid опции попадает на radio, у остальных атрибута нет', () => {
+  it("an option's data-testid lands on its radio, the others have no attribute", () => {
     render(
       <SegmentedControl
         aria-label="Mode"
@@ -118,7 +118,7 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('radio', { name: 'Beta' }).hasAttribute('data-testid')).toBe(false);
   });
 
-  it('onValueChange получает значение опции типом опции', async () => {
+  it("onValueChange gets the option value typed as the option's type", async () => {
     type Mode = 'a' | 'b';
     const picked: Mode[] = [];
 
@@ -136,7 +136,7 @@ describe('SegmentedControl', () => {
     expect(picked).toEqual(['b']);
   });
 
-  it('в покое рамка цвета элементов ввода', () => {
+  it('at rest the border has the input control colour', () => {
     render(<Controlled />);
     const classes = screen.getByRole('radiogroup').className.split(' ');
 
@@ -145,11 +145,11 @@ describe('SegmentedControl', () => {
   });
 });
 
-describe('SegmentedControl: высокая контрастность', () => {
+describe('SegmentedControl: high contrast', () => {
   const forced = (element: Element) =>
     [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
-  it('выбранный отрезок залит Highlight, фокус той же системной краской', () => {
+  it('the selected segment is filled with Highlight, focus uses the same system colour', () => {
     render(<Controlled />);
     expect(forced(screen.getByRole('radio', { name: 'Alpha' }))).toEqual(
       expect.arrayContaining([
@@ -161,7 +161,7 @@ describe('SegmentedControl: высокая контрастность', () => {
     );
   });
 
-  it('недоступный выбранный - рамка GrayText по краю без полупрозрачности, заливка только у доступного', () => {
+  it('a disabled selected one: an opaque GrayText border; only an enabled one is filled', () => {
     render(<Controlled />);
     const classes = forced(screen.getByRole('radio', { name: 'Alpha' }));
 

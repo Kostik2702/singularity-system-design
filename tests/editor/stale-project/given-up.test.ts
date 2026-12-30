@@ -53,7 +53,7 @@ async function expectReturned(stage: Stage) {
   expect(bar(stage)).toBe(false);
 }
 
-describe('SSD-934 "Don’t save" after a refused save of a schema whose entry is gone', () => {
+describe('"Don’t save" after a refused save of a schema whose entry is gone', () => {
   it('the entry and x.json were taken: not in the list, the bar stands over X, "Save" returns it', async () => {
     const { stage, from } = await givenUp([SCHEMA_X.file]);
 

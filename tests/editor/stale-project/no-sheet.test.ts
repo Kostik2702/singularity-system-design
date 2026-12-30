@@ -41,7 +41,7 @@ async function rest(stage: Stage) {
   return without(await stage.world.snap(), MANIFEST, SCHEMA_X.file, CONTRACTS_PATH_X);
 }
 
-describe('S-11 the sheet is in its place: the price and the refusal', () => {
+describe('the sheet is in its place: the price and the refusal', () => {
   const schemaY: Seed = { id: 'sch_y', name: 'y', file: 'schemas/y.json' };
 
   it.each(['field', 'reversal'])(
@@ -117,13 +117,13 @@ it.each<[string, string, readonly string[]]>([
   ['x.json', 'sheet', NONE.x],
   ['both files', 'field', NONE.both],
   ['both files', 'reversal', NONE.both],
-  ['both files (S-21)', 'sheet', NONE.both],
+  ['both files', 'sheet', NONE.both],
   ['project.json and x.json', 'field', NONE.pjx],
   ['project.json and both files', 'field', NONE.all],
   ['project.json and both files', 'reversal', NONE.all],
-  ['project.json and x.contracts.json (S-29)', 'sheet', [MANIFEST, CONTRACTS_PATH_X]],
+  ['project.json and x.contracts.json', 'sheet', [MANIFEST, CONTRACTS_PATH_X]],
   ['project.json and both files', 'sheet', NONE.all],
-])('S-20 %s erased, edited: %s: one save puts the pair', async (_label, edit, gone) => {
+])('%s erased, edited: %s: one save puts the pair', async (_label, edit, gone) => {
   const stage = await edited();
 
   await erase(stage, gone);
@@ -141,7 +141,7 @@ it.each<[string, string, readonly string[]]>([
   await expectOpensAnew(stage);
 });
 
-it('S-20 iCloud took x.json away: the sheet of the window lies beside, its file is not touched', async () => {
+it('iCloud took x.json away: the sheet of the window lies beside, its file is not touched', async () => {
   const stage = await edited();
 
   await erase(stage, NONE.x);
@@ -184,7 +184,7 @@ async function closeAndSave(stage: Stage) {
   expect(closing.stopped()).toBe(false);
 }
 
-describe('S-22 the pair is there on every way out', () => {
+describe('the pair is there on every way out', () => {
   it.each<[string, boolean, (stage: Stage) => Promise<unknown>]>([
     ['the autosave', true, autosaved],
     ['the person opens Z', true, openSchemaZ],
@@ -217,7 +217,7 @@ describe('S-22 the pair is there on every way out', () => {
   });
 });
 
-it('S-23 "Don’t save" puts neither file', async () => {
+it('"Don’t save" puts neither file', async () => {
   const stage = await edited();
 
   await erase(stage, NONE.both);
@@ -229,7 +229,7 @@ it('S-23 "Don’t save" puts neither file', async () => {
   expect(await stage.world.snap()).toEqual(before);
 });
 
-describe('S-24 any one call fails: "saved" only over the whole pair, the next save makes it whole', () => {
+describe('any one call fails: "saved" only over the whole pair, the next save makes it whole', () => {
   it.each(
     Object.entries({ x: NONE.x, both: NONE.both, all: NONE.all }).flatMap(([label, gone]) =>
       Object.keys(EDITS).map((edit) => [label, edit, gone] as const),
@@ -274,7 +274,7 @@ describe('S-24 any one call fails: "saved" only over the whole pair, the next sa
   });
 });
 
-describe('S-25 the sheet of a reversal lies there, the rest does not', () => {
+describe('the sheet of a reversal lies there, the rest does not', () => {
   it.each<[string, readonly string[], string]>([
     ['the contracts are never written', NONE.both, CONTRACTS_PATH_X],
     ['project.json is never written', NONE.all, MANIFEST],
@@ -295,7 +295,7 @@ it.each([
   ['x.json', NONE.x],
   ['project.json and x.json', NONE.pjx],
 ])(
-  'S-27 "Start over" with %s erased: refused, nothing written; after a save it passes',
+  '"Start over" with %s erased: refused, nothing written; after a save it passes',
   async (_, gone) => {
     const stage = await createStage();
 
@@ -325,7 +325,7 @@ it.each([
   },
 );
 
-it('S-28 an edited sheet is not written unasked by a rename of Z', async () => {
+it('an edited sheet is not written unasked by a rename of Z', async () => {
   const stage = await edited();
 
   stage.move(40);
@@ -342,7 +342,7 @@ it('S-28 an edited sheet is not written unasked by a rename of Z', async () => {
 it.each<[string, (stage: Stage) => Promise<unknown>]>([
   ['renames Z', (stage) => stage.session.rename(SCHEMA_Z.id, 'New')],
   ['deletes Z', (stage) => stage.session.remove(SCHEMA_Z.id)],
-])('S-29 project.json and both files erased, the person %s: X is whole', async (_label, act) => {
+])('project.json and both files erased, the person %s: X is whole', async (_label, act) => {
   const stage = await edited();
 
   await erase(stage, NONE.all);
@@ -351,7 +351,7 @@ it.each<[string, (stage: Stage) => Promise<unknown>]>([
   await expectOpensAnew(stage);
 });
 
-it('S-30 X moves in the middle of a write of the contracts, no sheet there: the pair lies there', async () => {
+it('X moves in the middle of a write of the contracts, no sheet there: the pair lies there', async () => {
   const stage = await edited();
 
   stage.retitle('f');
@@ -447,7 +447,7 @@ describe('project.json alone is erased and another schema is touched: nothing be
   });
 });
 
-describe('a schema without contracts (SSD-855)', () => {
+describe('a schema without contracts', () => {
   it.each([
     ['the view was opened', true],
     ['the view was not opened', false],

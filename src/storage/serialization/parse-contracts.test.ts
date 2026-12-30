@@ -26,7 +26,7 @@ describe('parseContractsFile', () => {
     });
   });
 
-  it('keeps unknown top-level keys and contracts the forms would refuse (FR-95)', () => {
+  it('keeps unknown top-level keys and contracts the forms would refuse', () => {
     const text =
       '{"formatVersion":1,"schemaId":"s","edges":{"e":[{"form":"http"},7,null]},"future":{"a":1}}';
     const result = parseContractsFile(text);
@@ -147,7 +147,7 @@ describe('parseContractsFile', () => {
   });
 });
 
-describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () => {
+describe('parseContractsFile and numbers a JS number cannot hold', () => {
   const file = (version: string, rest: string) =>
     `{"formatVersion":${version},"schemaId":"s","edges":{},${rest}}`;
 
@@ -155,7 +155,7 @@ describe('parseContractsFile and numbers a JS number cannot hold (SSD-838)', () 
     ['in the root', '"\\u0000n":"1"', ''],
     ['as an edge id', '"x":{"e":{"\\u0000n":[]}}', 'x.e'],
     ['next to other keys, inside a list', '"x":[0,{"a":1,"\\u0000\\u006e":"1e400"}]', 'x[1]'],
-  ])('a file with the key of the mark of its own %s is refused (G-10)', (_name, rest, path) => {
+  ])('a file with the key of the mark of its own %s is refused', (_name, rest, path) => {
     const result = parseContractsFile(file('1', rest));
 
     expect(result.ok ? [] : result.errors.map((error) => [error.code, error.path])).toEqual([

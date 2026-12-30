@@ -111,7 +111,7 @@ interface Row {
 }
 const ROWS: Row[] = [
   {
-    row: '1: X is in the project, x.json is not written',
+    row: 'X is in the project, x.json is not written',
     schema: [{ fail: {} }],
     contracts: [{}],
     writes: ['contracts', 'schema'],
@@ -119,7 +119,7 @@ const ROWS: Row[] = [
     next: ['schema'],
   },
   {
-    row: '2: both files are written, the stamp is not',
+    row: 'both files are written, the stamp is not',
     schema: [{ fail: WRITTEN }],
     contracts: [{}],
     writes: ['contracts', 'schema'],
@@ -127,7 +127,7 @@ const ROWS: Row[] = [
     next: ['schema'],
   },
   {
-    row: '3: X is gone, no file is written',
+    row: 'X is gone, no file is written',
     schema: [{ fail: LOST }],
     contracts: [{ fail: LOST }],
     writes: ['contracts', 'schema'],
@@ -135,7 +135,7 @@ const ROWS: Row[] = [
     next: ['contracts', 'schema'],
   },
   {
-    row: '4: X is gone, x.json is written, project.json is not, no contracts beside it',
+    row: 'X is gone, x.json is written, project.json is not, no contracts beside it',
     schema: [{ fail: { ...WRITTEN, ...LOST } }, RETURNED],
     contracts: [{ fail: LOST }],
     writes: ['contracts', 'schema'],
@@ -143,7 +143,7 @@ const ROWS: Row[] = [
     next: ['schema', 'contracts'],
   },
   {
-    row: '5: the same, the contracts were written before (G-26)',
+    row: 'the same, the contracts were written before',
     schema: [{ fail: { ...WRITTEN, ...LOST } }, RETURNED],
     contracts: [{ ok: LOST }],
     writes: ['contracts', 'schema'],
@@ -151,7 +151,7 @@ const ROWS: Row[] = [
     next: ['schema', 'contracts, untouched'],
   },
   {
-    row: '6: x.json was written and went, the repeat wrote nothing',
+    row: 'x.json was written and went, the repeat wrote nothing',
     schema: [{ fail: { ...WRITTEN, ...MOVED, ...LOST } }, RETURNED],
     contracts: [{ ok: LOST }],
     writes: ['contracts', 'schema'],
@@ -159,7 +159,7 @@ const ROWS: Row[] = [
     next: ['schema', 'contracts, untouched'],
   },
   {
-    row: '7: project.json names another file, the repeat is refused',
+    row: 'project.json names another file, the repeat is refused',
     schema: [{ fail: { ...WRITTEN, ...MOVED } }],
     contracts: [{}],
     writes: ['contracts', 'schema'],
@@ -167,7 +167,7 @@ const ROWS: Row[] = [
     next: ['schema'],
   },
   {
-    row: '8: X came back, the contracts are refused',
+    row: 'X came back, the contracts are refused',
     schema: [RETURNED],
     contracts: [{ fail: LOST }, { fail: {} }],
     writes: ['contracts', 'schema', 'contracts'],
@@ -175,7 +175,7 @@ const ROWS: Row[] = [
     next: ['contracts'],
   },
   {
-    row: '9: X is gone, its contracts are written, x.json is refused (G-26)',
+    row: 'X is gone, its contracts are written, x.json is refused',
     schema: [{ fail: LOST }, RETURNED],
     contracts: [{ ok: LOST }],
     writes: ['contracts', 'schema'],
@@ -216,7 +216,7 @@ describe('the table of K-2: a reversal, and what the answers of the storage make
 });
 
 describe('the dangerous places of the plan', () => {
-  it('1: a field alone, the contracts are written, x.json is refused: never "saved", not for a moment', async () => {
+  it('a field alone, the contracts are written, x.json is refused: never "saved", not for a moment', async () => {
     const stage = setup([{ fail: LOST }], [{ ok: LOST }]);
 
     stage.retitle();
@@ -238,7 +238,7 @@ describe('the dangerous places of the plan', () => {
     expect(stage.seen().status).toBe('saved');
   });
 
-  it('2: the contracts nobody changed are "untouched" from the refusal of project.json to the write that passes', async () => {
+  it('the contracts nobody changed are "untouched" from the refusal of project.json to the write that passes', async () => {
     const stage = setup(
       [{ fail: { ...WRITTEN, ...LOST } }, RETURNED],
       [{ fail: {} }, { fail: {} }],
@@ -253,7 +253,7 @@ describe('the dangerous places of the plan', () => {
     expect(await stage.save()).toEqual(['contracts']);
   });
 
-  it('2: contracts edited before X came back are not "untouched"', async () => {
+  it('contracts edited before X came back are not "untouched"', async () => {
     const stage = setup([RETURNED], []);
 
     stage.move();
@@ -261,7 +261,7 @@ describe('the dangerous places of the plan', () => {
     expect(await stage.save()).toEqual(['schema', 'contracts']);
   });
 
-  it('3: the reversal is undone while x.json is written: the marks are of what was written', async () => {
+  it('the reversal is undone while x.json is written: the marks are of what was written', async () => {
     const act = { during: () => {} };
     const stage = setup(
       [{ fail: { ...WRITTEN, ...LOST }, during: () => act.during() }],
@@ -282,7 +282,7 @@ describe('the dangerous places of the plan', () => {
     expect(stage.persistence.hasUnsavedChanges()).toBe(true);
   });
 
-  it('3: the same when X came back and the contracts are refused', async () => {
+  it('the same when X came back and the contracts are refused', async () => {
     const act = { during: () => {} };
     const stage = setup(
       [{ ...RETURNED, during: () => act.during() }],
@@ -315,7 +315,7 @@ describe('the dangerous places of the plan', () => {
     expect(stage.seen()).toMatchObject({ status: 'saved', hasContracts: false });
   });
 
-  it('a refusal without the sign keeps the order: the schema of a reversal waits (FR-4)', async () => {
+  it('a refusal without the sign keeps the order: the schema of a reversal waits', async () => {
     const stage = setup([], [{ fail: {} }, { fail: { hasWrittenContracts: true } }]);
 
     stage.reverse();

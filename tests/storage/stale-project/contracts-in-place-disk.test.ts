@@ -41,7 +41,7 @@ async function listed(dir: string) {
   return (await fs.readdir(dir)).sort();
 }
 
-describe('F5 on a real disk', () => {
+describe('on a real disk', () => {
   it.each<[string, (at: (relativePath: string) => string) => Promise<void>, string[]]>([
     ['the contracts are erased', (at) => fs.unlink(at(CONTRACTS_PATH_X)), []],
     [

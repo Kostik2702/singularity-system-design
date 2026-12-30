@@ -18,7 +18,7 @@ function docOf(
   return { formatVersion: 1, schemaId: 'sch_1', edges, ...extra } as ContractsFile;
 }
 
-describe('serializeSchema with the contracts index (FR-95)', () => {
+describe('serializeSchema with the contracts index', () => {
   // The text the 0.1.0 serializer (commit 13c748f) writes for this input; produced by running that code, not by hand.
   const INPUT = JSON.stringify({
     formatVersion: 1,
@@ -388,7 +388,7 @@ describe('serializeContracts', () => {
     ]);
   });
 
-  it('keeps a contract of an unknown form, a damaged part and a non-object as they came (FR-95)', () => {
+  it('keeps a contract of an unknown form, a damaged part and a non-object as they came', () => {
     const doc = docOf({
       e_1: [
         { zz: 1, form: 'future', id: 'c_1', aa: { y: 1, x: 2 } },
@@ -456,7 +456,7 @@ function knownFormsText(big: string): string {
 `;
 }
 
-describe('numbers a JS number cannot hold are written back as they are (SSD-838)', () => {
+describe('numbers a JS number cannot hold are written back as they are', () => {
   const textOf = (value: string) => `{
   "formatVersion": 1,
   "schemaId": "s",

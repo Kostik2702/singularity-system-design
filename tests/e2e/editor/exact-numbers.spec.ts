@@ -201,7 +201,7 @@ function expectExactMarkdown(markdown: string): void {
   }
 }
 
-test('S-7: «Другие свойства», the file and the spec have the characters of the file, the mark is nowhere', async ({
+test('"Другие свойства", the file and the spec have the characters of the file, the mark is nowhere', async ({
   page,
 }) => {
   await openPropsSheet(page);
@@ -229,7 +229,7 @@ test('S-7: «Другие свойства», the file and the spec have the cha
   await expectPageClean(page);
 });
 
-test('S-7: the SVG picture and the page opened again have the characters of the file', async ({
+test('the SVG picture and the page opened again have the characters of the file', async ({
   page,
 }) => {
   await openPropsSheet(page);
@@ -277,7 +277,7 @@ test('a value typed into «Технология», undone and redone, leaves the
   await expectPageClean(page);
 });
 
-test('S-13: a file with the key of the mark is told damaged and stays byte for byte', async ({
+test('a file with the key of the mark is told damaged and stays byte for byte', async ({
   page,
 }) => {
   const text = sheetText(`{"o": {${MARK_KEY}: "1e400"}}`);
@@ -297,7 +297,7 @@ test('S-13: a file with the key of the mark is told damaged and stays byte for b
   expect(await fileText(page, 'schemas/stock.json')).toBe(text);
 });
 
-test('S-15: the key has come into project.json: the schema is written, the bar tells that the list is not', async ({
+test('the key has come into project.json: the schema is written, the bar tells that the list is not', async ({
   page,
 }) => {
   await seedProjects(page, project(sheetText(PROPS)));

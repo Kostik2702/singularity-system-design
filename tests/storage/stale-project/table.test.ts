@@ -617,7 +617,7 @@ it.each(['save', 'rename', 'contracts', 'start over'])(
   },
 );
 
-it('no project.json and no folders: the save makes none (FR-11)', async () => {
+it('no project.json and no folders: the save makes none', async () => {
   const world = await memoryWorld();
   const one = await world.open();
 

@@ -63,7 +63,7 @@ async function expectFieldKept(field: Locator, value: string): Promise<void> {
   await expect(field).toBeFocused();
 }
 
-test('S-7 окно «Создать проект»: Enter ввода проект не создаёт, обычный Enter создаёт один', async ({
+test('"New project" dialog: an IME Enter creates no project, a plain Enter creates one', async ({
   page,
 }) => {
   await gotoProjects(page);
@@ -97,7 +97,7 @@ test('S-7 окно «Создать проект»: Enter ввода проек�
   await expect(rows(page).getByText('日本', { exact: true })).toBeVisible();
 });
 
-test('S-8 щелчок мимо посреди составного ввода сохраняет схему один раз', async ({ page }) => {
+test('a click outside in the middle of IME composition saves the schema once', async ({ page }) => {
   await openEmptySheet(page, { project: 'IME', url: PERSIST_URL });
   await expect(schemaItems(page)).toHaveCount(1);
   await byTestId(page, 'create-schema').click();
@@ -144,7 +144,7 @@ async function expectHeld(page: Page): Promise<void> {
   expect(keys.filter((key) => key.repeat && key.isField).length).toBeGreaterThan(1);
 }
 
-test('FR-4 Enter зажат на «Создать проект»: окно открыто, ошибки пустого названия нет', async ({
+test('Enter held on "New project": the dialog is open, with no empty name error', async ({
   page,
 }) => {
   await gotoProjects(page);
@@ -161,7 +161,9 @@ test('FR-4 Enter зажат на «Создать проект»: окно от�
   await expect(page.getByText('Enter a name')).toBeVisible();
 });
 
-test('FR-4 Enter зажат на «+» списка схем: поле открыто, схема не создана', async ({ page }) => {
+test('Enter held on "+" of the schema list: the field is open, no schema is created', async ({
+  page,
+}) => {
   await openEmptySheet(page, { project: 'Held', url: PERSIST_URL });
   await listen(page);
   await byTestId(page, 'create-schema').focus();

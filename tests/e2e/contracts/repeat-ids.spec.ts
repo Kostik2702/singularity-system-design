@@ -65,12 +65,12 @@ function edit(page: Page) {
 }
 
 const KINDS = {
-  поля: {
+  fields: {
     extra: (spec: string) => ({ query: fields(spec) }),
     items: (page: Page) => blockOf(editor(page), 'Query parameters').locator('tbody tr'),
     label: 'Field',
   },
-  карточки: {
+  cards: {
     extra: (spec: string) => ({ responses: answers(spec) }),
     items: (page: Page) => editor(page).locator('[data-parts="responses"] > [role="group"]'),
     label: 'Description',
@@ -96,9 +96,7 @@ async function expectOrder(items: Locator, label: string, marks: string) {
 
 for (const [kind, { extra, items, label }] of Object.entries(KINDS)) {
   for (const spec of ['p:A p:B p:C', 'p:A q:B r:C']) {
-    test(`S-11 ${kind} [${spec}]: удержание Enter на «Удалить» убирает одну строку`, async ({
-      page,
-    }) => {
+    test(`${kind} [${spec}]: holding Enter on "Delete" removes one row`, async ({ page }) => {
       await openContracts(page, [createHttpEntry('c1', extra(spec))]);
       await openFirst(page);
       await edit(page);
@@ -132,11 +130,11 @@ for (const [was, becomes, focused] of [
   ['q:D p:A p:B', 'DBA', ['A', 'B']],
   ['q:D r:A s:B', 'DBA', ['B']],
 ] as const) {
-  test(`S-22 [${was}]: после «Выше» нажатие действует на строку с фокусом`, async ({ page }) => {
+  test(`[${was}]: after "Move up" a key press acts on the focused row`, async ({ page }) => {
     await openContracts(page, [createHttpEntry('c1', { query: fields(was) })]);
     await openFirst(page);
     await edit(page);
-    const items = KINDS['поля'].items(page);
+    const items = KINDS['fields'].items(page);
     const start = was.split(' ').map((part) => part.split(':')[1]!);
 
     await items.nth(start.indexOf('B')).getByRole('button', { name: 'Move up' }).focus();
@@ -160,9 +158,7 @@ for (const [was, becomes, focused] of [
   });
 }
 
-test('S-20 чтение: переход к следующему контракту и обратно, предупреждений о ключах нет', async ({
-  page,
-}) => {
+test('reading: moving to the next contract and back raises no key warnings', async ({ page }) => {
   const noise: string[] = [];
 
   page.on('console', (message) => {
@@ -189,7 +185,7 @@ test('S-20 чтение: переход к следующему контракт
   expect(noise.filter((message) => message.includes('key'))).toEqual([]);
 });
 
-test.describe('S-19 файл с повторами меняется только там, где была правка', () => {
+test.describe('a file with repeats changes only where it was edited', () => {
   const contracts: RawRecord[] = [
     createHttpEntry('c1', {
       title: 'First',
@@ -233,16 +229,16 @@ test.describe('S-19 файл с повторами меняется только
     return { contractsPath, text: text! };
   }
 
-  const second = (page: Page) => KINDS['карточки'].items(page).nth(1);
+  const second = (page: Page) => KINDS['cards'].items(page).nth(1);
   const idsOf = (text: string) => text.match(/"id": "[^"]*"/g);
 
-  test('просмотр, правка без изменений, экспорт и закрытие проекта файл не пишут', async ({
+  test('viewing, an edit with no changes, export and closing the project do not write the file', async ({
     page,
   }) => {
     const { contractsPath, text } = await inAppForm(page);
 
     await startLog(page);
-    expect(await values(KINDS['карточки'].items(page), 'Description')).toEqual([
+    expect(await values(KINDS['cards'].items(page), 'Description')).toEqual([
       'one',
       'two',
       'three',
@@ -260,7 +256,7 @@ test.describe('S-19 файл с повторами меняется только
     expect(await fileText(page, contractsPath)).toBe(text);
   });
 
-  test('правка второго ответа меняет одну строку файла, отмена возвращает байты', async ({
+  test('editing the second response changes one line of the file, undo restores the bytes', async ({
     page,
   }) => {
     const { contractsPath, text } = await inAppForm(page);
@@ -288,7 +284,9 @@ test.describe('S-19 файл с повторами меняется только
     expect(await diskText(page, contractsPath, (content) => content === text)).toBe(text);
   });
 
-  test('удаление второго ответа переживает закрытие и открытие проекта', async ({ page }) => {
+  test('deleting the second response survives closing and reopening the project', async ({
+    page,
+  }) => {
     const { contractsPath } = await inAppForm(page);
 
     await second(page)
@@ -308,7 +306,7 @@ test.describe('S-19 файл с повторами меняется только
     await expect(rows(page).nth(2)).toContainText('duplicate id');
     await openFirst(page);
     await edit(page);
-    expect(await values(KINDS['карточки'].items(page), 'Description')).toEqual(['one', 'three']);
+    expect(await values(KINDS['cards'].items(page), 'Description')).toEqual(['one', 'three']);
     const file = JSON.parse((await fileText(page, contractsPath))!) as {
       edges: Record<string, RawRecord[]>;
     };

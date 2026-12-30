@@ -23,15 +23,15 @@ function lineOf(type: string): string[] {
 const toRight = 'forced-colors:after:[clip-path:polygon(0_0,100%_50%,0_100%)]';
 const toLeft = 'forced-colors:before:[clip-path:polygon(100%_0,0_50%,100%_100%)]';
 
-describe('наконечники шапки сторон в forced-colors (SSD-932)', () => {
-  it('обрезаны в треугольник: система красит прозрачные рамки, выходит квадрат', () => {
+describe('the arrowheads of the sides header in forced-colors', () => {
+  it('are clipped into a triangle: the system paints transparent borders, giving a square', () => {
     const classes = lineOf('http');
 
     expect(classes).toContain(toRight);
     expect(classes).not.toContain(toLeft);
   });
 
-  it('у WebSocket обрезаны оба: левый (before) тоже иначе остаётся квадратом', () => {
+  it('on WebSocket both are clipped: the left (before) otherwise stays a square too', () => {
     const classes = lineOf('websocket');
 
     expect(classes).toContain(toRight);

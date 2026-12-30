@@ -73,7 +73,7 @@ async function createStage(...names: string[]) {
   };
 }
 
-describe('lost schemas leave the list (SSD-835, FR-10)', () => {
+describe('lost schemas leave the list', () => {
   it('silently after a write; the open one stays until it is left', async () => {
     const stage = await createStage('X', 'Y', 'Z');
 
@@ -127,7 +127,7 @@ describe('lost schemas leave the list (SSD-835, FR-10)', () => {
   });
 });
 
-describe('the open schema comes back with a write of its sheet (G-25, G-30)', () => {
+describe('the open schema comes back with a write of its sheet', () => {
   it('one save: told once, until taken', async () => {
     const stage = await createStage('X', 'Y');
 
@@ -169,7 +169,7 @@ describe('the open schema comes back with a write of its sheet (G-25, G-30)', ()
     expect(stage.state().returned).toEqual([stage.ids['X']]);
   });
 
-  it('put back from outside before the retry: nothing to tell (G-50)', async () => {
+  it('put back from outside before the retry: nothing to tell', async () => {
     const stage = await createStage('X', 'Y');
     const manifest = await stage.storage.inner.readText(stage.MANIFEST);
 
@@ -196,7 +196,7 @@ describe('the open schema comes back with a write of its sheet (G-25, G-30)', ()
   });
 });
 
-describe('after the open schema is deleted (FR-14)', () => {
+describe('after the open schema is deleted', () => {
   const removeOpen = async (stage: Awaited<ReturnType<typeof createStage>>) => {
     expect(await stage.session.remove(stage.open().schemaId)).toEqual({ ok: true });
   };
@@ -245,7 +245,7 @@ describe('after the open schema is deleted (FR-14)', () => {
   });
 });
 
-describe('"Start over" tells why it was refused (FR-13, FR-25)', () => {
+describe('"Start over" tells why it was refused', () => {
   async function blocked() {
     const stage = await createStage('X', 'Y');
     const { contracts } = stage.open();

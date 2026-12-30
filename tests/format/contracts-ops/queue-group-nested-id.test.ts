@@ -56,7 +56,7 @@ function groupsOf(doc: ContractsFile) {
   }));
 }
 
-describe('queue grouping: an id inside a part is data (SSD-538, G9c)', () => {
+describe('queue grouping: an id inside a part is data', () => {
   it('control: equal data, only the part ids differ -> one group, no conflict', () => {
     expect(groupsOf(three(() => ({})))).toEqual([
       { copies: ['ea/ma', 'eb/mb', 'ec/mc'], conflict: false },
@@ -69,7 +69,7 @@ describe('queue grouping: an id inside a part is data (SSD-538, G9c)', () => {
     ]);
   });
 
-  it('G9c: nested object (not a list item) with another id in copy C -> C is another group, both conflict', () => {
+  it('nested object (not a list item) with another id in copy C → C is another group, both conflict', () => {
     const doc = three((path) => ({ meta: { id: path === 'C' ? 'C' : 'A' } }));
 
     expect(groupsOf(doc)).toEqual([

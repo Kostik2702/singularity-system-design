@@ -58,7 +58,7 @@ async function focusIn(id: string, name: string): Promise<void> {
   inRow(id, name).focus();
 }
 
-describe('held Enter does one action (FR-1)', () => {
+describe('held Enter does one action', () => {
   it('"Delete" of a row: one contract goes, the neighbour is not opened', async () => {
     const { user } = await openList(['A', 'B', 'C']);
 
@@ -102,7 +102,7 @@ describe('held Enter does one action (FR-1)', () => {
     expect(level()).toBe('list');
   });
 
-  it('a repeat of a press the view never saw is foreign (G-4)', async () => {
+  it('a repeat of a press the view never saw is foreign', async () => {
     await openList(['A']);
     await focusRow(rows()[0]!);
     expect(repeatOn(rowTarget('A'))).toBe(false);
@@ -115,7 +115,7 @@ describe('held Enter does one action (FR-1)', () => {
   });
 });
 
-describe('a new press and the element the press began on (FR-2, FR-3)', () => {
+describe('a new press and the element the press began on', () => {
   it('after the release, Enter opens the row in focus', async () => {
     const { user } = await openList(['A', 'B', 'C']);
 
@@ -176,7 +176,7 @@ describe('a new press and the element the press began on (FR-2, FR-3)', () => {
   });
 });
 
-describe('across the border of the view (G-4)', () => {
+describe('across the border of the view', () => {
   const outside = () => {
     const button = document.body.appendChild(document.createElement('button'));
 

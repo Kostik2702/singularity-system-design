@@ -268,7 +268,7 @@ describe('select', () => {
 });
 
 describe('the exclusive operation', () => {
-  it('while one runs the state is busy, its notice is cleared, a creation is ignored, the rest waits (SSD-949, G-5)', async () => {
+  it('while one runs the state is busy, its notice is cleared, a creation is ignored, the rest waits', async () => {
     const { storage, session, ids, onLeave } = await setup();
 
     session.report({ kind: 'settings' });
@@ -383,7 +383,7 @@ describe('a way out asked while a name is being written', () => {
     expect(sessionState(session).isBusy).toBe(false);
   });
 
-  it('select of the schema that is open while create runs: after the create it is opened again (Q1)', async () => {
+  it('select of the schema that is open while create runs: after the create it is opened again', async () => {
     const { storage, session, ids, onDisk } = await setup();
     const file = holdSchemaFile(storage);
     const creating = session.create('Gamma');
@@ -631,7 +631,7 @@ describe('a way out asked while a name is being written', () => {
     expect(opened(session).schemaId).not.toBe(ids[1]);
   });
 
-  it('during a remove the way out waits for its end, and the latest one counts (SSD-949, G-6)', async () => {
+  it('during a remove the way out waits for its end, and the latest one counts', async () => {
     const { storage, session, ids, onLeave } = await setup({ schemas: ['Alpha', 'Beta', 'Gamma'] });
     const file = holdManifestWrite(storage);
     const removing = session.remove(ids[2]!);
@@ -868,7 +868,7 @@ describe('a write started by a pressed pointer', () => {
     expect(await creating).toEqual({ ok: true });
   });
 
-  it('the delayed release of an earlier click does not release a newer press (D4)', async () => {
+  it('the delayed release of an earlier click does not release a newer press', async () => {
     const { session, ids } = await setup();
 
     vi.useFakeTimers();
@@ -898,7 +898,7 @@ describe('a write started by a pressed pointer', () => {
     expect(await creating).toEqual({ ok: true });
   });
 
-  it('a press that was never released and is long past: a create or rename by key does not wait for it (F1)', async () => {
+  it('a press that was never released and is long past: a create or rename by key does not wait for it', async () => {
     const { session, ids } = await setup();
 
     press(); // For example, a context menu took the release
@@ -953,7 +953,7 @@ describe('a write started by a pressed pointer', () => {
     expect(pointerTypes).toEqual([]);
   });
 
-  it('a close request waits for the hold of the pointer and for the way out postponed behind it (D3)', async () => {
+  it('a close request waits for the hold of the pointer and for the way out postponed behind it', async () => {
     const { session, ids, requestClose } = await setup();
 
     press();
@@ -1231,7 +1231,7 @@ describe('the result of create, rename and remove', () => {
     expect(sessionState(session).notice).toBeNull();
   });
 
-  it('while another operation runs a creation is refused, a name and a deletion wait (SSD-949, G-5)', async () => {
+  it('while another operation runs a creation is refused, a name and a deletion wait', async () => {
     const { storage, session, ids } = await setup();
     const file = holdSchemaFile(storage);
     const running = session.rename(ids[0]!, 'Gamma');
@@ -1790,7 +1790,7 @@ describe('the freeze after the way out is decided', () => {
       expect(nameOf(session)).toBe('Still editing');
     });
 
-    it('a leave called off by what was begun after it does not freeze (SSD-949, FR-10)', async () => {
+    it('a leave called off by what was begun after it does not freeze', async () => {
       const { session, ids } = await setup();
 
       session.select(ids[1]!);
@@ -2219,7 +2219,7 @@ describe('the question before the open schema is left', () => {
   });
 });
 
-describe('the draft of the contracts view (SSD-552)', () => {
+describe('the draft of the contracts view', () => {
   /** Any change of the document stands for the committed draft. */
   const commit = (session: ProjectSession) =>
     opened(session)
@@ -2288,7 +2288,7 @@ describe('the draft of the contracts view (SSD-552)', () => {
   });
 });
 
-describe('a way out and a save under way (SSD-801)', () => {
+describe('a way out and a save under way', () => {
   const nameOf = (session: ProjectSession) => opened(session).store.getState().schema.name;
   const addNode = (session: ProjectSession, id: string) =>
     opened(session)
@@ -2465,7 +2465,7 @@ describe('a way out and a save under way (SSD-801)', () => {
   });
 });
 
-describe('dispose: a project opened in the same task waits for the whole final save (SSD-805)', () => {
+describe('dispose: a project opened in the same task waits for the whole final save', () => {
   /** `openProject` called now, and whether it has settled. */
   const reopen = (storage: ScriptedStorage, dir: string) => {
     let isDone = false;
@@ -2558,7 +2558,7 @@ describe('dispose: a project opened in the same task waits for the whole final s
   });
 });
 
-describe('the first schema is still being read (SSD-868)', () => {
+describe('the first schema is still being read', () => {
   /** `start` with the read of the first schema parked; every later read passes. */
   async function loadingFirst() {
     const world = await setup({ started: false });
@@ -2653,7 +2653,7 @@ describe('the first schema is still being read (SSD-868)', () => {
   });
 });
 
-describe('an edit of the open schema while a new one is created (SSD-876)', () => {
+describe('an edit of the open schema while a new one is created', () => {
   const pointerEvent = (type: string, buttons: number) =>
     document.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons }));
   const press = () => pointerEvent('mousedown', 1);
@@ -2829,7 +2829,7 @@ describe('an edit of the open schema while a new one is created (SSD-876)', () =
   });
 });
 
-describe('the first schema is held by a name field or a question (SSD-870)', () => {
+describe('the first schema is held by a name field or a question', () => {
   const press = () => document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   const lift = () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 

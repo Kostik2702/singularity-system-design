@@ -61,7 +61,7 @@ async function addSchemas(page: Page, more: number): Promise<void> {
   await expect(byTestId(page, 'schema-item')).toHaveCount(more + 1);
 }
 
-test('S-1 страница не выше и не шире окна: 100 схем в левой колонке, открыто переименование нижней', async ({
+test('the page is no taller or wider than the window: 100 schemas in the left column, renaming the bottom one', async ({
   page,
 }) => {
   await openWorld(page, AUTH_WORLD, { viewport: VIEW });
@@ -78,7 +78,7 @@ test('S-1 страница не выше и не шире окна: 100 схем
   const open = await placeOf(field);
 
   expectAreaScrolls(open);
-  expect(open.area.top, 'колонка прокручена').toBeGreaterThan(100);
+  expect(open.area.top, 'the column is scrolled').toBeGreaterThan(100);
   await expectWhole(field);
   expectPageStill(open);
   await page.keyboard.press('End');
@@ -88,7 +88,9 @@ test('S-1 страница не выше и не шире окна: 100 схем
   expectPageStill(await placeOf(field));
 });
 
-test('S-1 страница не выше и не шире окна: правая панель узла с 200 связями', async ({ page }) => {
+test('the page is no taller or wider than the window: the right panel of a node with 200 edges', async ({
+  page,
+}) => {
   const edges = Array.from({ length: 200 }, (_, i) => ({
     id: `e${i}`,
     type: 'http',
@@ -113,7 +115,7 @@ test('S-1 страница не выше и не шире окна: правая
   expectPageStill(await placeOf(rows.first()));
 });
 
-test('S-6 список из 16 проектов по-прежнему прокручивается страницей', async ({ page }) => {
+test('a list of 16 projects is still scrolled by the page', async ({ page }) => {
   await page.setViewportSize(VIEW);
   await page.goto('/?storage=session');
 

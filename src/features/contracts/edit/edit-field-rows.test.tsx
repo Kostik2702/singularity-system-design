@@ -45,8 +45,8 @@ function enabled(row: HTMLElement, name: string) {
   return within(row).getByRole('button', { name }).getAttribute('aria-disabled') !== 'true';
 }
 
-describe('блок полей: строки после перестановки и удаления', () => {
-  it('кнопки порядка строки следуют её месту: первая без «Выше», последняя без «Ниже»', async () => {
+describe('the field block: rows after reordering and removal', () => {
+  it('the order buttons of a row follow its place: the first has no "Move up", the last no "Move down"', async () => {
     const user = await openThree();
 
     expect(bodyRows().map(nameOf)).toEqual(['x', 'y', 'z']);
@@ -72,7 +72,7 @@ describe('блок полей: строки после перестановки 
     ]);
   });
 
-  it('удаление последней строки оставляет предпоследней без «Ниже»', async () => {
+  it('removing the last row leaves the one before it without "Move down"', async () => {
     const user = await openThree();
 
     expect(enabled(bodyRows()[1]!, 'Move down')).toBe(true);
@@ -81,7 +81,7 @@ describe('блок полей: строки после перестановки 
     expect(enabled(bodyRows()[1]!, 'Move down')).toBe(false);
   });
 
-  it('набор в имени меняет подпись удаления своей строки и не трогает остальные', async () => {
+  it('typing in a name changes the delete label of its row and leaves the others', async () => {
     const user = await openThree();
 
     await user.type(within(bodyRows()[1]!).getByRole('textbox', { name: 'Field' }), '2');

@@ -45,15 +45,15 @@ function apply(base: SchemaFile, ops: readonly Op[]): string {
   );
 }
 
-describe('П7: порядок ключей во входном файле не влияет на запись', () => {
-  it.each(GOOD_SCHEMAS)('%s: ключи в обратном порядке', (name) => {
+describe('key order in the input file does not affect the write', () => {
+  it.each(GOOD_SCHEMAS)('%s: keys in reverse order', (name) => {
     const text = readFixture('good', name);
     const reversed = JSON.stringify(reverseKeys(JSON.parse(text)), null, 2);
 
     expect(serializeSchema(mustParseSchema(reversed))).toBe(text);
   });
 
-  it.each(GOOD_SCHEMAS)('%s: 20 случайных порядков ключей (зерно зафиксировано)', (name) => {
+  it.each(GOOD_SCHEMAS)('%s: 20 random key orders (the seed is fixed)', (name) => {
     const text = readFixture('good', name);
     const value: unknown = JSON.parse(text);
     const nextRandom = seededRandom(20261206);
@@ -65,7 +65,7 @@ describe('П7: порядок ключей во входном файле не �
     }
   });
 
-  it('порядок ключей в самом объекте модели (без разбора) тоже не влияет на запись', () => {
+  it('key order in the model object itself (without parsing) does not affect the write either', () => {
     const model = full();
     const reversed = reverseKeys(model) as SchemaFile;
 
@@ -73,7 +73,7 @@ describe('П7: порядок ключей во входном файле не �
     expect(serializeSchema(reversed)).toBe(fullText());
   });
 
-  it('незнакомые поля пишутся после известных и по возрастанию кодовых единиц, а не в порядке вставки', () => {
+  it('unknown fields are written after known ones and by ascending code units, not in insertion order', () => {
     const doc = JSON.parse(readFixture('good', 'unknown-fields.schema.json')) as Record<
       string,
       unknown
@@ -95,7 +95,7 @@ describe('П7: порядок ключей во входном файле не �
     ]);
   });
 
-  it('props узла пишутся в порядке ключей, не зависящем от порядка вставки', () => {
+  it('node props are written in a key order that does not depend on insertion order', () => {
     const first = produce(full(), (draft) =>
       updateNode(draft, 'n_db', { props: { b: 1, a: 2, Я: 3, Z: 4 } }),
     );
@@ -112,7 +112,7 @@ describe('П7: порядок ключей во входном файле не �
   });
 });
 
-describe('П7: одна и та же модель, полученная разным порядком операций, даёт одни байты', () => {
+describe('the same model reached by a different order of operations gives the same bytes', () => {
   // Edits that do not change which elements there are or their order, so they do not depend on each other
   const independent: Op[] = [
     (draft) => renameSchema(draft, 'Переименована'),
@@ -124,7 +124,7 @@ describe('П7: одна и та же модель, полученная разн
     (draft) => updateEdge(draft, 'e_gen', { description: 'Отправка в провайдера' }),
   ];
 
-  it('все перестановки четырёх правок дают одни байты', () => {
+  it('all permutations of four edits give the same bytes', () => {
     const four = independent.slice(0, 4);
     const permutations: Op[][] = [];
     const permute = (rest: Op[], taken: Op[]) => {
@@ -145,7 +145,7 @@ describe('П7: одна и та же модель, полученная разн
     expect(outputs.has(fullText())).toBe(false);
   });
 
-  it('20 случайных порядков семи правок (зерно зафиксировано) дают одни байты', () => {
+  it('20 random orders of seven edits (the seed is fixed) give the same bytes', () => {
     const nextRandom = seededRandom(7);
     const outputs = new Set<string>();
 
@@ -156,7 +156,7 @@ describe('П7: одна и та же модель, полученная разн
     expect(outputs.size).toBe(1);
   });
 
-  it('объединение правок по-разному: одним вызовом moveNodes или двумя — те же байты', () => {
+  it('grouping edits differently: one moveNodes call or two gives the same bytes', () => {
     const one = apply(full(), [
       (draft) =>
         moveNodes(draft, [
@@ -172,7 +172,7 @@ describe('П7: одна и та же модель, полученная разн
     expect(one).toBe(two);
   });
 
-  it('окольный путь: добавить и удалить лишнее — те же байты, что и без них, байт в байт с эталоном', () => {
+  it('a detour: adding and removing something extra gives the same bytes as without it, matching the reference', () => {
     const detour = apply(full(), [
       (draft) =>
         addNode(draft, { id: 'n_tmp', type: 'queue', name: 'Tmp', position: { x: 3, y: 4 } }),
@@ -185,7 +185,7 @@ describe('П7: одна и та же модель, полученная разн
     expect(detour).toBe(fullText());
   });
 
-  it('окольный путь: переименовать и вернуть, сдвинуть и вернуть — те же байты', () => {
+  it('a detour: rename and restore, move and move back: the same bytes', () => {
     const detour = apply(full(), [
       (draft) => renameSchema(draft, 'Другое'),
       (draft) => moveNodes(draft, [{ id: 'n_gw', x: 1, y: 1 }]),
@@ -196,14 +196,14 @@ describe('П7: одна и та же модель, полученная разн
     expect(detour).toBe(fullText());
   });
 
-  it('удаление узла после правок и правки после удаления: те же байты', () => {
+  it('removing a node after edits and editing after removal: the same bytes', () => {
     const edit: Op = (draft) => updateNode(draft, 'n_gw', { name: 'GW2' });
     const remove: Op = (draft) => removeNodes(draft, ['n_push']);
 
     expect(apply(full(), [edit, remove])).toBe(apply(full(), [remove, edit]));
   });
 
-  it('ссылочная устойчивость: повторная запись той же модели даёт те же байты', () => {
+  it('reference stability: writing the same model again gives the same bytes', () => {
     const model = full();
 
     expect(serializeSchema(model)).toBe(serializeSchema(model));
@@ -211,7 +211,7 @@ describe('П7: одна и та же модель, полученная разн
   });
 });
 
-describe('П7: одна итоговая модель, разные цепочки операций (решение лида от 2026-12-06 по Q1)', () => {
+describe('one final model, different chains of operations', () => {
   // The order of nodes and links is part of the model: the chains differ, the result is one
   const base = () => mustParseSchema(readFixture('good', 'minimal.schema.json'));
 
@@ -306,7 +306,7 @@ describe('П7: одна итоговая модель, разные цепочк
   const nameE2: Op = (draft) => updateEdge(draft, 'e_2', { name: 'запись' });
 
   const chains: Record<string, Op[]> = {
-    'прямая цепочка': [
+    'a straight chain': [
       addNodeA,
       addNodeB,
       addNodeC,
@@ -316,7 +316,7 @@ describe('П7: одна итоговая модель, разные цепочк
       propsOfNodeC,
       nameE2,
     ],
-    'поля сразу после каждого добавления, props с ключами в другом порядке': [
+    'fields right after each add, props with keys in another order': [
       addNodeA,
       descriptionOfNodeA,
       addNodeB,
@@ -326,7 +326,7 @@ describe('П7: одна итоговая модель, разные цепочк
       addE2,
       nameE2,
     ],
-    'добавить лишний узел между A и B и удалить его': [
+    'add an extra node between A and B and delete it': [
       addNodeA,
       (draft) => addNode(draft, { id: 'n_x', type: 'cache', name: 'X', position: { x: 1, y: 2 } }),
       addNodeB,
@@ -338,7 +338,7 @@ describe('П7: одна итоговая модель, разные цепочк
       propsOfNodeC,
       nameE2,
     ],
-    'позиции заданы сдвигом после добавления в других местах': [
+    'positions set by a move after adding elsewhere': [
       (draft) => addNode(draft, { id: 'n_a', type: 'client', name: 'A', position: { x: 0, y: 0 } }),
       (draft) =>
         addNode(draft, { id: 'n_b', type: 'service', name: 'B', position: { x: 0, y: 0 } }),
@@ -353,7 +353,7 @@ describe('П7: одна итоговая модель, разные цепочк
       descriptionOfNodeA,
       propsOfNodeC,
     ],
-    'связь добавлена, удалена и добавлена заново с тем же id': [
+    'an edge added, deleted and added again with the same id': [
       addNodeA,
       addNodeB,
       addNodeC,
@@ -365,7 +365,7 @@ describe('П7: одна итоговая модель, разные цепочк
       descriptionOfNodeA,
       propsOfNodeC,
     ],
-    'имя и тип узла менялись и вернулись': [
+    'a node name and type changed and came back': [
       addNodeA,
       addNodeB,
       addNodeC,
@@ -379,18 +379,18 @@ describe('П7: одна итоговая модель, разные цепочк
     ],
   };
 
-  it.each(Object.keys(chains))('%s: байты равны эталону, написанному руками', (title) => {
+  it.each(Object.keys(chains))('%s: the bytes equal the hand-written reference', (title) => {
     expect(apply(base(), chains[title]!)).toBe(expected);
   });
 
-  it('все цепочки дают одинаковые байты между собой', () => {
+  it('all chains give the same bytes as each other', () => {
     const outputs = new Set(Object.values(chains).map((ops) => apply(base(), ops)));
 
     expect(Object.keys(chains).length).toBeGreaterThanOrEqual(6);
     expect(outputs.size).toBe(1);
   });
 
-  it('удалённая и добавленная заново связь стоит в конце массива: другой порядок — другая модель', () => {
+  it('a removed and re-added edge sits at the end of the array: another order is another model', () => {
     const addedAgainE1 = apply(base(), [
       addNodeA,
       addNodeB,
@@ -413,7 +413,7 @@ describe('П7: одна итоговая модель, разные цепочк
   });
 });
 
-describe('П7: порядок элементов сохраняется (решение лида от 2026-12-06 по Q1)', () => {
+describe('the order of elements is kept', () => {
   const nodeIds = (text: string): string[] =>
     (JSON.parse(text) as { nodes: { id: string }[] }).nodes.map((node) => node.id);
   const edgeIds = (text: string): string[] =>
@@ -433,7 +433,7 @@ describe('П7: порядок элементов сохраняется (реш�
       ),
     ]);
 
-  it('узлы, добавленные как C,B,A, записаны как C,B,A и остаются так после круга записать → прочитать', () => {
+  it('nodes added as C,B,A are written as C,B,A and stay so after a write → read round trip', () => {
     const written = order(['n_c', 'n_b', 'n_a'], ['e_2', 'e_1']);
 
     expect(nodeIds(written)).toEqual(['n_c', 'n_b', 'n_a']);
@@ -446,7 +446,7 @@ describe('П7: порядок элементов сохраняется (реш�
     expect(edgeIds(reread)).toEqual(['e_2', 'e_1']);
   });
 
-  it('A,B,C и C,B,A — разные модели: байты разные, каждая стабильна по кругу', () => {
+  it('A,B,C and C,B,A are different models: the bytes differ, each is stable over the round trip', () => {
     const abc = order(['n_a', 'n_b', 'n_c'], ['e_1', 'e_2']);
     const cba = order(['n_c', 'n_b', 'n_a'], ['e_1', 'e_2']);
 
@@ -458,7 +458,7 @@ describe('П7: порядок элементов сохраняется (реш�
     }
   });
 
-  it('порядок связей тоже часть модели: e_1,e_2 и e_2,e_1 — разные байты', () => {
+  it('edge order is part of the model too: e_1,e_2 and e_2,e_1 give different bytes', () => {
     const nodes = ['n_a', 'n_b', 'n_c'];
     const add = (first: 'e_1' | 'e_2'): string =>
       apply(mustParseSchema(readFixture('good', 'minimal.schema.json')), [
@@ -485,8 +485,8 @@ describe('П7: порядок элементов сохраняется (реш�
   });
 });
 
-describe('П7: контроль — разные модели дают разные байты', () => {
-  it('сдвиг на единицу, другое имя, другой тип связи, другой props — каждый меняет запись', () => {
+describe('control: different models give different bytes', () => {
+  it('a shift by one, another name, another edge type, other props: each changes the written file', () => {
     const base = serializeSchema(full());
     const variants = [
       apply(full(), [(draft) => moveNodes(draft, [{ id: 'n_db', x: 721, y: 268 }])]),

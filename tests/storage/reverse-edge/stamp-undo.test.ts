@@ -159,7 +159,7 @@ function failOnce(world: World, disk: ReturnType<typeof diskOf>, point: Point) {
   };
 }
 
-describe('S-1: a reversal undone after the last stamp failed goes off the disk in both files', () => {
+describe('a reversal undone after the last stamp failed goes off the disk in both files', () => {
   it('nothing says "saved" before it, and one more "Save" writes nothing', async () => {
     const { world, disk } = await failedAtLastStamp();
 
@@ -213,7 +213,7 @@ interface NextSave {
   marks: { name?: string; title?: string };
 }
 
-describe('S-2: the next save writes exactly what the disk does not have', () => {
+describe('the next save writes exactly what the disk does not have', () => {
   const CONTRACTS_FIRST = ['contracts', 'project.json', 'schema', 'project.json'];
   const SCHEMA_ONLY = ['schema', 'project.json'];
 
@@ -287,7 +287,7 @@ describe('S-2: the next save writes exactly what the disk does not have', () => 
   });
 });
 
-describe('S-3: an undone edit is not left on disk under "saved"', () => {
+describe('an undone edit is not left on disk under "saved"', () => {
   it.each<[string, boolean, (world: World) => void]>([
     ['a node renamed', false, (world) => renameNode(world)],
     ['a node moved', true, moveNode],
@@ -339,7 +339,7 @@ describe('S-3: an undone edit is not left on disk under "saved"', () => {
   });
 });
 
-describe('S-4: the disk holds what went to the write, not what the editor has when it fails', () => {
+describe('the disk holds what went to the write, not what the editor has when it fails', () => {
   it.each<[string, (world: World) => void, [string, string]]>([
     ['the reversal undone', (world) => openState(world).undo(), ['straight', 'straight']],
     ['a second edge reversed', (world) => reverse(world, 'elsewhere'), ['reversed', 'reversed']],
@@ -389,7 +389,7 @@ describe('S-4: the disk holds what went to the write, not what the editor has wh
   });
 });
 
-describe('S-5: "the schema file is written" says what is on disk', () => {
+describe('"the schema file is written" says what is on disk', () => {
   const NEWER = JSON.stringify({ formatVersion: 99, schemas: [] });
   /** Runs `act` right before the second reading of project.json: the one after the schema file. */
   const beforeSecondRead = (world: World, act: () => Promise<void>) => {
@@ -530,7 +530,7 @@ describe('S-5: "the schema file is written" says what is on disk', () => {
   });
 });
 
-describe('S-6: project.json is damaged between the contracts and the schema', () => {
+describe('project.json is damaged between the contracts and the schema', () => {
   it('the undone reversal is written only when project.json is right again', async () => {
     const world = await createWorld();
     const disk = diskOf(world);
@@ -564,7 +564,7 @@ describe('S-6: project.json is damaged between the contracts and the schema', ()
   });
 });
 
-describe('S-7: the repeat after the undo fails once more', () => {
+describe('the repeat after the undo fails once more', () => {
   it.each<[Point, typeof STRAIGHT, boolean]>([
     ['C', REVERSED, true],
     ['C-stamp', HALF, false],
@@ -589,7 +589,7 @@ describe('S-7: the repeat after the undo fails once more', () => {
   });
 });
 
-describe('S-8: the mark of the old schema does not go over to the one that replaced it in the editor', () => {
+describe('the mark of the old schema does not go over to the one that replaced it in the editor', () => {
   it.each<[string, (world: World) => void]>([
     ['an ordinary edit', (world) => renameNode(world)],
     ['a reversal', reverse],
@@ -641,7 +641,7 @@ async function expectAskedOnClose(world: World) {
   return closing;
 }
 
-describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4)', () => {
+describe('"Don\'t save" with both files written and the last stamp not', () => {
   const undo = (world: World) => openState(world).undo();
 
   it.each<[string, DiscardCase]>([
@@ -756,7 +756,7 @@ async function expectEditableAfterCancel(world: World, way: Way) {
   );
 }
 
-describe('S-11: the awaited save fails at the last stamp', () => {
+describe('the awaited save fails at the last stamp', () => {
   it.each(WAYS)('one question with its reason and with "Don\'t save": %s', async (way) => {
     const world = await createWorld({ hasOtherSchema: true });
     const questions = countQuestions(world);
@@ -791,7 +791,7 @@ describe('S-11: the awaited save fails at the last stamp', () => {
   });
 });
 
-describe('S-15: "Don\'t save" while the save made under the question is held, and it fails at the last stamp', () => {
+describe('"Don\'t save" while the save made under the question is held, and it fails at the last stamp', () => {
   it.each(WAYS)('the way out is taken after it: %s', async (way) => {
     const world = await createWorld({ hasOtherSchema: true });
     const disk = diskOf(world);
@@ -819,7 +819,7 @@ describe('S-15: "Don\'t save" while the save made under the question is held, an
   });
 });
 
-describe('S-21: project.json is never written again (G-20)', () => {
+describe('project.json is never written again', () => {
   it('the reversal put back and "Save" make "Don\'t save" possible', async () => {
     const { world } = await failedAtLastStamp();
 
@@ -1051,7 +1051,7 @@ describe('what else changes the files of the schema after the last stamp failed'
   });
 });
 
-describe('the first pass wrote the schema file and the repeat fails, whatever project.json names by then (AC-22)', () => {
+describe('the first pass wrote the schema file and the repeat fails, whatever project.json names by then', () => {
   interface Entry {
     id: string;
     file: string;
@@ -1268,7 +1268,7 @@ async function expectDiscardGivesUp(world: World, pair: () => Promise<unknown>) 
   expect(await pair()).toEqual(STRAIGHT);
 }
 
-describe('the pair is moved between the contracts and the schema of a reversal (AC-23)', () => {
+describe('the pair is moved between the contracts and the schema of a reversal', () => {
   /** The reversal is held at the schema, the contracts are written; another program moves both files. */
   async function movedBetween(how: string, options: WorldOptions = {}) {
     const world = await createWorld(options);
@@ -1387,7 +1387,7 @@ describe('the pair is moved between the contracts and the schema of a reversal (
   });
 });
 
-describe('the text of the error stays as it was (G-19)', () => {
+describe('the text of the error stays as it was', () => {
   const locales = { en, ru, uk };
   const translate = (language: keyof typeof locales) =>
     ((key: string, { path: file }: { path: string }) => {

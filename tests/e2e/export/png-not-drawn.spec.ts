@@ -143,20 +143,20 @@ const WEBP = [
 
 const BAD: [string, string][] = [
   ['data:,', 'data:,'],
-  ['PNG без данных', 'data:image/png;base64,'],
+  ['a PNG without data', 'data:image/png;base64,'],
   ['WebP', `data:image/webp;base64,${base64(WEBP)}`],
   [
-    'семь байт подписи',
+    'seven bytes of the signature',
     `data:image/png;base64,${base64([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a])}`,
   ],
   [
-    '89 50 4E 47 и текст',
+    '89 50 4E 47 and text',
     `data:image/png;base64,${base64([0x89, 0x50, 0x4e, 0x47, ...Buffer.from(' and some text')])}`,
   ],
 ];
 
 for (const [label, bad] of BAD) {
-  test(`S-1: ответ «${label}» — неудача, прежний файл цел`, async ({ page }) => {
+  test(`the answer "${label}" is a failure, and the previous file is intact`, async ({ page }) => {
     await openSeeded(page, 'Three', 'Первая');
     await openExportDialog(page);
     const folder = (await byTestId(page, 'export-folder').textContent())!;
@@ -179,7 +179,9 @@ for (const [label, bad] of BAD) {
   });
 }
 
-test('S-2: третья картинка проекта не вышла — не записано ничего, папки нет', async ({ page }) => {
+test('the third picture of the project fails: nothing is written and there is no folder', async ({
+  page,
+}) => {
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);
   const folder = (await byTestId(page, 'export-folder').textContent())!;
@@ -214,7 +216,7 @@ for (const [schema, file, isWide] of [
   ['Пустая', 'empty', false],
   ['Широкая', 'wide', true],
 ] as const) {
-  test(`S-3: ${schema} — файл байт в байт равен ответу браузера`, async ({ page }) => {
+  test(`${schema}: the file equals the browser's answer byte for byte`, async ({ page }) => {
     await openSeeded(page, 'Sizes', schema);
     // The sheet width is taken from the SVG, which uses no canvas
     await runExport(page, 'Текущая схема', 'svg');
@@ -240,7 +242,7 @@ for (const [schema, file, isWide] of [
   });
 }
 
-test('S-4: после неудачи экспорт повторяется в том же окне', async ({ page }) => {
+test('after a failure the export can be repeated in the same dialog', async ({ page }) => {
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);
   const folder = (await byTestId(page, 'export-folder').textContent())!;
@@ -265,7 +267,7 @@ for (const [format, extension] of [
   ['svg', '.svg'],
   ['markdown', '.md'],
 ] as const) {
-  test(`S-5: ${format} не зависит от холста`, async ({ page }) => {
+  test(`${format} does not depend on the canvas`, async ({ page }) => {
     await openSeeded(page, 'Three', 'Первая');
     await respond(page, 'data:,');
     await runExport(page, 'Текущая схема', format);

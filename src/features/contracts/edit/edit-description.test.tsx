@@ -49,8 +49,8 @@ async function openWith(description: string) {
   return { user, store, box, name };
 }
 
-describe('описание поля в таблице правки: несколько строк (SSD-816)', () => {
-  it('многострочное поле без ручки размера, копия для высоты следует за текстом', async () => {
+describe('the field description in the edit table: several lines', () => {
+  it('a multiline field without a resize handle, the copy that sets the height follows the text', async () => {
     const { user, box } = await openWith('one\r\ntwo');
 
     expect(box().tagName).toBe('TEXTAREA');
@@ -60,7 +60,7 @@ describe('описание поля в таблице правки: нескол
     expect(box().parentElement!.dataset['copy']).toBe('one\ntwo\nthree');
   });
 
-  it('Enter начинает новую строку и перенос доходит до модели', async () => {
+  it('Enter starts a new line and the break reaches the model', async () => {
     const { user, store, box } = await openWith('one');
 
     await user.type(box(), '{Enter}{Enter}two');
@@ -68,7 +68,7 @@ describe('описание поля в таблице правки: нескол
   });
 
   it.each(['one\ntwo', 'one\r\ntwo'])(
-    'описание %j: заход без набора и правка имени оставляют его прежним, дописанное не склеивает строк',
+    'description %j: a visit without typing and an edit of the name keep it, appended text does not glue lines',
     async (description) => {
       const { user, store, box, name } = await openWith(description);
 
@@ -81,7 +81,7 @@ describe('описание поля в таблице правки: нескол
     },
   );
 
-  it('Tab из описания уходит на следующий элемент и не пишет табуляцию', async () => {
+  it('Tab leaves the description for the next element and writes no tab character', async () => {
     const { user, store, box } = await openWith('one');
 
     await user.click(box());

@@ -16,12 +16,12 @@ function setup(question: Parameters<typeof LeaveDialog>[0]['question']) {
 }
 
 describe('LeaveDialog', () => {
-  it('нет вопроса — нет окна', () => {
+  it('no question, no dialog', () => {
     setup(null);
     expect(screen.queryByTestId('leave-dialog')).toBeNull();
   });
 
-  it('заголовок, текст с именем схемы и три кнопки в порядке закрытия окна', () => {
+  it('the title, the text with the schema name and three buttons in the window-closing order', () => {
     setup({ name: 'Alpha', error: null });
     const dialog = screen.getByTestId('leave-dialog');
 
@@ -41,7 +41,7 @@ describe('LeaveDialog', () => {
     ['leave-cancel', 'cancel'],
     ['leave-discard', 'discard'],
     ['leave-save', 'save'],
-  ] as const)('кнопка %s отвечает «%s» один раз', async (id, answer) => {
+  ] as const)('the %s button answers "%s" once', async (id, answer) => {
     const { onAnswer, user } = setup({ name: 'Alpha', error: null });
 
     await user.click(screen.getByTestId(id));
@@ -49,7 +49,7 @@ describe('LeaveDialog', () => {
     expect(onAnswer).toHaveBeenCalledWith(answer);
   });
 
-  it('Esc — «Отмена», и только она', async () => {
+  it('Esc is "Cancel", and only it', async () => {
     const { onAnswer, user } = setup({ name: 'Alpha', error: null });
 
     await user.keyboard('{Escape}');
@@ -57,7 +57,7 @@ describe('LeaveDialog', () => {
     expect(onAnswer).toHaveBeenCalledWith('cancel');
   });
 
-  it('ошибка записи — текст ошибки в окне, а не только заголовок', () => {
+  it('a write error shows the error text in the dialog, not just the title', () => {
     setup({ name: 'Alpha', error: new ProjectOpError({ code: 'io', path: '/p/a.json' }) });
     const alert = within(screen.getByTestId('leave-dialog')).getByRole('alert');
 
@@ -65,7 +65,7 @@ describe('LeaveDialog', () => {
     expect(alert.textContent?.length).toBeGreaterThan('Не удалось сохранить схему.'.length);
   });
 
-  it('ошибка без причины — общий текст', () => {
+  it('an error without a reason gives the general text', () => {
     setup({ name: 'Alpha', error: new Error('boom') });
     const alert = within(screen.getByTestId('leave-dialog')).getByRole('alert');
 
@@ -73,11 +73,11 @@ describe('LeaveDialog', () => {
   });
 });
 
-describe('LeaveDialog: что не записалось (SSD-943)', () => {
+describe('LeaveDialog: what was not written', () => {
   const error = new ProjectOpError({ code: 'io', path: '/p/x.contracts.json' });
   const said = () => screen.getByRole('alert').textContent;
 
-  it('одни контракты: о контрактах', () => {
+  it('contracts only: about the contracts', () => {
     setup({ name: 'Alpha', error, hasRefusedContracts: true });
     expect(said()).toContain(
       'Не удалось сохранить контракты схемы. Правки остались несохранёнными. ',
@@ -86,12 +86,12 @@ describe('LeaveDialog: что не записалось (SSD-943)', () => {
     expect(said()).not.toContain('сохранить схему');
   });
 
-  it('разворот записан наполовину: о схеме', () => {
+  it('a reversal half written: about the schema', () => {
     setup({ name: 'Alpha', error, hasRefusedContracts: true, hasHalfSavedLink: true });
     expect(said()).toContain('Не удалось сохранить схему. Правки остались несохранёнными. ');
   });
 
-  it('отказ без описания: только первая фраза', () => {
+  it('a refusal without a description: only the first phrase', () => {
     setup({ name: 'Alpha', error: new Error('x'), hasRefusedContracts: true });
     expect(said()).toBe('Не удалось сохранить контракты схемы. Правки остались несохранёнными.');
   });

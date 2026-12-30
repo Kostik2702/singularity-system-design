@@ -22,8 +22,8 @@ function behavior() {
   return screen.getByLabelText('Behavior') as HTMLTextAreaElement;
 }
 
-describe('SSD-583: черновик описания сообщения очереди', () => {
-  it('U1 два сброса в одном такте (Ctrl+S и закрытие окна) — одна запись, один шаг истории', async () => {
+describe('queue message description draft', () => {
+  it('two flushes in one tick (Ctrl+S and closing the window): one write, one history step', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([createOrderMessage('m1', { description: 'A' })], []);
 
@@ -42,7 +42,7 @@ describe('SSD-583: черновик описания сообщения очер
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('U2 StrictMode: набранное вносится одним шагом, черновик виден в поле', async () => {
+  it('StrictMode: the typed text is committed in one step, the draft is visible in the field', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([createOrderMessage('m1', { description: 'A' })], []);
 
@@ -72,7 +72,7 @@ describe('SSD-583: черновик описания сообщения очер
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('U3 R3-1 на пустой строке: стереть описание до пусто (= у второй копии), набрать заново, Tab — вторая копия пуста', async () => {
+  it('on an empty string: erase the description to empty, type it again, Tab: the second copy is empty', async () => {
     const user = userEvent.setup();
     const store = newQueueStore(
       [createOrderMessage('m1', { description: 'Old' })],
@@ -89,7 +89,7 @@ describe('SSD-583: черновик описания сообщения очер
     expect(within(screen.getByRole('status')).queryByText(/matched/)).toBeNull();
   });
 
-  it('U4 (утверждение кодера) флаш размонтирования в удалённый контракт: данные не испорчены, отмена возвращает контракт без черновика', async () => {
+  it('unmount flush into a deleted contract: data intact, undo brings the contract back without the draft', async () => {
     const user = userEvent.setup();
     const store = newQueueStore([createOrderMessage('m1', { description: 'A' })], []);
 
@@ -105,7 +105,7 @@ describe('SSD-583: черновик описания сообщения очер
         .dispatch({ type: 'removeContract', edgeId: 'e1', contractId: 'm1' }).ok;
     });
 
-    expect(isRemoved, 'контроль: контракт удалён командой').toBe(true);
+    expect(isRemoved, 'control: the contract is deleted by the command').toBe(true);
     expect(contractsOfEdge(store, 'e1')).toEqual([]);
     // What the user sees: the announcement about the failed edit is not visible
     expect(screen.getByRole('status').textContent).toBe('Contract deleted');

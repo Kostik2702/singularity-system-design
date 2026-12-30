@@ -81,8 +81,8 @@ async function createViaDialog(name: string, submitWith: 'button' | 'enter' = 'b
   }
 }
 
-describe('ProjectsScreen: список', () => {
-  it('пустая корневая папка (первый запуск): приглашение, ни одной строки, без ошибки', async () => {
+describe('ProjectsScreen: list', () => {
+  it('empty root folder (first run): an invitation, no rows, no error', async () => {
     setup();
     expect(await screen.findByText('Your projects will appear here')).toBeTruthy();
     expect(rows()).toHaveLength(0);
@@ -98,7 +98,7 @@ describe('ProjectsScreen: список', () => {
     expect(screen.getByText('Each project is a folder of diagrams on your disk.')).toBeTruthy();
   });
 
-  it('пустое состояние: кнопка внутри блока открывает тот же диалог; фокус на ней', async () => {
+  it('empty state: the button inside the block opens the same dialog; it has focus', async () => {
     setup();
     const inBlock = await within(await screen.findByTestId('projects-empty')).findByRole('button', {
       name: 'New project',
@@ -109,7 +109,7 @@ describe('ProjectsScreen: список', () => {
     expect(within(screen.getByRole('dialog')).getByLabelText('Project name')).toBeTruthy();
   });
 
-  it('пока список читается: «Loading projects…», блока папки ещё нет; после загрузки он есть, пояснение про смену папки видно', async () => {
+  it('while the list is read: "Loading projects…", no folder block yet; after loading it and the folder-change note show', async () => {
     const storage = new MemoryStorage();
 
     await createProject(storage, { root: ROOT, name: 'Alpha' });
@@ -124,7 +124,7 @@ describe('ProjectsScreen: список', () => {
     );
   });
 
-  it('фокус после загрузки на первой открываемой строке (сломанная выше не берётся), не на body', async () => {
+  it('after loading focus is on the first openable row (a broken one above is skipped), not on body', async () => {
     const storage = new MemoryStorage();
 
     await createProject(storage, { root: ROOT, name: 'Alpha' });
@@ -137,7 +137,7 @@ describe('ProjectsScreen: список', () => {
     await waitFor(() => expect(document.activeElement).toBe(alpha));
   });
 
-  it('недавние сверху: проект, изменённый позже, стоит выше', async () => {
+  it('recent first: a project changed later stands higher', async () => {
     const storage = new MemoryStorage();
     const at = (iso: string) => ({ now: () => new Date(iso) });
 
@@ -182,7 +182,7 @@ describe('ProjectsScreen: список', () => {
 
   const rowOf = (name: string) => rows().find((row) => row.textContent?.includes(name))!;
 
-  it('показывает название, число схем (0, 1, 2) и дату в формате текущего языка', async () => {
+  it('shows the name, the schema count (0, 1, 2) and the date in the current language format', async () => {
     const storage = new MemoryStorage();
 
     await seedCounts(storage);
@@ -196,7 +196,7 @@ describe('ProjectsScreen: список', () => {
     expect(screen.getByTestId('projects-list')).toBeTruthy();
   });
 
-  it('размеры текста из токенов: h1 display, подзаголовок и название проекта lead', async () => {
+  it('text sizes come from tokens: h1 display, subtitle and project name lead', async () => {
     const storage = new MemoryStorage();
 
     await seedCounts(storage);
@@ -216,7 +216,7 @@ describe('ProjectsScreen: список', () => {
     expect(classes(name)).toContain('text-lead');
   });
 
-  it('русский язык: форма числительного и дата на русском', async () => {
+  it('Russian: the plural form and the date are in Russian', async () => {
     const storage = new MemoryStorage();
 
     await seedCounts(storage);
@@ -229,7 +229,7 @@ describe('ProjectsScreen: список', () => {
     expect(rowOf('Two').textContent).toContain('изменён 5 мар. 2026 г.');
   });
 
-  it('ошибка чтения списка: текст из переводов в role=alert, экран жив', async () => {
+  it('a list read error: the translated text in role=alert, the screen stays alive', async () => {
     const storage = new MemoryStorage();
 
     storage.list = () => Promise.reject(new Error('boom'));
@@ -247,8 +247,8 @@ describe('ProjectsScreen: список', () => {
   });
 });
 
-describe('ProjectsScreen: создание', () => {
-  it('создаёт проект и сразу открывает его (onOpen с созданным проектом); в хранилище есть project.json', async () => {
+describe('ProjectsScreen: creation', () => {
+  it('creates a project and opens it at once (onOpen with it); the storage has project.json', async () => {
     const { storage, onOpen } = setup();
 
     await screen.findByText('Your projects will appear here');
@@ -265,7 +265,7 @@ describe('ProjectsScreen: создание', () => {
     expect(await storage.exists(storage.join(ROOT, entries[0]!.name, 'project.json'))).toBe(true);
   });
 
-  it('Enter в поле тоже создаёт и открывает проект', async () => {
+  it('Enter in the field also creates and opens the project', async () => {
     const { onOpen } = setup();
 
     await screen.findByText('Your projects will appear here');
@@ -276,7 +276,7 @@ describe('ProjectsScreen: создание', () => {
     );
   });
 
-  it('пустое название и название из пробелов: кнопка выключена; Enter показывает «Enter a name» с aria-invalid, ввод символа убирает; ничего не создаётся', async () => {
+  it('blank name: button off; Enter shows "Enter a name" with aria-invalid, a typed char clears it; nothing is created', async () => {
     const { storage, onOpen } = setup();
 
     await screen.findByText('Your projects will appear here');
@@ -307,7 +307,7 @@ describe('ProjectsScreen: создание', () => {
     expect(await storage.exists(ROOT)).toBe(false);
   });
 
-  it('повтор имени (без учёта регистра и краевых пробелов): предупреждение, «Create» активна, создание удаётся; для уникального имени и имени сломанного проекта предупреждения нет', async () => {
+  it('duplicate name (case and edge spaces ignored): a warning, "Create" works; none for a unique or broken project name', async () => {
     const storage = new MemoryStorage();
 
     await createProject(storage, { root: ROOT, name: 'Shop' });
@@ -340,7 +340,7 @@ describe('ProjectsScreen: создание', () => {
     expect(await storage.exists(storage.join(ROOT, 'shop-2', 'project.json'))).toBe(true);
   });
 
-  it('сбой записи: ошибка в role=alert внутри окна, окно остаётся, проекта нет', async () => {
+  it('a write failure: an error in role=alert inside the dialog, the dialog stays, no project', async () => {
     const storage = new MemoryStorage();
 
     setup({ storage });
@@ -360,8 +360,8 @@ describe('ProjectsScreen: создание', () => {
   });
 });
 
-describe('ProjectsScreen: открытие', () => {
-  it('щелчок и Enter по строке вызывают onOpen с этим проектом', async () => {
+describe('ProjectsScreen: opening', () => {
+  it('a click and Enter on a row call onOpen with that project', async () => {
     const storage = new MemoryStorage();
 
     await createProject(storage, { root: ROOT, name: 'Alpha' });
@@ -380,7 +380,7 @@ describe('ProjectsScreen: открытие', () => {
   });
 });
 
-describe('ProjectsScreen: повреждённый проект', () => {
+describe('ProjectsScreen: a damaged project', () => {
   async function withBroken() {
     const storage = new MemoryStorage();
 
@@ -391,7 +391,7 @@ describe('ProjectsScreen: повреждённый проект', () => {
     return storage;
   }
 
-  it('показан с пометкой и не открывается; целый сосед виден и открывается', async () => {
+  it('is shown with a mark and does not open; an intact neighbour is visible and opens', async () => {
     const storage = await withBroken();
     const { onOpen } = setup({ storage });
 
@@ -414,7 +414,7 @@ describe('ProjectsScreen: повреждённый проект', () => {
     expect((onOpen.mock.calls[0]![0] as { manifest: { name: string } }).manifest.name).toBe('Good');
   });
 
-  it('имя папки крупно; путь к файлу — в title строки и мелким текстом под причиной', async () => {
+  it('the folder name is large; the file path is in the row title and in small text under the reason', async () => {
     const storage = await withBroken();
 
     setup({ storage });
@@ -427,7 +427,7 @@ describe('ProjectsScreen: повреждённый проект', () => {
     expect(broken.textContent).toContain('broken');
   });
 
-  it('проект, который не удалось прочитать (io): «не удалось прочитать», не «повреждён»', async () => {
+  it('a project that could not be read (io): "could not be read", not "damaged"', async () => {
     const storage = await withBroken();
     const read = storage.readText.bind(storage);
 
@@ -443,7 +443,7 @@ describe('ProjectsScreen: повреждённый проект', () => {
     expect(broken.textContent).not.toContain('damaged');
   });
 
-  it('проект новее версии формата: своя пометка, не «повреждён», не открывается; целый сосед открывается', async () => {
+  it('a project of a newer format version: its own mark, not "damaged", does not open; an intact neighbour opens', async () => {
     const storage = new MemoryStorage();
 
     await createProject(storage, { root: ROOT, name: 'Good' });
@@ -470,8 +470,8 @@ describe('ProjectsScreen: повреждённый проект', () => {
   });
 });
 
-describe('ProjectsScreen: папка проектов', () => {
-  it('показывает путь; выбор новой папки перечитывает список из неё', async () => {
+describe('ProjectsScreen: the projects folder', () => {
+  it('shows the path; choosing a new folder re-reads the list from it', async () => {
     const storage = new MemoryStorage();
 
     await createProject(storage, { root: ROOT, name: 'Old one' });
@@ -485,7 +485,7 @@ describe('ProjectsScreen: папка проектов', () => {
     expect(screen.queryByText(/Old one/)).toBeNull();
   });
 
-  it('отмена выбора (null) ничего не меняет', async () => {
+  it('a cancelled choice (null) changes nothing', async () => {
     const storage = new MemoryStorage();
 
     await createProject(storage, { root: ROOT, name: 'Old one' });
@@ -499,7 +499,7 @@ describe('ProjectsScreen: папка проектов', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('выбор той же папки не сохраняет настройку', async () => {
+  it('choosing the same folder does not save the setting', async () => {
     const storage = new MemoryStorage();
 
     await createProject(storage, { root: ROOT, name: 'Old one' });
@@ -511,7 +511,7 @@ describe('ProjectsScreen: папка проектов', () => {
     expect(screen.getByTestId('projects-root').textContent).toBe(ROOT);
   });
 
-  it('неудачное сохранение настройки: сообщение в role=alert, новый путь остаётся применённым (как в реальном контексте)', async () => {
+  it('a failed setting save: a message in role=alert, the new path stays applied (as in the real context)', async () => {
     setup({ pick: '/other', saveResult: { ok: false, error: new Error('disk') } });
     await screen.findByText('Your projects will appear here');
     await userEvent.click(screen.getByRole('button', { name: 'Change folder' }));
@@ -521,7 +521,7 @@ describe('ProjectsScreen: папка проектов', () => {
     expect(screen.getByTestId('projects-root').textContent).toBe('/other');
   });
 
-  it('кнопка настроек вызывает openSettings', async () => {
+  it('the settings button calls openSettings', async () => {
     const { openSettings } = setup();
 
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -529,13 +529,13 @@ describe('ProjectsScreen: папка проектов', () => {
   });
 });
 
-describe('ProjectsScreen: одноимённые проекты', () => {
+describe('ProjectsScreen: same-named projects', () => {
   const folders = (row: HTMLElement) =>
     within(row)
       .queryAllByTestId('project-folder')
       .map((element) => element.textContent);
 
-  it('два проекта с одним названием показывают разные имена папок, уникальный — нет', async () => {
+  it('two projects with one name show different folder names, a unique one does not', async () => {
     const storage = new MemoryStorage();
 
     for (const name of ['Shop', 'Shop', 'Blog']) {
@@ -557,7 +557,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     expect(shopRows[0]!.textContent).not.toBe(shopRows[1]!.textContent);
   });
 
-  it('три одноимённых, различие по регистру и крайним пробелам: у всех своя папка', async () => {
+  it('three same-named ones differing in case and edge spaces: each has its folder', async () => {
     const storage = new MemoryStorage();
 
     for (const name of ['Shop', 'shop', ' SHOP ']) {
@@ -572,7 +572,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     expect(new Set(names).size).toBe(3);
   });
 
-  it('у одноимённых проектов папка у обоих; название по-прежнему обрезается', async () => {
+  it('same-named projects both have a folder; the name is still truncated', async () => {
     const storage = new MemoryStorage();
 
     for (const name of ['Solo', 'Solo']) {
@@ -597,7 +597,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     );
   });
 
-  it('длинное имя папки: textContent и title — полное имя, хвост из 8 знаков не сжимается', async () => {
+  it('long folder name: textContent and title are the full name, the 8-character tail does not shrink', async () => {
     const storage = new MemoryStorage();
     const long = 'x'.repeat(70);
 
@@ -625,7 +625,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     }
   });
 
-  it('короткое имя папки: одна часть, без головы, title — имя', async () => {
+  it('short folder name: one part, no head, the title is the name', async () => {
     const storage = new MemoryStorage();
 
     for (const name of ['Shop', 'Shop']) {
@@ -643,7 +643,7 @@ describe('ProjectsScreen: одноимённые проекты', () => {
     }
   });
 
-  it('пробел на стыке частей имени папки сохраняется (white-space: pre у обеих частей)', async () => {
+  it('a space at the joint of the folder name parts is kept (white-space: pre on both parts)', async () => {
     const storage = new MemoryStorage();
 
     await createProject(storage, { root: ROOT, name: 'Shop' });

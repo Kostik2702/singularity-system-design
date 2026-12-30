@@ -394,7 +394,7 @@ describe('every operation that writes project.json names the entries it brought 
     expect(deleted).toMatchObject({ ok: true, restored: [world.schemaZ.id] });
   });
 
-  it('without project.json every entry is named: the write creates it (SSD-877)', async () => {
+  it('without project.json every entry is named: the write creates it', async () => {
     const world = await createWorld();
 
     await world.storage.inner.remove(MANIFEST);
@@ -409,7 +409,7 @@ describe('every operation that writes project.json names the entries it brought 
   });
 });
 
-describe('an entry comes back only with its contracts in place (FR-21 - FR-23)', () => {
+describe('an entry comes back only with its contracts in place', () => {
   const dropContracts = async (world: World) => {
     await dropEntry(world);
     await world.storage.inner.remove(CONTRACTS_PATH);
@@ -472,7 +472,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
     ).toEqual(['writeText']);
   });
 
-  it('the read of the check fails: taken as in place, no repeat (G-36)', async () => {
+  it('the read of the check fails: taken as in place, no repeat', async () => {
     const world = await createWorld();
 
     await dropEntry(world);
@@ -516,7 +516,7 @@ describe('an entry comes back only with its contracts in place (FR-21 - FR-23)',
   });
 });
 
-describe('what lies at the contracts path on the repeat is read first (FR-24)', () => {
+describe('what lies at the contracts path on the repeat is read first', () => {
   const placed = async (text: (world: World) => string, base: ContractsBase = OURS) => {
     const world = await createWorld();
 
@@ -589,7 +589,7 @@ describe('what lies at the contracts path on the repeat is read first (FR-24)', 
   );
 });
 
-describe('"Start over" under the same interference (G-40)', () => {
+describe('"Start over" under the same interference', () => {
   const BROKEN = 'broken';
   const run = async (then: (world: World) => Promise<void>) => {
     const world = await createWorld();
@@ -688,7 +688,7 @@ describe('a refusal of a call that was not repeated has no `repeated`', () => {
   });
 });
 
-describe('base `unsure` (G-39)', () => {
+describe('base `unsure`', () => {
   const UNSURE: ContractsBase = { kind: 'unsure' };
 
   it('its own file is read and written over, without a copy', async () => {
@@ -727,7 +727,7 @@ describe('base `unsure` (G-39)', () => {
   });
 });
 
-describe('SSD-798: the contracts of a schema that comes back', () => {
+describe('the contracts of a schema that comes back', () => {
   const UNTOUCHED: ContractsBase = { kind: 'unsure', isUntouched: true };
   const newer = (schemaId: string) => JSON.stringify({ ...docOf(schemaId), formatVersion: 99 });
   const bytes = async ({ storage }: World) => storage.inner.readText(CONTRACTS_PATH);
@@ -773,7 +773,7 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
     expect(await backups(world)).toEqual([]);
   });
 
-  it('G-26: a newer file of X beside an absent x.json is refused without the sign', async () => {
+  it('a newer file of X beside an absent x.json is refused without the sign', async () => {
     const world = await createWorld();
 
     await dropEntry(world);
@@ -785,7 +785,7 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
     expect(!result.ok && result.error.isSchemaLost).toBeUndefined();
   });
 
-  it('G-29: x.json that does not say whose it is is a lost schema, and stays', async () => {
+  it('x.json that does not say whose it is is a lost schema, and stays', async () => {
     const world = await createWorld();
 
     await dropEntry(world);
@@ -797,7 +797,7 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
     expect(await ids(world)).not.toContain(world.schemaX.id);
   });
 
-  it('G-42: an earlier file of X put where the written one lay is written again', async () => {
+  it('an earlier file of X put where the written one lay is written again', async () => {
     const world = await createWorld();
 
     await dropEntry(world);
@@ -810,7 +810,7 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
     expect(await bytes(world)).toBe(serializeContracts(doc));
   });
 
-  it('G-44: the repeat takes the copy of the first run for the same bytes', async () => {
+  it('the repeat takes the copy of the first run for the same bytes', async () => {
     const world = await createWorld();
 
     await dropEntry(world);
@@ -823,7 +823,7 @@ describe('SSD-798: the contracts of a schema that comes back', () => {
   });
 });
 
-describe('SSD-877: a schema whose file is not there', () => {
+describe('a schema whose file is not there', () => {
   const sheetless = async (also: string[] = []) => {
     const world = await createWorld();
 
@@ -970,7 +970,7 @@ describe('SSD-877: a schema whose file is not there', () => {
   });
 });
 
-describe('SSD-877: deleting a schema whose file is named by its own id', () => {
+describe('deleting a schema whose file is named by its own id', () => {
   it.each([
     ['without project.json', true],
     ['with project.json', false],

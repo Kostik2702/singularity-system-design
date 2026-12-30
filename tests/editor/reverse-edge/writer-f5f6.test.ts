@@ -107,8 +107,8 @@ function stamp() {
   return new StampError('stamp');
 }
 
-describe('SSD-742c writer F5/F6', () => {
-  it('U1 (F6 epoch only): the epoch changes during a C write that fails with contractsWritten:true, contracts stay ready -> no mark', async () => {
+describe('writer: marks after a failed contracts write', () => {
+  it('the epoch changes during a C write that fails with contractsWritten:true, contracts ready → no mark', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -125,7 +125,7 @@ describe('SSD-742c writer F5/F6', () => {
     expect(stage.flags()).toMatchObject({ half: false });
   });
 
-  it('U2 (F6 ready only): contracts leave ready during the C write, same epoch -> no mark', async () => {
+  it('contracts leave ready during the C write, same epoch → no mark', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -141,7 +141,7 @@ describe('SSD-742c writer F5/F6', () => {
     expect(stage.flags()).toMatchObject({ half: false });
   });
 
-  it('U3 (F6 control): same epoch, contracts ready -> the mark applies (half on, C dirty)', async () => {
+  it('same epoch, contracts ready → the mark applies (half on, C dirty)', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -156,7 +156,7 @@ describe('SSD-742c writer F5/F6', () => {
     expect(stage.flags()).toEqual({ half: true, linked: true, s: true, hasUnsavedContracts: true });
   });
 
-  it('U4 (F5 unrecorded holds): F1 without undo -> C dirty, isDirty; markSaved clears it after a good cycle', async () => {
+  it('contracts written, stamp fails, no undo → C dirty, isDirty; markSaved clears it after a good cycle', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -181,7 +181,7 @@ describe('SSD-742c writer F5/F6', () => {
     });
   });
 
-  it('U5 (F5): F1 -> undo -> C dirty, S clean; the next cycle writes only C and everything is clean', async () => {
+  it('contracts written, stamp fails → undo → C dirty, S clean; the next cycle writes only C, all is clean', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -206,7 +206,7 @@ describe('SSD-742c writer F5/F6', () => {
     });
   });
 
-  it('U6 (F5, undo DURING the C write, stamp fails): the written state is the pre-undo one -> C dirty, next cycle writes C back', async () => {
+  it('the written state is the pre-undo one → C dirty, next cycle writes C back', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -236,7 +236,7 @@ describe('SSD-742c writer F5/F6', () => {
     });
   });
 
-  it('U7 (negative, no written): the part changed during a GOOD C write (no throw) -> dirty positions do not move to the written state', async () => {
+  it('(negative, no written): the part changed during a good C write (no throw) → dirty positions stay', async () => {
     const stage = setup();
 
     stage.reverse();
@@ -251,7 +251,7 @@ describe('SSD-742c writer F5/F6', () => {
     expect(stage.flags()).toMatchObject({ half: true, hasUnsavedContracts: false });
   });
 
-  it('U8 (reset): F1 leaves C unrecorded, then the schema is replaced -> the new schema is clean (no phantom dirty)', async () => {
+  it('(reset): C left unrecorded, then the schema is replaced → the new one is clean (no phantom dirty)', async () => {
     const stage = setup();
 
     stage.reverse();

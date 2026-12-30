@@ -39,7 +39,7 @@ interface Saving {
   save: (stage: Stage) => Promise<unknown>;
 }
 
-describe('S-1 one save puts the lost schema with its contracts', () => {
+describe('one save puts the lost schema with its contracts', () => {
   it.each<[string, Saving]>([
     [
       'a field, "Save"',
@@ -86,7 +86,7 @@ it.each<[string, Record<string, string>]>([
   ['the x-sch-x.json of a third schema', { [OWN]: THIRD }],
   ['x-sch-x.json with merge marks', { [OWN]: MARKS }],
   ['only the x-sch-x.contracts.json of a third schema', { [OWN_CONTRACTS_PATH]: THIRD_CONTRACTS }],
-])('S-6 there lies %s: X goes under the next name', async (_label, lying) => {
+])('there lies %s: X goes under the next name', async (_label, lying) => {
   const { stage } = await mishap({ lying });
   const ours = [NEXT, NEXT_CONTRACTS_PATH, MANIFEST];
   const before = without(await stage.world.snap(), ...ours);
@@ -105,7 +105,7 @@ it.each<[string, string, boolean]>([
     toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 99 }),
     false,
   ],
-])('S-7 x-2.json is %s, the trouble stays', async (_label, content, isBroken) => {
+])('x-2.json is %s, the trouble stays', async (_label, content, isBroken) => {
   const stage = await edited();
 
   await namesake(stage.world);
@@ -125,7 +125,7 @@ it.each<[string, string, boolean]>([
   expect(await filesOfY(stage)).toEqual(yours);
 });
 
-it('S-8 the folder is not read for several writes: the name does not grow, the save passes', async () => {
+it('the folder is not read for several writes: the name does not grow, the save passes', async () => {
   const { stage, yours } = await mishap({ trouble: 'forever' });
 
   for (const name of ['Two', 'Three']) {
@@ -141,7 +141,7 @@ it('S-8 the folder is not read for several writes: the name does not grow, the s
   await expectOpensAnew(stage);
 });
 
-it('S-9 X is brought back from outside under another name: the save goes there', async () => {
+it('X is brought back from outside under another name: the save goes there', async () => {
   const { stage, yours } = await mishap();
 
   await stage.world.put('schemas/x-9.json', toJsonText(stage.editor().schema));
@@ -160,7 +160,7 @@ it('S-9 X is brought back from outside under another name: the save goes there',
   expect(await filesOfY(stage)).toEqual(yours);
 });
 
-it('S-10 project.json is erased while X is lost: the next rename makes a project that opens', async () => {
+it('project.json is erased while X is lost: the next rename makes a project that opens', async () => {
   const { stage, yours } = await mishap();
 
   // The window learnt of Y by the rename
@@ -176,7 +176,7 @@ it('S-10 project.json is erased while X is lost: the next rename makes a project
   await stage.world.healthy();
 });
 
-describe('S-17 the contracts were never loaded: the window speaks of X, not of Y', () => {
+describe('the contracts were never loaded: the window speaks of X, not of Y', () => {
   it.each<[string, (stage: Stage) => Promise<unknown>]>([
     [
       'the view is entered',
@@ -202,7 +202,7 @@ describe('S-17 the contracts were never loaded: the window speaks of X, not of Y
   });
 });
 
-it('S-18 the file under the name of the id is not read at the save: refused, the next save passes', async () => {
+it('the file under the name of the id is not read at the save: refused, the next save passes', async () => {
   const { stage, yours } = await mishap({ lying: { [OWN]: THIRD } });
   const before = await stage.world.snap();
 
@@ -227,7 +227,7 @@ const HANDS: [string, (stage: Stage) => unknown][] = [
 ];
 
 it.each(HANDS)(
-  'S-19 the file under the name of the id is not read, %s: no entry without a file, one save puts both',
+  'the file under the name of the id is not read, %s: no entry without a file, one save puts both',
   async (_, edit) => {
     const { stage, yours } = await mishap();
 
@@ -245,7 +245,7 @@ it.each(HANDS)(
 );
 
 it.each(HANDS)(
-  'S-19 another program put the entry in project.json before the file: %s, one save puts both',
+  'another program put the entry in project.json before the file: %s, one save puts both',
   async (_, edit) => {
     const { stage, yours } = await mishap();
 
@@ -258,7 +258,7 @@ it.each(HANDS)(
   },
 );
 
-describe('AC-10 a file of another, or of nobody known, lies under the name of the id', () => {
+describe('a file of another, or of nobody known, lies under the name of the id', () => {
   const LYING: [string, Record<string, string>][] = [
     ['a third schema', { [OWN]: THIRD, [OWN_CONTRACTS_PATH]: THIRD_CONTRACTS }],
     ['merge marks', { [OWN]: MARKS, [OWN_CONTRACTS_PATH]: MARKS }],

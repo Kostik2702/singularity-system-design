@@ -200,7 +200,7 @@ for (const [what, autosave] of [
   ['bend', true],
   ['bend', false],
 ] as const) {
-  test(`S-1 (${what}, автосохранение ${autosave ? 'включено' : 'выключено'}): быстрый сдвиг после «+» остаётся на открытой схеме`, async ({
+  test(`${what}, autosave ${autosave ? 'on' : 'off'}: a quick drag after "+" stays on the open schema`, async ({
     page,
   }) => {
     const { file } = await start(page, { isAutosaveOn: autosave });
@@ -255,11 +255,11 @@ for (const [what, autosave] of [
 }
 
 for (const [what, autosave, delay, how] of [
-  ['node', true, 0, 'неподвижно 1,5 с'],
-  ['node', false, 150, 'движется 1,7 с'],
-  ['bend', true, 0, 'движется 1,7 с'],
+  ['node', true, 0, 'still for 1.5 s'],
+  ['node', false, 150, 'moving for 1.7 s'],
+  ['bend', true, 0, 'moving for 1.7 s'],
 ] as const) {
-  test(`S-2 (${what}, задержка ${delay} мс, ${how}): лист не сменяется под нажатой кнопкой`, async ({
+  test(`${what}, delay ${delay} ms, ${how}: the sheet does not change under the pressed button`, async ({
     page,
   }) => {
     const { file } = await start(page, { isAutosaveOn: autosave });
@@ -279,7 +279,7 @@ for (const [what, autosave, delay, how] of [
 
     await lead(page, { from: at, to: near, ms: 200 });
 
-    if (how.startsWith('неподвижно')) {
+    if (how.startsWith('still')) {
       await holds(1500, () => shownX(page), 'Diagram 1');
     } else {
       await lead(page, { from: near, to: at, ms: 850 });
@@ -311,8 +311,8 @@ for (const [what, autosave, delay, how] of [
 }
 
 const GESTURES: Record<string, (page: Page) => Promise<void>> = {
-  'щелчок по пустому листу': (page) => blank(page),
-  'рамка с Shift за 1,5 с': async (page) => {
+  'a click on the empty sheet': (page) => blank(page),
+  'a Shift selection box over 1.5 s': async (page) => {
     const box = (await canvasOf(page).boundingBox())!;
     const alpha = (await nodeByName(page, 'Alpha').boundingBox())!;
     const beta = (await nodeByName(page, 'Beta').boundingBox())!;
@@ -330,7 +330,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
     await page.mouse.up();
     await page.keyboard.up('Shift');
   },
-  'узел возвращён на место до отпускания': async (page) => {
+  'the node is put back before release': async (page) => {
     const at = await centre(page, 'node');
     const place = await onSheet(page, 'node');
     const { zoom } = await viewOf(page);
@@ -342,7 +342,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
     await lead(page, { from: by(at, 48 * zoom), to: at, ms: 200 });
     await page.mouse.up();
   },
-  'кнопка на узле неподвижна 1,5 с': async (page) => {
+  'the button is still on a node for 1.5 s': async (page) => {
     const at = await centre(page, 'node');
 
     await page.mouse.move(at.x, at.y);
@@ -354,7 +354,7 @@ const GESTURES: Record<string, (page: Page) => Promise<void>> = {
 };
 
 for (const name of Object.keys(GESTURES)) {
-  test(`S-9 (${name}): правки нет, открыта новая схема`, async ({ page }) => {
+  test(`${name}: no edit, the new schema is open`, async ({ page }) => {
     const { file } = await start(page, { isAutosaveOn: true });
     const before = await fileText(page, file);
 
@@ -370,7 +370,7 @@ for (const name of Object.keys(GESTURES)) {
 }
 
 for (const isRefused of [false, true]) {
-  test(`S-10 (${isRefused ? 'создание отказано' : 'X осталась открытой'}): следующее создание начинается заново`, async ({
+  test(`${isRefused ? 'creation is refused' : 'X stayed open'}: the next creation starts anew`, async ({
     page,
   }) => {
     const { file } = await start(page, { isAutosaveOn: true });
@@ -410,7 +410,7 @@ for (const isRefused of [false, true]) {
   });
 }
 
-test('S-16 (мышь): вторая кнопка посреди перетаскивания не открывает новую схему, сдвиг цел', async ({
+test('mouse: a second button in the middle of a drag does not open the new schema, the move is intact', async ({
   page,
 }) => {
   const { file } = await start(page, { isAutosaveOn: true });
@@ -435,7 +435,7 @@ test('S-16 (мышь): вторая кнопка посреди перетаск
 
 // With the right button released first the browser sends no `click` even without «+»; with the left one it does.
 for (const first of ['right', 'left'] as const) {
-  test(`S-16 (мышь): левая и правая нажаты неподвижно дольше 1 с, первой отпущена ${first === 'right' ? 'правая: открыта новая схема' : 'левая: щелчок «К проектам» не потерян'}`, async ({
+  test(`mouse: left and right held still for over 1 s; released first: ${first === 'right' ? 'the right one, the new schema opens' : 'the left one, the "Back to projects" click is not lost'}`, async ({
     page,
   }) => {
     await start(page, { isAutosaveOn: true });

@@ -52,7 +52,7 @@ for (const [how, clear] of [
   ['Delete', 'all, Backspace'],
   ['Delete', 'all, «u»'],
 ] as const) {
-  test(`S-2 видимых не осталось, фокус в поле фильтра: ${how}; ${clear}`, async ({ page }) => {
+  test(`no visible rows left, focus in the filter field: ${how}; ${clear}`, async ({ page }) => {
     await openList(page, ['Login', 'Logout', 'Users'], 'logi');
     await expectRows(page, ['Login']);
 
@@ -85,7 +85,7 @@ for (const [how, clear] of [
   });
 }
 
-test('S-6 переименованный контракт скрыт фильтром: после «К списку» фокус в поле фильтра', async ({
+test('a renamed contract is hidden by the filter: after "Back to list" focus is in the filter field', async ({
   page,
 }) => {
   await openList(page, ['Login', 'Logout', 'Users'], 'login');
@@ -105,9 +105,7 @@ test('S-6 переименованный контракт скрыт фильт�
 });
 
 for (const key of ['Backspace', 'Delete']) {
-  test(`S-8 удержание ${key} удаляет один контракт, новое нажатие - следующий`, async ({
-    page,
-  }) => {
+  test(`holding ${key} deletes one contract, a new press the next one`, async ({ page }) => {
     await openList(page, ['A', 'B', 'C', 'D']);
     await row(page, 'B').focus();
     await holdKey(page, key, 5);
@@ -125,7 +123,7 @@ for (const key of ['Backspace', 'Delete']) {
   });
 }
 
-test('S-10 клавишу держат, пока фокус уходит с последней видимой строки в фильтр', async ({
+test('the key is held while focus moves from the last visible row to the filter', async ({
   page,
 }) => {
   await openList(page, ['Login', 'Logout', 'Users'], 'logi');

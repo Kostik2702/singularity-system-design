@@ -263,12 +263,12 @@ function picturesOf(refusal: Partial<Record<Step, readonly number[]>>, step: Ste
 }
 
 for (const [step, which, scope, file, refusal, decodes] of [
-  ['разбор', 'единственной', 'Текущая схема', 'alpha.png', { refuseDecode: [0] }, 1],
-  ['загрузка', 'единственной', 'Текущая схема', 'alpha.png', { refuseLoad: [0] }, 0],
-  ['разбор', 'второй', 'Весь проект', 'bravo.png', { refuseDecode: [1] }, 2],
-  ['загрузка', 'второй', 'Весь проект', 'bravo.png', { refuseLoad: [1] }, 1],
+  ['decoding', 'only', 'Текущая схема', 'alpha.png', { refuseDecode: [0] }, 1],
+  ['loading', 'only', 'Текущая схема', 'alpha.png', { refuseLoad: [0] }, 0],
+  ['decoding', 'second', 'Весь проект', 'bravo.png', { refuseDecode: [1] }, 2],
+  ['loading', 'second', 'Весь проект', 'bravo.png', { refuseLoad: [1] }, 1],
 ] as const) {
-  test(`S-1: ${step} ${which} картинки, ${scope}: неудача с путём ${file}, не записано ничего`, async ({
+  test(`${step} of the ${which} picture fails, ${scope}: a failure with the path ${file}, nothing written`, async ({
     page,
   }) => {
     await openSeeded(page, 'Three', 'Первая');
@@ -281,7 +281,7 @@ for (const [step, which, scope, file, refusal, decodes] of [
     });
     await press(page, scope);
     await expectFailure(page, `${folder}/${file}`);
-    expect((await probed(page)).decodes, 'отказ сработал на своей картинке').toBe(decodes);
+    expect((await probed(page)).decodes, 'the refusal hit its own picture').toBe(decodes);
     expect(await entries(page, folder)).toEqual([]);
     expect(await writtenFiles(page, '.png')).toEqual([]);
 
@@ -301,9 +301,11 @@ for (const [step, which, scope, file, refusal, decodes] of [
 for (const [way, close] of [
   ['«Отмена»', (page: Page) => byTestId(page, 'export-cancel').click()],
   ['Escape', (page: Page) => page.keyboard.press('Escape')],
-  ['нажатие мимо окна', (page: Page) => page.mouse.click(8, 450)],
+  ['a click outside the dialog', (page: Page) => page.mouse.click(8, 450)],
 ] as const) {
-  test(`S-2: после отказа окно закрывает ${way}, прежний файл цел, листа нет`, async ({ page }) => {
+  test(`after a refusal ${way} closes the dialog, the previous file is intact, no sheet remains`, async ({
+    page,
+  }) => {
     await openSeeded(page, 'Three', 'Первая');
     await runExport(page, 'Текущая схема', 'png');
     await openExportDialog(page);
@@ -315,7 +317,10 @@ for (const [way, close] of [
     await answer(page, { refuseDecode: [0] });
     await press(page, 'Текущая схема');
     await expectFailure(page, `${folder}/alpha.png`);
-    expect((await probed(page)).sheets, 'контроль: при разборе лист в документе был').toEqual([1]);
+    expect(
+      (await probed(page)).sheets,
+      'control: the sheet was in the document during decoding',
+    ).toEqual([1]);
     await close(page);
     await expect(byTestId(page, 'export-dialog')).toHaveCount(0);
     await expect(byTestId(page, 'export-sheet')).toHaveCount(0);
@@ -324,10 +329,10 @@ for (const [way, close] of [
 }
 
 for (const [where, shouldReopen] of [
-  ['в том же окне', false],
-  ['закрыв и снова открыв окно', true],
+  ['in the same dialog', false],
+  ['after closing and reopening the dialog', true],
 ] as const) {
-  test(`S-3: повтор после отказа ${where} пишет обычный файл`, async ({ page }) => {
+  test(`a retry ${where} after a refusal writes a normal file`, async ({ page }) => {
     await openSeeded(page, 'Three', 'Первая');
     await runExport(page, 'Текущая схема', 'png');
     const usual = await writtenFiles(page, '/alpha.png');
@@ -351,7 +356,7 @@ for (const [where, shouldReopen] of [
     await answer(page);
     await press(page, 'Текущая схема');
     await expectReady(page);
-    expect((await probed(page)).log, 'повтор рисовал заново').toEqual(['decoded', 'drawn']);
+    expect((await probed(page)).log, 'the retry drew anew').toEqual(['decoded', 'drawn']);
     expect(await writtenFiles(page, '/alpha.png')).toEqual(usual);
   });
 }
@@ -417,7 +422,7 @@ for (const [name, file] of [
   ['Кириллица', 'cyr'],
   ['Пустая', 'empty'],
 ] as const) {
-  test(`S-4: ${name}: картинка вдвое больше листа и равна рисунку из SVG в двух темах`, async ({
+  test(`${name}: the picture is twice the sheet size and equals the drawing from SVG in both themes`, async ({
     page,
   }) => {
     await openSeeded(page, 'Sheets', name);
@@ -432,11 +437,11 @@ for (const [name, file] of [
 
       expect(got.sheet[0]).toBeGreaterThan(0);
       expect(got.size).toEqual(got.expected);
-      expect(got.png === got.sample, `${theme}: байты равны образцу`).toBe(true);
+      expect(got.png === got.sample, `${theme}: the bytes equal the sample`).toBe(true);
       seen.push(got.png);
     }
 
-    expect(seen[0] === seen[1], 'контроль: темы дают разные картинки').toBe(false);
+    expect(seen[0] === seen[1], 'control: the themes give different pictures').toBe(false);
   });
 }
 
@@ -444,7 +449,9 @@ for (const [name, file, long] of [
   ['Широкая', 'wide', 0],
   ['Высокая', 'high', 1],
 ] as const) {
-  test(`S-5: ${name}: длинная сторона 16384, дробь другой отброшена`, async ({ page }) => {
+  test(`${name}: the long side is 16384, the fraction of the other is dropped`, async ({
+    page,
+  }) => {
     await openSeeded(page, 'Sheets', name);
     const got = await pictureAndSample(page, file, (sheetWidth, sheetHeight) => {
       const sides: [number, number] = [sheetWidth * DENSITY, sheetHeight * DENSITY];
@@ -456,9 +463,11 @@ for (const [name, file, long] of [
       return sides;
     });
 
-    expect(got.sheet[long]! * DENSITY, 'лист больше предела').toBeGreaterThan(PNG_SIDE_LIMIT);
+    expect(got.sheet[long]! * DENSITY, 'the sheet is larger than the limit').toBeGreaterThan(
+      PNG_SIDE_LIMIT,
+    );
     expect(got.size).toEqual(got.expected);
-    expect(got.png === got.sample, 'байты равны образцу').toBe(true);
+    expect(got.png === got.sample, 'the bytes equal the sample').toBe(true);
   });
 }
 
@@ -466,7 +475,7 @@ for (const [format, extension] of [
   ['svg', '.svg'],
   ['markdown', '.md'],
 ] as const) {
-  test(`S-6: ${format}: отказ разбора картинок файл не меняет`, async ({ page }) => {
+  test(`${format}: a refusal to decode pictures does not change the file`, async ({ page }) => {
     await openSeeded(page, 'Sheets', 'Кириллица');
     await runExport(page, 'Текущая схема', format);
     const usual = await writtenFiles(page, extension);
@@ -485,7 +494,9 @@ for (const [format, extension] of [
   });
 }
 
-test('S-8: разбор отвечает через 40 секунд - экспорт ждёт и пишет файл', async ({ page }) => {
+test('decoding answers after 40 seconds: the export waits and writes the file', async ({
+  page,
+}) => {
   // The page clock is moved forward: a limit set on the decode would fire
   await page.clock.install();
   await openSeeded(page, 'Three', 'Первая');
@@ -507,7 +518,7 @@ test('S-8: разбор отвечает через 40 секунд - экспо
     await expect(byTestId(page, 'export-run')).toBeDisabled();
   }
 
-  expect((await probed(page)).log, 'до ответа ничего не нарисовано').toEqual([]);
+  expect((await probed(page)).log, 'nothing is drawn before the answer').toEqual([]);
 
   await page.evaluate(() => (window as unknown as Probed).probe899.release!());
   await expectReady(page);
@@ -519,7 +530,9 @@ for (const [scope, count] of [
   ['Текущая схема', 1],
   ['Весь проект', 3],
 ] as const) {
-  test(`S-10: ${scope}: кадров нет, файлы те же, что с кадрами`, async ({ page }) => {
+  test(`${scope}: with no animation frames the files are the same as with them`, async ({
+    page,
+  }) => {
     await openSeeded(page, 'Three', 'Первая');
     await runExport(page, scope, 'png');
     const usual = await writtenFiles(page, '.png');
@@ -532,15 +545,17 @@ for (const [scope, count] of [
     await expectReady(page);
     const after = await probed(page);
 
-    expect(after.isFramesStopped, 'контроль: кадры остановлены').toBe(true);
-    expect(after.decodes, 'каждая картинка нарисована заново').toBe(count);
-    expect(after.sinceDecode, 'AC-4: не позже 5 с после разбора').toBeLessThan(5_000);
+    expect(after.isFramesStopped, 'control: animation frames are stopped').toBe(true);
+    expect(after.decodes, 'every picture is drawn anew').toBe(count);
+    expect(after.sinceDecode, 'no later than 5 s after decoding').toBeLessThan(5_000);
     await expect(byTestId(page, 'export-sheet')).toHaveCount(0);
     expect(await writtenFiles(page, '.png')).toEqual(usual);
   });
 }
 
-test('экспорты подряд дают одни и те же файлы, лист каждый раз снят', async ({ page }) => {
+test('exports in a row give the same files, and the sheet is removed each time', async ({
+  page,
+}) => {
   await openSeeded(page, 'Three', 'Первая');
   await openExportDialog(page);
   const seen: unknown[] = [];
@@ -558,6 +573,6 @@ test('экспорты подряд дают одни и те же файлы, �
 
   expect(
     new Set(all.map((written) => base64(written.bytes))).size,
-    'три схемы - три картинки',
+    'three schemas give three pictures',
   ).toBe(3);
 });

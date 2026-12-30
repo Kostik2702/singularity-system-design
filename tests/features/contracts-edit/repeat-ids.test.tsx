@@ -241,7 +241,7 @@ function failed() {
   return screen.queryByText(/could not be applied/);
 }
 
-describe('SSD-802 S-1: правка попадает в свою строку, каждая показывает своё', () => {
+describe('an edit goes into its own row, each shows its own', () => {
   it.each<
     [
       string,
@@ -250,12 +250,12 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     ]
   >([
     [
-      'описание',
+      'a description',
       (user, element) => user.type(box(element, 'Description'), '!'),
       { description: 'dB!' },
     ],
     [
-      'код',
+      'code',
       async (user, element) => {
         await user.clear(box(element, 'Code'));
         await user.type(box(element, 'Code'), '503');
@@ -263,11 +263,11 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
       { status: 503 },
     ],
     [
-      'пример',
+      'an example',
       (user, element) => user.type(box(element, 'Response body example'), '1'),
       { example: '1' },
     ],
-  ])('ответы: %s', async (_name, edit, change) => {
+  ])('responses: %s', async (_name, edit, change) => {
     const list = answers('p:A p:B');
     const store = webStore({ responses: list });
     const user = await open(store);
@@ -279,7 +279,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     expect(values(cards('responses'), 'Code')[0]).toBe('200');
   });
 
-  it('ответы: имя поля в теле второй карточки', async () => {
+  it('responses: a field name in the body of the second card', async () => {
     const list = answers('p:A p:B').map((answer) => ({
       ...answer,
       body: parts(`f:${String(answer['mark'])}`),
@@ -297,7 +297,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     expect(got[0]).toEqual(list[0]);
   });
 
-  it('ответные сообщения: направление', async () => {
+  it('reply messages: direction', async () => {
     const reply = (mark: string) => ({ id: 'p', name: `r${mark}`, direction: 'backward', mark });
     const store = formStore('websocket', {
       form: 'websocket',
@@ -314,7 +314,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     ]);
   });
 
-  it('ошибки gRPC: статус', async () => {
+  it('gRPC errors: status', async () => {
     const store = formStore('grpc', {
       form: 'grpc',
       service: 's',
@@ -342,7 +342,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     expect(statuses()).toEqual(['NOT_FOUND', 'ABORTED']);
   });
 
-  it('ошибки Data: код', async () => {
+  it('Data errors: code', async () => {
     const errorsOf = [
       { id: 'p', code: 'cA', mark: 'A' },
       { id: 'p', code: 'cB', mark: 'B' },
@@ -360,7 +360,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     expect(partsOf(on(store)[0], 'errors')).toEqual([errorsOf[0], { ...errorsOf[1], code: 'cB!' }]);
   });
 
-  it('поля запроса: имя, тип, «Обяз.» включить и выключить', async () => {
+  it('request fields: name, type, "Req." on and off', async () => {
     const list = parts('p:A p:B');
     const store = webStore({ query: list });
     const user = await open(store);
@@ -382,7 +382,7 @@ describe('SSD-802 S-1: правка попадает в свою строку, �
     expect(values(lines('Query parameters'), 'Field')).toEqual(['nA', 'nB!']);
   });
 
-  it('payload сообщения очереди: описание с уходом с поля', async () => {
+  it('queue message payload: description committed on leaving the field', async () => {
     const list = parts('p:A p:B');
     const store = queueStore({
       e1: [message('m1', 'Order', { content: 'd', extra: { payload: list } })],
@@ -408,11 +408,11 @@ interface Kind {
 
 const KINDS: [string, Kind][] = [
   [
-    'карточки',
+    'cards',
     { key: 'responses', make: answers, rowsOf: () => cards('responses'), label: 'Description' },
   ],
   [
-    'таблица',
+    'table',
     {
       key: 'query',
       make: (text) => parts(text),
@@ -422,7 +422,7 @@ const KINDS: [string, Kind][] = [
   ],
 ];
 
-describe.each(KINDS)('SSD-802 S-2, S-3: %s', (_kind, { key, make, rowsOf, label }) => {
+describe.each(KINDS)('delete and move: %s', (_kind, { key, make, rowsOf, label }) => {
   const shown = () =>
     values(rowsOf(), label)
       .map((value) => value.slice(1))
@@ -436,7 +436,7 @@ describe.each(KINDS)('SSD-802 S-2, S-3: %s', (_kind, { key, make, rowsOf, label 
     ['p:A p:B p:C', 'C', 'AB'],
     ['p:A q:C p:B', 'B', 'AC'],
     ['q:C p:A p:B', 'A', 'CB'],
-  ])('S-2 [%s] «Удалить» на %s', async (was, where, becomes) => {
+  ])('[%s] "Delete" on %s', async (was, where, becomes) => {
     const store = webStore({ [key]: make(was) });
     const before = structuredClone(contractsDocOf(store));
 
@@ -459,7 +459,7 @@ describe.each(KINDS)('SSD-802 S-2, S-3: %s', (_kind, { key, make, rowsOf, label 
     { was: 'p:A p:B p:C', name: 'Move down', where: 'B', becomes: 'ACB' },
     { was: 'p:A p:B q:C', name: 'Move up', where: 'C', becomes: 'ACB' },
   ]) {
-    it(`S-3 [${was}] ${name} на ${where}`, async () => {
+    it(`[${was}] ${name} on ${where}`, async () => {
       const store = webStore({ [key]: make(was) });
       const before = structuredClone(contractsDocOf(store));
 
@@ -476,10 +476,10 @@ describe.each(KINDS)('SSD-802 S-2, S-3: %s', (_kind, { key, make, rowsOf, label 
   }
 });
 
-describe('SSD-802 S-4: «Добавить» внутри карточки-повтора', () => {
+describe('"Add" inside a duplicate card', () => {
   it.each<[string, RawRecord[] | undefined]>([
-    ['у B нет ключа body, у A есть', undefined],
-    ['в теле B уже [f X, f Y]', parts('f:X f:Y')],
+    ['B has no body key, A has one', undefined],
+    ["B's body already has [f X, f Y]", parts('f:X f:Y')],
   ])('%s', async (_name, secondBody) => {
     const [firstAnswer, second] = answers('p:A p:B');
     const first = { ...firstAnswer, body: parts('f:Q') };
@@ -504,7 +504,7 @@ describe('SSD-802 S-4: «Добавить» внутри карточки-пов
   });
 });
 
-describe('SSD-802 S-5, S-6: шаги истории', () => {
+describe('history steps', () => {
   /** With the clock stopped every press falls into one merge window */
   const freeze = () => {
     frozen = NOON;
@@ -517,14 +517,14 @@ describe('SSD-802 S-5, S-6: шаги истории', () => {
 
   it.each<[string, Key[], number]>([
     [
-      'три буквы в A, три в B',
+      'three letters in A, three in B',
       [
         [0, 'Field', 'xyz'],
         [1, 'Field', 'xyz'],
       ],
       2,
     ],
-    ['три буквы в B', [[1, 'Field', 'xyz']], 1],
+    ['three letters in B', [[1, 'Field', 'xyz']], 1],
     [
       'A, B, A',
       [
@@ -535,14 +535,14 @@ describe('SSD-802 S-5, S-6: шаги истории', () => {
       3,
     ],
     [
-      'имя B, описание B',
+      'the name of B, the description of B',
       [
         [1, 'Field', 'x'],
         [1, 'Description', 'y'],
       ],
       2,
     ],
-  ])('S-5 %s', async (_name, keys, steps) => {
+  ])('typing alone: %s', async (_name, keys, steps) => {
     const store = webStore({ query: parts('p:A p:B') });
     const before = structuredClone(contractsDocOf(store));
     const user = await open(store);
@@ -568,10 +568,10 @@ describe('SSD-802 S-5, S-6: шаги истории', () => {
   });
 
   it.each([
-    ['удаляют B', { place: 1, name: /^Delete/, expected: ['nA', 'nC2'] }],
-    ['удаляют A', { place: 0, name: /^Delete/, expected: ['nB1', 'nC2'] }],
-    ['«Ниже» на B', { place: 1, name: 'Move down', expected: ['nA', 'nC2', 'nB1'] }],
-  ])('S-6 %s', async (_name, { place, name, expected }) => {
+    ['B is deleted', { place: 1, name: /^Delete/, expected: ['nA', 'nC2'] }],
+    ['A is deleted', { place: 0, name: /^Delete/, expected: ['nB1', 'nC2'] }],
+    ['"Move down" on B', { place: 1, name: 'Move down', expected: ['nA', 'nC2', 'nB1'] }],
+  ])('a button press between typing: %s', async (_name, { place, name, expected }) => {
     const store = webStore({ query: parts('p:A p:B p:C') });
     const before = structuredClone(contractsDocOf(store));
     const user = await open(store);
@@ -707,8 +707,8 @@ function doAction(work: Work, i: number) {
   stepThroughHistory(work, draw);
 }
 
-describe('SSD-802 S-7: длинная работа кнопками совпадает с эталоном', () => {
-  it.each([1, 2, 3, 4, 5])('начальное число %i, 30 действий', async (seed) => {
+describe('a long run of button work matches the sample', () => {
+  it.each([1, 2, 3, 4, 5])('initial number %i, 30 actions', async (seed) => {
     const nextInteger = integersOf(seed);
     let model: Model = Array.from({ length: 6 }, (_, i) => ({ name: `s${i}`, mark: `m${i}` }));
     const store = webStore({
@@ -733,7 +733,7 @@ describe('SSD-802 S-7: длинная работа кнопками совпад
   });
 });
 
-describe('SSD-802 S-8: обозначение повтора не совпадает с настоящим id', () => {
+describe('the duplicate marker does not collide with a real id', () => {
   it.each([
     [['p', 'p', 'p#1', 'p#2', 'p/1', 'p:1', 'p-1']],
     [['1', '1', '0', '2', '#1']],
@@ -773,12 +773,12 @@ describe('SSD-802 S-8: обозначение повтора не совпада
   });
 });
 
-describe('SSD-802 S-9: повтор внутри повтора', () => {
+describe('a duplicate inside a duplicate', () => {
   it.each([
-    ['меняют имя', ['nBX', 'nBY!']],
-    ['нажимают «Удалить»', ['nBX']],
-    ['нажимают «Выше»', ['nBY', 'nBX']],
-  ])('%s на поле Y карточки B', async (action, expected) => {
+    ['the name is changed', ['nBX', 'nBY!']],
+    ['"Delete" is pressed', ['nBX']],
+    ['"Move up" is pressed', ['nBY', 'nBX']],
+  ])('%s on field Y of card B', async (action, expected) => {
     const list = answers('p:A p:B').map((answer) => {
       const card = String(answer['mark']);
 
@@ -788,10 +788,10 @@ describe('SSD-802 S-9: повтор внутри повтора', () => {
     const user = await open(store);
     const row = lines('Response body', cards('responses')[1])[1]!;
 
-    if (action === 'меняют имя') {
+    if (action === 'the name is changed') {
       await user.type(box(row, 'Field'), '!');
     } else {
-      await user.click(button(row, action.includes('Удалить') ? /^Delete/ : 'Move up'));
+      await user.click(button(row, action.includes('Delete') ? /^Delete/ : 'Move up'));
     }
 
     const got = partsOf(on(store)[0], 'responses');
@@ -810,7 +810,7 @@ interface Removal {
   steps: number;
 }
 
-describe('SSD-802 S-10: набранное без ухода с поля', () => {
+describe('typed text without leaving the field', () => {
   const start = async () => {
     const payload = parts('p:A p:B p:C');
     const store = queueStore({
@@ -839,13 +839,16 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     );
 
   it.each<[string, Removal]>([
-    ['«Удалить» на A', { place: 0, name: /^Delete/, expected: { B: 'text', C: '' }, steps: 2 }],
-    ['«Удалить» на B', { place: 1, name: /^Delete/, expected: { A: '', C: '' }, steps: 2 }],
+    ['"Delete" on A', { place: 0, name: /^Delete/, expected: { B: 'text', C: '' }, steps: 2 }],
+    ['"Delete" on B', { place: 1, name: /^Delete/, expected: { A: '', C: '' }, steps: 2 }],
     [
-      '«Ниже» на B',
+      '"Move down" on B',
       { place: 1, name: 'Move down', expected: { A: '', C: '', B: 'text' }, steps: 2 },
     ],
-    ['«Выше» на C', { place: 2, name: 'Move up', expected: { A: '', C: '', B: 'text' }, steps: 2 }],
+    [
+      '"Move up" on C',
+      { place: 2, name: 'Move up', expected: { A: '', C: '', B: 'text' }, steps: 2 },
+    ],
   ])('%s', async (_name, { place, name, expected, steps }) => {
     const { store, user, before } = await start();
 
@@ -876,7 +879,7 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     expect(contractsDocOf(store)).toEqual(before);
   });
 
-  it.each(['список контрактов', 'Ctrl+S'])('%s', async (event) => {
+  it.each(['contract list', 'Ctrl+S'])('%s', async (event) => {
     const { store, user } = await start();
 
     await user.type(box(lines('Payload')[1]!, 'Description'), 'text');
@@ -897,7 +900,7 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     ['Title', 'title'],
     ['Behavior', 'description'],
     ['Billing (participant) is responsible for', 'responsibility'],
-  ])('набранное в «%s» переживает «Удалить» строки', async (label, key) => {
+  ])('text typed into "%s" survives "Delete" of a row', async (label, key) => {
     const payload = () => parts('p:A p:B');
     const store = queueStore({
       e1: [message('m1', 'Order', { content: '', extra: { payload: payload() } })],
@@ -937,7 +940,7 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     expect(contractsDocOf(store)).toEqual(before);
   });
 
-  it('черновик имени сообщения с двумя копиями: «Удалить» строки его не вносит и не теряет', async () => {
+  it('a message name draft with two copies: "Delete" of a row neither commits nor loses it', async () => {
     const payload = () => parts('p:A p:B');
     const store = queueStore({
       e1: [message('m1', 'Order', { content: 'd', extra: { payload: payload() } })],
@@ -956,7 +959,7 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
     }
   });
 
-  it('карточки ошибок сообщения очереди: код набран во второй, удаляют первую', async () => {
+  it('queue message error cards: a code is typed in the second one, the first is deleted', async () => {
     const list = [
       { id: 'p', mark: 'A' },
       { id: 'p', mark: 'B' },
@@ -976,8 +979,8 @@ describe('SSD-802 S-10: набранное без ухода с поля', () =>
   });
 });
 
-describe('SSD-802: DOM строки при сдвиге', () => {
-  it('«Выше» на B из [q D, p A, r E, p B]: поле и фокус остаются у B', async () => {
+describe('row DOM on a shift', () => {
+  it('"Move up" on B of [q D, p A, r E, p B]: the field and the focus stay with B', async () => {
     const store = webStore({ query: parts('q:D p:A r:E p:B') });
 
     await open(store);
@@ -1008,7 +1011,7 @@ function sumOf(values: number[]) {
   return sum;
 }
 
-describe('SSD-802 S-12: предупреждение стоит у своей строки', () => {
+describe('the warning stands at its own row', () => {
   const named = (...names: string[]) => names.map((name) => ({ id: 'p', name, type: 'string' }));
   const counts = (rows: HTMLElement[], text: string) =>
     rows.map((line) => within(line).queryAllByText(text).length);
@@ -1022,13 +1025,13 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
     ['Field without a name', ['id', ''], [0, 1]],
     ['Field without a name', ['', 'id'], [1, 0]],
     ['Name repeats: id', ['id', 'id', 'at'], [1, 1, 0]],
-  ])('поля, «%s»: %j', async (text, names, expected) => {
+  ])('fields, "%s": %j', async (text, names, expected) => {
     await open(webStore({ query: named(...names) }));
     expect(counts(lines('Query parameters'), text)).toEqual(expected);
     expect(total(text)).toBe(sumOf(expected));
   });
 
-  it('ответы: код вне диапазона', async () => {
+  it('responses: a code out of range', async () => {
     await open(
       webStore({
         responses: [
@@ -1040,7 +1043,7 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
     expect(counts(cards('responses'), 'Code outside 100–599')).toEqual([0, 1]);
   });
 
-  it('ошибки gRPC: «Статус повторяется»', async () => {
+  it('gRPC errors: "Status repeats"', async () => {
     const errorsOf = [
       { id: 'p', status: 'NOT_FOUND' },
       { id: 'p', status: 'INTERNAL' },
@@ -1059,7 +1062,7 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
     expect(counts(cards('errors'), 'Status repeats')).toEqual([0, 1, 1]);
   });
 
-  it('поле без имени в заголовках ответа B', async () => {
+  it('a field without a name in the headers of response B', async () => {
     const text = 'Field without a name';
 
     await open(
@@ -1074,7 +1077,7 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
     expect(total(text)).toBe(1);
   });
 
-  it('поле без имени в теле ответа B и в ответном сообщении B', async () => {
+  it('a field without a name in the body of response B and in reply message B', async () => {
     const text = 'Field without a name';
 
     await open(
@@ -1102,16 +1105,16 @@ describe('SSD-802 S-12: предупреждение стоит у своей с
   });
 });
 
-describe('SSD-802 S-13, S-14: копии сообщения', () => {
+describe('message copies', () => {
   const ids = { e1: ['x', 'y', 'z'], e2: ['p', 'p', 'q'], e3: ['z', 'q', 'q'] } as const;
   const payload = (edgeId: keyof typeof ids) =>
     parts(ids[edgeId].map((id, i) => `${id}:${'ABC'[i]!}`).join(' '));
 
   it.each([
-    ['описание', { A: undefined, B: 'text', C: undefined }],
-    ['удалить', { A: undefined, C: undefined }],
-    ['выше', { B: undefined, A: undefined, C: undefined }],
-  ])('S-13 вторая часть на e2: %s', async (action, expected) => {
+    ['a description', { A: undefined, B: 'text', C: undefined }],
+    ['delete', { A: undefined, C: undefined }],
+    ['move up', { B: undefined, A: undefined, C: undefined }],
+  ])('the second part on e2: %s', async (action, expected) => {
     const store = queueStore(
       Object.fromEntries(
         (['e1', 'e2', 'e3'] as const).map((edgeId) => [
@@ -1129,11 +1132,11 @@ describe('SSD-802 S-13, S-14: копии сообщения', () => {
     const user = await open(store, { edgeId: 'e2' });
     const row = lines('Payload')[1]!;
 
-    if (action === 'описание') {
+    if (action === 'a description') {
       await user.type(box(row, 'Description'), 'text');
       await user.tab();
     } else {
-      await user.click(button(row, action === 'удалить' ? /^Delete/ : 'Move up'));
+      await user.click(button(row, action === 'delete' ? /^Delete/ : 'Move up'));
     }
 
     for (const edgeId of ['e1', 'e2', 'e3'] as const) {
@@ -1153,11 +1156,11 @@ describe('SSD-802 S-13, S-14: копии сообщения', () => {
   });
 
   it.each<[string, RawRecord[]]>([
-    ['обратный порядок', parts('p:B p:A')],
-    ['короче', parts('p:A')],
-    ['длиннее', parts('p:A p:B p:C')],
+    ['reverse order', parts('p:B p:A')],
+    ['shorter', parts('p:A')],
+    ['longer', parts('p:A p:B p:C')],
     ['required: false', parts('p:A p:B', (mark) => (mark === 'B' ? { required: false } : {}))],
-  ])('S-14 %s', async (_name, other) => {
+  ])('a third copy that differs is left alone: %s', async (_name, other) => {
     const same = () => parts('p:A p:B');
     const store = queueStore({
       e1: [message('m1', 'Order', { content: 'd', extra: { payload: same() } })],
@@ -1182,7 +1185,7 @@ describe('SSD-802 S-13, S-14: копии сообщения', () => {
   });
 });
 
-describe('SSD-802 S-15…S-17: повтор id контракта', () => {
+describe('duplicate contract id', () => {
   const behavior = () => screen.getByLabelText<HTMLTextAreaElement>('Behavior');
   const name = () => screen.getByLabelText<HTMLInputElement>('Message name');
   const contents = (store: EditorStore, key = 'description') =>
@@ -1199,7 +1202,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
 
   it.each<[string, Record<string, unknown[]>, { edgeId: string; expected: string[][] }]>([
     [
-      '1: первая на e2',
+      'the first one on e2',
       {
         e1: [message('m2', 'Order', { content: 'B' })],
         e2: [message('m1', 'Order', { content: 'A' }), message('m1', 'Order', { content: 'B' })],
@@ -1207,7 +1210,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
       { edgeId: 'e2', expected: [['B'], ['new', 'B']] },
     ],
     [
-      '2: запись на e2',
+      'a record on e2',
       {
         e1: [message('m1', 'Paid', { content: 'A' }), message('m1', 'Order', { content: 'B' })],
         e2: [message('m2', 'Order', { content: 'B' })],
@@ -1215,14 +1218,14 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
       { edgeId: 'e2', expected: [['A', 'new'], ['new']] },
     ],
     [
-      '3: первая на e1, форма HTTP',
+      'the first one on e1, HTTP form',
       {
         e1: [http('m1', { description: 'B' }), message('m1', 'Order', { content: 'B' })],
         e2: [message('m2', 'Order', { content: 'B' })],
       },
       { edgeId: 'e1', expected: [['new', 'B'], ['B']] },
     ],
-  ])('S-15 строка %s', async (_name, edges, { edgeId, expected }) => {
+  ])('row %s', async (_name, edges, { edgeId, expected }) => {
     const store = queueStore(edges);
     const user = userEvent.setup();
 
@@ -1239,7 +1242,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     expect(contents(store)).toEqual(expected);
   });
 
-  it('очистка описания с e2: у копии-повтора ключ убран, первая запись e1 прежняя', async () => {
+  it('clearing the description from e2: the key is removed from the duplicate, the first e1 record is kept', async () => {
     const store = queueStore({
       e1: [message('m1', 'Paid', { content: 'A' }), message('m1', 'Order', { content: 'B' })],
       e2: [message('m2', 'Order', { content: 'B' })],
@@ -1280,13 +1283,13 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     e2: [message('m1', 'Order', { content: 'A' }), message('m1', 'Order', { content: 'B' })],
   };
 
-  it('S-16 строка 1: общего сообщения нет, есть предупреждение', async () => {
+  it('row 1: no shared message, there is a warning', async () => {
     await open(queueStore(secondTwin), { edgeId: 'e2' });
     expect(screen.queryByText(/used on/)).toBeNull();
     expect(conflict()).toBeGreaterThan(0);
   });
 
-  it('S-16 строка 2: вопроса о переименовании нет, имя меняется только у этой записи', async () => {
+  it('row 2: no rename question, the name changes only in this record', async () => {
     const store = queueStore(secondTwin);
     const user = await open(store, { edgeId: 'e2' });
 
@@ -1295,7 +1298,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     expect(contents(store, 'name')).toEqual([['Order'], ['Zed', 'Order']]);
   });
 
-  it('S-16 строка 3: предупреждения о другом описании нет', async () => {
+  it('row 3: no warning about a different description', async () => {
     const e2 = [message('m1', 'Zed', { content: 'A' }), message('m1', 'Order', { content: 'B' })];
 
     await open(queueStore({ e1: [message('m2', 'Order', { content: 'C' })], e2 }), {
@@ -1305,7 +1308,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     expect(conflict()).toBe(0);
   });
 
-  it('S-16 строка 4: слияние объявлено, есть «Отменить»', async () => {
+  it('row 4: the merge is announced, there is "Undo"', async () => {
     const store = queueStore({
       e1: [message('m2', 'Order', { content: 'B' }), message('m3', 'Created', { content: 'A' })],
       e2: [message('m1', 'Paid', { content: 'A' }), message('m1', 'Order', { content: 'B' })],
@@ -1321,7 +1324,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     ]);
   });
 
-  it('S-16 строка 5, контроль: вопрос о двух связях', async () => {
+  it('row 5, control: the question about two edges', async () => {
     const store = queueStore({
       e1: [message('m2', 'Order', { content: 'A' })],
       e2: [message('m1', 'Order', { content: 'A' }), message('m1', 'Paid', { content: 'B' })],
@@ -1333,7 +1336,7 @@ describe('SSD-802 S-15…S-17: повтор id контракта', () => {
     expect(contents(store, 'name')).toEqual([['Order'], ['Order', 'Paid']]);
   });
 
-  it('S-17 строка 3: имя с e2 меняется у записи, её повтора и копии', async () => {
+  it('row 3: the name from e2 changes in the record, its duplicate and the copy', async () => {
     const store = queueStore({
       e1: [message('m1', 'Order', { content: 'A' }), message('m1', 'Order', { content: 'A' })],
       e2: [message('m2', 'Order', { content: 'A' })],
@@ -1361,8 +1364,8 @@ function expectMarkedRepeat(rows: HTMLElement[]) {
   expect(within(rows[0]!).getAllByRole('button', { name: /Delete/ }).length).toBe(1);
 }
 
-describe('SSD-802 S-18: строка-повтор контракта закрыта', () => {
-  it('отметка есть, действий нет, клавиши документ не меняют; удаление первой убирает первую', async () => {
+describe('a duplicate contract row is closed', () => {
+  it('the mark is there, no actions, keys change nothing; deleting the first one removes the first', async () => {
     const store = queueStore({
       e1: [message('m1', 'Paid', { content: 'A' }), message('m1', 'Order', { content: 'B' })],
       e2: [message('m2', 'Order', { content: 'B' })],
@@ -1409,7 +1412,7 @@ describe('SSD-802 S-18: строка-повтор контракта закры�
   });
 });
 
-describe('SSD-802 S-20: чтение показывает каждую часть один раз', () => {
+describe('reading shows each part once', () => {
   const reading = () => document.querySelector<HTMLElement>('[data-testid="contract-detail"]')!;
   const cells = () =>
     Array.from(reading().querySelectorAll('tbody tr')).map((element) => element.textContent ?? '');
@@ -1419,7 +1422,7 @@ describe('SSD-802 S-20: чтение показывает каждую част�
     });
   const at = { edgeId: 'e1', contractId: 'c1' };
 
-  it('отмена и повтор удаления поля', async () => {
+  it('undo and redo of a field deletion', async () => {
     const store = webStore({ query: parts('p:A p:B p:C q:D') });
 
     store.getState().dispatch({ type: 'removeContractPart', ...at, path: ['query'], partId: 1 });
@@ -1433,7 +1436,7 @@ describe('SSD-802 S-20: чтение показывает каждую част�
     expect(names()).toEqual(['nA', 'nC', 'nD']);
   });
 
-  it('переход к следующему контракту и обратно', async () => {
+  it('going to the next contract and back', async () => {
     const store = webStore({ query: parts('p:A p:B q:D') }, [
       http('c2', { query: parts('p:E p:F') }),
     ]);
@@ -1447,7 +1450,7 @@ describe('SSD-802 S-20: чтение показывает каждую част�
     expect(names()).toEqual(['nA', 'nB', 'nD']);
   });
 
-  it('ошибки Data: отмена перестановки', async () => {
+  it('Data errors: undo of a move', async () => {
     const store = formStore('data', {
       form: 'data',
       operation: 'read',
@@ -1464,7 +1467,7 @@ describe('SSD-802 S-20: чтение показывает каждую част�
     expect(cells()).toEqual(['cA', 'cB', 'cC']);
   });
 
-  it('ответы: отмена удаления 204, порядок как у файла с разными id', async () => {
+  it('responses: undo of deleting 204, the order is as for a file with different ids', async () => {
     const responses = (ids: string[]) =>
       [200, 500, 204].map((status, i) => ({ id: ids[i]!, status, description: `d${status}` }));
     const shown = () => reading().textContent!.match(/d\d{3}/g);
@@ -1486,8 +1489,8 @@ describe('SSD-802 S-20: чтение показывает каждую част�
   });
 });
 
-describe('SSD-802 S-21: отказ виден на экране', () => {
-  it('строку убрали мимо экрана: команда отвергнута, документ прежний, показан editFailed', async () => {
+describe('a refusal is visible on screen', () => {
+  it('row removed behind the screen: command rejected, document unchanged, editFailed shown', async () => {
     const store = webStore({ query: parts('p:A p:B') });
 
     await open(store);
@@ -1514,11 +1517,11 @@ describe('SSD-802 S-21: отказ виден на экране', () => {
   });
 });
 
-describe('SSD-802 S-24: набор в последней из 50 строк не перерисовывает остальные', () => {
+describe('typing in the last of 50 rows does not re-render the others', () => {
   it.each<[string, (i: number) => string]>([
-    ['все id разные', (i) => `p${i}`],
-    ['у всех один id', () => 'p'],
-    ['25 пар одинаковых id', (i) => `p${i >> 1}`],
+    ['all ids differ', (i) => `p${i}`],
+    ['all have one id', () => 'p'],
+    ['25 pairs of equal ids', (i) => `p${i >> 1}`],
   ])('%s', async (_name, id) => {
     const query = Array.from({ length: 50 }, (_, i) => ({
       id: id(i),

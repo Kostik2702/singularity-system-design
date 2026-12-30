@@ -166,7 +166,7 @@ function small({
   );
 }
 
-describe('a schema file keeps the numbers the app cannot hold (FR-1, FR-2)', () => {
+describe('a schema file keeps the numbers the app cannot hold', () => {
   it.each(DANGEROUS)('%s stays as written at every place the app does not know', (literal) => {
     const text = schemaText(literal);
 
@@ -201,7 +201,7 @@ describe('a schema file keeps the numbers the app cannot hold (FR-1, FR-2)', () 
   });
 });
 
-describe('project.json keeps them too (FR-3)', () => {
+describe('project.json keeps them too', () => {
   it.each(DANGEROUS)('%s stays as written in the root and in a schema entry', (literal) => {
     const read = parseProjectFile(projectText(literal));
 
@@ -213,7 +213,7 @@ describe('project.json keeps them too (FR-3)', () => {
   });
 });
 
-describe('numbers of the format itself stay numbers (FR-5)', () => {
+describe('numbers of the format itself stay numbers', () => {
   const layout = (nodeX: string, nodeY: string, pointX: string): string =>
     `{"nodes":{"n":{"x":${nodeX},"y":${nodeY}}},` +
     `"edges":{"e":{"waypoints":[{"x":${pointX},"y":1}]}}}`;
@@ -256,7 +256,7 @@ describe('numbers of the format itself stay numbers (FR-5)', () => {
   });
 });
 
-describe('the outcome of reading does not change (FR-6)', () => {
+describe('the outcome of reading does not change', () => {
   it.each([
     ['props', small({ props: '1e400' }), 'nodes[0].props'],
     ['layout', small({ layout: '1e400' }), 'layout'],
@@ -294,7 +294,7 @@ describe('the outcome of reading does not change (FR-6)', () => {
   });
 });
 
-describe('the key of the mark is not taken from a file (FR-7)', () => {
+describe('the key of the mark is not taken from a file', () => {
   it.each([
     [
       'props, a number in it',
@@ -359,7 +359,7 @@ describe('the key of the mark is not taken from a file (FR-7)', () => {
   });
 });
 
-describe('a file of an older format version is read as JSON.parse reads it (G-11)', () => {
+describe('a file of an older format version is read as JSON.parse reads it', () => {
   type Raw = Record<string, unknown>;
   const onProps = (change: (props: Raw) => Raw): MigrationTable => ({
     0: (raw) => {

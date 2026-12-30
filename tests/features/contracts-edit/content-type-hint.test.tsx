@@ -94,8 +94,8 @@ function expectEmptyWithSample() {
   expect(field().getAttribute('placeholder')).toBe(SAMPLE);
 }
 
-describe('S-8 образец в пустом «Типе содержимого»', () => {
-  it('виден, пока поле пустое, и не попадает ни в файл, ни в экспорт, ни в историю', async () => {
+describe('the sample in an empty "Content type"', () => {
+  it('shows while the field is empty and does not reach the file, the export or the history', async () => {
     const user = userEvent.setup();
     const { world, store, persistence } = await showContracts();
     const file = await world.onDisk();
@@ -121,7 +121,7 @@ describe('S-8 образец в пустом «Типе содержимого»
     expect((await row()).getAttribute('aria-label')).toBe(name);
   });
 
-  it('набранный и стёртый тип уходит из файла, и образец виден снова', async () => {
+  it('a typed and erased type leaves the file, and the sample is visible again', async () => {
     const user = userEvent.setup();
     const { world, persistence } = await showContracts();
 

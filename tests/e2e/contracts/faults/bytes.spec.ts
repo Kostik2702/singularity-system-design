@@ -75,7 +75,7 @@ for (const [name, bytes] of [
   ['UTF-8 with a BOM, not JSON', BOM_BROKEN],
   ['binary with NUL and invalid UTF-8', BINARY],
 ] as const) {
-  test(`R1-1 «Start over» on a damaged C (${name}): the copy is byte for byte, C empty, list empty`, async ({
+  test(`"Start over" on a damaged C (${name}): the copy is byte for byte, C empty, list empty`, async ({
     page,
   }) => {
     const { contractsPath } = await openWithBytes(page, [...bytes]);
@@ -100,7 +100,7 @@ for (const [name, bytes] of [
   });
 }
 
-test('R1-1 «Start over» with a failed copy: error shown, C byte for byte as before, no copy', async ({
+test('"Start over" with a failed copy: error shown, C byte for byte as before, no copy', async ({
   page,
 }) => {
   const { contractsPath } = await openWithBytes(page, CP1251);
@@ -114,7 +114,7 @@ test('R1-1 «Start over» with a failed copy: error shown, C byte for byte as be
   expect(await backupPaths(page)).toEqual([]);
 });
 
-test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the BOM, C from the app', async ({
+test('a C with a BOM appeared after the read: the copy keeps the BOM, C from the app', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });

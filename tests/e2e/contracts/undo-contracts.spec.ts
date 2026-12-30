@@ -63,14 +63,14 @@ async function openTokenDetail(page: Page): Promise<string> {
 /** Each action is exactly one history step; the expected result is written by hand. */
 const ACTIONS: [string, (page: Page) => Promise<void>, (contract: UnknownRecord) => boolean][] = [
   [
-    'добавляет поле в тело запроса',
+    'adding a field to the request body',
     async (page) => {
       await editor(page).getByRole('button', { name: 'Add field: Request body' }).click();
     },
     (contract) => (contract.body as UnknownRecord[]).length === 3,
   ],
   [
-    'вводит текст в имя поля: «password» → «secret»',
+    'typing in a field name: "password" → "secret"',
     async (page) => {
       await box(blockOf(editor(page), 'Request body').getByRole('row').nth(2), 'Field').fill(
         'secret',
@@ -79,7 +79,7 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (contract: UnknownRecord)
     (contract) => (contract.body as UnknownRecord[])[1]!.name === 'secret',
   ],
   [
-    'меняет тип поля «username» на «integer»',
+    'changing the type of the "username" field to "integer"',
     async (page) => {
       await blockOf(editor(page), 'Request body')
         .getByRole('row')
@@ -91,7 +91,7 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (contract: UnknownRecord)
     (contract) => (contract.body as UnknownRecord[])[0]!.type === 'integer',
   ],
   [
-    'снимает обязательность поля «password»',
+    'making the "password" field optional',
     async (page) => {
       await blockOf(editor(page), 'Request body')
         .getByRole('row')
@@ -102,7 +102,7 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (contract: UnknownRecord)
     (contract) => !(contract.body as UnknownRecord[])[1]!.required,
   ],
   [
-    'меняет метод на «PUT»',
+    'changing the method to "PUT"',
     async (page) => {
       await editor(page).getByRole('combobox', { name: 'Method' }).click();
       await page.getByRole('option', { name: 'PUT', exact: true }).click();
@@ -110,14 +110,14 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (contract: UnknownRecord)
     (contract) => contract.method === 'PUT',
   ],
   [
-    'добавляет ответ',
+    'adding a response',
     async (page) => {
       await editor(page).getByRole('button', { name: 'Add response' }).click();
     },
     (contract) => (contract.responses as UnknownRecord[]).length === 3,
   ],
   [
-    'удаляет ответ 401',
+    'deleting response 401',
     async (page) => {
       await editor(page).getByRole('button', { name: 'Delete response: Response 2' }).click();
     },
@@ -126,7 +126,7 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (contract: UnknownRecord)
       (contract.responses as UnknownRecord[])[0]!.status === 200,
   ],
   [
-    'вводит «Выдаёт токен» в описание',
+    'typing "Выдаёт токен" into the description',
     async (page) => {
       await box(editor(page), 'Behavior').fill('Выдаёт токен');
     },
@@ -134,9 +134,9 @@ const ACTIONS: [string, (page: Page) => Promise<void>, (contract: UnknownRecord)
   ],
 ];
 
-test.describe('S-14.1 каждая правка — один шаг', () => {
+test.describe('each edit is one step', () => {
   for (const [label, act, isAfter] of ACTIONS) {
-    test(`S-14.1 ${label}: одна отмена — как до, один повтор — как после`, async ({ page }) => {
+    test(`${label}: one undo returns to before, one redo to after`, async ({ page }) => {
       const contractsPath = await openTokenDetail(page);
       const before: UnknownRecord = TOKEN; // The contract in the file before the action
 
@@ -165,7 +165,7 @@ test.describe('S-14.1 каждая правка — один шаг', () => {
   }
 });
 
-test('S-14.2 отмена шага вне выборки недоступна в виде контрактов: подсказка, Ctrl+Z не двигает узел', async ({
+test('undo of a step outside the selection is unavailable in the contracts view: a tooltip, Ctrl+Z moves no node', async ({
   page,
 }) => {
   await openWorld(page, tokenWorld());
@@ -191,7 +191,7 @@ test('S-14.2 отмена шага вне выборки недоступна в
     .toBeLessThan(moved.y - 100);
 });
 
-test('S-14.3 отмена удаления контракта в виде схемы: «Contracts (1)» и сообщение для диктора', async ({
+test('undoing a contract delete in the schema view: the Contracts count is back to one, with a screen reader message', async ({
   page,
 }) => {
   await openWorld(page, tokenWorld());
@@ -219,7 +219,7 @@ test('S-14.3 отмена удаления контракта в виде схе
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*1$/);
 });
 
-test('S-14.4 шаг другой связи не отменяется из этой выборки', async ({ page }) => {
+test('a step of another edge is not undone from this selection', async ({ page }) => {
   await openWorld(page, tokenWorld());
   await selectEdge(page, 'Auth Service', 'Billing');
   await enterContracts(page);
@@ -237,9 +237,7 @@ test('S-14.4 шаг другой связи не отменяется из эт�
   await expect(rows(page)).toHaveCount(1);
 });
 
-test('S-14.5 навигация не пишет историю: вход, деталь, правка вкл/выкл, список, схема', async ({
-  page,
-}) => {
+test('navigation writes no history: entry, detail, edit on/off, list, schema', async ({ page }) => {
   await openWorld(page, tokenWorld());
   await expect(visibleUndoButton(page)).toBeDisabled();
   await selectEdge(page, 'Web App', 'Auth Service');
@@ -258,7 +256,7 @@ test('S-14.5 навигация не пишет историю: вход, дет
   await expect(byTestId(page, 'btn-redo')).toBeDisabled();
 });
 
-test('S-14.6 ввод в поле отменяется средствами поля, остальные части контракта прежние', async ({
+test('typing in a field is undone by the field itself, the rest of the contract is unchanged', async ({
   page,
 }) => {
   const contractsPath = await openTokenDetail(page);

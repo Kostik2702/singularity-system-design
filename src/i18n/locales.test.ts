@@ -34,7 +34,7 @@ function formsOf(language: keyof typeof flat, base: string) {
 }
 
 describe('locales', () => {
-  it('содержат обязательные общие ключи', () => {
+  it('contain the required common keys', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       for (const key of ['common.save', 'common.cancel', 'common.delete', 'common.done']) {
         expect(Object.keys(flat[language]), `${language}: ${key}`).toContain(key);
@@ -44,12 +44,12 @@ describe('locales', () => {
     }
   });
 
-  it('имеют один набор ключей (формы числительных сверяются по базовому ключу)', () => {
+  it('have one set of keys (plural forms are compared by the base key)', () => {
     expect(bases('ru')).toEqual(bases('en'));
     expect(bases('uk')).toEqual(bases('en'));
   });
 
-  it('не имеют пустых значений', () => {
+  it('have no empty values', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       for (const [key, value] of Object.entries(flat[language])) {
         expect(typeof value, `${language}: ${key}`).toBe('string');
@@ -58,7 +58,7 @@ describe('locales', () => {
     }
   });
 
-  it('у каждого ключа-числительного ровно нужные формы языка', () => {
+  it('each plural key has exactly the forms the language needs', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       const pluralBases = new Set(
         ['en', 'ru', 'uk'].flatMap((locale) =>
@@ -68,7 +68,7 @@ describe('locales', () => {
         ),
       );
 
-      expect(pluralBases.size, 'числительные найдены').toBeGreaterThan(0);
+      expect(pluralBases.size, 'no plural keys found').toBeGreaterThan(0);
 
       for (const base of pluralBases) {
         expect(formsOf(language, base), `${language}: ${base}`).toEqual(
@@ -78,7 +78,7 @@ describe('locales', () => {
     }
   });
 
-  it('ключи вида <область>.<имя> (2-4 уровня), формы числительных везде содержат {{count}}', () => {
+  it('keys look like <area>.<name> (2-4 levels), plural forms always contain {{count}}', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       for (const key of Object.keys(flat[language])) {
         expect(key, language).toMatch(/^[a-z]+(\.[A-Za-z]+){1,3}(_[a-z]+)?$/);
@@ -94,7 +94,7 @@ describe('locales', () => {
   // Each new entry is a decision that a word is not translated.
   const SAME_IN_ALL_LANGUAGES = ['projects.appName', 'editor.inspector.id'];
 
-  it('исключения из перевода существуют (список не устаревает)', () => {
+  it('the translation exceptions exist (the list does not go stale)', () => {
     for (const key of SAME_IN_ALL_LANGUAGES) {
       expect(Object.keys(flat.en), key).toContain(key);
     }
@@ -103,7 +103,7 @@ describe('locales', () => {
   // Only the keys present in both en and the language are compared: en has no _few and _many forms,
   // and their completeness is checked above.
   for (const language of ['ru', 'uk'] as const) {
-    it(`${language}: ни одно значение не скопировано из en, кроме явных исключений`, () => {
+    it(`${language}: no value is copied from en except the explicit exceptions`, () => {
       const copied = Object.keys(flat.en).filter(
         (key) =>
           key in flat[language] &&
@@ -114,7 +114,7 @@ describe('locales', () => {
       expect(copied).toEqual([]);
     });
 
-    it(`${language}: каждое переводимое значение содержит кириллицу`, () => {
+    it(`${language}: every translated value contains Cyrillic`, () => {
       const latinOnly = Object.entries(flat[language]).filter(
         ([key, value]) =>
           !SAME_IN_ALL_LANGUAGES.includes(key) && !/\p{Script=Cyrillic}/u.test(String(value)),
@@ -124,12 +124,12 @@ describe('locales', () => {
     });
   }
 
-  it('uk не копия ru: совпадает с ru меньшая часть значений (общие слова вроде «Назад» бывают)', () => {
+  it('uk is not a copy of ru: only a minority of values match (common words like "Назад" happen)', () => {
     const keys = Object.keys(flat.uk).filter((key) => key in flat.ru);
     const same = keys.filter((key) => flat.uk[key] === flat.ru[key]);
 
     expect(keys.length).toBeGreaterThan(0);
-    expect(same.length / keys.length, `совпали: ${same.join(', ')}`).toBeLessThan(0.5);
+    expect(same.length / keys.length, `matching values: ${same.join(', ')}`).toBeLessThan(0.5);
 
     // Control keys whose words differ between the languages.
     for (const key of ['common.save', 'common.cancel', 'common.delete']) {
@@ -173,8 +173,8 @@ const EPIC_KEYS = [
   'editor.inspector.selectedBreakdown',
 ];
 
-describe('тексты интерфейса', () => {
-  it('каждый ключ Приложения A есть во всех трёх языках', () => {
+describe('interface texts', () => {
+  it('every key of Appendix A is in all three languages', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       for (const key of EPIC_KEYS) {
         expect(Object.keys(flat[language]), `${language}: ${key}`).toContain(key);
@@ -182,7 +182,7 @@ describe('тексты интерфейса', () => {
     }
   });
 
-  it('en: нет кавычек « и », только “ ”', () => {
+  it('en: no « and » quotes, only “ ”', () => {
     const bad = Object.entries(flat.en).filter(([, value]) => /[«»]/.test(String(value)));
 
     expect(bad.map(([keyName]) => keyName)).toEqual([]);
@@ -191,7 +191,7 @@ describe('тексты интерфейса', () => {
   // The owner decided that messages name the type as the palette does ("Note").
   // The heading of the Markdown export (export.markdown.notes) stays a word of the language.
   for (const language of ['ru', 'uk'] as const) {
-    it(`${language}: сообщения editor.screen.alerts.* не называют тип «заметкой»`, () => {
+    it(`${language}: editor.screen.alerts.* messages do not call the type a "note"`, () => {
       const bad = Object.entries(flat[language]).filter(
         ([keyName, value]) =>
           keyName.startsWith('editor.screen.alerts.') && /заметк|нотатк/i.test(String(value)),
@@ -203,27 +203,27 @@ describe('тексты интерфейса', () => {
   }
 
   // A hint is a sentence, so it ends with a full stop; titles and labels do not.
-  it('подсказки (*.hint, *Hint) во всех языках заканчиваются точкой', () => {
+  it('hints (*.hint, *Hint) end with a period in all languages', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       const hints = Object.entries(flat[language]).filter(([keyName]) =>
         /(^|\.)(hint|[a-zA-Z]*Hint)$/.test(keyName),
       );
 
-      expect(hints.length, `${language}: подсказки найдены`).toBeGreaterThan(8);
+      expect(hints.length, `${language}: no hints found`).toBeGreaterThan(8);
       const bad = hints.filter(([, hint]) => !String(hint).endsWith('.'));
 
       expect(bad.map(([keyName]) => `${language}: ${keyName}`)).toEqual([]);
     }
   });
 
-  it('подсказка автосохранения называет Ctrl+S и ⌘S', () => {
+  it('the autosave hint names Ctrl+S and ⌘S', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       expect(flat[language]['settings.autosave.hint'], language).toContain('Ctrl+S');
       expect(flat[language]['settings.autosave.hint'], language).toContain('⌘S');
     }
   });
 
-  it('название формата Markdown согласовано между языками', () => {
+  it('the Markdown format name is consistent across languages', () => {
     expect(flat.ru['export.format.markdown.title']).toBe('Спецификация в Markdown');
     expect(flat.uk['export.format.markdown.title']).toBe('Специфікація в Markdown');
     expect(flat.en['export.format.markdown.title']).toBe('Markdown specification');

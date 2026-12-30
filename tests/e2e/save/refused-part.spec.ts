@@ -148,7 +148,7 @@ async function barIs(page: Page, text: string, path: string): Promise<void> {
   await expect(alertOf(page)).not.toContainText(text === OF_SCHEMA ? OF_CONTRACTS : OF_SCHEMA);
 }
 
-test('S-1: запись схемы вернулась без контрактов, правку отменили, контракты отказали - полоса о контрактах', async ({
+test('a schema write returns without contracts, the edit is undone, contracts fail: a bar about contracts', async ({
   page,
 }) => {
   const paths = await start(page);
@@ -167,7 +167,7 @@ test('S-1: запись схемы вернулась без контракто�
   expect((await filesOf(page, paths)).names).toEqual(['Order created']);
 });
 
-test('S-4: отказали обе записи - о схеме; правку листа отменили, контракты отказали снова - о контрактах', async ({
+test('both writes fail: about the schema; the sheet edit is undone, contracts fail again: about contracts', async ({
   page,
 }) => {
   const paths = await start(page);
@@ -184,7 +184,7 @@ test('S-4: отказали обе записи - о схеме; правку л
   await barIs(page, OF_CONTRACTS, paths.contractsPath);
 });
 
-test('S-7: контракты разворота отказали, разворот отменили, запись вернулась и контракты легли одни - полосы нет', async ({
+test('reversal contracts fail, the reversal is undone, the write returns and only contracts land: no bar', async ({
   page,
 }) => {
   const paths = await start(page);

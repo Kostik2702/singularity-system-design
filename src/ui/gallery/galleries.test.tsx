@@ -46,8 +46,8 @@ const stateful = [
   'Tooltip',
 ];
 
-describe('галереи компонентов', () => {
-  it('найдены все девятнадцать файлов галереи', () => {
+describe('component galleries', () => {
+  it('all nineteen gallery files are found', () => {
     expect(
       entries.map(([path]) => path.split('/').pop()?.replace('.gallery.tsx', '')).sort(),
     ).toEqual([
@@ -73,7 +73,7 @@ describe('галереи компонентов', () => {
     ]);
   });
 
-  it('названия галерей не повторяются', () => {
+  it('gallery titles do not repeat', () => {
     const titles = entries.map(([, galleryModule]) => galleryModule.default.title);
 
     expect(new Set(titles).size).toBe(titles.length);
@@ -82,7 +82,7 @@ describe('галереи компонентов', () => {
   describe.each(entries)('%s', (_path, galleryModule) => {
     const gallery = galleryModule.default;
 
-    it('есть примеры с уникальными именами', () => {
+    it('has examples with unique names', () => {
       expect(gallery.title).not.toBe('');
       expect(gallery.examples.length).toBeGreaterThan(0);
       const names = gallery.examples.map((example) => example.name);
@@ -90,7 +90,7 @@ describe('галереи компонентов', () => {
       expect(new Set(names).size).toBe(names.length);
     });
 
-    it('каждый пример рендерится без ошибок и предупреждений', () => {
+    it('every example renders without errors and warnings', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       for (const example of gallery.examples) {
@@ -106,8 +106,8 @@ describe('галереи компонентов', () => {
 
   describe.each(
     entries.filter(([, galleryModule]) => stateful.includes(galleryModule.default.title)),
-  )('%s: состояния', (_path, galleryModule) => {
-    it('показывает наведение, фокус и выключено отдельными примерами', () => {
+  )('%s: states', (_path, galleryModule) => {
+    it('shows hover, focus and disabled as separate examples', () => {
       const names = galleryModule.default.examples.map((example) => example.name);
 
       for (const state of ['hover', 'focus', 'disabled']) {
@@ -116,13 +116,13 @@ describe('галереи компонентов', () => {
 
         expect(
           names.some((name) => word.test(name)),
-          `${galleryModule.default.title}: нет примера «${state}» среди ${names.join(' | ')}`,
+          `${galleryModule.default.title}: no "${state}" example among ${names.join(' | ')}`,
         ).toBe(true);
       }
     });
   });
 
-  it('без состояний только Color, Icon, Typography и компоненты без интерактива: список stateful не сужается молча', () => {
+  it('only Color, Icon, Typography and non-interactive ones have no states: the stateful list does not shrink silently', () => {
     const titles = entries.map(([, galleryModule]) => galleryModule.default.title);
 
     expect(titles.filter((title) => !stateful.includes(title)).sort()).toEqual(
@@ -132,14 +132,14 @@ describe('галереи компонентов', () => {
   });
 });
 
-describe('страница галереи', () => {
+describe('gallery page', () => {
   const overlayLabels = entries.flatMap(([, galleryModule]) =>
     galleryModule.default.examples
       .filter((example) => example.isOverlay)
       .map((example) => `${galleryModule.default.title} / ${example.name}`),
   );
 
-  it('показывает data-gallery-item для каждого примера каждого компонента', () => {
+  it('shows data-gallery-item for every example of every component', () => {
     const { container } = render(<Gallery />);
     const expected = entries.flatMap(([, galleryModule]) =>
       galleryModule.default.examples.map(
@@ -154,13 +154,13 @@ describe('страница галереи', () => {
     expect(new Set(shown).size).toBe(shown.length);
   });
 
-  it('примеры с overlay не смонтированы до нажатия кнопки и смонтированы после', async () => {
+  it('overlay examples are not mounted before the button is pressed and are mounted after', async () => {
     expect(overlayLabels).toContain('Select / open (list)');
     const { container } = render(<Gallery />);
     const item = container.querySelector('[data-gallery-item="Select / open (list)"]');
 
     if (!item) {
-      throw new Error('обёртка примера не найдена');
+      throw new Error('the example wrapper is not found');
     }
 
     expect(item.querySelector('button[role="combobox"]')).toBeNull();
@@ -172,7 +172,7 @@ describe('страница галереи', () => {
     const show = item.querySelector<HTMLElement>('[data-gallery-show="Select / open (list)"]');
 
     if (!show) {
-      throw new Error('кнопка показа не найдена');
+      throw new Error('the show button is not found');
     }
 
     await userEvent.click(show);
@@ -180,7 +180,7 @@ describe('страница галереи', () => {
     expect(await screen.findByRole('listbox')).toBeTruthy();
   });
 
-  it('кнопка показа есть только у примеров с overlay', () => {
+  it('only overlay examples have a show button', () => {
     const { container } = render(<Gallery />);
     const labels = [...container.querySelectorAll('[data-gallery-show]')].map((element) =>
       element.getAttribute('data-gallery-show'),
@@ -189,7 +189,7 @@ describe('страница галереи', () => {
     expect(labels).toEqual(overlayLabels);
   });
 
-  it('разделы идут по алфавиту title', () => {
+  it('sections go in alphabetical order of title', () => {
     const { container } = render(<Gallery />);
     const titles = [...container.querySelectorAll('section > h2')].map(
       (element) => element.textContent ?? '',
@@ -199,7 +199,7 @@ describe('страница галереи', () => {
     expect(titles).toHaveLength(entries.length);
   });
 
-  it('переключатель темы меняет data-theme на всей странице', async () => {
+  it('the theme switch changes data-theme on the whole page', async () => {
     document.documentElement.removeAttribute(THEME_ATTRIBUTE);
     render(<Gallery />);
     expect(screen.getByTestId('gallery-theme').getAttribute('role')).toBe('radiogroup');

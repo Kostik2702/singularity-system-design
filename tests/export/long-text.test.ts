@@ -42,7 +42,7 @@ function lines(text: string) {
   return text.split('\n');
 }
 
-describe('S-7: the text is the same byte for byte', () => {
+describe('the text is the same byte for byte', () => {
   it('a contract title with a line break is one space', () => {
     expect(lines(spec('title', 'a\n\n   b'))).toContain('#### a b');
   });
@@ -165,7 +165,7 @@ function randomTexts(count: number): string[] {
   ];
 }
 
-describe('S-7: random texts against the patterns of 42eb96c', () => {
+describe('random texts against the patterns of 42eb96c', () => {
   const texts = randomTexts(2000);
 
   it('the sample holds what it is meant to hold', () => {
@@ -201,7 +201,7 @@ describe('S-7: random texts against the patterns of 42eb96c', () => {
   });
 });
 
-describe('S-8: 100 000 spaces', () => {
+describe('100 000 spaces', () => {
   const spaced = `x${' '.repeat(100_000)}y`;
 
   it.each(['node', 'title', 'operation', 'example', 'description', 'field'] as const)(
@@ -225,7 +225,7 @@ describe('S-8: 100 000 spaces', () => {
   );
 });
 
-describe('S-13: 300 000 backticks in an example', () => {
+describe('300 000 backticks in an example', () => {
   it('the whole example is written between fences of five', () => {
     const example = `${'`a'.repeat(300_000)}b${'`'.repeat(4)}`;
     const out = spec('example', example);

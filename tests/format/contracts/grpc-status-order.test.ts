@@ -50,7 +50,7 @@ describe('gRPC statuses: order of the 16 codes', () => {
     expect(description.flow!.arrows[0]!.tags.every((tag) => tag.tone === 'danger')).toBe(true);
   });
 
-  it('INTERNAL (13) goes before UNAVAILABLE (14) whichever way they arrive; and so does every adjacent pair', () => {
+  it('INTERNAL goes before UNAVAILABLE whichever way they arrive; and so does every adjacent pair', () => {
     expect(grpc(['UNAVAILABLE', 'INTERNAL']).outcomes.errors).toEqual(['INTERNAL', 'UNAVAILABLE']);
     expect(grpc(['INTERNAL', 'UNAVAILABLE']).outcomes.errors).toEqual(['INTERNAL', 'UNAVAILABLE']);
 

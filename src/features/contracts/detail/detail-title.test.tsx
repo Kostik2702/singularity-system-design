@@ -9,8 +9,8 @@ afterEach(cleanup);
 
 const service = Array.from({ length: 20 }, () => 'abcdefghi').join('.');
 
-describe('длинное имя безымянного gRPC не растягивает вид (SSD-816, AC-8)', () => {
-  it('заголовок и объявление переносят значение без пробелов', async () => {
+describe('a long name of an unnamed gRPC call does not stretch the view', () => {
+  it('the title and the announcement wrap a value without spaces', async () => {
     const user = userEvent.setup();
     const contract = { id: 'c1', form: 'grpc', service, method: 'Login', call: 'unary' };
 

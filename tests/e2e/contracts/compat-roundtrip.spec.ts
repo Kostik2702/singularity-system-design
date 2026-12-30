@@ -88,8 +88,8 @@ function indexOnly(): World {
   };
 }
 
-test.describe('круг 0.1.0 (критерий 6)', () => {
-  test('круг 0.1.0: S с индексом, записанный HEAD, после разбора и записи сериализатором 13c748f побайтно тот же', () => {
+test.describe('0.1.0 round trip', () => {
+  test('0.1.0 round trip: S with the index written by HEAD is byte for byte the same after the 0.1.0 serializer', () => {
     const head = fixture('token.head.json');
     const v010 = fixture('token.v010.json');
 
@@ -97,7 +97,7 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
     expect(v010).toBe(head);
   });
 
-  test('круг 0.1.0: фикстура живая — приложение HEAD пишет S мира token побайтно как token.head.json', async ({
+  test('0.1.0 round trip: the fixture is live: the HEAD app writes S of the token world byte for byte as token.head.json', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld());
@@ -128,7 +128,7 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
     expect(content).toBe(withId(fixture('token.head.json'), id));
   });
 
-  test('круг 0.1.0: после круга S 0.1.0 + C — контракты на месте (индекс, список), правка листа C не трогает', async ({
+  test('0.1.0 round trip: after S 0.1.0 + C the contracts are in place (index, list), a sheet edit leaves C alone', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, indexOnly());
@@ -159,7 +159,7 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
   });
 });
 
-test('S-16.7 схема без контрактов, записанная 0.1.0: двинуть узел, вернуть, сохранить — байт в байт; C не появился', async ({
+test('a schema without contracts written by 0.1.0: move a node, move back, save: byte for byte; no C appeared', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
@@ -223,9 +223,7 @@ async function deleteContractEdge(page: Page): Promise<DeletedEdge> {
   return { contractsPath, schemaPath, contractsFile };
 }
 
-test('S-15.10 / С-10 удалённая связь: C не читан и не переписан до следующей сессии', async ({
-  page,
-}) => {
+test('a deleted edge: C is not read or rewritten until the next session', async ({ page }) => {
   const { contractsPath, schemaPath, contractsFile } = await deleteContractEdge(page);
   const log = await takeLog(page);
 
@@ -246,7 +244,7 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
   expect(markdown).not.toContain('/oauth/token');
 });
 
-test('S-15.10 / С-10 удалённая связь: первая запись C убирает её запись', async ({ page }) => {
+test('a deleted edge: the first write of C removes its entry', async ({ page }) => {
   const { contractsPath, contractsFile } = await deleteContractEdge(page);
 
   await reopenChat(page);
@@ -265,7 +263,7 @@ test('S-15.10 / С-10 удалённая связь: первая запись C
   await keptBeside(page, contractsPath, { was: contractsFile });
 });
 
-test('SSD-893, S-8 связь с контрактами удалена в приложении: без вопроса, один шаг, C не читан и не писан; «Отменить» возвращает её с контрактами', async ({
+test('an edge with contracts deleted in the app: no question, one step, C untouched; "Undo" returns it with contracts', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, indexOnly());
@@ -322,7 +320,7 @@ async function saveBesideOrphans(page: Page) {
   return { contractsPath, contractsBefore };
 }
 
-test('С-10 сироты от удаления в 0.1.0: ничего не видно (вид, счётчик, экспорт)', async ({
+test('orphans from deletion in 0.1.0: nothing is visible (view, counter, export)', async ({
   page,
 }) => {
   const { contractsPath, contractsBefore } = await saveBesideOrphans(page);
@@ -342,7 +340,7 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
   await expect(page.getByText('Ghost call')).toHaveCount(0);
 });
 
-test('С-10 сироты от удаления в 0.1.0: уходят с первой записью C', async ({ page }) => {
+test('orphans from deletion in 0.1.0: leave with the first write of C', async ({ page }) => {
   const { contractsPath, contractsBefore } = await saveBesideOrphans(page);
 
   await selectEdge(page, 'Web App', 'Auth Service');

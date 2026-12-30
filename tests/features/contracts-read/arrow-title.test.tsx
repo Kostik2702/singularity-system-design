@@ -65,7 +65,7 @@ function reply(id: string, name: string) {
   return { id, name, direction: 'backward' };
 }
 
-describe('S-6 подсказка подписи стрелки равна полному тексту', () => {
+describe('the tooltip of an arrow label equals the full text', () => {
   it.each<[string, () => Promise<HTMLElement>, { name: string; expected: string[][] }]>([
     [
       'HTTP',
@@ -127,7 +127,7 @@ describe('S-6 подсказка подписи стрелки равна пол
       },
     ],
     [
-      'Async, цепочка',
+      'Async, a chain',
       chainRow,
       {
         name: `Created, ${MESSAGE} @ ${CHANNEL} · publishes, reads`,
@@ -135,7 +135,7 @@ describe('S-6 подсказка подписи стрелки равна пол
       },
     ],
     [
-      'HTTP, восемь ответов',
+      'HTTP, eight responses',
       () =>
         rowOf('http', {
           title: 'T',
@@ -149,7 +149,7 @@ describe('S-6 подсказка подписи стрелки равна пол
       },
     ],
     [
-      'WebSocket, два ответа и ошибка',
+      'WebSocket, two responses and an error',
       () =>
         rowOf('websocket', {
           title: 'T',
@@ -184,15 +184,15 @@ describe('S-6 подсказка подписи стрелки равна пол
   });
 });
 
-describe('S-7 подсказки нет там, где нет текста, и в полной схеме детали', () => {
-  it('Async без имени и канала: стрелка без подсказки, служебных слов в строке нет', async () => {
+describe('no tooltip where there is no text, and in the full diagram of the detail', () => {
+  it('Async with no name or channel: arrow without a tooltip, no service words in the line', async () => {
     const row = await rowOf('async', { title: 'T', name: '', direction: 'forward' });
 
     expect(arrows(row).map(titles)).toEqual([[]]);
     expect(row.outerHTML).not.toMatch(/undefined|null/);
   });
 
-  it('WebSocket без ответов и ошибок: одна стрелка', async () => {
+  it('WebSocket without responses and errors: one arrow', async () => {
     const row = await rowOf('websocket', {
       title: 'T',
       path: '/ws',
@@ -202,7 +202,7 @@ describe('S-7 подсказки нет там, где нет текста, и �
     expect(arrows(row).map(text)).toEqual(['chat.send']);
   });
 
-  it('деталь HTTP: у подписей стрелок подсказок нет, путь виден текстом', async () => {
+  it('HTTP detail: arrow labels have no tooltips, the path is visible as text', async () => {
     const row = await rowOf('http', {
       title: 'T',
       method: 'POST',

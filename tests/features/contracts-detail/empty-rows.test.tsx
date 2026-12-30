@@ -154,7 +154,7 @@ function spec(contract: RawRecord): string {
   );
 }
 
-describe('SSD-833 S-1: пустая строка ошибки в детали не видна', () => {
+describe('an empty error row is not visible in the detail', () => {
   it.each(FORMS)('%s', async (form) => {
     const { detail } = await openDetail({
       ...BASES[form],
@@ -176,7 +176,7 @@ describe('SSD-833 S-1: пустая строка ошибки в детали н
   });
 });
 
-describe('SSD-833 S-2: достаточно одного заполненного поля', () => {
+describe('one filled field is enough', () => {
   const codes: Record<Form, string> = {
     grpc: 'ABORTED',
     websocket: '4401',
@@ -185,7 +185,7 @@ describe('SSD-833 S-2: достаточно одного заполненног�
     generic: 'E1',
   };
 
-  it.each(FORMS)('%s: только код', async (form) => {
+  it.each(FORMS)('%s: code only', async (form) => {
     const { detail } = await openDetail({
       ...BASES[form],
       errors: [createRow(form, 'e', { code: codes[form] })],
@@ -194,7 +194,7 @@ describe('SSD-833 S-2: достаточно одного заполненног�
     expect(errorCells(detail)).toEqual([[codes[form], '']]);
   });
 
-  it.each(FORMS)('%s: только описание', async (form) => {
+  it.each(FORMS)('%s: description only', async (form) => {
     const errors = [createRow(form, 'e', { description: 'сбой' })];
     const { detail } = await openDetail({ ...BASES[form], errors });
 
@@ -202,12 +202,12 @@ describe('SSD-833 S-2: достаточно одного заполненног�
   });
 });
 
-describe('SSD-833 S-3: пустой ответ HTTP не виден', () => {
+describe('an empty HTTP response is not visible', () => {
   it.each<[string, RawRecord]>([
-    ['только id', {}],
-    ['описание из пробелов и переноса строки', { description: '  \n ' }],
-    ['пустые списки заголовков и тела', { headers: [], body: [] }],
-    ['пример из одних пробелов', { example: '   ' }],
+    ['id only', {}],
+    ['a description of spaces and a line break', { description: '  \n ' }],
+    ['empty header and body lists', { headers: [], body: [] }],
+    ['an example of spaces only', { example: '   ' }],
   ])('%s', async (_name, content) => {
     const responses = [
       { id: 'r1', status: 200, description: 'готово' },
@@ -220,21 +220,21 @@ describe('SSD-833 S-3: пустой ответ HTTP не виден', () => {
   });
 });
 
-describe('SSD-833 S-4: ответ с одной заполненной частью виден в детали и в экспорте', () => {
+describe('a response with one filled part is visible in the detail and in the export', () => {
   const field = { id: 'f', name: 'Retry', type: 'int' };
 
   it.each<[string, RawRecord, { inDetail: string; inExport: string }]>([
-    ['код 204', { status: 204 }, { inDetail: '204', inExport: '**Ответ 204**' }],
-    ['код 0', { status: 0 }, { inDetail: '0', inExport: '**Ответ 0**' }],
-    ['описание', { description: 'готово' }, { inDetail: 'готово', inExport: '\nготово\n' }],
-    ['один заголовок', { headers: [field] }, { inDetail: 'Retry', inExport: '| Retry | int |' }],
-    ['одно поле тела', { body: [field] }, { inDetail: 'Retry', inExport: '| Retry | int |' }],
+    ['code 204', { status: 204 }, { inDetail: '204', inExport: '**Ответ 204**' }],
+    ['code 0', { status: 0 }, { inDetail: '0', inExport: '**Ответ 0**' }],
+    ['a description', { description: 'готово' }, { inDetail: 'готово', inExport: '\nготово\n' }],
+    ['one header', { headers: [field] }, { inDetail: 'Retry', inExport: '| Retry | int |' }],
+    ['one body field', { body: [field] }, { inDetail: 'Retry', inExport: '| Retry | int |' }],
     [
-      'поле тела без всего',
+      'a body field with nothing in it',
       { body: [{ id: 'f', name: '', type: '' }] },
       { inDetail: 'Поле', inExport: '|  |  | нет |  |' },
     ],
-    ['пример', { example: '{"a":1}' }, { inDetail: '{"a":1}', inExport: '{"a":1}' }],
+    ['an example', { example: '{"a":1}' }, { inDetail: '{"a":1}', inExport: '{"a":1}' }],
   ])('%s', async (_name, content, { inDetail, inExport }) => {
     const contract = { ...BASES.http, responses: [{ id: 'r1', ...content }] };
     const { detail } = await openDetail(contract);
@@ -249,7 +249,7 @@ describe('SSD-833 S-4: ответ с одной заполненной част�
   });
 });
 
-describe('SSD-833 S-5: от раздела без строк не остаётся заголовка', () => {
+describe('a section without rows leaves no heading', () => {
   const field = { id: 'f', name: 'a', type: 'string' };
 
   it.each<[Form | 'http', RawRecord, string[]]>([
@@ -399,7 +399,7 @@ function shownSection(sections: ReturnType<typeof detailSections>, key: string, 
   return sections
     .filter((section) => section.key === key)
     .flatMap((section) => {
-      expect(section.items.length, `раздел без строк, ${about}`).toBeGreaterThan(0);
+      expect(section.items.length, `section without rows, ${about}`).toBeGreaterThan(0);
 
       return section.items;
     })
@@ -466,7 +466,7 @@ function expectExported(form: ResponseForm, contract: RawRecord, { expected, abo
   const okAt = blocks.indexOf('**Ответы**');
   const errorsAt = blocks.indexOf('**Ошибки**');
 
-  expect([okAt >= 0, errorsAt >= 0], `заголовки, ${about}`).toEqual([
+  expect([okAt >= 0, errorsAt >= 0], `headers, ${about}`).toEqual([
     expected.ok.length > 0,
     expected.errors.length > 0,
   ]);
@@ -479,13 +479,13 @@ function expectExported(form: ResponseForm, contract: RawRecord, { expected, abo
         ok: okAt < 0 ? [] : parseOutcomes(blocks.slice(okAt + 1, end)),
         errors: errorsAt < 0 ? [] : parseOutcomes(blocks.slice(errorsAt + 1)),
       },
-      `экспорт, ${about}`,
+      `export, ${about}`,
     ).toEqual(expected);
   } else {
     const table =
       errorsAt < 0 ? [] : tableCells(blocks[errorsAt + 1]!).map((row) => [row[1], row[2]]);
 
-    expect(table, `экспорт, ${about}`).toEqual(expected.errors);
+    expect(table, `export, ${about}`).toEqual(expected.errors);
   }
 }
 
@@ -505,11 +505,11 @@ function listKeyOf(form: ResponseForm) {
   return form === 'http' ? 'responses' : 'errors';
 }
 
-describe('SSD-833 S-6: деталь и экспорт показывают один набор строк', () => {
+describe('the detail and the export show the same set of rows', () => {
   const COUNT = 600;
   const SEED = 833;
 
-  it(`${COUNT} контрактов шести форм, зерно ${SEED}`, () => {
+  it(`${COUNT} contracts of six forms, seed ${SEED}`, () => {
     const dice = diceOf(SEED);
     const totals = { some: 0, all: 0, none: 0 };
 
@@ -524,17 +524,17 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
         contract[listKeyOf(form)] = rows;
       }
 
-      const about = `зерно ${SEED}, контракт ${index}: ${JSON.stringify(contract)}`;
+      const about = `seed ${SEED}, contract ${index}: ${JSON.stringify(contract)}`;
       const frozen = JSON.stringify(contract);
       const { expected, filled } = expectedRows(form, rows);
       const sections = detailSections(contract as unknown as Contract);
       const shown = (key: string) => shownSection(sections, key, about);
 
-      expect({ ok: shown('responses'), errors: shown('errors') }, `деталь, ${about}`).toEqual(
+      expect({ ok: shown('responses'), errors: shown('errors') }, `detail, ${about}`).toEqual(
         expected,
       );
       expectExported(form, contract, { expected, about });
-      expect(JSON.stringify(contract), 'контракт не изменён').toBe(frozen);
+      expect(JSON.stringify(contract), 'the contract was changed').toBe(frozen);
 
       if (size > 0) {
         totals[hiddenKind(size, size - filled.length)]++;
@@ -548,7 +548,7 @@ describe('SSD-833 S-6: деталь и экспорт показывают од�
   });
 });
 
-it('SSD-833 S-7: в правке пустая строка на месте, её можно заполнить', async () => {
+it('in edit mode an empty row is in place and can be filled', async () => {
   const { user } = await openDetail(BASES.data);
   const press = (name: string) => user.click(screen.getByRole('button', { name }));
 
@@ -565,14 +565,14 @@ it('SSD-833 S-7: в правке пустая строка на месте, её
   expect(errorCells(screen.getByTestId('contract-detail'))).toEqual([['not_found', '']]);
 });
 
-describe('SSD-833 S-10: у строки без кода нет пустой метки', () => {
+describe('a row without a code has no empty label', () => {
   it.each<[Form, string | undefined]>([
     ['grpc', undefined],
     ['websocket', '  '],
     ['async', undefined],
     ['data', ''],
     ['generic', '  '],
-  ])('%s, код %j', async (form, code) => {
+  ])('%s, code %j', async (form, code) => {
     const errors = [
       createRow(form, 'e1', { code, description: 'сбой' }),
       createRow(form, 'e2', { code: 'E2', description: 'отказ' }),
@@ -587,7 +587,7 @@ describe('SSD-833 S-10: у строки без кода нет пустой ме
     expect(tags).toEqual([[], ['E2']]);
   });
 
-  it('имя ответного сообщения из пробелов: метки нет, стороны и текст есть', async () => {
+  it('a reply name made of spaces: no label, the sides and the text are there', async () => {
     const replies = [{ id: 'r', name: '  ', direction: 'backward', when: 'потом' }];
     const { detail } = await openDetail({ ...BASES.websocket, replies });
     const card = sectionOf(detail, 'messages')!.children[2]!;
@@ -597,7 +597,7 @@ describe('SSD-833 S-10: у строки без кода нет пустой ме
   });
 });
 
-it('SSD-833 S-11: ответное сообщение только с направлением есть в обоих местах', async () => {
+it('a reply message with only a direction is in both places', async () => {
   const contract = {
     ...BASES.websocket,
     replies: [{ id: 'r1', name: '', direction: 'backward' }],
@@ -668,7 +668,7 @@ function saveState() {
   return screen.getByTestId('save-status').getAttribute('data-state');
 }
 
-it('SSD-833 S-8: просмотр ничего не пишет, строка списка прежняя', async () => {
+it('viewing writes nothing, the list row stays as it was', async () => {
   const { user, storage, file, before } = await openApp([
     { ...BASES.data, errors: [{ id: 'e1' }, { id: 'e2', code: 'E2' }] },
     { ...BASES.http, id: 'c2', path: '', responses: [{ id: 'r1' }, { id: 'r2', status: 404 }] },
@@ -697,14 +697,14 @@ it('SSD-833 S-8: просмотр ничего не пишет, строка с�
   await waitFor(() => expect(saveState()).toBe('saved'));
   const log = storage.takeLog();
 
-  expect(log.length, 'контроль: журнал включён, чтение контрактов в нём есть').toBeGreaterThan(0);
+  expect(log.length, 'control: the journal is on, the contract read is in it').toBeGreaterThan(0);
   expect(
     JSON.stringify(log.filter((entry) => !/^(read|exists|list)/.test(entry.op))),
   ).not.toContain('.contracts.json');
   expect(await storage.readText(file)).toBe(before);
 });
 
-describe('SSD-833 S-9: чужой ключ строку не заполняет и не теряется', () => {
+describe('a foreign key does not fill a row and is not lost', () => {
   it.each<[string, RawRecord]>([
     ['data', { ...BASES.data, errors: [{ id: 'e1', status: 404 }] }],
     ['grpc', { ...BASES.grpc, errors: [{ id: 'e1', status: '', code: '5' }] }],

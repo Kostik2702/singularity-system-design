@@ -347,14 +347,14 @@ async function toContracts(page: Page): Promise<void> {
   await enterContracts(page);
 }
 
-test.describe('S-1: eight bars scroll in their area, the page stands', () => {
+test.describe('eight bars scroll in their area, the page stands', () => {
   for (const [where, size, third] of [
     ['the sheet', SMALL, 200],
     ['the contracts', SMALL, 200],
     ['no schema open', SMALL, 200],
     ['the sheet', { width: 1280, height: 800 }, 267],
   ] as const) {
-    test(`S-1 ${where}, ${size.width}x${size.height}`, async ({ page }) => {
+    test(`${where}, ${size.width}x${size.height}`, async ({ page }) => {
       await open(page, {
         bars: 8,
         long: 2,
@@ -389,9 +389,7 @@ test.describe('S-1: eight bars scroll in their area, the page stands', () => {
 });
 
 for (const where of ['the sheet', 'the contracts']) {
-  test(`S-2 ${where}: both red bars are seen whole whatever stands above them`, async ({
-    page,
-  }) => {
+  test(`${where}: both red bars are seen whole whatever stands above them`, async ({ page }) => {
     await open(page, { bars: 8, long: 2 });
     await twoReds(page);
 
@@ -429,7 +427,7 @@ for (const where of ['the sheet', 'the contracts']) {
 }
 
 for (const where of ['the sheet', 'the contracts']) {
-  test(`S-9 ${where}: a red bar with two names of 120 letters wraps, nothing lies on either`, async ({
+  test(`${where}: a red bar with two names of 120 letters wraps, nothing lies on either`, async ({
     page,
   }) => {
     const names: [string, string] = [`A${WIDE}`.slice(0, 120), `B${WIDE}`.slice(0, 120)];
@@ -487,7 +485,7 @@ function ringInside(page: Page): Promise<boolean> {
   });
 }
 
-test('S-4: Tab passes every close button in turn, each is seen with its ring; Enter closes that one only', async ({
+test('Tab passes every close button in turn, each is seen with its ring; Enter closes that one only', async ({
   page,
 }) => {
   await open(page, { bars: 6 });
@@ -539,14 +537,14 @@ test('S-4: Tab passes every close button in turn, each is seen with its ring; En
     .toBe(0);
 });
 
-test.describe('S-5: the area and the sheet do not take the keys and the wheel from each other', () => {
+test.describe('the area and the sheet do not take the keys and the wheel from each other', () => {
   test.beforeEach(async ({ page }) => {
     await open(page, { bars: 8, long: 2 });
     await node(page, 0).click();
     await expect(node(page, 0)).toHaveAttribute('data-selected', 'true');
   });
 
-  test('S-5 arrows on a close button scroll the area, the chosen node stays', async ({ page }) => {
+  test('arrows on a close button scroll the area, the chosen node stays', async ({ page }) => {
     await page.setViewportSize(SMALL);
     const place = await placeOf(page, 0);
 
@@ -559,7 +557,7 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
     expect(await frame(page)).toMatchObject(STILL);
   });
 
-  test('S-5 Ctrl+Z on a close button undoes the edit of the sheet, the area stands', async ({
+  test('Ctrl+Z on a close button undoes the edit of the sheet, the area stands', async ({
     page,
   }) => {
     const place = await placeOf(page, 0);
@@ -576,7 +574,7 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
     await expect(bars(page)).toHaveCount(8);
   });
 
-  test('S-5 the wheel over the sheet moves the sheet only', async ({ page }) => {
+  test('the wheel over the sheet moves the sheet only', async ({ page }) => {
     await page.setViewportSize(SMALL);
     const view = () =>
       page
@@ -592,7 +590,7 @@ test.describe('S-5: the area and the sheet do not take the keys and the wheel fr
     expect(await frame(page)).toMatchObject(STILL);
   });
 
-  test('S-5 the last bar is scrolled to and closed with the mouse, the other seven stay', async ({
+  test('the last bar is scrolled to and closed with the mouse, the other seven stay', async ({
     page,
   }) => {
     await page.setViewportSize(SMALL);
@@ -695,12 +693,12 @@ async function startOver(page: Page): Promise<void> {
   await expect(node(page, 0)).toBeVisible();
 }
 
-test.describe('S-6: a bar that appears later is seen at once', () => {
+test.describe('a bar that appears later is seen at once', () => {
   for (const [what, width] of [
     ['five bars', { bars: 5 }],
     ['five bars, a name of 120 letters', { bars: 5, openName: WIDE }],
   ] as const) {
-    test(`S-6 ${what}: the schema is gone, the button that saves it is seen`, async ({ page }) => {
+    test(`${what}: the schema is gone, the button that saves it is seen`, async ({ page }) => {
       const schemas = await open(page, width);
 
       await page.setViewportSize(SMALL);
@@ -736,7 +734,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     });
   }
 
-  test('S-6 the message about the copy of the contracts, the last of seven', async ({ page }) => {
+  test('the message about the copy of the contracts, the last of seven', async ({ page }) => {
     await open(page, { bars: 6, isDamaged: true });
     await toContracts(page);
     await page.setViewportSize(SMALL);
@@ -749,7 +747,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     expect(await frame(page)).toMatchObject({ ...STILL, center: still.center });
   });
 
-  test('S-6 a bar in the middle that an undo brings back, the area scrolled to its end before', async ({
+  test('a bar in the middle that an undo brings back, the area scrolled to its end before', async ({
     page,
   }) => {
     await open(page, {
@@ -786,7 +784,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
     expect(await frame(page)).toMatchObject(STILL);
   });
 
-  test('S-6 the page is longer than the window: only the area scrolls to the new bar', async ({
+  test('the page is longer than the window: only the area scrolls to the new bar', async ({
     page,
   }) => {
     const schemas = await open(page, { bars: 5 });
@@ -806,9 +804,7 @@ test.describe('S-6: a bar that appears later is seen at once', () => {
   });
 });
 
-test('S-10: the focus on a close button: the area does not go away from under it', async ({
-  page,
-}) => {
+test('the focus on a close button: the area does not go away from under it', async ({ page }) => {
   const schemas = await open(page, { bars: 5 });
 
   await page.setViewportSize(SMALL);
@@ -835,9 +831,7 @@ test('S-10: the focus on a close button: the area does not go away from under it
   expect(await whole(saveIt(page))).toBe(true);
 });
 
-test('S-7: another schema opens with the area at its start, and no bar is lost', async ({
-  page,
-}) => {
+test('another schema opens with the area at its start, and no bar is lost', async ({ page }) => {
   await open(page, { bars: 3, long: 2, beyond: 1 });
   await page.setViewportSize(SMALL);
   await wheelToEnd(page);
@@ -859,9 +853,7 @@ test('S-7: another schema opens with the area at its start, and no bar is lost',
   expect((await bars(page).first().boundingBox())!.y).toBe(areaBox.y);
 });
 
-test('S-8: without bars the area takes no place, no stop of Tab and says nothing', async ({
-  page,
-}) => {
+test('without bars the area takes no place, no stop of Tab and says nothing', async ({ page }) => {
   await open(page, { bars: 6 });
   await page.setViewportSize(SMALL);
   await expect(area(page).getByRole('status')).toHaveCount(6);
@@ -994,10 +986,10 @@ async function copyOnDisk(page: Page): Promise<string> {
 
 const LONG_FILE = 'abcdefghij'.repeat(15);
 
-test.describe('SSD-954: a word wider than a bar wraps', () => {
+test.describe('a word wider than a bar wraps', () => {
   for (const language of ['en', 'ru', 'uk'] as const) {
     for (const fileName of ['payments', LONG_FILE]) {
-      test(`S-1 ${language}, a file name of ${fileName.length} letters: the path of the copy is seen whole`, async ({
+      test(`${language}, a file name of ${fileName.length} letters: the path of the copy is seen whole`, async ({
         page,
       }) => {
         await open(page, { bars: 1, isDamaged: true, fileName, language });
@@ -1031,7 +1023,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
     }
   }
 
-  test('S-2 the contracts file appeared on disk: the path and the words after it are seen whole', async ({
+  test('the contracts file appeared on disk: the path and the words after it are seen whole', async ({
     page,
   }) => {
     await open(page, { bars: 1, hasNoContracts: true, fileName: LONG_FILE });
@@ -1063,7 +1055,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
     expect(await whole(cross(bars(page)))).toBe(true);
   });
 
-  test('S-3 a shared file, two names of 120 letters: the bar wraps as before', async ({ page }) => {
+  test('a shared file, two names of 120 letters: the bar wraps as before', async ({ page }) => {
     await open(page, { bars: 1, long: 1 });
     await page.setViewportSize(SMALL);
     expect((await bars(page).textContent())!.split(WIDE)).toHaveLength(3);
@@ -1071,7 +1063,7 @@ test.describe('SSD-954: a word wider than a bar wraps', () => {
     await expect(bars(page).getByRole('button')).toHaveCount(1);
   });
 
-  test('S-3 a lost schema with a name of 120 letters: the bar wraps, its button is seen whole', async ({
+  test('a lost schema with a name of 120 letters: the bar wraps, its button is seen whole', async ({
     page,
   }) => {
     const schemas = await open(page, { bars: 2, openName: WIDE });

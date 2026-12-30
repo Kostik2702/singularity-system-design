@@ -101,9 +101,9 @@ function lifeOfNode(id: string): EditorCommand[] {
   ];
 }
 
-describe('SSD-190: хранилище, каждый допустимый ключ Object.prototype как id узла и id связи', () => {
+describe('store, every allowed Object.prototype key as a node id and an edge id', () => {
   for (const id of [...PROTO_KEYS, ...EXTRA_IDS]) {
-    it(`id узла ${toJson(id)}: добавление, перемещения (со склейкой и без), props, изломы связи к нему, removeSelection; отмена до начала и повтор до конца дают те же состояния`, () => {
+    it(`node id ${toJson(id)}: add, move (merged or not), props, edge bends, removeSelection; undo/redo give the same states`, () => {
       const store = fresh();
       const pol = snap();
       const states: string[] = [toJson(stateOf(store))];
@@ -135,7 +135,7 @@ describe('SSD-190: хранилище, каждый допустимый клю�
       expect(snap()).toEqual(pol);
     });
 
-    it(`id связи ${toJson(id)}: добавление, жест излома (один шаг), сброс, удаление; отмена и повтор`, () => {
+    it(`edge id ${toJson(id)}: add, bend gesture (one step), reset, remove; undo and redo`, () => {
       const store = fresh();
       const pol = snap();
       const states: string[] = [toJson(stateOf(store))];
@@ -168,7 +168,7 @@ describe('SSD-190: хранилище, каждый допустимый клю�
     });
   }
 
-  it('контроль: зарезервированные id тем же хранилищем отвергаются (циклы выше не проходят тривиально)', () => {
+  it('control: the same store refuses reserved ids (the loops above do not pass trivially)', () => {
     const store = fresh();
 
     for (const id of RESERVED) {
@@ -181,7 +181,7 @@ describe('SSD-190: хранилище, каждый допустимый клю�
     }
   });
 
-  it('длинная серия перемещений (не меньше порога упаковки) по id из Object.prototype точно отменяется и повторяется', () => {
+  it('a long series of moves (at least the packing threshold) by ids from Object.prototype undoes and redoes exactly', () => {
     const store = fresh();
 
     run(store, {
@@ -210,7 +210,7 @@ describe('SSD-190: хранилище, каждый допустимый клю�
     expect(toJson(stateOf(store))).toBe(after);
   });
 
-  it('props с ключом "constructor", затем заменены, затем отмена: прежние props возвращаются точно', () => {
+  it('props with the key "constructor", then replaced, then undo: the earlier props come back exactly', () => {
     const store = fresh();
 
     run(store, {
@@ -239,7 +239,7 @@ describe('SSD-190: хранилище, каждый допустимый клю�
     expect(Object.hasOwn(stateOf(store).nodes[0]!.props!, 'constructor')).toBe(true);
   });
 
-  it('ключ "constructor" в props и более поздняя замена props целиком, когда props уже держат "constructor" (путь патча остаётся .props)', () => {
+  it('the "constructor" key in props and a later full replacement of props that hold it (the patch path stays .props)', () => {
     const store = fresh();
 
     run(store, { type: 'updateNode', id: 'a', patch: { props: { constructor: { x: 1 } } } });
@@ -257,9 +257,9 @@ describe('SSD-190: хранилище, каждый допустимый клю�
   });
 });
 
-describe('SSD-190: хранилище, схема из файла, где у id из Object.prototype НЕТ записей раскладки', () => {
+describe('store, a schema from a file where ids from Object.prototype have NO layout entries', () => {
   for (const id of [...PROTO_KEYS, ...EXTRA_IDS]) {
-    it(`id ${toJson(id)}: setEdgeWaypoints и moveNodes создают собственную запись, отмена её убирает`, () => {
+    it(`id ${toJson(id)}: setEdgeWaypoints and moveNodes create an own entry, undo removes it`, () => {
       const file = base();
 
       file.nodes.push({ id, type: 'service', name: 'N' });
@@ -283,7 +283,7 @@ describe('SSD-190: хранилище, схема из файла, где у id 
     });
   }
 
-  it('removeSelection с зарезервированным id: not_found, ничего не применено, шага истории нет', () => {
+  it('removeSelection with a reserved id: not_found, nothing is applied, no history step', () => {
     for (const id of RESERVED) {
       const store = fresh();
       const result = store

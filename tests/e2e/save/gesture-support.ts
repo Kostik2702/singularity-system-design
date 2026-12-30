@@ -16,8 +16,8 @@ export const DIAGRAM_THREE = 'Diagram 3';
 export const STEP = 12;
 export const SLOW = 200;
 export const SPEEDS = [
-  ['быстро', 0],
-  ['медленно', SLOW],
+  ['fast', 0],
+  ['slow', SLOW],
 ] as const;
 export interface Sheet {
   nodes: { id: string; type: string; name: string }[];
@@ -322,8 +322,12 @@ export async function under(page: Page, type: NodeType, at: Point): Promise<void
     page.locator(`[data-testid=canvas-node][data-node-type=${type}]`),
   );
 
-  expect(Math.abs(point.x - at.x), `x: ${point.x} и ${at.x}`).toBeLessThanOrEqual(STEP * zoom + 1);
-  expect(Math.abs(point.y - at.y), `y: ${point.y} и ${at.y}`).toBeLessThanOrEqual(STEP * zoom + 1);
+  expect(Math.abs(point.x - at.x), `x: ${point.x} and ${at.x}`).toBeLessThanOrEqual(
+    STEP * zoom + 1,
+  );
+  expect(Math.abs(point.y - at.y), `y: ${point.y} and ${at.y}`).toBeLessThanOrEqual(
+    STEP * zoom + 1,
+  );
 }
 
 export async function watchPress(
@@ -395,7 +399,7 @@ export async function watchPress(
       };
     });
 
-    expect(seen.frames, 'кадры в самом деле сняты').toBeGreaterThan(3);
+    expect(seen.frames, 'animation frames really are stopped').toBeGreaterThan(3);
 
     return seen;
   };

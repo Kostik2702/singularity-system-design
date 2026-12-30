@@ -26,7 +26,7 @@ test.beforeEach(() => {
   // The main config sees this file too, but on the dev server a time is no verdict
   test.skip(
     test.info().project.name !== 'nfr-prod',
-    'NFR-21б — только на production-сборке: npx playwright test -c playwright.nfr-prod.config.ts',
+    'only on a production build: npx playwright test -c playwright.nfr-prod.config.ts',
   );
   test.setTimeout(900_000);
 });
@@ -55,7 +55,7 @@ async function openList(page: Page, fixture: FixtureName, count: number) {
 
   expect(
     await page.evaluate(() => document.querySelector('script[src*="/@vite/client"]') === null),
-    'страница из production-сборки (нет клиента dev-сервера Vite)',
+    'the page is from the production build (no Vite dev server client)',
   ).toBe(true);
   await saved(page);
   await page.locator('[data-testid=canvas-node][data-node-id="n_000"]').dispatchEvent('click');
@@ -86,8 +86,8 @@ async function writeRuns(page: Page, fixture: FixtureName, count: number): Promi
       .filter((entry) => entry.op === 'writeText')
       .map((entry) => entry.path);
 
-    expect(writes, `NFR-21б ${fixture}: записан файл контрактов`).toContain(placed.contractsPath);
-    expect(writes, `NFR-21б ${fixture}: файл схемы не пишется`).not.toContain(placed.schemaPath);
+    expect(writes, `${fixture}: the contracts file is written`).toContain(placed.contractsPath);
+    expect(writes, `${fixture}: the schema file is not written`).not.toContain(placed.schemaPath);
     console.log(
       `NFR-21b ${fixture} k=${index}${index < WARMUP ? ' warm' : ''} longest=${Math.round(sample.longest)} busy=${Math.round(sample.busy)} wall=${sample.ms} longs=${JSON.stringify(sample.longs.map(Math.round))} writes=${JSON.stringify(writes)}`,
     );
@@ -104,24 +104,24 @@ async function writeRuns(page: Page, fixture: FixtureName, count: number): Promi
   return out;
 }
 
-test('NFR-21б правка контракта на PERF500-C (prod): самая длинная задача за окно записи, p95 по 20 прогонам ≤ 50 мс', async ({
+test('a contract edit on PERF500-C (prod): longest task in the write window, p95 over 20 runs ≤ 50 ms', async ({
   page,
 }) => {
   const runs = await writeRuns(page, 'PERF500-C', 5);
 
   expect(runs.longest.length).toBeGreaterThanOrEqual(20);
-  expect(p95(runs.longest), 'NFR-21б p95 самой длинной задачи, мс').toBeLessThanOrEqual(
+  expect(p95(runs.longest), 'p95 of the longest task, ms').toBeLessThanOrEqual(
     LIMIT.longest * runs.stretch,
   );
 });
 
-test('NFR-21б правка контракта на PERF500-C (prod): busy окна записи, медиана по 20 прогонам ≤ 300 мс', async ({
+test('a contract edit on PERF500-C (prod): busy time of the write window, median over 20 runs ≤ 300 ms', async ({
   page,
 }) => {
   const runs = await writeRuns(page, 'PERF500-C', 5);
 
   expect(runs.busy.length).toBeGreaterThanOrEqual(20);
-  expect(median(runs.busy), 'NFR-21б busy окна записи, медиана, мс').toBeLessThanOrEqual(
+  expect(median(runs.busy), 'busy time of the write window, median, ms').toBeLessThanOrEqual(
     LIMIT.busy * runs.stretch,
   );
 });
@@ -183,7 +183,7 @@ async function measureWrite(page: Page, { cdp, text }: { cdp: CDPSession; text: 
 }
 
 // Every run is a new session of the schema: its first write makes the copy, the second sees it and makes none
-test('SSD-893 S-12: первая и вторая запись EDGE200 с контрактами связи, которой нет в схеме (prod): p95 самой длинной задачи ≤ 50 мс, медиана busy ≤ 300 мс', async ({
+test('EDGE200 writes one and two with contracts of an edge not in the schema (prod): task p95 ≤ 50 ms, busy ≤ 300 ms', async ({
   page,
 }) => {
   const placed = await putPair(page, 'EDGE200');
@@ -218,15 +218,15 @@ test('SSD-893 S-12: первая и вторая запись EDGE200 с кон�
     printSummary(`EDGE200, an edge the diagram lacks, ${out.name} write`, out);
     expect(out.longest).toHaveLength(RUNS_IN_SERIES);
     expect
-      .soft(p95(out.longest), `${out.name}: p95, мс`)
+      .soft(p95(out.longest), `${out.name}: p95, ms`)
       .toBeLessThanOrEqual(LIMIT.longest * stretch);
     expect
-      .soft(median(out.busy), `${out.name}: busy, медиана, мс`)
+      .soft(median(out.busy), `${out.name}: busy, median, ms`)
       .toBeLessThanOrEqual(LIMIT.busy * stretch);
   }
 });
 
-test('NFR-21б замер HEAVY1 (500 контрактов на одной связи, prod): числа без порога, пишется только C', async ({
+test('HEAVY1 measurement (500 contracts on one edge, prod): numbers without a threshold, only C is written', async ({
   page,
 }) => {
   const runs = await writeRuns(page, 'HEAVY1', 500);
@@ -238,20 +238,20 @@ test('NFR-21б замер HEAVY1 (500 контрактов на одной св�
 const COUNT_OPS = [
   {
     id: 'add',
-    title: 'добавление',
+    title: 'addition',
     rowsAfter: 6,
     act: (page: Page) => page.getByRole('button', { name: 'Add contract' }).click(),
   },
   {
     id: 'delete',
-    title: 'удаление',
+    title: 'removal',
     rowsAfter: 4,
     act: (page: Page) =>
       rows(page).first().getByRole('button', { name: 'Delete contract' }).click(),
   },
   {
     id: 'duplicate',
-    title: 'дублирование',
+    title: 'duplication',
     rowsAfter: 6,
     act: (page: Page) =>
       rows(page).first().getByRole('button', { name: 'Duplicate', exact: true }).click(),
@@ -265,7 +265,7 @@ async function writesOf(page: Page): Promise<string[]> {
 }
 
 for (const op of COUNT_OPS) {
-  test(`NFR-21б ${op.title} контракта на PERF500-C (prod): p95 самой длинной задачи ≤ 50 мс и медиана busy ≤ 300 мс по 20 прогонам`, async ({
+  test(`contract ${op.title} on PERF500-C (prod): p95 of the longest task ≤ 50 ms, median busy ≤ 300 ms over 20 runs`, async ({
     page,
   }) => {
     const placed = await openList(page, 'PERF500-C', 5);
@@ -279,12 +279,12 @@ for (const op of COUNT_OPS) {
       await op.act(page);
       await expect(saveStatus(page)).toHaveAttribute('data-state', 'dirty');
       // The write is still ahead, so all of it falls inside the window
-      expect(await writesOf(page), `NFR-21б ${op.id}: запись до начала окна`).toEqual([]);
+      expect(await writesOf(page), `${op.id}: a write before the window starts`).toEqual([]);
       const sample = await measure(page, cdp, () => saved(page));
       const writes = await writesOf(page);
 
-      expect(writes, `NFR-21б ${op.id}: записан файл контрактов`).toContain(placed.contractsPath);
-      expect(writes, `NFR-21б ${op.id}: записан файл схемы`).toContain(placed.schemaPath);
+      expect(writes, `${op.id}: the contracts file is written`).toContain(placed.contractsPath);
+      expect(writes, `${op.id}: the schema file is written`).toContain(placed.schemaPath);
 
       // A new contract opens in detail: the rows are seen after the return
       if (op.id !== 'delete') {
@@ -311,10 +311,10 @@ for (const op of COUNT_OPS) {
     printSummary(op.id, out);
     expect(out.longest.length).toBeGreaterThanOrEqual(20);
     expect
-      .soft(p95(out.longest), `NFR-21б ${op.id}: p95 самой длинной задачи, мс`)
+      .soft(p95(out.longest), `${op.id}: p95 of the longest task, ms`)
       .toBeLessThanOrEqual(LIMIT.longest * out.stretch);
     expect
-      .soft(median(out.busy), `NFR-21б ${op.id}: busy окна записи, медиана, мс`)
+      .soft(median(out.busy), `${op.id}: busy time of the write window, median, ms`)
       .toBeLessThanOrEqual(LIMIT.busy * out.stretch);
   });
 }

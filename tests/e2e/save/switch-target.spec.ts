@@ -46,7 +46,7 @@ test.beforeEach(({ page }) => {
   page.on('pageerror', (error) => errors.push(String(error)));
 });
 
-test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
+test.afterEach(() => expect(errors, 'no errors on the page').toEqual([]));
 
 async function choose(page: Page, name: string) {
   await schemaItem(page, name).getByText(name, { exact: true }).click();
@@ -74,8 +74,8 @@ async function changed(page: Page, act: () => Promise<unknown>, until: () => Pro
 }
 
 const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
-  'выбрали Y': [DIAGRAM_TWO, (page) => choose(page, DIAGRAM_TWO)],
-  'удалили открытую X': [
+  'Y is picked': [DIAGRAM_TWO, (page) => choose(page, DIAGRAM_TWO)],
+  'the open X is deleted': [
     DIAGRAM_TWO,
     async (page) => {
       await trash(page, DIAGRAM_ONE);
@@ -83,7 +83,7 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
       await expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe(DIAGRAM_TWO);
     },
   ],
-  'выбрали Y, удаление «Отмена»': [
+  'Y is picked, a deletion answered "Cancel"': [
     DIAGRAM_TWO,
     async (page) => {
       await choose(page, DIAGRAM_TWO);
@@ -91,7 +91,7 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
       await answerDelete(page, 'Cancel');
     },
   ],
-  'создали Z': [
+  'Z is created': [
     'New',
     async (page) => {
       await pressPlus(page);
@@ -100,7 +100,7 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
       await expect.poll(() => openOrNone(page), { timeout: 10_000 }).toBe('New');
     },
   ],
-  'три смены подряд': [
+  'three switches in a row': [
     DIAGRAM_TWO,
     async (page) => {
       for (const name of [DIAGRAM_TWO, FLOW_FOUR, DIAGRAM_TWO]) {
@@ -108,7 +108,7 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
       }
     },
   ],
-  'три смены, не дожидаясь': [
+  'three switches without waiting': [
     DIAGRAM_TWO,
     async (page) => {
       for (const name of [FLOW_FOUR, FLOW_THREE, DIAGRAM_TWO]) {
@@ -124,7 +124,7 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
       }
     },
   ],
-  '«Контракты» и назад': [
+  '"Contracts" and back': [
     DIAGRAM_ONE,
     async (page) => {
       await clickEdge(page, 'e_1');
@@ -135,7 +135,7 @@ const WAYS: Record<string, [string, (page: Page) => Promise<void>]> = {
       await expect(byTestId(page, 'create-schema')).toHaveCount(1);
     },
   ],
-  '«Контракты», назад, выбрали Y': [
+  '"Contracts", back, Y is picked': [
     DIAGRAM_TWO,
     async (page) => {
       await clickEdge(page, 'e_1');
@@ -293,7 +293,7 @@ async function expectPlusLands(page: Page): Promise<void> {
 
 for (const ms of [0, 120]) {
   for (const [way, [open, go]] of Object.entries(WAYS)) {
-    test(`${ms} мс, ${way}: каждое действие колонки и шапки только в открытой`, async ({
+    test(`${ms} ms, ${way}: every column and header action applies only to the open one`, async ({
       page,
     }) => {
       test.setTimeout(60_000);
@@ -360,7 +360,7 @@ async function leaveUnfinishedInFirst(page: Page): Promise<void> {
   await byTestId(page, 'btn-back').click();
 }
 
-test('проект закрыли и открыли другой: из колонки прежнего ничего не осталось', async ({
+test("the project is closed and another opened: nothing of the former one's column remains", async ({
   page,
 }) => {
   await start(page, { total: 4 });

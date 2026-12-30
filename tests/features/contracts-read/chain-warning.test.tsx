@@ -82,7 +82,7 @@ async function expectTabOrder(user: ReturnType<typeof userEvent.setup>, buttons:
   }
 }
 
-describe('S-1 empty chain says about the difference', () => {
+describe('empty chain says about the difference', () => {
   it('title focused, text, warning after the text, only two buttons, each to its edge', async () => {
     const onSelectionChange = vi.fn();
     const store = newStore(nodes(), [createFirstEdge(), createSecondEdge()], {
@@ -119,7 +119,7 @@ describe('S-1 empty chain says about the difference', () => {
   });
 });
 
-describe('S-6 edge drawn earlier in the schema', () => {
+describe('edge drawn earlier in the schema', () => {
   it('no rows, no status count, number 1, each button opens the edge it names', async () => {
     const onSelectionChange = vi.fn();
     const store = newStore(nodes(), [createSecondEdge(), createFirstEdge()], {
@@ -149,7 +149,7 @@ describe('S-6 edge drawn earlier in the schema', () => {
   });
 });
 
-describe('S-3 list with a shared message and a different one', () => {
+describe('list with a shared message and a different one', () => {
   it('one row, count of one, warning under the list with Open on connection buttons', async () => {
     const store = newStore(nodes(), [createFirstEdge(), createSecondEdge()], {
       e1: [firstPublisher('p', 'Paid'), firstPublisher('a')],
@@ -172,7 +172,7 @@ describe('S-3 list with a shared message and a different one', () => {
   });
 });
 
-describe('S-4 no false difference', () => {
+describe('no false difference', () => {
   const field = (id: string) => ({ payload: [{ id, name: 'orderId', type: 'string' }] });
   const rows: [string, Record<'e1' | 'e2' | 'e3', Contract[]>][] = [
     [
@@ -240,7 +240,7 @@ describe('S-4 no false difference', () => {
   });
 });
 
-describe('S-5 plural forms', () => {
+describe('plural forms', () => {
   const texts = {
     ru: [
       '1 сообщение совпадает по имени, но описано по-разному',

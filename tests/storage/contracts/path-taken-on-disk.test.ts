@@ -150,7 +150,7 @@ const RUNS: [string, Run][] = [
   ['setAsideContracts', aside],
 ];
 
-describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1)', () => {
+describe('refused at the first write, on disk nothing changes', () => {
   const variants: [string, (world: World) => string, 'contracts' | undefined][] = [
     ['exact path of C', (world) => world.contractsFile, undefined],
     [
@@ -252,7 +252,7 @@ describe('N1-N4 refused at the first write, on disk nothing changes (criterion 1
   });
 });
 
-describe('P1 controls (positive)', () => {
+describe('controls (positive)', () => {
   it('an added entry with another path: the write passes and project.json keeps T', async () => {
     const world = await createWorld();
 
@@ -281,8 +281,8 @@ describe('P1 controls (positive)', () => {
   });
 });
 
-describe('Q1-Q3 the write queue', () => {
-  it('Q1 T added between two queued writes of C: the first passes, the second refuses, C keeps the first', async () => {
+describe('the write queue', () => {
+  it('T added between two queued writes of C: the first passes, the second refuses, C keeps the first', async () => {
     const world = await createWorld();
     let hasFired = false;
 
@@ -317,7 +317,7 @@ describe('Q1-Q3 the write queue', () => {
     expect(contractsWrites.length).toBe(1);
   });
 
-  it('Q2 saveSchema and saveContracts queued together after an outside add: no deadlock, order kept, C refused', async () => {
+  it('saveSchema and saveContracts queued together after an outside add: no deadlock, order kept, C refused', async () => {
     const world = await createWorld();
     const schema = unwrap(await loadSchema(world.adapter, world.project, world.schemaId));
 
@@ -359,7 +359,7 @@ describe('Q1-Q3 the write queue', () => {
     expect(ids).toContain('sch_ext');
   });
 
-  it('Q3 the T entry arrives during a queued saveSchema (stamp merges it), the next C write of the stale project refuses', async () => {
+  it('the T entry arrives during a queued saveSchema (stamp merges it), the next C write of the stale project refuses', async () => {
     const world = await createWorld();
     const schema = unwrap(await loadSchema(world.adapter, world.project, world.schemaId));
     let hasFired = false;
@@ -394,7 +394,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
   const contractsText = async (world: World) =>
     JSON.parse(await fs.readFile(world.contractsAbsolutePath, 'utf8'));
 
-  it('X1 symlink alias: T.file is another string for the same file - paths are compared as strings (SSD-666), the write of C passes', async () => {
+  it('symlink alias: T.file is another string for the same file, paths are compared as strings, the write of C passes', async () => {
     const world = await createWorld();
 
     await fs.writeFile(world.contractsAbsolutePath, CBYTES);
@@ -417,7 +417,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
 
   // An unreadable project.json is never written over: the write of contracts is refused before them and their copy.
   // A check that went by memory lost the entry that was only on disk.
-  it('X2 the added entry has a reserved id (constructor): project.json is invalid, the write of C is refused, nothing on disk changes (SSD-710)', async () => {
+  it('the added entry has a reserved id (constructor): project.json is invalid, C is not written, the disk is unchanged', async () => {
     const world = await createWorld();
 
     await fs.writeFile(world.contractsAbsolutePath, CBYTES);
@@ -440,7 +440,7 @@ describe('X accepted behaviour next to the check (decisions of the lead and the 
   });
 
   // `file` of an entry is the one on disk, not the one the memory holds.
-  it('X3 an entry that memory already has is edited on disk to point at C of another schema: the write is refused, the edit stays', async () => {
+  it('an entry that memory already has is edited on disk to point at C of another schema: write refused, edit stays', async () => {
     const world = await createWorld();
     const two = unwrap(
       await createSchema(

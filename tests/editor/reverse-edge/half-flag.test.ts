@@ -57,8 +57,8 @@ function setup() {
   };
 }
 
-describe('SSD-749 symmetric linkedHalfSaved', () => {
-  it('H1 (crit 1, M5): saved reversal undone, C written back, S fails -> true; next Save writes S only -> false, clean', async () => {
+describe('symmetric linkedHalfSaved', () => {
+  it('saved reversal undone, C written back, S fails → true; next Save writes S only → false, clean', async () => {
     const stage = setup();
 
     stage.reverse('in');
@@ -81,7 +81,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     });
   });
 
-  it('H2 (no false flag): reverse -> save -> undo -> save, both ok: false at every checkpoint', async () => {
+  it('(no false flag): reverse → save → undo → save, both ok: false at every checkpoint', async () => {
     const stage = setup();
     const seen: boolean[] = [];
 
@@ -97,7 +97,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     expect(stage.store.getState().isDirty).toBe(false);
   });
 
-  it('H3 (no false flag): undo/redo series with a good Save after each step stays false', async () => {
+  it('(no false flag): undo/redo series with a good Save after each step stays false', async () => {
     const stage = setup();
     const seen: boolean[] = [];
 
@@ -116,7 +116,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     expect(seen).toEqual([false, false, false, false, false, false]);
   });
 
-  it('H4 (no false flag): a reversal of an edge without contracts is a schema step: S fails or C fails, flag false', async () => {
+  it('(no false flag): reversing an edge without contracts is a schema step: S or C fails, flag false', async () => {
     const stage = setup();
 
     stage.reverse('plain');
@@ -136,7 +136,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     });
   });
 
-  it('H5 (crit 3): replaceSchema clears a flag of either side', async () => {
+  it('replaceSchema clears a flag of either side', async () => {
     for (const isMirrored of [false, true]) {
       const stage = setup();
 
@@ -157,7 +157,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     }
   });
 
-  it('H6 (sets of equal size, different elements): C={r2}, S={r1} -> true; good Save -> false', async () => {
+  it('(sets of equal size, different elements): C={r2}, S={r1} → true; good Save → false', async () => {
     const stage = setup();
 
     stage.reverse('in');
@@ -175,7 +175,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     });
   });
 
-  it('H7 (two edges): halves on both edges; one good Save clears, the flag is not held by one edge', async () => {
+  it('(two edges): halves on both edges; one good Save clears, the flag is not held by one edge', async () => {
     const stage = setup();
 
     stage.reverse('in');
@@ -190,7 +190,7 @@ describe('SSD-749 symmetric linkedHalfSaved', () => {
     expect(stage.half()).toBe(false);
   });
 
-  it('H8 (both directions by the marks): only S marked -> true; only C marked -> true; both -> false', () => {
+  it('(both directions by the marks): only S marked → true; only C marked → true; both → false', () => {
     for (const first of ['schema', 'contracts'] as const) {
       const stage = setup();
 

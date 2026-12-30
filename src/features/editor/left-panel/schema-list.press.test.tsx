@@ -67,7 +67,7 @@ function pressAway() {
   });
 }
 
-describe('SchemaList under a pressed pointer (SSD-878)', () => {
+describe('SchemaList under a pressed pointer', () => {
   it('an emptied field leaves only at the release', async () => {
     const { user } = show();
 

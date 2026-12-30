@@ -127,7 +127,7 @@ async function openedProject(isStrict = false) {
   return { files: folder(disk.inner, DIR), end };
 }
 
-describe('S-3 the user sees the schema they chose, not the first one', () => {
+describe('the user sees the schema they chose, not the first one', () => {
   it.each([
     ['X has been read', false, 'release'],
     ['X could not be read', false, 'fail'],
@@ -173,7 +173,7 @@ describe('S-3 the user sees the schema they chose, not the first one', () => {
   });
 });
 
-it('S-15 on the screen: every schema is deleted while X is still being read', async () => {
+it('on the screen: every schema is deleted while X is still being read', async () => {
   const { end } = await openedProject();
 
   await choose(CONTRACTS_PATH_Y.name);
@@ -187,7 +187,7 @@ it('S-15 on the screen: every schema is deleted while X is still being read', as
   expect({ ...seen(), empty: empty() }).toEqual({ ...nothing, empty: true });
 });
 
-it('S-13 on the screen: X is deleted while it is being read, Y opens, the late failure is not told', async () => {
+it('on the screen: X is deleted while it is being read, Y opens, the late failure is not told', async () => {
   const { end } = await openedProject();
 
   await remove(CONTRACTS_PATH_X.name);
@@ -198,7 +198,7 @@ it('S-13 on the screen: X is deleted while it is being read, Y opens, the late f
   expect(seen()).toEqual(open);
 });
 
-it('S-14 on the screen: nothing was done and X could not be read, a click on it reads it again', async () => {
+it('on the screen: nothing was done and X could not be read, a click on it reads it again', async () => {
   const { end } = await openedProject();
 
   await end('fail');

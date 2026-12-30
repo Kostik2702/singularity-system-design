@@ -89,7 +89,7 @@ describe('the names of the exported files', () => {
   });
 });
 
-describe('the name of one exported schema is the one the project export gives it (SSD-842)', () => {
+describe('the name of one exported schema is the one the project export gives it', () => {
   const three = ['schemas/index.json', 'schemas/orders.json', 'schemas/a/orders.json'];
 
   // `sch_<i>` is the i-th file of the list
@@ -174,7 +174,7 @@ async function wholeProject(format: ExportFormat, files: string[]) {
   return { storage, schemas, request };
 }
 
-describe('the names of a whole-project export (SSD-809)', () => {
+describe('the names of a whole-project export', () => {
   it.each([
     [
       ['schemas/index.json', 'schemas/orders.json'],
@@ -254,7 +254,7 @@ const contractEdge: SchemaEdge = {
   contractCount: 1,
 };
 
-describe('the contracts modules of the Markdown export (NFR-08)', () => {
+describe('the contracts modules of the Markdown export', () => {
   const loads = { renderer: 0, labels: 0, namespace: 0 };
 
   afterEach(() => {
@@ -435,7 +435,7 @@ describe('the contracts modules of the Markdown export (NFR-08)', () => {
   });
 });
 
-describe('a chunk of the contracts export that does not load (SSD-566)', () => {
+describe('a chunk of the contracts export that does not load', () => {
   afterEach(() => {
     vi.doUnmock('./contracts-labels');
     vi.resetModules();
@@ -492,7 +492,7 @@ describe('a chunk of the contracts export that does not load (SSD-566)', () => {
   });
 });
 
-describe('the language of the export (SSD-964)', () => {
+describe('the language of the export', () => {
   afterEach(() => {
     initI18n('en');
   });

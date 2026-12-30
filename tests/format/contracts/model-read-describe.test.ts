@@ -37,7 +37,7 @@ function deepFreeze<Value>(value: Value): Value {
 
 // The contract index on an edge
 describe('I: contractCount index', () => {
-  it('I1 contractCount is the last of EDGE_KEYS', () => {
+  it('contractCount is the last of EDGE_KEYS', () => {
     expect(EDGE_KEYS[EDGE_KEYS.length - 1]).toBe('contractCount');
     expect(EDGE_KEYS.slice(0, -1)).toEqual([
       'id',
@@ -78,7 +78,7 @@ describe('I: contractCount index', () => {
     '9007199254740992',
     '-0',
     '0.5',
-  ])('I2 invalid contractCount %s reads as absent; the schema opens', (literal) => {
+  ])('invalid contractCount %s reads as absent; the schema opens', (literal) => {
     const result = parseSchemaFile(withCount(literal));
 
     expect(result.ok).toBe(true);
@@ -100,7 +100,7 @@ describe('I: contractCount index', () => {
     ['200', 200],
     ['3500', 3500],
     ['9007199254740991', 9007199254740991],
-  ])('I2+ valid contractCount %s is kept', (literal, count) => {
+  ])('valid contractCount %s is kept', (literal, count) => {
     const result = parseSchemaFile(withCount(literal));
 
     expect(result.ok).toBe(true);
@@ -113,7 +113,7 @@ describe('I: contractCount index', () => {
     expect(contractCount(result.data.edges[0]!)).toBe(count);
   });
 
-  it('I3 contractCount() on hand-made edges (raw values, not through parse)', () => {
+  it('contractCount on hand-made edges (raw values, not through parse)', () => {
     const edge = (value: unknown) =>
       ({
         id: 'e',
@@ -145,7 +145,7 @@ const ARCH_EXAMPLE = `{
 }`;
 
 describe('F: contracts file', () => {
-  it('F1 accepts the 3.2.3 example and keeps unknown top-level keys', () => {
+  it('accepts the spec example and keeps unknown top-level keys', () => {
     const input = JSON.parse(ARCH_EXAMPLE) as Record<string, unknown>;
 
     input.zzz = 1;
@@ -182,7 +182,7 @@ describe('F: contracts file', () => {
       'unknown/garbage contract',
       '{"formatVersion":1,"schemaId":"s","edges":{"e":[5,{"form":"soap","x":{"__proto__":2}}]}}',
     ],
-  ])('F2 __proto__ at %s is refused with reserved_key', (_where, text) => {
+  ])('__proto__ at %s is refused with reserved_key', (_where, text) => {
     const result = parseContractsFile(JSON.parse(text));
 
     expect(result.ok).toBe(false);
@@ -194,7 +194,7 @@ describe('F: contracts file', () => {
     expect(result.errors.some((issue) => issue.code === 'reserved_key')).toBe(true);
   });
 
-  it('F2 control: constructor / prototype / toString keys are ordinary', () => {
+  it('control: constructor / prototype / toString keys are ordinary', () => {
     const text =
       '{"formatVersion":1,"schemaId":"s","edges":{"constructor":[{"id":"c","form":"x","prototype":1,"toString":2}]},"constructor":3}';
     const result = parseContractsFile(JSON.parse(text));
@@ -222,11 +222,11 @@ describe('F: contracts file', () => {
     ['edge value string', { formatVersion: 1, schemaId: 's', edges: { e: 'x' } }],
     ['not an object', [1]],
     ['null', null],
-  ])('F3 %s is refused', (_, input) => {
+  ])('%s is refused', (_, input) => {
     expect(parseContractsFile(input).ok).toBe(false);
   });
 
-  it('F3 control: the envelope takes any element and an empty edges map', () => {
+  it('control: the envelope takes any element and an empty edges map', () => {
     expect(parseContractsFile({ formatVersion: 1, schemaId: 's', edges: {} }).ok).toBe(true);
     const result = parseContractsFile({
       formatVersion: 1,
@@ -237,7 +237,7 @@ describe('F: contracts file', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('F4 prototype names are not edges: contractsOf / readEdgeContracts', () => {
+  it('prototype names are not edges: contractsOf / readEdgeContracts', () => {
     const result = parseContractsFile(JSON.parse(ARCH_EXAMPLE));
 
     if (!result.ok) {
@@ -329,7 +329,7 @@ const FULL: Record<string, Record<string, unknown>> = {
 };
 
 describe('R: readContract', () => {
-  it.each(Object.keys(FULL))('R1 a full %s contract is known and equal to the input', (form) => {
+  it.each(Object.keys(FULL))('a full %s contract is known and equal to the input', (form) => {
     const raw = deepFreeze(structuredClone(FULL[form]!));
     const result = readContract(raw);
 
@@ -341,7 +341,7 @@ describe('R: readContract', () => {
   });
 
   it.each(['soap', 'HTTP', 'constructor', 'toString', '__proto__', 'hasOwnProperty', ''])(
-    'R1 unknown form %j comes back as the same object',
+    'unknown form %j comes back as the same object',
     (form) => {
       const raw = deepFreeze({ id: 'c', form, zzz: { a: [1] } });
       const text = JSON.stringify(raw);
@@ -373,7 +373,7 @@ describe('R: readContract', () => {
     ],
     ['form missing', { id: 'c' }],
     ['form number', { id: 'c', form: 1 }],
-  ])('R1 damaged (%s) comes back as the same object, reason invalid', (_, raw) => {
+  ])('damaged (%s) comes back as the same object, reason invalid', (_, raw) => {
     deepFreeze(raw);
     const result = readContract(raw);
 
@@ -386,7 +386,7 @@ describe('R: readContract', () => {
   });
 
   it.each([null, 5, 'x', [], [{ id: 'c', form: 'http' }], true])(
-    'R1 non-object %j is invalid, same value',
+    'non-object %j is invalid, same value',
     (raw) => {
       const result = readContract(raw);
 
@@ -399,7 +399,7 @@ describe('R: readContract', () => {
     },
   );
 
-  it('R2 known contracts keep unknown keys at every level (FR-95 parts of a newer version)', () => {
+  it('known contracts keep unknown keys at every level', () => {
     const fixtureX = { future: [1, { deep: null }] };
     const cases = [
       {
@@ -444,7 +444,7 @@ describe('R: readContract', () => {
     }
   });
 
-  it('R2 values of a newer version in enumerations keep the contract known (method, call, operation, type)', () => {
+  it('values of a newer version in enumerations keep the contract known (method, call, operation, type)', () => {
     for (const raw of [
       { id: 'c', form: 'http', method: 'QUERY', path: '/' },
       { id: 'c', form: 'grpc', service: 's', method: 'm', call: 'bidi-v2' },
@@ -455,7 +455,7 @@ describe('R: readContract', () => {
     }
   });
 
-  it('R3 readEdgeContracts: second and later equal ids are duplicate_id, same objects', () => {
+  it('readEdgeContracts: second and later equal ids are duplicate_id, same objects', () => {
     const first = { id: 'c', form: 'generic', operation: 'x' };
     const second = { id: 'c', form: 'generic', operation: 'y' };
     const third = { id: 'c', form: 'soap' };
@@ -488,7 +488,7 @@ function known(raw: Record<string, unknown>) {
 }
 
 describe('D / FL: describeContract', () => {
-  it('FL1 Gherkin: HTTP POST /oauth/token with 401, 200, 400 given out of order', () => {
+  it('Gherkin: HTTP POST /oauth/token with 401, 200, 400 given out of order', () => {
     const description = describeContract(
       known({
         id: 'c',
@@ -518,7 +518,7 @@ describe('D / FL: describeContract', () => {
     expect(description.outcomes).toEqual({ ok: ['200'], errors: ['400', '401'] });
   });
 
-  it('FL1 HTTP tones on the boundaries: 1xx/3xx neutral, 199 neutral, 200/299 success, 300 neutral, 399 neutral, 400/599 danger', () => {
+  it('HTTP tones on the boundaries: 1xx/3xx neutral, 199 neutral, 200/299 success, 300 neutral, 399 neutral, 400/599 danger', () => {
     const statuses = [599, 100, 199, 200, 299, 300, 399, 400];
     const description = describeContract(
       known({
@@ -595,13 +595,13 @@ describe('D / FL: describeContract', () => {
     }
   }
 
-  it('FL2 every form: at most one arrow per direction, at most three with the request; tones from the set', () => {
+  it('every form: at most one arrow per direction, at most three with the request; tones from the set', () => {
     for (const raw of longRaws()) {
       expectFewArrows(raw as unknown as Record<string, unknown>);
     }
   });
 
-  it('FL3 Async: no outcomes, no arrows, dashed request; direction follows the contract', () => {
+  it('Async: no outcomes, no arrows, dashed request; direction follows the contract', () => {
     for (const direction of ['forward', 'backward']) {
       const description = describeContract(
         known({ ...FULL.async, direction, errors: [{ id: 'k', code: 'E1' }] }),
@@ -617,7 +617,7 @@ describe('D / FL: describeContract', () => {
     }
   });
 
-  it('FL4 gRPC stream marks by call kind (FR-52)', () => {
+  it('gRPC stream marks by call kind', () => {
     const field = (call: string) => describeContract(known({ ...FULL.grpc, call }), 'grpc').flow!;
 
     expect(field('unary').request.isStream).toBe(false);
@@ -637,7 +637,7 @@ describe('D / FL: describeContract', () => {
     ]);
   });
 
-  it('FL5 error codes ascending: numbers by value, then text', () => {
+  it('error codes ascending: numbers by value, then text', () => {
     const description = describeContract(
       known({
         ...FULL.generic,
@@ -656,7 +656,7 @@ describe('D / FL: describeContract', () => {
     ]);
   });
 
-  it('D1 FR-12 rows: signature holds the required content', () => {
+  it('rows: signature holds the required content', () => {
     expect(describeContract(known(FULL.grpc!), 'grpc').signature).toBe('auth.v1.Auth.Login');
     expect(describeContract(known(FULL.websocket!), 'websocket').signature).toContain('chat.send');
     expect(describeContract(known(FULL.websocket!), 'websocket').outcomes.ok).toHaveLength(1);
@@ -664,7 +664,7 @@ describe('D / FL: describeContract', () => {
     expect(describeContract(known(FULL.generic!), 'generic').signature).toBe('Upload');
   });
 
-  it('D2 flags: incomplete (FR-15), formMismatch (FR-91), exampleNotJson (FR-16), unknownForm (FR-95)', () => {
+  it('flags: incomplete, formMismatch, exampleNotJson, unknownForm', () => {
     const incomplete = describeContract(
       known({ id: 'c', form: 'http', method: 'GET', path: '' }),
       'http',
@@ -687,7 +687,7 @@ describe('D / FL: describeContract', () => {
     ['http', 'soap', true],
     ['generic', 'soap', false],
     ['generic', 'constructor', false],
-  ])('D2 formMismatch: a %s contract on an edge of type %s', (form, edgeType, hasFormMismatch) => {
+  ])('formMismatch: a %s contract on an edge of type %s', (form, edgeType, hasFormMismatch) => {
     const description = describeContract(known(FULL[form]!), edgeType);
 
     expect(description.flags.hasFormMismatch).toBe(hasFormMismatch);
@@ -727,7 +727,7 @@ describe('D / FL: describeContract', () => {
         hasBrokenExample: true,
       },
     ],
-  ])('D2 exampleNotJson: %s', (_name, { form, change, hasBrokenExample }) => {
+  ])('exampleNotJson: %s', (_name, { form, change, hasBrokenExample }) => {
     const description = describeContract(
       known({ ...FULL[form as string], ...(change as object) }),
       form as string,
@@ -736,7 +736,7 @@ describe('D / FL: describeContract', () => {
     expect(description.flags.hasBrokenExample).toBe(hasBrokenExample);
   });
 
-  it('D2 unknownForm: an unknown or damaged contract has the flag and no flow', () => {
+  it('unknownForm: an unknown or damaged contract has the flag and no flow', () => {
     const unk = describeContract(read({ id: 'c', form: 'soap', title: 'Old' }), 'http');
 
     expect(unk.flags.isUnknownForm).toBe(true);
@@ -748,7 +748,7 @@ describe('D / FL: describeContract', () => {
     expect(dmg.flow).toBeNull();
   });
 
-  it('D3 describe never throws on prototype-named edge types and garbage reads', () => {
+  it('describe never throws on prototype-named edge types and garbage reads', () => {
     for (const form of ['constructor', '__proto__', 'toString', '']) {
       expect(() => describeContract(known(FULL.http!), form)).not.toThrow();
     }
@@ -760,7 +760,7 @@ describe('D / FL: describeContract', () => {
 });
 
 // The light entry must not pull the form modules
-describe('E1: import graph', () => {
+describe('import graph', () => {
   const SOURCE = resolve(__dirname, '..', '..', '..', 'src');
   const reach = (entry: string): Set<string> => {
     const seen = new Set<string>();

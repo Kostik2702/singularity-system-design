@@ -87,9 +87,9 @@ function own(key: string, value: unknown): Record<string, unknown> {
   return record;
 }
 
-describe('SSD-190: зарезервированные id отклоняются, остальные — обычные', () => {
+describe('reserved ids are rejected, the others are ordinary', () => {
   for (const id of RESERVED) {
-    it(`id узла "${id}": reserved_id с этим id в сообщении, путь nodes[1].id`, () => {
+    it(`node id "${id}": reserved_id with this id in the message, path nodes[1].id`, () => {
       const result = parseSchemaFile(schemaText({ nodes: ['n_a', id], edges: ['e_1'] }));
 
       expect(result.ok).toBe(false);
@@ -105,7 +105,7 @@ describe('SSD-190: зарезервированные id отклоняются,
       expect(hit[0]!.message).toContain(`"${id}"`);
     });
 
-    it(`id связи "${id}": reserved_id, путь edges[1].id`, () => {
+    it(`edge id "${id}": reserved_id, path edges[1].id`, () => {
       const result = parseSchemaFile(schemaText({ edges: ['e_0', id] }));
 
       expect(result.ok).toBe(false);
@@ -119,7 +119,7 @@ describe('SSD-190: зарезервированные id отклоняются,
       ).toBe(true);
     });
 
-    it(`id схемы в проекте "${id}": reserved_id, путь schemas[1].id`, () => {
+    it(`schema id in the project "${id}": reserved_id, path schemas[1].id`, () => {
       const text = JSON.stringify({
         formatVersion: 1,
         id: 'prj_1',
@@ -151,7 +151,7 @@ describe('SSD-190: зарезервированные id отклоняются,
       ).toBe(true);
     });
 
-    it(`конец связи на отсутствующий узел "${id}": dangling_edge, а не исключение`, () => {
+    it(`an edge end on a missing node "${id}": dangling_edge, not an exception`, () => {
       const parsed = JSON.parse(schemaText({})) as { edges: { from: { node: string } }[] };
 
       parsed.edges[0]!.from.node = id;
@@ -166,7 +166,7 @@ describe('SSD-190: зарезервированные id отклоняются,
       expect(result.errors.map((error) => error.code)).toContain('dangling_edge');
     });
 
-    it(`узел "${id}" дважды: сообщены и reserved_id, и duplicate_id`, () => {
+    it(`node "${id}" twice: both reserved_id and duplicate_id are reported`, () => {
       const result = parseSchemaFile(schemaText({ nodes: [id, id, 'n_z'], edges: [] }));
 
       expect(result.ok).toBe(false);
@@ -181,14 +181,14 @@ describe('SSD-190: зарезервированные id отклоняются,
       expect(codes).toContain('duplicate_id');
     });
 
-    it(`id "${id}" у узла и у связи сразу: файл отклонён`, () => {
+    it(`id "${id}" on a node and an edge at once: the file is rejected`, () => {
       const result = parseSchemaFile(schemaText({ nodes: ['n_a', id], edges: [id] }));
 
       expect(result.ok).toBe(false);
     });
   }
 
-  it('контроль: обычный id тем же построителем принимается (отклоняет не построитель)', () => {
+  it('control: an ordinary id is accepted by the same builder (the builder is not what rejects)', () => {
     const result = parseSchemaFile(schemaText({ nodes: ['n_a', 'n_z'], edges: ['e_1'] }));
 
     expect(result.ok).toBe(true);
@@ -208,7 +208,7 @@ describe('SSD-190: зарезервированные id отклоняются,
 
   for (const role of ['node', 'edge'] as const) {
     for (const id of [...PROTO_KEYS, ...LOOKALIKES]) {
-      it(`${role === 'node' ? 'id узла' : 'id связи'} ${JSON.stringify(id)} — обычный id (с раскладкой), переживает чтение → запись → чтение`, () => {
+      it(`${role === 'node' ? 'node id' : 'edge id'} ${JSON.stringify(id)} is an ordinary id (with layout) and survives read → write → read`, () => {
         const text = textWithId(role, id);
         const before = [
           Object.getOwnPropertyNames(Object.prototype).join(),
@@ -251,9 +251,9 @@ describe('SSD-190: зарезервированные id отклоняются,
   }
 });
 
-describe('SSD-190: ключи раскладки без элемента', () => {
+describe('layout keys without an element', () => {
   for (const id of ['constructor', 'prototype', ...PROTO_KEYS]) {
-    it(`ключ "${id}" в layout.nodes/edges без элемента: предупреждение orphan_layout, запись убрана, файл открывается`, () => {
+    it(`key "${id}" in layout.nodes/edges with no element: an orphan_layout warning, the entry is removed, the file opens`, () => {
       const text = schemaText({
         layoutNodes: own(id, { x: 1, y: 2 }),
         layoutEdges: own(id, { waypoints: [] }),
@@ -281,7 +281,7 @@ describe('SSD-190: ключи раскладки без элемента', () =>
     });
   }
 
-  it('ключ раскладки "__proto__" без элемента сообщается (reserved_key), а не теряется молча', () => {
+  it('a "__proto__" layout key with no element is reported (reserved_key), not silently lost', () => {
     const text = `{"formatVersion":1,"id":"s","kind":"architecture","name":"T","nodes":[],"edges":[],"layout":{"nodes":{"__proto__":{"x":1,"y":2}},"edges":{}}}`;
     const result = parseSchemaFile(text);
 
@@ -294,7 +294,7 @@ describe('SSD-190: ключи раскладки без элемента', () =>
     expect(result.errors.map((error) => error.code)).toContain('reserved_key');
   });
 
-  it('запись раскладки настоящего узла "n_a" рядом с осиротевшей "constructor" сохраняется', () => {
+  it('the layout entry of the real node "n_a" next to the orphaned "constructor" is kept', () => {
     const result = parseSchemaFile(
       schemaText({
         layoutNodes: { ...own('constructor', { x: 1, y: 1 }), n_a: { x: 5, y: 6 } },
@@ -312,7 +312,7 @@ describe('SSD-190: ключи раскладки без элемента', () =>
   });
 });
 
-describe('SSD-190: незнакомые поля и ключи props с именами из Object.prototype переживают круг байт в байт', () => {
+describe('unknown fields and props keys named after Object.prototype members survive the round trip byte for byte', () => {
   const NAMES = ['constructor', 'prototype', ...PROTO_KEYS];
 
   function docWithForeignNames(names: string[]): RawRecord {
@@ -365,7 +365,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
     }
   }
 
-  it('имена незнакомых полей в узле, связи, конце связи, layout, записях раскладки и корне файла', () => {
+  it('unknown field names in node, edge, edge end, layout, layout entries and the file root', () => {
     const doc = docWithForeignNames(NAMES);
     const text = JSON.stringify(doc);
     const result = parseSchemaFile(text);
@@ -391,7 +391,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
     }
   });
 
-  it('ключи props constructor/prototype/toString сохраняются (узел и связь)', () => {
+  it('props keys constructor/prototype/toString are kept (node and edge)', () => {
     const props = {
       ...own('constructor', 1),
       ...own('prototype', { a: 2 }),
@@ -425,7 +425,7 @@ describe('SSD-190: незнакомые поля и ключи props с имен
     expect(at(out, 'edges.0.props')).toEqual(props);
   });
 
-  it('reserved_key: "__proto__" как имя незнакомого поля по-прежнему отклоняется явно (решение SSD-188 не менялось)', () => {
+  it('reserved_key: "__proto__" as an unknown field name is still explicitly rejected', () => {
     const result = modelParseSchema(
       JSON.parse(
         `{"formatVersion":1,"id":"s","kind":"architecture","name":"T","nodes":[{"id":"n","type":"service","name":"N","__proto__":{"x":1}}],"edges":[],"layout":{"nodes":{},"edges":{}}}`,

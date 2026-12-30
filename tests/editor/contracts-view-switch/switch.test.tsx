@@ -170,7 +170,7 @@ function editTitle(store: EditorStore) {
   });
 }
 
-describe('M6: the tone of the "!" pill of a blocked entry button (ux.md: danger; warning for a newer version)', () => {
+describe('the tone of the "!" pill of a blocked entry button (ux.md: danger; warning for a newer version)', () => {
   it('control: a readable file gives the number and no "!"', async () => {
     await open();
     pickE1();
@@ -214,7 +214,7 @@ describe('M6: the tone of the "!" pill of a blocked entry button (ux.md: danger;
   });
 });
 
-describe('M10: the way back gives the viewport of the LAST entry (FR-06)', () => {
+describe('the way back gives the viewport of the last entry', () => {
   it('enter at one viewport, back, move, enter again: the second return gives the second viewport', async () => {
     await open();
     probe.current = { x: 12, y: 34, zoom: 1.5 };
@@ -229,7 +229,7 @@ describe('M10: the way back gives the viewport of the LAST entry (FR-06)', () =>
   });
 });
 
-describe('M12: the entry button takes the focus on EVERY return (FR-119)', () => {
+describe('the entry button takes the focus on every return', () => {
   it('first and second return both focus the button', async () => {
     await open();
     pickE1();
@@ -244,7 +244,7 @@ describe('M12: the entry button takes the focus on EVERY return (FR-119)', () =>
   });
 });
 
-describe('M13: Ctrl+S in the contracts view (FR-101)', () => {
+describe('Ctrl+S in the contracts view', () => {
   it('writes C, keeps the view and the focus; a plain "s" writes nothing', async () => {
     const world = await open();
 

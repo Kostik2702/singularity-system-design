@@ -36,42 +36,42 @@ async function readAgain(page: Page, name: string, label: string): Promise<void>
 
 for (const { act, from, direction, name, label } of [
   {
-    act: 'правит поле контракта',
+    act: 'edits a contract field',
     from: 'n_o',
     direction: 'forward',
     name: 'Order created v3',
     label: FORWARD,
   },
   {
-    act: 'разворачивает связь',
+    act: 'reverses an edge',
     from: 'n_q',
     direction: 'backward',
     name: 'Order created v2',
     label: REVERSED,
   },
   {
-    act: 'двигает узел',
+    act: 'moves a node',
     from: 'n_o',
     direction: 'forward',
     name: 'Order created v2',
     label: FORWARD,
   },
 ]) {
-  test(`S-23: схему убрали вместе с файлами, человек ${act}: схема и контракты на диске`, async ({
+  test(`the schema is removed with its files, the user ${act}: schema and contracts on disk`, async ({
     page,
   }) => {
     const { paths, errors } = await openEdited(page);
     const { place } = await filesOf(page, paths);
 
-    if (act !== 'правит поле контракта') {
+    if (act !== 'edits a contract field') {
       await backToSheet(page);
     }
 
     await takeOut(page, paths, [paths.schemaPath, paths.contractsPath]);
 
-    if (act === 'правит поле контракта') {
+    if (act === 'edits a contract field') {
       await rename(page, 'Order created v3');
-    } else if (act === 'двигает узел') {
+    } else if (act === 'moves a node') {
       await moveNode(page);
     } else {
       await clickEdge(page, 'e_oq');
@@ -91,7 +91,7 @@ for (const { act, from, direction, name, label } of [
 
     expect(files).toMatchObject({ from, direction, names: [name] });
 
-    if (act === 'двигает узел') {
+    if (act === 'moves a node') {
       expect(files.place!.x).toBeGreaterThan(place!.x);
     } else {
       expect(files.place).toEqual(place);
@@ -102,7 +102,7 @@ for (const { act, from, direction, name, label } of [
   });
 }
 
-test('S-41: убрали запись и контракты, файл схемы на месте: узел двинули, контракты вернулись', async ({
+test('the entry and contracts are removed, the schema file stays: moving a node restores contracts', async ({
   page,
 }) => {
   const { paths, errors } = await openEdited(page);

@@ -138,7 +138,7 @@ async function written(world: World) {
   return Object.values(doc.edges).flatMap((list) => list.map((contracts) => contracts.id));
 }
 
-describe('S-1: the strip names the schema whose contracts went to the copy', () => {
+describe('the strip names the schema whose contracts went to the copy', () => {
   it.each([
     'whole contracts of A appear',
     'broken contracts of A appear',
@@ -218,7 +218,7 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
     });
   });
 
-  it('the schema of A lies in another folder: the whole path of its contracts file (G-17)', async () => {
+  it('the schema of A lies in another folder: the whole path of its contracts file', async () => {
     const world = await setup();
 
     await editManifest(world, (all) =>
@@ -238,7 +238,7 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
   });
 });
 
-describe('S-2: nobody to name, or a file of its own', () => {
+describe('nobody to name, or a file of its own', () => {
   interface AsideCase {
     there: (knownIds: Ids) => string;
     kind: 'other' | 'own';
@@ -326,7 +326,7 @@ async function addSchemaD(world: World) {
   ]);
 }
 
-describe('S-3: a write that failed after the copy: the path and the owner are of one copy', () => {
+describe('a write that failed after the copy: the path and the owner are of one copy', () => {
   async function failed() {
     const world = await setup();
 
@@ -452,7 +452,7 @@ describe('S-3: a write that failed after the copy: the path and the owner are of
   });
 });
 
-describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file', () => {
+describe('"Start over" says whose contracts were in the file', () => {
   type Key = 'editor.screen.alerts.contractsStartedOverOwner' | 'started' | 'appeared';
   const STARTED: Record<Language, (filePath: string) => string> = {
     ru: (filePath) => `Контракты начаты заново. Прежний файл сохранён рядом как ${filePath}.`,
@@ -549,7 +549,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
     }
   });
 
-  it('G-12: the session still remembers the stray edge: its own copy under the old name is copied again', async () => {
+  it('the session still remembers the stray edge: its own copy under the old name is copied again', async () => {
     const world = await createWorld({ index: {}, contracts: 'not json' });
 
     await world.open().contracts.enter();

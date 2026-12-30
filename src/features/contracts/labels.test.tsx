@@ -8,9 +8,9 @@ import { createEdge, mount, newStore, rowButton } from './test-support';
 afterEach(cleanup);
 
 /** The captions of the contracts view say what the requirements say. */
-describe('подписи вида контрактов (SSD-815)', () => {
+describe('labels of the contracts view', () => {
   it.each(['en', 'ru', 'uk'] as const)(
-    '%s: операции Data написаны как в файле',
+    '%s: Data operations are written as in the file',
     async (language) => {
       const user = userEvent.setup();
       const store = newStore(
@@ -37,7 +37,7 @@ describe('подписи вида контрактов (SSD-815)', () => {
   it.each([
     ['websocket', 'A ↔ B · WebSocket'],
     ['http', 'A → B · HTTP'],
-  ])('стрелка пути у связи %s, в списке и в детали', async (type, path) => {
+  ])('the path arrow on an edge %s, in the list and in the detail', async (type, path) => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
@@ -55,7 +55,7 @@ describe('подписи вида контрактов (SSD-815)', () => {
     expect(trail()).toContain(`Orders / ${path} / `);
   });
 
-  it('под предупреждением цепочки кнопки «Открыть на связи …» (ru)', async () => {
+  it('the "Open on connection …" buttons under the chain warning (ru)', async () => {
     const message = (id: string, payload: string): Contract =>
       ({
         id,

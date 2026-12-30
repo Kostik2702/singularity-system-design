@@ -93,7 +93,9 @@ async function answers(page: Page, at: Point, effect: 'copy' | 'none'): Promise<
   const last = (await readSeen(page)).at(-1)!;
 
   expect(last).toMatchObject({ type: 'dragover', effect });
-  expect(Math.abs(last.x - at.x) + Math.abs(last.y - at.y), 'событие над листом').toBeLessThan(3);
+  expect(Math.abs(last.x - at.x) + Math.abs(last.y - at.y), 'an event over the sheet').toBeLessThan(
+    3,
+  );
 }
 
 // Playwright repeats `dragover` only when the mouse moves.
@@ -182,20 +184,20 @@ async function leaving(page: Page) {
 
 for (const row of [
   {
-    name: 'уход ждёт записи',
+    name: 'leaving waits for a write',
     autosave: false,
     act: leaving,
     list: [DIAGRAM_ONE, DIAGRAM_TWO],
     open: '',
   },
   {
-    name: 'выбрали Y, она читается',
+    name: 'Y is picked and being read',
     act: read,
     list: [DIAGRAM_ONE, DIAGRAM_TWO],
     open: DIAGRAM_TWO,
   },
   {
-    name: 'открытие Y ждёт записи X',
+    name: 'opening Y waits for the write of X',
     autosave: false,
     act: async (page: Page) => {
       await saving(page);
@@ -205,44 +207,44 @@ for (const row of [
     open: DIAGRAM_TWO,
   },
   {
-    name: 'удаляют X',
+    name: 'X is being deleted',
     act: (page: Page) => remove(page, DIAGRAM_ONE),
     list: [DIAGRAM_TWO],
     open: DIAGRAM_TWO,
   },
   {
-    name: 'удаляют Y',
+    name: 'Y is being deleted',
     act: (page: Page) => remove(page, DIAGRAM_TWO),
     list: [DIAGRAM_ONE],
     open: DIAGRAM_ONE,
   },
   {
-    name: 'переименовали X, Enter',
+    name: 'X is renamed, Enter',
     act: (page: Page) => renamed(page, DIAGRAM_ONE, 'Enter'),
     list: [NEW, DIAGRAM_TWO],
     open: NEW,
   },
   {
-    name: 'переименовали Y, Enter',
+    name: 'Y is renamed, Enter',
     act: (page: Page) => renamed(page, DIAGRAM_TWO, 'Enter'),
     list: [DIAGRAM_ONE, NEW],
     open: DIAGRAM_ONE,
   },
   {
-    name: 'переименовали X, Tab',
+    name: 'X is renamed, Tab',
     act: (page: Page) => renamed(page, DIAGRAM_ONE, 'Tab'),
     list: [NEW, DIAGRAM_TWO],
     open: NEW,
   },
 ]) {
-  test(`S-1: ${row.name}: «нельзя», узла нигде нет`, async ({ page }) => {
+  test(`${row.name}: "refused", no node anywhere`, async ({ page }) => {
     await start(page, { autosave: row.autosave ?? true });
     await row.act(page);
     await waitParked(page);
     const at = await emptySpot(page);
 
     await carry(page, 'queue', { to: at });
-    expect(await closed(page), 'лист закрыт').toBe(true);
+    expect(await closed(page), 'the sheet is closed').toBe(true);
     await answers(page, at, 'none');
     await page.mouse.up();
     expect(await drops(page)).toBe(0);
@@ -257,7 +259,7 @@ for (const row of [
     expect(await queues(page)).toEqual(none(row.list));
     expect(
       (await disk(page)).sheets[DIAGRAM_ONE]!.layout.nodes['n_a']!.x,
-      'правка записана',
+      'the edit is written',
     ).not.toBe(120);
     await byTestId(page, 'project-row').click();
     await expect(nodes(page)).toHaveCount(2);
@@ -288,7 +290,7 @@ async function clickAside(page: Page): Promise<void> {
 
 const QUEUED = [
   {
-    name: 'удаление Y',
+    name: 'deleting Y',
     confirm: async (page: Page) => {
       await trash(page, DIAGRAM_TWO);
       await answerDelete(page, 'Delete');
@@ -297,7 +299,7 @@ const QUEUED = [
     list: [DIAGRAM_ONE, DIAGRAM_THREE],
   },
   {
-    name: 'новое имя Y щелчком мимо поля (G-5)',
+    name: 'a new name of Y by a click outside the field',
     confirm: async (page: Page) => {
       await rename(page, { from: DIAGRAM_TWO, to: NEW });
       await clickAside(page);
@@ -307,7 +309,7 @@ const QUEUED = [
 ];
 
 for (const row of QUEUED) {
-  test(`S-2: создание, за ним ${row.name}: «нельзя», узла нигде нет`, async ({ page }) => {
+  test(`creation, then ${row.name}: "refused", no node anywhere`, async ({ page }) => {
     await start(page);
     await hold(page);
     await plusEnter(page);
@@ -317,7 +319,7 @@ for (const row of QUEUED) {
     const at = await emptySpot(page);
 
     await carry(page, 'queue', { to: at });
-    expect(await closed(page), 'лист закрыт').toBe(true);
+    expect(await closed(page), 'the sheet is closed').toBe(true);
     await answers(page, at, 'none');
     await page.mouse.up();
     expect(await drops(page)).toBe(0);
@@ -326,7 +328,7 @@ for (const row of QUEUED) {
     await nowhere(page, row.list, await openName(page));
   });
 
-  test(`S-2: создание кончилось под узлом, в очереди ${row.name}: курсор и приём сходятся`, async ({
+  test(`creation ends under a node, ${row.name} queued: the cursor and the acceptance agree`, async ({
     page,
   }) => {
     await start(page);
@@ -342,7 +344,7 @@ for (const row of QUEUED) {
     await expect.poll(() => onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
     // While the button is down the queue waits, so the node is still taken, into the schema left open.
     await nudge(page, at);
-    expect(await closed(page), 'лист закрыт').toBe(true);
+    expect(await closed(page), 'the sheet is closed').toBe(true);
     await answers(page, at, 'copy');
     await page.mouse.up();
     expect(await drops(page)).toBe(1);
@@ -371,17 +373,17 @@ function byKey(key: string) {
 async function nothing() {}
 
 for (const row of [
-  { name: 'S-3: создали Z, Enter', act: byKey('Enter'), closed: true, to: DIAGRAM_THREE },
+  { name: 'Z is created, Enter', act: byKey('Enter'), closed: true, to: DIAGRAM_THREE },
   {
-    name: 'S-3: создали Z, Enter, штамп',
+    name: 'Z is created, Enter, the title block',
     act: byKey('Enter'),
     closed: true,
     to: DIAGRAM_THREE,
     at: stamp,
   },
-  { name: 'S-3: создали Z, Tab', act: byKey('Tab'), closed: true, to: DIAGRAM_THREE },
+  { name: 'Z is created, Tab', act: byKey('Tab'), closed: true, to: DIAGRAM_THREE },
   {
-    name: 'S-3: создали Z щелчком мимо поля',
+    name: 'Z is created by a click outside the field',
     act: async (page: Page) => {
       await plusOpen(page);
       await clickAside(page);
@@ -392,9 +394,9 @@ for (const row of [
     closed: true,
     to: DIAGRAM_THREE,
   },
-  { name: 'S-3: создали Z тем же нажатием', act: plusOpen, closed: false, to: DIAGRAM_THREE },
+  { name: 'Z is created by the same press', act: plusOpen, closed: false, to: DIAGRAM_THREE },
   {
-    name: 'S-3: переименовали X щелчком мимо поля',
+    name: 'X is renamed by a click outside the field',
     act: async (page: Page) => {
       await rename(page, { from: DIAGRAM_ONE, to: NEW });
       await hold(page);
@@ -407,7 +409,7 @@ for (const row of [
     to: NEW,
   },
   {
-    name: 'S-3: переименовали X тем же нажатием',
+    name: 'X is renamed by the same press',
     act: async (page: Page) => {
       await rename(page, { from: DIAGRAM_ONE, to: NEW });
       await hold(page);
@@ -415,16 +417,22 @@ for (const row of [
     closed: false,
     to: NEW,
   },
-  { name: 'S-4: обычное время', act: nothing, closed: false, to: DIAGRAM_ONE },
-  { name: 'S-4: обычное время, штамп', act: nothing, closed: false, to: DIAGRAM_ONE, at: stamp },
+  { name: 'usual timing', act: nothing, closed: false, to: DIAGRAM_ONE },
+  {
+    name: 'usual timing, the title block',
+    act: nothing,
+    closed: false,
+    to: DIAGRAM_ONE,
+    at: stamp,
+  },
 ]) {
-  test(`${row.name}: «можно», узел принят один раз`, async ({ page }) => {
+  test(`${row.name}: "allowed", the node is accepted once`, async ({ page }) => {
     await start(page);
     await row.act(page);
     const at = await (row.at ?? emptySpot)(page);
 
     await carry(page, 'queue', { to: at });
-    expect(await closed(page), 'лист закрыт').toBe(row.closed);
+    expect(await closed(page), 'the sheet is closed').toBe(row.closed);
     await answers(page, at, 'copy');
     await page.mouse.up();
     expect(await drops(page)).toBe(1);
@@ -442,7 +450,7 @@ for (const row of [
   });
 }
 
-test('S-3: создали Z нажатием на узел X и сдвинули его: «можно», узел принят один раз', async ({
+test('Z is created by pressing node X and moving it: "allowed", the node is accepted once', async ({
   page,
 }) => {
   await start(page);
@@ -464,7 +472,7 @@ test('S-3: создали Z нажатием на узел X и сдвинули
   await expect.poll(() => queuesInAll(page), { timeout: 10_000 }).toBe(1);
 });
 
-test('S-5: Y открылась, пока узел держат: «нельзя» сменилось на «можно», узел в Y', async ({
+test('Y opens while a node is held: "refused" turns into "allowed", the node is in Y', async ({
   page,
 }) => {
   await start(page);
@@ -486,7 +494,9 @@ test('S-5: Y открылась, пока узел держат: «нельзя�
     .toEqual({ [DIAGRAM_ONE]: 0, [DIAGRAM_TWO]: 1 });
 });
 
-test('S-5: ушли к проектам, пока узел держат: «нельзя» и там, узла нигде нет', async ({ page }) => {
+test('leaving for the projects with a node held: "refused" there too, no node anywhere', async ({
+  page,
+}) => {
   await start(page, { autosave: false });
   await leaving(page);
   const at = await emptySpot(page);
@@ -542,27 +552,27 @@ async function throwFile(page: Page, at: Point): Promise<number> {
 
 for (const row of [
   {
-    name: 'создали Z, Enter',
+    name: 'Z is created, Enter',
     act: byKey('Enter'),
     list: [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
     open: DIAGRAM_THREE,
   },
   {
-    name: 'выбрали Y, она читается',
+    name: 'Y is picked and being read',
     act: read,
     list: [DIAGRAM_ONE, DIAGRAM_TWO],
     open: DIAGRAM_TWO,
   },
 ]) {
-  test(`S-6: ${row.name}, над листом чужой файл: «нельзя»`, async ({ page }) => {
+  test(`${row.name}, a foreign file over the sheet: "refused"`, async ({ page }) => {
     await start(page);
     await row.act(page);
     await waitParked(page);
-    expect(await closed(page), 'лист закрыт').toBe(true);
+    expect(await closed(page), 'the sheet is closed').toBe(true);
     const url = page.url();
 
     await readSeen(page);
-    expect(await throwFile(page, await emptySpot(page)), 'вкладок').toBe(0);
+    expect(await throwFile(page, await emptySpot(page)), 'tabs opened').toBe(0);
     const events = await readSeen(page);
 
     expect(events[0]).toMatchObject({ type: 'dragover', effect: 'none' });
@@ -571,7 +581,7 @@ for (const row of [
     const empty = await page.context().newPage();
 
     await empty.goto('about:blank');
-    expect(await throwFile(empty, { x: 100, y: 100 }), 'образец').toBe(1);
+    expect(await throwFile(empty, { x: 100, y: 100 }), 'sample').toBe(1);
     await empty.close();
     await page.bringToFront();
     await release(page);

@@ -215,8 +215,8 @@ async function deleteByKeyboard(page: Page, name: string): Promise<void> {
   await expect(dialog).toHaveCount(0);
 }
 
-test.describe('UX-09 поле имени схемы', () => {
-  test('N1 (кр. 1 +): «+», «Платежи», клик по холсту — схема создана и открыта; после перезагрузки есть, одна', async ({
+test.describe('schema name field', () => {
+  test('(+): "+", "Платежи", a click on the canvas creates and opens the schema; after reload it is there once', async ({
     page,
   }) => {
     await start(page);
@@ -231,7 +231,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(item(page, 'Платежи')).toHaveCount(1);
   });
 
-  test('N2 (кр. 2 +): переименование — ввод «Через клик мимо», клик мимо: имя в списке и в штампе; после перезагрузки тоже', async ({
+  test('(+): rename to "Через клик мимо", click elsewhere: the name is in the list and title block, also after reload', async ({
     page,
   }) => {
     await start(page);
@@ -247,7 +247,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(item(page, FIRST)).toHaveCount(0);
   });
 
-  test('N3 (кр. 3 −): Esc — ничего не создано и не изменено, ошибки нет', async ({ page }) => {
+  test('(−): Esc creates and changes nothing, no error', async ({ page }) => {
     await start(page);
     await byTestId(page, 'create-schema').click();
     await field(page).fill('Платежи');
@@ -262,7 +262,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expectOnlyFirst(page);
   });
 
-  test('N3 (кр. 3 −): пустое поле с кликом мимо — ничего не создано и не изменено, ошибки нет', async ({
+  test('(−): an empty field and a click elsewhere create and change nothing, no error', async ({
     page,
   }) => {
     await start(page);
@@ -284,7 +284,7 @@ test.describe('UX-09 поле имени схемы', () => {
   });
 
   for (const delay of [0, 300]) {
-    test(`N4 (кр. 4): Enter и сразу потеря фокуса — ровно одна новая схема, и после перезагрузки (задержка записи ${delay} мс)`, async ({
+    test(`Enter then an immediate blur gives exactly one new schema, also after reload (write delay ${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -304,7 +304,7 @@ test.describe('UX-09 поле имени схемы', () => {
     });
   }
 
-  test('N5c (кр. 5, создание): сбой записи — поле с текстом, ошибка над листом; повторный Enter создаёт', async ({
+  test('(create): a failed write keeps the text in the field, the error above the sheet; Enter again creates', async ({
     page,
   }) => {
     await start(page);
@@ -327,7 +327,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(item(page, 'Сбой')).toHaveCount(1);
   });
 
-  test('N5b (кр. 5, создание по клику мимо): сбой записи — поле остаётся с текстом; Enter в поле создаёт', async ({
+  test('(create by click elsewhere): a failed write leaves the field with the text; Enter in it creates', async ({
     page,
   }) => {
     await start(page);
@@ -343,7 +343,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(schemaItems(page)).toHaveCount(2);
   });
 
-  test('N5r (кр. 5, переименование): сбой записи — поле с текстом, ошибка, имя прежнее; повторный Enter переименовывает', async ({
+  test('(rename): a failed write keeps the text, an error, the old name; Enter again renames', async ({
     page,
   }) => {
     await start(page);
@@ -366,7 +366,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(item(page, FIRST)).toHaveCount(0);
   });
 
-  test('N6 (кр. 6): предложено «Схема 2», выделено целиком, placeholder; набор заменяет', async ({
+  test('"Схема 2" is suggested, fully selected, with a placeholder; typing replaces it', async ({
     page,
   }) => {
     await start(page);
@@ -384,7 +384,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await page.keyboard.press('Escape');
   });
 
-  test('N6 (кр. 6): Enter создаёт; дальше «Схема 3», занятое имя пропускается без учёта регистра', async ({
+  test('Enter creates; next comes "Схема 3", a taken name is skipped ignoring case', async ({
     page,
   }) => {
     await start(page);
@@ -416,7 +416,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(field(page)).toHaveValue('Схема 6');
   });
 
-  test('N7 (кр. 7): предупреждение о повторе имени (регистр, пробелы), сохранение не блокируется; своё имя при переименовании — без предупреждения', async ({
+  test('a duplicate name warning (case, spaces) does not block saving; own name on rename gives none', async ({
     page,
   }) => {
     await start(page);
@@ -443,7 +443,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(schemaItems(page).filter({ hasText: /^схема 1$/i })).toHaveCount(2);
   });
 
-  test('N10 (кр. 10): диалог удаления называет номер схемы в списке для одноимённых; «Отмена» ничего не удаляет', async ({
+  test('the delete dialog names the list number for same-named schemas; "Cancel" deletes nothing', async ({
     page,
   }) => {
     await start(page);
@@ -470,7 +470,7 @@ test.describe('UX-09 поле имени схемы', () => {
     await expect(schemaItems(page)).toHaveCount(3);
   });
 
-  test('N11a (кр. 11): удаление с клавиатуры — фокус на соседней строке (неактивная средняя, затем открытая последняя), затем на «+»; Enter по нему работает', async ({
+  test('keyboard delete: focus to the next row (middle inactive, then open last), then "+"; Enter on it works', async ({
     page,
   }) => {
     await start(page);
@@ -493,7 +493,7 @@ test.describe('UX-09 поле имени схемы', () => {
   });
 
   for (const delay of [0, 300]) {
-    test(`N11b (кр. 11): удаление открытой средней с клавиатуры — фокус на следующей строке, не на body и не на «К проектам» (задержка ${delay} мс)`, async ({
+    test(`keyboard delete of the open middle one: focus on the next row, not body or "Back to projects" (${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -511,7 +511,7 @@ test.describe('UX-09 поле имени схемы', () => {
     });
   }
 
-  test('N11− (кр. 11 −): сбой удаления — строка на месте, ошибка, фокус не уходит на соседнюю строку', async ({
+  test('(−): a failed delete keeps the row, shows an error, the focus does not move to the next row', async ({
     page,
   }) => {
     await start(page);
@@ -531,7 +531,7 @@ test.describe('UX-09 поле имени схемы', () => {
 // A click to leave while the blurred name is being written runs AFTER the write; a failed write keeps the field and the
 // error. The storage delay holds the write open during the click; a write that ends between press and release is the
 // next group.
-test.describe('SSD-382 уход во время записи имени по blur', () => {
+test.describe('leaving while the name is written on blur', () => {
   const back = (page: Page) => byTestId(page, 'btn-back');
   const projectRow = (page: Page) => byTestId(page, 'project-row').filter({ hasText: PROJECT });
   const leaveDialog = (page: Page) => byTestId(page, 'leave-dialog');
@@ -549,7 +549,7 @@ test.describe('SSD-382 уход во время записи имени по blu
   }
 
   for (const delay of [100, 300]) {
-    test(`S1 (E1, создание): «+», ввод, клик по другой схеме — схема создана, затем открыта та, по которой щёлкнули (задержка ${delay} мс)`, async ({
+    test(`(create): "+", type, click another schema: the schema is created, then the clicked one opens (${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -567,7 +567,7 @@ test.describe('SSD-382 уход во время записи имени по blu
       await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
     });
 
-    test(`S2 (E2, создание): «+», ввод, «К проектам» — схема создана, затем экран проектов (задержка ${delay} мс)`, async ({
+    test(`(create): "+", type, "Back to projects": the schema is created, then the projects screen (${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -580,7 +580,7 @@ test.describe('SSD-382 уход во время записи имени по blu
       await expect(schemaItems(page)).toHaveText([FIRST, 'Уход']);
     });
 
-    test(`S3 (переименование): новое имя, клик по другой схеме — имя записано, затем открыта та схема (задержка ${delay} мс)`, async ({
+    test(`(rename): a new name, click another schema: the name is written, then that schema opens (${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -596,7 +596,7 @@ test.describe('SSD-382 уход во время записи имени по blu
       await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ новое']);
     });
 
-    test(`S4 (переименование): новое имя, «К проектам» — имя записано, затем экран проектов (задержка ${delay} мс)`, async ({
+    test(`(rename): a new name, "Back to projects": the name is written, then the projects screen (${delay} ms)`, async ({
       page,
     }) => {
       await start(page);
@@ -610,7 +610,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     });
   }
 
-  test('S5− (создание, сбой записи): клик по другой схеме не выполнен — поле с текстом, ошибка, открыта прежняя', async ({
+  test('(create, failed write): click on another schema is not done: field with text, error, old schema open', async ({
     page,
   }) => {
     await start(page);
@@ -633,7 +633,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     await expect(item(page, FIRST)).toHaveAttribute('data-active', 'false');
   });
 
-  test('S6− (переименование, сбой записи): «К проектам» не выполнен — поле с текстом, ошибка, экран схемы', async ({
+  test('(rename, failed write): "Back to projects" is not done: field with text, error, schema screen', async ({
     page,
   }) => {
     await start(page);
@@ -650,7 +650,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     await expect(projectRow(page)).toHaveCount(0);
   });
 
-  test('S6b− (создание, сбой записи): «К проектам» не выполнен — поле с текстом, ошибка, экран схемы', async ({
+  test('(create, failed write): "Back to projects" is not done: field with text, error, schema screen', async ({
     page,
   }) => {
     await start(page);
@@ -692,7 +692,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     await setDelay(page, 0);
   }
 
-  test('S7c (UX-11): вопрос после записи имени, «Отмена» — остаёмся на схеме с правкой', async ({
+  test('the question after the name write, "Cancel": stay on the schema with the edit', async ({
     page,
   }) => {
     await askedAfterRename(page);
@@ -707,7 +707,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     ['discard', 0],
     ['save', 1],
   ] as const) {
-    test(`S7${answer[0]} (UX-11): вопрос после записи имени, ответ «${answer}» — экран проектов, на диске узлов ${kept}`, async ({
+    test(`after the name write answer "${answer}": projects screen, nodes on disk: ${kept}`, async ({
       page,
     }) => {
       await askedAfterRename(page);
@@ -722,7 +722,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     });
   }
 
-  test('S8 (несколько кликов за одну запись): выполняется последний — схема, схема, та же схема', async ({
+  test('several clicks during one write: the last one wins: schema, schema, the same schema', async ({
     page,
   }) => {
     await start(page);
@@ -740,7 +740,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
-  test('S9 (несколько кликов): «К проектам», затем схема — выполняется последний, ухода нет', async ({
+  test('several clicks: "Back to projects", then a schema: the last one wins, no leaving', async ({
     page,
   }) => {
     await start(page);
@@ -756,7 +756,7 @@ test.describe('SSD-382 уход во время записи имени по blu
     await expect(byTestId(page, 'title-block')).toContainText(FIRST);
   });
 
-  test('S10 (несколько кликов): схема, затем «К проектам» — выполняется последний, экран проектов', async ({
+  test('several clicks: a schema, then "Back to projects": the last one wins, projects screen', async ({
     page,
   }) => {
     await start(page);
@@ -774,7 +774,7 @@ test.describe('SSD-382 уход во время записи имени по blu
 
 // The name write ends BETWEEN press and release (no storage delay, as in Tauri, and a person holds the button). The
 // button is held until the write shows in the list. A click runs after the write; a failed write keeps the field.
-test.describe('SSD-382 запись кончается между нажатием и отпусканием (проверка SSD-383)', () => {
+test.describe('the write ends between press and release', () => {
   const back = (page: Page) => byTestId(page, 'btn-back');
   const projectRow = (page: Page) => byTestId(page, 'project-row').filter({ hasText: PROJECT });
   const failed = (page: Page) =>
@@ -788,7 +788,7 @@ test.describe('SSD-382 запись кончается между нажатие
     const box = await target.boundingBox();
 
     if (box === null) {
-      throw new Error('цель клика не видна');
+      throw new Error('the click target is not visible');
     }
 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -809,7 +809,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await setDelay(page, 0);
   }
 
-  test('D1a (E1, задержка 0, обычный клик): «+», ввод, клик по другой схеме — схема создана, затем открыта та схема', async ({
+  test('(create, delay 0, plain click): "+", type, click another schema: schema created, then that one opens', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -823,7 +823,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
   });
 
-  test('D1b (E2, задержка 0, обычный клик): «+», ввод, «К проектам» — схема создана, затем экран проектов', async ({
+  test('(projects, delay 0, plain click): "+", type, "Back to projects": schema created, then projects screen', async ({
     page,
   }) => {
     await start(page);
@@ -838,7 +838,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(schemaItems(page)).toHaveText([FIRST, 'Уход']);
   });
 
-  test('D1c (удержание до конца записи): клик по другой схеме — после отпускания открыта та схема', async ({
+  test('(held till the write ends): a click on another schema opens it after release', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -853,7 +853,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
   });
 
-  test('D1e (удержание до конца записи): «К проектам» — после отпускания экран проектов', async ({
+  test('(held till the write ends): "Back to projects" gives the projects screen after release', async ({
     page,
   }) => {
     await start(page);
@@ -867,7 +867,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(byTestId(page, 'title-block')).toHaveCount(0);
   });
 
-  test('D1d (переименование, удержание до конца записи): клик по другой схеме — имя записано, открыта та схема', async ({
+  test('(rename, held till the write ends): a click on another schema: name written, that schema opens', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -884,7 +884,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ новое']);
   });
 
-  test('D2a− (сбой создания, задержка 0): «К проектам» — ухода нет, поле с текстом, ошибка видна', async ({
+  test('(failed create, delay 0): "Back to projects" does not leave, field with text, error visible', async ({
     page,
   }) => {
     await start(page);
@@ -899,7 +899,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(byTestId(page, 'title-block')).toContainText(FIRST);
   });
 
-  test('D2b− (сбой создания, удержание до ошибки): клик по другой схеме — не открыта, поле с текстом, ошибка видна', async ({
+  test('(failed create, held till the error): another schema is not opened, field with text, error visible', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -913,7 +913,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ']);
   });
 
-  test('Q1a (задержка 0, обычный клик): «+», ввод, клик по открытой «Бэ» — создана «Новая», затем снова открыта «Бэ»', async ({
+  test('(delay 0, plain click): "+", type, click on the open "Бэ": "Новая" is created, then "Бэ" opens again', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -930,7 +930,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(schemaItems(page)).toHaveText([FIRST, 'Бэ', 'Новая']);
   });
 
-  test('Q1b (удержание до конца записи): клик по открытой «Бэ» — после отпускания снова открыта «Бэ»', async ({
+  test('(held till the write ends): a click on the open "Бэ" reopens "Бэ" after release', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -944,7 +944,7 @@ test.describe('SSD-382 запись кончается между нажатие
     await expect(item(page, 'Новая')).toHaveAttribute('data-active', 'false');
   });
 
-  test('D4 (отпускание прежнего клика и новое нажатие подряд): новая схема не открывается, пока новое нажатие не отпущено', async ({
+  test('old release then a new press: the new schema does not open until the new press is released', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -995,7 +995,7 @@ test.describe('SSD-382 запись кончается между нажатие
     );
   });
 
-  test('F1 (нажатие без отпускания, затем «+» и Enter с клавиатуры): схема создаётся, не дожидаясь ограничителя 1000 мс', async ({
+  test('a press without release, then "+" and Enter: the schema is created without waiting for the 1000 ms limit', async ({
     page,
   }) => {
     await start(page);
@@ -1017,7 +1017,7 @@ test.describe('SSD-382 запись кончается между нажатие
     expect(ms).toBeLessThan(1000);
   });
 
-  test('F1real (настоящее нажатие на листе без отпускания, сразу «+» и Enter с клавиатуры): схема записана без ожидания отпускания, открыта по отпусканию (SSD-958)', async ({
+  test('a real press on the sheet held, "+" and Enter at once: written without waiting, opened on release', async ({
     page,
   }) => {
     await start(page);
@@ -1030,7 +1030,7 @@ test.describe('SSD-382 запись кончается между нажатие
     const box = await canvasOf(page).boundingBox();
 
     if (box === null) {
-      throw new Error('лист не виден');
+      throw new Error('the sheet is not visible');
     }
 
     await page.mouse.move(box.x + 40, box.y + 40);
@@ -1056,7 +1056,7 @@ test.describe('SSD-382 запись кончается между нажатие
     expect(ms).toBeLessThan(200);
   });
 
-  test('M1 (клавиши при удержании): «+», ввод, нажатие на другую схему, Shift и Ctrl до отпускания — новая схема не открывается до отпускания, затем открыта та схема', async ({
+  test('keys while held: "+", type, press another schema, Shift and Ctrl before release: it opens only after', async ({
     page,
   }) => {
     await startWithSecond(page);
@@ -1066,7 +1066,7 @@ test.describe('SSD-382 запись кончается между нажатие
     const box = await item(page, FIRST).boundingBox();
 
     if (box === null) {
-      throw new Error('цель клика не видна');
+      throw new Error('the click target is not visible');
     }
 
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

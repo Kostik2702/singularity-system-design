@@ -49,7 +49,7 @@ function prototypeClean(page: Page) {
   });
 }
 
-test('С-08 ключ __proto__ в edges: «Contracts file is damaged», прототип не загрязнён, правка листа C не пишет', async ({
+test('a __proto__ key in edges: "Contracts file is damaged", prototype not polluted, a sheet edit writes no C', async ({
   page,
 }) => {
   const raw = `{"formatVersion":1,"schemaId":"x","edges":{"__proto__":[${JSON.stringify(TOKEN)}]}}`;
@@ -76,7 +76,7 @@ test('С-08 ключ __proto__ в edges: «Contracts file is damaged», прот
   expect(await fileText(page, contractsPath)).toBe(contractsBefore);
 });
 
-test('С-08 / С-10 ключ constructor в edges — сирота: список живой связи цел, прототип чист, первая запись C его убирает', async ({
+test('a constructor key in edges is an orphan: the live edge list is intact, the first write of C removes it', async ({
   page,
 }) => {
   const ghost = createHttpEntry('c_ghost', { title: 'Ghost call' });

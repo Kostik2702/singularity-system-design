@@ -154,11 +154,11 @@ async function allOps(world: World, project: Project, id: string) {
 
 // Pairs whose contracts files are one name by hand: stem + ".contracts.json", folded NFC + case (ß = ss on APFS)
 const PAIRS: Array<[string, string, string, Array<'memory' | 'disk'>]> = [
-  ['C1 a.json + a', 'schemas/a.json', 'schemas/a', ['memory', 'disk']],
-  ['C2 straße.json + strasse', 'schemas/straße.json', 'schemas/strasse', ['memory', 'disk']],
-  ['C3 STRAẞE.json + strasse', 'schemas/STRAẞE.json', 'schemas/strasse', ['memory', 'disk']],
-  ['C4 café.json NFC + café NFD', `schemas/${NFC}.json`, `schemas/${NFD}`, ['memory', 'disk']],
-  ['C5 A + a.json', 'schemas/A', 'schemas/a.json', ['memory', 'disk']],
+  ['a.json + a', 'schemas/a.json', 'schemas/a', ['memory', 'disk']],
+  ['straße.json + strasse', 'schemas/straße.json', 'schemas/strasse', ['memory', 'disk']],
+  ['STRAẞE.json + strasse', 'schemas/STRAẞE.json', 'schemas/strasse', ['memory', 'disk']],
+  ['café.json NFC + café NFD', `schemas/${NFC}.json`, `schemas/${NFD}`, ['memory', 'disk']],
+  ['A + a.json', 'schemas/A', 'schemas/a.json', ['memory', 'disk']],
 ];
 
 function contractsPathOf(file: string) {
@@ -169,7 +169,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
   for (const kind of kinds) {
     describe(`[${kind}] ${label}`, () => {
       for (const isReversed of [false, true]) {
-        it(`both entries refused before any read or write${isReversed ? ' (C6 order reversed)' : ''}`, async () => {
+        it(`both entries refused before any read or write${isReversed ? ' (order reversed)' : ''}`, async () => {
           const world = await createWorld(kind);
           const files = isReversed ? [fileB, fileA] : [fileA, fileB];
           const project = await projectWith(world, files);
@@ -209,7 +209,7 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
       }
 
       for (const gone of [0, 1] as const) {
-        it(`R1 after the refusal, deleting entry #${gone} keeps C of the other; it then reads, writes and reloads C`, async () => {
+        it(`after the refusal, deleting entry #${gone} keeps C of the other; it then reads, writes and reloads C`, async () => {
           const world = await createWorld(kind);
           const { adapter } = world;
           const project = await projectWith(world, [fileA, fileB]);
@@ -256,8 +256,8 @@ for (const [label, fileA, fileB, kinds] of PAIRS) {
 }
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] SSD-509 neighbours`, () => {
-    it('C7 three entries a.json, a, A: each refused, owner is one of the other two', async () => {
+  describe(`[${kind}] neighbours`, () => {
+    it('three entries a.json, a, A: each refused, owner is one of the other two', async () => {
       const world = await createWorld(kind);
       // On APFS "a" and "A" are one schema file; the manifest still lists three entries
       const project = await projectWith(world, ['schemas/a.json', 'schemas/a', 'schemas/A']);
@@ -280,7 +280,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(io(world)).toEqual([]);
     });
 
-    it('N1 a.json + b: no pair, both read and write as before', async () => {
+    it('a.json + b: no pair, both read and write as before', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json', 'schemas/b']);
       const [entryA, edgeBox] = project.manifest.schemas;
@@ -310,7 +310,7 @@ for (const kind of ['memory', 'disk'] as const) {
       ]);
     });
 
-    it('N2 a single entry a.json is not its own twin', async () => {
+    it('a single entry a.json is not its own twin', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json']);
       const id = project.manifest.schemas[0]!.id;
@@ -325,7 +325,7 @@ for (const kind of ['memory', 'disk'] as const) {
       unwrap(await setAsideContracts({ adapter: world.adapter, project }, id, clockAt(LATER_DAY)));
     });
 
-    it('N3 schemas/a.json + schemas/sub/a: different folders, different C, no conflict', async () => {
+    it('schemas/a.json + schemas/sub/a: different folders, different C, no conflict', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json', 'schemas/sub/a']);
 
@@ -336,7 +336,7 @@ for (const kind of ['memory', 'disk'] as const) {
       }
     });
 
-    it('N4 old conflict (C is the schema file of another entry) has no clash field', async () => {
+    it('old conflict (C is the schema file of another entry) has no clash field', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/x.json', 'schemas/x.contracts.json']);
       const [schemaX, schemaZ] = project.manifest.schemas;
@@ -350,7 +350,7 @@ for (const kind of ['memory', 'disk'] as const) {
       });
     });
 
-    it('N5 x.json + x + x.contracts.json: the schema-file clash wins for both twins (no clash field)', async () => {
+    it('x.json + x + x.contracts.json: the schema-file clash wins for both twins (no clash field)', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, [
         'schemas/x.json',
@@ -368,7 +368,7 @@ for (const kind of ['memory', 'disk'] as const) {
       }
     });
 
-    it('N6 repeated triggers: the same refusal three times, still no I/O and no new file', async () => {
+    it('repeated triggers: the same refusal three times, still no I/O and no new file', async () => {
       const world = await createWorld(kind);
       const project = await projectWith(world, ['schemas/a.json', 'schemas/a']);
       const id = project.manifest.schemas[0]!.id;
@@ -409,8 +409,8 @@ describe('[disk] exploratory: what the disk itself folds', () => {
   // One file on APFS; on ext4 nothing is there under the other name. On either disk the written file stays,
   // byte for byte, under its own name and is the only entry.
   it.each([
-    ['X1 case', 'A.contracts.json', 'a.contracts.json'],
-    ['X1 NFD / NFC', `${NFD}.contracts.json`, `${NFC}.contracts.json`],
+    ['case', 'A.contracts.json', 'a.contracts.json'],
+    ['NFD / NFC', `${NFD}.contracts.json`, `${NFC}.contracts.json`],
   ])(
     '%s: a file written under one name is read under the other as the disk folds them, and stays as it was',
     async (_label, left, right) => {

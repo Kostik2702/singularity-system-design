@@ -145,9 +145,9 @@ function onYield(listener: (count: number) => void | Promise<void>) {
   (globalThis as { scheduler?: unknown }).scheduler = { yield: async () => listener(++count) };
 }
 
-describe('T517-P edit during a sliced write', () => {
+describe('edit during a sliced write', () => {
   for (const step of [1, 3, 6]) {
-    it(`T517-P1.${step} an edit at yield ${step} of 6: no "saved" for the old revision; the final disk is the edit`, async () => {
+    it(`${step}: an edit at yield ${step} of 6: no "saved" for the old revision; the final disk is the edit`, async () => {
       mockSlowClock();
       const { persistence, marked, edit, schemaId, written, seen, storage, contractsPath } =
         await setup();
@@ -172,7 +172,7 @@ describe('T517-P edit during a sliced write', () => {
     });
   }
 
-  it('T517-P2 several edits during one write (yields 1, 2, 5): one more write with the last one, marked once', async () => {
+  it('several edits during one write (yields 1, 2, 5): one more write with the last one, marked once', async () => {
     mockSlowClock();
     const { persistence, marked, edit, schemaId, written, storage, contractsPath } = await setup();
 
@@ -197,7 +197,7 @@ describe('T517-P edit during a sliced write', () => {
     expect(await storage.readText(contractsPath)).toBe(serializeContracts(docOf(schemaId, 'v3')));
   });
 
-  it('T517-P3 the write fails after a yield and an edit: error, nothing marked, disk unchanged', async () => {
+  it('the write fails after a yield and an edit: error, nothing marked, disk unchanged', async () => {
     mockSlowClock();
     const { persistence, marked, edit, storage, contractsPath } = await setup();
     const read = () =>
@@ -224,7 +224,7 @@ describe('T517-P edit during a sliced write', () => {
     expect(persistence.hasSettledContracts()).toBe(false);
   });
 
-  it('T517-P4 undo back to the saved content during the write (a new revision): not marked for the old one', async () => {
+  it('undo back to the saved content during the write (a new revision): not marked for the old one', async () => {
     mockSlowClock();
     const { persistence, marked, edit, schemaId, written } = await setup();
 
@@ -245,7 +245,7 @@ describe('T517-P edit during a sliced write', () => {
     expect(persistence.status).toBe('saved');
   });
 
-  it('T517-P5 control: no edit -> one write, marked for rev 1, status saved', async () => {
+  it('control: no edit → one write, marked for rev 1, status saved', async () => {
     mockSlowClock();
     const { persistence, marked, written } = await setup();
 

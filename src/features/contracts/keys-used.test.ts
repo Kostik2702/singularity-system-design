@@ -32,8 +32,8 @@ const used = new Set(
   ),
 );
 
-describe('ключи, которые вид контрактов читает литералом, есть во всех языках', () => {
-  it('найдено заметное число ключей (контроль, что поиск не пуст)', () => {
+describe('the keys the contracts view reads as literals exist in all languages', () => {
+  it('a noticeable number of keys is found (control that the search is not empty)', () => {
     expect(used.size).toBeGreaterThan(80);
     expect(used.has('queue.renameQuestion')).toBe(true);
   });
@@ -43,7 +43,7 @@ describe('ключи, которые вид контрактов читает л
     ['ru', ru],
     ['uk', uk],
   ] as const) {
-    it(`${language}: каждый ключ существует`, () => {
+    it(`${language}: every key exists`, () => {
       const keys = new Set(flatten(bundle));
 
       expect([...used].filter((key) => !has(keys, key))).toEqual([]);

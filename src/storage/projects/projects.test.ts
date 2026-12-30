@@ -1810,7 +1810,7 @@ describe('a project.json changed by another writer since this copy was read', ()
   });
 });
 
-describe('a schema that another writer deleted, moved or gave the name of (SSD-789)', () => {
+describe('a schema that another writer deleted, moved or gave the name of', () => {
   const MANIFEST = '/projects/chat-app/project.json';
   const DIR = '/projects/chat-app';
 
@@ -2224,7 +2224,7 @@ interface Hook {
   at: number[];
 }
 
-describe('project.json names another file by the second read of an operation (SSD-789, FR-19)', () => {
+describe('project.json names another file by the second read of an operation', () => {
   const DIR = '/projects/chat-app';
   const MANIFEST = `${DIR}/project.json`;
 
@@ -2543,30 +2543,27 @@ describe('project.json names another file by the second read of an operation (SS
     ],
   ];
 
-  it.each(TAKEN)(
-    'a rename, its path %s after the write: that file as it was (FR-21)',
-    async (_, act) => {
-      const fixture = await two();
-      const { storage, project, schemaX } = fixture;
-      let theirs = '';
+  it.each(TAKEN)('a rename, its path %s after the write: that file as it was', async (_, act) => {
+    const fixture = await two();
+    const { storage, project, schemaX } = fixture;
+    let theirs = '';
 
-      around(storage, { when: 'after the write', file: 'schemas/x.json' }, async () => {
-        await act(fixture);
-        theirs = await textOf(storage, 'schemas/x.json');
-      });
+    around(storage, { when: 'after the write', file: 'schemas/x.json' }, async () => {
+      await act(fixture);
+      theirs = await textOf(storage, 'schemas/x.json');
+    });
 
-      unwrap(
-        await renameSchema(
-          { adapter: storage, project },
-          { schemaId: schemaX.id, name: 'New' },
-          clockAt(FOURTH_DAY),
-        ),
-      );
+    unwrap(
+      await renameSchema(
+        { adapter: storage, project },
+        { schemaId: schemaX.id, name: 'New' },
+        clockAt(FOURTH_DAY),
+      ),
+    );
 
-      expect(await storage.inner.exists(`${DIR}/schemas/x.json`)).toBe(true);
-      expect(await textOf(storage, 'schemas/x.json')).toBe(theirs);
-    },
-  );
+    expect(await storage.inner.exists(`${DIR}/schemas/x.json`)).toBe(true);
+    expect(await textOf(storage, 'schemas/x.json')).toBe(theirs);
+  });
 
   it.each<[string, string | null]>([
     ['is of another schema', SCHEMA_Q_TEXT],
@@ -2574,7 +2571,7 @@ describe('project.json names another file by the second read of an operation (SS
     ['is not JSON', 'half'],
     ['is gone', null],
   ])(
-    'a rename refused by the write of project.json, the file %s by then: left so (FR-21)',
+    'a rename refused by the write of project.json, the file %s by then: left so',
     async (_, there) => {
       const { storage, project, schemaX } = await two();
 
@@ -2604,7 +2601,7 @@ describe('project.json names another file by the second read of an operation (SS
     },
   );
 
-  it('a rename refused, its file cannot be read by then: not written over (FR-21)', async () => {
+  it('a rename refused, its file cannot be read by then: not written over', async () => {
     const { storage, project, schemaX } = await two();
     const path = `${DIR}/schemas/x.json`;
 
@@ -2642,7 +2639,7 @@ describe('project.json names another file by the second read of an operation (SS
   const manifestReads = (storage: Storage): number =>
     storage.log.filter((call) => call.op === 'readText' && call.path === MANIFEST).length;
 
-  it.each(WHEN)('a save, X deleted %s: back with its file and the edit (FR-19)', async (when) => {
+  it.each(WHEN)('a save, X deleted %s: back with its file and the edit', async (when) => {
     const fixture = await two();
     const { storage, project, schemaX } = fixture;
 
@@ -2664,7 +2661,7 @@ describe('project.json names another file by the second read of an operation (SS
     expect((await schemaAt(storage, 'schemas/x.json')).kind).toBe('edit');
   });
 
-  it('a rename, X deleted after the write: not_found, neither an entry nor a file (FR-19)', async () => {
+  it('a rename, X deleted after the write: not_found, neither an entry nor a file', async () => {
     const fixture = await two();
     const { storage, project, schemaX, schemaZ } = fixture;
 
@@ -2681,7 +2678,7 @@ describe('project.json names another file by the second read of an operation (SS
     expect(await files(storage)).toEqual(['z.json']);
   });
 
-  it('X deleted again during the repeat: io on project.json, one repeat (FR-19)', async () => {
+  it('X deleted again during the repeat: io on project.json, one repeat', async () => {
     const fixture = await two();
     const { storage, project, schemaX } = fixture;
     const all = await entries(storage);
@@ -2714,7 +2711,7 @@ describe('project.json names another file by the second read of an operation (SS
   };
 
   it.each(['save', 'rename'])(
-    'a %s, the entry lost after the write, the file there: it comes back, one pass (FR-19)',
+    'a %s, the entry lost after the write, the file there: it comes back, one pass',
     async (operation) => {
       const fixture = await two();
       const { storage, project, schemaX } = fixture;
@@ -2741,7 +2738,7 @@ describe('project.json names another file by the second read of an operation (SS
   );
 
   it.each(['save', 'rename'])(
-    'a %s, the entry lost and its file of another by then: that file as it was (FR-19)',
+    'a %s, the entry lost and its file of another by then: that file as it was',
     async (operation) => {
       const fixture = await two();
       const { storage, project, schemaX, schemaZ } = fixture;
@@ -2776,7 +2773,7 @@ describe('project.json names another file by the second read of an operation (SS
     },
   );
 
-  it('a rename refused, the file is of X in a newer format by then: not put back (FR-21)', async () => {
+  it('a rename refused, the file is of X in a newer format by then: not put back', async () => {
     const { storage, project, schemaX } = await two();
     const newer = JSON.stringify({ ...schemaX, formatVersion: 99 });
 
@@ -2795,7 +2792,7 @@ describe('project.json names another file by the second read of an operation (SS
     expect(await textOf(storage, 'schemas/x.json')).toBe(newer);
   });
 
-  it('an entry gone before the first read: no repeat, two reads of project.json (FR-7)', async () => {
+  it('an entry gone before the first read: no repeat, two reads of project.json', async () => {
     const fixture = await two();
     const { storage, project, schemaX } = fixture;
 
@@ -2814,7 +2811,7 @@ describe('project.json names another file by the second read of an operation (SS
     expect((await entries(storage)).map((listedEntry) => listedEntry.id)).toContain(schemaX.id);
   });
 
-  describe('the contracts file of X is the schema file of another (FR-7, FR-8)', () => {
+  describe('the contracts file of X is the schema file of another', () => {
     /** Q holds `schemas/x.contracts.json` as its schema file; the entry of X was rolled back. */
     async function rolledBack() {
       const made = await two();
@@ -2892,7 +2889,7 @@ describe('project.json names another file by the second read of an operation (SS
   });
 });
 
-describe('the id inside the schema file, with the entry whole (SSD-829)', () => {
+describe('the id inside the schema file, with the entry whole', () => {
   const MANIFEST = '/projects/chat-app/project.json';
 
   async function createWorld() {
@@ -3056,7 +3053,7 @@ interface CallPoint {
 }
 
 // `isSchemaWritten` is said exactly when this save wrote a file of the schema and then failed.
-describe('saveSchema tells whether the schema file was written before it failed (SSD-828)', () => {
+describe('saveSchema tells whether the schema file was written before it failed', () => {
   const DIR = '/projects/chat-app';
   const MANIFEST = `${DIR}/project.json`;
 
@@ -3380,7 +3377,7 @@ class TempFileStorage extends MemoryStorage {
   }
 }
 
-describe('the cleanup at open and a write of the project started after the open (SSD-805)', () => {
+describe('the cleanup at open and a write of the project started after the open', () => {
   it.each([
     ['the read of project.json', 'readText', '/projects/chat-app/project.json'],
     ['the listing of the project folder', 'list', '/projects/chat-app'],

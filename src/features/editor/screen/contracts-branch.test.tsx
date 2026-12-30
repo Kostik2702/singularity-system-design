@@ -132,7 +132,7 @@ describe('the export dialog gets the contracts of the open schema in both views 
     expect(await titleOf()).toBe('On disk');
   });
 
-  it('contracts view: the unsaved edit of the open document (S-17.13)', async () => {
+  it('contracts view: the unsaved edit of the open document', async () => {
     await open();
     fireEvent.click(screen.getByTestId('pick-e1'));
     fireEvent.click(screen.getByTestId('contracts-entry'));

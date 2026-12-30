@@ -111,7 +111,7 @@ describe('syncContractCounts', () => {
     });
   });
 
-  describe('the listed edges only (NFR-06)', () => {
+  describe('the listed edges only', () => {
     const EDGES = 500;
 
     function bigEdge(i: number) {

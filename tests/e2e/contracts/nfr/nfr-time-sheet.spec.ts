@@ -79,7 +79,7 @@ async function addProject(page: Page, name: string, fixture: FixtureName): Promi
       !entry.path.endsWith('.contracts.json'),
   );
 
-  expect(written.length, 'запись файла новой схемы').toBe(1);
+  expect(written.length, 'write of the new schema file').toBe(1);
   const schema = written[0]!.path;
 
   PATHS[name] = { schema, contracts: schema.replace(/\.json$/, '.contracts.json') };
@@ -205,7 +205,7 @@ async function actSample(page: Page, act: Act, { index, tag }: Sample): Promise<
 
     expect(
       Math.abs(after.x - before.x) + Math.abs(after.y - before.y),
-      'узел сдвинулся',
+      'the node moved',
     ).toBeGreaterThan(20);
     await saved(page);
 
@@ -300,7 +300,7 @@ async function ratioVerdict(
   console.log(
     `${name} series=2 base=${JSON.stringify(second.base.map(Math.round))} cand=${JSON.stringify(second.cand.map(Math.round))} verdict pooled ratio=${ratio.toFixed(3)} limit=${limit}`,
   );
-  expect(ratio, `${what}, две серии`).toBeLessThanOrEqual(limit);
+  expect(ratio, `${what}, two series`).toBeLessThanOrEqual(limit);
 }
 
 async function samples(count: number, one: (index: number) => Promise<number>): Promise<number[]> {
@@ -337,22 +337,24 @@ test.beforeEach(async ({ page }) => {
 });
 
 const ACTS: [Act, string][] = [
-  ['drag', 'перетаскивания узла'],
-  ['select', 'выделения узла и связи'],
-  ['type', 'посимвольного ввода имени'],
+  ['drag', 'of node dragging'],
+  ['select', 'of node and edge selection'],
+  ['type', 'of typing a name character by character'],
 ];
 
 for (const isHeld of [false, true]) {
   for (const [act, label] of ACTS) {
-    const when = isHeld ? 'после входа с правкой (документ C удержан)' : 'до входа в контракты';
+    const when = isHeld
+      ? 'after entry with an edit (document C held)'
+      : 'before entering contracts';
 
-    test(`NFR-01 busy ${label} на PERF500-C ≤ +10 % к PERF500, ${when}`, async ({ page }) => {
+    test(`busy time ${label} on PERF500-C ≤ +10 % of PERF500, ${when}`, async ({ page }) => {
       await ratioVerdict(
         page,
         {
           name: `NFR-01 ${act}${isHeld ? ' held' : ''}`,
           limit: RATIO.nfr01,
-          what: `NFR-01 ${label}: busy PERF500-C / PERF500`,
+          what: `${label}: busy PERF500-C / PERF500`,
         },
         (seriesNumber) =>
           alternated(seriesNumber, PLANS[act][seriesNumber - 1]!, async (name, count, block) => {
@@ -379,10 +381,10 @@ for (const isHeld of [false, true]) {
   }
 }
 
-test('NFR-18 открытие PERF500-C ≤ +15 % к открытию PERF500', async ({ page }) => {
+test('opening PERF500-C ≤ +15 % of opening PERF500', async ({ page }) => {
   await ratioVerdict(
     page,
-    { name: 'NFR-18 open', limit: RATIO.nfr18, what: 'NFR-18 открытие PERF500-C / PERF500' },
+    { name: 'NFR-18 open', limit: RATIO.nfr18, what: 'opening PERF500-C / PERF500' },
     async (seriesNumber) => {
       const base: number[] = [];
       const cand: number[] = [];
@@ -404,7 +406,7 @@ test('NFR-18 открытие PERF500-C ≤ +15 % к открытию PERF500', 
               (await takeLog(page)).filter(
                 (entry) => entry.path === PATHS[WITH_CONTRACTS]!.contracts,
               ),
-              'NFR-18: открытие не трогает файл C',
+              'opening does not touch file C',
             ).toEqual([]);
           }
 
@@ -419,8 +421,10 @@ test('NFR-18 открытие PERF500-C ≤ +15 % к открытию PERF500', 
   );
 });
 
-test('NFR-05 «К схеме» → лист готов ≤ 110 % открытия той же схемы PERF500-C', async ({ page }) => {
-  const verdict = { name: 'NFR-05 back', limit: RATIO.nfr05, what: 'NFR-05 «К схеме» / открытие' };
+test('"Back to schema" → sheet ready ≤ 110 % of opening the same PERF500-C schema', async ({
+  page,
+}) => {
+  const verdict = { name: 'NFR-05 back', limit: RATIO.nfr05, what: '"Back to schema" / opening' };
 
   await ratioVerdict(page, verdict, async () => {
     const base: number[] = [];
@@ -441,9 +445,9 @@ test('NFR-05 «К схеме» → лист готов ≤ 110 % открыти�
 });
 
 for (const isHeld of [false, true]) {
-  const state = isHeld ? 'контракты загружены и чисты' : 'контракты не загружены';
+  const state = isHeld ? 'contracts loaded and clean' : 'contracts not loaded';
 
-  test(`NFR-21а автосохранение правки схемы на PERF500-C (${state}): C не пишется, busy ≤ 110 % к PERF500`, async ({
+  test(`autosave of a schema edit on PERF500-C (${state}): C is not written, busy ≤ 110 % of PERF500`, async ({
     page,
   }) => {
     const side = async (name: string, count: number): Promise<number[]> => {
@@ -465,10 +469,10 @@ for (const isHeld of [false, true]) {
         const log = await takeLog(page);
         const writes = log.filter((entry) => entry.op === 'writeText').map((entry) => entry.path);
 
-        expect(writes, `NFR-21а ${name}: записан файл схемы`).toContain(PATHS[name]!.schema);
+        expect(writes, `${name}: the schema file is written`).toContain(PATHS[name]!.schema);
         expect(
           log.filter((entry) => entry.path.endsWith('.contracts.json')),
-          `NFR-21а ${name}: файл контрактов не читается и не пишется`,
+          `${name}: the contracts file is neither read nor written`,
         ).toEqual([]);
         console.log(
           `NFR-21a ${name} k=${index} writes=${JSON.stringify(writes)} longest=${sample.longest}`,
@@ -487,7 +491,7 @@ for (const isHeld of [false, true]) {
       {
         name: `NFR-21a${isHeld ? ' held' : ''}`,
         limit: RATIO.nfr21a,
-        what: `NFR-21а busy автосохранения PERF500-C / PERF500 (${state})`,
+        what: `autosave busy time PERF500-C / PERF500 (${state})`,
       },
       (seriesNumber) => alternated(seriesNumber, PLANS.autosave[seriesNumber - 1]!, side),
     );

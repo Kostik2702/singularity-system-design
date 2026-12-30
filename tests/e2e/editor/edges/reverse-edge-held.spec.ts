@@ -88,10 +88,8 @@ async function tipOf(page: Page, element: Locator): Promise<string | null> {
   return page.getByRole('tooltip').textContent();
 }
 
-test.describe('SSD-770: кнопки истории, пока разворот ждёт чтения', () => {
-  test('S-1: приглушены (0.5), не disabled; имя, подсказка и сочетание прежние', async ({
-    page,
-  }) => {
+test.describe('history buttons while a reversal waits for a read', () => {
+  test('dimmed (0.5), not disabled; name, tooltip and shortcut unchanged', async ({ page }) => {
     await openWithSteps(page);
     const both = [visibleUndoButton(page), redoButton(page)];
     const before: unknown[] = [];
@@ -118,11 +116,11 @@ test.describe('SSD-770: кнопки истории, пока разворот �
   });
 
   for (const [name, way] of [
-    ['Undo', 'мышь'],
+    ['Undo', 'mouse'],
     ['Undo', 'Enter'],
     ['Redo', 'Space'],
   ] as const) {
-    test(`S-2: ${name}, ${way} — ни шага, ни сообщения; после ожидания то же нажатие делает шаг`, async ({
+    test(`${name}, ${way}: no step, no message; after the wait the same press makes a step`, async ({
       page,
     }) => {
       // A damaged file makes the reversal fail, so both steps survive the wait.
@@ -132,7 +130,7 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       });
       const element = name === 'Undo' ? visibleUndoButton(page) : redoButton(page);
       const press = async () => {
-        if (way === 'мышь') {
+        if (way === 'mouse') {
           const box = (await element.boundingBox())!;
 
           await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -168,7 +166,7 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     });
   }
 
-  test('S-6: Tab доводит до приглушённой «Отменить», фокус переживает конец чтения, Enter отменяет разворот', async ({
+  test('Tab reaches the dimmed "Undo", focus survives the end of the read, Enter undoes the reversal', async ({
     page,
   }) => {
     await openWithSteps(page);
@@ -180,7 +178,7 @@ test.describe('SSD-770: кнопки истории, пока разворот �
       isReached = await focused(visibleUndoButton(page));
     }
 
-    expect(isReached, 'Tab дошёл до «Отменить»').toBe(true);
+    expect(isReached, 'Tab reached "Undo"').toBe(true);
     await expectHeld(visibleUndoButton(page));
 
     // The focus must not leave the button while it waits or after.
@@ -197,7 +195,7 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     await expect(nodeByName(page, 'Pay')).toHaveCount(1);
   });
 
-  test('S-8: код контрактов не пришёл (сеть) — кнопки снова доступны, сказано об отказе', async ({
+  test('the contracts code did not arrive (network): the buttons are available again, the refusal is told', async ({
     page,
   }) => {
     let fail!: () => void;
@@ -227,7 +225,7 @@ test.describe('SSD-770: кнопки истории, пока разворот �
     await expect(nodeByName(page, 'Billing')).toHaveCount(1);
   });
 
-  test('рядом: «Сохранить» и «Экспорт» во время ожидания доступны и работают', async ({ page }) => {
+  test('nearby: "Save" and "Export" are available and work during the wait', async ({ page }) => {
     await openWithSteps(page);
     await expectState(page, 'dirty');
     await reverseSlowly(page, 4000);
@@ -246,9 +244,7 @@ test.describe('SSD-770: кнопки истории, пока разворот �
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`S-12: axe, верхняя панель во время ожидания, тема ${theme}: нет нарушений`, async ({
-      page,
-    }) => {
+    test(`axe, top bar during the wait, ${theme} theme: no violations`, async ({ page }) => {
       await openWithSteps(page);
       await openSettings(page, 'en');
       await chooseTheme(page, 'en', theme);

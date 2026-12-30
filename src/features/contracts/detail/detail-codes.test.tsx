@@ -12,7 +12,7 @@ function shown(form: string, errors: readonly Record<string, unknown>[]): unknow
     .flatMap((item) => (item.kind === 'codes' ? item.rows.map((row) => row.code) : []));
 }
 
-describe('error keys of the form in the detail (SSD-803)', () => {
+describe('error keys of the form in the detail', () => {
   const FOREIGN = [404, '404', null, { a: 1 }, ['NOT_FOUND'], true];
 
   for (const form of ['data', 'async', 'websocket', 'generic']) {
@@ -43,7 +43,7 @@ function outcomes(contract: Record<string, unknown>, key: string): string[] {
     .flatMap((item) => (item.kind === 'outcome' ? [`${item.code} ${item.description}`] : []));
 }
 
-describe('HTTP responses in the detail (SSD-814)', () => {
+describe('HTTP responses in the detail', () => {
   const responses = [
     { id: 'a', status: 401 },
     { id: 'b', status: 200, description: 'первый' },
@@ -61,7 +61,7 @@ describe('HTTP responses in the detail (SSD-814)', () => {
   });
 });
 
-describe('empty rows in the detail (SSD-833)', () => {
+describe('empty rows in the detail', () => {
   it('a response with nothing filled in is not shown, any one filled part keeps it', () => {
     const blank = { id: 'x', description: ' \n ', headers: [], body: [], example: '  ' };
 

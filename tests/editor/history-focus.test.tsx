@@ -222,7 +222,7 @@ function watchAnnouncements() {
   return { said, observer };
 }
 
-describe('S-2: a press without a step does nothing', () => {
+describe('a press without a step does nothing', () => {
   it.each(IDS)(
     '%s: the document, the history, "unsaved", the announcement, the writes',
     async (id) => {
@@ -259,7 +259,7 @@ describe('S-2: a press without a step does nothing', () => {
   );
 });
 
-describe('S-4: a new step brings the button back without moving the focus', () => {
+describe('a new step brings the button back without moving the focus', () => {
   it.each(IDS)('%s: the same element, still focused, Enter makes the step', async (id) => {
     const { user } = await open(false);
 
@@ -344,7 +344,7 @@ function topBarProps(reasons: Reasons, { onStep, onOther }: Presses): TopBarProp
   };
 }
 
-describe('S-5: the reasons to be off do not cancel each other', () => {
+describe('the reasons to be off do not cancel each other', () => {
   // Step, waits, hint -> aria-disabled, aria-description, steps made by a click
   const ROWS = [
     { hasStep: true, isWaiting: false, hasHint: false, aria: null, said: null, made: 1 },
@@ -395,7 +395,7 @@ describe('S-5: the reasons to be off do not cancel each other', () => {
   });
 });
 
-describe('S-7: a neighbour action brings the person back to the same button', () => {
+describe('a neighbour action brings the person back to the same button', () => {
   async function undone() {
     const world = await open(false);
 

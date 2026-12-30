@@ -27,7 +27,7 @@ async function jsonFiles(dir: string): Promise<string[]> {
   return out;
 }
 
-describe('K1.2 serializeSchema with contractCount (FR-95)', () => {
+describe('serializeSchema with contractCount', () => {
   it('contractCount is the last edge key; without it the text is the same minus that one line', async () => {
     const files = await jsonFiles(path.resolve(__dirname, '../../fixtures'));
     let done = 0;
@@ -83,7 +83,7 @@ describe('K1.2 serializeSchema with contractCount (FR-95)', () => {
   });
 });
 
-describe('K2 serializeContracts', () => {
+describe('serializeContracts', () => {
   const expected = `{
   "formatVersion": 1,
   "schemaId": "s",
@@ -103,7 +103,7 @@ describe('K2 serializeContracts', () => {
 }
 `;
 
-  it('K2.2/K2.3 edges by code units (integer-like keys are not first-by-number), unknown top keys after known', () => {
+  it('edges by code units (integer-like keys are not first-by-number), unknown top keys after known', () => {
     const doc = {
       zeta: 1,
       edges: { e_b: [], '10': [], é: [], '9': [], Z: [], a: [] },
@@ -115,7 +115,7 @@ describe('K2 serializeContracts', () => {
     expect(serializeContracts(doc as never)).toBe(expected);
   });
 
-  it('K2.1 deterministic and independent of insertion order', () => {
+  it('deterministic and independent of insertion order', () => {
     const items = {
       formatVersion: 1,
       schemaId: 's',
@@ -128,7 +128,7 @@ describe('K2 serializeContracts', () => {
     expect(serializeContracts(items as never)).toBe(serializeContracts(items as never));
   });
 
-  it('K2.3b unknown key inside a contract goes after the known ones; K2.4 parse(serialize) round trip', () => {
+  it('unknown key inside a contract goes after the known ones; parse(serialize) round trip', () => {
     const doc = {
       formatVersion: 1 as const,
       schemaId: 's',

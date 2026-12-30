@@ -31,8 +31,8 @@ function two(): Record<string, Contract[]> {
   };
 }
 
-describe('вид контрактов: уровни, Esc, фокус, объявления', () => {
-  it('список: счётчик, строки с доступным именем, первая строка в фокусе, одно объявление', async () => {
+describe('contracts view: levels, Esc, focus, announcements', () => {
+  it('list: the counter, rows with an accessible name, the first row focused, one announcement', async () => {
     const view = mount(newStore([...nodes], [...edges], two()), selection);
 
     expect(await screen.findByText('2 contracts')).toBeTruthy();
@@ -50,7 +50,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     view.unmount();
   });
 
-  it('строка открывает деталь (фокус на заголовок), Esc ведёт к списку на ту же строку, Esc в списке - onExit', async () => {
+  it('a row opens the detail (title focused), Esc leads to the list on the same row, Esc in the list calls onExit', async () => {
     const user = userEvent.setup();
     const view = mount(newStore([...nodes], [...edges], two()), selection);
 
@@ -74,7 +74,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(view.onExit).toHaveBeenCalledTimes(1);
   });
 
-  it('Esc в поле ввода и при открытом выпадающем списке не уводит (S-03.5, S-19.2)', async () => {
+  it('Esc in an input field and with an open dropdown does not leave', async () => {
     const user = userEvent.setup();
     const view = mount(newStore([...nodes], [...edges], two()), selection);
 
@@ -96,7 +96,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(view.onExit).not.toHaveBeenCalled();
   });
 
-  it('цели запроса фокуса нет в первой отрисовке: её появление позже фокус не переносит (SSD-800)', async () => {
+  it('the focus request target is missing in the first render: its later appearance does not move focus', async () => {
     const user = userEvent.setup();
     const store = newStore([...nodes], [...edges], two());
 
@@ -119,7 +119,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(document.activeElement).toBe(add);
   });
 
-  it('обновление данных не уводит фокус из поля фильтра (SSD-800)', async () => {
+  it('a data update does not take focus out of the filter field', async () => {
     const user = userEvent.setup();
     const store = newStore([...nodes], [...edges], two());
 
@@ -142,7 +142,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(filter.value).toBe('ref');
   });
 
-  it('соседний контракт и позиция; на краях кнопка недоступна', async () => {
+  it('the neighbouring contract and the position; at the ends the button is disabled', async () => {
     const user = userEvent.setup();
 
     mount(newStore([...nodes], [...edges], two()), selection);
@@ -157,7 +157,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(screen.getByRole('button', { name: 'Next contract' })).toHaveProperty('disabled', true);
   });
 
-  it('исчезнувший контракт закрывает деталь: список и одно объявление «Contract deleted» (FR-27)', async () => {
+  it('a vanished contract closes the detail: the list and one "Contract deleted" announcement', async () => {
     const user = userEvent.setup();
     const store = newStore([...nodes], [...edges], two());
 
@@ -173,7 +173,7 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     expect(withinStatus().getByText('Contract deleted')).toBeTruthy();
   });
 
-  it('пустая выборка: пояснение для типа связи и одна кнопка «Добавить контракт» с фокусом (FR-14)', async () => {
+  it('empty selection: an explanation for the edge type and one "Add contract" button with focus', async () => {
     mount(newStore([...nodes], [...edges], { e1: [] }), selection);
     expect(await screen.findByText('No contracts yet')).toBeTruthy();
     expect(screen.getByText(/An HTTP contract is one request/)).toBeTruthy();
@@ -183,14 +183,14 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
     await waitFor(() => expect(document.activeElement).toBe(add));
   });
 
-  it('пустая выборка: фокус на пустом состоянии, не на body (FR-119)', async () => {
+  it('empty selection: focus is on the empty state, not on body', async () => {
     mount(newStore([...nodes], [...edges], { e1: [] }), selection);
     await screen.findByText('No contracts yet');
     await waitFor(() => expect(document.activeElement?.getAttribute('data-focus')).toBe('empty'));
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it('50 контрактов и деталь с 50 полями - не больше 2500 элементов DOM (NFR-02)', async () => {
+  it('50 contracts and a detail with 50 fields: no more than 2500 DOM elements', async () => {
     const many = Array.from({ length: 50 }, (_, i) =>
       http(`c${i}`, {
         title: `T${i}`,
@@ -221,8 +221,8 @@ describe('вид контрактов: уровни, Esc, фокус, объяв
   });
 });
 
-describe('вид контрактов: загрузка и блокировка', () => {
-  it('loading: путь, «К схеме» и шапка сторон сразу, плейсхолдер - не раньше 150 мс, списка нет', async () => {
+describe('contracts view: loading and blocking', () => {
+  it('loading: the path, "Back to schema" and the sides header at once, the placeholder after 150 ms at the earliest, no list', async () => {
     vi.useFakeTimers();
     const view = mount(newStore([...nodes], [...edges], 'loading'), selection);
 
@@ -256,7 +256,7 @@ describe('вид контрактов: загрузка и блокировка'
     expect(screen.getByTestId('contracts-view').dataset['phase']).toBe('loading');
   });
 
-  it('пространство переводов ещё не загружено: в рамке пустой контейнер aria-busy, ни текста, ни плейсхолдера', async () => {
+  it('the translation namespace is not loaded yet: an empty aria-busy container in the frame, no text, no placeholder', async () => {
     const view = mount(newStore([...nodes], [...edges], 'loading'), selection);
     // The first synchronous frame: the `contracts` namespace has not arrived yet
     const pending = screen.getByTestId('contracts-pending');
@@ -294,7 +294,7 @@ describe('вид контрактов: загрузка и блокировка'
   };
 
   it.each(Object.entries(blocks))(
-    'blocked/%s: панель с путём, свой набор кнопок, фокус на заголовке',
+    'blocked/%s: a panel with the path, its own set of buttons, focus on the title',
     async (code, block) => {
       mount(newStore([...nodes], [...edges], block), selection);
       const panel = await screen.findByTestId('contracts-block-text');
@@ -324,7 +324,7 @@ describe('вид контрактов: загрузка и блокировка'
   const UNCHANGED = 'The schema works as before; the contracts file has not been changed.';
 
   it.each(Object.keys(blocks))(
-    'blocked/%s: строка «схема работает как прежде» - кроме newer_version',
+    'blocked/%s: the "schema works as before" line, except for newer_version',
     async (code) => {
       mount(newStore([...nodes], [...edges], blocks[code]!), selection);
       const text = (await screen.findByTestId('contracts-block-text')).textContent ?? '';
@@ -336,7 +336,7 @@ describe('вид контрактов: загрузка и блокировка'
   it.each([
     [1, 'connections have 1 contract, but'],
     [12, 'connections have 12 contracts, but'],
-  ])('blocked/missing: число контрактов в тексте - %s', async (expected, fragment) => {
+  ])('blocked/missing: the number of contracts in the text is %s', async (expected, fragment) => {
     mount(
       newStore([...nodes], [...edges], {
         code: 'missing',
@@ -350,7 +350,7 @@ describe('вид контрактов: загрузка и блокировка'
     expect(text).toContain(fragment);
   });
 
-  it('«Начать заново»: диалог подтверждения, успех - объявление; сбой - строка ошибки и фокус на кнопке', async () => {
+  it('"Start over": a confirmation dialog, success is announced; a failure gives an error line and focuses the button', async () => {
     const user = userEvent.setup();
     const onStartOver = vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ copy: null });
 
@@ -430,7 +430,7 @@ describe('вид контрактов: загрузка и блокировка'
   ];
 
   it.each(TEXTS)(
-    'SSD-715: отказ «Начать заново» из-за нечитаемого project.json (%s) - его текст вместо «проверьте папку»',
+    '"Start over" refused by an unreadable project.json (%s): its text instead of "check the folder"',
     async (_name, { language, reason, text }) => {
       const user = userEvent.setup();
       const onStartOver = vi.fn().mockRejectedValue(refusal(reason));
@@ -471,7 +471,7 @@ describe('вид контрактов: загрузка и блокировка'
       'The file schemas/a.contracts.json was written for another schema.',
     ],
   ] as const)(
-    'SSD-835: "Start over" refused for %s says why, not "check the folder"',
+    '"Start over" refused for %s says why, not "check the folder"',
     async (_name, refusal, text) => {
       const user = userEvent.setup();
       const onStartOver = vi.fn(async (told?: (error: ProjectError) => void) => {
@@ -492,7 +492,7 @@ describe('вид контрактов: загрузка и блокировка'
     },
   );
 
-  it('SSD-715: любая другая причина отказа - прежний текст «Could not start over», с путём файла контрактов', async () => {
+  it('any other refusal reason keeps the former text "Could not start over", with the contracts file path', async () => {
     const user = userEvent.setup();
     const onStartOver = vi.fn().mockResolvedValue(null);
 
@@ -512,7 +512,7 @@ describe('вид контрактов: загрузка и блокировка'
   });
 
   it.each(['corrupt', 'missing'] as const)(
-    'the announcement after «Начать заново» of %s never names the copy (the С-21 strip does)',
+    'the announcement after "Start over" of %s never names the copy (the bar does)',
     async (code) => {
       const user = userEvent.setup();
       const onStartOver = vi
@@ -531,7 +531,7 @@ describe('вид контрактов: загрузка и блокировка'
     },
   );
 
-  it('«Повторить»: onRetry, кнопка «Reading…» и aria-disabled', async () => {
+  it('"Try again": onRetry, the "Reading…" button and aria-disabled', async () => {
     const user = userEvent.setup();
     const onRetry = vi.fn();
 

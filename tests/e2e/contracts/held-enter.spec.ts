@@ -108,7 +108,7 @@ for (const [ids, at, key, left, next] of [
   [['A'], 'A', 'Enter', [], null],
   [['A', 'B', 'C'], 'B', 'NumpadEnter', ['A', 'C'], 'C'],
 ] as const) {
-  test(`S-1 «Удалить» строки ${at} из ${ids.join(', ')}, ${key}: удалён один контракт`, async ({
+  test(`"Delete" on row ${at} of ${ids.join(', ')}, ${key}: one contract is deleted`, async ({
     page,
   }) => {
     await openList(page, [...ids]);
@@ -120,10 +120,12 @@ for (const [ids, at, key, left, next] of [
   });
 }
 
-test.describe('S-2 другая кнопка выполняет одно действие', () => {
+test.describe('another button performs one action', () => {
   test.beforeEach(({ page }) => openList(page, ['A', 'B', 'C']));
 
-  test('«Удалить контракт» в детали: список, деталь соседа не открыта', async ({ page }) => {
+  test('"Delete contract" in the detail: the list, the neighbour\'s detail is not opened', async ({
+    page,
+  }) => {
     await openDetail(page, 'B');
     await buttonNamed(page, 'Delete contract').focus();
     await hold(page);
@@ -132,7 +134,7 @@ test.describe('S-2 другая кнопка выполняет одно дей�
   });
 
   for (const name of [/^Back to list$/, /Web App → Auth Service/]) {
-    test(`${name.source}: список, деталь не открыта снова`, async ({ page }) => {
+    test(`${name.source}: the list, the detail is not opened again`, async ({ page }) => {
       await openDetail(page, 'B');
       await page.getByRole('button', { name }).first().focus();
       await hold(page);
@@ -141,7 +143,7 @@ test.describe('S-2 другая кнопка выполняет одно дей�
     });
   }
 
-  test('«Изменить»: правка включена один раз, фокус в «Путь»', async ({ page }) => {
+  test('"Edit": edit mode turns on once, the focus is in "Path"', async ({ page }) => {
     await openDetail(page, 'B');
     await buttonNamed(page, 'Edit').focus();
     await hold(page);
@@ -150,7 +152,9 @@ test.describe('S-2 другая кнопка выполняет одно дей�
     await expect(field(page, 'Path')).toHaveValue('/B');
   });
 
-  test('«Дублировать» строки: одна копия, её деталь в правке, один шаг', async ({ page }) => {
+  test('"Duplicate" on a row: one copy, its detail in edit mode, one history step', async ({
+    page,
+  }) => {
     await inRow(page, 'B', 'Duplicate').focus();
     await hold(page);
     await expect(editor(page)).toBeVisible();
@@ -161,14 +165,14 @@ test.describe('S-2 другая кнопка выполняет одно дей�
     await expectList(page, ['A', 'B', 'C']);
   });
 
-  test('«›»: показан следующий контракт, не через один', async ({ page }) => {
+  test('"›": the next contract is shown, without skipping one', async ({ page }) => {
     await openDetail(page, 'A');
     await buttonNamed(page, 'Next contract').focus();
     await hold(page);
     await expect(heading(page, 'B')).toBeFocused();
   });
 
-  test('«Отменить» в объявлении, вне вида: контракт вернулся, деталь не открыта', async ({
+  test('"Undo" in the announcement, outside the view: the contract is back, the detail is not opened', async ({
     page,
   }) => {
     await row(page, 'B').focus();
@@ -181,15 +185,15 @@ test.describe('S-2 другая кнопка выполняет одно дей�
   });
 });
 
-for (const how of ['клавиша отпущена', 'окно потеряло фокус, отпускания не было'] as const) {
-  test(`S-3 новое нажатие открывает деталь: ${how}`, async ({ page }) => {
+for (const how of ['the key is released', 'the window lost focus with no release'] as const) {
+  test(`a new press opens the detail: ${how}`, async ({ page }) => {
     await openList(page, ['A', 'B', 'C']);
     await inRow(page, 'B', 'Delete contract').focus();
     await repeats(page, 'Enter', 6);
     await expectList(page, ['A', 'C']);
     await expect(row(page, 'C')).toBeFocused();
 
-    if (how === 'клавиша отпущена') {
+    if (how === 'the key is released') {
       await page.keyboard.up('Enter');
       await page.keyboard.press('Enter');
     } else {
@@ -205,7 +209,9 @@ for (const how of ['клавиша отпущена', 'окно потеряло
   });
 }
 
-test('S-4 «Ниже» строки списка: три шага до края, фокус на той же кнопке', async ({ page }) => {
+test('"Move down" on a list row: three steps to the end, the focus stays on the same button', async ({
+  page,
+}) => {
   await openList(page, ['A', 'B', 'C', 'D']);
   await inRow(page, 'A', 'Move down').focus();
   await hold(page);
@@ -214,7 +220,9 @@ test('S-4 «Ниже» строки списка: три шага до края,
   await expectSteps(page, 3);
 });
 
-test('S-4 «Ниже» поля тела запроса: три шага до края, фокус на той же кнопке', async ({ page }) => {
+test('"Move down" on a request body field: three steps to the end, the focus stays on the same button', async ({
+  page,
+}) => {
   const body = ['A', 'B', 'C', 'D'].map((name) => ({ id: `f_${name}`, name, type: 'string' }));
 
   await openEdit(page, { body });
@@ -238,7 +246,7 @@ test('S-4 «Ниже» поля тела запроса: три шага до к
   await expectSteps(page, 3);
 });
 
-test('S-5 многострочное поле: удержание даёт шесть новых строк', async ({ page }) => {
+test('a multiline field: holding the key adds six new lines', async ({ page }) => {
   await openEdit(page);
   const text = field(page, 'Behavior');
 
@@ -248,7 +256,7 @@ test('S-5 многострочное поле: удержание даёт ше�
   await expect(text).toHaveValue('\n'.repeat(6));
 });
 
-test('S-5 пункт раскрытого списка: одно нажатие выбирает его', async ({ page }) => {
+test('an item of an open dropdown: one press selects it', async ({ page }) => {
   await openEdit(page);
   await combobox(page, 'Method').focus();
   await page.keyboard.press('Enter');
@@ -258,7 +266,7 @@ test('S-5 пункт раскрытого списка: одно нажатие 
   await expect(combobox(page, 'Method')).toHaveText('PUT');
 });
 
-test('S-5 подтверждение в окне «Добавить сообщение»: сообщение создано', async ({ page }) => {
+test('confirming in the "Add message" dialog creates the message', async ({ page }) => {
   await openWorld(page, QUEUE_WORLD);
   await clickEdge(page, 'e_iq');
   await enterContracts(page);
@@ -273,8 +281,8 @@ test('S-5 подтверждение в окне «Добавить сообще
   await expect(field(page, 'Message name')).toHaveValue('');
 });
 
-for (const first of ['нажатие', 'удержание'] as const) {
-  test(`S-5 имя сообщения группы: ${first} задаёт вопрос, новое нажатие подтверждает`, async ({
+for (const first of ['a press', 'a hold'] as const) {
+  test(`a group message name: ${first} raises the question, a new press confirms`, async ({
     page,
   }) => {
     await openWorld(page, QUEUE_WORLD);
@@ -287,7 +295,7 @@ for (const first of ['нажатие', 'удержание'] as const) {
 
     await name.fill('OrderPlaced');
 
-    if (first === 'нажатие') {
+    if (first === 'a press') {
       await page.keyboard.press('Enter');
     } else {
       await hold(page);
@@ -303,7 +311,7 @@ for (const first of ['нажатие', 'удержание'] as const) {
   });
 }
 
-test.describe('SSD-859: вопрос «Переименовать?» и удержание Enter', () => {
+test.describe('the "Rename?" question and a held Enter', () => {
   const name = (page: Page) => field(page, 'Message name');
   const rename = (page: Page) => page.getByRole('group', { name: /^Rename the message/ });
   let contractsPath = '';
@@ -331,7 +339,7 @@ test.describe('SSD-859: вопрос «Переименовать?» и удер
     await page.keyboard.type('X');
   });
 
-  test('S-8 удержание на «Переименовать»: одно действие, фокус в поле', async ({ page }) => {
+  test('holding on "Rename": one action, the focus is in the field', async ({ page }) => {
     await page.keyboard.press('Enter');
     await expect(rename(page).getByRole('button', { name: 'Rename' })).toBeFocused();
     await hold(page);
@@ -348,7 +356,7 @@ test.describe('SSD-859: вопрос «Переименовать?» и удер
     await expect(name(page)).toHaveValue('OrderCreated');
   });
 
-  test('S-10 удержание, которым вопрос открыли, его не подтверждает; новое нажатие в поле - да', async ({
+  test('the hold that opened the question does not confirm it; a new press in the field does', async ({
     page,
   }) => {
     await hold(page);
@@ -367,7 +375,7 @@ test.describe('SSD-859: вопрос «Переименовать?» и удер
   });
 });
 
-test('S-6 «Удалить ошибку» gRPC: список «Статус» закрыт, статус соседа прежний', async ({
+test('"Delete error" on gRPC: the "Status" list is closed, the neighbour\'s status is unchanged', async ({
   page,
 }) => {
   await openWorld(page, {
@@ -403,7 +411,7 @@ test('S-6 «Удалить ошибку» gRPC: список «Статус» з
   await expect(combobox(page, 'Status')).toBeFocused();
 });
 
-test('S-6 список «Метод»: раскрыт один раз и не закрыт, метод прежний', async ({ page }) => {
+test('the "Method" list: opened once and not closed, the method is unchanged', async ({ page }) => {
   await openEdit(page);
   await combobox(page, 'Method').focus();
   await hold(page);
@@ -411,7 +419,7 @@ test('S-6 список «Метод»: раскрыт один раз и не з
   await expect(combobox(page, 'Method')).toHaveText('GET');
 });
 
-test('S-6 «Начать заново»: окно вопроса открыто, ничего не начато', async ({ page }) => {
+test('"Start over": the question dialog is open, nothing has been started', async ({ page }) => {
   const { contractsPath } = await openSchema(page, ['A']);
 
   await page.evaluate((path) => window.__SSD_TEST__!.putFile(path, '{bad'), contractsPath);
@@ -425,7 +433,7 @@ test('S-6 «Начать заново»: окно вопроса открыто,
 
 // The entry loads the code of the view and the file: the key is held until the focus lands, and five repeats more
 for (const ids of [['A', 'B'], []]) {
-  test(`S-7 вход в вид, контрактов ${ids.length}: ничего не открыто и не создано`, async ({
+  test(`entering the view, ${ids.length} contracts: nothing is opened or created`, async ({
     page,
   }) => {
     await openSchema(page, ids);
@@ -443,7 +451,7 @@ for (const ids of [['A', 'B'], []]) {
   });
 }
 
-test('S-7 «К схеме»: вид не открыт снова, новое нажатие открывает', async ({ page }) => {
+test('"Back to schema": the view does not reopen, a new press opens it', async ({ page }) => {
   await openList(page, ['A', 'B']);
   await buttonNamed(page, 'Back to schema').first().focus();
   await page.keyboard.down('Enter');
@@ -457,7 +465,7 @@ test('S-7 «К схеме»: вид не открыт снова, новое н�
   await expect(row(page, 'A')).toBeFocused();
 });
 
-test('S-8 пробел: до отпускания ничего, после него удалён один контракт', async ({ page }) => {
+test('space: nothing until release, then one contract is deleted', async ({ page }) => {
   await openList(page, ['A', 'B', 'C']);
   await inRow(page, 'B', 'Delete contract').focus();
   await repeats(page, ' ', 6);
@@ -506,7 +514,7 @@ async function countKeyListeners(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __keys: unknown[] }).__keys.length);
 }
 
-test('после ухода из вида слушателей клавиш на документе столько же, сколько до входа', async ({
+test('after leaving the view the document has as many key listeners as before entering', async ({
   page,
 }) => {
   const listeners = await countKeyListeners(page);

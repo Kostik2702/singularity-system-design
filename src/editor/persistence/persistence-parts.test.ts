@@ -257,7 +257,7 @@ describe('autosave writes only the dirty parts, the schema first', () => {
   });
 });
 
-describe('a failed part does not stop the other (С-04, С-05)', () => {
+describe('a failed part does not stop the other', () => {
   it('saveContracts fails after saveSchema: the schema is saved, the contracts stay dirty, the error is C', async () => {
     const { editSchema, editContracts, get, mocks, persistence } = setup();
 
@@ -353,7 +353,7 @@ describe('a failed part does not stop the other (С-04, С-05)', () => {
   });
 });
 
-describe('the part is saved by revision, not by reference (К-08)', () => {
+describe('the part is saved by revision, not by reference', () => {
   it('the schema reference changes during its write, the revision does not: saved, no new write', async () => {
     const { editSchema, sweepSchema, marked, get, mocks, persistence } = setup();
 
@@ -822,7 +822,7 @@ interface AloneOptions {
   during?: () => void;
 }
 
-describe('which write the standing error speaks of (SSD-938)', () => {
+describe('which write the standing error speaks of', () => {
   type Setup = ReturnType<typeof setup>;
 
   /** Saves and refuses every write the save asks for. */

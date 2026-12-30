@@ -64,7 +64,7 @@ async function openCorrupt(page: Page): Promise<{ contractsPath: string }> {
   return { contractsPath };
 }
 
-test('S-16.10 файл не найден: путь и число 2, «Try again»/«Start over», без добавления; файл вернулся → список из 2', async ({
+test('file not found: path and number 2, "Try again"/"Start over", no adding; file came back → a list of 2', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, promised());
@@ -83,7 +83,7 @@ test('S-16.10 файл не найден: путь и число 2, «Try again�
   await expect(buttonNamed(page, 'Add contract')).toHaveCount(1);
 });
 
-test('S-16.11 / С-08 повреждённый файл: путь и первая ошибка; схема сохраняется, C байт в байт прежний', async ({
+test('damaged file: the path and the first error; the schema is saved, C byte for byte as before', async ({
   page,
 }) => {
   const { contractsPath } = await openCorrupt(page);
@@ -110,7 +110,7 @@ test('S-16.11 / С-08 повреждённый файл: путь и перва�
   expect(await fileText(page, contractsPath)).toBe(CORRUPT);
 });
 
-test('S-16.12 / С-08 «Start over» с копией: копия байт в байт, пустой список, «Contracts 0»', async ({
+test('"Start over" with a copy: the copy is byte for byte, empty list, "Contracts 0"', async ({
   page,
 }) => {
   const { contractsPath } = await openCorrupt(page);
@@ -142,7 +142,7 @@ test('S-16.12 / С-08 «Start over» с копией: копия байт в б�
   await expect(byTestId(page, 'contracts-entry')).toHaveText(/Contracts\s*0$/);
 });
 
-test('S-16.13 / С-08 «Start over»: «Cancel» ничего не меняет; сбой копии — ошибка, C прежний, пустого файла нет', async ({
+test('"Start over": "Cancel" changes nothing; a failed copy gives an error, C unchanged, no empty file', async ({
   page,
 }) => {
   const { contractsPath } = await openCorrupt(page);
@@ -171,7 +171,7 @@ test('S-16.13 / С-08 «Start over»: «Cancel» ничего не меняет;
   expect(await diskPaths(page, BACKUP)).toEqual([]);
 });
 
-test('S-16.14 файл не найден: «Start over» без копии — пустой C, копии нет, «Contracts 0»', async ({
+test('file not found: "Start over" without a copy: an empty C, no copy, "Contracts 0"', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, promised());
@@ -193,10 +193,10 @@ test('S-16.14 файл не найден: «Start over» без копии — �
   await expect(byTestId(page, 'contracts-entry')).toHaveText(/Contracts\s*0$/);
 });
 
-test.describe('S-16.15 прочие состояния: ни автосохранение, ни «Save» не меняют C', () => {
+test.describe('other states: neither autosave nor "Save" changes C', () => {
   const cases = [
     {
-      state: 'принадлежит другой схеме',
+      state: 'belongs to another schema',
       raw: () => JSON.stringify({ formatVersion: 1, schemaId: 'sch_payments', edges: {} }),
       title: 'Contracts file belongs to another schema',
       retry: 0,
@@ -204,7 +204,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
       owner: 'Payments',
     },
     {
-      state: 'записан более новой версией',
+      state: 'written by a newer version',
       raw: (schemaId: string) => JSON.stringify({ formatVersion: 2, schemaId, edges: {} }),
       title: 'Contracts were saved by a newer version of the app',
       retry: 0,
@@ -214,7 +214,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
   ] as const;
 
   for (const testCase of cases) {
-    test(`S-16.15 ${testCase.state}: «${testCase.title}», кнопок «Try again» ${testCase.retry}, «Start over» ${testCase.startOver}`, async ({
+    test(`${testCase.state}: "${testCase.title}", "Try again" buttons ${testCase.retry}, "Start over" ${testCase.startOver}`, async ({
       page,
     }) => {
       const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
@@ -251,7 +251,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
   }
 
   // A read error: the chunk that stores the contracts does not load
-  test('S-16.15 ошибка чтения: «Could not read the contracts», только «Try again»; лист цел, повтор читает', async ({
+  test('read error: "Could not read the contracts", only "Try again"; the sheet is intact, the retry reads', async ({
     page,
   }) => {
     const uncaught: string[] = [];
@@ -281,7 +281,7 @@ test.describe('S-16.15 прочие состояния: ни автосохра�
   });
 });
 
-test('S-16.17 / С-20 путь C занят схемой «Payments»: только «Back to schema»; схема сохраняется, файл «Payments» байт в байт', async ({
+test('the C path is taken by schema "Payments": only "Back to schema"; schema saves, "Payments" file unchanged', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, tokenWorld());
@@ -309,7 +309,7 @@ test('S-16.17 / С-20 путь C занят схемой «Payments»: толь�
   expect(await fileText(page, contractsPath)).toBe(held);
 });
 
-test('S-16.18 свой исправный C не считается занятым путём: обычный список', async ({ page }) => {
+test("a schema's own valid C does not count as a taken path: a plain list", async ({ page }) => {
   await openWorld(
     page,
     tokenWorld([TOKEN, { id: 'c_p', form: 'http', method: 'GET', path: '/me' }]),
@@ -321,7 +321,7 @@ test('S-16.18 свой исправный C не считается заняты
 
 const WITHOUT_CONTRACTS: World = { ...tokenWorld(), contracts: null };
 
-test('S-16.19 / С-21 файл появился после чтения: копия байт в байт, C из приложения, разовая полоса, фокус на месте', async ({
+test('the file appeared after the read: byte-for-byte copy, C from the app, one-time bar, focus in place', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
@@ -367,7 +367,7 @@ test('S-16.19 / С-21 файл появился после чтения: коп�
   expect(await diskPaths(page, BACKUP)).toHaveLength(1);
 });
 
-test('S-16.20 файл не появлялся: копии и полосы нет', async ({ page }) => {
+test('the file did not appear: no copy and no bar', async ({ page }) => {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
 
   await setAutosave(page, { isOn: true });
@@ -386,7 +386,7 @@ test('S-16.20 файл не появлялся: копии и полосы не�
   expect(await diskPaths(page, /\.contracts\.json$/)).toEqual([contractsPath]);
 });
 
-test('S-16.20 / С-21 файл появился, копию создать не удалось: ошибка сохранения, C на диске прежний, правка в памяти', async ({
+test('the file appeared, the copy failed: save error, C on disk unchanged, the edit kept in memory', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
@@ -430,7 +430,7 @@ test('S-16.20 / С-21 файл появился, копию создать не 
 });
 
 // A write cycle that hangs turns the test red by its timeout
-test.describe('С-05 / С-04 сбой одной из двух записей: ошибка видна, циклов записи не больше двух', () => {
+test.describe('failure of one of two writes: the error is visible, no more than two write cycles', () => {
   test.setTimeout(45_000);
 
   /** The detail in edit mode; the sheet has been saved once, so the schema file is in the snapshot */
@@ -452,7 +452,7 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
     await expect(editor(page)).toBeVisible();
   }
 
-  test('С-05 сбой записи S при Ctrl+S: C записан, S прежний, ошибка; S пытались записать один раз', async ({
+  test('writing S fails on Ctrl+S: C written, S unchanged, error; S was tried once', async ({
     page,
   }) => {
     const { contractsPath, schemaPath } = await tokenEdit(page, { isAutosaveOn: false });
@@ -487,7 +487,7 @@ test.describe('С-05 / С-04 сбой одной из двух записей: �
     expect(writesTo(log, contractsPath)).toHaveLength(1);
   });
 
-  test('С-04 сбой записи C при автосохранении: ошибка, C прежний, записей C не больше двух', async ({
+  test('writing C fails on autosave: error, C unchanged, no more than two writes of C', async ({
     page,
   }) => {
     const { contractsPath, schemaPath } = await tokenEdit(page, { isAutosaveOn: true });
@@ -568,7 +568,7 @@ async function openStartOverDialog(page: Page, startPattern: RegExp) {
 }
 
 for (const [language, words] of Object.entries(START_OVER_WORDS)) {
-  test.describe(`SSD-598 corrupt ${language}`, () => {
+  test.describe(`corrupt ${language}`, () => {
     test.use({ locale: words.locale });
 
     test(`dialog without name, bar with the real copy, announcement without name`, async ({
@@ -620,7 +620,7 @@ for (const [language, words] of Object.entries(START_OVER_WORDS)) {
   });
 }
 
-test('SSD-598 foreign: dialog without name, bar names the copy, announcement without name', async ({
+test('foreign: dialog without name, bar names the copy, announcement without name', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
@@ -652,9 +652,7 @@ test('SSD-598 foreign: dialog without name, bar names the copy, announcement wit
   await expect(announcement(page)).toHaveText('Contracts started over');
 });
 
-test('SSD-598 written:true (stamp fails): the bar with the copy is shown, no error', async ({
-  page,
-}) => {
+test('written:true (stamp fails): the bar with the copy is shown, no error', async ({ page }) => {
   const { contractsPath } = await openCorrupt(page);
 
   await enterAuth(page);
@@ -669,7 +667,7 @@ test('SSD-598 written:true (stamp fails): the bar with the copy is shown, no err
   expect((await contractsOnDisk(page, contractsPath, () => true)).edges).toEqual({});
 });
 
-test('SSD-598 written:false (C write fails): no bar; the repeat — the bar names the single copy', async ({
+test('written:false (C write fails): no bar; on repeat the bar names the single copy', async ({
   page,
 }) => {
   await openCorrupt(page);
@@ -690,7 +688,7 @@ test('SSD-598 written:false (C write fails): no bar; the repeat — the bar name
   await expect(barOf(page)).toContainText(backups[0]!);
 });
 
-test('SSD-598 missing without a file: no bar, announcement without a copy; missing with an appeared file: the old С-21 bar', async ({
+test('missing without a file: no bar, announcement without a copy; missing with an appeared file: the old bar', async ({
   page,
 }) => {
   await openWorld(page, promised());
@@ -704,9 +702,7 @@ test('SSD-598 missing without a file: no bar, announcement without a copy; missi
   expect(await diskPaths(page, BACKUP)).toEqual([]);
 });
 
-test('SSD-598 missing with an appeared file: the old С-21 bar (kind contractsAside)', async ({
-  page,
-}) => {
+test('missing with an appeared file: the old bar (kind contractsAside)', async ({ page }) => {
   const { contractsPath } = await openWorld(page, promised());
 
   await enterAuth(page);

@@ -48,8 +48,8 @@ test.beforeEach(async ({ page }) => {
   await seedProjects(page, PROJECTS);
 });
 
-test.describe('Окно экспорта: вёрстка', () => {
-  test('панель шириной 600 px при окне 1440×900', async ({ page }) => {
+test.describe('export dialog: layout', () => {
+  test('the panel is 600 px wide in a 1440×900 window', async ({ page }) => {
     await openSeeded(page, 'Short', 'Схема');
     await openExportDialog(page);
     expect(page.viewportSize()).toEqual({ width: 1440, height: 900 });
@@ -64,14 +64,16 @@ test.describe('Окно экспорта: вёрстка', () => {
     await expect(byTestId(page, 'export-panel').getByTestId('export-run')).toBeVisible();
   });
 
-  test('путь папки и кнопка выбора стоят в одной строке, кнопка справа', async ({ page }) => {
+  test('the folder path and the picker button share a line, the button on the right', async ({
+    page,
+  }) => {
     await openSeeded(page, 'Short', 'Схема');
     await openExportDialog(page);
     const row = await boxOf(byTestId(page, 'export-destination-row'));
     const folder = await boxOf(byTestId(page, 'export-folder'));
     const button = await boxOf(byTestId(page, 'export-choose-folder'));
 
-    expect(folder.height, 'контроль: путь короткий, в одну строку').toBeLessThan(row.height + 1);
+    expect(folder.height, 'control: the path is short, on one line').toBeLessThan(row.height + 1);
     // The frames of the path and the button overlap vertically: the button did not drop below the path
     expect(button.y).toBeLessThan(folder.y + folder.height);
     expect(folder.y).toBeLessThan(button.y + button.height);
@@ -85,7 +87,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     }
   });
 
-  test('длинный путь: кнопка остаётся в строке и целиком внутри панели, прокрутки нет', async ({
+  test('a long path leaves the button on its line and fully inside the panel, with no scrolling', async ({
     page,
   }) => {
     await openSeeded(page, 'Long', 'Схема');
@@ -102,7 +104,7 @@ test.describe('Окно экспорта: вёрстка', () => {
       parseFloat(getComputedStyle(element).lineHeight),
     );
 
-    expect(folder.height, 'контроль: путь занял больше одной строки').toBeGreaterThan(
+    expect(folder.height, 'control: the path takes more than one line').toBeGreaterThan(
       lineHeight * 1.5,
     );
     // The button is in the same row: the frames overlap vertically, horizontally the button is right of the path
@@ -122,7 +124,7 @@ test.describe('Окно экспорта: вёрстка', () => {
     expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
   });
 
-  test('окно шириной 500 px: панель не шире окна', async ({ page }) => {
+  test('in a 500 px wide window the panel is no wider than the window', async ({ page }) => {
     await openSeeded(page, 'Short', 'Схема');
     await page.setViewportSize({ width: 500, height: 900 });
     await openExportDialog(page);

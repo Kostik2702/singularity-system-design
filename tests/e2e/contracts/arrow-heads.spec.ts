@@ -276,18 +276,20 @@ async function expectArrows(page: Page, root: Locator, { name, want }: Expected)
       ends: arrow.heads.map((head) => head.end).sort(),
       isDashed: arrow.isDashed,
     })),
-    `${name}: стрелки`,
+    `${name}: arrows`,
   ).toEqual(want);
   // The mode works in the screenshot itself: the background is a system one
   const system = await Promise.all(['Canvas', 'ButtonFace'].map((one) => colorOf(page, one)));
 
   for (const [i, arrow] of got.entries()) {
-    expect(system, `${name}, стрелка ${i}: фон в снимке`).toContain(arrow.background);
-    expect(arrow.line, `${name}, стрелка ${i}: один цвет линии`).toHaveLength(1);
+    expect(system, `${name}, arrow ${i}: the background in the screenshot`).toContain(
+      arrow.background,
+    );
+    expect(arrow.line, `${name}, arrow ${i}: a single line colour`).toHaveLength(1);
     expect(arrow.line[0]).not.toBe(arrow.background);
 
     for (const head of arrow.heads) {
-      const say = `${name}, стрелка ${i}, наконечник ${head.end}: столбцы ${head.columns.join(' / ')}`;
+      const say = `${name}, arrow ${i}, head ${head.end}: columns ${head.columns.join(' / ')}`;
       const [base, middle, tip] = head.columns;
 
       // The triangle covers 7/8, 1/2 and 1/4 of the height here, a square all of it. The very tip is skipped, as the
@@ -295,7 +297,7 @@ async function expectArrows(page: Page, root: Locator, { name, want }: Expected)
       expect(Math.abs(base - 7 / 8), say).toBeLessThan(0.15);
       expect(Math.abs(middle - 1 / 2), say).toBeLessThan(0.15);
       expect(Math.abs(tip - 1 / 4), say).toBeLessThan(0.15);
-      expect(head.colors, `${say}: цвет`).toEqual(arrow.line);
+      expect(head.colors, `${say}: colour`).toEqual(arrow.line);
     }
   }
 
@@ -308,7 +310,7 @@ const DASHED_RIGHT = { ...RIGHT, isDashed: true };
 const DASHED_LEFT = { ...LEFT, isDashed: true };
 
 for (const theme of THEMES) {
-  test(`S-1, S-3 HTTP: шапка, строка и контракт, палитра ${theme}`, async ({ page }) => {
+  test(`HTTP: header, row and contract, ${theme} palette`, async ({ page }) => {
     const row = await openHttp(page, theme);
     // The sender on the left, the receiver on the right
     const cards = byTestId(page, 'contracts-sides').locator('[data-end]');
@@ -316,13 +318,13 @@ for (const theme of THEMES) {
     expect(
       await cards.evaluateAll((all) => all.map((element) => element.getAttribute('data-end'))),
     ).toEqual(['a', 'b']);
-    await expectArrows(page, byTestId(page, 'contracts-sides'), { name: 'шапка', want: [RIGHT] });
-    await expectArrows(page, row, { name: 'строка', want: [RIGHT, LEFT] });
+    await expectArrows(page, byTestId(page, 'contracts-sides'), { name: 'header', want: [RIGHT] });
+    await expectArrows(page, row, { name: 'row', want: [RIGHT, LEFT] });
     // The emulation has one colour for button and window text, a user's palette may have two
     await page.addStyleTag({ content: '[data-row-key] { color: LinkText; }' });
     const link = await colorOf(page, 'LinkText');
     const inRow = await expectArrows(page, row, {
-      name: 'строка другого цвета',
+      name: 'row of another colour',
       want: [RIGHT, LEFT],
     });
 
@@ -331,7 +333,7 @@ for (const theme of THEMES) {
     await expect(byTestId(page, 'contract-detail')).toBeVisible();
     await page.mouse.move(0, 0);
     const inDetail = await expectArrows(page, byTestId(page, 'contract-detail'), {
-      name: 'контракт',
+      name: 'contract',
       want: [RIGHT, LEFT],
     });
 
@@ -340,27 +342,29 @@ for (const theme of THEMES) {
     }
   });
 
-  test(`S-1 цепочка через очередь: шапка и строка, палитра ${theme}`, async ({ page }) => {
+  test(`a chain through a queue: header and row, ${theme} palette`, async ({ page }) => {
     const row = await openChain(page, theme);
 
-    await expectArrows(page, row, { name: 'строка', want: [DASHED_RIGHT, DASHED_RIGHT] });
+    await expectArrows(page, row, { name: 'row', want: [DASHED_RIGHT, DASHED_RIGHT] });
     await expectArrows(page, byTestId(page, 'contracts-sides'), {
-      name: 'шапка',
+      name: 'header',
       want: [DASHED_RIGHT, DASHED_RIGHT],
     });
   });
 
-  test(`S-2 WebSocket: у линии в шапке два наконечника, палитра ${theme}`, async ({ page }) => {
+  test(`WebSocket: the header line has two arrowheads, ${theme} palette`, async ({ page }) => {
     await openSheet(page, theme);
     await clickEdge(page, 'ew');
     await enterContracts(page);
     await expectArrows(page, byTestId(page, 'contracts-sides'), {
-      name: 'шапка',
+      name: 'header',
       want: [{ ends: ['left', 'right'], isDashed: false }],
     });
   });
 
-  test(`S-1 галерея, полный вид и строка: пунктир влево, палитра ${theme}`, async ({ page }) => {
+  test(`gallery, full view and row: the dashed line points left, ${theme} palette`, async ({
+    page,
+  }) => {
     await openGallery(page, theme);
     await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
 

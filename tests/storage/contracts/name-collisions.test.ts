@@ -58,7 +58,7 @@ async function createWorld(
 
 for (const kind of ['memory', 'disk'] as const) {
   describe(`[${kind}] witness K8.5`, () => {
-    it('K8.5 Q: deleting entry "schemas/foo" must not remove the C that is also contractsFileOf of live "schemas/foo.json"', async () => {
+    it('deleting entry "schemas/foo" must not remove the C that is also contractsFileOf of live "schemas/foo.json"', async () => {
       const world = await createWorld(kind);
       const project = await createProjectWithFiles(world, ['schemas/foo', 'schemas/foo.json']);
       const deadId = project.manifest.schemas[0]!.id;
@@ -103,7 +103,7 @@ for (const kind of ['memory', 'disk'] as const) {
 }
 
 describe('witness K7.5', () => {
-  it('K7.5 Q: entry "schemas/orders" (no .json) has C orders.contracts.json; a new "Orders" must not share it', async () => {
+  it('entry "schemas/orders" (no.json) has C orders.contracts.json; a new "Orders" must not share it', async () => {
     const world = await createWorld('memory');
     let project = await createProjectWithFiles(world, ['schemas/orders']);
 
@@ -114,7 +114,7 @@ describe('witness K7.5', () => {
   });
 });
 
-describe('K6.8 Unicode normalisation on the real disk', () => {
+describe('Unicode normalisation on the real disk', () => {
   // The answer is the same before and after even where the disk tells the spellings apart, so the file and the answer
   // are stated for either disk.
   const nfc = 'café';

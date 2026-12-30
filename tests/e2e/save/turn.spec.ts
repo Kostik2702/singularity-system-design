@@ -60,7 +60,7 @@ test.beforeEach(async ({ page }) => {
   await heldDisk(page);
 });
 
-test.afterEach(() => expect(errors, 'ошибок на странице нет').toEqual([]));
+test.afterEach(() => expect(errors, 'no errors on the page').toEqual([]));
 
 function alert(page: Page) {
   return page.locator('main [role=alert]');
@@ -146,40 +146,43 @@ async function expectExportOfLast(page: Page, windows: Count, frames: Frames): P
   expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
 }
 
-test.describe('S-5: «Экспорт» ждёт последней выбранной схемы', () => {
+test.describe('"Export" waits for the last picked schema', () => {
   for (const isRefused of [false, true]) {
-    test(isRefused ? 'запись имени W отказала' : 'всё удалось', async ({ page }) => {
-      await start(page, { total: 4 });
-      await queueBehindHeldSwitch(page);
+    test(
+      isRefused ? 'the write of the name of W fails' : 'everything succeeds',
+      async ({ page }) => {
+        await start(page, { total: 4 });
+        await queueBehindHeldSwitch(page);
 
-      if (isRefused) {
-        await failManifest(page);
-      }
+        if (isRefused) {
+          await failManifest(page);
+        }
 
-      const windows = await countDialogs(page);
-      const frames = await watch(page);
+        const windows = await countDialogs(page);
+        const frames = await watch(page);
 
-      await pressExport(page);
-      await pause(page, 200);
-      expect(await windows(), 'до конца очереди окна нет').toBe(0);
-      await release(page);
+        await pressExport(page);
+        await pause(page, 200);
+        expect(await windows(), 'no dialog until the queue ends').toBe(0);
+        await release(page);
 
-      if (isRefused) {
-        await expectRenameRefused(page, windows);
-      } else {
-        await expectExportOfLast(page, windows, frames);
-      }
-    });
+        if (isRefused) {
+          await expectRenameRefused(page, windows);
+        } else {
+          await expectExportOfLast(page, windows, frames);
+        }
+      },
+    );
   }
 });
 
-test.describe('S-6: подтверждённое ждёт очереди', () => {
-  for (const what of ['открытие Y', 'удаление X']) {
+test.describe('what was confirmed waits in the queue', () => {
+  for (const what of ['opening Y', 'deleting X']) {
     test(what, async ({ page }) => {
       await start(page, { total: 4 });
       await hold(page);
 
-      if (what === 'открытие Y') {
+      if (what === 'opening Y') {
         await choose(page, DIAGRAM_TWO);
       } else {
         await confirmDelete(page, DIAGRAM_ONE);
@@ -193,7 +196,7 @@ test.describe('S-6: подтверждённое ждёт очереди', () =>
       await pause(page, 200);
       expect(await onDisk(page)).toEqual(ALL);
       await release(page);
-      const list = what === 'открытие Y' ? [DIAGRAM_ONE, DIAGRAM_TWO, 'W2'] : [DIAGRAM_TWO, 'W2'];
+      const list = what === 'opening Y' ? [DIAGRAM_ONE, DIAGRAM_TWO, 'W2'] : [DIAGRAM_TWO, 'W2'];
 
       await settled(page, list);
       await opened(page, DIAGRAM_TWO);
@@ -208,9 +211,9 @@ test.describe('S-6: подтверждённое ждёт очереди', () =>
   }
 });
 
-test.describe('S-8: уход идёт последним', () => {
-  for (const how of ['Enter', 'щелчок по V уводит фокус']) {
-    test(`Y, имя W, V: ${how}`, async ({ page }) => {
+test.describe('leaving comes last', () => {
+  for (const how of ['Enter', 'a click on V takes the focus away']) {
+    test(`Y, the name of W, V: ${how}`, async ({ page }) => {
       await start(page, { total: 4 });
       await hold(page);
       await choose(page, DIAGRAM_TWO);
@@ -231,7 +234,7 @@ test.describe('S-8: уход идёт последним', () => {
     });
   }
 
-  test('W удалена, имя V, «К проектам»', async ({ page }) => {
+  test('W is deleted, the name of V, "Back to projects"', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
     await confirmDelete(page, FLOW_THREE);
@@ -244,7 +247,7 @@ test.describe('S-8: уход идёт последним', () => {
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO, 'V2']);
   });
 
-  test('Y, «К проектам» зажато до её готовности и отпущено через 0,6 с', async ({ page }) => {
+  test('Y, "Back to projects" held until Y is ready and released 0,6 s later', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
     await choose(page, DIAGRAM_TWO);
@@ -262,7 +265,7 @@ test.describe('S-8: уход идёт последним', () => {
   });
 
   for (const to of [DIAGRAM_TWO, DIAGRAM_ONE]) {
-    test(`«К проектам» при медленной записи X, щёлкнуть строку ${to === DIAGRAM_ONE ? 'X' : 'Y'}`, async ({
+    test(`"Back to projects" during a slow write of X, a click on row ${to === DIAGRAM_ONE ? 'X' : 'Y'}`, async ({
       page,
     }) => {
       await start(page, { total: 4 });
@@ -290,7 +293,7 @@ test.describe('S-8: уход идёт последним', () => {
     });
   }
 
-  test('«К проектам» двойным щелчком при медленной записи X', async ({ page }) => {
+  test('a double click on "Back to projects" during a slow write of X', async ({ page }) => {
     await start(page, { total: 4 });
     await writingX(page);
     await byTestId(page, 'btn-back').dblclick();
@@ -319,7 +322,9 @@ test.describe('S-8: уход идёт последним', () => {
     await expect(alert(page)).toContainText(/delet/i);
   };
 
-  test('V не удалилась, сообщение видно, имя W ещё пишется, выбрать Y', async ({ page }) => {
+  test('V is not deleted, the message shows, the name of W is still being written, pick Y', async ({
+    page,
+  }) => {
     await refusedInQueue(page);
     await choose(page, DIAGRAM_TWO);
     await release(page);
@@ -327,7 +332,9 @@ test.describe('S-8: уход идёт последним', () => {
     await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, 'W2', FLOW_FOUR]);
   });
 
-  test('то же, Y выбирали и до отказа: щелчок после сообщения выполняется', async ({ page }) => {
+  test('the same, Y also picked before the refusal: the click after the message works', async ({
+    page,
+  }) => {
     await refusedInQueue(page, DIAGRAM_TWO);
     await choose(page, DIAGRAM_TWO);
     await release(page);
@@ -336,7 +343,7 @@ test.describe('S-8: уход идёт последним', () => {
   });
 });
 
-test('S-9: Y, X не записалась, «Не сохранять», пока пишется имя W', async ({ page }) => {
+test('Y, X fails to write, "Don\'t save" while the name of W is written', async ({ page }) => {
   await start(page, { total: 4 });
   await writingX(page);
   await choose(page, DIAGRAM_TWO);
@@ -358,7 +365,7 @@ test('S-9: Y, X не записалась, «Не сохранять», пока
   expect(await moved(page)).toBe(false);
 });
 
-test.describe('S-10: начатое после «К проектам» отменяет уход', () => {
+test.describe('what is started after "Back to projects" cancels leaving', () => {
   const stay = async (page: Page) => {
     await release(page);
     await free(page);
@@ -375,7 +382,9 @@ test.describe('S-10: начатое после «К проектам» отме�
   };
 
   for (const isRefused of [false, true]) {
-    test(`запись X${isRefused ? ' отказала' : ''}, карандаш W и «abc»`, async ({ page }) => {
+    test(`the write of X${isRefused ? ' fails' : ''}, the pencil of W and "abc"`, async ({
+      page,
+    }) => {
       await leaving(page);
 
       if (isRefused) {
@@ -395,7 +404,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     });
   }
 
-  test('запись X, корзина у W', async ({ page }) => {
+  test('the write of X, the trash button of W', async ({ page }) => {
     await leaving(page);
     await trash(page, FLOW_THREE);
     await stay(page);
@@ -403,7 +412,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await expect(anyDialog(page)).toContainText(FLOW_THREE);
   });
 
-  test('запись X, «+» и «abc»', async ({ page }) => {
+  test('the write of X, "+" and "abc"', async ({ page }) => {
     await leaving(page);
     await pressPlus(page);
     await expect(diagramNameField(page)).toBeFocused();
@@ -412,7 +421,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await expect(diagramNameField(page)).toHaveValue('abc');
   });
 
-  test('запись X, «Экспорт»', async ({ page }) => {
+  test('the write of X, "Export"', async ({ page }) => {
     await leaving(page);
     await pressExport(page);
     await stay(page);
@@ -421,7 +430,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await exported(page)).toContain('Alpha');
   });
 
-  test('запись X, вид «Контракты», «Экспорт»', async ({ page }) => {
+  test('the write of X, the "Contracts" view, "Export"', async ({ page }) => {
     await start(page, { total: 4, hasContract: true });
     await clickEdge(page, 'e_1');
     await byTestId(page, 'contracts-entry').click();
@@ -444,7 +453,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await exported(page)).toContain('Alpha');
   });
 
-  test('запись имени W, карандаш V и «abc»', async ({ page }) => {
+  test('the write of the name of W, the pencil of V and "abc"', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
     await confirmName(page, FLOW_THREE, 'W2');
@@ -456,7 +465,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await expect(diagramNameField(page)).toHaveValue('abc');
   });
 
-  test('создание Z, карандаш W и «abc»', async ({ page }) => {
+  test('creating Z, the pencil of W and "abc"', async ({ page }) => {
     await start(page, { total: 4 });
     await hold(page);
     await pressPlus(page);
@@ -472,7 +481,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await expect(diagramNameField(page)).toHaveValue('abc');
   });
 
-  test('запись X, карандаш W и «W2», Enter', async ({ page }) => {
+  test('the write of X, the pencil of W and "W2", Enter', async ({ page }) => {
     await leaving(page);
     await confirmName(page, FLOW_THREE, 'W2');
     const file = await fileOf(page, FLOW_THREE);
@@ -484,7 +493,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     await expect(diagramNameField(page)).toHaveCount(0);
   });
 
-  test('запись X, карандаш W, Escape', async ({ page }) => {
+  test('the write of X, the pencil of W, Escape', async ({ page }) => {
     await leaving(page);
     await named(page, FLOW_THREE, 'abc');
     await page.keyboard.press('Escape');
@@ -492,7 +501,7 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await onDisk(page)).toEqual(ALL);
   });
 
-  test('запись X, карандаш W, Escape и снова «К проектам»', async ({ page }) => {
+  test('the write of X, the pencil of W, Escape and "Back to projects" again', async ({ page }) => {
     await leaving(page);
     await pencil(page, FLOW_THREE);
     await page.keyboard.press('Escape');
@@ -505,7 +514,9 @@ test.describe('S-10: начатое после «К проектам» отме�
     expect(await moved(page)).toBe(true);
   });
 
-  test('запись X, карандаш W и «W2», снова «К проектам» мышью', async ({ page }) => {
+  test('the write of X, the pencil of W and "W2", "Back to projects" by mouse again', async ({
+    page,
+  }) => {
     await leaving(page);
     await named(page, FLOW_THREE, 'W2');
     await back(page);
@@ -516,11 +527,11 @@ test.describe('S-10: начатое после «К проектам» отме�
   });
 });
 
-test.describe('S-13: конец удаления не забирает фокус', () => {
+test.describe('the end of a deletion does not take focus', () => {
   const GONE = 'Flow 25';
   const NEXT = 'Flow 27';
 
-  for (const what of ['строку 27-й', 'тип в палитре']) {
+  for (const what of ['a click on the 27th row', 'a click on a palette type']) {
     test(what, async ({ page }) => {
       await start(page, { total: 28 });
       await schemaItem(page, NEXT).scrollIntoViewIfNeeded();
@@ -528,7 +539,7 @@ test.describe('S-13: конец удаления не забирает фоку�
       await confirmDelete(page, GONE);
       await waitParked(page);
 
-      if (what === 'строку 27-й') {
+      if (what === 'a click on the 27th row') {
         await choose(page, NEXT);
       } else {
         await getPaletteItem(page, 'queue').click();
@@ -536,11 +547,11 @@ test.describe('S-13: конец удаления не забирает фоку�
 
       await release(page);
       await expect(schemaItem(page, GONE)).toHaveCount(0);
-      await opened(page, what === 'строку 27-й' ? NEXT : DIAGRAM_ONE);
+      await opened(page, what === 'a click on the 27th row' ? NEXT : DIAGRAM_ONE);
       await free(page);
       await pause(page, 400);
 
-      if (what === 'строку 27-й') {
+      if (what === 'a click on the 27th row') {
         expect(await focusAt(page)).toBe(`row ${NEXT}`);
         await page.keyboard.press('Enter');
         await pause(page, 700);
@@ -560,7 +571,7 @@ test.describe('S-13: конец удаления не забирает фоку�
     });
   }
 
-  test('контроль: ничего не щёлкали, фокус на соседней строке', async ({ page }) => {
+  test('control: nothing was clicked, focus is on the neighbouring row', async ({ page }) => {
     await start(page, { total: 28 });
     await schemaItem(page, NEXT).scrollIntoViewIfNeeded();
     await hold(page);
@@ -572,12 +583,12 @@ test.describe('S-13: конец удаления не забирает фоку�
   });
 });
 
-test.describe('S-15: двойной щелчок по строке', () => {
-  for (const kind of ['целой', 'испорченной']) {
-    test(`${kind} Y: одно чтение`, async ({ page }) => {
+test.describe('a double click on a row', () => {
+  for (const kind of ['intact', 'damaged']) {
+    test(`${kind} Y: one read`, async ({ page }) => {
       await start(page, { total: 4 });
 
-      if (kind === 'испорченной') {
+      if (kind === 'damaged') {
         await spoilSchemaFile(page, DIAGRAM_TWO);
       }
 
@@ -586,7 +597,7 @@ test.describe('S-15: двойной щелчок по строке', () => {
       await slow(page, 100);
       await schemaRow(page, DIAGRAM_TWO).dblclick();
 
-      if (kind === 'целой') {
+      if (kind === 'intact') {
         await opened(page, DIAGRAM_TWO);
       } else {
         await expect(alert(page)).toHaveCount(1);
@@ -601,12 +612,12 @@ test.describe('S-15: двойной щелчок по строке', () => {
       expect(
         log.filter((call) => call.startsWith('readText') && call.endsWith(`/${file}`)).length,
       ).toBe(1);
-      expect(await openOrNone(page)).toBe(kind === 'целой' ? DIAGRAM_TWO : DIAGRAM_ONE);
+      expect(await openOrNone(page)).toBe(kind === 'intact' ? DIAGRAM_TWO : DIAGRAM_ONE);
     });
   }
 });
 
-test.describe('S-18: окно «Экспорт» и вход в «Контракты»', () => {
+test.describe('the "Export" dialog and entering "Contracts"', () => {
   // Not the bare name: lazy-contracts-branch.ts comes with the first load of the page
   const VIEW = /screen\/contracts-branch\/|features\/contracts\//;
   const WINDOW = /features\/export\//;
@@ -624,7 +635,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
     });
 
     return async () => {
-      await expect.poll(() => asked, 'код перехвачен').toBeGreaterThan(0);
+      await expect.poll(() => asked, 'the code is intercepted').toBeGreaterThan(0);
       go();
     };
   };
@@ -652,7 +663,11 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
     await expect(anyDialog(page)).toHaveCount(0);
   };
 
-  for (const then of ['ничего', 'закрыли, Escape на лист', 'закрыли, «Экспорт» в «Контрактах»']) {
+  for (const then of [
+    'nothing',
+    'closed, Escape to the sheet',
+    'closed, "Export" in "Contracts"',
+  ]) {
     test(then, async ({ page }) => {
       await start(page, { hasContract: true });
       const come = await gate(page, VIEW);
@@ -669,7 +684,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       await expect(exportWindow(page)).toBeVisible();
       expect(await theMost(page)).toBeLessThan(2);
 
-      if (then === 'ничего') {
+      if (then === 'nothing') {
         expect(await exported(page)).toContain('Alpha');
 
         return;
@@ -679,7 +694,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       await expect(anyDialog(page)).toHaveCount(0);
       await expect(byTestId(page, 'contracts-view')).toBeVisible();
 
-      if (then.endsWith('Контрактах»')) {
+      if (then.endsWith('Contracts"')) {
         await pressExport(page);
         await expect(exportWindow(page)).toHaveCount(1);
         await page.keyboard.press('Escape');
@@ -690,8 +705,8 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
     });
   }
 
-  for (const first of ['вид', 'окно']) {
-    test(`медленно идут и вид, и окно; первым пришло: ${first}`, async ({ page }) => {
+  for (const first of ['the view', 'the dialog']) {
+    test(`both the view and the dialog are slow; first to arrive: ${first}`, async ({ page }) => {
       await start(page, { hasContract: true });
       const view = await gate(page, VIEW);
       const code = await gate(page, WINDOW);
@@ -702,7 +717,7 @@ test.describe('S-18: окно «Экспорт» и вход в «Контрак
       await pause(page, 300);
       await most(page);
 
-      if (first === 'вид') {
+      if (first === 'the view') {
         await view();
         await expect(byTestId(page, 'contracts-view')).toBeVisible();
         await pause(page, 400);

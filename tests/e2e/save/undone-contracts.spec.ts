@@ -119,7 +119,7 @@ async function readAgain(page: Page): Promise<void> {
   await expect(byTestId(page, 'contract-row')).toContainText('Order created');
 }
 
-test('S-1: переименовал, «Отменить»: внизу не «Сохранено», Ctrl+S, перезагрузка - контракты на месте', async ({
+test('renamed, "Undo": the bottom does not say "Saved", Ctrl+S, reload: the contracts are there', async ({
   page,
 }) => {
   const { paths, errors } = await returned(page);
@@ -137,7 +137,9 @@ test('S-1: переименовал, «Отменить»: внизу не «С�
   expect(errors).toEqual([]);
 });
 
-test('S-10: вместо Ctrl+S ушёл к проектам: вопрос, «Save» кладёт контракты', async ({ page }) => {
+test('left for the projects instead of Ctrl+S: a question, "Save" writes the contracts', async ({
+  page,
+}) => {
   const { paths, errors } = await returned(page);
 
   await undo(page);
@@ -150,7 +152,7 @@ test('S-10: вместо Ctrl+S ушёл к проектам: вопрос, «Sa
   expect(errors).toEqual([]);
 });
 
-test('S-6: запись отказала после «Отменить»: внизу ошибка, повтор кладёт контракты', async ({
+test('a write fails after "Undo": an error at the bottom, a retry writes the contracts', async ({
   page,
 }) => {
   const { paths } = await returned(page);

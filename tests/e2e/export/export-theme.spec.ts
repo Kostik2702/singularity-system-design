@@ -202,20 +202,20 @@ function expectRgb(actual: RgbColor, expected: RgbColor, what: string): void {
   for (let i = 0; i < 3; i += 1) {
     expect(
       Math.abs(actual[i]! - expected[i]!),
-      `${what}, канал ${i}: ${actual} против ${expected}`,
+      `${what}, channel ${i}: ${actual} vs ${expected}`,
     ).toBeLessThanOrEqual(CHANNEL_TOLERANCE);
   }
 }
 
 function expectCorners(png: Analysis, canvas: RgbColor): void {
-  expectRgb(png.corner, canvas, 'левый верхний пиксель');
-  png.otherCorners.forEach((color, index) => expectRgb(color, canvas, `угол ${index + 2}`));
+  expectRgb(png.corner, canvas, 'the top left pixel');
+  png.otherCorners.forEach((color, index) => expectRgb(color, canvas, `corner ${index + 2}`));
 }
 
 function expectGridDots(png: Analysis, mode: ThemeChoice): void {
   // The grid is there: a corner without nodes has dots, and their colour is --color-grid of the theme, as on screen
-  expect(png.gridInk, 'точки сетки в левом верхнем углу').toBeGreaterThan(0);
-  expectRgb(png.gridDot, GRID[mode], 'цвет точки сетки');
+  expect(png.gridInk, 'grid dots in the top left corner').toBeGreaterThan(0);
+  expectRgb(png.gridDot, GRID[mode], 'the grid dot colour');
 }
 
 async function expectLiveGridUntouched(page: Page): Promise<void> {
@@ -225,50 +225,54 @@ async function expectLiveGridUntouched(page: Page): Promise<void> {
     ),
   );
 
-  expect(dots.length, 'контроль: кружок сетки в живом холсте найден').toBeGreaterThan(0);
+  expect(dots.length, 'control: a grid dot is found on the live canvas').toBeGreaterThan(0);
   dots.forEach((dot) =>
-    expect(dot, 'инлайн-стиль кружка после экспорта').not.toMatch(/fill|stroke/),
+    expect(dot, 'the inline style of the dot after the export').not.toMatch(/fill|stroke/),
   );
 }
 
-test.describe('PNG-экспорт повторяет тему приложения', () => {
+test.describe('PNG export follows the app theme', () => {
   for (const mode of ['light', 'dark'] as const) {
-    test(`${mode}: угол картинки — цвет листа темы, сетка и штамп на месте`, async ({ page }) => {
+    test(`${mode}: the picture corner has the theme's sheet colour, the grid and title block are in place`, async ({
+      page,
+    }) => {
       await openSeeded(page, 'Theme', 'Лист');
       await setTheme(page, mode);
-      expect(await themeAttribute(page), 'тема применена к документу').toBe(mode);
+      expect(await themeAttribute(page), 'the theme is applied to the document').toBe(mode);
       const other: ThemeChoice = mode === 'light' ? 'dark' : 'light';
       const png = await analyse(page, await exportPng(page), CANVAS[mode]);
 
       expectCorners(png, CANVAS[mode]);
       // Control: the expectation differs from the sheet colour of the other theme, so the check tells the themes apart
       expect(Math.abs(CANVAS[mode][0] - CANVAS[other][0])).toBeGreaterThan(60);
-      expect(await liveCanvas(page), 'живая переменная темы совпадает с ожиданием').toBe(
+      expect(await liveCanvas(page), 'the live theme variable matches the expected one').toBe(
         mode === 'light' ? '#eef0f3' : '#1a1d22',
       );
 
       if (mode === 'light') {
-        expect(png.darkShare, 'доля тёмных пикселей').toBeLessThanOrEqual(0.1);
+        expect(png.darkShare, 'the share of dark pixels').toBeLessThanOrEqual(0.1);
       } else {
-        expect(png.darkShare, 'контроль: в тёмной теме тёмных много').toBeGreaterThan(0.5);
+        expect(png.darkShare, 'control: the dark theme has many dark ones').toBeGreaterThan(0.5);
       }
 
       expectGridDots(png, mode);
       // Control: the expectation differs from black and from the grid of the other theme, so the check tells them apart
-      expect(Math.max(...GRID[mode]), 'сетка не чёрная').toBeGreaterThan(40);
+      expect(Math.max(...GRID[mode]), 'the grid is not black').toBeGreaterThan(40);
       expect(Math.abs(GRID[mode][0] - GRID[other][0])).toBeGreaterThan(60);
-      expect(await liveGrid(page), 'живая переменная сетки совпадает с ожиданием').toBe(
+      expect(await liveGrid(page), 'the live grid variable matches the expected one').toBe(
         mode === 'light' ? '#c3c9d2' : '#343a44',
       );
       // The capture works on an off-screen sheet and leaves the live canvas with no inline fill; control: circles are
       // found
       await expectLiveGridUntouched(page);
-      expect(png.stampInk, 'штамп в правом нижнем углу').toBeGreaterThan(0);
-      expect(png.controlInk, 'контроль: в левом нижнем углу листа пусто').toBe(0);
+      expect(png.stampInk, 'the title block in the bottom right corner').toBeGreaterThan(0);
+      expect(png.controlInk, 'control: the bottom left corner of the sheet is empty').toBe(0);
     });
   }
 
-  test('смена темы между экспортами меняет картинку (не залипает первая)', async ({ page }) => {
+  test('a theme change between exports changes the picture (the first one does not stick)', async ({
+    page,
+  }) => {
     await openSeeded(page, 'Theme', 'Лист');
     await setTheme(page, 'light');
     const first = await analyse(page, await exportPng(page), CANVAS.light);
@@ -279,30 +283,30 @@ test.describe('PNG-экспорт повторяет тему приложени
     const files = await writtenFiles(page, '.png');
     const second = await analyse(page, files[files.length - 1]!.bytes, CANVAS.dark);
 
-    expectRgb(first.corner, CANVAS.light, 'первый экспорт, светлая тема');
-    expectRgb(second.corner, CANVAS.dark, 'второй экспорт, тёмная тема');
+    expectRgb(first.corner, CANVAS.light, 'the first export, light theme');
+    expectRgb(second.corner, CANVAS.dark, 'the second export, dark theme');
     // The dots of the second export are the dark grid, not the fill stuck from the first capture
-    expectRgb(first.gridDot, GRID.light, 'первый экспорт, точка сетки');
-    expectRgb(second.gridDot, GRID.dark, 'второй экспорт, точка сетки');
+    expectRgb(first.gridDot, GRID.light, 'the first export, grid dot');
+    expectRgb(second.gridDot, GRID.dark, 'the second export, grid dot');
   });
 
   for (const scheme of ['light', 'dark'] as const) {
-    test(`«Как в системе» при prefers-color-scheme: ${scheme} — картинка ${scheme === 'light' ? 'светлая' : 'тёмная'}`, async ({
+    test(`"Match system" with prefers-color-scheme: ${scheme} gives a ${scheme === 'light' ? 'light' : 'dark'} picture`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await openSeeded(page, 'Theme', 'Лист');
       await setTheme(page, 'system');
-      expect(await themeAttribute(page), 'система разрешилась в тему').toBe(scheme);
+      expect(await themeAttribute(page), 'the system setting resolved to a theme').toBe(scheme);
       const png = await analyse(page, await exportPng(page), CANVAS[scheme]);
 
-      expectRgb(png.corner, CANVAS[scheme], 'левый верхний пиксель');
+      expectRgb(png.corner, CANVAS[scheme], 'the top left pixel');
 
       if (scheme === 'light') {
         expect(png.darkShare).toBeLessThanOrEqual(0.1);
       }
 
-      expect(png.gridInk, 'точки сетки').toBeGreaterThan(0);
+      expect(png.gridInk, 'grid dots').toBeGreaterThan(0);
     });
   }
 });

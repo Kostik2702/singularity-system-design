@@ -82,7 +82,7 @@ function focus(index = 0) {
 function press(key: string, extra: { shiftKey?: boolean; repeat?: boolean } = {}) {
   const target = document.activeElement!;
 
-  expect(target.getAttribute('data-testid'), 'фокус на ручке').toBe('canvas-waypoint');
+  expect(target.getAttribute('data-testid'), 'focus is on the handle').toBe('canvas-waypoint');
   fireEvent.keyDown(target, { key, ...extra });
 }
 
@@ -148,7 +148,7 @@ function release() {
   return fireEvent.pointerUp(handles()[0]!, { pointerId: 1 });
 }
 
-describe('S-2: что остаётся одной серией (FR-1)', () => {
+describe('what stays one series', () => {
   type Env = ReturnType<typeof setup>;
   const cases: {
     title: string;
@@ -168,7 +168,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       },
     },
     {
-      title: 'зажаты → и ↓',
+      title: '→ and ↓ held',
       to: { x: 216, y: 108 },
       act: ({ clock }) => {
         const keys = [ARROW_RIGHT, ARROW_RIGHT, 'ArrowDown', 'ArrowDown', 'ArrowDown'];
@@ -180,7 +180,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       },
     },
     {
-      title: 'десять раз → через 900 мс',
+      title: '→ ten times, 900 ms apart',
       to: { x: 312, y: 72 },
       act: ({ clock }) => {
         for (let i = 0; i < 10; i++) {
@@ -193,7 +193,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       },
     },
     {
-      title: '→, ровно 1000 мс, →',
+      title: '→, exactly 1000 ms, →',
       to: { x: 216, y: 72 },
       act: ({ clock }) => {
         press(ARROW_RIGHT);
@@ -202,7 +202,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       },
     },
     {
-      title: '→, Tab на ручку 2, Shift+Tab обратно, →',
+      title: '→, Tab to handle 2, Shift+Tab back, →',
       to: { x: 216, y: 72 },
       act: async ({ clock }) => {
         press(ARROW_RIGHT);
@@ -215,7 +215,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       },
     },
     {
-      title: '→, выделение снято и поставлено снова, →',
+      title: '→, selection cleared and set again, →',
       to: { x: 216, y: 72 },
       act: ({ store, clock }) => {
         press(ARROW_RIGHT);
@@ -228,7 +228,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       },
     },
     {
-      title: '→, клавиши без действия (Shift, Home, a), →',
+      title: '→, keys with no action (Shift, Home, a), →',
       to: { x: 216, y: 72 },
       act: ({ clock }) => {
         press(ARROW_RIGHT);
@@ -243,7 +243,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       },
     },
     {
-      title: '→, щелчок по ручке без движения мыши, →',
+      title: '→, a click on the handle with no mouse movement, →',
       to: { x: 216, y: 72 },
       act: ({ store, clock }) => {
         press(ARROW_RIGHT);
@@ -256,7 +256,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
       },
     },
     {
-      title: 'излом вне сетки: →, →',
+      title: 'an off-grid bend: →, →',
       from: { x: 197, y: 75 },
       to: { x: 216, y: 75 },
       act: ({ clock }) => {
@@ -284,7 +284,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('связь с одним изломом: серия на нём это один шаг', () => {
+  it('an edge with one bend: a series on it is one step', () => {
     const { store, clock } = setup();
 
     select(store, 'e_2');
@@ -299,7 +299,7 @@ describe('S-2: что остаётся одной серией (FR-1)', () => {
   });
 });
 
-it('S-3: серия вернула излом на место, шаг остаётся и прежнее действие не забирается', () => {
+it('a series that returns the bend to its place keeps the step and leaves the previous action alone', () => {
   const { store, clock } = withPrior();
 
   press(ARROW_RIGHT);
@@ -315,11 +315,11 @@ it('S-3: серия вернула излом на место, шаг остаё
   expect(store.getState().canUndo).toBe(false);
 });
 
-describe('S-4: пауза и сохранение начинают новый шаг (FR-2)', () => {
+describe('a pause and a save start a new step', () => {
   it.each([
-    { title: '1001 мс', dirty: true, between: (_: EditorStore, wait: () => void) => wait() },
+    { title: '1001 ms', dirty: true, between: (_: EditorStore, wait: () => void) => wait() },
     {
-      title: 'законченное сохранение',
+      title: 'a finished save',
       dirty: false,
       between: (store: EditorStore) => act(() => store.getState().markSaved()),
     },
@@ -349,7 +349,7 @@ function contractPath(store: EditorStore) {
   return (phase.doc.edges['e_1']![0] as unknown as { path: string }).path;
 }
 
-describe('S-5: другая правка между нажатиями начинает новый шаг (FR-2)', () => {
+describe('another edit between presses starts a new step', () => {
   const pointAt = (x: number, y = 72): Point => ({ x, y });
 
   function unwind(store: EditorStore, states: (() => void)[]) {
@@ -368,7 +368,7 @@ describe('S-5: другая правка между нажатиями начи�
       expect(bends(store, 'e_2')).toEqual(two);
     };
 
-  it('узел переименован', () => {
+  it('a node is renamed', () => {
     const { store, clock } = fresh();
 
     press(ARROW_RIGHT);
@@ -387,7 +387,7 @@ describe('S-5: другая правка между нажатиями начи�
     ]);
   });
 
-  it('→ на ручке 2 той же связи (настоящий Tab)', async () => {
+  it('→ on handle 2 of the same edge (a real Tab)', async () => {
     const { store, clock } = fresh();
 
     press(ARROW_RIGHT);
@@ -404,7 +404,7 @@ describe('S-5: другая правка между нажатиями начи�
     ]);
   });
 
-  it('→ на изломе с тем же номером другой связи', () => {
+  it('→ on the bend with the same index of another edge', () => {
     const { store, clock } = fresh();
 
     press(ARROW_RIGHT);
@@ -423,7 +423,7 @@ describe('S-5: другая правка между нажатиями начи�
     ]);
   });
 
-  it('ручка 1 перетащена мышью', () => {
+  it('handle 1 is dragged by mouse', () => {
     const { store, clock } = fresh();
 
     press(ARROW_RIGHT);
@@ -441,7 +441,7 @@ describe('S-5: другая правка между нажатиями начи�
     ]);
   });
 
-  it('Delete на ручке 1: ручкой 1 стал излом B', () => {
+  it('Delete on handle 1: bend B became handle 1', () => {
     const { store, clock } = fresh();
 
     press(ARROW_RIGHT);
@@ -458,7 +458,7 @@ describe('S-5: другая правка между нажатиями начи�
     ]);
   });
 
-  it('двойным щелчком по линии вставлен излом раньше A', () => {
+  it('a bend is inserted before A by a double click on the line', () => {
     const { store, clock } = fresh();
 
     press(ARROW_RIGHT);
@@ -483,7 +483,7 @@ describe('S-5: другая правка между нажатиями начи�
     ]);
   });
 
-  it('изменено поле контракта связи', () => {
+  it('a contract field of the edge is changed', () => {
     const doc = {
       formatVersion: 1,
       schemaId: 'sch_1',
@@ -525,16 +525,16 @@ describe('S-5: другая правка между нажатиями начи�
   });
 });
 
-describe('S-6: отмена и повтор посреди серии её заканчивают (FR-2)', () => {
+describe('undo and redo in the middle of a series end it', () => {
   it.each([
-    { title: '→, →, отмена, →', steps: ['p', 'p', 'u', 'p'], to: 204, back: [192] },
+    { title: '→, →, undo, →', steps: ['p', 'p', 'u', 'p'], to: 204, back: [192] },
     {
-      title: '→, →, отмена, повтор, →',
+      title: '→, →, undo, redo, →',
       steps: ['p', 'p', 'u', 'r', 'p'],
       to: 228,
       back: [216, 192],
     },
-    { title: 'зажата: →, →, отмена, →, →', steps: ['p', 'h', 'u', 'h', 'h'], to: 216, back: [192] },
+    { title: 'held: →, →, undo, →, →', steps: ['p', 'h', 'u', 'h', 'h'], to: 216, back: [192] },
   ])('$title', ({ steps, to, back }) => {
     const { store, clock } = withPrior();
 
@@ -565,10 +565,10 @@ describe('S-6: отмена и повтор посреди серии её за�
   });
 });
 
-describe('S-7: стрелка и перетаскивание одной ручки одновременно (FR-2, FR-3)', () => {
+describe('an arrow key and a drag of one handle at the same time', () => {
   it.each([
     {
-      title: 'перетащена, кнопка не отпущена, →, →',
+      title: 'dragged, button not released, →, →',
       first: false,
       back: [
         [240, 240],
@@ -576,7 +576,7 @@ describe('S-7: стрелка и перетаскивание одной руч�
       ],
     },
     {
-      title: '→, перетащена, кнопка не отпущена, →, →',
+      title: '→, dragged, button not released, →, →',
       first: true,
       back: [
         [240, 240],
@@ -611,7 +611,7 @@ describe('S-7: стрелка и перетаскивание одной руч�
   });
 });
 
-it('S-8: долгое удержание это один шаг из 200, прежние правки не вытеснены', () => {
+it('a long hold is one step of 200, earlier edits are not pushed out', () => {
   const { store, clock } = setup(POINT_A, (editorStore, wait) => {
     for (let i = 1; i <= 200; i++) {
       wait();
@@ -654,27 +654,27 @@ it('S-8: долгое удержание это один шаг из 200, пре
   expect(added()).toEqual(['x1']);
 }, 120_000);
 
-describe('S-9: договор о слиянии изломов не расширен', () => {
+describe('the bend merging contract is not widened', () => {
   const set = (id: string, x = 1): EditorCommand => ({
     type: 'setEdgeWaypoints',
     id,
     waypoints: [{ x, y: 0 }],
   });
 
-  it('без признаков и при одном keyboard: null', () => {
+  it('without the flags and with keyboard alone: null', () => {
     expect(mergePolicy(set('e1'))).toBeNull();
     expect(mergePolicy(set('e1'), {})).toBeNull();
     expect(mergePolicy(set('e1'), { isFromKeyboard: true })).toBeNull();
   });
 
-  it('gesture: ключ прежний', () => {
+  it('gesture: the key is as before', () => {
     expect(mergePolicy(set('e1'), { gesture: 'g1' })).toEqual({
       key: JSON.stringify(['edge', 'e1', 'waypoints-drag', 'g1']),
       isGesture: true,
     });
   });
 
-  it('номер 0: не null, не жест, один ключ при любых точках', () => {
+  it('index 0: not null, not the gesture, one key for any points', () => {
     const zero = mergePolicy(set('e1', 1), { arrowBend: 0 });
 
     expect(zero).not.toBeNull();
@@ -682,7 +682,7 @@ describe('S-9: договор о слиянии изломов не расшир
     expect(mergePolicy(set('e1', 50), { arrowBend: 0 })!.key).toBe(zero!.key);
   });
 
-  it('другой номер, другая связь, жест "0" и другие команды дают другие ключи', () => {
+  it('another index, another edge, gesture "0" and other commands give other keys', () => {
     const keys = [
       mergePolicy(set('e1'), { arrowBend: 0 }),
       mergePolicy(set('e1'), { arrowBend: 1 }),
@@ -707,12 +707,12 @@ describe('S-9: договор о слиянии изломов не расшир
     { type: 'moveNodes', moves: [{ id: 'a', x: 0, y: 0 }] },
     { type: 'addNode', args: { id: 'z', type: 'service', name: 'Z', position: { x: 0, y: 0 } } },
     { type: 'renameSchema', name: 'R' },
-  ] as EditorCommand[])('номер излома не меняет ответ у $type', (command) => {
+  ] as EditorCommand[])('the bend index does not change the answer for $type', (command) => {
     expect(mergePolicy(command, { arrowBend: 0 })).toEqual(mergePolicy(command));
   });
 });
 
-describe('S-10: добавление, удаление и сброс изломов остаются отдельными шагами (FR-3)', () => {
+describe('adding, deleting and resetting bends stay separate steps', () => {
   function twoSteps(store: EditorStore, first: (now: Point[]) => void) {
     undoInAct(store);
     first(bends(store));
@@ -721,7 +721,7 @@ describe('S-10: добавление, удаление и сброс излом�
     expect(store.getState().canUndo).toBe(false);
   }
 
-  it('Delete и Delete на ручке 1', () => {
+  it('Delete and Delete on handle 1', () => {
     const { store, clock } = fresh();
 
     press('Delete');
@@ -732,7 +732,7 @@ describe('S-10: добавление, удаление и сброс излом�
     twoSteps(store, (now) => expect(now).toEqual([POINT_B]));
   });
 
-  it('двойной щелчок по ручке 1 дважды', () => {
+  it('a double click on handle 1 twice', () => {
     const { store, clock } = fresh();
 
     fireEvent.doubleClick(handles()[0]!);
@@ -742,7 +742,7 @@ describe('S-10: добавление, удаление и сброс излом�
     twoSteps(store, (now) => expect(now).toEqual([POINT_B]));
   });
 
-  it('двойным щелчком по линии добавлены два излома', () => {
+  it('two bends added by double clicks on the line', () => {
     const { store, clock } = fresh();
     const line = () =>
       document.querySelector('.react-flow__edge[data-id="e_1"] path.react-flow__edge-path')!;
@@ -755,7 +755,7 @@ describe('S-10: добавление, удаление и сброс излом�
     twoSteps(store, (now) => expect(now).toHaveLength(3));
   });
 
-  it('→ и «Сбросить изломы» (команда инспектора: setEdgeWaypoints с пустым списком)', () => {
+  it('→ and "Reset bends" (the inspector command: setEdgeWaypoints with an empty list)', () => {
     const { store, clock } = fresh();
 
     press(ARROW_RIGHT);

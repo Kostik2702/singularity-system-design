@@ -39,7 +39,7 @@ vi.mock('@/canvas', async (importOriginal) => {
 
 afterEach(cleanup);
 
-describe('FR-10: the contracts view shows neither the diagram list nor the palette', () => {
+describe('the contracts view shows neither the diagram list nor the palette', () => {
   const now = () => new Date(2020, 0, 2, 12);
   const leftPanel = () => ({
     diagramList: screen.queryAllByTestId('schema-list').length,
@@ -136,7 +136,7 @@ function field(name: string, type = 'string', description = '') {
   };
 }
 
-describe('FR-16: the row warns about an example that is not JSON', () => {
+describe('the row warns about an example that is not JSON', () => {
   const MARK = 'пример — не JSON';
   const rowOf = async (contract: Contract) => {
     screenWith([contract]);
@@ -163,7 +163,7 @@ describe('FR-16: the row warns about an example that is not JSON', () => {
   });
 });
 
-describe('FR-30: the responsibility fields name the node and the role', () => {
+describe('the responsibility fields name the node and the role', () => {
   it.each([
     ['Отвечает Web App (инициатор)', 'from'],
     ['Отвечает API (поставщик)', 'to'],
@@ -185,7 +185,7 @@ describe('FR-30: the responsibility fields name the node and the role', () => {
   });
 });
 
-describe('FR-41: a block without fields is not shown in read mode', () => {
+describe('a block without fields is not shown in read mode', () => {
   const blocks = (detail: HTMLElement) =>
     within(detail)
       .queryAllByRole('heading', { level: 4 })
@@ -215,7 +215,7 @@ function isMonospace(element: Element): boolean {
   return element.closest('.font-mono') !== null;
 }
 
-describe('FR-42: names, types and codes are monospace, descriptions are not', () => {
+describe('names, types and codes are monospace, descriptions are not', () => {
   it('a field: the name and the type are monospace, the description is not', async () => {
     const { detail } = await openDetail(
       createContract({ body: [field('login', 'integer', 'account name')] }),
@@ -240,7 +240,7 @@ describe('FR-42: names, types and codes are monospace, descriptions are not', ()
   });
 });
 
-describe('FR-46: every response has the blocks «Headers» and «Response body»', () => {
+describe('every response has the blocks "Headers" and "Response body"', () => {
   const full = () =>
     createContract({
       responses: [

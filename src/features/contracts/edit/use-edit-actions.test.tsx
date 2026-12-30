@@ -49,8 +49,8 @@ function setup(e1: Contract[], e2: Contract[]) {
   return { store, result, announce };
 }
 
-describe('SSD-550: размер группы сообщений очереди - один queueMessages на команду', () => {
-  it('правка поля, сливающая группы: один вызов и объявление слияния', () => {
+describe('queue message group size: one queueMessages per command', () => {
+  it('a field edit that merges groups: one call and a merge announcement', () => {
     const { result, announce } = setup([message('m1', 'Order created')], [message('m2', 'Order')]);
 
     result.current.commandsFor('e1', 'm1').set(['description'], 'Order');
@@ -59,7 +59,7 @@ describe('SSD-550: размер группы сообщений очереди -
     expect(announce.mock.calls[0]![0]).toBe('queue.merged:1');
   });
 
-  it('правка без слияния: один вызов и без объявления', () => {
+  it('an edit without a merge: one call and no announcement', () => {
     const { result, announce } = setup([message('m1', 'Order created')], [message('m2', 'Order')]);
 
     result.current.commandsFor('e1', 'm1').set(['description'], 'Other');
@@ -67,7 +67,7 @@ describe('SSD-550: размер группы сообщений очереди -
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('связь без очереди: ни одного вызова', () => {
+  it('an edge without a queue: no calls', () => {
     const store = newStore(
       [createNode('s1', 'service'), createNode('s2', 'service')],
       [createEdge({ id: 'e1', type: 'http', from: 's1', to: 's2' })],
@@ -84,16 +84,16 @@ describe('SSD-550: размер группы сообщений очереди -
   });
 });
 
-describe('SSD-815: число связей сообщения и число в объявлении о слиянии', () => {
+describe('the number of edges of a message and the number in the merge announcement', () => {
   const named = (id: string, name: string, direction = 'forward'): Contract =>
     ({ ...message(id, 'd'), name, direction }) as Contract;
 
   const bothRoles = [named('a', 'P'), named('b', 'P', 'backward')];
 
   it.each([
-    ['обе роли на одной связи', { e1: bothRoles, other: [], links: 1 }],
-    ['две связи, на первой две роли', { e1: bothRoles, other: ['c'], links: 2 }],
-  ])('%s: groupSize равен числу связей', (_, { e1, other, links }) => {
+    ['both roles on one edge', { e1: bothRoles, other: [], links: 1 }],
+    ['two edges, two roles on the first', { e1: bothRoles, other: ['c'], links: 2 }],
+  ])('%s: groupSize equals the number of edges', (_, { e1, other, links }) => {
     const { result } = setup(
       e1,
       other.map((id) => named(id, 'P')),
@@ -108,10 +108,10 @@ describe('SSD-815: число связей сообщения и число в �
   });
 
   it.each([
-    ['с сообщением в двух ролях на другой связи', { own: [], other: ['Paid', 'Paid'], links: 1 }],
-    ['внутри одной связи', { own: ['Paid'], other: [], links: 1 }],
-    ['копия на своей связи и на другой', { own: ['Paid'], other: ['Paid'], links: 1 }],
-  ])('слияние %s: N = число других связей, не меньше 1', (_, { own, other, links }) => {
+    ['with a message in two roles on another edge', { own: [], other: ['Paid', 'Paid'], links: 1 }],
+    ['within one edge', { own: ['Paid'], other: [], links: 1 }],
+    ['a copy on its own edge and on another', { own: ['Paid'], other: ['Paid'], links: 1 }],
+  ])('merge %s: N = the number of other edges, at least 1', (_, { own, other, links }) => {
     const { result, announce } = setup(
       [named('m1', 'New'), ...own.map((name, i) => named(`o${i}`, name, 'backward'))],
       other.map((name, i) => named(`x${i}`, name, i === 0 ? 'forward' : 'backward')),
@@ -122,17 +122,17 @@ describe('SSD-815: число связей сообщения и число в �
   });
 });
 
-describe('SSD-858: размер «до» при смене схемы между отрисовкой и действием', () => {
+describe('the "before" size when the schema changes between render and action', () => {
   it.each([
     [
-      'ушла из схемы: запись присоединилась - объявление есть',
+      'left the schema: the record joined, so there is an announcement',
       { isAppearing: false, description: 'B', said: ['queue.merged:1'] },
     ],
     [
-      'появилась в схеме: группа не выросла - объявления нет',
+      'appeared in the schema: the group did not grow, so there is no announcement',
       { isAppearing: true, description: 'C', said: [] },
     ],
-  ])('связь того же сообщения %s', (_, { isAppearing, description, said }) => {
+  ])('an edge of the same message that %s', (_, { isAppearing, description, said }) => {
     const store = newStore(
       [createNode('s1', 'service'), createNode('q', 'queue'), createNode('s2', 'service')],
       [

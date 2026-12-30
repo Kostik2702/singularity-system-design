@@ -21,7 +21,7 @@ async function closed() {
   return { disk, files: folder(disk.inner, DIR) };
 }
 
-describe('S-5 the first of two opens is late, and the project is written already', () => {
+describe('the first of two opens is late, and the project is written already', () => {
   it.each([
     ['the read of project.json', { op: 'readText', path: `${DIR}/project.json`, file: 'x.json' }],
     ['the list of the project folder', { op: 'list', path: DIR, file: 'project.json' }],
@@ -57,7 +57,7 @@ describe('S-5 the first of two opens is late, and the project is written already
 const LEFT = ['.project.json.k1a.tmp', '.x.json.k1b.tmp'];
 const FOREIGN = ['notes.tmp', '.hidden.tmp', '.gitignore'];
 
-describe('S-9 the leftovers go at the first open, what is not ours stays', () => {
+describe('the leftovers go at the first open, what is not ours stays', () => {
   it.each(['nothing is written', 'the final save is held, and let go after the call'] as const)(
     '%s',
     async (going) => {
@@ -115,7 +115,7 @@ describe('S-9 the leftovers go at the first open, what is not ours stays', () =>
   );
 });
 
-describe('S-10 a cleanup that is refused stops neither the open nor the next save', () => {
+describe('a cleanup that is refused stops neither the open nor the next save', () => {
   it.each([
     [
       'the removal of the leftover in P',

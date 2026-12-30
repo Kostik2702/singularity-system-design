@@ -40,7 +40,7 @@ function nothingYet(rig: Stand, way: Way) {
   expect(rig.reads(rig.paths.beta)).toBe(0);
 }
 
-describe('S-1: the way out waits for the read, then goes once and unasked', () => {
+describe('the way out waits for the read, then goes once and unasked', () => {
   it.each(ALL_WAYS)('%s', async (way) => {
     const rig = await stand();
     const held = await rig.wait();
@@ -90,7 +90,7 @@ function expectHistoryWalk(rig: Stand) {
   expect([rig.from(), rig.nameOfSchemaA()]).toEqual(['a', 'A']);
 }
 
-describe('S-2: autosave off, one question and only after the read', () => {
+describe('autosave off, one question and only after the read', () => {
   it.each([
     ['to the projects', 'save'],
     ['open Beta', 'save'],
@@ -129,7 +129,7 @@ describe('S-2: autosave off, one question and only after the read', () => {
   });
 });
 
-describe('S-3: a save runs or autosave is switched while the reversal waits', () => {
+describe('a save runs or autosave is switched while the reversal waits', () => {
   // Autosave off; the node is renamed and "Save" pressed, its write is parked; the way out before or after the press
   describe.each(['saved, then the way out', 'the way out, then saved'])('%s', (order) => {
     async function saving() {
@@ -327,7 +327,7 @@ async function refusing(what: string, { isAutosaveOn, hasEdit = false }: Refusin
   };
 }
 
-describe('S-5: a refused reversal keeps the user here with the reason; the next way out goes', () => {
+describe('a refused reversal keeps the user here with the reason; the next way out goes', () => {
   it.each([
     ['corrupt', 'to the projects', 'reverseBlocked'],
     ['io', 'open Beta', 'reverseBlocked'],
@@ -367,7 +367,7 @@ describe('S-5: a refused reversal keeps the user here with the reason; the next 
   });
 });
 
-describe('S-7: a refusal leaves nothing behind', () => {
+describe('a refusal leaves nothing behind', () => {
   async function refused() {
     const { rig, end } = await refusing('corrupt', { isAutosaveOn: true });
 
@@ -418,7 +418,7 @@ describe('S-7: a refusal leaves nothing behind', () => {
   });
 });
 
-describe('S-8, S-25: a way out postponed behind another operation', () => {
+describe('a way out postponed behind another operation', () => {
   /** Alpha is being renamed, its first write is parked. */
   async function renaming(contracts?: string) {
     const rig = await stand(contracts === undefined ? {} : { contracts });
@@ -547,7 +547,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
   });
 });
 
-describe('S-17: the latest way out counts (SSD-949, G-6)', () => {
+describe('the latest way out counts', () => {
   const second: Record<string, (rig: Stand) => void> = {
     'open Gamma': (rig) => rig.session.select(rig.ids.gamma),
     'to the projects': (rig) => rig.session.leave(),
@@ -592,7 +592,7 @@ describe('S-17: the latest way out counts (SSD-949, G-6)', () => {
   });
 });
 
-describe('S-18: the open schema is deleted while the reversal waits', () => {
+describe('the open schema is deleted while the reversal waits', () => {
   const cases = [
     ['reversed', 'while project.json is written'],
     ['refused', 'while project.json is written'],
@@ -656,7 +656,7 @@ describe('S-18: the open schema is deleted while the reversal waits', () => {
   });
 });
 
-describe('S-19: an operation after which Alpha is still open does not drop the reversal', () => {
+describe('an operation after which Alpha is still open does not drop the reversal', () => {
   it('the delete of Alpha failed', async () => {
     const rig = await stand();
     const held = await rig.wait();
@@ -696,7 +696,7 @@ describe('S-19: an operation after which Alpha is still open does not drop the r
   });
 });
 
-describe('S-20: the edge is gone by the end of the read', () => {
+describe('the edge is gone by the end of the read', () => {
   it.each([
     ['e1', 'open Beta'],
     ['the node A', 'create'],
@@ -729,7 +729,7 @@ describe('S-20: the edge is gone by the end of the read', () => {
   });
 });
 
-describe('S-21: the reversed edge has a twin', () => {
+describe('the reversed edge has a twin', () => {
   it.each(['open Beta', 'create'] as const)('%s: no bar over the other schema', async (way) => {
     const rig = await stand({ hasTwin: true });
     const held = await rig.wait();
@@ -774,7 +774,7 @@ describe('S-21: the reversed edge has a twin', () => {
   });
 });
 
-describe('S-22: the save after the wait fails', () => {
+describe('the save after the wait fails', () => {
   it.each([
     ['contracts', 'discard'],
     ['contracts', 'save'],
@@ -810,7 +810,7 @@ function renameOrDelete(rig: Stand, what: string) {
   return rig.session.remove(what === 'deletes Alpha' ? rig.ids.alpha : rig.ids.beta);
 }
 
-describe('S-29: a delete or a rename while the way out waits is done after it (SSD-949, G-5)', () => {
+describe('a delete or a rename while the way out waits is done after it', () => {
   it.each([
     ['open Beta', 'deletes Alpha'],
     ['open Beta', 'deletes Beta'],
@@ -857,7 +857,7 @@ describe('S-29: a delete or a rename while the way out waits is done after it (S
   });
 });
 
-describe('S-31: the rename failed while the pointer was still down', () => {
+describe('the rename failed while the pointer was still down', () => {
   it('the reason of the rename stays, the next click opens Beta', async () => {
     const rig = await stand();
     const held = await rig.wait();

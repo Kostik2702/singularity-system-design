@@ -31,34 +31,42 @@ describeStorageContract('node fs on a temporary directory', async () => {
 });
 
 // A leading BOM is read alike in memory and on disk, the way TextDecoder in Tauri reads it.
-describe.each(BACKENDS)('BOM при чтении, $name', ({ create }) => {
+describe.each(BACKENDS)('BOM on read, $name', ({ create }) => {
   const BOM = [0xef, 0xbb, 0xbf];
   const cases: [string, number[], string, number[]][] = [
-    ['один BOM + текст', [...BOM, 0x7b, 0x7d], '{}', [...BOM, 0x7b, 0x7d]],
-    ['два BOM подряд: снят ровно один', [...BOM, ...BOM, 0x41], '\uFEFFA', [...BOM, ...BOM, 0x41]],
-    ['только BOM', BOM, '', BOM],
-    ['без BOM (контроль)', [0x7b, 0x7d], '{}', [0x7b, 0x7d]],
+    ['one BOM + text', [...BOM, 0x7b, 0x7d], '{}', [...BOM, 0x7b, 0x7d]],
+    [
+      'two BOMs in a row: exactly one is stripped',
+      [...BOM, ...BOM, 0x41],
+      '\uFEFFA',
+      [...BOM, ...BOM, 0x41],
+    ],
+    ['only a BOM', BOM, '', BOM],
+    ['no BOM (control)', [0x7b, 0x7d], '{}', [0x7b, 0x7d]],
   ];
 
   const rows = cases.map(([name, bytes, text, kept]) => [name, { bytes, text, kept }] as const);
 
-  it.each(rows)('%s: readText без U+FEFF, readBytes с BOM', async (_, { bytes, text, kept }) => {
-    const backend = await create();
+  it.each(rows)(
+    '%s: readText without U+FEFF, readBytes with the BOM',
+    async (_, { bytes, text, kept }) => {
+      const backend = await create();
 
-    try {
-      const file = backend.adapter.join(backend.root, 'bom.json');
+      try {
+        const file = backend.adapter.join(backend.root, 'bom.json');
 
-      await backend.adapter.writeBytes(file, new Uint8Array(bytes));
-      expect(await backend.adapter.readText(file)).toBe(text);
-      expect([...(await backend.adapter.readBytes(file))]).toEqual(kept);
-    } finally {
-      await backend.cleanup();
-    }
-  });
+        await backend.adapter.writeBytes(file, new Uint8Array(bytes));
+        expect(await backend.adapter.readText(file)).toBe(text);
+        expect([...(await backend.adapter.readBytes(file))]).toEqual(kept);
+      } finally {
+        await backend.cleanup();
+      }
+    },
+  );
 });
 
-describe.each(BACKENDS)('атомарность записи, $name', ({ create }) => {
-  it('отказ записи поверх существующего файла: прежний текст цел, временных файлов нет, код io', async () => {
+describe.each(BACKENDS)('atomic write, $name', ({ create }) => {
+  it('a failed write over an existing file: the earlier text is intact, no temporary files, code io', async () => {
     const backend = await create();
 
     try {
@@ -77,7 +85,7 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
     }
   });
 
-  it('отказ записи нового файла: файл не появился', async () => {
+  it('a failed write of a new file: the file did not appear', async () => {
     const backend = await create();
 
     try {
@@ -91,7 +99,7 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
     }
   });
 
-  it('отказ writeBytes поверх файла: прежние байты целы', async () => {
+  it('a failed writeBytes over a file: the earlier bytes are intact', async () => {
     const backend = await create();
 
     try {
@@ -105,7 +113,7 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
     }
   });
 
-  it('после неудачи следующая запись проходит и заменяет файл целиком', async () => {
+  it('after a failure the next write passes and replaces the file as a whole', async () => {
     const backend = await create();
 
     try {
@@ -125,7 +133,7 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
     }
   });
 
-  it('читатель во время перезаписи видит либо целый старый, либо целый новый текст, не смесь', async () => {
+  it('a reader during an overwrite sees either the whole old or the whole new text, never a mix', async () => {
     const backend = await create();
 
     try {
@@ -176,8 +184,8 @@ describe.each(BACKENDS)('атомарность записи, $name', ({ create 
   });
 });
 
-describe('атомарность: обрыв процесса посреди записи (только диск)', () => {
-  it('временный файл остаётся мусором, целевой файл цел и читается', async () => {
+describe('atomicity: the process is killed in the middle of a write (disk only)', () => {
+  it('the temporary file stays as litter, the target file is intact and readable', async () => {
     const backend = await createDiskBackend();
 
     try {
@@ -208,7 +216,7 @@ describe('атомарность: обрыв процесса посреди з�
   });
 });
 
-describe('join: единая спецификация на памяти, диске и общей функции', () => {
+describe('join: one specification for memory, disk and the shared function', () => {
   const cases: [string[], string][] = [
     [['a', 'b'], 'a/b'],
     [['/a/', '/b//c/'], '/a/b/c'],
@@ -231,12 +239,12 @@ describe('join: единая спецификация на памяти, дис�
   });
 });
 
-describe('стенд', () => {
+describe('test setup', () => {
   afterAll(() => {
     expect(leftoverTempDirs()).toEqual([]);
   });
 
-  it('временные папки диска создаются и убираются', async () => {
+  it('temporary disk folders are created and cleaned up', async () => {
     const backend = await createDiskBackend();
 
     expect(await backend.adapter.exists(backend.root)).toBe(true);

@@ -56,7 +56,7 @@ function startOver(one: Window) {
 
 const OK = 'saved';
 
-describe('S-1 a lost X is named, in a success and in a refusal', () => {
+describe('a lost X is named, in a success and in a refusal', () => {
   interface LostNamedCase {
     arrange: (world: World, one: Window) => unknown;
     act: (one: Window) => Promise<Said>;
@@ -180,7 +180,7 @@ describe('S-1 a lost X is named, in a success and in a refusal', () => {
   });
 });
 
-describe('S-2 the same answer without the sign when X is not lost', () => {
+describe('the same answer without the sign when X is not lost', () => {
   const foreignInside = (world: World) =>
     world.put(SCHEMA_X.file, toJsonText(schemaOf('sch_third', 'third')));
 

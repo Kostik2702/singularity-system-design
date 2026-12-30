@@ -400,7 +400,7 @@ async function expectCutsNothing(page: Page): Promise<void> {
 test.describe('the place of the bars', () => {
   test.use({ locale: 'en-US', colorScheme: 'light' });
 
-  test('S-2 a repeated edge is told beside the bar', async ({ page }) => {
+  test('a repeated edge is told beside the bar', async ({ page }) => {
     await prepare(page, { orphans: 2 });
     await enter(page);
     await connect(

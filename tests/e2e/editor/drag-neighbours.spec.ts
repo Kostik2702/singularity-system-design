@@ -187,7 +187,7 @@ const CHANGES: { name: string; index: number; isStill?: boolean; isUndone?: bool
   ];
 
 for (const { name, index, isStill, isUndone, act } of CHANGES) {
-  test(`S-1 the line stays as the change has left it: ${name}`, async ({ page }) => {
+  test(`the line stays as the change has left it: ${name}`, async ({ page }) => {
     await sheet(page);
 
     if (isUndone) {
@@ -212,7 +212,7 @@ for (const { name, index, isStill, isUndone, act } of CHANGES) {
   });
 }
 
-test('S-2 the drag and the removal are undone one at a time, and redone', async ({ page }) => {
+test('the drag and the removal are undone one at a time, and redone', async ({ page }) => {
   const start = await sheet(page);
   const at = await hold(page, 0);
   const moved = await line(page);
@@ -226,7 +226,7 @@ test('S-2 the drag and the removal are undone one at a time, and redone', async 
   await expect(byTestId(page, 'btn-redo')).toBeDisabled();
 });
 
-test('S-5 undo in the middle of a drag keeps the redo', async ({ page }) => {
+test('undo in the middle of a drag keeps the redo', async ({ page }) => {
   const start = await sheet(page);
   const at = await hold(page, 0);
   const moved = await line(page);
@@ -241,7 +241,7 @@ for (const [name, act] of [
   ['an arrow', (page) => page.keyboard.press('ArrowRight')],
   ['undo', pressUndo],
 ] as [string, Act][]) {
-  test(`S-1 the line stays after ${name} that follows a move within one cell`, async ({ page }) => {
+  test(`the line stays after ${name} that follows a move within one cell`, async ({ page }) => {
     await sheet(page);
     const at = await hold(page, 0);
     const moved = await line(page);
@@ -256,9 +256,7 @@ for (const [name, act] of [
   });
 }
 
-test('S-11 a removal taken back at once ends the drag too, and its redo is kept', async ({
-  page,
-}) => {
+test('a removal taken back at once ends the drag too, and its redo is kept', async ({ page }) => {
   await sheet(page);
   const at = await hold(page, 0);
   const moved = await line(page);
@@ -270,7 +268,7 @@ test('S-11 a removal taken back at once ends the drag too, and its redo is kept'
   expect(await changed(page, pressRedoShortcut)).toEqual(removed);
 });
 
-test('S-7 a lost capture is not a change of the bends: the drag goes on past the handle', async ({
+test('a lost capture is not a change of the bends: the drag goes on past the handle', async ({
   page,
 }) => {
   const start = await sheet(page);
@@ -289,7 +287,7 @@ test('S-7 a lost capture is not a change of the bends: the drag goes on past the
   expect(await changed(page, pressUndo)).toEqual(start);
 });
 
-test('S-7 a drag there and back, within a cell and through the same cells, is one step', async ({
+test('a drag there and back, within a cell and through the same cells, is one step', async ({
   page,
 }) => {
   const start = await sheet(page);
@@ -435,7 +433,7 @@ const LOST: [string, (page: Page, cdp: CDPSession) => Promise<void>][] = [
 ];
 
 for (const [name, act] of LOST) {
-  test(`S-3 the release of the side button of the pen is lost: ${name}`, async ({ page }) => {
+  test(`the release of the side button of the pen is lost: ${name}`, async ({ page }) => {
     await sheet(page);
     const { cdp, at } = await penDrag(page);
 
@@ -451,7 +449,7 @@ for (const [name, act] of [
   ['the middle button pans', middlePans],
   ['the secondary button opens the menu', menuOpens],
 ] as const) {
-  test(`S-9 no release of the pen came at all: ${name}, and the drag is over`, async ({ page }) => {
+  test(`no release of the pen came at all: ${name}, and the drag is over`, async ({ page }) => {
     const start = await sheet(page);
     const { cdp, at } = await penDrag(page);
     const moved = await line(page);
@@ -466,7 +464,7 @@ for (const [name, act] of [
   });
 }
 
-test('S-8 a finger on the sheet does not end the drag of a pen', async ({ page }) => {
+test('a finger on the sheet does not end the drag of a pen', async ({ page }) => {
   await sheet(page);
   const { cdp, at } = await penDrag(page);
   const before = await sheetAt(page);
@@ -486,7 +484,7 @@ for (const [held, gone] of [
   [0, 1],
   [1, 0],
 ] as const) {
-  test(`S-6 a finger holds bend ${held + 1}, a key removes bend ${gone + 1}`, async ({ page }) => {
+  test(`a finger holds bend ${held + 1}, a key removes bend ${gone + 1}`, async ({ page }) => {
     const start = await sheet(page);
     const cdp = await page.context().newCDPSession(page);
     const point = await centre(page, held);
@@ -515,7 +513,7 @@ for (const [held, gone] of [
   });
 }
 
-test('S-10 a finger on the second handle ends the drag of the mouse, and its own drag is a step apart', async ({
+test('a finger on the second handle ends the drag of the mouse, and its own drag is a step apart', async ({
   page,
 }) => {
   const start = await sheet(page);
@@ -541,7 +539,7 @@ test('S-10 a finger on the second handle ends the drag of the mouse, and its own
   expect(await changed(page, pressUndo)).toEqual(start);
 });
 
-test('S-4 a pen and a finger pull a bend as the mouse does: one step each', async ({ page }) => {
+test('a pen and a finger pull a bend as the mouse does: one step each', async ({ page }) => {
   const start = await sheet(page);
   const cdp = await page.context().newCDPSession(page);
   const point = await centre(page, 0);

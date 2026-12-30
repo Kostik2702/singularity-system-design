@@ -644,7 +644,7 @@ function runSequence(seed: number, coverage: Coverage) {
   coverage.sequences += 1;
 }
 
-describe('Р-14: random sequences of commands, undos, loads and releases', () => {
+describe('random sequences of commands, undos, loads and releases', () => {
   const coverage: Coverage = {
     sequences: 0,
     steps: 0,
@@ -682,7 +682,7 @@ describe('Р-14: random sequences of commands, undos, loads and releases', () =>
   });
 });
 
-describe('С-11: any command of the schema leaves the contracts the same object', () => {
+describe('any command of the schema leaves the contracts the same object', () => {
   it('300 random sequences of schema commands, undos and redos', () => {
     let checked = 0;
 

@@ -80,7 +80,7 @@ function thenGoneForGood(world: World, schemaId: string) {
   expect(saveStatusOf(world)).toBe('dirty');
 }
 
-describe('S-1: written or undone, the notice goes by itself', () => {
+describe('written or undone, the notice goes by itself', () => {
   it('X, the button "Save"', async () => {
     const world = await refused();
 
@@ -148,7 +148,7 @@ describe('S-1: written or undone, the notice goes by itself', () => {
   });
 });
 
-describe('S-3: saved under the question of the next way out', () => {
+describe('saved under the question of the next way out', () => {
   it('the notice goes, the question stays, "Cancel" keeps X', async () => {
     const world = await refused();
 
@@ -170,7 +170,7 @@ describe('S-3: saved under the question of the next way out', () => {
   });
 });
 
-describe('S-4: not everything is written, the notice stays', () => {
+describe('not everything is written, the notice stays', () => {
   const rows: [string, (world: World) => string, 'save' | 'leave' | 'undo'][] = [
     ['the sheet file, "Save" again', (world) => world.schemaPath, 'save'],
     ['the sheet file, the way out and "Save" again', (world) => world.schemaPath, 'leave'],
@@ -231,7 +231,7 @@ describe('S-4: not everything is written, the notice stays', () => {
   });
 });
 
-describe('S-5: an action of the user takes the notice down, as before', () => {
+describe('an action of the user takes the notice down, as before', () => {
   it('the cross, then a refused "Save": it does not come back', async () => {
     const world = await refused();
 
@@ -269,7 +269,7 @@ describe('S-5: an action of the user takes the notice down, as before', () => {
   });
 });
 
-describe('S-6: the way out while the repeated save runs', () => {
+describe('the way out while the repeated save runs', () => {
   it.each(['passes', 'is refused'])('the write %s', async (outcome) => {
     const world = await refused();
 
@@ -305,7 +305,7 @@ describe('S-6: the way out while the repeated save runs', () => {
   });
 });
 
-describe('S-7: a save that passes leaves another notice', () => {
+describe('a save that passes leaves another notice', () => {
   const failures: [string, string, (world: World) => Promise<unknown>][] = [
     [
       'create',
@@ -412,7 +412,7 @@ describe('S-7: a save that passes leaves another notice', () => {
   });
 });
 
-describe('S-8: the storage is touched as before the change', () => {
+describe('the storage is touched as before the change', () => {
   it('refusal at the way out, a refused repeat, a save that passes, one more edit', async () => {
     const world = await refused();
 

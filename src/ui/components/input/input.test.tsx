@@ -9,7 +9,7 @@ import { Input } from './input';
 afterEach(cleanup);
 
 describe('Input', () => {
-  it('подпись связана с полем: поиск по подписи находит настоящий input', () => {
+  it('the label is tied to the field: searching by label finds a real input', () => {
     render(<Input label="Name" />);
     const field = screen.getByLabelText('Name');
 
@@ -20,7 +20,7 @@ describe('Input', () => {
     expect(label.getAttribute('for')).toBe(field.id);
   });
 
-  it('два поля получают разные id, явный id уважается', () => {
+  it('two fields get different ids, an explicit id is respected', () => {
     render(
       <>
         <Input label="A" />
@@ -32,7 +32,7 @@ describe('Input', () => {
     expect(screen.getByLabelText('C').id).toBe('custom');
   });
 
-  it('фокус переходит клавишей Tab; выключенное поле пропускается', async () => {
+  it('Tab moves focus; a disabled field is skipped', async () => {
     render(
       <>
         <Input label="Off" disabled />
@@ -43,13 +43,13 @@ describe('Input', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('On'));
   });
 
-  it('клик по подписи переводит фокус на поле', async () => {
+  it('clicking the label moves focus to the field', async () => {
     render(<Input label="Name" />);
     await userEvent.click(screen.getByText('Name'));
     expect(document.activeElement).toBe(screen.getByLabelText('Name'));
   });
 
-  it('пробрасывает ref, onChange и атрибуты; принимает ввод', async () => {
+  it('forwards the ref, onChange and attributes; accepts typing', async () => {
     const ref = createRef<HTMLInputElement>();
     const onChange = vi.fn();
 
@@ -64,7 +64,7 @@ describe('Input', () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
-  it('выключенное поле не принимает ввод', async () => {
+  it('a disabled field does not accept typing', async () => {
     const onChange = vi.fn();
 
     render(<Input label="Name" disabled onChange={onChange} />);
@@ -72,12 +72,12 @@ describe('Input', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('высота поля 32 (control-md): jsdom не считает вёрстку, размер закреплён именем токена', () => {
+  it('field height 32 (control-md): jsdom does no layout, so the size is pinned by the token name', () => {
     render(<Input label="Name" />);
     expect(screen.getByLabelText('Name').className).toContain('control-md');
   });
 
-  it('сфокусированное клавишей поле в :focus-visible и несёт общее кольцо focusRing', async () => {
+  it('a field focused by keyboard is :focus-visible and has the shared focusRing', async () => {
     render(<Input label="Name" />);
     await userEvent.tab();
     const element = screen.getByLabelText('Name');
@@ -90,7 +90,7 @@ describe('Input', () => {
     }
   });
 
-  it('hideLabel: поле находится по подписи, подпись остаётся label и скрыта (sr-only)', () => {
+  it('hideLabel: the field is found by its label, which stays a label and is hidden (sr-only)', () => {
     render(<Input label="Имя поля" isLabelHidden />);
     const field = screen.getByLabelText('Имя поля');
 
@@ -102,7 +102,7 @@ describe('Input', () => {
     expect(label.className).not.toContain('text-muted');
   });
 
-  it('без hideLabel подпись видима: нет sr-only', () => {
+  it('without hideLabel the label is visible: no sr-only', () => {
     render(<Input label="Имя поля" />);
     expect(screen.getByText('Имя поля').className).not.toContain('sr-only');
   });
@@ -118,15 +118,15 @@ describe('isComposingKey', () => {
     return seen;
   };
 
-  it('isComposing без keyCode 229: нажатие принадлежит составному вводу', () => {
+  it('isComposing without keyCode 229: the key press belongs to composition input', () => {
     expect(answer({ key: 'Enter', isComposing: true })).toEqual([true]);
   });
 
-  it('keyCode 229 без isComposing: нажатие принадлежит составному вводу', () => {
+  it('keyCode 229 without isComposing: the key press belongs to composition input', () => {
     expect(answer({ key: 'Enter', keyCode: 229 })).toEqual([true]);
   });
 
-  it('обычный Enter составному вводу не принадлежит', () => {
+  it('a plain Enter does not belong to composition input', () => {
     expect(answer({ key: 'Enter', keyCode: 13 })).toEqual([false]);
   });
 });

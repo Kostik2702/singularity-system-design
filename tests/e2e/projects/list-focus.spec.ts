@@ -311,7 +311,7 @@ async function expectEnterOutcome(page: Page, { end, before }: Release): Promise
   }
 }
 
-test.describe('S-1 the name is typed while the list is being read', () => {
+test.describe('the name is typed while the list is being read', () => {
   for (const { name, files, end } of [
     { name: 'two projects', files: TWO, end: 'created' },
     { name: 'the list is empty', files: {}, end: 'created' },
@@ -342,7 +342,7 @@ test.describe('S-1 the name is typed while the list is being read', () => {
   }
 });
 
-test.describe('S-2 the end of the reading neither selects the name nor cuts the input', () => {
+test.describe('the end of the reading neither selects the name nor cuts the input', () => {
   test('after Tab, Shift+Tab and End', async ({ page }) => {
     await slowStart(page, { files: TWO });
     await byTestId(page, 'create-project').click();
@@ -383,7 +383,7 @@ test.describe('S-2 the end of the reading neither selects the name nor cuts the 
   });
 });
 
-test('S-3 the list appears under the window at once, the same name is warned about', async ({
+test('the list appears under the window at once, the same name is warned about', async ({
   page,
 }) => {
   await slowStart(page, { files: project(ROOT, 'Chat', 1) });
@@ -398,7 +398,7 @@ test('S-3 the list appears under the window at once, the same name is warned abo
   expect(await selection(page)).toEqual([4, 4]);
 });
 
-test.describe('S-4 the closed window of a new project gives the focus back to its button', () => {
+test.describe('the closed window of a new project gives the focus back to its button', () => {
   for (const [way, close] of [
     ['Cancel', cancel],
     ['Esc', escape],
@@ -435,7 +435,7 @@ test.describe('S-4 the closed window of a new project gives the focus back to it
   }
 });
 
-test.describe('S-5 "Settings" opened from the keyboard keep the focus and return it to the gear', () => {
+test.describe('"Settings" opened from the keyboard keep the focus and return it to the gear', () => {
   async function openFromKeyboard(page: Page): Promise<void> {
     await slowStart(page, { files: TWO });
     await gear(page).press('Enter');
@@ -488,7 +488,7 @@ test.describe('S-5 "Settings" opened from the keyboard keep the focus and return
   });
 });
 
-test.describe('S-6 a window with nowhere to return the focus to: the list has it', () => {
+test.describe('a window with nowhere to return the focus to: the list has it', () => {
   test('"Settings" pressed without the focus on the gear', async ({ page }) => {
     await slowStart(page, { files: TWO });
     await focusIsNowhere(page);
@@ -548,7 +548,7 @@ test.describe('S-6 a window with nowhere to return the focus to: the list has it
   });
 });
 
-test.describe('S-7 the list does not take the focus a person has put on a button', () => {
+test.describe('the list does not take the focus a person has put on a button', () => {
   for (const { name, tabs, target, opens } of [
     { name: 'the gear', tabs: 1, target: gear, opens: 'Settings' },
     {
@@ -575,7 +575,7 @@ test.describe('S-7 the list does not take the focus a person has put on a button
   }
 });
 
-test.describe('S-8 the ordinary entry', () => {
+test.describe('an ordinary entry to the list moves the focus once', () => {
   const broken = { [`${ROOT}/a/project.json`]: '{ nope', [`${ROOT}/b/project.json`]: '{ nope' };
 
   for (const { name, files, url, count, target } of [
@@ -609,7 +609,7 @@ test.describe('S-8 the ordinary entry', () => {
   });
 });
 
-test('S-10 the button that opened the window is gone with the empty list', async ({ page }) => {
+test('the button that opened the window is gone with the empty list', async ({ page }) => {
   await prepare(page, { files: project(OTHER, 'Zed', 1), shouldHold: false });
   await page.goto(APP_URL);
   await expect(byTestId(page, 'create-project-empty')).toBeVisible();

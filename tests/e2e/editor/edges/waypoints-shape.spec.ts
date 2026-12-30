@@ -47,7 +47,7 @@ interface Case {
 
 const CASES: Case[] = [
   {
-    name: 'Z горизонтальная',
+    name: 'horizontal Z',
     source: { x: 260, y: 200 },
     target: { x: 700, y: 520 },
     from: 'right',
@@ -55,7 +55,7 @@ const CASES: Case[] = [
     fracs: [0.08, 0.35, 0.92],
   },
   {
-    name: 'Z вертикальная',
+    name: 'vertical Z',
     source: { x: 260, y: 150 },
     target: { x: 560, y: 560 },
     from: 'bottom',
@@ -71,7 +71,7 @@ const CASES: Case[] = [
     fracs: [0.2, 0.8],
   },
   {
-    name: 'прямая',
+    name: 'straight',
     source: { x: 260, y: 300 },
     target: { x: 700, y: 300 },
     from: 'right',
@@ -82,7 +82,9 @@ const CASES: Case[] = [
 
 for (const testCase of CASES) {
   for (const fraction of testCase.fracs) {
-    test(`X: ${testCase.name}, щелчок на ${fraction} длины — форма та же`, async ({ page }) => {
+    test(`${testCase.name}, a click at ${fraction} of the length keeps the shape`, async ({
+      page,
+    }) => {
       await openEmptySheet(page);
       const first = await place(page, {
         type: 'service',
@@ -111,13 +113,13 @@ for (const testCase of CASES) {
       await expect(bendHandles(page).first()).toBeVisible();
       const after = await samples(page, 200);
 
-      expect(far(before, after), 'прежняя линия лежит на новой').toBeLessThan(2);
-      expect(far(after, before), 'новая линия лежит на прежней').toBeLessThan(2);
+      expect(far(before, after), 'the old line lies on the new one').toBeLessThan(2);
+      expect(far(after, before), 'the new line lies on the old one').toBeLessThan(2);
     });
   }
 }
 
-test('X: связь-петля — двойной щелчок не роняет приложение, связь на месте', async ({ page }) => {
+test('self-loop: a double click does not crash the app, the edge stays', async ({ page }) => {
   const errors: string[] = [];
 
   page.on('pageerror', (error) => errors.push(error.message));

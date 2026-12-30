@@ -67,7 +67,7 @@ async function expectBarOverLostX(world: Room['world']) {
   expect(await world.has(CONTRACTS_PATH_X)).toBe(false);
 }
 
-describe('S-8: the open X without edits is gone: one bar', () => {
+describe('the open X without edits is gone: one bar', () => {
   it.each<[string, (room: Room) => Promise<unknown>]>([
     ['Z was renamed', ({ user }) => learn(user)],
     [
@@ -146,7 +146,7 @@ describe('S-8: the open X without edits is gone: one bar', () => {
   });
 });
 
-describe('S-9: the bar, the edits and the automatic save', () => {
+describe('the bar, the edits and the automatic save', () => {
   const stand = async (autosave: boolean) => {
     const room = await enter({ autosave });
 
@@ -205,7 +205,7 @@ describe('S-9: the bar, the edits and the automatic save', () => {
   });
 });
 
-describe('S-10: the bar goes when it is not true any more', () => {
+describe('the bar goes when it is not true any more', () => {
   const stand = async () => {
     const room = await enter({ autosave: false });
     const taken = await takeOut(room.world, SCHEMA_X);
@@ -266,7 +266,7 @@ describe('S-10: the bar goes when it is not true any more', () => {
   });
 });
 
-describe('S-11: the bar and the other messages stand side by side', () => {
+describe('the bar and the other messages stand side by side', () => {
   it('the rename of X was refused', async () => {
     const { world, user } = await enter();
 
@@ -361,7 +361,7 @@ describe('S-11: the bar and the other messages stand side by side', () => {
 });
 
 // The rows with loaded contracts and no edit are in `session.test.ts`: the contracts view has no list to act on
-describe('S-12: «Сохранить схему» brings X back with no window', () => {
+describe('"Save diagram" brings X back with no window', () => {
   it.each([
     { contracts: 'not opened', edit: false, autosave: false },
     { contracts: 'loaded', edit: true, autosave: false },
@@ -416,7 +416,7 @@ describe('S-12: «Сохранить схему» brings X back with no window',
   });
 });
 
-describe('S-13: «Сохранить схему»: a refusal, a repeat, a double press', () => {
+describe('"Save diagram": a refusal, a repeat, a double press', () => {
   const stand = async () => {
     const room = await enter({ autosave: false });
 
@@ -489,7 +489,7 @@ describe('S-13: «Сохранить схему»: a refusal, a repeat, a double
   });
 });
 
-describe('S-38: «Сохранить схему» when X is on the disk again', () => {
+describe('"Save diagram" when X is on the disk again', () => {
   const toDiskContent = (content: string) =>
     content.replaceAll('Billing', 'С диска').replaceAll('/of/', '/disk/');
   const stand = async (shouldEdit: boolean): Promise<Room & { taken: Taken; x: number | null }> => {
@@ -539,7 +539,7 @@ describe('S-38: «Сохранить схему» when X is on the disk again', 
   });
 });
 
-describe('S-39: while the bar stands the usual save is its button', () => {
+describe('while the bar stands the usual save is its button', () => {
   it.each([
     [true, 'Ctrl+S'],
     [false, 'Ctrl+S'],

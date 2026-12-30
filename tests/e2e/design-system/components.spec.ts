@@ -2,17 +2,17 @@ import { expect, test } from '@playwright/test';
 import { COMPONENTS, THEMES, itemsOf, openGallery } from './support';
 
 for (const theme of THEMES) {
-  test.describe(`галерея, тема ${theme}`, () => {
+  test.describe(`gallery, ${theme} theme`, () => {
     test.beforeEach(async ({ page }) => {
       await openGallery(page, theme);
     });
 
     for (const component of COMPONENTS) {
-      test(`${component} есть в галерее и виден`, async ({ page }) => {
+      test(`${component} is in the gallery and visible`, async ({ page }) => {
         const items = itemsOf(page, component);
         const count = await items.count();
 
-        expect(count, `нет ни одного data-gallery-item для ${component}`).toBeGreaterThan(0);
+        expect(count, `there is no data-gallery-item for ${component}`).toBeGreaterThan(0);
 
         for (let i = 0; i < count; i++) {
           const one = items.nth(i);
@@ -29,7 +29,7 @@ for (const theme of THEMES) {
       });
     }
 
-    test('контроль поиска: несуществующий компонент не находится, Icon не захватывает IconButton', async ({
+    test('search control: a missing component is not found, Icon does not capture IconButton', async ({
       page,
     }) => {
       expect(await itemsOf(page, 'NoSuchComponent').count()).toBe(0);
@@ -48,7 +48,7 @@ for (const theme of THEMES) {
   });
 }
 
-test('С1: все данные галереи принадлежат только известным компонентам', async ({ page }) => {
+test('all gallery data belongs to known components only', async ({ page }) => {
   await openGallery(page, 'dark');
   const titles = await page
     .locator('[data-gallery-item]')
@@ -62,7 +62,9 @@ test('С1: все данные галереи принадлежат тольк�
   expect([...new Set(titles)].sort()).toEqual([...COMPONENTS].sort());
 });
 
-test('тема действительно применяется: фон тёмной темы темнее светлой', async ({ page }) => {
+test('the theme really applies: the dark background is darker than the light one', async ({
+  page,
+}) => {
   const luminance = async () =>
     page.locator('main').evaluate((node) => {
       const match = getComputedStyle(node).backgroundColor.match(/[\d.]+/g) ?? [];
@@ -81,7 +83,7 @@ test('тема действительно применяется: фон тём�
   expect(light).toBeGreaterThan(0.7);
 });
 
-test('галерея прокручивается колесом: последний раздел достижим', async ({ page }) => {
+test('the gallery scrolls with the wheel: the last section is reachable', async ({ page }) => {
   await openGallery(page, 'dark');
   const last = itemsOf(page, 'Tooltip').last();
 

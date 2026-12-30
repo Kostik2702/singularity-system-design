@@ -54,7 +54,7 @@ const CHARGE = createHttpEntry('c_charge', {
 test.describe('ru', () => {
   test.use({ locale: 'ru-RU' });
 
-  test('S-17.1 / S-17.7 ru: из вида схемы, C не открывался — «Контракты» после «Связи», поля, коды', async ({
+  test('ru: from the schema view, C never opened: "Contracts" after "Connections", fields, codes', async ({
     page,
   }) => {
     await openWorld(page, tokenWorld());
@@ -81,7 +81,7 @@ test.describe('ru', () => {
     expect(tail).toMatch(/\b401\b/);
   });
 
-  test('S-17.1 / S-17.7 ru: из вида схемы, C не открывался — экспорт C не пишет, фаза прежняя', async ({
+  test('ru: from the schema view, C never opened: export does not write C, the phase is unchanged', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld());
@@ -93,7 +93,7 @@ test.describe('ru', () => {
     expect(writesTo(await takeLog(page), contractsPath)).toEqual([]);
   });
 
-  test('S-17.2 без контрактов: спека «чата» байт в байт равна эталону 0.1.0', async ({ page }) => {
+  test('without contracts: the "чат" spec is byte for byte the 0.1.0 sample', async ({ page }) => {
     await seedProjects(page, [
       {
         folder: 'chat-app',
@@ -124,7 +124,7 @@ test.describe('ru', () => {
     expect(asText(markdownFile[0]!)).not.toContain('Контракты');
   });
 
-  test('S-15.4 тип связи сменён на gRPC: «POST /oauth/token» в спеке с отметкой «(форма HTTP)»', async ({
+  test('edge type changed to gRPC: "POST /oauth/token" in the spec is marked "(HTTP form)"', async ({
     page,
   }) => {
     await openWorld(page, tokenWorld());
@@ -148,7 +148,7 @@ for (const key of [
   test.describe(key.language, () => {
     test.use({ locale: key.locale });
 
-    test(`S-17.7 ${key.language}: раздел «${key.section}», «POST» и «401» не переведены (перенос SSD-564: не en по умолчанию)`, async ({
+    test(`${key.language}: the "${key.section}" section, "POST" and "401" are not translated (not en by default)`, async ({
       page,
     }) => {
       await openWorld(page, tokenWorld());
@@ -171,7 +171,7 @@ for (const key of [
 test.describe('en', () => {
   test.use({ locale: 'en-US' });
 
-  test('S-17.1 / перенос SSD-564 «смена фазы»: экспорт из вида схемы читает C, но запись листа после него C не пишет; вход — тот же список', async ({
+  test('export from the schema view reads C, a later sheet write does not write C; the entry is the same list', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld());
@@ -189,7 +189,7 @@ test.describe('en', () => {
     await expect(rows(page)).toHaveCount(1);
   });
 
-  test('S-17.13 несохранённое описание попадает в спеку из вида контрактов и из вида схемы; C на диске прежний', async ({
+  test('an unsaved description gets into the spec from the contracts and schema views; C on disk is unchanged', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld(), { schemaName: 'Overview' });
@@ -223,11 +223,11 @@ test.describe('en', () => {
     setup: (page: Page) => Promise<string>;
   }[] = [
     {
-      state: 'не найден, а по индексу у связи есть контракты',
+      state: 'not found, but the index gives the edge contracts',
       setup: async (page) => (await openWorld(page, promised())).contractsPath,
     },
     {
-      state: 'повреждён',
+      state: 'damaged',
       setup: async (page) => {
         const { contractsPath } = await openWorld(page, promised());
 
@@ -237,7 +237,7 @@ test.describe('en', () => {
       },
     },
     {
-      state: 'принадлежит другой схеме проекта',
+      state: 'belongs to another schema of the project',
       setup: async (page) => {
         const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
@@ -254,7 +254,7 @@ test.describe('en', () => {
       },
     },
     {
-      state: 'записан более новой версией',
+      state: 'written by a newer version',
       setup: async (page) => {
         const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
 
@@ -271,7 +271,7 @@ test.describe('en', () => {
       },
     },
     {
-      state: 'ошибка чтения',
+      state: 'read error',
       setup: async (page) => {
         const { contractsPath } = await openWorld(page, tokenWorld());
 
@@ -283,7 +283,7 @@ test.describe('en', () => {
       },
     },
     {
-      state: 'путь файла контрактов занят другой схемой (S-16.17, вторая половина)',
+      state: 'the path of the contracts file is taken by another schema',
       setup: async (page) => {
         const { contractsPath } = await openWorld(page, tokenWorld());
 
@@ -297,7 +297,7 @@ test.describe('en', () => {
   ];
 
   for (const key of blocked) {
-    test(`S-17.11 ${key.state}: ошибка экспорта с путём C, спеки нет, C не тронут`, async ({
+    test(`${key.state}: an export error with the C path, no spec, C untouched`, async ({
       page,
     }) => {
       const contractsPath = await key.setup(page);
@@ -314,7 +314,7 @@ test.describe('en', () => {
       expect(writesTo(await takeLog(page), contractsPath)).toEqual([]);
       expect(await fileText(page, contractsPath)).toBe(held);
 
-      if (key.state.startsWith('путь')) {
+      if (key.state.startsWith('the path')) {
         // The schema is still saved.
         await startLog(page);
         await moveAndSaveSchema(page, schemaPathOf(contractsPath));
@@ -379,7 +379,7 @@ test.describe('en', () => {
     return base(written.path) === 'index.md';
   }
 
-  test('S-17.6 весь проект: у каждой схемы свои контракты (без накопления чужих)', async ({
+  test('whole project: each schema has its own contracts (no piling up of others)', async ({
     page,
   }) => {
     await twoSchemas(page, { hasContracts: true });
@@ -405,7 +405,7 @@ test.describe('en', () => {
     }
   });
 
-  test('S-17.6 весь проект: оглавление байт в байт как без контрактов', async ({
+  test('whole project: the table of contents is byte for byte as without contracts', async ({
     page,
     browser,
   }) => {
@@ -436,7 +436,7 @@ test.describe('en', () => {
     await plain.context().close();
   });
 
-  test('S-17.12 весь проект, C второй схемы повреждён: ошибка с путём C второй схемы, успеха и файлов нет', async ({
+  test('whole project, C of the second schema damaged: an error with its C path, no success and no files', async ({
     page,
   }) => {
     const contractsPath = await twoSchemas(page, {
@@ -469,7 +469,7 @@ test.describe('en', () => {
     return result;
   };
 
-  test('S-17.10 / S-17.14 PNG и SVG: с повреждённым C — те же байты, что с контрактами, без ошибки', async ({
+  test('PNG and SVG: with a damaged C the same bytes as with contracts, no error', async ({
     page,
   }) => {
     const { contractsPath } = await openWorld(page, tokenWorld());
@@ -482,7 +482,7 @@ test.describe('en', () => {
     expect(corrupt.png).toEqual(withContracts.png);
   });
 
-  test('S-17.10 / S-17.14 PNG и SVG: без контрактов — те же байты, что с контрактами, без ошибки', async ({
+  test('PNG and SVG: without contracts the same bytes as with contracts, no error', async ({
     page,
     browser,
   }) => {

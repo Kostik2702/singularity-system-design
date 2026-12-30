@@ -188,7 +188,7 @@ async function startOver(page: Page, language: Language, name: string): Promise<
 
 for (const language of LANGUAGES) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`S-1 the strip after a write names the owner: ${language} ${theme}`, async ({ page }) => {
+    test(`the strip after a write names the owner: ${language} ${theme}`, async ({ page }) => {
       await open(page, { language, theme, orders: LONG });
       await putOnDisk(page, PLACE, contracts('sch_o'));
       await addContract(page, language);
@@ -206,9 +206,7 @@ for (const language of LANGUAGES) {
       await shot(page, `bar-owner-${language}-${theme}`);
     });
 
-    test(`S-4, S-5 the panel of a foreign file and "Start over": ${language} ${theme}`, async ({
-      page,
-    }) => {
+    test(`the panel of a foreign file and "Start over": ${language} ${theme}`, async ({ page }) => {
       await open(page, { language, theme, orders: LONG, extra: { [PLACE]: contracts('sch_o') } });
       await expect(contractsBlockText(page)).toBeVisible();
       expect(await contractsBlockText(page).locator('p').first().textContent()).toBe(
@@ -231,9 +229,7 @@ for (const language of LANGUAGES) {
       await shot(page, `bar-started-${language}-${theme}`);
     });
 
-    test(`S-5 the owner has no name, S-2 a file of nobody: ${language} ${theme}`, async ({
-      page,
-    }) => {
+    test(`the owner has no name, a file of nobody: ${language} ${theme}`, async ({ page }) => {
       await open(page, { language, theme, orders: '  ', extra: { [PLACE]: contracts('sch_o') } });
       await expect(contractsBlockText(page)).toBeVisible();
       expect(await contractsBlockText(page).locator('p').first().textContent()).toBe(
@@ -243,7 +239,7 @@ for (const language of LANGUAGES) {
       await shot(page, `panel-noowner-${language}-${theme}`);
     });
 
-    test(`S-2 the strip about a file of nobody: ${language} ${theme}`, async ({ page }) => {
+    test(`the strip about a file of nobody: ${language} ${theme}`, async ({ page }) => {
       await open(page, { language, theme });
       await putOnDisk(page, PLACE, 'not json');
       await addContract(page, language);
@@ -262,7 +258,7 @@ for (const language of LANGUAGES) {
       ['errors.contractsPathConflict', 'schemas/billing.contracts.json'],
       ['errors.contractsPathConflictContracts', 'schemas/billing'],
     ] as const) {
-      test(`S-6 ${variant}: ${language} ${theme}`, async ({ page }) => {
+      test(`${variant}: ${language} ${theme}`, async ({ page }) => {
         await open(page, { language, theme });
         await addContract(page, language);
         await expectState(page, 'saved', 15_000);
@@ -293,7 +289,7 @@ for (const language of LANGUAGES) {
       });
     }
 
-    test(`S-6 errors.contractsPathConflictNoOwner: ${language} ${theme}`, async ({ page }) => {
+    test(`errors.contractsPathConflictNoOwner: ${language} ${theme}`, async ({ page }) => {
       await open(page, { language, theme, orders: ORDERS, extra: { [PLACE]: '{oops' } });
       await expect(contractsBlockText(page)).toBeVisible();
       await putOnDisk(page, at('b2.json'), sheet('sch_b', 'Billing'));

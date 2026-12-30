@@ -38,7 +38,7 @@ interface Creation {
   click: (stage: Stage) => void;
 }
 
-describe('S-4 an edit at any moment of the creation leaves X open', () => {
+describe('an edit at any moment of the creation leaves X open', () => {
   const titleOf = (stage: Stage) => (docOf(stage)!.edges.e_1![0] as { title?: string }).title;
   const moved = {
     act: shift,
@@ -84,7 +84,7 @@ describe('S-4 an edit at any moment of the creation leaves X open', () => {
   });
 });
 
-describe('S-5 the entry of X came back and X was edited', () => {
+describe('the entry of X came back and X was edited', () => {
   it.each(['written', 'refused'])('the contracts of X are %s', async (outcome) => {
     const stage = await edited({ autosave: true });
     const opened = stage.open();
@@ -121,7 +121,7 @@ describe('S-5 the entry of X came back and X was edited', () => {
   });
 });
 
-it('S-6 the write of X that stayed is refused: the error is of X, not of the creation', async () => {
+it('the write of X that stayed is refused: the error is of X, not of the creation', async () => {
   const stage = await edited({ autosave: true });
   const opened = stage.open();
   const { done, go } = await creating(stage);
@@ -146,7 +146,7 @@ it('S-6 the write of X that stayed is refused: the error is of X, not of the cre
   expect(unsaved(stage)).toBe(false);
 });
 
-describe('S-7 the node is dropped under the open question', () => {
+describe('the node is dropped under the open question', () => {
   const ANSWERS = [
     ['cancel', 'x', { name: 'Of sch_x', place: START_PLACE }, false],
     ['save', 'new', { name: 'Edited', place: MOVED_PLACE }, true],
@@ -187,7 +187,7 @@ describe('S-7 the node is dropped under the open question', () => {
   );
 });
 
-it('S-8 an edit after "Don\'t save": X stays with both edits, and the next way out asks of it', async () => {
+it('an edit after "Don\'t save": X stays with both edits, and the next way out asks of it', async () => {
   const stage = await edited();
   const opened = stage.open();
   const asked = questions(stage);
@@ -214,7 +214,7 @@ it('S-8 an edit after "Don\'t save": X stays with both edits, and the next way o
   expect(await onDisk(stage)).toEqual({ name: 'Edited', place: MOVED_PLACE });
 });
 
-describe('S-11 what the person did not change does not keep X, and the calls are what they were', () => {
+describe('what the person did not change does not keep X, and the calls are what they were', () => {
   const CREATE = [
     'exists project.json',
     'readText project.json',
@@ -319,7 +319,7 @@ describe('S-11 what the person did not change does not keep X, and the calls are
   });
 });
 
-describe('S-12 a click made during the creation runs after it when X stayed', () => {
+describe('a click made during the creation runs after it when X stayed', () => {
   const during = async ({ autosave, click }: Creation) => {
     const stage = await edited({ autosave, seeds: [SCHEMA_X, SCHEMA_A] });
     const opened = stage.open();
@@ -399,7 +399,7 @@ describe('S-12 a click made during the creation runs after it when X stayed', ()
   });
 });
 
-describe('S-13 Z is not created after the shift', () => {
+describe('Z is not created after the shift', () => {
   it.each([true, false])('autosave %s', async (autosave) => {
     const stage = await edited({ autosave });
     const opened = stage.open();
@@ -431,7 +431,7 @@ describe('S-13 Z is not created after the shift', () => {
   });
 });
 
-it('S-15 the shift comes while X is written before the creation: X stays', async () => {
+it('the shift comes while X is written before the creation: X stays', async () => {
   const stage = await edited({ autosave: true });
   const opened = stage.open();
 

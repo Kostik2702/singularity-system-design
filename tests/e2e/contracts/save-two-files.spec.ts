@@ -57,7 +57,7 @@ async function reopenToken(page: Page): Promise<void> {
   await rows(page).first().locator('[data-row-key]').click();
 }
 
-test('S-16.1 автосохранение правки контракта переживает перезапуск: у связи «GET /me»', async ({
+test('an autosaved contract edit survives a restart: "GET /me" is on the edge', async ({
   page,
 }) => {
   // The schema has no contracts and there is no contracts file: the first edit creates it
@@ -88,7 +88,7 @@ test('S-16.1 автосохранение правки контракта пер
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/Contracts\s*[1-9]/);
 });
 
-test('S-16.2 явное сохранение Ctrl+S из детали: «Не сохранено» → «Сохранено», режим правки и фокус те же', async ({
+test('explicit Ctrl+S in the detail: "Unsaved" → "Saved", edit mode and focus stay the same', async ({
   page,
 }) => {
   const { contractsPath, contractsBefore } = await tokenDetail(page, { isAutosaveOn: false });
@@ -114,7 +114,7 @@ test('S-16.2 явное сохранение Ctrl+S из детали: «Не с
   await expect(behavior(page)).toHaveValue('Новое');
 });
 
-test('S-16.3 «К списку» и «К схеме» с несохранёнными правками не спрашивают; видно «Не сохранено»', async ({
+test('"Back to list" and "Back to schema" do not ask about unsaved edits; "Unsaved" is shown', async ({
   page,
 }) => {
   await tokenDetail(page, { isAutosaveOn: false });
@@ -133,7 +133,7 @@ test('S-16.3 «К списку» и «К схеме» с несохранённ�
   await expect(leaveDialog(page)).toBeVisible();
 });
 
-test.describe('S-16.4 выход к проектам из детали с несохранёнными правками', () => {
+test.describe('leaving the detail for the projects with unsaved edits', () => {
   async function leaveWithEdit(
     page: Page,
   ): Promise<{ contractsPath: string; contractsBefore: string | null }> {
@@ -148,7 +148,9 @@ test.describe('S-16.4 выход к проектам из детали с нес
     return opened;
   }
 
-  test('S-16.4 «Сохранить»: список проектов, после открытия описание «Новое»', async ({ page }) => {
+  test('"Save": the projects list, after reopening the description is "Новое"', async ({
+    page,
+  }) => {
     const { contractsPath } = await leaveWithEdit(page);
 
     await byTestId(page, 'leave-save').click();
@@ -162,7 +164,7 @@ test.describe('S-16.4 выход к проектам из детали с нес
     await expect(byTestId(page, 'contracts-view')).toContainText('Новое');
   });
 
-  test('S-16.4 «Не сохранять»: список проектов, после открытия описание прежнее', async ({
+  test('"Don\'t save": the projects list, after reopening the description is the old one', async ({
     page,
   }) => {
     const { contractsPath, contractsBefore } = await leaveWithEdit(page);
@@ -176,7 +178,7 @@ test.describe('S-16.4 выход к проектам из детали с нес
     expect(await fileText(page, contractsPath)).toBe(contractsBefore);
   });
 
-  test('S-16.4 «Отмена»: та же деталь в режиме правки, описание «Новое»', async ({ page }) => {
+  test('"Cancel": the same detail in edit mode, the description is "Новое"', async ({ page }) => {
     const { contractsPath, contractsBefore } = await leaveWithEdit(page);
 
     await byTestId(page, 'leave-cancel').click();
@@ -189,7 +191,7 @@ test.describe('S-16.4 выход к проектам из детали с нес
   });
 });
 
-test('С-15 при автосохранении уход к проектам из детали — без вопроса, правка контракта записана', async ({
+test('with autosave, leaving the detail for the projects asks nothing, the contract edit is written', async ({
   page,
 }) => {
   const { contractsPath } = await tokenDetail(page, { isAutosaveOn: true });
@@ -207,7 +209,7 @@ test('С-15 при автосохранении уход к проектам и�
   await expect(byTestId(page, 'contracts-view')).toContainText('Новое');
 });
 
-test('S-16.6 / С-04 ошибка записи из вида контрактов: ошибка видна, вид и правки на месте; повтор записывает', async ({
+test('a write error in the contracts view: the error is shown, the view and the edits stay; retrying writes them', async ({
   page,
 }) => {
   const { contractsPath, contractsBefore } = await tokenDetail(page, { isAutosaveOn: false });

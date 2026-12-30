@@ -124,7 +124,7 @@ async function placeList50(page: Page): Promise<Placed> {
   return placed;
 }
 
-test('NFR-02 0 элементов листа в виде контрактов (PERF500-C), лист возвращается после «К схеме»', async ({
+test('no sheet elements in the contracts view (PERF500-C), the sheet returns after "Back to schema"', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -139,13 +139,13 @@ test('NFR-02 0 элементов листа в виде контрактов (P
   const inView = await sheetCount(page);
 
   console.log(`NFR-02 sheet elements: schema=${before} contracts=${inView}`);
-  expect(inView, 'элементы листа в виде контрактов').toBe(0);
+  expect(inView, 'sheet elements in the contracts view').toBe(0);
   await page.getByRole('button', { name: 'Back to schema' }).click();
   await expect(nodes(page)).toHaveCount(500, { timeout: 30_000 });
   expect(await sheetCount(page)).toBeGreaterThan(1000);
 });
 
-test('NFR-02 ≤ 2500 элементов DOM на списке из 50 контрактов (вариант B)', async ({ page }) => {
+test('≤ 2500 DOM elements on a list of 50 contracts (variant B)', async ({ page }) => {
   test.setTimeout(120_000);
   const placed = await placeList50(page);
 
@@ -163,10 +163,10 @@ test('NFR-02 ≤ 2500 элементов DOM на списке из 50 конт�
 
   console.log(`NFR-02 list50 dom=${all} view=${view} row=${perRow} limit=${LIMIT}`);
   expect(await sheetCount(page)).toBe(0);
-  expect(all, 'элементы DOM экрана со списком из 50').toBeLessThanOrEqual(LIMIT);
+  expect(all, 'DOM elements of the screen with a list of 50').toBeLessThanOrEqual(LIMIT);
 });
 
-test('NFR-02 ≤ 2500 элементов DOM на детали контракта с 50 полями (и 20 ответами)', async ({
+test('≤ 2500 DOM elements on a contract detail with 50 fields (and 20 responses)', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -191,7 +191,7 @@ test('NFR-02 ≤ 2500 элементов DOM на детали контракт�
   console.log(`NFR-02 detail50 dom=${all} rows=${fields} limit=${LIMIT}`);
   expect(fields).toBeGreaterThanOrEqual(50);
   expect(await sheetCount(page)).toBe(0);
-  expect(all, 'элементы DOM экрана с деталью из 50 полей').toBeLessThanOrEqual(LIMIT);
+  expect(all, 'DOM elements of the screen with a 50-field detail').toBeLessThanOrEqual(LIMIT);
 });
 
 function contractsIn(document: Doc): number {
@@ -204,7 +204,7 @@ function contractsIn(document: Doc): number {
   return count;
 }
 
-test('NFR-10 объёмы раздела 6 требований держат фикстуры замеров', () => {
+test('the measurement fixtures hold the volumes set by the requirements', () => {
   // The volumes: contracts per edge and per schema, fields in a block, responses in a contract, lines and bytes of an
   // example
   const performanceContracts = JSON.parse(buildFixture('PERF500-C').contracts!) as Doc;

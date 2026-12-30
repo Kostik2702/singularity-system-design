@@ -243,6 +243,20 @@ async function reportsOf(rule: string, file: string, code: string) {
   return result.messages.filter((message) => message.ruleId === rule).length;
 }
 
+/** What a run prints is held in the tests and their support, not in the product code. */
+const PRINTED_PROBES = [TEST, SUITE, DOM_SUITE, 'tests/format/support.ts'];
+
+describe('the text of the tests', { timeout: TYPED_LINT_TIMEOUT }, () => {
+  it.each(PRINTED_PROBES)('is checked in %s', async (file) => {
+    expect(await reportsOf('local/test-text', file, "it('SSD-1 a', f);")).toBe(1);
+    expect(await reportsOf('local/test-text', file, "it('a', f);")).toBe(0);
+  });
+
+  it('is not checked in the product code', async () => {
+    expect(await reportsOf('local/test-text', CODE, "new Error('нет');")).toBe(0);
+  });
+});
+
 describe('the style checks of the config', { timeout: TYPED_LINT_TIMEOUT }, () => {
   it.each(PROBES)('%s reports its case in %s', async (rule, file, [bad, good]) => {
     expect(await reportsOf(rule, file, bad)).toBeGreaterThan(0);

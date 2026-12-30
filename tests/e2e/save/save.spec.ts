@@ -30,8 +30,8 @@ test.beforeEach(({ page }) => {
   recordDialogs(page);
 });
 
-test.describe('Сохранение: состояния и кнопки', () => {
-  test('S1, П1: saved → dirty после правки → saved после кнопки «Сохранить»', async ({ page }) => {
+test.describe('saving: states and buttons', () => {
+  test('saved, then dirty after an edit, then saved after the "Save" button', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: false });
     await expectState(page, 'saved');
     await addSelectedNode(page, 'One');
@@ -41,7 +41,7 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await expect(alertOf(page)).toHaveCount(0);
   });
 
-  test('S2, П1/П2: ControlOrMeta+s сохраняет, в том числе из поля ввода панели свойств', async ({
+  test('ControlOrMeta+s saves, including from an input of the properties panel', async ({
     page,
   }) => {
     await startPersistent(page, { isAutosaveOn: false });
@@ -58,14 +58,12 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await expect(nodeByName(page, 'Two')).toHaveCount(1);
   });
 
-  test('S3, П2: на свежем проекте автосохранение включено', async ({ page }) => {
+  test('autosave is on in a fresh project', async ({ page }) => {
     await openEmptySheet(page, { project: 'Chat', url: PERSIST_URL });
     await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('S25, П1: каждая правка выводит из saved в dirty, сохранение возвращает в saved', async ({
-    page,
-  }) => {
+  test('each edit goes from saved to dirty, and saving returns to saved', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: false });
     const one = await addSelectedNode(page, 'One', { x: 140, y: 140 });
 
@@ -111,7 +109,7 @@ test.describe('Сохранение: состояния и кнопки', () => 
     await checkpoint();
   });
 
-  test('S24, П1: отмена после сохранения — правка относительно диска, сохранение пишет её', async ({
+  test('an undo after saving is an edit relative to disk, and saving writes it', async ({
     page,
   }) => {
     await startPersistent(page, { isAutosaveOn: false });
@@ -128,10 +126,8 @@ test.describe('Сохранение: состояния и кнопки', () => 
   });
 });
 
-test.describe('Сохранение: автосохранение и перезагрузка', () => {
-  test('S4, П2: автосохранение записывает правку само; она переживает перезагрузку', async ({
-    page,
-  }) => {
+test.describe('saving: autosave and reload', () => {
+  test('autosave writes an edit by itself; it survives a reload', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: true });
     await addSelectedNode(page, 'Auto');
     // The button is not pressed: autosave has to write by itself in 1 s
@@ -140,7 +136,7 @@ test.describe('Сохранение: автосохранение и перез�
     await expect(nodeByName(page, 'Auto')).toHaveCount(1);
   });
 
-  test('S5, П2: автосохранение выключено — без сохранения перезагрузка теряет правку, с сохранением нет', async ({
+  test('with autosave off a reload loses an unsaved edit and keeps a saved one', async ({
     page,
   }) => {
     await startPersistent(page, { isAutosaveOn: false });
@@ -158,7 +154,7 @@ test.describe('Сохранение: автосохранение и перез�
     await expect(nodes(page)).toHaveCount(1);
   });
 
-  test('S6, П2: автосохранение выключено — дольше задержки автосохранения правка остаётся dirty и не пишется', async ({
+  test('with autosave off an edit stays dirty past the autosave delay and is not written', async ({
     page,
   }) => {
     await startPersistent(page, { isAutosaveOn: false });
@@ -171,9 +167,7 @@ test.describe('Сохранение: автосохранение и перез�
     await expect(nodes(page)).toHaveCount(0);
   });
 
-  test('S7, П2: переключатель меняет положение в обе стороны и помнится после перезагрузки', async ({
-    page,
-  }) => {
+  test('the switch toggles both ways and is remembered after a reload', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: true });
     await autosaveSwitch(page).click();
     await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'false');
@@ -185,9 +179,7 @@ test.describe('Сохранение: автосохранение и перез�
     await expect(autosaveSwitch(page)).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('S8, П2: включили автосохранение при несохранённой правке — она записывается сама', async ({
-    page,
-  }) => {
+  test('turning autosave on with an unsaved edit writes it', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Later');
     await expectState(page, 'dirty');
@@ -198,10 +190,8 @@ test.describe('Сохранение: автосохранение и перез�
   });
 });
 
-test.describe('Сохранение: ошибка записи', () => {
-  test('S9/S10, П3: ошибка показана, данные на листе целы, повторное сохранение проходит', async ({
-    page,
-  }) => {
+test.describe('saving: a write error', () => {
+  test('the error is shown, the sheet data is intact, saving again succeeds', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Precious');
     await expect(alertOf(page)).toHaveCount(0); // Control: no message before the error
@@ -220,9 +210,7 @@ test.describe('Сохранение: ошибка записи', () => {
     await expect(nodeByName(page, 'Precious')).toHaveCount(1);
   });
 
-  test('S11, П3: ошибка при автосохранении показана; следующая правка записывает всё', async ({
-    page,
-  }) => {
+  test('an autosave error is shown; the next edit writes everything', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: true });
     await failNextWrite(page);
     await addSelectedNode(page, 'First');
@@ -238,9 +226,7 @@ test.describe('Сохранение: ошибка записи', () => {
     await expect(nodeByName(page, 'First')).toHaveCount(1);
   });
 
-  test('S12, П3: неудачная запись ничего не пишет на диск: после перезагрузки правки нет', async ({
-    page,
-  }) => {
+  test('a failed write puts nothing on disk: no edit after a reload', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Unwritten');
     await failNextWrite(page);
@@ -252,10 +238,8 @@ test.describe('Сохранение: ошибка записи', () => {
   });
 });
 
-test.describe('Сохранение: медленная запись и гонки', () => {
-  test('S13, П1: при медленной записи по кнопке видно «сохранение», затем «сохранено»', async ({
-    page,
-  }) => {
+test.describe('saving: a slow write and races', () => {
+  test('a slow write by button shows "saving", then "saved"', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Slow');
     await setDelay(page, 1500);
@@ -264,9 +248,7 @@ test.describe('Сохранение: медленная запись и гонк
     await expectState(page, 'saved', SLOW_SAVE_TIMEOUT);
   });
 
-  test('S14, П2: при медленной записи автосохранения видно «сохранение», затем «сохранено»', async ({
-    page,
-  }) => {
+  test('a slow autosave write shows "saving", then "saved"', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: true });
     await setDelay(page, 1500);
     await addSelectedNode(page, 'Slow');
@@ -274,7 +256,7 @@ test.describe('Сохранение: медленная запись и гонк
     await expectState(page, 'saved', SLOW_SAVE_TIMEOUT);
   });
 
-  test('S15, П2: автосохранение выключили во время записи — правка, сделанная после, не пишется', async ({
+  test('autosave turned off during a write: an edit made after it is not written', async ({
     page,
   }) => {
     await startPersistent(page, { isAutosaveOn: true });
@@ -295,7 +277,7 @@ test.describe('Сохранение: медленная запись и гонк
     await expect(nodeByName(page, 'Two')).toHaveCount(0); // The second one is not
   });
 
-  test('S15b, П2: таймер сработал во время записи, затем автосохранение выключили — запись «по инерции» не повторяется', async ({
+  test('the timer fired during a write, then autosave was turned off: no leftover write follows', async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -318,7 +300,7 @@ test.describe('Сохранение: медленная запись и гонк
     await expect(nodeByName(page, 'Two')).toHaveCount(0);
   });
 
-  test('S16, П1: правка во время записи не теряется и не помечается «сохранено», пока не записана', async ({
+  test('an edit during a write is not lost and not marked "saved" until written', async ({
     page,
   }) => {
     await startPersistent(page, { isAutosaveOn: false });
@@ -347,7 +329,7 @@ test.describe('Сохранение: медленная запись и гонк
   });
 });
 
-test.describe('Сохранение: уход к списку проектов', () => {
+test.describe('saving: leaving for the project list', () => {
   const back = (page: import('@playwright/test').Page) =>
     page.getByRole('button', { name: /Back to projects/ });
 
@@ -356,7 +338,7 @@ test.describe('Сохранение: уход к списку проектов',
     await expect(byTestId(page, 'title-block')).toBeVisible();
   }
 
-  test('S21, П2: «назад» сразу после правки при автосохранении не теряет её', async ({ page }) => {
+  test('"back" right after an edit with autosave does not lose it', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: true });
     await addSelectedNode(page, 'Hurry');
     await back(page).click(); // Before the autosave timer fires
@@ -364,9 +346,7 @@ test.describe('Сохранение: уход к списку проектов',
     await expect(nodeByName(page, 'Hurry')).toHaveCount(1);
   });
 
-  test('S30, сквозной §5, UX-11 кр. 7: «назад» при выключенном автосохранении спрашивает; «Сохранить» не теряет правку', async ({
-    page,
-  }) => {
+  test('"back" with autosave off asks; "Save" does not lose the edit', async ({ page }) => {
     await startPersistent(page, { isAutosaveOn: false });
     await addSelectedNode(page, 'Kept');
     await expectState(page, 'dirty');
@@ -378,7 +358,7 @@ test.describe('Сохранение: уход к списку проектов',
     await expect(nodeByName(page, 'Kept')).toHaveCount(1);
   });
 
-  test('S27, П2: «назад» во время идущей записи с новой правкой не теряет и её', async ({
+  test('"back" during a running write with a new edit does not lose that one either', async ({
     page,
   }) => {
     await startPersistent(page, { isAutosaveOn: true });
@@ -393,8 +373,8 @@ test.describe('Сохранение: уход к списку проектов',
   });
 });
 
-test.describe('Сохранение: страница считается чистой только после записи', () => {
-  test('S29, П1: контроль статуса — после ошибки правка снова dirty после новой правки не затирает старую', async ({
+test.describe('saving: the page counts as clean only after a write', () => {
+  test('status control: after an error a new edit is dirty again and does not overwrite the old one', async ({
     page,
   }) => {
     await startPersistent(page, { isAutosaveOn: false });

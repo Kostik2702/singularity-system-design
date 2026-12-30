@@ -121,7 +121,7 @@ function syntheticTestWindow(
 
 const WINDOWS: TestWindow[] = [
   {
-    title: 'окно настроек (Radix) с подложенным полем',
+    title: 'a settings dialog (Radix) with a planted field',
     open: async (page) => {
       await openSettings(page);
 
@@ -137,20 +137,22 @@ const WINDOWS: TestWindow[] = [
     },
     close: closeSettings,
   },
-  syntheticTestWindow('окно по атрибутам (role=dialog, aria-modal, aria-hidden на #root)', {
+  syntheticTestWindow('a dialog by attributes (role=dialog, aria-modal, aria-hidden on #root)', {
     host: ['role=dialog', 'aria-modal=true'],
     root: 'aria-hidden=true',
   }),
-  syntheticTestWindow('слой без роли (aria-hidden на #root)', {
+  syntheticTestWindow('a layer without a role (aria-hidden on #root)', {
     host: [],
     root: 'aria-hidden=true',
   }),
-  syntheticTestWindow('слой без роли (inert на #root)', { host: [], root: 'inert=' }),
+  syntheticTestWindow('a layer without a role (inert on #root)', { host: [], root: 'inert=' }),
 ];
 
 for (const testWindow of WINDOWS) {
-  test.describe(`Поля инспектора под окном — ${testWindow.title}`, () => {
-    test(`${UNDO} в пустом поле окна не меняет поля инспектора и модель`, async ({ page }) => {
+  test.describe(`Inspector fields under a dialog: ${testWindow.title}`, () => {
+    test(`${UNDO} in an empty dialog field changes neither the inspector field nor the model`, async ({
+      page,
+    }) => {
       await withHistory(page);
       await testWindow.open(page);
 
@@ -164,7 +166,9 @@ for (const testWindow of WINDOWS) {
       await expectUnchanged(page);
     });
 
-    test(`ввод в поле окна, затем ${UNDO} ×5: откатывается только поле окна`, async ({ page }) => {
+    test(`typing in a dialog field, then ${UNDO} ×5: only the dialog field rolls back`, async ({
+      page,
+    }) => {
       await withHistory(page);
       await testWindow.open(page);
       await page.keyboard.type('abc');
@@ -180,7 +184,7 @@ for (const testWindow of WINDOWS) {
       await expectUnchanged(page);
     });
 
-    test('после закрытия окна поля редактируемы, отмена в поле и на листе как прежде', async ({
+    test('after the dialog closes the fields are editable, undo in a field and on the sheet as before', async ({
       page,
     }) => {
       await withHistory(page);
@@ -208,7 +212,7 @@ for (const testWindow of WINDOWS) {
 
 // A field still focused when a window opens without taking focus loses it as on an ordinary leave: the draft is reset
 // to the model value, the model gets no extra edit, and the field is editable again after the window closes.
-test('Окно без увода фокуса: поле теряет фокус, черновик сброшен к модели, после закрытия ввод работает', async ({
+test('a dialog that takes no focus: the field loses focus, the draft resets to the model, typing works after close', async ({
   page,
 }) => {
   await withHistory(page);
@@ -238,7 +242,7 @@ test('Окно без увода фокуса: поле теряет фокус,
   await expect(nodeByName(page, `${NAME}X`)).toHaveCount(1);
 });
 
-test('Три отмены под окном настроек, сохранение и перезагрузка: имя и описание на диске прежние', async ({
+test('three undos under the settings dialog, save and reload: the name and description on disk are unchanged', async ({
   page,
 }) => {
   await withHistory(page);

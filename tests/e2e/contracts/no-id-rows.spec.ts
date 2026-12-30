@@ -32,7 +32,7 @@ async function open(page: Page): Promise<void> {
   await expect(rows(page)).toHaveCount(RECORDS.length);
 }
 
-test('SSD-656: список - у null, 0 и объекта без id кнопок нет; у soap с id и обычного есть', async ({
+test('list: null, 0 and an object without id have no buttons; soap with id and a plain one do', async ({
   page,
 }) => {
   await open(page);
@@ -48,7 +48,7 @@ test('SSD-656: список - у null, 0 и объекта без id кнопо�
   }
 });
 
-test('SSD-656: деталь - у строк без id кнопок нет, у обычного есть', async ({ page }) => {
+test('detail: rows without id have no buttons, a plain one does', async ({ page }) => {
   await open(page);
 
   for (const i of NO_ID) {
@@ -66,7 +66,7 @@ test('SSD-656: деталь - у строк без id кнопок нет, у о
   await expect(page.getByRole('button', DEL)).toHaveCount(1);
 });
 
-test('SSD-656: дубль обычного и удаление soap с id работают, строки без id остаются', async ({
+test('duplicating a plain one and deleting soap with id work, rows without id stay', async ({
   page,
 }) => {
   await open(page);

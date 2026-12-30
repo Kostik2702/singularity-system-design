@@ -45,8 +45,8 @@ async function buttonOf(contract: Contract): Promise<HTMLElement> {
   return rowButton(await screen.findByTestId('contract-row'));
 }
 
-describe('имя кнопки строки списка содержит видимый текст (WCAG 2.5.3, SSD-555)', () => {
-  it('с заголовком: слова видимого текста идут в имени подряд, с начала', async () => {
+describe('the name of a list row button contains the visible text', () => {
+  it('with a title: the words of the visible text run in the name in a row, from the start', async () => {
     const button = await buttonOf(HTTP_TITLED);
     const visible = words(visibleText(button));
     const name = words(button.getAttribute('aria-label') ?? '');
@@ -55,19 +55,19 @@ describe('имя кнопки строки списка содержит вид�
     expect(name.slice(0, visible.length)).toEqual(visible);
   });
 
-  it('без заголовка: имя повторяет видимое - заголовок и подпись (SSD-556, вариант A)', async () => {
+  it('without a title: the name repeats the visible text, the title and the caption', async () => {
     const button = await buttonOf(HTTP_UNTITLED);
 
     expect(button.getAttribute('aria-label')).toBe('GET /me, GET /me');
   });
 
-  it('видимый текст блоков не слипается («Выдача токенаPOST»): между заголовком и цепочкой есть пробел', async () => {
+  it('the visible text of the blocks does not run together ("Выдача токенаPOST"): a space between the title and the chain', async () => {
     const button = await buttonOf(HTTP_TITLED);
 
     expect(visibleText(button)).toBe('Выдача токена POST /oauth/token');
   });
 
-  it('прежние сведения имени на месте: заголовок, подпись', async () => {
+  it('the former facts of the name are in place: the title, the caption', async () => {
     const button = await buttonOf(HTTP_TITLED);
 
     expect(button.getAttribute('aria-label')).toBe('Выдача токена, POST /oauth/token');
@@ -92,8 +92,8 @@ async function nameOf(
   return { name: button.getAttribute('aria-label') ?? '', visible: visibleText(button) };
 }
 
-describe('формат имени: видимое подряд, затем пояснения (FR-121, SSD-556)', () => {
-  it('метки исходов: «ответы» и «ошибки» не стоят между цифрами, а идут после видимого', async () => {
+describe('name format: the visible text in a row, then the explanations', () => {
+  it('outcome labels: "responses" and "errors" do not stand between the digits, they follow the visible text', async () => {
     const { name, visible } = await nameOf({
       ...HTTP_TITLED,
       title: 'Login',
@@ -108,7 +108,7 @@ describe('формат имени: видимое подряд, затем по�
     expect(visible.replace(/\s+/g, ' ').trim()).toBe('Login POST /login 200 401');
   });
 
-  it('отметка «не заполнен»: видимый текст отметки на месте, длинная подпись — в пояснениях', async () => {
+  it('the "not filled in" mark: its visible text stays, the long caption goes to the explanations', async () => {
     const { name, visible } = await nameOf({
       id: 'c3',
       form: 'http',
@@ -121,7 +121,7 @@ describe('формат имени: видимое подряд, затем по�
     expect(visible.replace(/\s+/g, ' ').trim()).toBe('Выдача токена not filled in POST');
   });
 
-  it('роли шагов цепочки: подпись с ролью идёт в имени после заголовка', async () => {
+  it('chain step roles: the caption with the role goes into the name after the title', async () => {
     const store = newStore(
       [
         createNode('s1', 'service', 'S1'),
@@ -171,8 +171,8 @@ const ASYNC_BACKWARD = {
   direction: 'backward',
 } as Contract;
 
-describe('стороны текстом под заголовком (S-09.1, S-09.2, SSD-563)', () => {
-  it('Async без очереди, против стрелки: «B → A» на экране и в имени, между заголовком и подписью', async () => {
+describe('the sides as text under the title', () => {
+  it('Async without a queue, against the arrow: "B → A" on screen and in the name, between the title and the caption', async () => {
     const { name, visible } = await nameOf(ASYNC_BACKWARD, 'async');
 
     expect(visible.replace(/\s+/g, ' ').trim()).toBe(
@@ -181,13 +181,13 @@ describe('стороны текстом под заголовком (S-09.1, S-0
     expect(name).toBe('RefundRequested @ refunds, b → a, RefundRequested @ refunds');
   });
 
-  it('Async по стрелке: «A → B»', async () => {
+  it('Async along the arrow: "A → B"', async () => {
     const { name } = await nameOf({ ...ASYNC_BACKWARD, direction: 'forward' } as Contract, 'async');
 
     expect(name).toContain('a → b');
   });
 
-  it('WebSocket: те же стороны', async () => {
+  it('WebSocket: the same sides', async () => {
     const { name } = await nameOf(
       {
         id: 'w1',
@@ -202,14 +202,14 @@ describe('стороны текстом под заголовком (S-09.1, S-0
     expect(name).toContain('a → b');
   });
 
-  it('HTTP: сторон в строке нет (негатив)', async () => {
+  it('HTTP: the row has no sides', async () => {
     const { visible } = await nameOf(HTTP_TITLED);
 
     expect(visible).not.toContain('→');
   });
 });
 
-describe('счётчик предупреждений в строке (ux.md §2.4, SSD-563)', () => {
+describe('the warning counter in a row', () => {
   const DUP = {
     ...HTTP_TITLED,
     responses: [
@@ -218,7 +218,7 @@ describe('счётчик предупреждений в строке (ux.md §2
     ],
   } as Contract;
 
-  it('два предупреждения: счётчик в ряду отметок, тексты — в конце имени', async () => {
+  it('two warnings: the counter among the marks, the texts at the end of the name', async () => {
     const { name, visible } = await nameOf(DUP);
 
     expect(visible.replace(/\s+/g, ' ').trim()).toBe(
@@ -229,21 +229,21 @@ describe('счётчик предупреждений в строке (ux.md §2
     );
   });
 
-  it('одно предупреждение — единственное число', async () => {
+  it('one warning is singular', async () => {
     const { name } = await nameOf({ ...HTTP_TITLED, path: 'login' } as Contract);
 
     expect(name).toContain('1 warning,');
   });
 
-  it('без предупреждений счётчика нет (негатив)', async () => {
+  it('without warnings there is no counter', async () => {
     const { visible } = await nameOf(HTTP_TITLED);
 
     expect(visible).not.toContain('warning');
   });
 });
 
-describe('деталь: предупреждения списком, только чтение (ux.md §2.4, SSD-563)', () => {
-  it('два предупреждения — два Notice над разделами; без предупреждений секции нет', async () => {
+describe('detail: warnings as a list, read only', () => {
+  it('two warnings give two Notice above the sections; without warnings there is no section', async () => {
     const dup = {
       ...HTTP_TITLED,
       responses: [
@@ -267,7 +267,7 @@ describe('деталь: предупреждения списком, тольк�
   });
 });
 
-describe('повтор сообщения Async (FR-61, S-09.3): счётчик и деталь (SSD-563)', () => {
+describe('a repeated Async message: the counter and the detail', () => {
   const MESSAGE = {
     id: 'm1',
     form: 'async',
@@ -276,7 +276,7 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
     direction: 'forward',
   } as Contract;
 
-  it('оба повтора: счётчик «1 warning» в строке и «Message repeats» в детали', async () => {
+  it('both repeats: the "1 warning" counter in the row and "Message repeats" in the detail', async () => {
     const store = newStore(
       [createNode('a', 'service'), createNode('b', 'service')],
       [createEdge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
@@ -297,7 +297,7 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
     expect(within(detail).getByText('Message repeats')).toBeTruthy();
   });
 
-  it('разные имена — повтора нет (негатив)', async () => {
+  it('different names are not a repeat', async () => {
     const store = newStore(
       [createNode('a', 'service'), createNode('b', 'service')],
       [createEdge({ id: 'e1', type: 'async', from: 'a', to: 'b' })],
@@ -312,13 +312,13 @@ describe('повтор сообщения Async (FR-61, S-09.3): счётчик 
   });
 });
 
-describe('подсказка подписи стрелки (FR-17, SSD-873)', () => {
+describe('the tooltip of an arrow caption', () => {
   const titlesOf = (button: HTMLElement) =>
     [...button.querySelectorAll('li[data-step] > span:not([aria-hidden])')].map((element) =>
       element.getAttribute('title'),
     );
 
-  it('подпись - свой полный текст, стрелка исходов - все метки, а не только первые шесть', async () => {
+  it('the caption gives its full text, the outcome arrow gives all the labels, not only the first six', async () => {
     const codes = [200, 201, 204, 400, 401, 403, 404, 500];
     const responses = codes.map((status) => ({ id: `r${status}`, status }));
     const button = await buttonOf({ ...HTTP_TITLED, responses } as Contract);
@@ -329,7 +329,7 @@ describe('подсказка подписи стрелки (FR-17, SSD-873)', ()
     ]);
   });
 
-  it('пустая подпись подсказки не даёт (негатив)', async () => {
+  it('an empty caption gives no tooltip', async () => {
     const empty = { id: 'c3', form: 'async', name: '', direction: 'forward', title: 'T' };
     const button = await buttonOf(empty as Contract);
 
@@ -337,8 +337,8 @@ describe('подсказка подписи стрелки (FR-17, SSD-873)', ()
   });
 });
 
-describe('рамка фокуса строки (SSD-928)', () => {
-  it('рисуется внутри строки: content-visibility срезает всё за её краем; простой класс отступа проигрывает focusRing', async () => {
+describe('the focus ring of a row', () => {
+  it('is drawn inside the row: content-visibility clips beyond its border; a plain offset class loses to focusRing', async () => {
     const button = await buttonOf(HTTP_TITLED);
 
     expect(button.classList).toContain('focus-visible:-outline-offset-2');

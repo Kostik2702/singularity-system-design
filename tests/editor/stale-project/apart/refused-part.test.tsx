@@ -115,7 +115,7 @@ function barOfSchema(file: string = SCHEMA_X.file) {
   expectBar(OF_SCHEMA, file);
 }
 
-describe('S-1 the contracts alone were refused: the bar speaks of them', () => {
+describe('the contracts alone were refused: the bar speaks of them', () => {
   /** A contract is edited, the record of X went and came back without the contracts. */
   async function returned(): Promise<Room> {
     const room = await open();
@@ -128,13 +128,13 @@ describe('S-1 the contracts alone were refused: the bar speaks of them', () => {
     return room;
   }
 
-  it.each(['Схема', 'Контракты'])('the edit undone, the view «%s»', async (view) => {
+  it.each(['Diagram', 'Contracts'])('the edit undone, the view «%s»', async (view) => {
     const room = await returned();
 
     await undo(room);
     expect(store()).toMatchObject({ hasUnsavedContracts: false, hasUnsavedSchema: false });
 
-    if (view === 'Контракты') {
+    if (view === 'Contracts') {
       await toContracts();
     }
 
@@ -162,7 +162,7 @@ describe('S-1 the contracts alone were refused: the bar speaks of them', () => {
   });
 });
 
-describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
+describe('the sheet was refused: the bar speaks of the schema', () => {
   it('the sheet edited, its write refused', async () => {
     const room = await open();
 
@@ -172,7 +172,7 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
     barOfSchema();
   });
 
-  it('both edited, both refused: the path is that of the sheet (SSD-943, FR-2)', async () => {
+  it('both edited, both refused: the path is that of the sheet', async () => {
     const room = await open();
 
     await editEntryTitle(room, 't1');
@@ -204,7 +204,7 @@ describe('S-2 the sheet was refused: the bar speaks of the schema', () => {
   });
 });
 
-describe('S-3 an edit after the refusal does not change the text', () => {
+describe('an edit after the refusal does not change the text', () => {
   it('the contracts refused, then a node is moved', async () => {
     const room = await open();
 
@@ -239,7 +239,7 @@ describe('S-3 an edit after the refusal does not change the text', () => {
   });
 });
 
-describe('S-4 how long an earlier refusal of the sheet counts', () => {
+describe('how long an earlier refusal of the sheet counts', () => {
   it('a reversal: the contracts written, the sheet refused; then the contracts refused: the schema', async () => {
     const room = await open();
 
@@ -287,7 +287,7 @@ describe('S-4 how long an earlier refusal of the sheet counts', () => {
   });
 });
 
-describe('S-5 a retry that passes', () => {
+describe('a retry that passes', () => {
   it('takes the bar away, and the next refusal chooses the text anew', async () => {
     const room = await open();
 
@@ -308,7 +308,7 @@ describe('S-5 a retry that passes', () => {
   });
 });
 
-describe('S-6 the texts are as they were', () => {
+describe('the texts are as they were', () => {
   const TEXTS: Record<Language, string> = {
     ru: 'Не удалось сохранить контракты схемы.',
     en: "Could not save the diagram's contracts.",
@@ -344,7 +344,7 @@ describe('S-6 the texts are as they were', () => {
   );
 });
 
-describe('S-7 the contracts are written alone, the sheet is unsaved', () => {
+describe('the contracts are written alone, the sheet is unsaved', () => {
   it('the refused contracts of a reversal undone: no bar, «Не сохранено»', async () => {
     const room = await open();
 

@@ -54,10 +54,10 @@ function badSchema(id: string, role: 'node' | 'edge', schemaId: string) {
   return `${text}\n`;
 }
 
-describe('SSD-190: файл с зарезервированным id отклоняется и остаётся байт в байт прежним', () => {
+describe('a file with a reserved id is rejected and stays byte for byte unchanged', () => {
   for (const id of RESERVED.filter((reserved) => reserved !== '__proto__')) {
     for (const role of ['node', 'edge'] as const) {
-      it(`id ${role === 'node' ? 'узла' : 'связи'} "${id}": loadSchema даёт corrupt с reserved_id, переименование отказывает, файл схемы и project.json не изменены`, async () => {
+      it(`${role === 'node' ? 'node' : 'edge'} id "${id}": loadSchema gives corrupt with reserved_id, rename is refused, both files are unchanged`, async () => {
         const { storage, project, schema } = await setup();
         const entry = project.manifest.schemas[0]!;
         const path = storage.join(project.dir, entry.file);
@@ -108,7 +108,7 @@ describe('SSD-190: файл с зарезервированным id откло�
     }
   }
 
-  it('контроль: тот же посев с обычным id загружается (отказывает не посев)', async () => {
+  it('control: the same seeding with an ordinary id loads (the seeding is not what refuses)', async () => {
     const { storage, project, schema } = await setup();
     const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
 
@@ -116,7 +116,7 @@ describe('SSD-190: файл с зарезервированным id откло�
     expect((await loadSchema(storage, project, schema.id)).ok).toBe(true);
   });
 
-  it('контроль: тот же посев с id toString, hasOwnProperty, __defineGetter__, valueOf загружается и сохраняется обратно без потерь', async () => {
+  it('control: the same seeding with ids toString, hasOwnProperty, __defineGetter__, valueOf loads and saves back without loss', async () => {
     for (const id of ['toString', 'hasOwnProperty', '__defineGetter__', 'valueOf']) {
       const { storage, project, schema } = await setup();
       const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
@@ -132,7 +132,7 @@ describe('SSD-190: файл с зарезервированным id откло�
     }
   });
 
-  it('файл схемы, у которого собственный id верхнего уровня "constructor" (id записи другой): corrupt, не открывается', async () => {
+  it('a schema file whose own top-level id is "constructor" (the entry id differs): corrupt, does not open', async () => {
     const { storage, project, schema } = await setup();
     const path = storage.join(project.dir, project.manifest.schemas[0]!.file);
 
@@ -143,7 +143,7 @@ describe('SSD-190: файл с зарезервированным id откло�
   });
 
   for (const id of RESERVED.filter((reserved) => reserved !== '__proto__')) {
-    it(`project.json с id схемы "${id}": openProject и listProjects сообщают corrupt, файл не изменён`, async () => {
+    it(`project.json with schema id "${id}": openProject and listProjects report corrupt, the file is unchanged`, async () => {
       const { storage, project } = await setup();
       const manifestPath = storage.join(project.dir, 'project.json');
       const doc = JSON.parse(await storage.readText(manifestPath)) as { schemas: { id: string }[] };
@@ -168,7 +168,7 @@ describe('SSD-190: файл с зарезервированным id откло�
     });
   }
 
-  it('id самого проекта "constructor" не зарезервирован: он нигде не служит ключом, проект открывается и схемы создаются', async () => {
+  it('the project\'s own id "constructor" is not reserved: it is never a key, the project opens and schemas are created', async () => {
     const { storage, project } = await setup();
     const manifestPath = storage.join(project.dir, 'project.json');
     const doc = JSON.parse(await storage.readText(manifestPath)) as { id: string };

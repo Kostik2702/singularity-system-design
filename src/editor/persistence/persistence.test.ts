@@ -1207,7 +1207,7 @@ describe('subscribe()', () => {
   });
 });
 
-describe('the saving under way, its end and the hold (SSD-801)', () => {
+describe('the saving under way, its end and the hold', () => {
   it('nothing runs: underWay is null and no write is started', () => {
     const { store, stub, persistence } = setup(false);
 

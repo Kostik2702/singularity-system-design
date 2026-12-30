@@ -123,8 +123,8 @@ async function walkEditorScreens(page: Page, screen: Screen): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-test.describe('Строки не из переводов в псевдоязыке', () => {
-  test('L1: экраны проектов и редактора с ?lang=qps не содержат текста вне ⟦…⟧', async ({
+test.describe('strings not from the translations in the pseudo-language', () => {
+  test('the projects and editor screens with ?lang=qps have no text outside ⟦…⟧', async ({
     page,
   }) => {
     const types = [
@@ -160,6 +160,6 @@ test.describe('Строки не из переводов в псевдоязык
       Object.entries(report).filter(([, value]) => value.length > 0),
     );
 
-    expect(dirty, 'строки не из переводов').toEqual({});
+    expect(dirty, 'strings not from the translations').toEqual({});
   });
 });

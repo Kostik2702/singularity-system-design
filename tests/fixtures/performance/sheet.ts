@@ -34,7 +34,7 @@ export async function visibleNodes(page: Page, count: number): Promise<number[]>
   });
   const picked = found.filter((_, index) => index % 3 === 0).slice(0, count);
 
-  expect(picked.length, 'на листе видно достаточно узлов для замера').toBe(count);
+  expect(picked.length, 'enough nodes are visible on the sheet for the measurement').toBe(count);
 
   return picked;
 }

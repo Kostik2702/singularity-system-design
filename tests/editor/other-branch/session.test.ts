@@ -75,8 +75,8 @@ async function overFileF(options: Parameters<typeof createWorld>[0] = {}): Promi
   return world;
 }
 
-describe('S-8, S-9: a failure of the copy or of the file after it', () => {
-  it('S-8 the copy is not written: F is whole, a common error, the edit stays; then one copy', async () => {
+describe('a failure of the copy or of the file after it', () => {
+  it('the copy is not written: F is whole, a common error, the edit stays; then one copy', async () => {
     const world = await overFileF();
 
     world.storage.failOn('writeBytes', { match: (path) => path.endsWith('.bak.json') });
@@ -101,44 +101,41 @@ describe('S-8, S-9: a failure of the copy or of the file after it', () => {
   it.each<[string, string | null, number]>([
     ['nothing was changed', null, 1],
     ['the contracts of a third schema lie there', branch('third'), 2],
-  ])(
-    'S-9 the copy is there, the file is not written; before the repeat %s',
-    async (_, now, count) => {
-      const world = await overFileF();
+  ])('the copy is there, the file is not written; before the repeat %s', async (_, now, count) => {
+    const world = await overFileF();
 
-      world.storage.failOn('writeText', { match: world.contractsPath });
-      add(world);
-      await saveOpen(world);
-      expect(saveStatusOf(world)).toBe('error');
-      expect(await copies(world)).toEqual([FILE_F]);
-      expect(await disk(world)).toBe(FILE_F);
-      expect(noticeOf(world)).toBeNull();
-      const [first] = await copyNames(world);
+    world.storage.failOn('writeText', { match: world.contractsPath });
+    add(world);
+    await saveOpen(world);
+    expect(saveStatusOf(world)).toBe('error');
+    expect(await copies(world)).toEqual([FILE_F]);
+    expect(await disk(world)).toBe(FILE_F);
+    expect(noticeOf(world)).toBeNull();
+    const [first] = await copyNames(world);
 
-      if (now !== null) {
-        await world.putOutside(now);
-      }
+    if (now !== null) {
+      await world.putOutside(now);
+    }
 
-      await saveOpen(world);
-      expect(saveStatusOf(world)).toBe('saved');
-      expect(await copyNames(world)).toHaveLength(count);
-      const outside = now === null ? [] : [now];
+    await saveOpen(world);
+    expect(saveStatusOf(world)).toBe('saved');
+    expect(await copyNames(world)).toHaveLength(count);
+    const outside = now === null ? [] : [now];
 
-      expect((await copies(world)).sort()).toEqual([FILE_F, ...outside].sort());
-      expect(await idsOnDisk(world)).toEqual(['new_1']);
-      const told = noticeOf(world);
+    expect((await copies(world)).sort()).toEqual([FILE_F, ...outside].sort());
+    expect(await idsOnDisk(world)).toEqual(['new_1']);
+    const told = noticeOf(world);
 
-      if (told?.kind !== 'contractsAside') {
-        throw new Error(`the message is ${told?.kind}`);
-      }
+    if (told?.kind !== 'contractsAside') {
+      throw new Error(`the message is ${told?.kind}`);
+    }
 
-      expect(told.path === schemaPathOf(world, first!)).toBe(now === null);
-      expect(await disk(world, told.path)).toBe(now ?? FILE_F);
-    },
-  );
+    expect(told.path === schemaPathOf(world, first!)).toBe(now === null);
+    expect(await disk(world, told.path)).toBe(now ?? FILE_F);
+  });
 });
 
-it('S-11 the contracts and the copy are written, project.json is not: the repeat makes no copy', async () => {
+it('the contracts and the copy are written, project.json is not: the repeat makes no copy', async () => {
   const world = await overFileF();
   const manifest = world.storage.join(world.project.dir, 'project.json');
   let isWritten = false;
@@ -186,7 +183,7 @@ it('the message comes once: the next writes make neither a copy nor a message', 
   expect(await idsOnDisk(world)).toEqual(['new_1', 'new_2', 'new_3']);
 });
 
-it('S-16 the user has left for the projects before the copy is written', async () => {
+it('the user has left for the projects before the copy is written', async () => {
   const world = await overFileF();
   const held = world.storage.hold('writeBytes', (path: string) => path.endsWith('.bak.json'));
 
@@ -209,7 +206,7 @@ it('S-16 the user has left for the projects before the copy is written', async (
   expect((await world.names()).sort()).toEqual(names);
 });
 
-describe('S-18 what writes no contracts does not touch the file of F', () => {
+describe('what writes no contracts does not touch the file of F', () => {
   const move = async (world: World) => {
     moveNode(world);
     await saveOpen(world);
@@ -269,7 +266,7 @@ describe('S-18 what writes no contracts does not touch the file of F', () => {
   });
 });
 
-it('S-19 «Start over» over the file of F: one copy, and none by the write after it', async () => {
+it('"Start over" over the file of F: one copy, and none by the write after it', async () => {
   const world = await createWorld({ index: { e1: 1 }, contracts: FILE_F });
 
   await world.open().contracts.enter();

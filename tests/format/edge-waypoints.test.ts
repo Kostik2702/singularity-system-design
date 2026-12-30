@@ -31,21 +31,21 @@ function edgeRecord(out: unknown, id: string): RawRecord {
   return subtreeOf(out, `layout.edges.${id}`);
 }
 
-describe('SSD-175: файл с изломами и незнакомыми полями layout.edges', () => {
-  it('круг прочитать → записать даёт те же байты, formatVersion остаётся 1', () => {
+describe('a file with bends and unknown layout.edges fields', () => {
+  it('a read → write round trip gives the same bytes, formatVersion stays 1', () => {
     const out = serializeSchema(model());
 
     expect(out).toBe(text());
     expect(out.startsWith('{\n  "formatVersion": 1,\n')).toBe(true);
   });
 
-  it('второй круг тоже даёт те же байты', () => {
+  it('a second round trip gives the same bytes too', () => {
     const once = serializeSchema(model());
 
     expect(serializeSchema(mustParseSchema(once))).toBe(text());
   });
 
-  it('в записи связи: waypoints первым, незнакомые по кодовым единицам (U+D83D раньше U+FF5E)', () => {
+  it('in an edge entry: waypoints first, unknown keys by code units (U+D83D before U+FF5E)', () => {
     const out: unknown = JSON.parse(serializeSchema(model()));
 
     expect(Object.keys(edgeRecord(out, 'e_1'))).toEqual([
@@ -62,7 +62,7 @@ describe('SSD-175: файл с изломами и незнакомыми пол
     expect('～'.codePointAt(0)!).toBeLessThan('😀'.codePointAt(0)!);
   });
 
-  it('изломы и их порядок, дробные и малые числа, незнакомые поля излома и записи — в разобранной модели', () => {
+  it('bends and their order, fractional and small numbers, unknown fields of bend and entry are in the parsed model', () => {
     const parsed = model();
 
     expect(at(parsed, 'layout.edges.e_1.waypoints.1.y')).toBe(-150.5);
@@ -77,7 +77,7 @@ describe('SSD-175: файл с изломами и незнакомыми пол
     expect(at(parsed, 'layout.edges.e_2.x-style')).toBe('kept although there are no bends');
   });
 
-  it('запись без изломов остаётся записью `{ waypoints: [] }`', () => {
+  it('an entry without bends stays a `{ waypoints: [] }` entry', () => {
     const out: unknown = JSON.parse(serializeSchema(model()));
 
     expect(edgeRecord(out, 'e_3')).toEqual({ waypoints: [] });
@@ -85,15 +85,15 @@ describe('SSD-175: файл с изломами и незнакомыми пол
   });
 });
 
-describe('SSD-175: любой порядок ключей на входе даёт те же байты', () => {
-  it('обратный порядок ключей на всех уровнях', () => {
+describe('any key order on input gives the same bytes', () => {
+  it('reversed key order at every level', () => {
     const reversed = JSON.stringify(reverseKeys(JSON.parse(text())), null, 2);
 
     expect(reversed).not.toBe(text());
     expect(serializeSchema(mustParseSchema(reversed))).toBe(text());
   });
 
-  it('50 случайных порядков (зерно зафиксировано), в том числе в записи связи и в изломе', () => {
+  it('50 random orders (the seed is fixed), including inside an edge entry and a bend', () => {
     const value: unknown = JSON.parse(text());
     const nextRandom = seededRandom(175);
     const seen = new Set<string>();
@@ -108,7 +108,7 @@ describe('SSD-175: любой порядок ключей на входе даё
     expect(seen.size).toBeGreaterThan(40);
   });
 
-  it('вручную перепутанная запись: незнакомые ключи до waypoints, не по возрастанию', () => {
+  it('a hand-shuffled entry: unknown keys before waypoints, not in ascending order', () => {
     const doc = JSON.parse(text()) as { layout: { edges: Record<string, RawRecord> } };
     const e1 = doc.layout.edges.e_1!;
 
@@ -119,11 +119,11 @@ describe('SSD-175: любой порядок ключей на входе даё
   });
 });
 
-describe('SSD-175: правка изломов операцией модели не трогает незнакомые поля записи', () => {
+describe("editing bends through a model operation leaves the entry's unknown fields alone", () => {
   const after = (edgeId: string, points: { x: number; y: number }[]) =>
     produce(model(), (draft) => setEdgeWaypoints(draft, edgeId, points));
 
-  it('новые изломы заменяют старые, незнакомые поля записи и порядок ключей те же; круг стабилен', () => {
+  it("new bends replace the old ones, the entry's unknown fields and key order are the same; the round trip is stable", () => {
     const next = after('e_1', [
       { x: 5, y: 6 },
       { x: 7, y: 8 },
@@ -143,7 +143,7 @@ describe('SSD-175: правка изломов операцией модели �
     expect(edgeRecord(parsed, 'e_4')).toEqual(edgeRecord(JSON.parse(text()), 'e_4'));
   });
 
-  it('пустой список изломов оставляет запись с `waypoints: []` и незнакомыми полями', () => {
+  it('an empty bend list leaves an entry with `waypoints: []` and the unknown fields', () => {
     const out: unknown = JSON.parse(serializeSchema(after('e_4', [])));
 
     expect(edgeRecord(out, 'e_4')).toEqual({
@@ -152,7 +152,7 @@ describe('SSD-175: правка изломов операцией модели �
     });
   });
 
-  it('возврат к прежним изломам даёт исходные байты', () => {
+  it('going back to the earlier bends gives the original bytes', () => {
     const moved = after('e_1', [{ x: 1, y: 1 }]);
     const back = produce(moved, (draft) =>
       setEdgeWaypoints(draft, 'e_1', [
@@ -166,7 +166,7 @@ describe('SSD-175: правка изломов операцией модели �
     expect(serializeSchema(back)).toBe(text());
   });
 
-  it('связь, добавленная операцией, пишется как `{ waypoints: [] }`, как и раньше', () => {
+  it('an edge added by an operation is written as `{ waypoints: [] }`, as before', () => {
     const next = produce(model(), (draft) => {
       addNode(draft, { id: 'n_d', type: 'cache', name: 'D', position: { x: 1, y: 2 } });
       addEdge(draft, { id: 'e_5', type: 'http', from: 'n_a', to: 'n_d' });
@@ -184,15 +184,15 @@ describe('SSD-175: правка изломов операцией модели �
   });
 });
 
-describe('SSD-175: негативы — потеря или порча изломов видна байтами и разбором', () => {
-  it('удалённое незнакомое поле записи меняет байты (круг не «прощает» потерю)', () => {
+describe('negatives: lost or damaged bends show up in the bytes and in parsing', () => {
+  it('a removed unknown field of an entry changes the bytes (the round trip does not forgive the loss)', () => {
     const doc = JSON.parse(text()) as { layout: { edges: Record<string, RawRecord> } };
 
     delete doc.layout.edges.e_1!['x-style'];
     expect(serializeSchema(mustParseSchema(JSON.stringify(doc)))).not.toBe(text());
   });
 
-  it('другой порядок изломов — другие байты: порядок точек часть данных', () => {
+  it('a different bend order gives different bytes: the order of points is part of the data', () => {
     const doc = JSON.parse(text()) as {
       layout: { edges: Record<string, { waypoints: unknown[] }> };
     };
@@ -201,7 +201,7 @@ describe('SSD-175: негативы — потеря или порча изло�
     expect(serializeSchema(mustParseSchema(JSON.stringify(doc)))).not.toBe(text());
   });
 
-  it('излом с нечисловой координатой отклоняется разбором и называет путь', () => {
+  it('a bend with a non-numeric coordinate is rejected by parsing, which names the path', () => {
     const doc = JSON.parse(text()) as {
       layout: { edges: Record<string, { waypoints: Record<string, unknown>[] }> };
     };
@@ -213,7 +213,7 @@ describe('SSD-175: негативы — потеря или порча изло�
     expect(errors[0]?.path).toBe('layout.edges.e_1.waypoints[0].x');
   });
 
-  it('waypoints не массив отклоняется разбором', () => {
+  it('waypoints that are not an array are rejected by parsing', () => {
     const doc = JSON.parse(text()) as { layout: { edges: Record<string, RawRecord> } };
 
     doc.layout.edges.e_2!.waypoints = {};
@@ -222,7 +222,7 @@ describe('SSD-175: негативы — потеря или порча изло�
     expect(result.ok).toBe(false);
   });
 
-  it('запись без waypoints отклоняется, незнакомые поля её не заменяют', () => {
+  it('an entry without waypoints is rejected, unknown fields do not stand in for them', () => {
     const doc = JSON.parse(text()) as { layout: { edges: Record<string, RawRecord> } };
 
     delete doc.layout.edges.e_2!.waypoints;
@@ -231,7 +231,7 @@ describe('SSD-175: негативы — потеря или порча изло�
     expect(errors[0]?.path).toBe('layout.edges.e_2.waypoints');
   });
 
-  it('formatVersion 2 с теми же изломами отклоняется как более новый', () => {
+  it('formatVersion 2 with the same bends is rejected as newer', () => {
     const doc = JSON.parse(text()) as RawRecord;
 
     doc.formatVersion = 2;

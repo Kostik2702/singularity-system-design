@@ -96,7 +96,7 @@ async function running(
   };
 }
 
-describe('a reversal while the refused write runs is not half of one (FR-5, S-38)', () => {
+describe('a reversal while the refused write runs is not half of one', () => {
   it.each(['a reversal', 'the undo of a saved one'])('%s: "Don’t save" is there', async (what) => {
     const stage = await edited();
 
@@ -143,7 +143,7 @@ describe('a reversal while the refused write runs is not half of one (FR-5, S-38
   });
 });
 
-describe('X is taken out once more while its contracts are written (G-26, FR-2)', () => {
+describe('X is taken out once more while its contracts are written', () => {
   it.each(acts)('the user %s: an unedited sheet goes back with them at once', async (act) => {
     const stage = await edited();
     const opened = stage.open();
@@ -235,7 +235,7 @@ describe('an unsaved sheet is not written by it, autosave off', () => {
 
 describe('the write is refused once and repeated', () => {
   it.each(['renames Z', 'removes Z'] as const)(
-    'the user %s, the sheet is edited during the repeat: it is not written unasked (K-9)',
+    'the user %s, the sheet is edited during the repeat: it is not written unasked',
     async (act) => {
       const stage = await edited();
       const before = await stage.world.get(SCHEMA_X.file);
@@ -265,7 +265,7 @@ describe('the write is refused once and repeated', () => {
   );
 });
 
-describe('the sheet was refused before it: the reason is shown while the sheet is unsaved (FR-6)', () => {
+describe('the sheet was refused before it: the reason is shown while the sheet is unsaved', () => {
   const refusedSheet = async () => {
     const stage = await edited();
 

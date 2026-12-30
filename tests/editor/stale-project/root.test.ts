@@ -137,7 +137,7 @@ async function kept(screen: Screen, since: number, root: object = NEW): Promise<
   return updatedAt as string;
 }
 
-describe('S-2 the window goes on with the root that was written', () => {
+describe('the window goes on with the root that was written', () => {
   const enter = async (screen: Screen) => {
     await screen.open().contracts.enter();
     expect(screen.open().store.getState().contracts.kind).toBe('ready');
@@ -261,7 +261,7 @@ describe('S-2 the window goes on with the root that was written', () => {
   });
 });
 
-describe('S-4 a refusal leaves the root of the window, the root of the disk is written after the repair', () => {
+describe('a refusal leaves the root of the window, the root of the disk is written after the repair', () => {
   it.each<[string, (screen: Screen) => Promise<void>, object]>([
     [
       'the file breaks off in the middle',
@@ -319,7 +319,7 @@ describe('S-4 a refusal leaves the root of the window, the root of the disk is w
   });
 });
 
-it('S-11 the schema file is written, project.json is refused: the next save writes the newer root', async () => {
+it('the schema file is written, project.json is refused: the next save writes the newer root', async () => {
   const screen = await openScreen();
 
   await change(screen.world);
@@ -342,7 +342,7 @@ it('S-11 the schema file is written, project.json is refused: the next save writ
 });
 
 it.each([true, false])(
-  'S-16 nothing is edited: nothing is written and the window shows the old name (autosave %s)',
+  'nothing is edited: nothing is written and the window shows the old name (autosave %s)',
   async (autosave) => {
     const screen = await openScreen(autosave);
 

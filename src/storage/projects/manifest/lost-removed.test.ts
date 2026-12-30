@@ -63,7 +63,7 @@ async function createStage() {
   };
 }
 
-describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', () => {
+describe('a write names the schemas of the copy that are lost', () => {
   it('a save of another schema names them; one whose own file is in place comes back instead', async () => {
     const stage = await createStage();
 
@@ -92,7 +92,7 @@ describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', 
     ).not.toHaveProperty('gone');
   });
 
-  it('a failed project.json write names the saved schema too; the retry does not (G-30)', async () => {
+  it('a failed project.json write names the saved schema too; the retry does not', async () => {
     const stage = await createStage();
 
     await stage.drop(stage.ids.idX, 'x');
@@ -128,7 +128,7 @@ describe('a write names the schemas of the copy that are lost (SSD-835, FR-9)', 
   });
 });
 
-describe('a refusal for a lost schema says so (FR-13)', () => {
+describe('a refusal for a lost schema says so', () => {
   it('open: removed, with every lost schema', async () => {
     const stage = await createStage();
 
@@ -201,7 +201,7 @@ describe('a refusal for a lost schema says so (FR-13)', () => {
   });
 });
 
-describe('two records of one file made outside (SSD-796)', () => {
+describe('two records of one file made outside', () => {
   /** Y's record is pointed at the file of X: the reading drops that record. */
   const point = async (stage: Awaited<ReturnType<typeof createStage>>) =>
     stage.edit((raw) => {
@@ -241,7 +241,7 @@ describe('two records of one file made outside (SSD-796)', () => {
   });
 });
 
-describe('the unedited save of a schema held as removed writes only what is missing (SSD-835, G-53)', () => {
+describe('the unedited save of a schema held as removed writes only what is missing', () => {
   const save = (stage: Awaited<ReturnType<typeof createStage>>) =>
     saveSchema({ adapter: stage.storage, project: stage.project }, stage.createdX.schema, {
       shouldWriteOnlyMissing: true,
@@ -291,7 +291,7 @@ interface ReadPoint {
   nth: number;
 }
 
-describe('rename of a schema whose entry is gone: the file read last decides (SSD-944)', () => {
+describe('rename of a schema whose entry is gone: the file read last decides', () => {
   type Stage = Awaited<ReturnType<typeof createStage>>;
   const bytes = async (stage: Stage, path: string) => {
     const isPresent = await stage.storage.inner.exists(path);
@@ -465,7 +465,7 @@ describe('rename of a schema whose entry is gone: the file read last decides (SS
   it.each([
     ['its entry is there', 1, false],
     ['its entry is gone', 3, true],
-  ])('%s: x.json is read %i times before it is written (NFR-1)', async (_, reads, isDropped) => {
+  ])('%s: x.json is read %i times before it is written', async (_, reads, isDropped) => {
     const stage = await createStage();
 
     if (isDropped) {

@@ -201,7 +201,7 @@ function stampFailed() {
   return new WriteFailure('stamp', { isSchemaWritten: true });
 }
 
-describe('writer: the schema file is written and the save rejects (SSD-828)', () => {
+describe('writer: the schema file is written and the save rejects', () => {
   it('the part stays unsaved through an undo, and the next cycle writes it', async () => {
     let shouldFail = true;
     const { store, writer, saveSpy, afterWrite } = setup(() =>

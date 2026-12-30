@@ -95,21 +95,24 @@ function expectRunsOutside(points: { x: number; y: number }[]): void {
   const start = points[0]!;
   const end = points[points.length - 1]!;
 
-  expect(Math.max(...points.map((point) => point.x)), 'уходит правее точки выхода').toBeGreaterThan(
-    start.x + 10,
-  );
-  expect(Math.min(...points.map((point) => point.y)), 'поднимается выше точки входа').toBeLessThan(
+  expect(
+    Math.max(...points.map((point) => point.x)),
+    'goes right of the exit point',
+  ).toBeGreaterThan(start.x + 10);
+  expect(Math.min(...points.map((point) => point.y)), 'rises above the entry point').toBeLessThan(
     end.y - 10,
   );
-  expect(end.x, 'входит левее точки выхода (в верхнюю сторону того же узла)').toBeLessThan(start.x);
+  expect(end.x, 'enters left of the exit point (into the top side of the same node)').toBeLessThan(
+    start.x,
+  );
 }
 
 function linePattern(edgeId: string): RegExp {
   return new RegExp(`data-edge-id="${edgeId}"[\\s\\S]*?<path[^>]* d="([^"]+)"`);
 }
 
-test.describe('Экспорт: связь узла с самим собой', () => {
-  test('E7f: Markdown описывает её одним узлом на обоих концах', async ({ page }) => {
+test.describe('export: a self-loop', () => {
+  test('Markdown describes it with one node at both ends', async ({ page }) => {
     await openSheetWithLoop(page);
 
     const markdownNames = await exportAs(page, 'markdown');
@@ -120,14 +123,12 @@ test.describe('Экспорт: связь узла с самим собой', ()
     expect(markdownFile).toHaveLength(1);
     const lines = markdownFile[0]!.text.split('\n');
 
-    expect(lines, 'обычная связь описана').toContain('- Retrier → Store, Generic.');
-    expect(lines, 'связь узла с собой: один узел на обоих концах').toContain(
-      '- Retrier → Retrier, Generic.',
-    );
+    expect(lines, 'the plain edge is described').toContain('- Retrier → Store, Generic.');
+    expect(lines, 'self-loop: one node at both ends').toContain('- Retrier → Retrier, Generic.');
     expect(lines.filter((line) => line.startsWith('- Retrier →'))).toHaveLength(2);
   });
 
-  test('E7f: SVG рисует её линию снаружи узла', async ({ page }) => {
+  test('SVG draws its line outside the node', async ({ page }) => {
     const { ordinaryId, loopId } = await openSheetWithLoop(page);
 
     const svgNames = await exportAs(page, 'svg');
@@ -141,19 +142,17 @@ test.describe('Экспорт: связь узла с самим собой', ()
     expect(text.startsWith('<svg')).toBe(true);
     const edgePaths = text.match(/<path[^>]*class="react-flow__edge-path"[^>]*>/g) ?? [];
 
-    expect(edgePaths, 'в картинке две линии связей').toHaveLength(2);
+    expect(edgePaths, 'two edge lines in the picture').toHaveLength(2);
     expect(text).toContain(`data-edge-id="${loopId}"`);
     const loop = linePattern(loopId).exec(text);
 
-    expect(loop, 'линия петли найдена в SVG').not.toBeNull();
+    expect(loop, 'the self-loop line is found in the SVG').not.toBeNull();
     expectRunsOutside(pathPoints(loop![1]!));
     // Control: the line of the ordinary link is another one
     expect(linePattern(ordinaryId).exec(text)![1]).not.toBe(loop![1]);
   });
 
-  test('E27: SVG несёт подпись каждой связи текстом, а не только в aria-label', async ({
-    page,
-  }) => {
+  test('SVG carries every edge label as text, not only in aria-label', async ({ page }) => {
     await openEmptySheet(page, { project: 'Chat', url: '/?storage=session' });
     const first = await place(page, { type: 'service', name: 'Retrier', x: 200, y: 300 });
     const second = await place(page, { type: 'database', name: 'Store', x: 700, y: 300 });
@@ -180,7 +179,7 @@ test.describe('Экспорт: связь узла с самим собой', ()
       }));
     }, svg[0]!.text);
 
-    expect(labels, 'в картинке по одной подписи на связь').toHaveLength(2);
+    expect(labels, 'one label per edge in the picture').toHaveLength(2);
 
     for (const id of ids) {
       expect(labels.filter((label) => label.id === id).map((label) => label.text)).toEqual([

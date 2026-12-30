@@ -97,7 +97,7 @@ function openId(session: ProjectSession) {
   return sessionState(session).session?.schemaId;
 }
 
-describe('another schema is on its way (SSD-924)', () => {
+describe('another schema is on its way', () => {
   it('from the choice to the opening', async () => {
     const { session, alpha, seen, read } = await setup();
     const held = read();
@@ -111,7 +111,7 @@ describe('another schema is on its way (SSD-924)', () => {
     expect(sessionState(session).isMissed).toBe(false);
   });
 
-  it('a choice that waits for a creation keeps the sign, with no gap between the two (G-31)', async () => {
+  it('a choice that waits for a creation keeps the sign, with no gap between the two', async () => {
     const { session, alpha, seen, write } = await setup();
     const held = write();
 
@@ -127,7 +127,7 @@ describe('another schema is on its way (SSD-924)', () => {
     expect(sessionState(session).isMissed).toBe(false);
   });
 
-  it('a failed creation drops the choice: missed (G-4, G-31)', async () => {
+  it('a failed creation drops the choice: missed', async () => {
     const { storage, session, first, alpha } = await setup();
 
     storage.failOn('writeText', {
@@ -146,7 +146,7 @@ describe('another schema is on its way (SSD-924)', () => {
     expect(sessionState(session)).toMatchObject({ isSwitching: false, isMissed: true });
   });
 
-  it('a schema that cannot be read: missed (G-4)', async () => {
+  it('a schema that cannot be read: missed', async () => {
     const { storage, session, first, alpha } = await setup();
 
     storage.failOn('readText', {
@@ -175,7 +175,7 @@ describe('another schema is on its way (SSD-924)', () => {
     expect(sessionState(session).isMissed).toBe(false);
   });
 
-  it('a deletion that fails: missed (G-4)', async () => {
+  it('a deletion that fails: missed', async () => {
     const { session, first, failWrite } = await setup();
 
     failWrite();
@@ -223,7 +223,7 @@ describe('another schema is on its way (SSD-924)', () => {
   });
 });
 
-describe('a button pressed in the header while the schema changes (SSD-924, G-27)', () => {
+describe('a button pressed in the header while the schema changes', () => {
   const button = (isInHeader: boolean) => {
     const slot = document.createElement('div');
 
@@ -289,7 +289,7 @@ describe('a button pressed in the header while the schema changes (SSD-924, G-27
   });
 });
 
-describe('the chosen schema is deleted before the answer is given (SSD-949, G-26)', () => {
+describe('the chosen schema is deleted before the answer is given', () => {
   it.each([
     { answer: 'save', gone: ['alpha'], open: 'first' },
     { answer: 'discard', gone: ['alpha'], open: 'first' },
@@ -328,7 +328,7 @@ describe('the chosen schema is deleted before the answer is given (SSD-949, G-26
   });
 });
 
-describe('a button pressed while a creation waits for the save of the open one (SSD-946)', () => {
+describe('a button pressed while a creation waits for the save of the open one', () => {
   /** A creation whose end waits for a save of the open schema, with the button of the header pressed then. */
   async function pressed() {
     const stage = await setup();
@@ -395,7 +395,7 @@ describe('a button pressed while a creation waits for the save of the open one (
   });
 });
 
-describe('the same schema chosen again after its way out was called off (SSD-949, FR-4)', () => {
+describe('the same schema chosen again after its way out was called off', () => {
   /** X is open, Y is to be chosen, V deleted, and W renamed twice. */
   async function four() {
     const stage = await setup(['X', 'Y', 'V', 'W']);
@@ -503,7 +503,7 @@ describe('the same schema chosen again after its way out was called off (SSD-949
     expect(openId(stage.session)).toBe(stage.idY);
   });
 
-  it('"To the projects" called off does not take the answer from Y (FR-10)', async () => {
+  it('"To the projects" called off does not take the answer from Y', async () => {
     const stage = await asked(({ session }) => {
       session.leave();
       somethingBegun();
@@ -517,7 +517,7 @@ describe('the same schema chosen again after its way out was called off (SSD-949
   });
 });
 
-describe('the sign goes when the choice is called off, not at the end of the queue (SSD-959)', () => {
+describe('the sign goes when the choice is called off, not at the end of the queue', () => {
   /** X is open, Y to be chosen, V and W. The name of W stands in the queue behind what is done first. */
   async function four() {
     const stage = await setup(['X', 'Y', 'V', 'W']);

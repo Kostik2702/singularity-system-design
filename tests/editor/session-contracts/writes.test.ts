@@ -10,8 +10,8 @@ function contractsCalls(world: World) {
   return world.calls().filter((call) => isContractsPath(call.path));
 }
 
-describe('NFR-23: contracts are not touched without need', () => {
-  it('NFR-23: a session without entry or export never touches *.contracts.json (edits, saves, switches, leave)', async () => {
+describe('contracts are not touched without need', () => {
+  it('a session without entry or export never touches *.contracts.json (edits, saves, switches, leave)', async () => {
     const world = await createWorld({ hasBeta: true, autosave: true });
 
     moveNode(world, 7);
@@ -31,7 +31,7 @@ describe('NFR-23: contracts are not touched without need', () => {
     expect(contractsCalls(world).length).toBeGreaterThan(0);
   });
 
-  it('NFR-23: a sheet edit with loaded and clean contracts writes 0 times C', async () => {
+  it('a sheet edit with loaded and clean contracts writes 0 times C', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -47,8 +47,8 @@ describe('NFR-23: contracts are not touched without need', () => {
   });
 });
 
-describe('К-08: entering right after Ctrl+S while S is written', () => {
-  it('К-08: no "unsaved" (dirty) and no second write of S; the read waits for the S write', async () => {
+describe('entering right after Ctrl+S while S is written', () => {
+  it('no "unsaved" (dirty) and no second write of S; the read waits for the S write', async () => {
     const world = await createWorld({ autosave: true });
     const persistence = world.open().persistence;
 
@@ -78,7 +78,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     expect(world.contractsWriteCalls()).toEqual([]);
   });
 
-  it('К-08: also when the entry reconciles the index (С-03 file): no "dirty", one write of S, the read waits', async () => {
+  it('also when the entry reconciles the index: no "dirty", one write of S, the read waits', async () => {
     const world = await createWorld({
       autosave: true,
       contracts: ({ alpha }) => docOf(alpha, { e1: [http('c1')] }),
@@ -107,7 +107,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     expect(world.schemaWriteCalls()).toHaveLength(1);
   });
 
-  it('К-08 control: the same counter sees a second write of S and the same recorder sees "dirty"', async () => {
+  it('control: the same counter sees a second write of S and the same recorder sees "dirty"', async () => {
     const world = await createWorld();
     const persistence = world.open().persistence;
 
@@ -130,8 +130,8 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
   });
 });
 
-describe('T9.1: the contracts phase does not change while contractsSettled() is false', () => {
-  it('T9.1: leave during the write of C keeps the document; an edited document stays for the session (ОВ-05)', async () => {
+describe('the contracts phase does not change while contractsSettled is false', () => {
+  it('leave during the write of C keeps the document; an edited document stays for the session', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -153,7 +153,7 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
     expect(edges['e1']![0]!.title).toBe('Kept');
   });
 
-  it('T9.1 (SSD-512 F1): undo to saved during the write and the redo cut — leave keeps C until the write is over, then disk = memory', async () => {
+  it('undo to saved during the write, redo cut: leave keeps C until the write ends, then disk = memory', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -178,7 +178,7 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
     expect(world.phase().kind).toBe('unloaded');
   });
 
-  it('T9.1: leave with unsaved contracts (autosave off) keeps them; nothing is lost on re-entry', async () => {
+  it('leave with unsaved contracts (autosave off) keeps them; nothing is lost on re-entry', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -195,8 +195,8 @@ describe('T9.1: the contracts phase does not change while contractsSettled() is 
   });
 });
 
-describe('С-04 / С-05 end to end: the parts are independent', () => {
-  it('С-04: the write of C fails: S still written, status error, edits kept; the next save writes C', async () => {
+describe('end to end: the parts are independent', () => {
+  it('the write of C fails: S still written, status error, edits kept; the next save writes C', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -222,7 +222,7 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
     expect(edges['e1']![0]!.title).toBe('C1');
   });
 
-  it('С-05: the write of S fails: C still written, status error; the next save writes S', async () => {
+  it('the write of S fails: C still written, status error; the next save writes S', async () => {
     const world = await createWorld();
 
     await world.open().contracts.enter();
@@ -248,8 +248,8 @@ describe('С-04 / С-05 end to end: the parts are independent', () => {
   });
 });
 
-describe('US-16 at the session level', () => {
-  it('US-16: edit, back to the schema with autosave, a new session of the project reads the edit from disk', async () => {
+describe('contract edits at the session level', () => {
+  it('edit, back to the schema with autosave, a new session of the project reads the edit from disk', async () => {
     const world = await createWorld({ autosave: true, hasBeta: true });
 
     await world.open().contracts.enter();

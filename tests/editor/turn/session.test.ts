@@ -27,7 +27,7 @@ function free(world: Four) {
   expect(world.now().isSwitching ?? false).toBe(false);
 }
 
-describe('S-6: what is confirmed waits its turn and is done once', () => {
+describe('what is confirmed waits its turn and is done once', () => {
   const ROWS: [
     string,
     (world: Four) => { gate: { reached(): boolean; release(): void }; list: string },
@@ -125,7 +125,7 @@ describe('S-6: what is confirmed waits its turn and is done once', () => {
   });
 });
 
-describe('S-7: the notice of a failure is not taken off by the next operation', () => {
+describe('the notice of a failure is not taken off by the next operation', () => {
   it.each([
     ['the opening of Y', 'load'],
     ['the deletion of X', 'delete'],
@@ -158,7 +158,7 @@ describe('S-7: the notice of a failure is not taken off by the next operation', 
   });
 });
 
-describe('S-8: the way out goes last, the latest one counts', () => {
+describe('the way out goes last, the latest one counts', () => {
   interface Row {
     name: string;
     prepare?: (world: Four) => Promise<unknown> | void;
@@ -496,7 +496,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
       free(world);
     });
 
-    it('X written, no question: Y opens, is deleted, and the next one takes its place (G-13)', async () => {
+    it('X written, no question: Y opens, is deleted, and the next one takes its place', async () => {
       const { world, sheet, list, removed } = await chosenAndDeleted();
 
       sheet.release();
@@ -513,7 +513,7 @@ describe('S-8: the way out goes last, the latest one counts', () => {
   });
 });
 
-describe('S-9: X is not written and the question comes in the middle of the queue', () => {
+describe('X is not written and the question comes in the middle of the queue', () => {
   async function asked(then?: (world: Four) => void) {
     const world = await four();
 
@@ -586,7 +586,7 @@ describe('S-9: X is not written and the question comes in the middle of the queu
   });
 });
 
-describe('S-9: what follows "Cancel", and the ways out that were called off', () => {
+describe('what follows "Cancel", and the ways out that were called off', () => {
   /** X is not written on the way to Y; `then` is done while it is written; W is being renamed under the question. */
   async function asked(then?: (world: Four) => void) {
     const world = await four();
@@ -652,7 +652,7 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
     ['discard', 'after it'],
     ['save', 'after it'],
   ] as const)(
-    'Y, "to the projects" called off; "%s" %s: the answer goes to Y (FR-10)',
+    'Y, "to the projects" called off; "%s" %s: the answer goes to Y',
     async (answer, when) => {
       const { world, list } = await asked(calledOff);
 
@@ -716,7 +716,7 @@ describe('S-9: what follows "Cancel", and the ways out that were called off', ()
   );
 });
 
-describe('S-15: nothing changes without a second action', () => {
+describe('nothing changes without a second action', () => {
   it.each(['whole', 'broken'] as const)('a double click on the row of a %s Y', async (kind) => {
     const world = await four();
 
@@ -752,7 +752,7 @@ describe('S-15: nothing changes without a second action', () => {
   });
 });
 
-describe('S-16: a creation, then a name, a deletion and Y', () => {
+describe('a creation, then a name, a deletion and Y', () => {
   it('all is done in order, the new one is in the list and Y is open', async () => {
     const world = await four();
     const gate = world.stop('writeText', 'project.json');

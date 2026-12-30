@@ -26,8 +26,8 @@ const LANGUAGE = {
   ],
 } as const;
 const BAD: [string, string, string][] = [
-  ['повреждённый JSON', '{,"formatVersion":1}', 'danger'],
-  ['файл новой версии', '{"formatVersion":2,"schemaId":"x","edges":{}}', 'warning'],
+  ['damaged JSON', '{,"formatVersion":1}', 'danger'],
+  ['newer version file', '{"formatVersion":2,"schemaId":"x","edges":{}}', 'warning'],
 ];
 
 function back(page: Page) {
@@ -57,11 +57,11 @@ async function chain(page: Page) {
 }
 
 for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGUAGE)) {
-  test.describe(`язык ${language}`, () => {
+  test.describe(`language ${language}`, () => {
     test.use({ locale });
 
     for (const [label, raw, tone] of BAD) {
-      test(`цепочка заблокирована: ${label}`, async ({ page }) => {
+      test(`the chain is blocked: ${label}`, async ({ page }) => {
         await blockViaSingle(page, raw);
         const entry = await chain(page);
 
@@ -83,7 +83,7 @@ for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGU
       });
     }
 
-    test('одна связь при блокировке — без регрессии', async ({ page }) => {
+    test('one edge while blocked: no regression', async ({ page }) => {
       await blockViaSingle(page, BAD[0]![1]);
       await clickEdge(page, 'e_oq');
       const entry = byTestId(page, 'contracts-entry');
@@ -93,7 +93,7 @@ for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGU
       await expect(entry.getByTestId('contracts-entry-count')).toHaveText('!');
     });
 
-    test('без блокировки цепочка как была: имя, нет пилюли, нет title', async ({ page }) => {
+    test('without blocking the chain is as before: name, no pill, no title', async ({ page }) => {
       await openWorld(page, QUEUE_WORLD);
       const entry = await chain(page);
 
@@ -108,7 +108,7 @@ for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGU
 test.describe('axe', () => {
   test.use({ locale: 'en-US' });
 
-  test('инспектор с заблокированной цепочкой: serious/critical 0', async ({ page }) => {
+  test('inspector with a blocked chain: serious/critical 0', async ({ page }) => {
     await blockViaSingle(page, BAD[0]![1]);
     await chain(page);
     await expect(
@@ -132,7 +132,7 @@ test.describe('axe', () => {
     );
   };
 
-  test('контроль: axe одной заблокированной связи', async ({ page }) => {
+  test('control: axe of one blocked edge', async ({ page }) => {
     await blockViaSingle(page, BAD[0]![1]);
     await clickEdge(page, 'e_oq');
     await expect(
@@ -141,14 +141,14 @@ test.describe('axe', () => {
     console.log('AXE single-blocked', JSON.stringify(await axeOf(page)));
   });
 
-  test('контроль: axe цепочки без блокировки', async ({ page }) => {
+  test('control: axe of a chain without blocking', async ({ page }) => {
     await openWorld(page, QUEUE_WORLD);
     await chain(page);
     await expect(byTestId(page, 'contracts-entry')).toHaveCount(1);
     console.log('AXE chain-clean', JSON.stringify(await axeOf(page)));
   });
 
-  test('axe цепочки заблокированной (вывод)', async ({ page }) => {
+  test('axe of a blocked chain (output)', async ({ page }) => {
     await blockViaSingle(page, BAD[0]![1]);
     await chain(page);
     console.log('AXE chain-blocked', JSON.stringify(await axeOf(page)));

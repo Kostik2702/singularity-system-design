@@ -57,8 +57,8 @@ function renderInspector() {
   );
 }
 
-describe('Inspector: общий наблюдатель за окном', () => {
-  it('несколько полей делят один наблюдатель; после размонтирования он отключён', () => {
+describe('Inspector: a shared dialog observer', () => {
+  it('several fields share one observer; after unmounting it is disconnected', () => {
     const view = renderInspector();
 
     expect(
@@ -70,7 +70,7 @@ describe('Inspector: общий наблюдатель за окном', () => {
     expect(created).toBe(disconnected);
   });
 
-  it('ввод в поле не обходит документ в поисках окна', async () => {
+  it('typing in a field does not walk the document looking for dialogs', async () => {
     renderInspector();
     const name = screen.getByTestId('inspector-name');
 
@@ -90,7 +90,7 @@ describe('Inspector: общий наблюдатель за окном', () => {
     expect(overlayLookups.length).toBe(0);
   });
 
-  it('inert у корня страницы делает поля readOnly, снятие возвращает', async () => {
+  it('inert on the page root makes the fields readOnly, removing it restores them', async () => {
     renderInspector();
     const root = document.createElement('div');
 

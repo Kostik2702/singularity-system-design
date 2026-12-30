@@ -33,12 +33,12 @@ async function expectLoopOutside(page: Page, node: Locator): Promise<void> {
   const nodeBox = await rectOf(node);
   const lineBox = await rectOf(edgePath(page));
 
-  expect(lineBox.width, 'линия имеет ширину').toBeGreaterThan(10);
-  expect(lineBox.height, 'линия имеет высоту').toBeGreaterThan(10);
-  expect(lineBox.x + lineBox.width, 'линия уходит правее правой стороны узла').toBeGreaterThan(
+  expect(lineBox.width, 'the line has a width').toBeGreaterThan(10);
+  expect(lineBox.height, 'the line has a height').toBeGreaterThan(10);
+  expect(lineBox.x + lineBox.width, "the line goes right of the node's right side").toBeGreaterThan(
     nodeBox.x + nodeBox.width + 10,
   );
-  expect(lineBox.y, 'линия поднимается выше верхней стороны узла').toBeLessThan(nodeBox.y - 10);
+  expect(lineBox.y, "the line rises above the node's top side").toBeLessThan(nodeBox.y - 10);
 }
 
 /** For a note, which has no connection points. */
@@ -125,8 +125,8 @@ async function expectOnlyNode(page: Page): Promise<void> {
   await expect(nodes(page)).toHaveCount(1);
 }
 
-test.describe('Редактор: связь узла с самим собой', () => {
-  test('E7, E7b, E7c, П3: жест от узла к нему же создаёт одну связь-петлю снаружи узла', async ({
+test.describe('Editor: a self-loop', () => {
+  test('a gesture from a node to itself creates one self-loop outside the node', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -153,7 +153,7 @@ test.describe('Редактор: связь узла с самим собой', 
     await expectLabelAbove(page, { edgeId: loop!.id, node: first });
   });
 
-  test('E7c, П3: связь-петля это одна запись истории: отмена и повтор убирают и возвращают именно её', async ({
+  test('a self-loop is one history entry: undo and redo remove and restore exactly it', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -180,7 +180,7 @@ test.describe('Редактор: связь узла с самим собой', 
     await expectOnlyNode(page);
   });
 
-  test('E7: любая пара разных точек одного узла создаёт связь; точка к самой себе — ничего', async ({
+  test('any two different points of one node make an edge; a point to itself makes nothing', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -205,16 +205,14 @@ test.describe('Редактор: связь узла с самим собой', 
         await connect(page, { node: first, side: from }, { node: first, side: to });
         await expect(edges(page), `${from}→${to}`).toHaveCount(1);
         await page.waitForTimeout(100);
-        expect((await counts(page)).edges, `${from}→${to}: одна`).toBe(1);
+        expect((await counts(page)).edges, `${from}→${to}: one`).toBe(1);
         await undoButton(page).click();
-        await expect(edges(page), `${from}→${to}: отмена`).toHaveCount(0);
+        await expect(edges(page), `${from}→${to}: undo`).toHaveCount(0);
       }
     }
   });
 
-  test('E7d, П3, П5, П6: связь узла с самим собой выбирается кликом, меняет тип', async ({
-    page,
-  }) => {
+  test('a self-loop is selected with a click and changes type', async ({ page }) => {
     await openEmptySheet(page);
     const first = await place(page, { type: 'client', name: 'Alpha', x: 200, y: 300 });
 
@@ -244,9 +242,7 @@ test.describe('Редактор: связь узла с самим собой', 
     ).toBe('none');
   });
 
-  test('E7d, П6: связь узла с самим собой удаляется клавишей; отмена возвращает', async ({
-    page,
-  }) => {
+  test('a self-loop is deleted by key; undo restores it', async ({ page }) => {
     await openEmptySheet(page);
     const first = await place(page, { type: 'client', name: 'Alpha', x: 200, y: 300 });
 
@@ -273,7 +269,7 @@ test.describe('Редактор: связь узла с самим собой', 
     await expect(edges(page)).toHaveCount(0);
   });
 
-  test('E7d, П6: удаление узла удаляет его петлю; отмена возвращает обоих', async ({ page }) => {
+  test('deleting a node deletes its self-loop; undo restores both', async ({ page }) => {
     await openEmptySheet(page);
     const first = await place(page, { type: 'client', name: 'Alpha', x: 200, y: 300 });
 
@@ -294,7 +290,7 @@ test.describe('Редактор: связь узла с самим собой', 
     expect(await takeSnapshot(page)).toEqual(before);
   });
 
-  test('E7: петля и обычная связь того же узла живут рядом; отмена убирает именно петлю', async ({
+  test('a self-loop and a plain edge of the same node coexist; undo removes the self-loop', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -317,7 +313,7 @@ test.describe('Редактор: связь узла с самим собой', 
     expect(await takeSnapshot(page)).toEqual(withOrdinary);
   });
 
-  test('E7e, П3: заметку связать нельзя ни с узлом, ни с самой собой; обычный узел тем же приёмом связывается', async ({
+  test('a note links to no node, nor to itself; a plain node links by the same gesture', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -341,12 +337,12 @@ test.describe('Редактор: связь узла с самим собой', 
 
     await tryToLinkNote(page, { note, first, second });
 
-    expect((await counts(page)).edges, 'ни одной связи с заметкой').toBe(0);
+    expect((await counts(page)).edges, 'not a single edge with a note').toBe(0);
     await expect(byTestId(page, 'edge-count')).toContainText('0');
     await expect(nodes(page)).toHaveCount(3);
     // The sheet did not pan during the gestures.
-    expect(await rectOf(first), 'Alpha не сдвинулся').toEqual(firstStart);
-    expect(await rectOf(second), 'Beta не сдвинулся').toEqual(secondStart);
+    expect(await rectOf(first), '"Alpha" did not move').toEqual(firstStart);
+    expect(await rectOf(second), '"Beta" did not move').toEqual(secondStart);
 
     // Control: the same mouse gestures by screen coordinates link ordinary nodes.
     await first.hover();

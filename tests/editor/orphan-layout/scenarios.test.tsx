@@ -283,7 +283,7 @@ interface Counted {
   text: string;
 }
 
-describe('S-1 the bar names the number of entries', () => {
+describe('the bar names the number of entries', () => {
   const ids = (count: number, prefix: string) =>
     Array.from({ length: count }, (_, i) => `${prefix}${i}`);
 
@@ -315,7 +315,7 @@ describe('S-1 the bar names the number of entries', () => {
   }
 });
 
-describe('S-2 other actions do not wipe the bar', () => {
+describe('other actions do not wipe the bar', () => {
   const stands = () => expect(records()).toEqual([expect.stringContaining('убраны 2 записи')]);
   const start = async () => {
     const stage = await open({ X: TWO, Y: {} });
@@ -411,7 +411,7 @@ describe('S-2 other actions do not wipe the bar', () => {
     expect(texts()).toEqual([expect.stringContaining('removed 2 saved positions')]);
   });
 
-  it('X is taken out of project.json from outside, then Y is renamed (SSD-835)', async () => {
+  it('X is taken out of project.json from outside, then Y is renamed', async () => {
     const stage = await start();
     const raw = JSON.parse(await stage.inner.readText(stage.manifest)) as {
       schemas: { name: string }[];
@@ -428,7 +428,7 @@ describe('S-2 other actions do not wipe the bar', () => {
   });
 });
 
-it('S-3 edges at a note and entries of nothing: two bars, a third message, one cross', async () => {
+it('edges at a note and entries of nothing: two bars, a third message, one cross', async () => {
   const stage = await open({ X: { noteEdges: 2, nodes: ['a', 'b'], edges: ['c'] }, Y: {} });
 
   await active('X');
@@ -448,7 +448,7 @@ it('S-3 edges at a note and entries of nothing: two bars, a third message, one c
   expect(red().join()).toContain('Не удалось создать');
 });
 
-it('S-4 a refusal that came while the first schema was being read stays beside the bar', async () => {
+it('a refusal that came while the first schema was being read stays beside the bar', async () => {
   let release = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -484,7 +484,7 @@ it('S-4 a refusal that came while the first schema was being read stays beside t
   expect(records()).toEqual([expect.stringContaining('убраны 2 записи')]);
 });
 
-describe('S-5 the bar does not go to another schema', () => {
+describe('the bar does not go to another schema', () => {
   const start = async (schemas: Record<string, Extra>) => {
     const stage = await open(schemas);
 
@@ -534,7 +534,7 @@ describe('S-5 the bar does not go to another schema', () => {
   });
 });
 
-it('S-6 a closed bar is not returned by a click on the open schema, and is by a new opening', async () => {
+it('a closed bar is not returned by a click on the open schema, and is by a new opening', async () => {
   const stage = await open({ X: TWO, Y: {} });
 
   await active('X');
@@ -553,7 +553,7 @@ it('S-6 a closed bar is not returned by a click on the open schema, and is by a 
 });
 
 it.each([true, false])(
-  'S-7 removed entries are no edit, autosave %s: saved, no undo, no question, not written',
+  'removed entries are no edit, autosave %s: saved, no undo, no question, not written',
   async (autosave) => {
     const stage = await open({ X: TWO }, { autosave });
 
@@ -578,7 +578,7 @@ it.each([true, false])(
 );
 
 it.each(['a node is moved and saved', 'X is renamed, no edits'])(
-  'S-8 after %s the bar does not come again',
+  'after %s the bar does not come again',
   async (how) => {
     const stage = await open({ X: TWO, Y: {} });
 
@@ -618,7 +618,7 @@ it.each(['a node is moved and saved', 'X is renamed, no edits'])(
   },
 );
 
-describe('S-9 no bar when there is nothing to tell', () => {
+describe('no bar when there is nothing to tell', () => {
   const fixtureSchemaC: Extra = { nodes: ['gone'] };
   const control = async (stage: Stage) => {
     await pick(stage, 'C');
@@ -654,7 +654,7 @@ describe('S-9 no bar when there is nothing to tell', () => {
   });
 });
 
-describe('S-10 reserved words in `layout`', () => {
+describe('reserved words in `layout`', () => {
   it.each(['constructor', 'prototype'])('«%s» is one entry of nothing', async (word) => {
     await open({ X: { nodes: [word] } });
     await active('X');
@@ -670,7 +670,7 @@ describe('S-10 reserved words in `layout`', () => {
   });
 });
 
-it('S-11 the opening reads the file of X once and writes nothing', async () => {
+it('the opening reads the file of X once and writes nothing', async () => {
   const stage = await open(
     { X: TWO },
     {

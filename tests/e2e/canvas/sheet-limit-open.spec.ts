@@ -33,7 +33,7 @@ async function longerThanAutosave(page: Page) {
   });
 }
 
-test('S-10 места прежние, «Сохранено», файл байт в байт прежний, вопроса при уходе нет', async ({
+test('positions unchanged, "Saved", the file is byte for byte as before, no question on leaving', async ({
   page,
 }) => {
   const dialogs: string[] = [];
@@ -58,7 +58,7 @@ test('S-10 места прежние, «Сохранено», файл байт 
   expect(await fileOf(page)).toBe(sheetText(old));
 });
 
-test('S-10 контроль: сдвиг узла автосохранение пишет само, и сверка байтов это видит', async ({
+test('control: autosave writes a node move by itself, and the byte comparison sees it', async ({
   page,
 }) => {
   await openSheet(page, old);

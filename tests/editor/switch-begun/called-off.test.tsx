@@ -129,7 +129,7 @@ async function expectSameWindow(world: World, dialog: HTMLElement | null) {
   }
 }
 
-describe('S-4: the window over X, the queue goes on', () => {
+describe('the window over X, the queue goes on', () => {
   it.each([
     ['the name of W', 'X,Y,W2,V'],
     ['the name of W, and it is refused', 'X,Y,W,V'],

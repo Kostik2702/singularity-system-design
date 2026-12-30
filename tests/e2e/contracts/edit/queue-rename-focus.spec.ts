@@ -51,7 +51,7 @@ async function open(page: Page): Promise<string> {
   return contractsPath;
 }
 
-test('S-3 «X» вставлен в середину: буква после «Переименовать» встаёт в самый конец', async ({
+test('"X" inserted in the middle: the letter after "Rename" goes to the very end', async ({
   page,
 }) => {
   const contractsPath = await open(page);
@@ -86,8 +86,11 @@ async function expectFieldUndoKeepsRename(page: Page, contractsPath: string): Pr
   expect(written).toEqual(['OrderCreatedX', 'OrderCreatedX']);
 }
 
-for (const how of ['кнопка берёт фокус', 'кнопка не берёт фокус, как в окне на Mac'] as const) {
-  test(`S-11 Ctrl+Z в поле отменяет набранное, «Отменить» - переименование: ${how}`, async ({
+for (const how of [
+  'the button takes focus',
+  'the button does not take focus, as in a Mac window',
+] as const) {
+  test(`Ctrl+Z in the field undoes the typed text, "Undo" undoes the rename: ${how}`, async ({
     page,
   }) => {
     const contractsPath = await open(page);
@@ -100,7 +103,7 @@ for (const how of ['кнопка берёт фокус', 'кнопка не бе
 
     await expectFieldUndoKeepsRename(page, contractsPath);
 
-    if (how !== 'кнопка берёт фокус') {
+    if (how !== 'the button takes focus') {
       // WebKit on macOS: a click on a button takes the focus off the field and puts it nowhere
       await visibleUndoButton(page).evaluate((element) =>
         element.addEventListener('mousedown', (event) => {
@@ -156,7 +159,7 @@ for (const [on, keys, value] of [
   ['Rename', 'ControlOrMeta+Shift+z', 'OrderCreatedA'],
   ['Revert', 'ControlOrMeta+Shift+z', 'OrderCreatedA'],
 ] as const) {
-  test(`AC-7 ${keys} на «${on}»: вопрос закрыт, фокус в поле, Esc оставляет в правке`, async ({
+  test(`${keys} on "${on}": the question is closed, the focus is in the field, Esc stays in edit mode`, async ({
     page,
   }) => {
     await askAgain(page, keys.includes('Shift'));
@@ -179,16 +182,16 @@ for (const [on, keys, value] of [
   });
 }
 
-for (const where of ['поле «Название»', 'пустое место', '«Отменить» верхней панели'] as const) {
-  test(`AC-7 щелчок мимо при фокусе на «Переименовать», ${where}: поле фокус не забирает`, async ({
+for (const where of ['the "Name" field', 'an empty spot', '"Undo" of the top bar'] as const) {
+  test(`a click elsewhere with the focus on "Rename", ${where}: the field does not take the focus`, async ({
     page,
   }) => {
     await askAgain(page);
     const title = page.getByRole('textbox', { name: 'Title', exact: true });
 
-    if (where === 'поле «Название»') {
+    if (where === 'the "Name" field') {
       await title.click();
-    } else if (where === 'пустое место') {
+    } else if (where === 'an empty spot') {
       await byTestId(page, 'contracts-view').click({ position: { x: 5, y: 5 } });
     } else {
       await visibleUndoButton(page).click();
@@ -196,11 +199,11 @@ for (const where of ['поле «Название»', 'пустое место',
 
     await expect(question(page)).toHaveCount(0);
     await expect(field(page)).toHaveValue(
-      where.startsWith('«Отменить»') ? 'OrderCreated' : 'OrderCreatedA',
+      where.startsWith('"Undo"') ? 'OrderCreated' : 'OrderCreatedA',
     );
     await expect(field(page)).not.toBeFocused();
 
-    if (where === 'поле «Название»') {
+    if (where === 'the "Name" field') {
       await expect(title).toBeFocused();
     }
 
@@ -245,7 +248,7 @@ async function composeAndEnter(page: Page): Promise<void> {
 }
 
 for (const isAsked of [false, true]) {
-  test(`AC-8 настоящий составной ввод, вопрос ${isAsked ? 'открыт' : 'не открыт'}: Enter завершает только ввод`, async ({
+  test(`real IME composition, question ${isAsked ? 'open' : 'not open'}: Enter only finishes the composition`, async ({
     page,
   }) => {
     const contractsPath = await open(page);

@@ -158,7 +158,7 @@ async function retype(user: ReturnType<typeof userEvent.setup>, label: string, t
   await user.tab();
 }
 
-describe('S-1: присоединение - один шаг', () => {
+describe('joining is one step', () => {
   const ROWS = [
     ['New', 'orders', 'Message name', 'M'],
     ['', 'orders', 'Message name', 'M'],
@@ -166,7 +166,7 @@ describe('S-1: присоединение - один шаг', () => {
   ] as const;
 
   for (const [name, channel, label, typed] of ROWS) {
-    it(`имя ${name === '' ? 'не задано' : name}, канал ${channel ?? 'не задан'}: ${label} = ${typed}`, async () => {
+    it(`name ${name === '' ? 'not set' : name}, channel ${channel ?? 'not set'}: ${label} = ${typed}`, async () => {
       const store = storeOf({
         e1: [messageFixture()],
         e2: [message('n', name, { extra: {}, channel })],
@@ -199,8 +199,8 @@ describe('S-1: присоединение - один шаг', () => {
   }
 });
 
-describe('S-2…S-6: кто получает описание', () => {
-  it('S-2: обе копии New, роль и ответственность у каждой свои, одна отмена', async () => {
+describe('who gets the description', () => {
+  it('both copies of New keep their own role and responsibility, one undo', async () => {
     const own = (who: string, direction: string) => ({ direction, responsibility: { from: who } });
     const store = storeOf({
       e1: [message('a', 'New', { extra: own('A', 'forward') })],
@@ -229,7 +229,7 @@ describe('S-2…S-6: кто получает описание', () => {
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('S-3: пустая копия с тем же именем получает описание вместе с переименованной', () => {
+  it('an empty copy with the same name gets the description along with the renamed one', () => {
     const store = storeOf({
       e1: [message('a', 'New')],
       e2: [messageFixture()],
@@ -246,7 +246,7 @@ describe('S-2…S-6: кто получает описание', () => {
     expect(at(store, 'e4')).toEqual(message('d', 'M'));
   });
 
-  it('S-4: из двух описаний берётся первое, второе не тронуто, предупреждение у имени и канала', async () => {
+  it('of two descriptions the first is taken, the second is untouched, warning at name and channel', async () => {
     const other = message('c', 'M', { extra: { payload: [field('id', 'p9')] } });
     const store = storeOf({ e1: [message('a', 'New')], e2: [messageFixture()], e3: [other] });
     const user = await openEdit(store);
@@ -258,7 +258,7 @@ describe('S-2…S-6: кто получает описание', () => {
     expect(screen.getAllByText(CONFLICT)).toHaveLength(2);
   });
 
-  it('S-5: повтор id на e3 находится по месту, Other не тронут', () => {
+  it('a duplicate id on e3 is found by position, Other is untouched', () => {
     const other = message('x', 'Other');
     const store = storeOf({
       e1: [message('a', 'New')],
@@ -273,7 +273,7 @@ describe('S-2…S-6: кто получает описание', () => {
     expect(JSON.stringify(at(store, 'e2'))).toBe(JSON.stringify(messageFixture()));
   });
 
-  it('S-5: источник с тем же id на той же связи годится', () => {
+  it('a source with the same id on the same edge will do', () => {
     const store = storeOf({ e1: [message('x', 'New'), messageFixture('x')] });
 
     send(store, rename({ edgeId: 'e1', contractId: 'x' }, 'M'));
@@ -282,16 +282,16 @@ describe('S-2…S-6: кто получает описание', () => {
   });
 
   const NO_JOIN: [string, RawRecord, RawEdgeLists, boolean][] = [
-    ['своё название, M с описанием на e2', { title: 'T' }, { e2: [messageFixture()] }, true],
+    ['own title, M with a description on e2', { title: 'T' }, { e2: [messageFixture()] }, true],
     [
-      'своё поле, M без содержимого',
+      'own field, M with no contents',
       { payload: [field('id', 'p7')] },
       { e2: [message('m', 'M')] },
       true,
     ],
-    ['M в другой очереди', {}, { f1: [messageFixture()] }, false],
+    ['another queue holds M', {}, { f1: [messageFixture()] }, false],
     [
-      'M в канале refunds',
+      'the refunds channel holds M',
       {},
       { e2: [message('m', 'M', { extra: CONTENT, channel: 'refunds' })] },
       false,
@@ -299,7 +299,7 @@ describe('S-2…S-6: кто получает описание', () => {
   ];
 
   for (const [what, own, others, isWarned] of NO_JOIN) {
-    it(`S-6: ${what} - меняется только имя, один шаг`, async () => {
+    it(`${what}: only the name changes, one step`, async () => {
       const store = storeOf({ e1: [message('a', 'New', { extra: own })], ...others });
       const user = await openEdit(store);
       const before = bytes(store);
@@ -331,22 +331,22 @@ function codes(prefix: string, ...names: string[]) {
   };
 }
 
-describe('S-7…S-9: правка частей и объявление о слиянии', () => {
+describe('editing parts and the merge announcement', () => {
   const EQUAL = [
-    ['удаляет note', fields('a', 'orderId', 'note'), fields('b', 'orderId'), /^Delete field/, 1],
+    ['deletes note', fields('a', 'orderId', 'note'), fields('b', 'orderId'), /^Delete field/, 1],
     [
-      'ставит orderId выше',
+      'moves orderId up',
       fields('a', 'note', 'orderId'),
       fields('b', 'orderId', 'note'),
       /^Move up/,
       1,
     ],
-    ['добавляет поле', fields('a', 'orderId'), fields('b', 'orderId', ''), /^Add field/, 1],
-    ['удаляет ошибку Lost', codes('a', 'Late', 'Lost'), codes('b', 'Late'), /^Delete error/, 1],
+    ['adds a field', fields('a', 'orderId'), fields('b', 'orderId', ''), /^Add field/, 1],
+    ['deletes the error Lost', codes('a', 'Late', 'Lost'), codes('b', 'Late'), /^Delete error/, 1],
   ] as const;
 
   for (const [what, mine, theirs, button, index] of EQUAL) {
-    it(`S-7: ${what} - одно объявление с «Отменить», отмена возвращает две группы`, async () => {
+    it(`${what}: one announcement with "Undo", undo brings back two groups`, async () => {
       const store = storeOf({
         e1: [message('a', 'M', { extra: mine })],
         e2: [message('b', 'M', { extra: theirs })],
@@ -370,14 +370,14 @@ describe('S-7…S-9: правка частей и объявление о сли
 
   const PLAIN = [
     [
-      'M только на e1',
+      'M on e1 only',
       { e1: [message('a', 'M', { extra: fields('a', 'orderId', 'note') })] },
       1,
       1,
       0,
     ],
     [
-      'M на e1 и e2',
+      'M on e1 and e2',
       {
         e1: [message('a', 'M', { extra: fields('a', 'orderId', 'note') })],
         e2: [message('b', 'M', { extra: fields('b', 'orderId', 'note') })],
@@ -387,7 +387,7 @@ describe('S-7…S-9: правка частей и объявление о сли
       0,
     ],
     [
-      'другое M на e2',
+      'another M on e2',
       {
         e1: [message('a', 'M', { extra: fields('a', 'orderId', 'note') })],
         e2: [message('b', 'M', { extra: fields('b', 'id') })],
@@ -397,7 +397,7 @@ describe('S-7…S-9: правка частей и объявление о сли
       2,
     ],
     [
-      'последнее поле',
+      'the last field',
       { e1: [message('a', 'M', { extra: fields('a', 'note') })], e2: [messageFixture()] },
       2,
       0,
@@ -406,7 +406,7 @@ describe('S-7…S-9: правка частей и объявление о сли
   ] as const;
 
   for (const [what, edges, count, left, warned] of PLAIN) {
-    it(`S-8: ${what} - удаление note ничего не слило и не объявило`, async () => {
+    it(`${what}: deleting note merged nothing and announced nothing`, async () => {
       const store = storeOf(edges as unknown as RawEdgeLists);
       const user = await openEdit(store);
       const buttons = screen.getAllByRole('button', { name: /^Delete field/ });
@@ -417,11 +417,11 @@ describe('S-7…S-9: правка частей и объявление о сли
       expect(groups(store)).toHaveLength(count);
       expect(at(store, 'e1')['payload']).toHaveLength(left);
 
-      if (what === 'M на e1 и e2') {
+      if (what === 'M on e1 and e2') {
         expect(at(store, 'e2')['payload']).toHaveLength(1);
       }
 
-      if (what === 'последнее поле') {
+      if (what === 'the last field') {
         expect(at(store, 'e1')['description']).toBeUndefined();
       }
 
@@ -429,7 +429,7 @@ describe('S-7…S-9: правка частей и объявление о сли
     });
   }
 
-  it('S-8: параметр HTTP-контракта удаляется без объявления', async () => {
+  it('a parameter of an HTTP contract is deleted without an announcement', async () => {
     const store = storeOf({
       h1: [
         {
@@ -448,7 +448,7 @@ describe('S-7…S-9: правка частей и объявление о сли
     expect(mergedCount()).toBe(0);
   });
 
-  it('S-9: текст в ячейке и «Удалить» одним щелчком - два шага, объявления нет', async () => {
+  it('text in a cell and "Delete" in one click make two steps and no announcement', async () => {
     const store = storeOf({
       e1: [message('a', 'M', { extra: fields('a', 'orderIdX', 'note') })],
       e2: [message('b', 'M', { extra: fields('b', 'orderId', 'note') })],
@@ -474,8 +474,8 @@ describe('S-7…S-9: правка частей и объявление о сли
   });
 });
 
-describe('S-10: быстрые подтверждения имени и канала не склеиваются', () => {
-  it('New → X → M → M2 с шагом 300 мс: три отмены', () => {
+describe('quick confirmations of the name and the channel are not merged', () => {
+  it('renaming New → X → M → M2 with 300 ms between them: three undos', () => {
     let time = 1_000;
     const store = storeOf({ e1: [message('a', 'New')], e2: [messageFixture('b')] }, () => {
       time += 300;
@@ -504,7 +504,7 @@ describe('S-10: быстрые подтверждения имени и кана
   });
 });
 
-describe('S-11 и признак «описание подставлено»', () => {
+describe('the "description filled in" notice', () => {
   const notice = () => detail().queryAllByText(JOINED).length;
 
   async function joined() {
@@ -518,7 +518,7 @@ describe('S-11 и признак «описание подставлено»', (
     return { store, user };
   }
 
-  it('после отмены уведомления нет, сообщение пустое, деталь в правке', async () => {
+  it('after undo there is no notice, the message is empty and the detail view is in edit mode', async () => {
     const { store } = await joined();
 
     undoInAct(store);
@@ -527,7 +527,7 @@ describe('S-11 и признак «описание подставлено»', (
     expect(screen.getByTestId('contract-detail').dataset['editing']).toBe('true');
   });
 
-  it('чужой шаг схемы, его отмена и повтор уведомления не трогают; отмена присоединения гасит', async () => {
+  it('another schema step, its undo and redo keep the notice; undoing the join clears it', async () => {
     const { store } = await joined();
 
     act(() => {
@@ -545,7 +545,7 @@ describe('S-11 и признак «описание подставлено»', (
     expect(notice()).toBe(0);
   });
 
-  it('два присоединения подряд: каждое отменяется своим шагом', async () => {
+  it('two joins in a row: each is undone by its own step', async () => {
     const { store, user } = await joined();
 
     undoInAct(store);
@@ -556,7 +556,7 @@ describe('S-11 и признак «описание подставлено»', (
     expect(store.getState().canUndo).toBe(false);
   });
 
-  it('уход в список и возврат: уведомления нет, и отмена его не возвращает', async () => {
+  it('leaving for the list and returning: the notice is gone and undo does not bring it back', async () => {
     const { store, user } = await joined();
 
     await user.keyboard('{Escape}');
@@ -568,7 +568,7 @@ describe('S-11 и признак «описание подставлено»', (
   });
 });
 
-describe('S-12 и размер группы «до»: обходы очереди в хуке', () => {
+describe('the group size "before": queue scans in the hook', () => {
   const t = ((key: string) => key) as unknown as Translate;
   const calls = vi.mocked(queueMessages);
 
@@ -592,7 +592,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
     e2: [message('b', 'M', { extra: fields('b', 'orderId') })],
   });
 
-  it('описание, удаление поля, имя без присоединения - по одному; без очереди - ни одного', () => {
+  it('description, field deletion, name without a join: one scan each; no queue: none', () => {
     const run = (what: (edit: ReturnType<typeof hook>['edit']) => void) => {
       const harness = hook(two(), 'e1', 'a');
       const before = bytes(harness.store);
@@ -621,7 +621,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
     expect(calls).toHaveBeenCalledTimes(0);
   });
 
-  it('документ сменил не этот экран: «до» берётся из нового документа', () => {
+  it('the document was changed by another screen: "before" is taken from the new document', () => {
     // Two groups are rendered but were joined before the action: the removal joins nothing
     const merged = hook(
       {
@@ -670,7 +670,7 @@ describe('S-12 и размер группы «до»: обходы очеред�
   });
 });
 
-describe('команда joinQueueMessage вне экрана', () => {
+describe('the joinQueueMessage command outside the screen', () => {
   const createWorld = (): RawEdgeLists => ({
     e1: [message('a', 'New')],
     e2: [messageFixture()],
@@ -688,7 +688,7 @@ describe('команда joinQueueMessage вне экрана', () => {
     return result.ok ? '' : result.error.code;
   };
 
-  it('значение не того вида, нет связи, нет контракта: отказ, документ прежний', () => {
+  it('wrong kind of value, no edge, no contract: refused, the document is unchanged', () => {
     for (const value of [7, null, ['M'], { a: 1 }, true]) {
       expect(refused(rename({ edgeId: 'e1', contractId: 'a' }, value)), JSON.stringify(value)).toBe(
         'invalid_path',
@@ -707,7 +707,7 @@ describe('команда joinQueueMessage вне экрана', () => {
     expect(({} as RawRecord)['M']).toBeUndefined();
   });
 
-  it('путь не имя и не канал: то же, что правка этого значения, описание M не перенимается', () => {
+  it("path is neither name nor channel: same as editing that value, M's description is not taken", () => {
     const store = storeOf(createWorld());
 
     send(store, rename({ edgeId: 'e1', contractId: 'a' }, 'mine', 'description'));
@@ -715,7 +715,7 @@ describe('команда joinQueueMessage вне экрана', () => {
     expect(at(store, 'e2')).toEqual(messageFixture());
   });
 
-  it('контракт на связи без очереди: меняется только имя', () => {
+  it('contract on an edge without a queue: only the name changes', () => {
     const store = storeOf(createWorld());
 
     send(store, rename({ edgeId: 'h1', contractId: 'h' }, 'M'));
@@ -723,7 +723,7 @@ describe('команда joinQueueMessage вне экрана', () => {
     expect(at(store, 'e1')).toEqual(message('a', 'New'));
   });
 
-  it('битая запись рядом не мешает и остаётся как была', () => {
+  it('a broken record nearby does not get in the way and stays as it was', () => {
     const broken = [null, 5, { id: 'z' }, { form: 'async', name: 'M' }];
     const store = storeOf({
       e1: [...broken, message('a', 'New')],
@@ -737,7 +737,7 @@ describe('команда joinQueueMessage вне экрана', () => {
     });
   });
 
-  it('имя из свойств прототипа присоединяется как любое другое', () => {
+  it('a name taken from prototype properties is joined like any other', () => {
     for (const name of ['constructor', '__proto__', 'toString']) {
       const store = storeOf({
         e1: [message('a', 'New')],
@@ -1042,8 +1042,8 @@ function makeSteps(run: RandomRun, limit: number, totals: Totals) {
   return states;
 }
 
-describe('случайные правки, присоединения и удаления', () => {
-  it('каждое подтверждение - один шаг, отмена всех шагов байт в байт, группы по своей модели', () => {
+describe('random edits, joins and deletions', () => {
+  it('each confirmation is one step, undoing all is byte for byte, groups match its own model', () => {
     const totals = { joins: 0, shared: 0, renames: 0 };
 
     for (let seed = 1; seed <= 300; seed++) {

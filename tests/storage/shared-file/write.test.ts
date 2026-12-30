@@ -137,7 +137,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
   ];
 
   for (const { label, spoil, action, act, code, changes } of SPOILED) {
-    it(`S-7 the shared file ${label}: ${action}`, async () => {
+    it(`the shared file ${label}: ${action}`, async () => {
       const world = await broken({ kind });
 
       await putContracts(world, SCHEMA_Z);
@@ -231,7 +231,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
   ];
 
   it.each(TOUCHES)(
-    'S-11 the first write is %s: project.json is put right',
+    'the first write is %s: project.json is put right',
     async (_, { act, left, files }) => {
       const world = await broken({ kind });
 
@@ -252,7 +252,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
   it.each<[string, Pick<Seed, 'id'>, string[]]>([
     ['is of Y', SCHEMA_Y, [SCHEMA_Z.id]],
     ['is of X by now', SCHEMA_X, [SCHEMA_X.id, SCHEMA_Z.id]],
-  ])('S-17 Y is deleted, the shared file %s', async (_, inside, left) => {
+  ])('Y is deleted, the shared file %s', async (_, inside, left) => {
     const world = await broken({ kind });
     const one = await world.open();
 
@@ -283,7 +283,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
     ],
     ['X starts over', async (one) => ok(await one.startOver(SCHEMA_X.id)), 'copy'],
     ['X is deleted', async (one) => ok(await one.drop(SCHEMA_X.id)), 'place'],
-  ])('S-18 the contracts of Y stay when %s', async (_, act, where) => {
+  ])('the contracts of Y stay when %s', async (_, act, where) => {
     const world = await broken({ kind, inside: SCHEMA_X });
 
     await putBytes(world, PLACE, OF_Y);
@@ -305,7 +305,7 @@ describe.each(KINDS)('%s', (kind: Kind) => {
   });
 });
 
-describe('S-8 a save puts the lost shared file back', () => {
+describe('a save puts the lost shared file back', () => {
   interface SavingWindow {
     one: Seed;
     inside: string | null;
@@ -350,7 +350,7 @@ describe('S-8 a save puts the lost shared file back', () => {
 });
 
 it.each(KINDS)(
-  'S-10 [%s] looking writes nothing but takes the leftover of a write away',
+  '[%s] looking writes nothing but takes the leftover of a write away',
   async (kind) => {
     const world = await broken({ kind });
 
@@ -378,7 +378,7 @@ it.each(KINDS)(
   },
 );
 
-describe('S-12 unknown fields and long numbers', () => {
+describe('unknown fields and long numbers', () => {
   // Twenty digits each: a number of JavaScript cannot hold one of them
   const bigNumberText = (index: number): string => `1234567890123456789${index}`;
   const entry = (one: Seed, index: number, at?: string): string => {
@@ -438,7 +438,7 @@ describe('S-12 unknown fields and long numbers', () => {
   );
 });
 
-it('S-13 project.json is not written: nothing is put right, the next opening leaves X out again', async () => {
+it('project.json is not written: nothing is put right, the next opening leaves X out again', async () => {
   const world = await broken();
   const one = await world.open();
   const before = await world.snap();

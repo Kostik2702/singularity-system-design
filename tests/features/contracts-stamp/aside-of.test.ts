@@ -119,17 +119,17 @@ function asideOf(result: unknown): string | null {
 }
 
 for (const kind of ['memory', 'disk'] as const) {
-  describe(`[${kind}] reuseAside is a copy of this schema's C (SSD-602 crit. 1)`, () => {
+  describe(`[${kind}] reuseAside is a copy of this schema's C`, () => {
     const accepted: Array<[string, (world: World) => string]> = [
-      ['AC1 own copy', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}.bak.json`],
-      ['AC2 own copy -2', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}-2.bak.json`],
-      ['AC3 own copy -10', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}-10.bak.json`],
+      ['own copy', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}.bak.json`],
+      ['own copy -2', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}-2.bak.json`],
+      ['own copy -10', (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}-10.bak.json`],
       [
-        'AC4 own copy, the name in upper case',
+        'own copy, the name in upper case',
         (world) => `${world.schemasDir}/${`${world.alphaStem}.${OLD}.bak.json`.toUpperCase()}`,
       ],
       [
-        'AC5 own copy, the stem in mixed case',
+        'own copy, the stem in mixed case',
         (world) =>
           `${world.schemasDir}/${world.alphaStem[0]!.toUpperCase()}${world.alphaStem.slice(1)}.${OLD}.bak.json`,
       ],
@@ -154,46 +154,40 @@ for (const kind of ['memory', 'disk'] as const) {
     }
 
     const refused: Array<[string, (world: World) => string]> = [
+      ['the project folder', (world) => `${world.project.dir}/${world.alphaStem}.${OLD}.bak.json`],
       [
-        'RF1 the project folder (RU6)',
-        (world) => `${world.project.dir}/${world.alphaStem}.${OLD}.bak.json`,
-      ],
-      [
-        'RF2 a neighbour folder',
+        'a neighbour folder',
         (world) => `${world.project.dir}/other/${world.alphaStem}.${OLD}.bak.json`,
       ],
+      ['a folder below', (world) => `${world.schemasDir}/sub/${world.alphaStem}.${OLD}.bak.json`],
       [
-        'RF3 a folder below',
-        (world) => `${world.schemasDir}/sub/${world.alphaStem}.${OLD}.bak.json`,
-      ],
-      [
-        'RF4 `..` that leads out',
+        '`..` that leads out',
         (world) => `${world.schemasDir}/../${world.alphaStem}.${OLD}.bak.json`,
       ],
       [
-        'RF5 the copy of another schema (Beta)',
+        'the copy of another schema (Beta)',
         (world) => `${world.schemasDir}/${world.betaStem}.${OLD}.bak.json`,
       ],
-      ['RF6 notes.json in the same folder', (world) => `${world.schemasDir}/notes.json`],
+      ['notes.json in the same folder', (world) => `${world.schemasDir}/notes.json`],
       [
-        'RF7 a 13-digit stamp',
+        'a 13-digit stamp',
         (world) => `${world.schemasDir}/${world.alphaStem}.${OLD.replace('T', '')}.bak.json`,
       ],
       [
-        'RF8 a 15-digit stamp',
+        'a 15-digit stamp',
         (world) =>
           `${world.schemasDir}/${world.alphaStem}.${OLD.replace('T000000', 'T0000000')}.bak.json`,
       ],
       [
-        'RF9 an empty clash number',
+        'an empty clash number',
         (world) => `${world.schemasDir}/${world.alphaStem}.${OLD}-.bak.json`,
       ],
       [
-        'RF10 a stem that only ends like ours',
+        'a stem that only ends like ours',
         (world) => `${world.schemasDir}/x${world.alphaStem}.${OLD}.bak.json`,
       ],
-      ['RF11 the contracts file C itself', (world) => world.contractsPath],
-      ['RF12 a relative path', (world) => `schemas/${world.alphaStem}.${OLD}.bak.json`],
+      ['the contracts file C itself', (world) => world.contractsPath],
+      ['a relative path', (world) => `schemas/${world.alphaStem}.${OLD}.bak.json`],
     ];
 
     for (const [title, pathOf] of refused) {
@@ -225,7 +219,7 @@ for (const kind of ['memory', 'disk'] as const) {
       });
     }
 
-    it('RF13 `//` and `/x/..` that point at the own copy: refused, a second copy, the first untouched', async () => {
+    it('`//` and `/x/..` that point at the own copy: refused, a second copy, the first untouched', async () => {
       for (const form of ['//', '/x/../'] as const) {
         const world = await createWorld(kind);
         const name = `${world.alphaStem}.${OLD}.bak.json`;
@@ -246,7 +240,7 @@ for (const kind of ['memory', 'disk'] as const) {
       }
     });
 
-    it('RF14 the folder in another case: refused (a second copy, the first untouched — no loss)', async () => {
+    it('the folder in another case: refused (a second copy, the first untouched, no loss)', async () => {
       const world = await createWorld(kind);
       const name = `${world.alphaStem}.${OLD}.bak.json`;
 
@@ -265,7 +259,7 @@ for (const kind of ['memory', 'disk'] as const) {
       );
     });
 
-    it('RF15 idempotent refusal: two repeats with the copy of Beta, two own copies, Beta untouched', async () => {
+    it('idempotent refusal: two repeats with the copy of Beta, two own copies, Beta untouched', async () => {
       const world = await createWorld(kind);
       const beta = `${world.schemasDir}/${world.betaStem}.${OLD}.bak.json`;
 
@@ -281,7 +275,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await world.storage.inner.readText(beta)).toBe(world.unseenContracts);
     });
 
-    it('RF16 own copy, other bytes: refused as before (regression)', async () => {
+    it('own copy, other bytes: refused as before (regression)', async () => {
       const world = await createWorld(kind);
       const own = `${world.schemasDir}/${world.alphaStem}.${OLD}.bak.json`;
 
@@ -297,9 +291,9 @@ for (const kind of ['memory', 'disk'] as const) {
 // The rule of the copy name lives in three places (freeAsidePath, ASIDE_TAIL, contracts/sweep ASIDE_NAME). For the
 // names freeAsidePath can make (stamp as compactStamp writes it, -n with n >= 2) they must agree: reuse keeps the
 // name and the sweep keeps it reserved.
-describe('C1 the name rule of reuse and of the sweep agree on the names freeAsidePath makes', () => {
+describe('the name rule of reuse and of the sweep agree on the names freeAsidePath makes', () => {
   for (const tail of ['', '-2', '-10', '-123']) {
-    it(`C1 ${tail || 'no clash number'}`, async () => {
+    it(`${tail || 'no clash number'}`, async () => {
       const world = await createWorld('memory');
       const name = `${world.alphaStem}.${OLD}${tail}.bak.json`;
 
@@ -311,7 +305,7 @@ describe('C1 the name rule of reuse and of the sweep agree on the names freeAsid
     });
   }
 
-  it('C1 a real copy made by a failed write is kept on the repeat and reserved for the sweep', async () => {
+  it('a real copy made by a failed write is kept on the repeat and reserved for the sweep', async () => {
     const world = await createWorld('memory');
 
     world.storage.failOn('writeText', { match: (path) => path === world.contractsPath, times: 1 });

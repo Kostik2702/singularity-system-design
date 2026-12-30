@@ -822,7 +822,7 @@ describe('a bend drag that is not finished', () => {
       expect(undoDisabled()).toBe(true);
     });
 
-    it('"Don\'t save" (UX-11): leaves at once, nothing is written, the file keeps the bends from before the drag', async () => {
+    it('"Don\'t save": leaves at once, nothing is written, the file keeps the bends from before the drag', async () => {
       const rig = await setup(false);
 
       selectEdge();

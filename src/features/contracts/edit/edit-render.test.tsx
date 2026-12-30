@@ -150,8 +150,8 @@ function nameInput(i: number) {
     .querySelectorAll<HTMLInputElement>('[data-field-name]')[i]!;
 }
 
-describe('набор в большом контракте не перерисовывает форму (NFR-06)', () => {
-  it('нажатие в имени одной строки блока перерисовывает только её поле', async () => {
+describe('typing in a large contract does not redraw the form', () => {
+  it('a key press in the name of one block row redraws only its field', async () => {
     const { store } = await openBig();
 
     expect(nameInput(0)).toBeTruthy();
@@ -174,7 +174,7 @@ describe('набор в большом контракте не перерисо�
     expect(renders.iconButton).toBe(3 + 2);
   });
 
-  it('нажатие в описании контракта: от формы перерисовывается только само поле', async () => {
+  it('a key press in the contract description: of the form only the field itself redraws', async () => {
     const { store } = await openBig();
 
     resetCounts();
@@ -188,7 +188,7 @@ describe('набор в большом контракте не перерисо�
     expect(renders.iconButton).toBe(2);
   });
 
-  it('переключатель «Обязательное» в одной строке перерисовывает только его; значение уходит в эту строку', async () => {
+  it('the "Required" switch in one row redraws only itself; the value goes to that row', async () => {
     const { user, store } = await openBig();
     const table = screen.getByRole('region', { name: 'Request body' });
     const toggle = within(table).getAllByRole('switch', { name: 'Req.' })[4]!;
@@ -207,7 +207,7 @@ describe('набор в большом контракте не перерисо�
     expect(renders.input).toBe(0);
   });
 
-  it('добавление поля: имена прежних строк не перерисовываются, у имени новой строки фокус', async () => {
+  it('adding a field: the names of the former rows do not redraw, the name of the new row is focused', async () => {
     const { user, store } = await openBig();
 
     resetCounts();
@@ -223,7 +223,7 @@ describe('набор в большом контракте не перерисо�
     expect(document.activeElement?.getAttribute('data-field-name')).toBe(created);
   });
 
-  it('новая строка отдаёт набор в свой контракт, а перемещение меняет порядок в модели', async () => {
+  it('a new row sends its typing to its own contract, and moving it changes the order in the model', async () => {
     const { user, store } = await openBig();
     const table = screen.getByRole('region', { name: 'Request body' });
 
@@ -242,8 +242,8 @@ describe('набор в большом контракте не перерисо�
   });
 });
 
-describe('ввод идёт в том же проходе, что и правка', () => {
-  it('набор в середину текста поля не уводит курсор в конец ни в поле формы, ни в ячейке блока', async () => {
+describe('input runs in the same pass as the edit', () => {
+  it('typing in the middle of a field text keeps the cursor there, in a form field and in a block cell', async () => {
     const { user } = await openBig();
     const behavior = screen.getByLabelText<HTMLTextAreaElement>('Behavior');
 
@@ -262,8 +262,8 @@ describe('ввод идёт в том же проходе, что и правк�
   });
 });
 
-describe('деталь не строит список (NFR-06)', () => {
-  it('buildListModel не зовётся ни на открытие детали, ни на нажатия; список после возврата строится', async () => {
+describe('the detail does not build the list', () => {
+  it('buildListModel is not called on opening the detail or on key presses; the list is built after the return', async () => {
     const user = userEvent.setup();
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],

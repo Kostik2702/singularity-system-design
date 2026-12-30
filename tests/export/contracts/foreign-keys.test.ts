@@ -90,7 +90,7 @@ const VALUES: unknown[] = [404, '404', null, { a: 1 }, [{ a: 1 }, 'NOT_FOUND'], 
 const MATRIX = Object.keys(BASES).flatMap((form) => VALUES.map((value) => ({ form, value })));
 const ROW: RawRecord = { id: 'e1', description: 'нет' };
 
-describe('SSD-803 S-2: a foreign status of any value leaves the export of a schema as it is', () => {
+describe('a foreign status of any value leaves the export of a schema as it is', () => {
   it.each(MATRIX)('$form, status $value', ({ form, value }) => {
     const text = one({ ...BASES[form], errors: [{ ...ROW, status: value }] });
 
@@ -99,7 +99,7 @@ describe('SSD-803 S-2: a foreign status of any value leaves the export of a sche
   });
 });
 
-describe('SSD-803 AC-1: the export of the whole project, the contract in a schema that is not open', () => {
+describe('the export of the whole project, the contract in a schema that is not open', () => {
   beforeAll(() => initI18n('ru'));
 
   async function exportProject(contract: RawRecord) {
@@ -164,8 +164,8 @@ describe('SSD-803 AC-1: the export of the whole project, the contract in a schem
   });
 });
 
-describe('SSD-803: the own key of the form', () => {
-  it('S-3: the code of Generic is printed next to a foreign status', () => {
+describe('the own key of the form', () => {
+  it('the code of Generic is printed next to a foreign status', () => {
     const row = { id: 'e1', code: 'E_SIZE', status: '404', description: 'велик' };
     const text = one({ ...BASES['generic'], errors: [row] });
 
@@ -173,14 +173,14 @@ describe('SSD-803: the own key of the form', () => {
     expect(text).not.toContain('404');
   });
 
-  it.each(['', '  '])('S-4: a blank code "%s" of Data is not replaced by the status', (code) => {
+  it.each(['', '  '])('a blank code "%s" of Data is not replaced by the status', (code) => {
     const row = { ...ROW, code, status: '404' };
 
     expect(errorRows(one({ ...BASES['data'], errors: [row] }))).toEqual(['|  | нет |']);
   });
 
   it.each([[5], ['5'], [''], [{ a: 1 }], [null], [[{ a: 1 }]], [true]])(
-    'S-5: gRPC prints its status, not the foreign code %j',
+    'gRPC prints its status, not the foreign code %j',
     (code) => {
       const row = { id: 'e1', status: 'ABORTED', description: 'сбой' };
       const text = one({ ...GRPC, errors: [{ ...row, code }] });
@@ -191,15 +191,15 @@ describe('SSD-803: the own key of the form', () => {
     },
   );
 
-  it('S-5 edge: a blank status of gRPC is not replaced by the foreign code', () => {
+  it('edge: a blank status of gRPC is not replaced by the foreign code', () => {
     const row = { id: 'e1', status: '', code: '5', description: 'сбой' };
 
     expect(errorRows(one({ ...GRPC, errors: [row] }), 'Статус')).toEqual(['|  | сбой |']);
   });
 });
 
-describe('SSD-803: which rows are listed', () => {
-  it('S-6: only a foreign status: no caption and no table', () => {
+describe('which rows are listed', () => {
+  it('only a foreign status: no caption and no table', () => {
     const text = one({ ...BASES['async'], errors: [{ id: 'e1', status: 404 }] });
 
     expect(text).not.toContain('**Ошибки**');
@@ -208,7 +208,7 @@ describe('SSD-803: which rows are listed', () => {
     expect(one({ ...BASES['async'], errors: [ROW] })).toContain('**Ошибки**');
   });
 
-  it('S-6: next to a row with a code only that row is listed', () => {
+  it('next to a row with a code only that row is listed', () => {
     const errors = [
       { id: 'e1', status: 404 },
       { id: 'e2', code: 'DLQ' },
@@ -217,7 +217,7 @@ describe('SSD-803: which rows are listed', () => {
     expect(errorRows(one({ ...BASES['async'], errors }))).toEqual(['| DLQ |  |']);
   });
 
-  it('S-7: two rows of one id are listed in order, each with its own code', () => {
+  it('two rows of one id are listed in order, each with its own code', () => {
     const errors = [
       { id: 'e', status: 404, description: 'первая' },
       { id: 'e', code: 'E2', description: 'вторая' },
@@ -230,7 +230,7 @@ describe('SSD-803: which rows are listed', () => {
   });
 });
 
-describe('SSD-803: the message of a queue', () => {
+describe('the message of a queue', () => {
   const message = (id: string, row: RawRecord): RawRecord => ({
     id,
     form: 'async',
@@ -252,7 +252,7 @@ describe('SSD-803: the message of a queue', () => {
     };
   };
 
-  it('S-8: equal copies are described once, without a conflict, and both edges link to it', () => {
+  it('equal copies are described once, without a conflict, and both edges link to it', () => {
     const { text, anchors, links } = read(FOREIGN, FOREIGN);
 
     expect(anchors).toHaveLength(1);
@@ -262,7 +262,7 @@ describe('SSD-803: the message of a queue', () => {
   });
 
   it.each(VALUES.map((value) => [value]))(
-    'S-14: a foreign status %j in one copy only stays a difference of the copies',
+    'a foreign status %j in one copy only stays a difference of the copies',
     (status) => {
       for (const [first, second] of [
         [{ ...ROW_DLQ, status }, ROW_DLQ],
@@ -278,7 +278,7 @@ describe('SSD-803: the message of a queue', () => {
   );
 });
 
-describe('SSD-803 S-13: `when` of the first message of WebSocket', () => {
+describe('`when` of the first message of WebSocket', () => {
   const webSocket = (extra: RawRecord) =>
     one({
       id: 'c',
@@ -296,7 +296,7 @@ describe('SSD-803 S-13: `when` of the first message of WebSocket', () => {
   });
 });
 
-it('SSD-803 S-12: errors of all forms with their own keys are printed as before', () => {
+it('errors of all forms with their own keys are printed as before', () => {
   const own = { id: 'e1', code: 'E1', description: 'd' };
 
   for (const base of Object.values(BASES)) {

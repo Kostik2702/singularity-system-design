@@ -54,8 +54,8 @@ function beforeUnload(page: Page) {
   });
 }
 
-test.describe('R3-1: совпадение на время набора', () => {
-  test('M1 описание: стереть до «Order», набрать «Order placed», Tab — копия на in не тронута, слияния нет', async ({
+test.describe('a match while typing', () => {
+  test('description: erase to "Order", type "Order placed", Tab: the copy on edge in is untouched, no merge', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
@@ -85,7 +85,7 @@ test.describe('R3-1: совпадение на время набора', () => {
     await expect(page.getByText(USED_ON_2)).toHaveCount(0);
   });
 
-  test('M2 поле блока: «orderIdX» → стереть X (= in) → «orderIdRef», Tab — поле на in не тронуто', async ({
+  test('block field: "orderIdX" → erase X (= in) → "orderIdRef", Tab: the field on edge in is untouched', async ({
     page,
   }) => {
     const world: World = {
@@ -116,7 +116,7 @@ test.describe('R3-1: совпадение на время набора', () => {
     await expect(page.getByText(MERGED)).toHaveCount(0);
   });
 
-  test('M1d данные R3-1 (без проверки объявлений): после Tab описание in = «Order»', async ({
+  test('data only (no announcement check): after Tab the description on edge in = "Order"', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
@@ -139,7 +139,7 @@ test.describe('R3-1: совпадение на время набора', () => {
     expect(description(contractsFile, 'e_qb')).toBe('Order');
   });
 
-  test('M2d данные поля блока (без проверки объявлений): после Tab поле in = «orderId»', async ({
+  test('block field data only (no announcement check): after Tab the field on edge in = "orderId"', async ({
     page,
   }) => {
     const world: World = {
@@ -167,8 +167,8 @@ test.describe('R3-1: совпадение на время набора', () => {
   });
 });
 
-test.describe('совпало при уходе: слияние одним шагом', () => {
-  test('M3 Tab на «Order»: объявление и «used on 2», «Undo» в объявлении возвращает «Order created»', async ({
+test.describe('a match on leaving: merge in one step', () => {
+  test('Tab on "Order": announcement and "used on 2", "Undo" in the announcement restores "Order created"', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
@@ -197,7 +197,7 @@ test.describe('совпало при уходе: слияние одним ша�
     await expect(editor(page)).not.toContainText(USED_ON_2);
   });
 
-  test('M4 Ctrl+Z после ухода с поля: один шаг отменяет и слияние, и весь набор', async ({
+  test('Ctrl+Z after leaving the field: one step undoes both the merge and all the typing', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
@@ -226,10 +226,8 @@ test.describe('совпало при уходе: слияние одним ша�
   });
 });
 
-test.describe('черновик не теряется (FR-98)', () => {
-  test('M5 Ctrl+S во время набора: текст в файле, поле в фокусе, значение то же', async ({
-    page,
-  }) => {
+test.describe('the draft is not lost', () => {
+  test('Ctrl+S while typing: text in the file, field focused, same value', async ({ page }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
@@ -247,7 +245,7 @@ test.describe('черновик не теряется (FR-98)', () => {
     await expect(behavior(page)).toHaveValue('Order created now');
   });
 
-  test('M6 «Back to list» во время набора: текст в файле и в детали', async ({ page }) => {
+  test('"Back to list" while typing: text in the file and in the detail', async ({ page }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
@@ -266,7 +264,7 @@ test.describe('черновик не теряется (FR-98)', () => {
     await expect(byTestId(page, 'contract-detail')).toContainText('Order created L');
   });
 
-  test('M7 «Back to schema» во время набора: текст в файле', async ({ page }) => {
+  test('"Back to schema" while typing: text in the file', async ({ page }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
 
     await behavior(page).click();
@@ -284,7 +282,7 @@ test.describe('черновик не теряется (FR-98)', () => {
     expect(description(contractsFile, 'e_qb')).toBe('Order');
   });
 
-  test('M8 закрытие окна (beforeunload) во время набора, дважды: второй черновик тоже вносится', async ({
+  test('closing the window (beforeunload) while typing, twice: the second draft is applied too', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, CONFLICT, 'e_oq');
@@ -311,7 +309,7 @@ test.describe('черновик не теряется (FR-98)', () => {
     expect(description(contractsFile, 'e_qb')).toBe('Order');
   });
 
-  test('M9 группа 2, Ctrl+S во время набора описания: общее содержимое на обеих связях (Р-03), без потери', async ({
+  test('group 2, Ctrl+S while typing a description: shared content on both edges, nothing lost', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, SHARED2, 'e_oq');
@@ -331,8 +329,8 @@ test.describe('черновик не теряется (FR-98)', () => {
   });
 });
 
-test.describe('обычный контракт — прежнее поведение', () => {
-  test('M10 HTTP: описание пишется на нажатие — в файле без ухода с поля, поле в фокусе', async ({
+test.describe('a plain contract: behaviour as before', () => {
+  test('HTTP: the description is written on each key press: in the file without leaving the field, field focused', async ({
     page,
   }) => {
     const contractsPath = await openFirst(page, AUTH_WORLD, AUTH_WORLD.edges[0]!.id);
@@ -348,10 +346,8 @@ test.describe('обычный контракт — прежнее поведен
   });
 });
 
-test.describe('доступность', () => {
-  test('M11 axe: деталь сообщения очереди в режиме правки — 0 serious/critical', async ({
-    page,
-  }) => {
+test.describe('accessibility', () => {
+  test('axe: queue message detail in edit mode: 0 serious/critical', async ({ page }) => {
     await openFirst(page, CONFLICT, 'e_oq');
     await behavior(page).click();
     await page.keyboard.type('x');
@@ -361,11 +357,11 @@ test.describe('доступность', () => {
     );
 
     expect(bad.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
-    expect(result.passes.length, 'контроль: axe проверил страницу').toBeGreaterThan(5);
+    expect(result.passes.length, 'control: axe checked the page').toBeGreaterThan(5);
   });
 });
 
-test.describe('присоединение одним шагом (SSD-813)', () => {
+test.describe('joining in one step', () => {
   const NEW = { id: 'm1', form: 'async', name: 'New', channel: 'orders', direction: 'forward' };
   const JOIN: World = {
     ...QUEUE_WORLD,
@@ -402,7 +398,7 @@ test.describe('присоединение одним шагом (SSD-813)', () =
     );
   }
 
-  async function undoBy(page: Page, way: 'кнопка верхней панели' | 'Ctrl+Z'): Promise<void> {
+  async function undoBy(page: Page, way: 'the top bar button' | 'Ctrl+Z'): Promise<void> {
     if (way === 'Ctrl+Z') {
       await nameBox(page).blur();
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -420,8 +416,8 @@ test.describe('присоединение одним шагом (SSD-813)', () =
     );
   }
 
-  for (const way of ['кнопка верхней панели', 'Ctrl+Z'] as const) {
-    test(`M12 S-1, S-11 ${way}: одна отмена возвращает имя и пустое описание, уведомления нет`, async ({
+  for (const way of ['the top bar button', 'Ctrl+Z'] as const) {
+    test(`${way}: one undo restores the name and the empty description, no notice`, async ({
       page,
     }) => {
       const contractsPath = await joinByName(page);
@@ -444,9 +440,7 @@ test.describe('присоединение одним шагом (SSD-813)', () =
       expect(back.edges['e_oq']).toEqual([NEW]);
     });
 
-    test(`M12 S-1, S-11 ${way}: повтор после отмены возвращает слияние целиком`, async ({
-      page,
-    }) => {
+    test(`${way}: redo after undo restores the whole merge`, async ({ page }) => {
       const contractsPath = await joinByName(page);
 
       await savedJoin(page, contractsPath);
@@ -462,7 +456,7 @@ test.describe('присоединение одним шагом (SSD-813)', () =
     });
   }
 
-  test('M13 S-7: удаление поля уравняло сообщения - объявление, «Undo» возвращает поле', async ({
+  test('deleting a field made the messages equal: announcement, "Undo" restores the field', async ({
     page,
   }) => {
     const part = (id: string, name: string) => ({ id, name, type: 'string' });

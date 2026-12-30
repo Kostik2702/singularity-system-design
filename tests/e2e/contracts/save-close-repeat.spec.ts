@@ -73,7 +73,7 @@ async function saveAndWait(page: Page, stored: string): Promise<void> {
   await expect.poll(() => storedContracts(page), { timeout: 5000 }).toContain(`"${stored}"`);
 }
 
-test('T568-R1 beforeunload event: first leave cancelled (stay), save, type again -> the second leave sees the second draft', async ({
+test('beforeunload event: first leave cancelled (stay), save, type again → the second leave sees the second draft', async ({
   page,
 }, info) => {
   try {
@@ -93,7 +93,7 @@ test('T568-R1 beforeunload event: first leave cancelled (stay), save, type again
   }
 });
 
-test('T568-R2 real page close: "Leave site?" answered stay, save, type again -> the browser asks again', async ({
+test('real page close: "Leave site?" answered stay, save, type again → the browser asks again', async ({
   page,
 }, info) => {
   const dialogs: string[] = [];

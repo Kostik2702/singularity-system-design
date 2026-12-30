@@ -134,7 +134,7 @@ describe('snapshot estimate: an exact number on known sets, the limit is inclusi
     }
   });
 
-  it('B2: LIMIT + 1 (path /wxy, 3c-2 bytes) and LIMIT + 4 (3c+1 bytes) are refused without trace', async () => {
+  it('LIMIT + 1 (path /wxy, 3c-2 bytes) and LIMIT + 4 (3c+1 bytes) are refused without trace', async () => {
     const store = new Store();
     const storage = open(store);
 

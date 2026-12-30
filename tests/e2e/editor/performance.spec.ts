@@ -162,16 +162,14 @@ async function measureWheelZoom(page: Page) {
  * that, so a slow CI machine does not blink and a frame over 0.3 s or a steady rate below 20 fps is caught.
  */
 function expectSmooth(name: string, stats: Stats): void {
-  expect(stats.frames, `${name}: кадры шли`).toBeGreaterThan(20);
-  expect(stats.mean, `${name}: средний кадр, мс`).toBeLessThan(50);
-  expect(stats.p95, `${name}: 95-й процентиль, мс`).toBeLessThan(50);
-  expect(stats.max, `${name}: наибольший кадр, мс`).toBeLessThan(300);
+  expect(stats.frames, `${name}: frames ran`).toBeGreaterThan(20);
+  expect(stats.mean, `${name}: average frame, ms`).toBeLessThan(50);
+  expect(stats.p95, `${name}: 95th percentile, ms`).toBeLessThan(50);
+  expect(stats.max, `${name}: longest frame, ms`).toBeLessThan(300);
 }
 
-test.describe('Редактор: 100 узлов', () => {
-  test('E22, П10: перетаскивание узла и масштаб на 100 узлах без заметных задержек', async ({
-    page,
-  }) => {
+test.describe('Editor: 100 nodes', () => {
+  test('dragging a node and zooming on 100 nodes have no noticeable delays', async ({ page }) => {
     test.setTimeout(120_000);
     await openGridSheet(page);
     await expect(nodes(page)).toHaveCount(100);
@@ -194,8 +192,8 @@ test.describe('Редактор: 100 узлов', () => {
       zoomBefore,
       topZoom,
     );
-    expectSmooth('перетаскивание', drag);
-    expectSmooth('масштаб', zoom);
+    expectSmooth('drag', drag);
+    expectSmooth('zoom', zoom);
   });
 });
 
@@ -312,7 +310,7 @@ async function grabPoint(page: Page, index: number) {
       return null;
     });
 
-  expect(point, `узел ${index} есть за что взять`).not.toBeNull();
+  expect(point, `node ${index} has something to grab`).not.toBeNull();
 
   return point!;
 }
@@ -399,7 +397,7 @@ async function busyVerdict(
   console.log(
     `PERF500 ${name} verdict series=2 median1=${median(first)} median2=${median(second)} median10=${pooledMedian(all)} limit=${Math.round(limit * stretch)}`,
   );
-  expect(pooledMedian(all), `${what}, две серии`).toBeLessThan(limit * stretch);
+  expect(pooledMedian(all), `${what}, two series`).toBeLessThan(limit * stretch);
 }
 
 /** One measured gesture: the time of each of its moves, the main thread time and the long tasks of the whole. */
@@ -444,7 +442,7 @@ async function expectNodesReturned(page: Page, start: Places): Promise<void> {
     const now = (await nodes(page).nth(index).boundingBox())!;
     const off = Math.max(Math.abs(now.x - was.x), Math.abs(now.y - was.y));
 
-    expect(off, `узел ${index} вернулся на место`).toBeLessThanOrEqual(grid);
+    expect(off, `node ${index} is back in place`).toBeLessThanOrEqual(grid);
   }
 }
 
@@ -471,7 +469,7 @@ async function dragNode(page: Page, run: number, { way, start }: { way: number; 
 
   expect(
     Math.abs(after.x - before.x) + Math.abs(after.y - before.y),
-    'узел сдвинулся',
+    'the node moved',
   ).toBeGreaterThan(20);
 
   return sample;
@@ -638,10 +636,10 @@ async function expectHandlesReturned(page: Page, id: string, start: Handles): Pr
   const was = numbersOf(start.get(id)!);
   const now = numbersOf(await handlePlaces(page));
 
-  expect(now.length, `у связи ${id} те же ручки`).toBe(was.length);
+  expect(now.length, `edge ${id} has the same handles`).toBe(was.length);
   const off = Math.max(...now.map((value, i) => Math.abs(value - was[i]!)));
 
-  expect(off, `ручки связи ${id} вернулись на место`).toBeLessThanOrEqual(SNAP_STEP);
+  expect(off, `the handles of edge ${id} are back in place`).toBeLessThanOrEqual(SNAP_STEP);
 }
 
 async function selectBentEdge(page: Page, edge: EdgeGrab): Promise<void> {
@@ -651,7 +649,7 @@ async function selectBentEdge(page: Page, edge: EdgeGrab): Promise<void> {
   ).toHaveAttribute('data-selected', 'true');
   const count = await byTestId(page, 'canvas-waypoint').count();
 
-  expect(count, `у связи ${edge.id} от двух до четырёх ручек`).toBeGreaterThanOrEqual(2);
+  expect(count, `edge ${edge.id} has two to four handles`).toBeGreaterThanOrEqual(2);
   expect(count).toBeLessThanOrEqual(4);
 }
 
@@ -678,7 +676,7 @@ async function dragHandle(
   );
 
   await page.mouse.up();
-  expect(await handle.getAttribute('transform'), 'ручка сдвинулась').not.toBe(before);
+  expect(await handle.getAttribute('transform'), 'the handle moved').not.toBe(before);
 
   if (way === 1) {
     await expectHandlesReturned(page, edge.id, start);
@@ -690,7 +688,7 @@ async function dragHandle(
 async function handleSeries(page: Page, seriesNumber: number, start: Handles): Promise<number[]> {
   const found = await findBentEdges(page, [...start.keys()]);
 
-  expect(found.length, 'на листе видно достаточно связей с изломами').toBe(RUNS);
+  expect(found.length, 'enough edges with bends are visible on the sheet').toBe(RUNS);
 
   const way = seriesNumber === 1 ? -1 : 1;
   const samples: Sample[] = [];
@@ -745,9 +743,9 @@ async function typeSeries(page: Page, seriesNumber: number): Promise<number[]> {
 }
 
 const VARIANTS = [
-  { title: 'Редактор: 500 узлов и 700 связей', file: BIG_FILE, hasBends: false },
+  { title: 'Editor: 500 nodes and 700 edges', file: BIG_FILE, hasBends: false },
   {
-    title: 'Редактор: 500 узлов и 700 связей, половина с изломами',
+    title: 'Editor: 500 nodes and 700 edges, half with bends',
     file: BIG_BENDS_FILE,
     hasBends: true,
   },
@@ -765,12 +763,12 @@ for (const variant of VARIANTS) {
       ZOOM = await zoomOf(page);
     });
 
-    test('перетаскивание одного узла', async ({ page }) => {
+    test('dragging one node', async ({ page }) => {
       const start: Places = new Map();
       const verdict = {
         name: 'drag',
         limit: BUSY_LIMIT.drag,
-        what: 'главный поток за перетаскивание, медиана, мс',
+        what: 'main thread during the drag, median, ms',
       };
 
       await busyVerdict(page, verdict, (seriesNumber) => dragSeries(page, seriesNumber, start));
@@ -779,23 +777,23 @@ for (const variant of VARIANTS) {
       await expect(edges(page)).toHaveCount(BIG_EDGES);
     });
 
-    test('выделение узла и связи', async ({ page }) => {
+    test('selecting a node and an edge', async ({ page }) => {
       const verdict = {
         name: 'select',
         limit: BUSY_LIMIT.select,
-        what: 'главный поток при выделении узла и связи, медиана, мс',
+        what: 'main thread while selecting a node and an edge, median, ms',
       };
 
       await busyVerdict(page, verdict, (seriesNumber) => selectSeries(page, seriesNumber));
     });
 
     if (variant.hasBends) {
-      test('перетаскивание ручки излома выделенной связи', async ({ page }) => {
+      test('dragging a bend handle of the selected edge', async ({ page }) => {
         const start: Handles = new Map();
         const verdict = {
           name: 'handle-drag',
           limit: BUSY_LIMIT.drag,
-          what: 'главный поток за перетаскивание ручки, медиана, мс',
+          what: 'main thread during the handle drag, median, ms',
         };
 
         await busyVerdict(page, verdict, (seriesNumber) => handleSeries(page, seriesNumber, start));
@@ -805,11 +803,11 @@ for (const variant of VARIANTS) {
       });
     }
 
-    test('переименование выделенного узла в инспекторе посимвольно', async ({ page }) => {
+    test('renaming the selected node in the inspector character by character', async ({ page }) => {
       const verdict = {
         name: 'type',
         limit: BUSY_LIMIT.type,
-        what: 'главный поток за ввод девяти знаков, медиана, мс',
+        what: 'main thread while typing nine characters, median, ms',
       };
 
       await busyVerdict(page, verdict, (seriesNumber) => typeSeries(page, seriesNumber));
@@ -865,7 +863,7 @@ async function openSide(page: Page, file: URL, id?: string): Promise<Sheet & { b
     picked.id,
   );
 
-  expect(node, `узел ${picked.id} на листе`).toBeGreaterThanOrEqual(0);
+  expect(node, `node ${picked.id} is on the sheet`).toBeGreaterThanOrEqual(0);
   const cpu = await openCpu(page);
 
   return { page, cpu, node, zoom: await zoomOf(page), bent: picked.bent };
@@ -904,14 +902,14 @@ async function dragSteps({ page, cpu, node, zoom }: Sheet): Promise<number[]> {
   }
 
   // The first moves may be spent on starting the drag.
-  expect(still, 'шаги, на которых узел стоял').toBeLessThanOrEqual(1);
+  expect(still, 'steps on which the node stood still').toBeLessThanOrEqual(1);
   const away = (await target.boundingBox())!;
 
-  expect(Math.hypot(away.x - before.x, away.y - before.y), 'узел сдвинулся').toBeGreaterThan(20);
+  expect(Math.hypot(away.x - before.x, away.y - before.y), 'the node moved').toBeGreaterThan(20);
   await page.mouse.up();
   // The undo brings the diagram back, so the next sample of the side runs on the same sheet.
   await page.keyboard.press('ControlOrMeta+z');
-  await expect.poll(() => target.boundingBox(), 'узел вернулся на место').toEqual(before);
+  await expect.poll(() => target.boundingBox(), 'the node is back in place').toEqual(before);
   await nextTwoFrames(page);
 
   return steps;
@@ -941,8 +939,8 @@ async function measurePairs(sides: readonly [Sheet, Sheet]) {
   return { taken, pairs };
 }
 
-test.describe('Редактор: связи с изломами против прямых', () => {
-  test('перетаскивание узла: шаг на листе с изломами не больше 1,5 шага без них', async ({
+test.describe('Editor: edges with bends against straight ones', () => {
+  test('dragging a node: a step on the sheet with bends is at most 1.5 steps of the one without', async ({
     browser,
     page,
   }) => {
@@ -950,11 +948,11 @@ test.describe('Редактор: связи с изломами против п�
     const other = await browser.newContext({ locale: 'en-US' });
     const bends = await openSide(await other.newPage(), BIG_BENDS_FILE);
 
-    expect(bends.bent, 'у перетаскиваемого узла есть связи с изломами').toBeGreaterThan(0);
+    expect(bends.bent, 'the dragged node has edges with bends').toBeGreaterThan(0);
     const id = (await nodes(bends.page).nth(bends.node).getAttribute('data-node-id'))!;
     const straight = await openSide(page, BIG_FILE, id);
 
-    expect(straight.zoom, 'масштаб обоих листов один').toBe(bends.zoom);
+    expect(straight.zoom, 'both sheets have the same zoom').toBe(bends.zoom);
 
     // One calibration for both sheets, so both get the same slowdown.
     const machine = await calibrateCpu(straight.page, straight.cpu);
@@ -970,7 +968,7 @@ test.describe('Редактор: связи с изломами против п�
       `PERF500 bends-ratio ratio=${ratio.toFixed(3)} limit=${BENDS_RATIO_LIMIT} plain=${plain.toFixed(2)} bends=${bent.toFixed(2)} steps=${taken[0].length}/${taken[1].length} bentEdges=${bends.bent} node=${id} applied=${straight.cpu.rate.toFixed(2)}/${bends.cpu.rate.toFixed(2)} calib=${straight.cpu.calibrated.toFixed(2)} stretch=${machine.stretch.toFixed(2)} pairs=${JSON.stringify(pairs)}`,
     );
     await other.close();
-    expect(ratio, 'занятость за шаг: с изломами / без изломов').toBeLessThanOrEqual(
+    expect(ratio, 'busy time per step: with bends / without bends').toBeLessThanOrEqual(
       BENDS_RATIO_LIMIT,
     );
   });

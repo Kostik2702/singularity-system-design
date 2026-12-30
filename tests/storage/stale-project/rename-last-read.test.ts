@@ -114,7 +114,7 @@ function errorOf(result: { ok: boolean }) {
     : (result as unknown as { error: object }).error;
 }
 
-describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) => {
+describe.each(KINDS)('the file is judged by the last reading (%s)', (kind) => {
   it.each([1, 2])('Y with its entry comes after the reading %i: untouched', async (nth) => {
     const { result, lay, now, storage } = await rename(kind, {
       nth,
@@ -201,7 +201,7 @@ describe.each(KINDS)('S-3 the file is judged by the last reading (%s)', (kind) =
   });
 });
 
-describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
+describe.each(KINDS)('not X alone is lost (%s)', (kind) => {
   it('X, Z and D are, Y comes while z.json is looked for: untouched, all three are named', async () => {
     const world = await shop(kind, [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
     const { storage, project } = await world.open();
@@ -252,7 +252,7 @@ describe.each(KINDS)('S-4 not X alone is lost (%s)', (kind) => {
   });
 });
 
-describe('S-9 the calls of a rename (NFR-1)', () => {
+describe('the calls of a rename', () => {
   const calls = async (isLost: boolean) => {
     const world = await shop('memory', [SCHEMA_X, SCHEMA_Z, SCHEMA_D]);
     const { storage, project } = await world.open();

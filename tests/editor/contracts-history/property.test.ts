@@ -677,7 +677,7 @@ function runSequence(seed: number, stats: Stats) {
   expectUnwound(run);
 }
 
-describe('P1 (Р-14, С-11) random sequences against an own model', { timeout: RUN_MS }, () => {
+describe('random sequences against an own model', { timeout: RUN_MS }, () => {
   it(`${SEQUENCES} sequences x ${OPS} ops: undo never throws or loses an edit; release only when nothing needs the document`, () => {
     const stats = {
       release: 0,

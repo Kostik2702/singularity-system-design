@@ -149,7 +149,7 @@ function kept(stage: Stage, old: ReturnType<Stage['open']>, title = 'loaded') {
   expect(stage.session.getSnapshot().isSwitching ?? false).toBe(false);
 }
 
-describe('S-1 the way waits for the return and then ends', () => {
+describe('the way waits for the return and then ends', () => {
   const SAVES: [Way, boolean, string, (stage: Stage) => void][] = [
     [
       'create',
@@ -228,7 +228,7 @@ const REFUSALS: Record<string, (stage: Stage) => void> = {
   },
 };
 
-describe('S-2 the return is refused: X stays open', () => {
+describe('the return is refused: X stays open', () => {
   it.each(
     WAYS.flatMap((way) =>
       AUTOSAVE.flatMap((isAutosaveOn) =>
@@ -263,7 +263,7 @@ describe('S-2 the return is refused: X stays open', () => {
   });
 });
 
-describe('S-3 a way out before or after the refusal does not let out silently', () => {
+describe('a way out before or after the refusal does not let out silently', () => {
   const asked = async (stage: Stage, old: ReturnType<Stage['open']>) => {
     await waitUntil(() => expect(stage.question()).not.toBeNull());
     kept(stage, old);
@@ -345,7 +345,7 @@ describe('S-3 a way out before or after the refusal does not let out silently', 
   });
 });
 
-describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
+describe('"Don\'t save" lets out of X whatever its error is', () => {
   const answered = async (stage: Stage) => {
     await waitUntil(() => expect(stage.question()).not.toBeNull());
     expect(stage.question()!.hasHalfSavedLink ?? false).toBe(false);
@@ -428,7 +428,7 @@ describe('S-4 "Don\'t save" lets out of X whatever its error is', () => {
 });
 
 it.each(AUTOSAVE)(
-  'S-5 X stays for an edit, its write is refused: the kept type goes to X; autosave %s',
+  'X stays for an edit, its write is refused: the kept type goes to X; autosave %s',
   async (autosave) => {
     const stage = await createRoom({ autosave });
     const old = stage.open();
@@ -447,7 +447,7 @@ it.each(AUTOSAVE)(
   },
 );
 
-describe('S-6 the return and what is begun in the list during the creation', () => {
+describe('the return and what is begun in the list during the creation', () => {
   it('a new name of Y confirmed before N is written: written while the write of X stands', async () => {
     const stage = await lost();
     const { write, old } = await standing(stage, 'create', () => {
@@ -531,7 +531,7 @@ describe('S-6 the return and what is begun in the list during the creation', () 
   });
 });
 
-describe('S-7 the return hangs and the window is closed', () => {
+describe('the return hangs and the window is closed', () => {
   it.each(
     WAYS.flatMap((way) => (['discard', 'wait'] as const).map((left) => [way, left] as const)),
   )(
@@ -562,7 +562,7 @@ describe('S-7 the return hangs and the window is closed', () => {
   );
 });
 
-describe('S-8 the way during which nothing returned', () => {
+describe('the way during which nothing returned', () => {
   const calls = (stage: Stage) => stage.calls().filter((call) => call.startsWith('write'));
 
   it.each(WAYS)('%s, nothing is edited: no write of X', async (way) => {
@@ -604,7 +604,7 @@ describe('S-8 the way during which nothing returned', () => {
   });
 });
 
-describe('S-11 the return hangs and the next thing is chosen during the choice of Y', () => {
+describe('the return hangs and the next thing is chosen during the choice of Y', () => {
   it.each<[string, (stage: Stage) => void, string]>([
     ['to the projects', (stage) => stage.session.leave(), 'out'],
     ['D is chosen', (stage) => stage.session.select(SCHEMA_D.id), SCHEMA_D.file],

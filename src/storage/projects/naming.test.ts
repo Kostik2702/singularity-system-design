@@ -27,7 +27,7 @@ describe('slugify', () => {
     expect(slugify(alphabet.toUpperCase(), 'project')).toBe(expected);
   });
 
-  it('treats a decomposed "й" (и + combining breve) like the precomposed letter', () => {
+  it('treats a decomposed "й" ("и" + combining breve) like the precomposed letter', () => {
     expect(slugify('й', 'project')).toBe('y');
   });
 

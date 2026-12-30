@@ -17,15 +17,15 @@ function status() {
 
 const selection = { kind: 'edge', edgeId: 'e1' } as const;
 
-describe('смена языка в виде контрактов (SSD-900)', () => {
-  it('прежнее объявление убирается вместе со сменой языка', async () => {
+describe('language change in the contracts view', () => {
+  it('the former announcement is removed along with the language change', async () => {
     mount(newStore([...nodes], [...edges], { e1: [http('c1'), http('c2')] }), selection);
     await waitFor(() => expect(status().textContent).not.toBe(''));
     await act(() => setLanguage('uk'));
     expect(status().textContent).toBe('');
   });
 
-  it('«Контракт удалён» при смене языка не объявляется снова, фокус и прокрутка на месте', async () => {
+  it('"Contract deleted" is not announced again on a language change, focus and scrolling stay', async () => {
     const store = newStore([...nodes], [...edges], { e1: [http('c1')] });
 
     mount(store, selection);

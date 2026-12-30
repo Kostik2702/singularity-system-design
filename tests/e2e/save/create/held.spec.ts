@@ -142,10 +142,10 @@ async function expectStayed(page: Page, { open, list }: Stayed): Promise<void> {
 }
 
 async function openScreen(page: Page, screen: string): Promise<void> {
-  if (screen === 'A ещё читается') {
+  if (screen === 'A is still being read') {
     await openWhileRead(page);
   } else {
-    await (screen === 'открыта X' ? openSecond : openBroken)(page);
+    await (screen === 'X is open' ? openSecond : openBroken)(page);
   }
 }
 
@@ -167,27 +167,27 @@ async function expectListAfterReload(page: Page, list: string[]): Promise<void> 
 
 for (const row of [
   {
-    screen: 'открыта X',
-    disk: 'без задержки',
-    by: 'щелчком',
+    screen: 'X is open',
+    disk: 'no delay',
+    by: 'by click',
     who: OTHER_DIAGRAM_ONE,
     then: DIAGRAM_X,
   },
-  { screen: 'открыта X', disk: 'медленно', by: 'щелчком', who: OTHER_DIAGRAM_ONE, then: DIAGRAM_X },
-  { screen: 'открыта X', disk: 'медленно', by: 'Enter', who: OTHER_DIAGRAM_ONE, then: DIAGRAM_X },
+  { screen: 'X is open', disk: 'slow', by: 'by click', who: OTHER_DIAGRAM_ONE, then: DIAGRAM_X },
+  { screen: 'X is open', disk: 'slow', by: 'Enter', who: OTHER_DIAGRAM_ONE, then: DIAGRAM_X },
   {
-    screen: 'A ещё читается',
-    disk: 'медленно',
-    by: 'щелчком',
+    screen: 'A is still being read',
+    disk: 'slow',
+    by: 'by click',
     who: DIAGRAM_X,
     then: OTHER_DIAGRAM_ONE,
   },
-  { screen: 'файл A испорчен', disk: 'медленно', by: 'Enter', who: DIAGRAM_X, then: '' },
+  { screen: 'file A is damaged', disk: 'slow', by: 'Enter', who: DIAGRAM_X, then: '' },
 ]) {
-  test(`S-1: ${row.screen}, ${row.disk}, начато ${row.by}: поле и буквы на месте`, async ({
+  test(`${row.screen}, ${row.disk}, started ${row.by}: the field and letters are in place`, async ({
     page,
   }) => {
-    const isReading = row.screen === 'A ещё читается';
+    const isReading = row.screen === 'A is still being read';
 
     await openScreen(page, row.screen);
 
@@ -195,7 +195,7 @@ for (const row of [
     const file = await fileOf(page, row.who);
     const first = `readText .*/${await fileOf(page, OTHER_DIAGRAM_ONE)}$`;
 
-    if (row.disk === 'без задержки') {
+    if (row.disk === 'no delay') {
       await slow(page, 0);
     } else if (!isReading) {
       await hold(page);
@@ -211,7 +211,7 @@ for (const row of [
     await expectFieldOf(page, row.who);
     const seen = await watch(page);
 
-    if (row.disk === 'медленно' && !isReading) {
+    if (row.disk === 'slow' && !isReading) {
       await waitParked(page);
       expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X]);
       await release(page);
@@ -243,7 +243,7 @@ for (const row of [
   });
 }
 
-test('S-1: длинный список прокручен: колонка под полем не сдвинулась', async ({ page }) => {
+test('the long list is scrolled: the column below the field did not move', async ({ page }) => {
   await start(page, { total: 28 });
   await hold(page);
   await plusEnter(page);
@@ -268,57 +268,59 @@ async function expectQuestionAbout(page: Page, row: string): Promise<void> {
   await expect(anyDialog(page)).toContainText(row);
 }
 
-for (const speed of ['без задержки', 'медленно']) {
+for (const speed of ['no delay', 'slow']) {
   for (const row of [
     {
-      screen: 'открыта X',
+      screen: 'X is open',
       who: OTHER_DIAGRAM_ONE,
       say: 'Cancel',
       list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE],
       open: DIAGRAM_X,
     },
     {
-      screen: 'открыта X',
+      screen: 'X is open',
       who: OTHER_DIAGRAM_ONE,
       say: 'Delete',
       list: [DIAGRAM_X, DIAGRAM_THREE],
       open: DIAGRAM_X,
     },
     {
-      screen: 'открыта X',
+      screen: 'X is open',
       who: DIAGRAM_X,
       say: 'Delete',
       list: [OTHER_DIAGRAM_ONE, DIAGRAM_THREE],
       open: DIAGRAM_THREE,
     },
     {
-      screen: 'A ещё читается',
+      screen: 'A is still being read',
       who: DIAGRAM_X,
       say: 'Cancel',
       list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_THREE],
       open: OTHER_DIAGRAM_ONE,
     },
     {
-      screen: 'файл A испорчен',
+      screen: 'file A is damaged',
       who: OTHER_DIAGRAM_ONE,
       say: 'Delete',
       list: [DIAGRAM_X, DIAGRAM_THREE],
       open: '',
     },
   ] as const) {
-    test(`S-2: ${row.screen}, корзина у ${row.who}, ${row.say}, ${speed}`, async ({ page }) => {
-      const isReading = row.screen === 'A ещё читается';
+    test(`${row.screen}, the trash button of ${row.who}, ${row.say}, ${speed}`, async ({
+      page,
+    }) => {
+      const isReading = row.screen === 'A is still being read';
 
       if (isReading) {
         await openWhileRead(page);
       } else {
-        await (row.screen === 'открыта X' ? openSecond : openBroken)(page);
+        await (row.screen === 'X is open' ? openSecond : openBroken)(page);
       }
 
       const before = await openOrNone(page);
 
       if (!isReading) {
-        await (speed === 'медленно' ? hold(page) : slow(page, 0));
+        await (speed === 'slow' ? hold(page) : slow(page, 0));
       }
 
       await plusOpen(page);
@@ -326,7 +328,7 @@ for (const speed of ['без задержки', 'медленно']) {
       await expectQuestionAbout(page, row.who);
       const seen = await watch(page);
 
-      if (speed === 'медленно' && !isReading) {
+      if (speed === 'slow' && !isReading) {
         await waitParked(page);
         await release(page);
       }
@@ -462,32 +464,32 @@ function expectExported(files: Record<string, string>, scope: string) {
 }
 
 for (const row of [
-  { speed: 'без задержки', code: 'уже загружен', scope: 'Current diagram' },
-  { speed: 'медленно', code: 'уже загружен', scope: 'Current diagram' },
-  { speed: 'медленно', code: 'уже загружен', scope: 'Whole project' },
-  { speed: 'без задержки', code: 'пришёл после конца создания', scope: 'Current diagram' },
-  { speed: 'без задержки', code: 'пришёл после «Повторить»', scope: 'Current diagram' },
+  { speed: 'no delay', code: 'already loaded', scope: 'Current diagram' },
+  { speed: 'slow', code: 'already loaded', scope: 'Current diagram' },
+  { speed: 'slow', code: 'already loaded', scope: 'Whole project' },
+  { speed: 'no delay', code: 'arrived after creation ended', scope: 'Current diagram' },
+  { speed: 'no delay', code: 'arrived after "Try again"', scope: 'Current diagram' },
 ] as const) {
-  test(`S-3: «Экспорт», ${row.speed}, код окна ${row.code}, ${row.scope}`, async ({ page }) => {
+  test(`"Export", ${row.speed}, dialog code ${row.code}, ${row.scope}`, async ({ page }) => {
     await start(page);
     const gate = await gateExportCode(page);
 
-    if (row.code === 'уже загружен') {
+    if (row.code === 'already loaded') {
       await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(anyDialog(page)).toHaveCount(0);
     } else {
-      gate.code = row.code === 'пришёл после «Повторить»' ? 'fail' : 'hold';
+      gate.code = row.code === 'arrived after "Try again"' ? 'fail' : 'hold';
     }
 
-    await (row.speed === 'медленно' ? hold(page) : slow(page, 0));
+    await (row.speed === 'slow' ? hold(page) : slow(page, 0));
     await plusOpen(page);
     const seen = await watch(page);
 
     await byTestId(page, 'btn-export').click();
 
-    if (row.speed === 'медленно') {
+    if (row.speed === 'slow') {
       await waitParked(page);
       await expect(exportWindow(page)).toBeVisible();
       await release(page);
@@ -517,7 +519,7 @@ for (const row of [
   });
 }
 
-test('S-12: код окна экспорта не пришёл вовсе: X стоит под окном отказа и после «Закрыть»', async ({
+test('the export dialog code never arrives: X stays under the failure dialog and after "Close"', async ({
   page,
 }) => {
   await start(page);
@@ -563,12 +565,12 @@ const ACTS_ON_OTHERS_WHILE_CREATING: Record<
   string,
   { act: (page: Page) => Promise<unknown>; list: string[]; open: string; writesOfSchemaA?: number }
 > = {
-  'A переименовали, Enter': {
+  'A is renamed, Enter': {
     act: (page) => enterName(page, OTHER_DIAGRAM_ONE),
     list: RENAMED,
     open: DIAGRAM_X,
   },
-  'A переименовали, щелчок по пустому листу': {
+  'A is renamed, a click on the empty sheet': {
     act: async (page) => {
       await rename(page, { from: OTHER_DIAGRAM_ONE, to: 'Нов' });
       const at = await emptySpot(page);
@@ -578,17 +580,17 @@ const ACTS_ON_OTHERS_WHILE_CREATING: Record<
     list: RENAMED,
     open: DIAGRAM_X,
   },
-  'удалили B': {
+  'B is deleted': {
     act: (page) => confirm(page, FLOW_THREE),
     list: [OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR],
     open: DIAGRAM_X,
   },
-  'удалили X': {
+  'X is deleted': {
     act: (page) => confirm(page, DIAGRAM_X),
     list: [OTHER_DIAGRAM_ONE, FLOW_THREE, DIAGRAM_FOUR],
     open: FLOW_THREE,
   },
-  'A переименовали и удалили B': {
+  'A is renamed and B deleted': {
     act: async (page) => {
       await enterName(page, OTHER_DIAGRAM_ONE);
       await confirm(page, FLOW_THREE);
@@ -596,7 +598,7 @@ const ACTS_ON_OTHERS_WHILE_CREATING: Record<
     list: ['Нов', DIAGRAM_X, DIAGRAM_FOUR],
     open: DIAGRAM_X,
   },
-  'удалили X, затем A переименовали': {
+  'X is deleted, then A renamed': {
     act: async (page) => {
       await confirm(page, DIAGRAM_X);
       await enterName(page, OTHER_DIAGRAM_ONE);
@@ -604,7 +606,7 @@ const ACTS_ON_OTHERS_WHILE_CREATING: Record<
     list: ['Нов', FLOW_THREE, DIAGRAM_FOUR],
     open: FLOW_THREE,
   },
-  'A переименовали и щёлкнули строку B': {
+  'A is renamed and the B row clicked': {
     act: async (page) => {
       await enterName(page, OTHER_DIAGRAM_ONE);
       await choose(page, FLOW_THREE);
@@ -612,7 +614,7 @@ const ACTS_ON_OTHERS_WHILE_CREATING: Record<
     list: RENAMED,
     open: FLOW_THREE,
   },
-  'удалили B, снова корзина у B и «Удалить»': {
+  'B is deleted, then the trash button of B and "Delete" again': {
     act: async (page) => {
       await confirm(page, FLOW_THREE);
       await confirm(page, FLOW_THREE);
@@ -623,7 +625,7 @@ const ACTS_ON_OTHERS_WHILE_CREATING: Record<
 };
 
 for (const [name, row] of Object.entries(ACTS_ON_OTHERS_WHILE_CREATING)) {
-  test(`S-4: ${name}`, async ({ page }) => {
+  test(`${name}`, async ({ page }) => {
     await openSecond(page, 3);
     const file = await fileOf(page, OTHER_DIAGRAM_ONE);
 
@@ -650,7 +652,9 @@ for (const [name, row] of Object.entries(ACTS_ON_OTHERS_WHILE_CREATING)) {
   });
 }
 
-test('S-4: A переименовали и щёлкнули «К проектам»: уход после записи имени', async ({ page }) => {
+test('A is renamed and "Back to projects" clicked: leaving after the name is written', async ({
+  page,
+}) => {
   await openSecond(page, 3);
   await hold(page);
   await plusEnter(page);
@@ -664,7 +668,7 @@ test('S-4: A переименовали и щёлкнули «К проекта�
   await expect.poll(() => shownNames(page)).toEqual(RENAMED);
 });
 
-test('S-4: второй вопрос о B, «Удалить» нажали, когда B уже удалена', async ({ page }) => {
+test('a second question about B, "Delete" pressed when B is already deleted', async ({ page }) => {
   await openSecond(page, 3);
   await hold(page);
   await plusEnter(page);
@@ -684,7 +688,7 @@ test('S-4: второй вопрос о B, «Удалить» нажали, ко
   await expect(alertOf(page)).toHaveCount(0);
 });
 
-test('S-4: удалили B и печатают имя A дольше удаления: недописанное не записано', async ({
+test('B is deleted and the name of A is typed longer than the deletion: the unfinished text is not written', async ({
   page,
 }) => {
   await openSecond(page, 3);
@@ -708,7 +712,7 @@ test('S-4: удалили B и печатают имя A дольше удале
   await expect(alertOf(page)).toHaveCount(0);
 });
 
-test('S-4: запись имени откажет, выбран уход: ухода нет, поле с буквами на месте', async ({
+test('the name write will fail, leaving is chosen: no leaving, the field with its letters stays', async ({
   page,
 }) => {
   await openSecond(page, 3);
@@ -745,7 +749,9 @@ async function deletingSchemaB(page: Page) {
   expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X, DIAGRAM_FOUR]);
 }
 
-test('G-32: удаляется B, Enter в поле имени A: имя записано один раз', async ({ page }) => {
+test('B is being deleted, Enter in the name field of A: the name is written once', async ({
+  page,
+}) => {
   await deletingSchemaB(page);
   const file = await fileOf(page, OTHER_DIAGRAM_ONE);
 
@@ -757,7 +763,7 @@ test('G-32: удаляется B, Enter в поле имени A: имя зап�
   await expect(alertOf(page)).toHaveCount(0);
 });
 
-test('G-32: удаляется B, имя A, затем строка A: имя записано, потом открыта A', async ({
+test('B is being deleted, the name of A, then row A: the name is written, then A opens', async ({
   page,
 }) => {
   await deletingSchemaB(page);
@@ -769,7 +775,9 @@ test('G-32: удаляется B, имя A, затем строка A: имя з
   expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, 'Нов', DIAGRAM_FOUR]);
 });
 
-test('G-32: удаляется B, имя A, «К проектам»: уход последним', async ({ page }) => {
+test('B is being deleted, the name of A, "Back to projects": leaving comes last', async ({
+  page,
+}) => {
   await deletingSchemaB(page);
   await enterName(page, OTHER_DIAGRAM_ONE);
   await byTestId(page, 'btn-back').click();
@@ -779,7 +787,7 @@ test('G-32: удаляется B, имя A, «К проектам»: уход п
   expect(await onDisk(page)).toEqual(['Нов', DIAGRAM_X, DIAGRAM_FOUR]);
 });
 
-test('G-34: удаляется B, Enter в поле новой схемы: поле и имя на месте, следующий Enter создаёт одну', async ({
+test('B is being deleted, Enter in the new schema field: field and name stay, the next Enter creates one', async ({
   page,
 }) => {
   await openSecond(page, 3);
@@ -821,7 +829,7 @@ const ACTS_BEFORE_REFUSAL: Record<
   string,
   { act(page: Page): Promise<unknown>; then(page: Page): Promise<unknown> }
 > = {
-  'поле имени A, набрали «Нов»': {
+  'the name field of A, "Нов" typed': {
     act: (page) => rename(page, { from: OTHER_DIAGRAM_ONE, to: 'Нов' }),
     then: async (page) => {
       await expect(diagramNameField(page)).toHaveValue('Нов');
@@ -829,7 +837,7 @@ const ACTS_BEFORE_REFUSAL: Record<
       expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X]);
     },
   },
-  'A переименовали, Enter': {
+  'A is renamed, Enter': {
     act: (page) => enterName(page, OTHER_DIAGRAM_ONE),
     then: async (page) => {
       await settled(page, ['Нов', DIAGRAM_X]);
@@ -837,7 +845,7 @@ const ACTS_BEFORE_REFUSAL: Record<
       expect(await writesOf(page, await fileOf(page, 'Нов'))).toBe(1);
     },
   },
-  'A переименовали, Enter, «К проектам»': {
+  'A is renamed, Enter, "Back to projects"': {
     act: async (page) => {
       await enterName(page, OTHER_DIAGRAM_ONE);
       await byTestId(page, 'btn-back').click();
@@ -848,7 +856,7 @@ const ACTS_BEFORE_REFUSAL: Record<
       await expect(byTestId(page, 'project-row')).toHaveCount(0);
     },
   },
-  'вопрос об удалении A': {
+  'delete question for A': {
     act: (page) => trash(page, OTHER_DIAGRAM_ONE),
     then: async (page) => {
       await expect(anyDialog(page)).toContainText(OTHER_DIAGRAM_ONE);
@@ -856,7 +864,7 @@ const ACTS_BEFORE_REFUSAL: Record<
       expect(await onDisk(page)).toEqual([OTHER_DIAGRAM_ONE, DIAGRAM_X]);
     },
   },
-  'окно экспорта': {
+  'export dialog': {
     act: async (page) => {
       await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
@@ -877,7 +885,7 @@ function bar(page: Page) {
 }
 
 for (const [name, row] of Object.entries(ACTS_BEFORE_REFUSAL)) {
-  test(`S-5: создание отказало, ${name}`, async ({ page }) => {
+  test(`creation is refused, ${name}`, async ({ page }) => {
     await refusedCreation(page);
     await plusOpen(page);
     await row.act(page);
@@ -890,14 +898,14 @@ for (const [name, row] of Object.entries(ACTS_BEFORE_REFUSAL)) {
     expect(await onDisk(page)).not.toContain(DIAGRAM_THREE);
     await expect(schemaItem(page, DIAGRAM_THREE)).toHaveCount(0);
 
-    if (name.startsWith('вопрос')) {
+    if (name.startsWith('delete question')) {
       await answerDelete(page, 'Delete');
       await settled(page, [DIAGRAM_X]);
     }
   });
 }
 
-test('S-11: создание отказало, выбранный тип забыт', async ({ page }) => {
+test('creation is refused, the picked type is forgotten', async ({ page }) => {
   await start(page);
   await failNextWrite(page);
   await hold(page);
@@ -916,7 +924,7 @@ test('S-11: создание отказало, выбранный тип заб�
 });
 
 const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; asked: number }> = {
-  'щелчок по карандашу у A': {
+  'a click on the pencil of A': {
     act: async (page) => {
       await hold(page);
       await plusOpen(page);
@@ -924,7 +932,7 @@ const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; a
     },
     asked: 0,
   },
-  'щелчок по корзине у A': {
+  'a click on the trash button of A': {
     act: async (page) => {
       await hold(page);
       await plusOpen(page);
@@ -932,7 +940,7 @@ const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; a
     },
     asked: 0,
   },
-  'щелчок по «Экспорт»': {
+  'a click on "Export"': {
     act: async (page) => {
       await hold(page);
       await plusOpen(page);
@@ -940,7 +948,7 @@ const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; a
     },
     asked: 0,
   },
-  'второй «+»': {
+  'a second "+"': {
     act: async (page) => {
       await hold(page);
       await plusOpen(page);
@@ -948,7 +956,7 @@ const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; a
     },
     asked: 0,
   },
-  'Enter, в вопросе «Не сохранять», затем карандаш у A': {
+  'Enter, "Don\'t save" in the question, then the pencil of A': {
     act: async (page) => {
       await plusEnter(page);
       await expect(byTestId(page, 'leave-discard')).toBeVisible();
@@ -959,14 +967,14 @@ const ACTS_WITH_X_UNSAVED: Record<string, { act(page: Page): Promise<unknown>; a
     },
     asked: 1,
   },
-  'Enter, пока идёт запись по Ctrl+S, затем карандаш у A': {
+  'Enter while the Ctrl+S write runs, then the pencil of A': {
     act: async (page) => {
       await plusEnter(page);
       await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
     },
     asked: 0,
   },
-  'Enter, пока идёт запись по Ctrl+S, которая откажет, затем карандаш у A': {
+  'Enter while a Ctrl+S write that will fail runs, then the pencil of A': {
     act: async (page) => {
       await plusEnter(page);
       await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
@@ -987,11 +995,11 @@ async function beginWrite(page: Page): Promise<void> {
 
 /** What `name` began is still under the hand: its window, or the name field with its letters. */
 async function expectBegunKept(page: Page, name: string): Promise<void> {
-  const own = name.includes('корзине') || name.includes('Экспорт') ? 1 : 0;
+  const own = name.includes('trash button') || name.includes('Export') ? 1 : 0;
 
   if (own === 1) {
     expect(await focusInDialog(page)).toBe(true);
-  } else if (name.includes('второй')) {
+  } else if (name.includes('a second')) {
     await expect(diagramNameField(page)).toHaveValue(DIAGRAM_FOUR);
   } else {
     await expect(diagramNameField(page)).toHaveValue('Нов');
@@ -1015,7 +1023,7 @@ async function expectSavedByKey(page: Page): Promise<void> {
 }
 
 for (const [name, row] of Object.entries(ACTS_WITH_X_UNSAVED)) {
-  test(`S-6: X не сохранена, ${name}`, async ({ page }) => {
+  test(`X is unsaved, ${name}`, async ({ page }) => {
     await start(page, { autosave: false });
     const isWriting = name.includes('Ctrl+S');
 
@@ -1035,7 +1043,7 @@ for (const [name, row] of Object.entries(ACTS_WITH_X_UNSAVED)) {
     await pause(page, 400);
     expect(await questions()).toBe(false);
     // The window of what was begun is a window too, hence one more
-    const own = name.includes('корзине') || name.includes('Экспорт') ? 1 : 0;
+    const own = name.includes('trash button') || name.includes('Export') ? 1 : 0;
 
     expect(await asked()).toBe(row.asked + own);
 
@@ -1043,7 +1051,7 @@ for (const [name, row] of Object.entries(ACTS_WITH_X_UNSAVED)) {
 
     expect(await openName(page)).toBe(DIAGRAM_ONE);
     // A Ctrl+S save runs while there is something to write, so it takes the later edit even without «+»
-    const isTaken = isWriting && !name.includes('откажет');
+    const isTaken = isWriting && !name.includes('will fail');
 
     const stateAfter = () => {
       if (isTaken) {
@@ -1079,17 +1087,17 @@ const CREATIONS_ENDING_ON_NEW: Record<
   string,
   { act(page: Page): Promise<unknown>; open: string; list: string[]; windowReads?: number }
 > = {
-  '«+», имя, Enter': {
+  '"+", the name, Enter': {
     act: async () => {},
     open: DIAGRAM_THREE,
     list: [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
   },
-  '«+», имя, щелчок по пустому листу': {
+  '"+", the name, a click on the empty sheet': {
     act: async () => {},
     open: DIAGRAM_THREE,
     list: [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
   },
-  '«+», карандаш у A, Esc до конца создания': {
+  '"+", the pencil of A, Esc before creation ends': {
     act: async (page) => {
       await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
       await page.keyboard.press('Escape');
@@ -1097,7 +1105,7 @@ const CREATIONS_ENDING_ON_NEW: Record<
     open: DIAGRAM_THREE,
     list: [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
   },
-  '«+», корзина у A, «Отмена» до конца создания': {
+  '"+", the trash button of A, "Cancel" before creation ends': {
     act: async (page) => {
       await trash(page, DIAGRAM_TWO);
       await answerDelete(page, 'Cancel');
@@ -1105,7 +1113,7 @@ const CREATIONS_ENDING_ON_NEW: Record<
     open: DIAGRAM_THREE,
     list: [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE],
   },
-  '«+», «Экспорт», окно закрыли до конца создания': {
+  '"+", "Export", the dialog closed before creation ends': {
     act: async (page) => {
       await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
@@ -1120,13 +1128,13 @@ const CREATIONS_ENDING_ON_NEW: Record<
 };
 
 for (const [name, row] of Object.entries(CREATIONS_ENDING_ON_NEW)) {
-  test(`S-7: ${name}: открыта Z, журнал прежний`, async ({ page }) => {
+  test(`${name}: Z is open, the log is unchanged`, async ({ page }) => {
     await start(page);
     // The folder choice of the export window reads the storage itself: those calls are not of the creation
     await hold(page);
     await plusOpen(page);
 
-    if (name.includes('листу')) {
+    if (name.includes('empty sheet')) {
       const at = await emptySpot(page);
 
       await page.mouse.click(at.x, at.y);
@@ -1148,7 +1156,7 @@ for (const [name, row] of Object.entries(CREATIONS_ENDING_ON_NEW)) {
   });
 }
 
-test('S-7: без «+»: имя, удаление и экспорт как прежде, фокус после удаления на соседней строке', async ({
+test('without "+": rename, deletion and export as before, focus on the neighbouring row after deletion', async ({
   page,
 }) => {
   await start(page, { total: 3 });
@@ -1182,7 +1190,9 @@ test('S-7: без «+»: имя, удаление и экспорт как пр�
   expect(await openName(page)).toBe(DIAGRAM_ONE);
 });
 
-test('быстрый диск, удаление без «+»: фокус на соседней строке, а не потерян', async ({ page }) => {
+test('a fast disk, deletion without "+": focus is on the neighbouring row, not lost', async ({
+  page,
+}) => {
   await start(page, { total: 3 });
   await confirm(page, FLOW_THREE);
   await expect.poll(() => focusAt(page)).toBe(`row ${DIAGRAM_TWO}`);
@@ -1191,7 +1201,7 @@ test('быстрый диск, удаление без «+»: фокус на с
   await expect.poll(() => focusAt(page)).toBe(`row ${DIAGRAM_TWO}`);
 });
 
-test('S-8: второй «+»: поле открылось, когда создана первая, «Третья» создана одна', async ({
+test('a second "+": the field opens when the first is created, "Третья" is created once', async ({
   page,
 }) => {
   await openSecond(page);
@@ -1233,7 +1243,7 @@ const LAST_ACT_WINS_CASES: Record<
     open?: string;
   }
 > = {
-  '«+», корзина у A': {
+  '"+", the trash button of A': {
     act: async (page) => {
       await pressPlus(page);
       await trash(page, OTHER_DIAGRAM_ONE);
@@ -1255,7 +1265,7 @@ const LAST_ACT_WINS_CASES: Record<
       await expect(byTestId(page, 'schema-name-editor')).toHaveCount(0);
     },
   },
-  '«+», карандаш у A, набрали «Нов»': {
+  '"+", the pencil of A, "Нов" typed': {
     act: async (page) => {
       await pressPlus(page);
       await rename(page, { from: OTHER_DIAGRAM_ONE, to: 'Нов' });
@@ -1266,7 +1276,7 @@ const LAST_ACT_WINS_CASES: Record<
       await expect(diagramNameField(page)).toBeFocused();
     },
   },
-  '«+», щёлкнули строку A': {
+  '"+", row A clicked': {
     act: async (page) => {
       await pressPlus(page);
       await choose(page, OTHER_DIAGRAM_ONE);
@@ -1277,7 +1287,7 @@ const LAST_ACT_WINS_CASES: Record<
     },
     open: OTHER_DIAGRAM_ONE,
   },
-  'создание откажет, «+»': {
+  'creation will fail, "+"': {
     isRefused: true,
     act: (page) => pressPlus(page),
     then: async (page) => {
@@ -1287,7 +1297,7 @@ const LAST_ACT_WINS_CASES: Record<
       await expect(diagramNameField(page)).toBeEnabled();
     },
   },
-  'создание откажет, карандаш у A, «+»': {
+  'creation will fail, the pencil of A, "+"': {
     isRefused: true,
     act: async (page) => {
       await pencil(page, OTHER_DIAGRAM_ONE);
@@ -1303,7 +1313,7 @@ const LAST_ACT_WINS_CASES: Record<
 };
 
 for (const [name, row] of Object.entries(LAST_ACT_WINS_CASES)) {
-  test(`S-13: ${name}: действует последнее, лишней схемы нет`, async ({ page }) => {
+  test(`${name}: the last one wins, no extra schema`, async ({ page }) => {
     await openSecond(page);
 
     if (row.isRefused) {
@@ -1328,7 +1338,7 @@ for (const [name, row] of Object.entries(LAST_ACT_WINS_CASES)) {
     expect(await openName(page)).toBe(row.open ?? DIAGRAM_X);
 
     // After a refusal the focus stays where the click was
-    if (name === 'создание откажет, «+»') {
+    if (name === 'creation will fail, "+"') {
       await diagramNameField(page).focus();
     }
 
@@ -1380,7 +1390,10 @@ async function expectNodesApart(page: Page): Promise<void> {
   const isLeftOrRight = queueBox.x + queueBox.width <= box.x || box.x + box.width <= queueBox.x;
   const isAboveOrBelow = queueBox.y + queueBox.height <= box.y || box.y + box.height <= queueBox.y;
 
-  expect(isLeftOrRight || isAboveOrBelow, 'узлы рядом, а не друг на друге').toBe(true);
+  expect(
+    isLeftOrRight || isAboveOrBelow,
+    'the nodes are side by side, not on top of each other',
+  ).toBe(true);
 }
 
 async function expectUndone(page: Page, added: string[]): Promise<void> {
@@ -1401,7 +1414,7 @@ const DROPS_DURING_CREATION: Record<
     isRenamed?: true;
   }
 > = {
-  'Queue, поле имени A': {
+  'Queue, the name field of A': {
     act: async (page) => {
       await queue(page);
       await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
@@ -1409,7 +1422,7 @@ const DROPS_DURING_CREATION: Record<
     added: ['queue'],
     begun: 'field',
   },
-  'Queue, Service, поле имени A': {
+  'Queue, Service, the name field of A': {
     act: async (page) => {
       await queue(page);
       await getPaletteItem(page, 'service').click();
@@ -1418,7 +1431,7 @@ const DROPS_DURING_CREATION: Record<
     added: ['queue', 'service'],
     begun: 'field',
   },
-  'Queue, вопрос об удалении A': {
+  'Queue, the question about deleting A': {
     act: async (page) => {
       await queue(page);
       await trash(page, DIAGRAM_TWO);
@@ -1426,7 +1439,7 @@ const DROPS_DURING_CREATION: Record<
     added: ['queue'],
     begun: 'window',
   },
-  'перетащили Queue, вопрос об удалении A': {
+  'Queue dragged, the question about deleting A': {
     act: async (page) => {
       const at = await dragOver(page);
 
@@ -1438,7 +1451,7 @@ const DROPS_DURING_CREATION: Record<
     begun: 'window',
     isDragged: true,
   },
-  'Queue, окно экспорта': {
+  'Queue, the export dialog': {
     act: async (page) => {
       await queue(page);
       await byTestId(page, 'btn-export').click();
@@ -1447,7 +1460,7 @@ const DROPS_DURING_CREATION: Record<
     added: ['queue'],
     begun: 'window',
   },
-  'Queue, A переименовали, Enter': {
+  'Queue, A is renamed, Enter': {
     act: async (page) => {
       await queue(page);
       await enterName(page, DIAGRAM_TWO);
@@ -1456,7 +1469,7 @@ const DROPS_DURING_CREATION: Record<
     begun: '',
     isRenamed: true,
   },
-  'поле имени A, набрали «Нов», Queue': {
+  'the name field of A, "Нов" typed, Queue': {
     act: async (page) => {
       await rename(page, { from: DIAGRAM_TWO, to: 'Нов' });
       await queue(page);
@@ -1465,7 +1478,7 @@ const DROPS_DURING_CREATION: Record<
     begun: '',
     isRenamed: true,
   },
-  'второй «+», Queue': {
+  'a second "+", Queue': {
     act: async (page) => {
       await pressPlus(page);
       await queue(page);
@@ -1473,7 +1486,7 @@ const DROPS_DURING_CREATION: Record<
     added: ['queue'],
     begun: 'next',
   },
-  'поле имени A без правки, Queue': {
+  'the name field of A with no edit, Queue': {
     act: async (page) => {
       await pencil(page, DIAGRAM_TWO);
       await queue(page);
@@ -1482,7 +1495,7 @@ const DROPS_DURING_CREATION: Record<
     into: 'Z',
     begun: '',
   },
-  'Queue, поле имени A, Esc': {
+  'Queue, the name field of A, Esc': {
     act: async (page) => {
       await queue(page);
       await pencil(page, DIAGRAM_TWO);
@@ -1519,7 +1532,7 @@ async function expectBegun(page: Page, begun: string): Promise<void> {
 }
 
 for (const [name, row] of Object.entries(DROPS_DURING_CREATION)) {
-  test(`S-10: ${name}: узел ${row.into === undefined ? 'в X' : 'в Z'}`, async ({ page }) => {
+  test(`${name}: the node is ${row.into === undefined ? 'in X' : 'in Z'}`, async ({ page }) => {
     await start(page);
     await hold(page);
 
@@ -1570,17 +1583,17 @@ for (const [name, row] of Object.entries(DROPS_DURING_CREATION)) {
   });
 }
 
-for (const speed of ['без задержки', 'медленно']) {
-  test(`G-35: двойной щелчок по «+», ${speed}: создана и открыта одна схема`, async ({ page }) => {
+for (const speed of ['no delay', 'slow']) {
+  test(`a double click on "+", ${speed}: one schema is created and opened`, async ({ page }) => {
     await openSecond(page);
 
-    if (speed === 'медленно') {
+    if (speed === 'slow') {
       await hold(page);
     }
 
     await byTestId(page, 'create-schema').dblclick();
 
-    if (speed === 'медленно') {
+    if (speed === 'slow') {
       await waitParked(page);
       await release(page);
     }
@@ -1593,7 +1606,9 @@ for (const speed of ['без задержки', 'медленно']) {
   });
 }
 
-test('FR-8: «+» с клавиатуры до конца создания - второй «+», поле открылось', async ({ page }) => {
+test('"+" by keyboard before creation ends, then a second "+": the field opens', async ({
+  page,
+}) => {
   await openSecond(page);
   await hold(page);
   await byTestId(page, 'create-schema').press('Enter');
@@ -1612,22 +1627,22 @@ const CLOSED_BEFORE_END_CASES: Record<
   string,
   { begin(page: Page): Promise<unknown>; end(page: Page): Promise<unknown> }
 > = {
-  'поле имени': {
+  'name field': {
     begin: (page) => rename(page, { from: DIAGRAM_TWO, to: 'Нов' }),
     end: (page) => page.keyboard.press('Escape'),
   },
-  'вопрос об удалении': {
+  'delete question': {
     begin: (page) => trash(page, DIAGRAM_TWO),
     end: (page) => answerDelete(page, 'Cancel'),
   },
-  'окно экспорта': {
+  'export dialog': {
     begin: async (page) => {
       await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
     },
     end: (page) => page.keyboard.press('Escape'),
   },
-  'второй «+», за ним поле имени': {
+  'a second "+", then the name field': {
     begin: async (page) => {
       await pressPlus(page);
       await pencil(page, DIAGRAM_TWO);
@@ -1649,7 +1664,7 @@ async function expectAskedAndSaved(page: Page): Promise<void> {
 }
 
 for (const [name, row] of Object.entries(CLOSED_BEFORE_END_CASES)) {
-  test(`G-40: автосохранения нет, ${name} закрыли до конца создания: правка X на месте, уход спрашивает`, async ({
+  test(`no autosave, ${name} closed before creation ends: the edit of X is there, leaving asks`, async ({
     page,
   }) => {
     await start(page, { autosave: false });
@@ -1663,7 +1678,7 @@ for (const [name, row] of Object.entries(CLOSED_BEFORE_END_CASES)) {
     await row.end(page);
     await expect(anyDialog(page)).toHaveCount(0);
     expect(await onDisk(page)).toEqual([DIAGRAM_ONE, DIAGRAM_TWO]);
-    const own = name.startsWith('вопрос') || name.startsWith('окно') ? 1 : 0;
+    const own = name.startsWith('delete question') || name.startsWith('export dialog') ? 1 : 0;
 
     await release(page);
     await settled(page, [DIAGRAM_ONE, DIAGRAM_TWO, DIAGRAM_THREE]);
@@ -1678,7 +1693,7 @@ for (const [name, row] of Object.entries(CLOSED_BEFORE_END_CASES)) {
   });
 }
 
-test('G-39: вопрос о несохранённом встал над полем имени: ничего не записано, буквы и курсор прежние', async ({
+test('the unsaved changes question appears over the name field: nothing written, letters and cursor unchanged', async ({
   page,
 }) => {
   await start(page, { autosave: false, total: 3 });
@@ -1715,25 +1730,25 @@ const PRESS: Record<string, (page: Page) => Promise<unknown>> = {
     await byTestId(page, 'btn-settings').click();
     await expect(byTestId(page, 'settings-dialog')).toBeVisible();
   },
-  'список типов справа': async (page) => {
+  'the type list on the right': async (page) => {
     await byTestId(page, 'inspector-type').click();
     await expect(page.getByRole('listbox')).toBeVisible();
   },
-  'корзина другой схемы': async (page) => {
+  'the trash button of another schema': async (page) => {
     await trash(page, DIAGRAM_ONE);
     await expect(anyDialog(page)).toContainText(DIAGRAM_ONE);
   },
 };
 
 for (const [name, press] of Object.entries(PRESS)) {
-  for (const kind of ['новой схемы', 'переименования']) {
-    test(`G-39: нажатие мимо поля ${kind}, ${name}: название записано, открытое нажатием стоит`, async ({
+  for (const kind of ['new schema', 'rename']) {
+    test(`a press outside the ${kind} field, ${name}: the name is written, what the press opened stays`, async ({
       page,
     }) => {
       await start(page);
       await selectAlpha(page);
 
-      if (kind === 'новой схемы') {
+      if (kind === 'new schema') {
         await plusOpen(page);
       } else {
         await pencil(page, DIAGRAM_TWO);
@@ -1742,8 +1757,7 @@ for (const [name, press] of Object.entries(PRESS)) {
       await expect(diagramNameField(page)).toBeFocused();
       await page.keyboard.type('Нов');
       await press(page);
-      const list =
-        kind === 'новой схемы' ? [DIAGRAM_ONE, DIAGRAM_TWO, 'Нов'] : [DIAGRAM_ONE, 'Нов'];
+      const list = kind === 'new schema' ? [DIAGRAM_ONE, DIAGRAM_TWO, 'Нов'] : [DIAGRAM_ONE, 'Нов'];
 
       await expect.poll(() => onDisk(page)).toEqual(list);
       await pause(page, 300);
@@ -1753,7 +1767,7 @@ for (const [name, press] of Object.entries(PRESS)) {
   }
 }
 
-test('G-40: следующая новая схема после записанной X открывается как обычно', async ({ page }) => {
+test('the next new schema after the written X opens as usual', async ({ page }) => {
   await start(page, { autosave: false });
   await getPaletteItem(page, 'queue').click();
   await hold(page);

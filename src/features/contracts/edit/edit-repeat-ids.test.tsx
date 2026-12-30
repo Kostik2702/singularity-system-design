@@ -95,7 +95,7 @@ function trash(row: HTMLElement) {
   return within(row).getByRole('button', { name: /^Delete/ });
 }
 
-describe('повтор id части: действие попадает в свою строку (SSD-802)', () => {
+describe('a repeated part id: the action hits its own row', () => {
   const responses = () => ({
     responses: [
       { id: 'p', status: 200, description: 'ok' },
@@ -103,7 +103,7 @@ describe('повтор id части: действие попадает в св�
     ],
   });
 
-  it('карточки показывают каждая своё, правка и удаление второй не трогают первую', async () => {
+  it('each card shows its own, editing and removing the second leave the first', async () => {
     const store = webStore(responses());
     const user = await open(store);
 
@@ -119,7 +119,7 @@ describe('повтор id части: действие попадает в св�
     ]);
   });
 
-  it('строки таблицы: набор и «Выше» на второй строке с тем же id', async () => {
+  it('table rows: typing and "Move up" on the second row with the same id', async () => {
     const store = webStore({ body: [createField('p', 'a'), createField('p', 'b')] });
     const user = await open(store);
 
@@ -130,7 +130,7 @@ describe('повтор id части: действие попадает в св�
     expect(names('body')).toEqual(['b2', 'a']);
   });
 
-  it('карточка-повтор без блока тела: «Добавить поле» пишет в неё', async () => {
+  it('a repeat card without a body block: "Add field" writes into it', async () => {
     const store = webStore(responses());
     const user = await open(store);
 
@@ -143,7 +143,7 @@ describe('повтор id части: действие попадает в св�
     ]);
   });
 
-  it('автоповтор Enter на «Удалить» не нажимает кнопку', async () => {
+  it('key repeat of Enter on "Delete" does not press the button', async () => {
     const store = webStore({
       body: [createField('p', 'a'), createField('p', 'b')],
       ...responses(),
@@ -158,7 +158,7 @@ describe('повтор id части: действие попадает в св�
     }
   });
 
-  it('чтение: у строк с одним id разные ключи React', async () => {
+  it('reading: rows with one id have different React keys', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
@@ -193,7 +193,7 @@ describe('повтор id части: действие попадает в св�
   });
 });
 
-describe('набранное без ухода с поля при «Удалить» (SSD-802, FR-2)', () => {
+describe('typed text not yet left in its field at "Delete"', () => {
   const payload = (...ids: string[]) =>
     ids.map((id, i) => ({ ...createField(id, `f${i + 1}`), description: '' }));
   const descriptions = (store: EditorStore) =>
@@ -211,10 +211,10 @@ describe('набранное без ухода с поля при «Удалит
   }
 
   it.each([
-    ['разные id', ['a', 'b', 'c']],
-    ['один id', ['p', 'p', 'p']],
+    ['different ids', ['a', 'b', 'c']],
+    ['one id', ['p', 'p', 'p']],
   ])(
-    '%s: удаление соседа оставляет набранное у своей строки и в поле, и в данных',
+    '%s: removing a neighbour keeps the typed text in its row, both in the field and in the data',
     async (_name, ids) => {
       const { store } = await typeInSecond(ids);
 
@@ -228,9 +228,9 @@ describe('набранное без ухода с поля при «Удалит
   );
 
   it.each([
-    ['разные id', ['a', 'b', 'c']],
-    ['один id', ['p', 'p', 'p']],
-  ])('%s: удаление своей строки проходит без отказа и без следа', async (_name, ids) => {
+    ['different ids', ['a', 'b', 'c']],
+    ['one id', ['p', 'p', 'p']],
+  ])('%s: removing the own row goes without a refusal and leaves no trace', async (_name, ids) => {
     const { store } = await typeInSecond(ids);
 
     act(() => trash(tableRows('payload')[1]!).click());
@@ -241,8 +241,8 @@ describe('набранное без ухода с поля при «Удалит
   });
 });
 
-describe('повтор id контракта: группа считается от открытой записи (SSD-802, FR-10)', () => {
-  it('у первой записи нет чужой группы, есть предупреждение о другом описании', async () => {
+describe('a repeated contract id: the group is counted from the open record', () => {
+  it('the first record has no foreign group, it has a warning about a different description', async () => {
     const store = queueStore(
       [message('m2', { description: 'B' })],
       [message('m1', { description: 'A' }), message('m1', { description: 'B' })],
@@ -254,7 +254,7 @@ describe('повтор id контракта: группа считается о
   });
 });
 
-describe('repeated contract id: the "repeated message" note of the form is by place (SSD-820)', () => {
+describe('repeated contract id: the "repeated message" note of the form is by place', () => {
   const rows = () => [
     message('x', { name: 'F1' }),
     message('x', { name: 'F2' }),

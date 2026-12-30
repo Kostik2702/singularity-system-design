@@ -42,14 +42,14 @@ const UNKNOWN_AT: [string, unknown][] = [
   ['layout.edges.e_a.waypoints.0.x-kind', 'bend'],
 ];
 
-describe('П2: незнакомые поля схемы сохраняются при круге', () => {
+describe('unknown schema fields survive the round trip', () => {
   const out: unknown = JSON.parse(serializeSchema(mustParseSchema(UNKNOWN_FIELDS)));
 
   it.each(UNKNOWN_AT)('%s', (path, expected) => {
     expect(at(out, path)).toEqual(expected);
   });
 
-  it('и в разобранной модели они есть на всех уровнях (не только в тексте)', () => {
+  it('they are also present in the parsed model at every level (not only in the text)', () => {
     const model = mustParseSchema(UNKNOWN_FIELDS);
 
     for (const [path, expected] of UNKNOWN_AT) {
@@ -57,7 +57,7 @@ describe('П2: незнакомые поля схемы сохраняются �
     }
   });
 
-  it('порядок элементов массива внутри незнакомого поля не меняется', () => {
+  it('the order of array elements inside an unknown field does not change', () => {
     expect(at(out, 'nodes.0.x-meta.alpha')).toEqual([
       { k: 'b', n: 3 },
       { k: 'a', n: 1 },
@@ -69,7 +69,7 @@ describe('П2: незнакомые поля схемы сохраняются �
   });
 });
 
-describe('П2: незнакомое поле со скалярным массивом на каждом уровне', () => {
+describe('an unknown field holding a scalar array at every level', () => {
   // `prettier` would put a scalar array of a reference file on one line, so it is added in memory
   const SCALARS = [3, 1, 2, 'b', 'a', null, true, 0.5];
   const LEVELS = [
@@ -84,7 +84,7 @@ describe('П2: незнакомое поле со скалярным масси�
     'layout.edges.e_ws',
   ];
 
-  it.each(LEVELS)('уровень "%s"', (level) => {
+  it.each(LEVELS)('level "%s"', (level) => {
     const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as Record<
       string,
       unknown
@@ -100,7 +100,7 @@ describe('П2: незнакомое поле со скалярным масси�
     expect(out).toEqual(doc);
   });
 
-  it('props узла: произвольные значения не теряются (в том числе вложенные)', () => {
+  it('node props: arbitrary values are not lost (nested ones too)', () => {
     const doc = JSON.parse(readFixture('good', 'unicode-and-values.schema.json')) as unknown;
     const out: unknown = JSON.parse(serializeSchema(mustParseSchema(JSON.stringify(doc))));
 
@@ -112,7 +112,7 @@ describe('П2: незнакомое поле со скалярным масси�
   });
 });
 
-describe('П2: незнакомые поля переживают операции над другими частями схемы', () => {
+describe('unknown fields survive operations on other parts of the schema', () => {
   const base = mustParseSchema(UNKNOWN_FIELDS);
 
   const assertUnknownIntact = (model: unknown, except: string[] = []) => {
@@ -127,11 +127,11 @@ describe('П2: незнакомые поля переживают операци
     }
   };
 
-  it('переименование схемы', () => {
+  it('renaming the schema', () => {
     assertUnknownIntact(produce(base, (draft) => renameSchema(draft, 'Новое имя')));
   });
 
-  it('добавление узла', () => {
+  it('adding a node', () => {
     assertUnknownIntact(
       produce(base, (draft) =>
         addNode(draft, { id: 'n_new', type: 'cache', name: 'New', position: { x: 5, y: 6 } }),
@@ -139,21 +139,21 @@ describe('П2: незнакомые поля переживают операци
     );
   });
 
-  it('правка соседнего узла', () => {
+  it('editing a neighbouring node', () => {
     assertUnknownIntact(produce(base, (draft) => updateNode(draft, 'n_b', { name: 'B2' })));
   });
 
-  it('правка самого узла сохраняет его незнакомые поля', () => {
+  it('editing the node itself keeps its unknown fields', () => {
     assertUnknownIntact(
       produce(base, (draft) => updateNode(draft, 'n_a', { name: 'A2', type: 'cache' })),
     );
   });
 
-  it('правка связи сохраняет её незнакомые поля и незнакомые поля концов', () => {
+  it('editing an edge keeps its unknown fields and those of its ends', () => {
     assertUnknownIntact(produce(base, (draft) => updateEdge(draft, 'e_a', { name: 'renamed' })));
   });
 
-  it('перемещение узла сохраняет незнакомое поле его раскладки', () => {
+  it('moving a node keeps the unknown field of its layout', () => {
     const moved = produce(base, (draft) => moveNodes(draft, [{ id: 'n_a', x: 99, y: 98 }]));
 
     assertUnknownIntact(moved);
@@ -163,7 +163,7 @@ describe('П2: незнакомые поля переживают операци
     expect(at(out, 'layout.nodes.n_a.y')).toBe(98);
   });
 
-  it('удаление другого узла (вместе с его связью) не трогает остальное', () => {
+  it('removing another node (with its edge) leaves the rest alone', () => {
     assertUnknownIntact(
       produce(base, (draft) => removeNodes(draft, ['n_b'])),
       ['edges.0', 'nodes.1', 'layout.edges.e_a'],
@@ -171,21 +171,21 @@ describe('П2: незнакомые поля переживают операци
   });
 });
 
-describe('П2: поле с именем из Object.prototype не теряется и не ломает запись', () => {
+describe('a field named after an Object.prototype member is not lost and does not break the write', () => {
   // The specification does not limit the names of unknown fields; __proto__ is the exception and is refused
   const KEYS = ['constructor', 'toString', 'hasOwnProperty', 'valueOf'];
   const LEVELS: [string, string][] = [
-    ['схема', ''],
-    ['узел', 'nodes.0'],
-    ['props узла', 'nodes.1.props'],
-    ['связь', 'edges.0'],
-    ['конец связи', 'edges.0.from'],
-    ['раскладка', 'layout'],
-    ['позиция узла', 'layout.nodes.n_ui'],
+    ['schema', ''],
+    ['node', 'nodes.0'],
+    ['node props', 'nodes.1.props'],
+    ['edge', 'edges.0'],
+    ['edge end', 'edges.0.from'],
+    ['layout', 'layout'],
+    ['node position', 'layout.nodes.n_ui'],
   ];
   const CASES = KEYS.flatMap((key) => LEVELS.map(([label, level]) => [key, label, level] as const));
 
-  it.each(CASES)('поле %s на уровне «%s»', (key, _label, level) => {
+  it.each(CASES)('field %s at level "%s"', (key, _label, level) => {
     const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as RawRecord;
     const holder = level === '' ? doc : subtreeOf(doc, level);
 
@@ -207,7 +207,7 @@ describe('П2: поле с именем из Object.prototype не теряет�
     expect((Object.getOwnPropertyDescriptor(target, key)?.value as RawRecord).v).toBe(1);
   });
 
-  it('имена узлов и связей из Object.prototype годятся как id', () => {
+  it('node and edge names from Object.prototype work as ids', () => {
     const doc = JSON.parse(readFixture('good', 'chat-overview.schema.json')) as RawRecord;
     const text = JSON.stringify(doc)
       .replaceAll('n_ui', 'hasOwnProperty')
@@ -222,7 +222,7 @@ describe('П2: поле с именем из Object.prototype не теряет�
   });
 });
 
-describe('П2: ключ __proto__ отклоняется разбором (решение лида 2026-12-06)', () => {
+describe('the __proto__ key is rejected by parsing', () => {
   // A __proto__ in a JS object literal sets the prototype, so the key is inserted into the file text instead
   const SCHEMA_TEXT = readFixture('good', 'chat-overview.schema.json');
   const PROJECT_TEXT = readFixture('good', 'chat-app.project.json');
@@ -236,19 +236,19 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
   // Level, file text, expected path written by hand
   const CASES: [string, { kind: 'schema' | 'project'; text: string; path: string }][] = [
     [
-      'корень схемы',
+      'schema root',
       { kind: 'schema', text: withKey(SCHEMA_TEXT, '{\n  "formatVersion": 1,'), path: '__proto__' },
     ],
     [
-      'узел',
+      'node',
       { kind: 'schema', text: withKey(SCHEMA_TEXT, '"id": "n_ui",'), path: 'nodes[0].__proto__' },
     ],
     [
-      'связь',
+      'edge',
       { kind: 'schema', text: withKey(SCHEMA_TEXT, '"id": "e_ws",'), path: 'edges[0].__proto__' },
     ],
     [
-      'корень проекта',
+      'project root',
       {
         kind: 'project',
         text: withKey(PROJECT_TEXT, '{\n  "formatVersion": 1,'),
@@ -256,7 +256,7 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
       },
     ],
     [
-      'запись схемы',
+      'schema entry',
       {
         kind: 'project',
         text: withKey(PROJECT_TEXT, '"id": "sch_8fk2m1",'),
@@ -265,25 +265,28 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
     ],
   ];
 
-  it.each(CASES)('%s: ok=false, reserved_key с путём до ключа', (_level, { kind, text, path }) => {
-    expect(text).toContain('"__proto__"');
-    const result = appParse(kind, text);
+  it.each(CASES)(
+    '%s: ok=false, reserved_key with the path to the key',
+    (_level, { kind, text, path }) => {
+      expect(text).toContain('"__proto__"');
+      const result = appParse(kind, text);
 
-    expect(result.ok).toBe(false);
-    const errors = result.ok ? [] : result.errors;
+      expect(result.ok).toBe(false);
+      const errors = result.ok ? [] : result.errors;
 
-    expect(errors).toContainEqual(expect.objectContaining({ code: 'reserved_key', path }));
-  });
+      expect(errors).toContainEqual(expect.objectContaining({ code: 'reserved_key', path }));
+    },
+  );
 
   // Levels inside a nested object: the key is put in after parsing to plain JSON
   const NESTED: [string, string, string][] = [
-    ['props узла', 'nodes.1.props', 'nodes[1].props.__proto__'],
-    ['конец связи', 'edges.0.from', 'edges[0].from.__proto__'],
-    ['раскладка', 'layout', 'layout.__proto__'],
-    ['позиция узла', 'layout.nodes.n_ui', 'layout.nodes.n_ui.__proto__'],
+    ['node props', 'nodes.1.props', 'nodes[1].props.__proto__'],
+    ['edge end', 'edges.0.from', 'edges[0].from.__proto__'],
+    ['layout', 'layout', 'layout.__proto__'],
+    ['node position', 'layout.nodes.n_ui', 'layout.nodes.n_ui.__proto__'],
   ];
 
-  it.each(NESTED)('%s: ok=false, reserved_key с путём до ключа', (_level, where, path) => {
+  it.each(NESTED)('%s: ok=false, reserved_key with the path to the key', (_level, where, path) => {
     const doc = JSON.parse(SCHEMA_TEXT) as RawRecord;
 
     Object.defineProperty(subtreeOf(doc, where), '__proto__', {
@@ -303,13 +306,13 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
     expect(errors).toContainEqual(expect.objectContaining({ code: 'reserved_key', path }));
   });
 
-  it('контроль: тот же файл без ключа читается', () => {
+  it('control: the same file without the key is read', () => {
     expect(appParse('schema', SCHEMA_TEXT).ok).toBe(true);
     expect(appParse('project', PROJECT_TEXT).ok).toBe(true);
   });
 
   it.each(['proto', 'prototype', '__proto', 'proto__', '__PROTO__'])(
-    'соседнее имя %s не отклоняется и сохраняется',
+    'the neighbouring name %s is not rejected and is kept',
     (key) => {
       const doc = JSON.parse(SCHEMA_TEXT) as RawRecord;
 
@@ -326,10 +329,10 @@ describe('П2: ключ __proto__ отклоняется разбором (ре�
   );
 });
 
-describe('П2: незнакомые поля project.json', () => {
+describe('unknown project.json fields', () => {
   const text = readFixture('good', 'unknown-fields.project.json');
 
-  it('на верхнем уровне и в записи схемы', () => {
+  it('at the top level and in a schema entry', () => {
     const out: unknown = JSON.parse(serializeProject(mustParseProject(text)));
 
     expect(at(out, 'Zeta')).toBe(1);
@@ -342,10 +345,10 @@ describe('П2: незнакомые поля project.json', () => {
   });
 });
 
-describe('П3: узел и связь незнакомого типа', () => {
+describe('a node and an edge of an unknown type', () => {
   const text = readFixture('good', 'unknown-types.schema.json');
 
-  it('читаются и пишутся без потерь, типы и props сохранены дословно', () => {
+  it('are read and written without loss, types and props are kept verbatim', () => {
     const model = mustParseSchema(text);
 
     expect(model.nodes.map((node) => node.type)).toEqual([
@@ -366,7 +369,7 @@ describe('П3: узел и связь незнакомого типа', () => {
     expect(at(out, 'nodes.0.description')).toBe('Тип, которого нет в реестре');
   });
 
-  it('операции над соседними узлами не ломают узел незнакомого типа', () => {
+  it('operations on neighbouring nodes do not break a node of an unknown type', () => {
     const base = mustParseSchema(text);
     const after = produce(base, (draft) => {
       updateNode(draft, 'n_ok', { name: 'Renamed' });
@@ -380,7 +383,7 @@ describe('П3: узел и связь незнакомого типа', () => {
     expect(at(out, 'edges.0.type')).toBe('carrier-pigeon');
   });
 
-  it('реестр: незнакомый ключ даёт описание, а не исключение', () => {
+  it('registry: an unknown key gives a description, not an exception', () => {
     for (const key of ['quantum-bus', 'Service', 'toString', 'constructor', '__proto__', '']) {
       expect(isNodeTypeKey(key)).toBe(false);
       expect(() => getNodeType(key)).not.toThrow();
@@ -398,7 +401,7 @@ describe('П3: узел и связь незнакомого типа', () => {
     expect(getEdgeType('carrier-pigeon').label).toBe('carrier-pigeon');
   });
 
-  it('обобщённое описание не совпадает ни с одним известным типом', () => {
+  it('the generic description matches no known type', () => {
     const generic = getNodeType('quantum-bus');
 
     for (const key of NODE_TYPE_KEYS) {

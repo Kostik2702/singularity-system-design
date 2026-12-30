@@ -193,7 +193,7 @@ function startOverByWindow(one: Window): Promise<{ ok: boolean }> {
 }
 
 describe.each(KINDS)('[%s]', (kind) => {
-  describe('S-52 the entry of X was corrected in the middle: the result is where the entry points', () => {
+  describe('the entry of X was corrected in the middle: the result is where the entry points', () => {
     const cases: [
       string,
       string,
@@ -324,7 +324,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     });
   });
 
-  describe('S-53 the repeat is refused: what X had is on the disk, project.json is the other program’s', () => {
+  describe('the repeat is refused: what X had is on the disk, project.json is the other program’s', () => {
     const refusals: [string, string, WindowAct, string, (world: World) => Promise<void>][] = [
       ['rename', SCHEMA_X.file, renameByWindow, 'not_found', (world) => point(world, MOVED)],
       ['save', SCHEMA_X.file, saveByWindow, 'unsafe_path', (world) => point(world, '../x.json')],
@@ -440,7 +440,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     ['the contracts are written', writeContractsByWindow],
     ['the contracts are started over', startOverByWindow],
   ])(
-    'S-54 X was deleted with its contracts after the write, a namesake has x.json: %s',
+    'X was deleted with its contracts after the write, a namesake has x.json: %s',
     async (_label, act) => {
       const world = await createWorld(kind);
       const previous = await world.get(CONTRACTS_PATH_X);
@@ -474,7 +474,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     },
   );
 
-  describe('S-57 a rename, the path of X changed hands after its write: the file is as the other program left it', () => {
+  describe('a rename, the path of X changed hands after its write: the file is as the other program left it', () => {
     const giveToSchemaQ = async (world: World) => {
       await carry(world);
       await world.put(SCHEMA_X.file, toJsonText(schemaOf(SCHEMA_Q.id, SCHEMA_Q.name, 'work of Q')));
@@ -583,7 +583,7 @@ describe.each(KINDS)('[%s]', (kind) => {
   }
 
   it.each<[string, WindowAct]>([['save', saveByWindow]])(
-    'S-58 %s, window 2 deletes X with its files after the write, nobody takes the path',
+    '%s, window 2 deletes X with its files after the write, nobody takes the path',
     async (_name, act) => {
       const { world, one, result, then, fired } = await deletedByTwo(act);
 
@@ -608,7 +608,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     ['contracts', writeContractsByWindow, 'schema_not_found'],
     ['start over', startOverByWindow, 'schema_not_found'],
   ])(
-    'S-58 %s, window 2 deletes X with its files after the write, nobody takes the path',
+    '%s, window 2 deletes X with its files after the write, nobody takes the path',
     async (name, act, code) => {
       const { world, one, result, previous, then, fired } = await deletedByTwo(act);
 
@@ -638,7 +638,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     },
   );
 
-  describe('FR-7 the folder schemas/ cannot be listed when a free name is looked for: none is taken blindly', () => {
+  describe('the folder schemas/ cannot be listed when a free name is looked for: none is taken blindly', () => {
     const THIRD = toJsonText(schemaOf('sch_third', 'third', 'of the third'));
     const OF_SCHEMA_Q = toJsonText(schemaOf(SCHEMA_Q.id, SCHEMA_Q.name, 'of Q'));
     const lose = (world: World) =>
@@ -742,7 +742,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     });
   });
 
-  describe('С-09 the path of the contracts was corrected, a file of a newer format lies there: refused', () => {
+  describe('the path of the contracts was corrected, a file of a newer format lies there: refused', () => {
     const newerOf = (id: string) =>
       toJsonText({ ...contractsOf(id, '/theirs'), formatVersion: 99 });
 
@@ -805,7 +805,7 @@ describe.each(KINDS)('[%s]', (kind) => {
     ['saves X', saveByWindow],
     ['renames X', renameByWindow],
   ])(
-    'S-55 the contracts path of X is the schema file of Q, the entry of X is gone, the window %s',
+    'the contracts path of X is the schema file of Q, the entry of X is gone, the window %s',
     async (_label, act) => {
       const world = await createWorld(kind, [{ ...SCHEMA_X, hasContracts: false }, SCHEMA_Z]);
       const one = await world.open();
@@ -860,7 +860,7 @@ describe.each(KINDS)('[%s]', (kind) => {
 });
 
 describe.each(['disk', 'memory', 'memory that does not tell case'] as const)(
-  'S-52 only the case of the path of X was corrected, [%s]',
+  'only the case of the path of X was corrected, [%s]',
   (kind) => {
     it.each(
       [
@@ -928,7 +928,7 @@ describe.each(['disk', 'memory', 'memory that does not tell case'] as const)(
   },
 );
 
-describe('G-53 the contracts file of a path given away, at the moment it is cleaned up', () => {
+describe('the contracts file of a path given away, at the moment it is cleaned up', () => {
   const taken = async (world: World) => {
     const two = await world.open();
 
@@ -962,7 +962,7 @@ describe('G-53 the contracts file of a path given away, at the moment it is clea
   });
 });
 
-describe('G-54 the contracts path of X is of another schema and x.json is not there', () => {
+describe('the contracts path of X is of another schema and x.json is not there', () => {
   const ofSchemaQ: RawEntry = { id: SCHEMA_Q.id, file: CONTRACTS_PATH_X, name: SCHEMA_Q.name };
   const toSchemaQ = (world: World) =>
     world.edit((all) => [
@@ -1047,7 +1047,7 @@ it('the former file is left alone when another schema is inside by the end of th
   await world.healthy();
 });
 
-describe('G-57 the entry of X is gone by the second read: its file says what follows', () => {
+describe('the entry of X is gone by the second read: its file says what follows', () => {
   const lose = (world: World) =>
     world.edit((all) => all.filter((listedEntry) => listedEntry.id !== SCHEMA_X.id));
   const FOREIGN = toJsonText(schemaOf('sch_third', 'third'));
@@ -1190,7 +1190,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
   );
 
   it.each(PASS.flatMap((pass) => OPS.map(([op, act]) => [op, pass, act] as const)))(
-    '%s, %s, the path is given to Q with the entry gone: no pass more, Q is whole (FR-16)',
+    '%s, %s, the path is given to Q with the entry gone: no pass more, Q is whole',
     async (op, pass, act) => {
       const { world, one, file } = await losing(pass, async (losingWorld, at) => {
         await losingWorld.put(at, toJsonText(schemaOf(SCHEMA_Q.id, SCHEMA_Q.name, 'of Q')));
@@ -1282,7 +1282,7 @@ describe('G-57 the entry of X is gone by the second read: its file says what fol
   });
 });
 
-describe('FR-21 what the rollback of a rename finds in the file', () => {
+describe('what the rollback of a rename finds in the file', () => {
   it('X was copied to moved.json and repointed: the former file goes after the repeat, not before', async () => {
     const world = await memoryWorld();
     const one = await world.open();

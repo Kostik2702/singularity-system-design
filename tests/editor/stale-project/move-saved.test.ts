@@ -65,7 +65,7 @@ async function expectOpensAgain(stage: Stage, file: string) {
   expect(contracts).toMatchObject({ ok: true, value: { kind: 'ours', doc: docOf(stage) } });
 }
 
-describe('S-3 an edit of the contracts alone brings X back with its contracts', () => {
+describe('an edit of the contracts alone brings X back with its contracts', () => {
   it.each<[Place, boolean, string]>([
     ['gone', true, 'a field'],
     ['twin', true, 'a field'],
@@ -119,7 +119,7 @@ interface Saving {
   pair: object;
 }
 
-describe('S-4 a reversal, its undo and its redo are saved with both parts', () => {
+describe('a reversal, its undo and its redo are saved with both parts', () => {
   const reverseAndSave = async (stage: Stage) => {
     stage.reverse();
     await stage.save();
@@ -177,29 +177,26 @@ describe('S-4 a reversal, its undo and its redo are saved with both parts', () =
   });
 });
 
-it.each(PLACES)(
-  'S-5 an edit of the sheet brings back contracts nobody changed: %s',
-  async (place) => {
-    const stage = await edited();
+it.each(PLACES)('an edit of the sheet brings back contracts nobody changed: %s', async (place) => {
+  const stage = await edited();
 
-    await lose(stage, place);
-    const file = NEW_FILE[place];
+  await lose(stage, place);
+  const file = NEW_FILE[place];
 
-    stage.move(40);
-    await stage.save();
-    expectSaved(stage);
-    expect(await jsonAt(stage, contractsFileOf(file))).toEqual(docOf(stage));
-    expect((await stage.nodeOnDisk(file)).x).toBe(40);
-    await expectOpensAgain(stage, file);
-    const from = stage.storage.log.length;
+  stage.move(40);
+  await stage.save();
+  expectSaved(stage);
+  expect(await jsonAt(stage, contractsFileOf(file))).toEqual(docOf(stage));
+  expect((await stage.nodeOnDisk(file)).x).toBe(40);
+  await expectOpensAgain(stage, file);
+  const from = stage.storage.log.length;
 
-    stage.move(50);
-    await stage.save();
-    expectSaved(stage);
-    expect(writesOf(stage, contractsFileOf(file), from)).toBe(0);
-    expect((await stage.nodeOnDisk(file)).x).toBe(50);
-  },
-);
+  stage.move(50);
+  await stage.save();
+  expectSaved(stage);
+  expect(writesOf(stage, contractsFileOf(file), from)).toBe(0);
+  expect((await stage.nodeOnDisk(file)).x).toBe(50);
+});
 
 interface EmptyCase {
   make: () => Promise<Stage>;
@@ -207,7 +204,7 @@ interface EmptyCase {
   isFileThere: boolean;
 }
 
-describe('S-6 a contracts file appears only when there is something to write', () => {
+describe('a contracts file appears only when there is something to write', () => {
   const blank = async (extra: object = {}) => {
     const stage = await createStage();
 
@@ -275,7 +272,7 @@ describe('S-6 a contracts file appears only when there is something to write', (
   });
 });
 
-describe('S-7 the first return did not write project.json: the repeat brings the contracts', () => {
+describe('the first return did not write project.json: the repeat brings the contracts', () => {
   it.each<[Place, string, (stage: Stage) => void]>([
     ['gone', 'the sheet', (stage) => stage.move(40)],
     ['twin', 'the sheet', (stage) => stage.move(40)],
@@ -307,7 +304,7 @@ describe('S-7 the first return did not write project.json: the repeat brings the
   });
 });
 
-describe('S-13 an edit undone before the save does not bring X back', () => {
+describe('an edit undone before the save does not bring X back', () => {
   it.each<[boolean, string, (stage: Stage) => void]>([
     [true, 'a field', (stage) => stage.retitle('work')],
     [true, 'a reversal', (stage) => stage.reverse()],
@@ -339,7 +336,7 @@ interface Ordered {
   order: (from: number, stage: Stage, file: string) => void;
 }
 
-describe('S-14 an undo after the return leaves X in the project as it was before the edit', () => {
+describe('an undo after the return leaves X in the project as it was before the edit', () => {
   it.each<[Place, string, Ordered]>([
     [
       'gone',
@@ -407,7 +404,7 @@ interface TwoEdits {
   title: string;
 }
 
-describe('S-15 an edit between the writes of the return: the disk has what the screen shows', () => {
+describe('an edit between the writes of the return: the disk has what the screen shows', () => {
   it.each<[string, TwoEdits]>([
     [
       'a reversal',
@@ -473,7 +470,7 @@ describe('S-15 an edit between the writes of the return: the disk has what the s
   );
 });
 
-it('S-16 the reversal is undone between the writes and x.json is written no more: no half can be kept', async () => {
+it('the reversal is undone between the writes and x.json is written no more: no half can be kept', async () => {
   const stage = await edited();
 
   await takeOut(stage);
@@ -504,7 +501,7 @@ it('S-16 the reversal is undone between the writes and x.json is written no more
   expect(await pairAt(stage, SCHEMA_X.file)).toEqual(FORWARD);
 });
 
-it('S-28 the reversal is undone while the contracts wait for their refusal: no reversed view on the disk', async () => {
+it('the reversal is undone while the contracts wait for their refusal: no reversed view on the disk', async () => {
   const stage = await edited();
 
   await takeOut(stage);
@@ -527,7 +524,7 @@ it('S-28 the reversal is undone while the contracts wait for their refusal: no r
   }
 });
 
-it('S-17 X is taken out again and again: one pass a save', async () => {
+it('X is taken out again and again: one pass a save', async () => {
   const stage = await edited();
 
   await takeOut(stage);
@@ -559,7 +556,7 @@ it('S-17 X is taken out again and again: one pass a save', async () => {
 it.each<[Place, 'leave' | 'close']>([
   ['twin', 'leave'],
   ['gone', 'close'],
-])('S-21 the reversal in a schema of another window: %s, then %s', async (place, way) => {
+])('the reversal in a schema of another window: %s, then %s', async (place, way) => {
   const stage = await edited();
 
   await lose(stage, place);
@@ -587,7 +584,7 @@ it.each<[Place, 'leave' | 'close']>([
   expect(await stage.world.snap()).toEqual(before);
 });
 
-describe('S-27 the entry is gone and x.json has the marks of a merge: the edit loses no part (G-29)', () => {
+describe('the entry is gone and x.json has the marks of a merge: the edit loses no part', () => {
   const JUNK = '<<<<<<< HEAD\n{"id":"sch_x"}\n=======\n';
 
   it.each<[string, (stage: Stage) => void]>([
@@ -612,7 +609,7 @@ describe('S-27 the entry is gone and x.json has the marks of a merge: the edit l
   });
 });
 
-describe('S-40 the entry and x.json go after the contracts were written: both parts come back in one save', () => {
+describe('the entry and x.json go after the contracts were written: both parts come back in one save', () => {
   it.each<[string, (stage: Stage) => void, string, string[], object, string]>([
     [
       'a field',
@@ -665,7 +662,7 @@ describe('S-40 the entry and x.json go after the contracts were written: both pa
   });
 });
 
-describe('S-43 a reversal, the contracts are erased once: the repeat and the schema pass in one save', () => {
+describe('a reversal, the contracts are erased once: the repeat and the schema pass in one save', () => {
   it.each([
     [false, 'reverses', REVERSED],
     [true, 'undoes a saved reversal', FORWARD],

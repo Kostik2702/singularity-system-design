@@ -48,8 +48,8 @@ async function typeName(store: EditorStore, text: string) {
   return name;
 }
 
-describe('FR-98: закрытие окна и черновик Имени сообщения очереди (SSD-587)', () => {
-  it('группа > 1: сброс закрытия не вносит черновик и не стирает его из поля (до ответа на вопрос)', async () => {
+describe('closing the window and the draft of a queue message name', () => {
+  it('group of more than 1: the close flush neither commits the draft nor wipes it from the field', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
 
@@ -60,7 +60,7 @@ describe('FR-98: закрытие окна и черновик Имени соо
     expect(name.value).toBe('OrderCreatedX');
   });
 
-  it('группа 1: сброс закрытия вносит черновик (прежнее поведение)', async () => {
+  it('group of 1: the close flush commits the draft (the former behaviour)', async () => {
     const store = queueStore(false);
 
     await typeName(store, 'X');
@@ -69,7 +69,7 @@ describe('FR-98: закрытие окна и черновик Имени соо
   });
 });
 
-describe('FR-98: вопрос о закрытии окна забирает фокус у поля (SSD-587)', () => {
+describe('the question about closing the window takes focus from the field', () => {
   const outsideButton = () => {
     const button = document.createElement('button');
 
@@ -78,7 +78,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
     return button;
   };
 
-  it('группа > 1: пока окно спрашивает, уход фокуса и клик мимо не стирают черновик и не открывают вопрос', async () => {
+  it('group of more than 1: while the window asks, leaving and a click away keep the draft and ask nothing', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
 
@@ -92,7 +92,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
     expect(contractsOfEdge(store, 'e2')[0]!['name']).toBe('OrderCreated');
   });
 
-  it('«Отмена»: после снятия удержания черновик остаётся в поле, а следующий уход с поля спрашивает как обычно', async () => {
+  it('"Cancel": after the hold the draft stays in the field, and the next leaving asks as usual', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
 
@@ -106,7 +106,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
     expect(contractsOfEdge(store, 'e1')[0]!['name']).toBe('OrderCreated');
   });
 
-  it('вопрос «Переименовать?» уже открыт: диалог закрытия его не закрывает, пока окно спрашивает', async () => {
+  it('the "Rename?" question already open: the close dialog does not close it while the window asks', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
 
@@ -123,7 +123,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
     expect(name.value).toBe('OrderCreated');
   });
 
-  it('без вопроса о закрытии клик мимо при открытом вопросе «Переименовать?» по-прежнему возвращает значение', async () => {
+  it('without a close question a click away with "Rename?" open still restores the value', async () => {
     const store = queueStore(true);
     const name = await typeName(store, 'X');
 
@@ -132,7 +132,7 @@ describe('FR-98: вопрос о закрытии окна забирает фо
     expect(name.value).toBe('OrderCreated');
   });
 
-  it('группа 1: при удержании уход с поля вносит имя, как и раньше', async () => {
+  it('group of 1: during the hold leaving the field commits the name, as before', async () => {
     const store = queueStore(false);
 
     await typeName(store, 'X');

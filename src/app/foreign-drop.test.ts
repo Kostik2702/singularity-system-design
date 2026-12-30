@@ -76,7 +76,7 @@ function refusals(on: Element, types: readonly string[] | null): boolean[] {
 const REFUSED = [true, true];
 const LET_THROUGH = [false, false];
 
-describe('S-8 what is dropped and where decides', () => {
+describe('what is dropped and where decides', () => {
   beforeEach(() => installForeignDropGuard());
 
   const TEXT = ['text/plain'];
@@ -242,7 +242,7 @@ describe('S-8 what is dropped and where decides', () => {
   });
 });
 
-describe('S-13 the guard depends neither on the screen nor on other handlers', () => {
+describe('the guard depends neither on the screen nor on other handlers', () => {
   /** A file is refused on the place; a text for the field next to it is not. */
   const expectGuard = (place: Element) => {
     const field = put('<input>').querySelector('input')!;
@@ -318,7 +318,7 @@ describe('S-13 the guard depends neither on the screen nor on other handlers', (
   });
 });
 
-describe('S-13 main.tsx installs the guard everywhere, before the first drawing', () => {
+describe('main.tsx installs the guard everywhere, before the first drawing', () => {
   const seen: { atRender: boolean[] | null } = { atRender: null };
 
   beforeEach(() => {

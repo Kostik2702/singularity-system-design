@@ -284,7 +284,7 @@ async function ukrainianControl(page: Page, scope: Scope, name: string): Promise
   expect(foreignIn(text).length).toBeGreaterThan(CONTRACTS.length);
 }
 
-test('X20 (S-1): язык сменился, пока ждали файл подписей контрактов, - весь файл английский', async ({
+test('the language changes while the contract labels file is awaited: the whole file is English', async ({
   page,
 }) => {
   let release!: () => void;
@@ -312,7 +312,7 @@ test('X20 (S-1): язык сменился, пока ждали файл под�
   await ukrainianControl(page, 'currentDiagram', 's1.md');
 });
 
-test('X21 (S-2): язык сменился посреди выгрузки проекта в Markdown - все файлы и index.md английские', async ({
+test('the language changes midway through a Markdown project export: all files and index.md are English', async ({
   page,
 }) => {
   await open(page, [3]);
@@ -369,11 +369,11 @@ function speakAtSheets(page: Page, plan: Record<number, Language>): Promise<void
 }
 
 for (const [id, format, plan, last] of [
-  ['X22 (S-3)', 'svg', { 2: 'uk' }, 'uk'],
-  ['X22 (S-3)', 'png', { 2: 'uk' }, 'uk'],
-  ['X23', 'svg', { 2: 'uk', 3: 'ru' }, 'ru'],
+  ['one switch', 'svg', { 2: 'uk' }, 'uk'],
+  ['one switch', 'png', { 2: 'uk' }, 'uk'],
+  ['two switches', 'svg', { 2: 'uk', 3: 'ru' }, 'ru'],
 ] as const) {
-  test(`${id}: ${format}, смена языка на листах ${Object.keys(plan).join(' и ')} из трёх - файлы до байта прежние, экран на новом языке`, async ({
+  test(`${id}: ${format}, language switch on sheets ${Object.keys(plan).join(' and ')} of three: same bytes, screen in the new language`, async ({
     page,
   }) => {
     await open(page);
@@ -431,7 +431,7 @@ for (const [id, format, plan, last] of [
   });
 }
 
-test('X24 (S-4): украинский файл контрактов не пришёл - английской выгрузке он не нужен', async ({
+test('the Ukrainian contracts file does not arrive: the English export does not need it', async ({
   page,
 }) => {
   const uk = await gate(page, 'contracts', 'uk');
@@ -459,7 +459,7 @@ test('X24 (S-4): украинский файл контрактов не при�
   expect(uk.reads()).toBeGreaterThan(0);
 });
 
-test('X25 (S-5): контракты не прочитались после смены языка - отказ целиком украинский, файлов нет', async ({
+test('contracts fail to load after a language change: the refusal is all Ukrainian, with no files', async ({
   page,
 }) => {
   await open(page, [2]);
@@ -482,7 +482,7 @@ test('X25 (S-5): контракты не прочитались после см�
   expect(await stored(page, '.md')).toEqual([]);
 });
 
-test('X26: язык сменился при открытом окне до нажатия - выгрузка на новом языке', async ({
+test('the language changes with the dialog open before the press: the export is in the new language', async ({
   page,
 }) => {
   await open(page, [1]);

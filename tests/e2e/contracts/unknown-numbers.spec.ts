@@ -116,10 +116,7 @@ function expectNumbersTwice(text: string): void {
   }
 }
 
-test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the file', async ({
-  page,
-  context,
-}) => {
+test('the detail and the clipboard have the numbers of the file', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openWith(page, [NEIGHBOUR, SOAP]);
 
@@ -137,7 +134,7 @@ test('S-7, S-1, S-4, S-5: the detail and the clipboard have the numbers of the f
   await expectNoMark(page);
 });
 
-test('S-7, S-1, S-4, S-5: the file has the numbers after every step', async ({ page }) => {
+test('the file has the numbers after every step', async ({ page }) => {
   const { contractsPath, file } = await openWith(page, [NEIGHBOUR, SOAP]);
 
   await setAutosave(page, { isOn: true });
@@ -187,7 +184,7 @@ test('S-7, S-1, S-4, S-5: the file has the numbers after every step', async ({ p
   await expect(block).toHaveText(pretty(SOAP));
 });
 
-test('S-2: a number in the place of a known part: «unknown form», no «Edit», the number is shown and stays in the file', async ({
+test('a number in the place of a known part: "unknown form", no "Edit", the number is shown and stays in the file', async ({
   page,
 }) => {
   const base = (id: string, form: string) => ({ id, form, title: `T-${id}` });
@@ -233,7 +230,7 @@ test('S-2: a number in the place of a known part: «unknown form», no «Edit»,
   );
 });
 
-test('S-13: numbers in the place of the texts: «New contract», the filter and the spec do not know them', async ({
+test('numbers in the place of the texts: "New contract", the filter and the spec do not know them', async ({
   page,
 }) => {
   const soap = {
@@ -308,7 +305,7 @@ test('a reversed edge, a deleted node and undo keep the numbers of a known form'
   await expect(row(page, 'Known')).toHaveCount(1);
 });
 
-test('S-11: a file with the key of the mark: the panel of a damaged file without its name, the bytes stay, «Start over» copies them', async ({
+test('a file with the key of the mark: a damaged file panel without its name, bytes stay, "Start over" copies them', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, promised());
@@ -334,7 +331,7 @@ test('S-11: a file with the key of the mark: the panel of a damaged file without
   expect(await fileText(page, contractsPath)).toBe(fileOf(id, {}));
 });
 
-test('S-10: a version of 20 digits is a newer version: no «Start over», the bytes stay', async ({
+test('a version of 20 digits is a newer version: no "Start over", the bytes stay', async ({
   page,
 }) => {
   const { contractsPath } = await openWorld(page, promised());

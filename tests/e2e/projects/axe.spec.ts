@@ -17,7 +17,7 @@ import {
   expectTheme,
 } from './support';
 
-test('A4 контроль: сканер видит нарушение на экране проектов (кнопка без имени)', async ({
+test('control: the scanner sees a violation on the projects screen (a button without a name)', async ({
   page,
 }) => {
   await gotoProjects(page);
@@ -36,7 +36,9 @@ test('A4 контроль: сканер видит нарушение на эк�
 });
 
 for (const theme of THEMES) {
-  test(`A1: экран проектов, тема ${theme}: нет serious/critical`, async ({ page }, info) => {
+  test(`projects screen, ${theme} theme: no serious or critical violations`, async ({
+    page,
+  }, info) => {
     await gotoProjects(page);
     await createProject(page, 'Chat'); // A row of the list must be scanned too
     await backToProjects(page);
@@ -60,7 +62,7 @@ for (const theme of THEMES) {
     expect(blocking.length, describeViolations(blocking)).toBe(0);
   });
 
-  test(`A2: редактор с узлами и связью, тема ${theme}: нет serious/critical`, async ({
+  test(`editor with nodes and an edge, ${theme} theme: no serious or critical violations`, async ({
     page,
   }, info) => {
     await gotoProjects(page);
@@ -87,7 +89,7 @@ for (const theme of THEMES) {
   });
 
   for (const language of LANGUAGES) {
-    test(`A3: окно настроек, тема ${theme}, язык ${language}: нет serious/critical`, async ({
+    test(`settings dialog, ${theme} theme, language ${language}: no serious or critical violations`, async ({
       page,
     }) => {
       await gotoProjects(page);
@@ -102,7 +104,7 @@ for (const theme of THEMES) {
         violation.nodes.some((node) => JSON.stringify(node.target).includes('settings-done')),
       );
 
-      expect(isScanned, 'окно настроек не попало в область сканирования').toBe(true);
+      expect(isScanned, 'the settings dialog is outside the scanned area').toBe(true);
       expect(blocking.length, describeViolations(blocking)).toBe(0);
     });
   }

@@ -78,8 +78,8 @@ async function closeAnswering(page: Page, answer: 'stay' | 'leave'): Promise<str
   return seen;
 }
 
-test.describe('FR-98, веб: черновик группы > 1 и вопрос beforeunload', () => {
-  test('W1 группа 2, «Остаться»: текст в поле, фокус в поле, вопроса «Переименовать?» нет, файл C прежний; Tab — вопрос', async ({
+test.describe('web: a draft of a group > 1 and the beforeunload question', () => {
+  test('group 2, "Stay": text and focus stay in the field, no "Rename?" question, file C unchanged; Tab asks', async ({
     page,
   }) => {
     const contractsPath = await typed(page, { edgeId: 'e_oq', isSchemaDirty: true });
@@ -100,7 +100,7 @@ test.describe('FR-98, веб: черновик группы > 1 и вопрос 
     await expect(nameField(page)).toHaveValue('OrderCreatedX');
   });
 
-  test('W2 группа 2, «Покинуть» (перезагрузка): черновик в файл C не попал', async ({ page }) => {
+  test('group 2, "Leave" (reload): the draft did not get into file C', async ({ page }) => {
     const contractsPath = await typed(page, { edgeId: 'e_oq', isSchemaDirty: true });
     const dialogs = await closeAnswering(page, 'leave');
 
@@ -112,7 +112,7 @@ test.describe('FR-98, веб: черновик группы > 1 и вопрос 
     ]);
   });
 
-  test('W3 группа 1, «Остаться»: имя внесено до вопроса (лист «не сохранено»), текст в поле; Ctrl+Z откатывает', async ({
+  test('group 1, "Stay": the name is applied before the question (sheet unsaved), text in the field; Ctrl+Z undoes', async ({
     page,
   }) => {
     const contractsPath = await typed(page, { edgeId: 'e_iq', isSchemaDirty: false });

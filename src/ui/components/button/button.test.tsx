@@ -80,7 +80,7 @@ function hovered(rules: Rules, element: Element) {
 }
 
 describe('Button', () => {
-  it('вызывает обработчик по клику', async () => {
+  it('calls the handler on click', async () => {
     const onClick = vi.fn();
 
     render(<Button onClick={onClick}>Save</Button>);
@@ -88,7 +88,7 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('выключенная кнопка не вызывает обработчик', async () => {
+  it('a disabled button does not call the handler', async () => {
     const onClick = vi.fn();
 
     render(
@@ -105,7 +105,7 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('настоящий button с type=button по умолчанию, пробрасывает ref и атрибуты', () => {
+  it('a real button with type=button by default, forwards the ref and attributes', () => {
     const ref = createRef<HTMLButtonElement>();
 
     render(
@@ -123,14 +123,14 @@ describe('Button', () => {
     expect(screen.getByTestId('d').getAttribute('type')).toBe('button');
   });
 
-  it('высота 30 (h-control-sm); jsdom не считает вёрстку, размер закреплён именем токена', () => {
+  it('height 30 (h-control-sm); jsdom does no layout, so the size is pinned by the token name', () => {
     render(<Button>Go</Button>);
     expect(screen.getByRole('button').classList.contains('h-control-sm')).toBe(true);
   });
 
   // The only place that pins the parts of the focus ring; other components are compared with the focusRing export.
   // jsdom draws no ring: tests/e2e/design-system/keyboard.spec.ts catches the drawn one.
-  it('кольцо фокуса: контур 2px на токене accent при focus-visible и в галерее (data-preview-focus)', () => {
+  it('focus ring: 2px accent token outline on focus-visible and in the gallery (data-preview-focus)', () => {
     const tokens = focusRing.split(' ');
 
     expect(tokens).toContain('focus-visible:outline-2');
@@ -138,7 +138,7 @@ describe('Button', () => {
     expect(tokens).toContain('outline-accent');
   });
 
-  it('кнопка получает кольцо фокуса из общего focusRing', () => {
+  it('the button gets its focus ring from the shared focusRing', () => {
     render(<Button>Go</Button>);
     const { classList } = screen.getByRole('button');
 
@@ -147,7 +147,7 @@ describe('Button', () => {
     }
   });
 
-  it('фокус переходит на кнопку клавишей Tab, на выключенную - нет', async () => {
+  it('Tab moves focus to the button, but not to a disabled one', async () => {
     render(
       <>
         <Button disabled>Off</Button>
@@ -220,7 +220,7 @@ describe('Button', () => {
   );
 
   it.each(variants)(
-    'вариант %s: свои классы из buttonVariantClass, кнопка остаётся рабочей',
+    'variant %s: its own classes from buttonVariantClass, the button stays usable',
     async (variant) => {
       const onClick = vi.fn();
 
@@ -240,7 +240,7 @@ describe('Button', () => {
     },
   );
 
-  it('полужирное начертание (font-semibold, вес 600) только у primary', () => {
+  it('only primary is semibold (font-semibold, weight 600)', () => {
     for (const variant of variants) {
       const { unmount } = render(<Button variant={variant}>V</Button>);
 
@@ -251,7 +251,7 @@ describe('Button', () => {
     }
   });
 
-  it('варианты различаются между собой и отсутствие variant равно default', () => {
+  it('variants differ from each other, and no variant equals default', () => {
     const classes = variants.map((variant) => {
       const { unmount } = render(<Button variant={variant}>V</Button>);
       const className = screen.getByRole('button').className;
@@ -266,7 +266,7 @@ describe('Button', () => {
     expect(screen.getByRole('button').className).toBe(classes[variants.indexOf('default')]);
   });
 
-  it('size xs и radius sm: свои классы вместо переопределений, классов размера по умолчанию нет', () => {
+  it('size xs and radius sm: own classes instead of overrides, no default size classes', () => {
     render(
       <Button size="xs" radius="sm">
         Fit

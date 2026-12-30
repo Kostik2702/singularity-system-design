@@ -17,8 +17,8 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe('SSD-361: focus on entry (A-18)', () => {
-  it('F-1: every project is broken — focus goes to "New project", not to a disabled row and not to body', async () => {
+describe('focus on entry', () => {
+  it('every project is broken: focus goes to "New project", not to a disabled row and not to body', async () => {
     const storage = new MemoryStorage();
 
     for (const dir of ['a-broken', 'b-broken']) {

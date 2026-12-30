@@ -36,11 +36,11 @@ async function panelText(page: Page, world: World & { raw: string }): Promise<st
 const HEAD = '{"formatVersion":1,"schemaId":"x"';
 // The expected line is counted by hand: the 1-based line of the first character that breaks the JSON.
 const JSON_CASES: [string, string, number][] = [
-  ['LF, строка 3', `{\n"formatVersion":1,\n"schemaId":"x",,\n"edges":{}\n}`, 3],
-  ['CRLF, строка 3', `{\r\n"formatVersion":1,\r\n"schemaId":"x",,\r\n"edges":{}\r\n}`, 3],
-  ['1-я строка', `{,"formatVersion":1}`, 1],
-  ['обрыв в конце, строка 3', `{"formatVersion":1,\n"schemaId":"x",\n"edges":{`, 3],
-  ['строка 6 (CRLF, мусор после значения)', `{\r\n"a":1,\r\n"b":2\r\n}\r\n\r\nx`, 6],
+  ['LF, line 3', `{\n"formatVersion":1,\n"schemaId":"x",,\n"edges":{}\n}`, 3],
+  ['CRLF, line 3', `{\r\n"formatVersion":1,\r\n"schemaId":"x",,\r\n"edges":{}\r\n}`, 3],
+  ['line 1', `{,"formatVersion":1}`, 1],
+  ['cut off at the end, line 3', `{"formatVersion":1,\n"schemaId":"x",\n"edges":{`, 3],
+  ['line 6 (CRLF, junk after the value)', `{\r\n"a":1,\r\n"b":2\r\n}\r\n\r\nx`, 6],
 ];
 const LANGUAGE = {
   en: [
@@ -61,7 +61,7 @@ const LANGUAGE = {
 } as const;
 
 for (const [language, [locale, json, shape]] of Object.entries(LANGUAGE)) {
-  test.describe(`язык ${language}`, () => {
+  test.describe(`language ${language}`, () => {
     test.use({ locale });
 
     for (const [name, raw, line] of JSON_CASES) {
@@ -76,7 +76,7 @@ for (const [language, [locale, json, shape]] of Object.entries(LANGUAGE)) {
       });
     }
 
-    test('корень файла — массив: без скобок и «$»', async ({ page }) => {
+    test('the file root is an array: no brackets and no "$"', async ({ page }) => {
       const text = await panelText(page, counted('[]'));
 
       expect(text).toContain(shape);
@@ -84,7 +84,7 @@ for (const [language, [locale, json, shape]] of Object.entries(LANGUAGE)) {
       expect(text).not.toMatch(/must be a JSON object/);
     });
 
-    test('форма с местом: edges — массив', async ({ page }) => {
+    test('the form with a location: edges is an array', async ({ page }) => {
       const text = await panelText(page, counted(`${HEAD},"edges":[]}`));
 
       console.log(`SHAPE-AT ${language}: ${text}`);
@@ -94,10 +94,10 @@ for (const [language, [locale, json, shape]] of Object.entries(LANGUAGE)) {
   });
 }
 
-test.describe('axe и сырой текст', () => {
+test.describe('axe and raw text', () => {
   test.use({ locale: 'en-US' });
 
-  test('axe панели: serious/critical 0', async ({ page }) => {
+  test('panel axe: serious/critical 0', async ({ page }) => {
     await panelText(page, counted(JSON_CASES[0]![1]));
     const result = await new AxeBuilder({ page }).analyze();
     const bad = result.violations.filter(
@@ -109,7 +109,7 @@ test.describe('axe и сырой текст', () => {
   });
 });
 
-test.describe('FR-85 стрелка', () => {
+test.describe('the arrow', () => {
   test.use({ locale: 'en-US' });
 
   for (const [type, arrow] of [

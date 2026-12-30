@@ -113,12 +113,12 @@ function parse() {
   return result.data;
 }
 
-describe('SSD-175: ключи из Object.prototype', () => {
-  it('круг байт в байт: id связи/узла toString/valueOf/hasOwnProperty, незнакомые поля с именами constructor, hasOwnProperty, toString, valueOf', () => {
+describe('keys from Object.prototype', () => {
+  it('round trip byte for byte: edge/node ids and unknown fields named toString, valueOf, hasOwnProperty, constructor', () => {
     expect(serializeSchema(parse())).toBe(HAND);
   });
 
-  it('модель держит незнакомые поля как собственные свойства', () => {
+  it('the model holds unknown fields as own properties', () => {
     const parsed = parse();
     const record = parsed.layout.edges['toString'] as Record<string, unknown>;
 
@@ -135,7 +135,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
     expect(Object.hasOwn(parsed.layout.edges, 'hasOwnProperty')).toBe(true);
   });
 
-  it('setEdgeWaypoints на связи toString с записью: незнакомые поля те же, изломы заменены', () => {
+  it('setEdgeWaypoints on edge toString with an entry: unknown fields are the same, bends are replaced', () => {
     const next = produce(parse(), (draft) => setEdgeWaypoints(draft, 'toString', [{ x: 9, y: 9 }]));
     const out = serializeSchema(next);
 
@@ -147,7 +147,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
     );
   });
 
-  it('setEdgeWaypoints на связи без записи (id hasOwnProperty): создаёт собственную запись, прототип чист', () => {
+  it('setEdgeWaypoints on an edge with no entry (id hasOwnProperty): creates an own entry, the prototype is clean', () => {
     const base = parse();
     // Drops the layout entry of the link 'hasOwnProperty'
     const noEntry = produce(base, (draft) => {
@@ -172,7 +172,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
     expect(serializeSchema(parseOk(serializeSchema(made)))).toBe(serializeSchema(made));
   });
 
-  it('запись у edge toString при пустом списке остаётся с незнакомыми полями', () => {
+  it('the entry of edge toString with an empty list stays with its unknown fields', () => {
     const out = JSON.parse(
       serializeSchema(produce(parse(), (draft) => setEdgeWaypoints(draft, 'toString', []))),
     );
@@ -181,7 +181,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
     expect(out.layout.edges.toString.constructor).toBe('c');
   });
 
-  it('контроль: __proto__ как незнакомый ключ записи отклоняется (решение формата), а не теряется молча', () => {
+  it('control: __proto__ as an unknown key of an entry is rejected (a format decision), not silently lost', () => {
     const doc = JSON.parse(HAND);
     const text = JSON.stringify(doc).replace('"__defineGetter__":1', '"__proto__":1');
 
@@ -191,7 +191,7 @@ describe('SSD-175: ключи из Object.prototype', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('SSD-190: id связи constructor и prototype отклоняются (reserved_id), а те же имена как незнакомые поля записи проходят', () => {
+  it('edge ids constructor and prototype are rejected (reserved_id), but pass as unknown field names of an entry', () => {
     for (const id of ['constructor', 'prototype']) {
       const bad = HAND.replace('"id": "hasOwnProperty"', `"id": ${JSON.stringify(id)}`);
 
@@ -223,7 +223,7 @@ function parseOk(text: string) {
   return result.data;
 }
 
-describe('SSD-175: числа и юникод в изломах и незнакомых полях', () => {
+describe('numbers and Unicode in bends and unknown fields', () => {
   const doc = (waypoints: unknown, extra: Record<string, unknown> = {}) => `{
   "formatVersion": 1,
   "id": "sch_num1",
@@ -262,7 +262,7 @@ describe('SSD-175: числа и юникод в изломах и незнак�
 }
 `;
 
-  it('крайние числа: 1e21, 5e-324, большие целые, отрицательные, 0.1 — круг байт в байт', () => {
+  it('extreme numbers: 1e21, 5e-324, large integers, negatives, 0.1: round trip byte for byte', () => {
     const text = doc([
       { x: 1e21, y: 5e-324 },
       { x: -1e21, y: 123456789012345680000 },
@@ -273,7 +273,7 @@ describe('SSD-175: числа и юникод в изломах и незнак�
     expect(serializeSchema(parseOk(text))).toBe(text);
   });
 
-  it('юникод в ключах и значениях незнакомых полей: одиночный суррогат, управляющие, U+2028, эмодзи', () => {
+  it('Unicode in keys and values of unknown fields: a lone surrogate, control characters, U+2028, emoji', () => {
     // The insertion order is the expected order by code units
     const extra: Record<string, unknown> = {};
 

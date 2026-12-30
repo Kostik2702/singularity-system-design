@@ -40,7 +40,7 @@ for (const [button, trail, field] of [
   ['Открыть на связи Order Service — Orders Queue', 'Order Service → Orders Queue', 'pub_two'],
   ['Открыть на связи Orders Queue — Billing', 'Orders Queue → Billing', 'read_two'],
 ] as const) {
-  test(`S-1, S-2, S-8 повтор id в цепочке: «${button}»`, async ({ page }) => {
+  test(`a repeated id in a chain: "${button}"`, async ({ page }) => {
     const noise: string[] = [];
 
     page.on('console', (message) => {

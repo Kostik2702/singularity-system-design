@@ -26,7 +26,7 @@ function Controlled({ onChange }: { onChange?: (value: boolean) => void }) {
 }
 
 describe('Switch', () => {
-  it('роль switch и aria-checked отражают значение', async () => {
+  it('the switch role and aria-checked reflect the value', async () => {
     render(<Controlled />);
     const element = screen.getByRole('switch', { name: 'Snap' });
 
@@ -35,7 +35,7 @@ describe('Switch', () => {
     expect(element.getAttribute('aria-checked')).toBe('true');
   });
 
-  it('меняет значение пробелом', async () => {
+  it('Space changes the value', async () => {
     const onChange = vi.fn();
 
     render(<Controlled onChange={onChange} />);
@@ -47,7 +47,7 @@ describe('Switch', () => {
     expect(onChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('выключенный переключатель не меняет значение и не зовёт обработчик', async () => {
+  it('a disabled switch does not change the value or call the handler', async () => {
     const onCheckedChange = vi.fn();
 
     render(<Switch aria-label="Snap" disabled checked={false} onCheckedChange={onCheckedChange} />);
@@ -61,7 +61,7 @@ describe('Switch', () => {
     expect((element as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('сфокусированный клавишей переключатель в :focus-visible и несёт общее кольцо focusRing', async () => {
+  it('a switch focused by keyboard is :focus-visible and has the shared focusRing', async () => {
     render(<Switch aria-label="Snap" />);
     await userEvent.tab();
     const element = screen.getByRole('switch');
@@ -74,7 +74,7 @@ describe('Switch', () => {
     }
   });
 
-  it('обычный размер 36x20 с ползунком 16 и сдвигом 18', () => {
+  it('the regular size is 36x20 with a 16 thumb and an 18 shift', () => {
     render(<Switch aria-label="Snap" />);
     const element = screen.getByRole('switch');
 
@@ -91,7 +91,7 @@ describe('Switch', () => {
     expect(element.classList.contains('h-4')).toBe(false);
   });
 
-  it('малый размер 30x16 с ползунком 12 и сдвигом 16, остальное как у обычного', () => {
+  it('the small size is 30x16 with a 12 thumb and a 16 shift, the rest as the regular one', () => {
     render(<Switch aria-label="Snap" size="sm" />);
     const element = screen.getByRole('switch');
 
@@ -118,7 +118,7 @@ describe('Switch', () => {
     }
   });
 
-  it('малый переключатель так же меняет значение и принимает className', async () => {
+  it('a small switch changes the value the same way and accepts className', async () => {
     const onCheckedChange = vi.fn();
 
     render(
@@ -131,7 +131,7 @@ describe('Switch', () => {
     expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
-  it('у малого есть невидимая область нажатия 24 px по высоте, у обычного нет', () => {
+  it('a small one has an invisible 24 px tall hit area, a regular one does not', () => {
     const { unmount } = render(<Switch aria-label="Snap" size="sm" />);
     const smallSwitch = screen.getByRole('switch');
 
@@ -148,7 +148,7 @@ describe('Switch', () => {
     }
   });
 
-  it('рамка нового цвета только в выключенном положении, внутренней тенью', () => {
+  it('the new colour border is only in the off position, as an inset shadow', () => {
     render(<Switch aria-label="Snap" />);
     const classes = screen.getByRole('switch').className.split(' ');
     const off = 'data-[state=unchecked]';
@@ -168,7 +168,7 @@ describe('Switch', () => {
 
   // `jsdom` does not compute CSS: the mode classes and the attributes their selectors pick are compared.
   it.each(['md', 'sm'] as const)(
-    'высокая контрастность, %s: рамка, дорожка и кружок системными цветами',
+    'high contrast, %s: border, track and thumb in system colours',
     (size) => {
       render(<Switch aria-label="Snap" size={size} />);
       const element = screen.getByRole('switch');
@@ -209,7 +209,7 @@ describe('Switch', () => {
     { checked: false, disabled: true },
     { checked: true, disabled: true },
   ])(
-    'кнопка и кружок несут атрибуты своего состояния: checked $checked, disabled $disabled',
+    'the button and thumb carry their state attributes: checked $checked, disabled $disabled',
     ({ checked, disabled }) => {
       render(<Switch aria-label="Snap" checked={checked} disabled={disabled} />);
       const element = screen.getByRole('switch') as HTMLButtonElement;
@@ -225,7 +225,7 @@ describe('Switch', () => {
   );
 });
 
-describe('Switch under a held Enter (SSD-921)', () => {
+describe('Switch under a held Enter', () => {
   it.each([5, 6])('toggles once, whatever the number of repeats (%i)', async (presses) => {
     const onChange = vi.fn();
 

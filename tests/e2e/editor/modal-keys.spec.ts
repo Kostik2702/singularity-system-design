@@ -46,9 +46,9 @@ interface Window {
   dialog: string;
 }
 const WINDOWS: Window[] = [
-  { name: 'окно экспорта', open: openExportDialog, dialog: 'export-dialog' },
+  { name: 'export dialog', open: openExportDialog, dialog: 'export-dialog' },
   {
-    name: 'окно настроек',
+    name: 'the settings dialog',
     open: async (page) => {
       await byTestId(page, 'btn-settings').click();
       await expect(byTestId(page, 'settings-dialog')).toBeVisible();
@@ -78,20 +78,20 @@ async function expectKeyIgnored(
 ) {
   await page.keyboard.press(key);
   await expect
-    .poll(() => sheetState(page), { message: `${key}: лист и история не меняются` })
+    .poll(() => sheetState(page), { message: `${key}: the sheet and history do not change` })
     .toEqual(expected);
   await expect(nodes(page)).toHaveCount(2);
 }
 
 for (const testWindow of WINDOWS) {
-  test.describe(`Редактор: клавиши листа под открытым окном — ${testWindow.name}`, () => {
+  test.describe(`Editor: sheet keys under an open dialog: ${testWindow.name}`, () => {
     const placements: { label: string; prepare: (page: Page) => Promise<void> }[] = [
       {
-        label: 'фокус внутри окна',
+        label: 'focus inside the dialog',
         prepare: async (page) => expectFocusInside(page, testWindow.dialog),
       },
       {
-        label: 'фокус на body',
+        label: 'focus on body',
         prepare: async (page) => {
           await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
           await expect
@@ -103,7 +103,7 @@ for (const testWindow of WINDOWS) {
 
     if (testWindow.dialog === 'settings-dialog') {
       placements.push({
-        label: 'раскрыт список языков',
+        label: 'the language list open',
         prepare: async (page) => {
           await byTestId(page, 'settings-language').click();
           await expect(page.getByRole('option').first()).toBeVisible();
@@ -113,7 +113,7 @@ for (const testWindow of WINDOWS) {
 
     for (const placement of placements) {
       for (const key of KEYS) {
-        test(`K1: ${testWindow.name}, ${placement.label}: ${key} не меняет лист и историю`, async ({
+        test(`${testWindow.name}, ${placement.label}: ${key} changes neither the sheet nor history`, async ({
           page,
         }) => {
           await prepareSheet(page);
@@ -129,7 +129,7 @@ for (const testWindow of WINDOWS) {
       }
     }
 
-    test(`K3: ${testWindow.name}: после закрытия клавиши снова работают (Delete удаляет, Control+z возвращает)`, async ({
+    test(`${testWindow.name}: after closing, the keys work again (Delete removes, Control+z restores)`, async ({
       page,
     }) => {
       await prepareSheet(page);
@@ -160,7 +160,7 @@ for (const testWindow of WINDOWS) {
       await expect(nodes(page)).toHaveCount(1);
     });
 
-    test(`K4: ${testWindow.name}: Control+s не закрывает окно и не ломает страницу`, async ({
+    test(`${testWindow.name}: Control+s does not close the dialog or break the page`, async ({
       page,
     }) => {
       const errors: string[] = [];
@@ -179,14 +179,14 @@ for (const testWindow of WINDOWS) {
       await expect(byTestId(page, testWindow.dialog)).toHaveCount(0);
       await expect(byTestId(page, 'canvas')).toBeVisible();
       await expect(nodes(page)).toHaveCount(2);
-      expect(errors, 'ошибок страницы нет').toEqual([]);
+      expect(errors, 'there are no page errors').toEqual([]);
     });
   });
 }
 
-test.describe('Редактор: клавиши листа под раскрытым списком панели свойств', () => {
+test.describe('Editor: sheet keys under an open inspector list', () => {
   for (const key of ['Delete', 'Control+z'] as const) {
-    test(`K2: раскрыт список типа в панели свойств (без окна): ${key} не меняет лист`, async ({
+    test(`the type list open in the inspector (no dialog): ${key} does not change the sheet`, async ({
       page,
     }) => {
       await prepareSheet(page);

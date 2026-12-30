@@ -169,9 +169,9 @@ async function openSchema(button: 'New diagram' | 'Rename'): Promise<Opened> {
 }
 
 const FIELDS = [
-  ['Название нового проекта', openProject],
-  ['Название новой схемы', () => openSchema('New diagram')],
-  ['Название схемы при переименовании', () => openSchema('Rename')],
+  ['new project name', openProject],
+  ['new schema name', () => openSchema('New diagram')],
+  ['schema name being renamed', () => openSchema('Rename')],
 ] as const;
 const [, CREATE_SCHEMA, RENAME_SCHEMA] = FIELDS;
 const SIGNS = [
@@ -201,9 +201,9 @@ function expectOpen(input: HTMLInputElement, value: string) {
   expect(document.activeElement).toBe(input);
 }
 
-describe('SSD-863 клавиши составного ввода', () => {
+describe('composition input keys', () => {
   it.each(PAIRS)(
-    'S-1 %s, %s: Enter команду не выполняет, действие клавиши не отменено',
+    "%s, %s: Enter runs no command, the key's action is not prevented",
     async (_field, _sign, { open, ime }) => {
       const { input, done } = await open();
 
@@ -217,7 +217,7 @@ describe('SSD-863 клавиши составного ввода', () => {
   );
 
   it.each(FIELDS.slice(0, 2))(
-    'S-2 %s: Enter ввода в пустом поле ошибку не показывает, обычный показывает',
+    '%s: a composing Enter in an empty field shows no error, a plain one does',
     async (_field, open) => {
       const { input, done } = await open();
 
@@ -231,22 +231,19 @@ describe('SSD-863 клавиши составного ввода', () => {
     },
   );
 
-  it.each(SIGNS)(
-    'S-3 переименование схемы, %s: Esc ввода оставляет поле открытым',
-    async (_, ime) => {
-      const { input, done } = await RENAME_SCHEMA[1]();
+  it.each(SIGNS)('schema rename, %s: a composing Esc leaves the field open', async (_, ime) => {
+    const { input, done } = await RENAME_SCHEMA[1]();
 
-      type(input, 'Заказы 日本');
-      const isKept = escape(input, ime);
+    type(input, 'Заказы 日本');
+    const isKept = escape(input, ime);
 
-      expect(await done()).toEqual([]);
-      expectOpen(input, 'Заказы 日本');
-      expect(isKept).toBe(true);
-    },
-  );
+    expect(await done()).toEqual([]);
+    expectOpen(input, 'Заказы 日本');
+    expect(isKept).toBe(true);
+  });
 
   it.each(SIGNS)(
-    'S-4 окно «Создать проект», %s: Esc ввода окно не закрывает, обычный закрывает',
+    '"New project" dialog, %s: a composing Esc does not close it, a plain one does',
     async (_sign, ime) => {
       const { input, done } = await openProject();
 
@@ -262,7 +259,7 @@ describe('SSD-863 клавиши составного ввода', () => {
   );
 
   it.each(FIELDS)(
-    'S-5 %s: обычный Enter сразу за Enter ввода выполняет команду один раз',
+    '%s: a plain Enter right after a composing one runs the command once',
     async (_field, open) => {
       const { input, done, attempts } = await open();
 
@@ -277,7 +274,7 @@ describe('SSD-863 клавиши составного ввода', () => {
     },
   );
 
-  it('S-6 обычный Esc после Esc ввода отменяет переименование', async () => {
+  it('a plain Esc after a composing Esc cancels the rename', async () => {
     const { input, done } = await RENAME_SCHEMA[1]();
 
     type(input, 'Заказы 日本');
@@ -290,7 +287,7 @@ describe('SSD-863 клавиши составного ввода', () => {
   });
 
   it.each(FIELDS)(
-    'S-10 %s: удержание Enter, который завершил ввод, ничего не пишет; новое нажатие пишет один раз',
+    '%s: holding the Enter that ended composition writes nothing; a new press writes once',
     async (_field, open) => {
       const { input, done, attempts } = await open();
 
@@ -308,9 +305,9 @@ describe('SSD-863 клавиши составного ввода', () => {
   );
 });
 
-describe('SSD-863 зажатая клавиша (FR-4)', () => {
+describe('held key', () => {
   it.each([CREATE_SCHEMA, RENAME_SCHEMA])(
-    '%s: автоповтор Esc поле не закрывает, новое нажатие закрывает',
+    '%s: auto-repeat of Esc does not close the field, a new press does',
     async (_field, open) => {
       const { input, done } = await open();
 
@@ -326,7 +323,7 @@ describe('SSD-863 зажатая клавиша (FR-4)', () => {
   );
 
   it.each([CREATE_SCHEMA, RENAME_SCHEMA])(
-    '%s, поле пустое: автоповтор Enter ошибку не показывает, новое нажатие показывает',
+    '%s, empty field: auto-repeat of Enter shows no error, a new press does',
     async (_field, open) => {
       const { input, done, attempts } = await open();
 
@@ -344,7 +341,7 @@ describe('SSD-863 зажатая клавиша (FR-4)', () => {
   );
 
   it.each([CREATE_SCHEMA, RENAME_SCHEMA])(
-    '%s, поле пустое: автоповтор Esc поле не закрывает, новое нажатие закрывает',
+    '%s, empty field: auto-repeat of Esc does not close the field, a new press does',
     async (_field, open) => {
       const { input, done } = await open();
 
@@ -358,7 +355,7 @@ describe('SSD-863 зажатая клавиша (FR-4)', () => {
     },
   );
 
-  it('зажатый Esc окно «Создать проект» закрывает, как раньше (G-2)', async () => {
+  it('a held Esc closes the "New project" dialog, as before', async () => {
     const { input, done } = await openProject();
 
     type(input, '日本');
@@ -368,7 +365,7 @@ describe('SSD-863 зажатая клавиша (FR-4)', () => {
   });
 
   it.each(FIELDS)(
-    '%s: запись отказала, удержание Enter её не повторяет, новое нажатие повторяет один раз',
+    '%s: the write failed, holding Enter does not retry it, a new press retries once',
     async (_field, open) => {
       const { input, done, attempts, refuse } = await open();
 

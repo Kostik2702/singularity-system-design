@@ -48,18 +48,18 @@ function pick(nodes: string[], edges: string[]) {
   return contractEntry(graph, { nodes, edges });
 }
 
-describe('contractEntry: the table of FR-03', () => {
+describe('contractEntry: the table', () => {
   it('nothing selected: no entry and no hint', () => {
     expect(pick([], [])).toEqual({ kind: 'none' });
   });
 
-  it('one node of any type, a queue and a note included: no entry and no hint (FR-04)', () => {
+  it('one node of any type, a queue and a note included: no entry and no hint', () => {
     for (const id of ['order', 'orders', 'note', 'db']) {
       expect(pick([id], []), id).toEqual({ kind: 'none' });
     }
   });
 
-  it('several nodes and no edge: no hint either (FR-04 asks for one only with an edge)', () => {
+  it('several nodes and no edge: no hint either', () => {
     expect(pick(['order', 'billing'], [])).toEqual({ kind: 'none' });
   });
 
@@ -71,7 +71,7 @@ describe('contractEntry: the table of FR-03', () => {
     });
   });
 
-  it('one edge without an index reads zero; a type from a newer file and a self-loop are edges too (FR-01)', () => {
+  it('one edge without an index reads zero; a type from a newer file and a self-loop are edges too', () => {
     expect(pick([], ['http'])).toMatchObject({ kind: 'edge', count: 0 });
     expect(pick([], ['unknown'])).toMatchObject({ kind: 'edge', count: 0 });
     expect(pick([], ['loop'])).toMatchObject({ kind: 'edge', count: 0 });
@@ -110,7 +110,7 @@ describe('contractEntry: the table of FR-03', () => {
   });
 });
 
-describe('contractEntry: the refusals of FR-76', () => {
+describe('contractEntry: the refusals', () => {
   const refusal = (left: string, right: string) => {
     const entry = pick([], [left, right]);
 
@@ -150,7 +150,7 @@ describe('contractEntry: the refusals of FR-76', () => {
     expect(refusal('loop', 'http')).toEqual(hint('notAsync'));
   });
 
-  it('a chain through the other end of a queue edge: direction and order of selection do not matter (FR-75)', () => {
+  it('a chain through the other end of a queue edge: direction and order of selection do not matter', () => {
     const entry = pick([], ['db-pub', 'read']);
 
     expect(entry).toEqual({
@@ -160,7 +160,7 @@ describe('contractEntry: the refusals of FR-76', () => {
   });
 });
 
-describe('selectionEdges (FR-06, FR-82)', () => {
+describe('selectionEdges', () => {
   it('an edge gives itself, a chain gives both edges in the order of the selection', () => {
     expect(selectionEdges({ kind: 'edge', edgeId: 'pub' })).toEqual(['pub']);
     expect(selectionEdges({ kind: 'chain', queueId: 'orders', edges: ['pub', 'read'] })).toEqual([

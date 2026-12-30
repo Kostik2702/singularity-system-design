@@ -990,7 +990,7 @@ describe('setEdgeWaypoints', () => {
   });
 });
 
-describe('layout.edges stays consistent (SSD-173)', () => {
+describe('layout.edges stays consistent', () => {
   const withBends = (): SchemaFile => {
     const source = base();
 
@@ -1104,7 +1104,7 @@ describe('layout.edges stays consistent (SSD-173)', () => {
   });
 });
 
-describe('ids that are Object.prototype keys (SSD-187)', () => {
+describe('ids that are Object.prototype keys', () => {
   const polluters = ['waypoints', 'x', 'y'] as const;
   const clean = () => {
     for (const target of [Object, Object.prototype] as object[]) {

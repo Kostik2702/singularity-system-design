@@ -62,40 +62,40 @@ type Action = [string, () => Promise<void>];
 function createActions(page: Page, ids: ChainIds): Action[] {
   return [
     [
-      '1 создать Client A',
+      '1 create Client A',
       async () => {
         ids.client = await dropAndId(page, 'client', { x: 60, y: 120 });
       },
     ],
     [
-      '2 создать Service B',
+      '2 create Service B',
       async () => {
         ids.service = await dropAndId(page, 'service', { x: 400, y: 120 });
       },
     ],
     [
-      '3 создать Database C',
+      '3 create Database C',
       async () => {
         ids.database = await dropAndId(page, 'database', { x: 740, y: 120 });
       },
     ],
     [
-      '4 переименовать A',
+      '4 rename A',
       async () => {
         await selectNode(page, byId(page, ids.client));
         await setName(page, 'Alpha');
       },
     ],
     [
-      '5 переименовать B',
+      '5 rename B',
       async () => {
         await selectNode(page, byId(page, ids.service));
         await setName(page, 'Beta');
       },
     ],
-    ['6 сдвинуть B', async () => dragNode(page, byId(page, ids.service), { dx: 0, dy: 150 })],
+    ['6 move B', async () => dragNode(page, byId(page, ids.service), { dx: 0, dy: 150 })],
     [
-      '7 связь A-B',
+      '7 edge A-B',
       async () =>
         connect(
           page,
@@ -109,7 +109,7 @@ function createActions(page: Page, ids: ChainIds): Action[] {
 function linkActions(page: Page, ids: ChainIds): Action[] {
   return [
     [
-      '8 связь B-C',
+      '8 edge B-C',
       async () =>
         connect(
           page,
@@ -118,27 +118,27 @@ function linkActions(page: Page, ids: ChainIds): Action[] {
         ),
     ],
     [
-      '9 тип связи A-B: WebSocket',
+      '9 edge type A-B: WebSocket',
       async () => {
         await selectEdgeVia(page, byId(page, ids.client), 'Beta');
         await setType(page, 'WebSocket');
       },
     ],
     [
-      '10 тип связи B-C: Async',
+      '10 edge type B-C: Async',
       async () => {
         await selectEdgeVia(page, byId(page, ids.database), 'Beta');
         await setType(page, 'Async');
       },
     ],
     [
-      '11 создать Queue D',
+      '11 create Queue D',
       async () => {
         ids.queue = await dropAndId(page, 'queue', { x: 400, y: 560 });
       },
     ],
     [
-      '12 связь B-D',
+      '12 edge B-D',
       async () =>
         connect(
           page,
@@ -147,14 +147,14 @@ function linkActions(page: Page, ids: ChainIds): Action[] {
         ),
     ],
     [
-      '13 тип узла B: Gateway',
+      '13 node type B: Gateway',
       async () => {
         await selectNode(page, byId(page, ids.service));
         await setType(page, 'Gateway');
       },
     ],
     [
-      '14 тип узла A: External',
+      '14 node type A: External',
       async () => {
         await selectNode(page, byId(page, ids.client));
         await setType(page, 'External');
@@ -166,35 +166,35 @@ function linkActions(page: Page, ids: ChainIds): Action[] {
 function removeActions(page: Page, ids: ChainIds): Action[] {
   return [
     [
-      '15 создать Note E',
+      '15 create Note E',
       async () => {
         ids.note = await dropAndId(page, 'note', { x: 60, y: 560 });
       },
     ],
     [
-      '16 удалить C (со связью B-C)',
+      '16 delete C (with edge B-C)',
       async () => {
         await selectNode(page, byId(page, ids.database));
         await byTestId(page, 'inspector-delete').click();
       },
     ],
-    ['17 сдвинуть D', async () => dragNode(page, byId(page, ids.queue), { dx: 200, dy: -60 })],
+    ['17 move D', async () => dragNode(page, byId(page, ids.queue), { dx: 200, dy: -60 })],
     [
-      '18 переименовать D',
+      '18 rename D',
       async () => {
         await selectNode(page, byId(page, ids.queue));
         await setName(page, 'Delta');
       },
     ],
     [
-      '19 удалить связь B-D',
+      '19 delete edge B-D',
       async () => {
         await selectEdgeVia(page, byId(page, ids.queue), 'Beta');
         await byTestId(page, 'inspector-delete').click();
       },
     ],
     [
-      '20 тип узла D: Cache',
+      '20 node type D: Cache',
       async () => {
         await selectNode(page, byId(page, ids.queue));
         await setType(page, 'Cache');
@@ -213,9 +213,7 @@ async function expectEveryActionToChange(page: Page, actions: Action[]): Promise
     await blank(page);
     const snapshot = await takeSnapshot(page);
 
-    expect(snapshot, `действие «${name}» ничего не изменило`).not.toEqual(
-      states[states.length - 1],
-    );
+    expect(snapshot, `the "${name}" action changed nothing`).not.toEqual(states[states.length - 1]);
     states.push(snapshot);
   }
 
@@ -230,25 +228,19 @@ interface Walk {
 async function expectUndoThrough(page: Page, states: Snapshot[], { from, to }: Walk) {
   for (let index = from; index >= to; index--) {
     await undoButton(page).click();
-    await expect
-      .poll(() => takeSnapshot(page), `отмена до состояния ${index}`)
-      .toEqual(states[index]);
+    await expect.poll(() => takeSnapshot(page), `undo to state ${index}`).toEqual(states[index]);
   }
 }
 
 async function expectRedoThrough(page: Page, states: Snapshot[], { from, to }: Walk) {
   for (let index = from; index <= to; index++) {
     await redoButton(page).click();
-    await expect
-      .poll(() => takeSnapshot(page), `повтор до состояния ${index}`)
-      .toEqual(states[index]);
+    await expect.poll(() => takeSnapshot(page), `redo to state ${index}`).toEqual(states[index]);
   }
 }
 
-test.describe('Редактор: история и счётчики', () => {
-  test('E14, E15, П7: цепочка из 20 разных действий: отмена и повтор без расхождений', async ({
-    page,
-  }) => {
+test.describe('Editor: history and counters', () => {
+  test('a chain of 20 different actions: undo and redo without discrepancies', async ({ page }) => {
     await openEmptySheet(page, { project: 'History' });
     await expect(undoButton(page)).toBeDisabled();
     await expect(redoButton(page)).toBeDisabled();
@@ -288,7 +280,7 @@ test.describe('Редактор: история и счётчики', () => {
     await expectRedoThrough(page, states, { from: 11, to: 20 });
   });
 
-  test('E15b: новое действие после отмены сбрасывает повтор', async ({ page }) => {
+  test('a new action after undo drops redo', async ({ page }) => {
     await openEmptySheet(page);
     await dropNode(page, 'cache', { x: 40, y: 40 });
     await dropNode(page, 'service', { x: 300, y: 200 });
@@ -299,7 +291,7 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(redoButton(page)).toBeDisabled();
   });
 
-  test('E16: горячие клавиши отмены и повтора на листе', async ({ page }) => {
+  test('undo and redo shortcuts on the sheet', async ({ page }) => {
     await openEmptySheet(page);
     await dropNode(page, 'cache', { x: 40, y: 40 });
     await dropNode(page, 'service', { x: 300, y: 200 });
@@ -315,7 +307,7 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(redoButton(page)).toBeDisabled();
   });
 
-  test('E17, П8: перетаскивание узла — одна запись в истории', async ({ page }) => {
+  test('dragging a node is one history entry', async ({ page }) => {
     await openEmptySheet(page);
     const first = await dropAndId(page, 'service', { x: 100, y: 100 });
 
@@ -345,7 +337,7 @@ test.describe('Редактор: история и счётчики', () => {
     expect((await byId(page, first).boundingBox())!.x).toBe(start.x);
   });
 
-  test('E18: клик и дрожание на месте не пишут в историю', async ({ page }) => {
+  test('a click and jitter in place write nothing to history', async ({ page }) => {
     await openEmptySheet(page);
     await dropNode(page, 'service', { x: 100, y: 100 }); // One entry: the creation
     const node = nodes(page).first();
@@ -358,28 +350,28 @@ test.describe('Редактор: история и счётчики', () => {
     await expect(undoButton(page)).toBeDisabled();
   });
 
-  test('E19, П9: счётчики равны числу узлов и связей после каждого действия', async ({ page }) => {
+  test('the counters equal the number of nodes and edges after each action', async ({ page }) => {
     await openEmptySheet(page);
     const check = async (count: number, expected: number, why: string) => {
       await expect(nodes(page), why).toHaveCount(count);
       await expect(edges(page), why).toHaveCount(expected);
-      expect(await numberIn(byTestId(page, 'node-count')), `${why}: узлы`).toBe(count);
-      expect(await numberIn(byTestId(page, 'edge-count')), `${why}: связи`).toBe(expected);
+      expect(await numberIn(byTestId(page, 'node-count')), `${why}: nodes`).toBe(count);
+      expect(await numberIn(byTestId(page, 'edge-count')), `${why}: edges`).toBe(expected);
     };
 
-    await check(0, 0, 'пустой лист');
+    await check(0, 0, 'empty sheet');
     const firstId = await dropAndId(page, 'client', { x: 100, y: 150 });
 
-    await check(1, 0, 'узел 1');
+    await check(1, 0, 'node 1');
     const secondId = await dropAndId(page, 'service', { x: 500, y: 150 });
 
-    await check(2, 0, 'узел 2');
+    await check(2, 0, 'node 2');
     await connect(
       page,
       { node: byId(page, firstId), side: 'right' },
       { node: byId(page, secondId), side: 'left' },
     );
-    await check(2, 1, 'связь');
+    await check(2, 1, 'an edge');
     const nodeId = await dropAndId(page, 'database', { x: 500, y: 450 });
 
     await connect(
@@ -387,22 +379,24 @@ test.describe('Редактор: история и счётчики', () => {
       { node: byId(page, secondId), side: 'bottom' },
       { node: byId(page, nodeId), side: 'top' },
     );
-    await check(3, 2, 'узел 3 и связь');
+    await check(3, 2, 'node 3 and an edge');
     await selectNode(page, byId(page, secondId));
     await byTestId(page, 'inspector-delete').click();
-    await check(2, 0, 'удалён узел со связями');
+    await check(2, 0, 'a node with edges deleted');
     await undoButton(page).click();
-    await check(3, 2, 'отмена удаления');
+    await check(3, 2, 'undo of the deletion');
     await redoButton(page).click();
-    await check(2, 0, 'повтор удаления');
+    await check(2, 0, 'redo of the deletion');
     // The singular wording
     await selectNode(page, byId(page, firstId));
     await byTestId(page, 'inspector-delete').click();
-    await check(1, 0, 'один узел');
+    await check(1, 0, 'one node');
     await expect(byTestId(page, 'node-count')).toHaveText(/\b1 node\b(?!s)/);
   });
 
-  test('E20, П9: штамп показывает проект, схему, номер листа и дату', async ({ page }) => {
+  test('the title block shows the project, the schema, the sheet number and the date', async ({
+    page,
+  }) => {
     await openEmptySheet(page, { project: 'Stamp Project' });
     const stamp = byTestId(page, 'title-block');
 
@@ -427,7 +421,7 @@ test.describe('Редактор: история и счётчики', () => {
     expect(box.y + box.height / 2).toBeGreaterThan(canvasBox.y + canvasBox.height / 2);
   });
 
-  test('E20, П9: штамп следует за выбранной схемой', async ({ page }) => {
+  test('the title block follows the selected schema', async ({ page }) => {
     await openEmptySheet(page, { project: 'Stamp Project' });
     const schemaName = ((await byTestId(page, 'title-block-schema').textContent()) ?? '').trim();
 

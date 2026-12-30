@@ -54,7 +54,7 @@ function armStampFailure(page: Page): Promise<void> {
   });
 }
 
-test('R1-2 B: a C appeared, the save fails at the stamp — the copy is named at once; the repeat keeps it, one copy', async ({
+test('a C appeared, the save fails at the stamp: the copy is named at once; the repeat keeps it, one copy', async ({
   page,
 }) => {
   const { contractsPath } = await addOverAppearedFile(page);
@@ -105,7 +105,7 @@ async function reopenAuthContracts(page: Page): Promise<void> {
   await expect(buttonNamed(page, 'Add contract')).toBeVisible();
 }
 
-test('R1-2 A: «Start over» on a damaged C with a failed stamp — empty list by the disk, one copy; a reload opens the disk', async ({
+test('"Start over" on a damaged C with a failed stamp: empty list per the disk, one copy; a reload opens the disk', async ({
   page,
 }) => {
   const { contractsPath } = await startOverWithFailedStamp(page);

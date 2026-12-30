@@ -57,7 +57,7 @@ function stamp() {
   return screen.getByTestId('title-block').textContent!;
 }
 
-describe('S-14 lost schemas that are not open leave the list in silence', () => {
+describe('lost schemas that are not open leave the list in silence', () => {
   const save = ({ world }: Room) => autosaved(world);
   const ROWS: [string, Seed[], string, (room: Room) => Promise<unknown>, string[]][] = [
     ['Y', [SCHEMA_Y], 'edits X', save, [nameX, nameZ, nameV]],
@@ -129,7 +129,7 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
     expect(await world.get(SCHEMA_Y.file)).toBe(theirs);
   });
 
-  it('AC-10 the open one stays while it is open and goes when it is left', async () => {
+  it('the open one stays while it is open and goes when it is left', async () => {
     const { world, user } = await enter({ autosave: false });
 
     await take(world, SCHEMA_X, SCHEMA_Y);
@@ -144,7 +144,7 @@ describe('S-14 lost schemas that are not open leave the list in silence', () => 
   });
 });
 
-describe.each(['memory', 'disk'] as const)('S-15 everything counts what is seen: %s', (kind) => {
+describe.each(['memory', 'disk'] as const)('everything counts what is seen: %s', (kind) => {
   async function lost(): Promise<Room> {
     const room = await enter({ kind, seeds: [SCHEMA_X, SCHEMA_Y, SCHEMA_Z] });
 
@@ -221,7 +221,7 @@ describe.each(['memory', 'disk'] as const)('S-15 everything counts what is seen:
   });
 });
 
-describe('S-16 a schema that is back on the disk is in the list again', () => {
+describe('a schema that is back on the disk is in the list again', () => {
   it.each<[string, Partial<Seed>, string[]]>([
     ['under the same file', {}, [nameY, nameX, nameZ]],
     [
@@ -254,7 +254,7 @@ describe('S-16 a schema that is back on the disk is in the list again', () => {
   });
 });
 
-describe('S-17 a schema that is on the disk, or cannot be judged, stays in the list', () => {
+describe('a schema that is on the disk, or cannot be judged, stays in the list', () => {
   const ROWS: [string, (room: Room) => Promise<unknown>, boolean][] = [
     ['only y.json was erased', ({ world }) => world.remove(SCHEMA_Y.file), true],
     ['only the entry was removed', ({ world }) => dropEntries(world, SCHEMA_Y), true],
@@ -302,7 +302,7 @@ describe('S-17 a schema that is on the disk, or cannot be judged, stays in the l
   });
 });
 
-describe('S-18 a row with an open field or question does not go from under the hands', () => {
+describe('a row with an open field or question does not go from under the hands', () => {
   /** The write of X waits while the row of Y is taken into use; Y is taken out meanwhile. */
   async function held(open: (user: Room['user']) => Promise<unknown>) {
     const room = await enter({ seeds: [SCHEMA_X, SCHEMA_Y, SCHEMA_Z] });

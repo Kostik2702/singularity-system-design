@@ -7,7 +7,7 @@ function press(type: 'pointerdown' | 'pointerup') {
   return document.dispatchEvent(new Event(type, { bubbles: true }));
 }
 
-it('S-8 X has been read and the rename written, the button is still down', async () => {
+it('X has been read and the rename written, the button is still down', async () => {
   const world = await readingX();
 
   press('pointerdown');

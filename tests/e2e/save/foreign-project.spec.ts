@@ -83,16 +83,16 @@ async function told(page: Page, language: Language): Promise<void> {
 }
 
 const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
-  async 'двигает узел и ждёт автосохранения'(page) {
+  async 'moves a node and waits for autosave'(page) {
     await moveNode(page);
     await expectState(page, 'error', 10_000);
   },
-  async 'создаёт схему'(page) {
+  async 'creates a schema'(page) {
     await byTestId(page, 'create-schema').click();
     await page.getByRole('textbox', { name: 'Название схемы' }).fill('Whisky');
     await page.keyboard.press('Enter');
   },
-  async 'переименовывает схему'(page) {
+  async 'renames a schema'(page) {
     await schemaItem(page, 'Zulu').hover();
     await schemaItem(page, 'Zulu')
       .getByRole('button', { name: 'Переименовать', exact: true })
@@ -100,22 +100,22 @@ const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('textbox', { name: 'Название схемы' }).fill('Zero');
     await page.keyboard.press('Enter');
   },
-  async 'удаляет схему'(page) {
+  async 'deletes a schema'(page) {
     await schemaItem(page, 'Zulu').hover();
     await schemaItem(page, 'Zulu').getByRole('button', { name: 'Удалить схему' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Удалить', exact: true }).click();
   },
-  async 'открывает Z щелчком в списке'(page) {
+  async 'opens Z by a click in the list'(page) {
     await schemaItem(page, 'Zulu').click();
   },
 };
 
 for (const [language, action] of [
   ...Object.keys(ACTIONS).map((key) => ['ru', key] as const),
-  ['en', 'двигает узел и ждёт автосохранения'] as const,
-  ['uk', 'двигает узел и ждёт автосохранения'] as const,
+  ['en', 'moves a node and waits for autosave'] as const,
+  ['uk', 'moves a node and waits for autosave'] as const,
 ]) {
-  test(`S-15 ${language}: человек ${action}, полоса называет другой проект`, async ({ page }) => {
+  test(`${language}: the user ${action}, the bar names another project`, async ({ page }) => {
     await openOld(page, { language });
     await swap(page, NEW);
     await ACTIONS[action]!(page);
@@ -123,7 +123,7 @@ for (const [language, action] of [
     expect(await folder(page)).toEqual(NEW);
 
     // A refused rename leaves the field open with what was typed; the name behind it is the former one
-    if (action === 'переименовывает схему') {
+    if (action === 'renames a schema') {
       await page.keyboard.press('Escape');
     }
 
@@ -188,7 +188,7 @@ async function expectOpenExported(page: Page, before: FileTexts): Promise<void> 
 }
 
 for (const language of LANGUAGES) {
-  test(`S-16 ${language}: вопрос при уходе, «Не сохранять», S-21 новый проект живёт своей жизнью`, async ({
+  test(`${language}: the question on leaving, "Don't save", the new project lives its own life`, async ({
     page,
   }) => {
     await openOld(page, { language });
@@ -237,7 +237,7 @@ for (const language of LANGUAGES) {
     await expectFakeComplete(page);
   });
 
-  test(`S-16 ${language}: вопрос при закрытии окна`, async ({ page }) => {
+  test(`${language}: the question when the window is closing`, async ({ page }) => {
     await openOld(page, { language });
     await swap(page, NEW);
     await moveNode(page);
@@ -253,7 +253,7 @@ for (const language of LANGUAGES) {
     await expectFakeComplete(page);
   });
 
-  test(`S-17 ${language}: «Начать заново» называет причину`, async ({ page }) => {
+  test(`${language}: "Start over" names the reason`, async ({ page }) => {
     await openOld(page, { language });
     await swap(page, NEW);
     await clickEdge(page, 'e_1');
@@ -279,7 +279,7 @@ for (const language of LANGUAGES) {
     await expectFakeComplete(page);
   });
 
-  test(`G-22 ${language}: экспорт: весь проект отказывает с причиной, открытая схема выгружается`, async ({
+  test(`${language}: exporting the whole project is refused with a reason, the open schema exports`, async ({
     page,
   }) => {
     await openOld(page, { language });
@@ -303,7 +303,7 @@ for (const language of LANGUAGES) {
     await expectFakeComplete(page);
   });
 
-  test(`${language}: автосохранение выключено: «Сохранить» в вопросе, причина на листе, папку вернули`, async ({
+  test(`${language}: autosave off: "Save" in the question, the reason on the sheet, the folder is put back`, async ({
     page,
   }) => {
     await openOld(page, { language, isAutosaveOn: false });

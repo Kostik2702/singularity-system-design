@@ -133,9 +133,9 @@ async function writeForeignFields(stage: Setup) {
   );
 }
 
-describe.each(['memory', 'disk'] as const)('дата изменения схемы, %s', (name) => {
-  describe('создание', () => {
-    it('createSchema ставит дату записи = моменту создания, у другой схемы она прежняя', async () => {
+describe.each(['memory', 'disk'] as const)('schema modification date, %s', (name) => {
+  describe('creation', () => {
+    it('createSchema sets the entry date to the creation moment, the other schema keeps its own', async () => {
       const stage = await setup(name);
 
       expect(await datesOnDisk(stage)).toEqual([SECOND_DAY, ISO_2]);
@@ -167,8 +167,8 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     });
   });
 
-  describe('сохранение и переименование меняют дату только своей схемы', () => {
-    it('saveSchema(A): у A дата = updatedAt проекта = новое время, у B прежний литерал', async () => {
+  describe('saving and renaming change the date of their own schema only', () => {
+    it("saveSchema(A): A's date = the project updatedAt = the new time, B keeps the earlier literal", async () => {
       const stage = await setup(name);
       const model = unwrap(await loadSchema(stage.backend.adapter, stage.project, stage.idA));
       const saved = unwrap(
@@ -186,7 +186,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect(await datesOnDisk(stage)).toEqual([ISO_3, ISO_2]);
     });
 
-    it('saveSchema(B): симметрично, дата A остаётся прежней', async () => {
+    it("saveSchema(B): symmetrically, A's date stays as it was", async () => {
       const stage = await setup(name);
       const model = unwrap(await loadSchema(stage.backend.adapter, stage.project, stage.idB));
 
@@ -200,7 +200,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect(await datesOnDisk(stage)).toEqual([SECOND_DAY, ISO_3]);
     });
 
-    it('renameSchema(A): у A дата = updatedAt проекта = новое время, у B прежний литерал', async () => {
+    it("renameSchema(A): A's date = the project updatedAt = the new time, B keeps the earlier literal", async () => {
       const stage = await setup(name);
       const renamed = unwrap(
         await renameSchema(
@@ -218,7 +218,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect((await readEntries(stage)).map((entry) => entry['name'])).toEqual(['Alpha 2', 'Beta']);
     });
 
-    it('последовательность: save(A) при ISO_3, затем rename(B) при ISO_4 — даты независимы', async () => {
+    it('a sequence: save(A) at ISO_3, then rename(B) at ISO_4, the dates are independent', async () => {
       const stage = await setup(name);
       const model = unwrap(await loadSchema(stage.backend.adapter, stage.project, stage.idA));
       const afterSave = unwrap(
@@ -241,8 +241,8 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     });
   });
 
-  describe('удаление', () => {
-    it('deleteSchema не меняет даты остальных схем', async () => {
+  describe('removal', () => {
+    it('deleteSchema does not change the dates of the other schemas', async () => {
       const stage = await setup(name);
       const model = unwrap(await loadSchema(stage.backend.adapter, stage.project, stage.idA));
       const savedProject = unwrap(
@@ -282,7 +282,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     });
   });
 
-  describe('проект, записанный до появления поля', () => {
+  describe('a project written before the field appeared', () => {
     /** `project.json` written by hand as text: its entries have no `updatedAt`. */
     async function legacy(): Promise<Setup> {
       const stage = await setup(name);
@@ -310,7 +310,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       };
     }
 
-    it('открывается и читается без ошибок, у записей поля нет', async () => {
+    it('opens and reads without errors, the entries have no such field', async () => {
       const stage = await legacy();
       const opened1 = unwrap(await openProject(stage.backend.adapter, stage.project.dir));
 
@@ -335,7 +335,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       );
     });
 
-    it('после saveSchema(A) поле есть только у A; у B ключа нет, остальные ключи прежние', async () => {
+    it('after saveSchema(A) only A has the field; B has no key, the other keys are unchanged', async () => {
       const stage = await legacy();
       const model = unwrap(await loadSchema(stage.backend.adapter, stage.project, stage.idA));
 
@@ -356,7 +356,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect((await readManifest(stage))['formatVersion']).toBe(1);
     });
 
-    it('после renameSchema(B) поле есть только у B', async () => {
+    it('after renameSchema(B) only B has the field', async () => {
       const stage = await legacy();
 
       unwrap(
@@ -372,7 +372,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       ]);
     });
 
-    it('deleteSchema в таком проекте не добавляет поле оставшейся схеме', async () => {
+    it('deleteSchema in such a project does not add the field to the remaining schema', async () => {
       const stage = await legacy();
 
       unwrap(
@@ -388,8 +388,8 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     });
   });
 
-  describe('формат записи', () => {
-    it('formatVersion остаётся 1; неизвестные поля записи сохраняются, порядок ключей: id, file, name, затем по кодовым единицам', async () => {
+  describe('write format', () => {
+    it('formatVersion stays 1; unknown entry fields are kept, key order: id, file, name, then by code units', async () => {
       const stage = await setup(name);
 
       await writeForeignFields(stage);
@@ -433,8 +433,8 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     });
   });
 
-  describe('файл схемы не содержит даты', () => {
-    it('ни после создания, сохранения, ни после переименования нет ключа updatedAt', async () => {
+  describe('the schema file holds no date', () => {
+    it('there is no updatedAt key after creation, save or rename', async () => {
       const stage = await setup(name);
       const model = unwrap(await loadSchema(stage.backend.adapter, stage.project, stage.idA));
       const saved = unwrap(
@@ -465,7 +465,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       }
     });
 
-    it('повторное сохранение той же модели при других часах даёт байт в байт тот же файл', async () => {
+    it('saving the same model again under another clock gives the same file byte for byte', async () => {
       const stage = await setup(name);
       const model = {
         ...unwrap(await loadSchema(stage.backend.adapter, stage.project, stage.idA)),
@@ -494,8 +494,8 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
     });
   });
 
-  describe('отказ записи project.json', () => {
-    it('saveSchema: файл схемы с новыми данными, манифест и дата на диске прежние; повтор ставит дату', async () => {
+  describe('a failed project.json write', () => {
+    it('saveSchema: the schema file has the new data, the manifest and date on disk are old; a retry sets the date', async () => {
       const stage = await setup(name);
       const manifestBefore = await stage.backend.readRaw(manifestPath(stage));
       const model = {
@@ -528,7 +528,7 @@ describe.each(['memory', 'disk'] as const)('дата изменения схем
       expect(await datesOnDisk(stage)).toEqual([ISO_4, ISO_2]);
     });
 
-    it('renameSchema: файл схемы откатан, манифест, имя и дата на диске прежние; повтор ставит дату', async () => {
+    it('renameSchema: the schema file is rolled back, manifest, name and date on disk are old; a retry sets the date', async () => {
       const stage = await setup(name);
       const manifestBefore = await stage.backend.readRaw(manifestPath(stage));
       const filePath = stage.backend.adapter.join(stage.project.dir, stage.fileA);

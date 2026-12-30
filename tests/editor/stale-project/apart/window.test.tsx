@@ -56,7 +56,7 @@ import type { Room } from './room';
 
 afterEach(shut);
 
-describe('S-1: X came back with edits: one window, the edits on the disk', () => {
+describe('X came back with edits: one window, the edits on the disk', () => {
   interface Row {
     what: string;
     autosave: boolean;
@@ -209,7 +209,7 @@ describe('S-1: X came back with edits: one window, the edits on the disk', () =>
   });
 });
 
-describe('S-2: the text in three languages, the name letter for letter', () => {
+describe('the text in three languages, the name letter for letter', () => {
   it.each<[Language, string]>([
     ['ru', 'Заказы'],
     ['en', '<b>Orders</b> {{name}}'],
@@ -232,7 +232,7 @@ describe('S-2: the text in three languages, the name letter for letter', () => {
   });
 });
 
-describe('S-3: nothing was saved separately: no window and no bar', () => {
+describe('nothing was saved separately: no window and no bar', () => {
   it.each([
     ['only x.json is erased, the entry is there', 'file'],
     ['only the entry is gone, x.json is there', 'entry'],
@@ -278,7 +278,7 @@ describe('S-3: nothing was saved separately: no window and no bar', () => {
   });
 });
 
-describe('S-4: the save passed not at once: one window, and only after it', () => {
+describe('the save passed not at once: one window, and only after it', () => {
   it.each([
     [1, 'project.json'],
     [3, 'project.json'],
@@ -318,7 +318,7 @@ describe('S-4: the save passed not at once: one window, and only after it', () =
   });
 });
 
-it('S-5: X was put back outside between the refusal and the repeat: no window, no bar', async () => {
+it('X was put back outside between the refusal and the repeat: no window, no bar', async () => {
   const { world, tap, user, seen } = await enter({ autosave: false });
   const taken = await takeOut(world, SCHEMA_X);
 
@@ -338,7 +338,7 @@ it('S-5: X was put back outside between the refusal and the repeat: no window, n
   expect(bars()).toEqual([]);
 });
 
-describe('S-6: several returns: the windows come one by one', () => {
+describe('several returns: the windows come one by one', () => {
   it('X came back twice while the focus was in a field: one window', async () => {
     const { world, user, seen } = await enter();
 
@@ -419,7 +419,7 @@ describe('S-6: several returns: the windows come one by one', () => {
   });
 });
 
-describe('S-7: something happened to X while its window waited', () => {
+describe('something happened to X while its window waited', () => {
   it('X was renamed: the window says the new name', async () => {
     const { world, user, seen } = await enter();
 

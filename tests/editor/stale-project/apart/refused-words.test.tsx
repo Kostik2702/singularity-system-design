@@ -210,7 +210,7 @@ function expectBarTells(part: Part, { file, language = 'ru', why = REASON[langua
   );
 }
 
-describe('S-1 the contracts alone were refused: the window speaks of them', () => {
+describe('the contracts alone were refused: the window speaks of them', () => {
   it.each(
     (['ru', 'en', 'uk'] as const).flatMap((language) =>
       WAYS.map((way) => [language, way] as const),
@@ -244,7 +244,7 @@ describe('S-1 the contracts alone were refused: the window speaks of them', () =
   });
 });
 
-describe('S-2 the sheet was refused: its words, its path', () => {
+describe('the sheet was refused: its words, its path', () => {
   it.each(WAYS)('both files, %s', async (way) => {
     const room = await open({ autosave: true });
 
@@ -289,7 +289,7 @@ describe('S-2 the sheet was refused: its words, its path', () => {
   });
 });
 
-describe('S-3 after the refusal of the sheet the contracts were written alone', () => {
+describe('after the refusal of the sheet the contracts were written alone', () => {
   it('beside the returned X, they pass: the bar and the close speak of the sheet', async () => {
     const room = await open();
 
@@ -340,7 +340,7 @@ describe('S-3 after the refusal of the sheet the contracts were written alone', 
   });
 });
 
-describe('S-4 a save under the open window changes its text', () => {
+describe('a save under the open window changes its text', () => {
   /** Ctrl+S with the first write held: until its end the window says what it said. */
   async function saveUnder(room: Room, at: Asked, first: string): Promise<string[]> {
     const before = at.dialog().textContent;
@@ -414,7 +414,7 @@ async function swap({ world }: Room) {
   return () => world.put(MANIFEST, was);
 }
 
-describe('S-5 another project in the folder: the reason and «Не сохранять» agree', () => {
+describe('another project in the folder: the reason and "Don\'t save" agree', () => {
   it.each(WAYS)('the contracts were the last to be refused, %s', async (way) => {
     const room = await open();
 
@@ -441,7 +441,7 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
     await at.cancel();
   });
 
-  it('the sheet was refused for it, then the contracts for the write (G-4): the last reason', async () => {
+  it('the sheet was refused for it, then the contracts for the write: the last reason', async () => {
     const room = await open();
 
     await reverseArrow(room);
@@ -485,7 +485,7 @@ describe('S-5 another project in the folder: the reason and «Не сохран�
   );
 });
 
-describe('S-6 a reversal: the contracts are written, their record is not', () => {
+describe('a reversal: the contracts are written, their record is not', () => {
   it.each(WAYS)('the window speaks of the schema, %s', async (way) => {
     const room = await open();
 

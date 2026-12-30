@@ -182,7 +182,7 @@ async function reopen(page: Page): Promise<void> {
   await expect(byTestId(page, 'title-block')).toBeVisible();
 }
 
-test.describe('S-10 the list of projects in the theme and the language of the settings', () => {
+test.describe('the list of projects in the theme and the language of the settings', () => {
   for (const { theme, language, title } of <{ theme: string; language: Language; title: string }[]>[
     { theme: 'dark', language: 'uk', title: 'Проєкти' },
     { theme: 'light', language: 'ru', title: 'Проекты' },
@@ -214,9 +214,7 @@ async function expectOnlySavedReopened(page: Page): Promise<void> {
   await expectState(page, 'saved');
 }
 
-test('S-11 what was not saved is gone, and new edits are asked about as usual', async ({
-  page,
-}) => {
+test('what was not saved is gone, and new edits are asked about as usual', async ({ page }) => {
   await openApp(page, { autosave: true });
   await addSelectedNode(page, 'Kept');
   await expectState(page, 'saved');
@@ -248,7 +246,7 @@ test('S-11 what was not saved is gone, and new edits are asked about as usual', 
   await expectFakeComplete(page);
 });
 
-test.describe('S-12 a page that falls in the middle of closing leaves no trace', () => {
+test.describe('a page that falls in the middle of closing leaves no trace', () => {
   const cases: { name: string; autosave: boolean; until: (page: Page) => Promise<void> }[] = [
     {
       name: 'the question "Close the window?" is open',
@@ -302,7 +300,7 @@ test.describe('S-12 a page that falls in the middle of closing leaves no trace',
   }
 });
 
-test.describe('S-13 a project whose writing was cut off by the fall opens', () => {
+test.describe('a project whose writing was cut off by the fall opens', () => {
   const OLD: World = {
     nodes: [
       { id: 'n1', type: 'client', name: 'Web', x: 120, y: 120 },
@@ -413,7 +411,7 @@ async function expectSettledPage(cdp: CDPSession): Promise<void> {
   expect(await evaluate(cdp, `window.__FAKE_TAURI__.destroyed`)).toBe(0);
 }
 
-test.describe('S-15 the process of the page really ends', () => {
+test.describe('the process of the page really ends', () => {
   const TYPES: Record<string, string> = {
     '.html': 'text/html',
     '.js': 'text/javascript',
@@ -448,7 +446,7 @@ test.describe('S-15 the process of the page really ends', () => {
   });
 
   for (const language of ['ru', 'en', 'uk'] as const) {
-    test(`SSD-852 S-1 ${language}: the list and the message, word for word, the focus on "open"`, async ({
+    test(`${language}: the list and the message, word for word, the focus on "open"`, async ({
       page,
     }) => {
       const want = TEXTS[language];
@@ -587,9 +585,7 @@ async function addProject(page: Page, name: string): Promise<void> {
   await openEmptySheet(page, { project: name, url: APP_URL });
 }
 
-test('SSD-852 S-2 "Open project" returns to the same project, without what was not saved', async ({
-  page,
-}) => {
+test('"Open project" returns to the same project, without what was not saved', async ({ page }) => {
   await openApp(page, { autosave: true });
   await addSelectedNode(page, 'Kassa');
   await expectState(page, 'saved');
@@ -618,7 +614,7 @@ test('SSD-852 S-2 "Open project" returns to the same project, without what was n
   await expectMessageAndBack(page, 'en');
 });
 
-test.describe('SSD-852 S-3 the message is shown once, however it is answered', () => {
+test.describe('the message is shown once, however it is answered', () => {
   const ways: { name: string; act: (page: Page) => Promise<void> }[] = [
     { name: '"Back to projects"', act: (page) => answer(page, TEXTS.en.back) },
     { name: 'Esc', act: (page) => page.keyboard.press('Escape') },
@@ -710,7 +706,7 @@ function hung(page: Page) {
     .toBe(true);
 }
 
-test('SSD-852 S-4 a project that brings the page down does not lock the app', async ({ page }) => {
+test('a project that brings the page down does not lock the app', async ({ page }) => {
   await serveBuilt(page, built);
   await fakeWithDisk(page);
   await faults(page);
@@ -737,7 +733,7 @@ test('SSD-852 S-4 a project that brings the page down does not lock the app', as
   await expect(byTestId(page, 'title-block')).toBeVisible();
 });
 
-test.describe('SSD-852 S-5 an unfinished leaving is not a leaving', () => {
+test.describe('an unfinished leaving is not a leaving', () => {
   const moments: { name: string; act: (page: Page) => Promise<void> }[] = [
     { name: 'the question about saving is open', act: async () => {} },
     {
@@ -783,7 +779,7 @@ async function controlFinds(page: Page): Promise<void> {
   await other.close();
 }
 
-test.describe('SSD-852 S-6 no message when there was nothing to lose or no crash', () => {
+test.describe('no message when there was nothing to lose or no crash', () => {
   test('the first start of the built app', async ({ page }) => {
     await serveBuilt(page, built);
     await fakeWithDisk(page);
@@ -831,7 +827,7 @@ test.describe('SSD-852 S-6 no message when there was nothing to lose or no crash
   }
 });
 
-test.describe('SSD-852 S-7 there is nowhere to return to', () => {
+test.describe('there is nowhere to return to', () => {
   for (const trouble of ['the folder is deleted', 'project.json cannot be read'] as const) {
     test(trouble, async ({ page }) => {
       await openApp(page);
@@ -878,7 +874,7 @@ test.describe('SSD-852 S-7 there is nowhere to return to', () => {
   }
 });
 
-test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', () => {
+test.describe('a refusing sessionStorage does not get in the way', () => {
   for (const [what, method] of [
     ['reading', 'getItem'],
     ['writing', 'setItem'],
@@ -935,7 +931,7 @@ test.describe('SSD-852 S-8 a refusing sessionStorage does not get in the way', (
   }
 });
 
-test('SSD-852 S-9 a failed start does not eat the message', async ({ page }) => {
+test('a failed start does not eat the message', async ({ page }) => {
   await serveBuilt(page, built);
   await fakeWithDisk(page);
   await faults(page);
@@ -952,7 +948,7 @@ test('SSD-852 S-9 a failed start does not eat the message', async ({ page }) => 
   await expectMessageAndBack(page, 'en');
 });
 
-test('SSD-852 S-10 the message does not hold the window', async ({ page }) => {
+test('the message does not hold the window', async ({ page }) => {
   await openApp(page, { autosave: false });
   await dropNode(page, 'service', { x: 200, y: 200 });
   await expectState(page, 'dirty');
@@ -965,7 +961,7 @@ test('SSD-852 S-10 the message does not hold the window', async ({ page }) => {
   await expectFakeComplete(page);
 });
 
-test('SSD-852 S-4 the fall comes before the project file itself is read', async ({ page }) => {
+test('the fall comes before the project file itself is read', async ({ page }) => {
   await serveBuilt(page, built);
   await fakeWithDisk(page);
   await faults(page);
@@ -1130,7 +1126,7 @@ async function fallInOlder(page: Page, keys: string[] = []): Promise<void> {
   await expect(anyDialog(page)).toHaveCount(1);
 }
 
-test('SSD-852 AC-8 Enter on the message opens the project that was open, not the first of the list', async ({
+test('Enter on the message opens the project that was open, not the first of the list', async ({
   page,
 }) => {
   await fallInOlder(page);
@@ -1142,7 +1138,7 @@ test('SSD-852 AC-8 Enter on the message opens the project that was open, not the
   await expect(byTestId(page, 'title-block')).toBeVisible();
 });
 
-test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has it', () => {
+test.describe('the message keeps the focus, then the first row has it', () => {
   const ways: { name: string; act: (page: Page) => Promise<void> }[] = [
     { name: '"Back to projects"', act: (page) => answer(page, TEXTS.en.back) },
     { name: 'Esc', act: (page) => page.keyboard.press('Escape') },
@@ -1215,7 +1211,7 @@ test.describe('SSD-852 AC-8 the message keeps the focus, then the first row has 
   });
 });
 
-test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list', () => {
+test.describe('the window "Changes were not saved" above the list', () => {
   const LEFT = 'Changes were not saved';
   const DONE = 'Done';
 
@@ -1299,7 +1295,7 @@ test.describe('SSD-852 AC-8 the window "Changes were not saved" above the list',
   });
 });
 
-test('SSD-852 AC-8 no window: the focus of the list is what it was', async ({ page }) => {
+test('no window: the focus of the list is what it was', async ({ page }) => {
   await openApp(page);
   await addProject(page, 'Newer');
   await byTestId(page, 'btn-back').click();

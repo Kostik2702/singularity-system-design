@@ -451,7 +451,7 @@ describe('renameSchema and the check before its first write', () => {
   });
 });
 
-describe('two entries of one file, the one to keep inside it (SSD-796)', () => {
+describe('two entries of one file, the one to keep inside it', () => {
   it('is not unreadable: the write passes and leaves one entry of the file', async () => {
     const { storage, project, good } = await setup();
     const file = project.manifest.schemas[0]!.file;
@@ -470,7 +470,7 @@ describe('two entries of one file, the one to keep inside it (SSD-796)', () => {
   });
 });
 
-describe('another schema inside the file and a project.json that cannot be read (SSD-829)', () => {
+describe('another schema inside the file and a project.json that cannot be read', () => {
   it.each(BREAKAGES.filter((breakage) => breakage.reason !== 'newer_version'))(
     '$name: the save is refused without schemaWritten, nothing changes',
     async ({ reason, apply }) => {

@@ -98,7 +98,7 @@ async function openPinned(browser: Browser, fixture: FixtureName): Promise<Opene
       .find((otherUrl) => /\/deps\/react\.js(\?|$)/.test(otherUrl));
 
     if (url === undefined) {
-      throw new Error('модуль react.js не найден: сборка не dev?');
+      throw new Error('module react.js not found: not a dev build?');
     }
 
     const react = (await import(/* @vite-ignore */ url)) as Record<string, unknown>;
@@ -106,7 +106,7 @@ async function openPinned(browser: Browser, fixture: FixtureName): Promise<Opene
       .__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
 
     if (typeof internals?.recentlyCreatedOwnerStacks !== 'number') {
-      throw new Error('у React нет счётчика recentlyCreatedOwnerStacks: проверьте версию');
+      throw new Error('React has no recentlyCreatedOwnerStacks counter: check the version');
     }
 
     Object.defineProperty(internals, 'recentlyCreatedOwnerStacks', { get: () => 1e4, set() {} });
@@ -155,7 +155,7 @@ function perf500(browser: Browser, { isAligned }: { isAligned: boolean }) {
   return bases.get(isAligned)!;
 }
 
-test('NFR-22а куча вида схемы до входа: PERF500-C − PERF500 ≤ 0,5 МБ (минимум из ≥ 16)', async ({
+test('schema view heap before entry: PERF500-C − PERF500 ≤ 0.5 MB (minimum of ≥ 16)', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -172,7 +172,7 @@ test('NFR-22а куча вида схемы до входа: PERF500-C − PERF5
     `NFR-22а PERF500-C min=${megabytes(heap.min)} all=${list(heap.all)} diff=${megabytes(difference)} limit=${megabytes(NFR22_LIMIT)} unaligned-diff=${megabytes(heap.min - plain.min)}`,
   );
   expect(heap.all.length).toBeGreaterThanOrEqual(16);
-  expect(difference, 'NFR-22а: куча вида схемы PERF500-C − PERF500, байт').toBeLessThanOrEqual(
+  expect(difference, 'schema view heap PERF500-C − PERF500, bytes').toBeLessThanOrEqual(
     NFR22_LIMIT,
   );
   expect(log.filter((entry) => entry.path.endsWith('.contracts.json'))).toEqual([]);
@@ -215,7 +215,7 @@ async function textAfterView(opened: Opened): Promise<{ difference: number; cont
 
 // The base goes the same way as PERF500-C, so that the code of the view, which stays in the heap after the first entry,
 // drops out of the difference.
-test('NFR-22б после входа без правок и возврата: PERF500-C − PERF500 ≤ 0,5 МБ (минимум из ≥ 16)', async ({
+test('after entry without edits and return: PERF500-C − PERF500 ≤ 0.5 MB (minimum of ≥ 16)', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -252,20 +252,20 @@ test('NFR-22б после входа без правок и возврата: PE
     `NFR-22б text diff=${preciseMegabytes(text.difference)} control=${preciseMegabytes(text.control)} limit=${megabytes(NFR22_LIMIT)}`,
   );
   expect(view.all.length).toBeGreaterThanOrEqual(16);
-  expect(
-    difference,
-    'NFR-22б: куча после просмотра без правок − PERF500, байт',
-  ).toBeLessThanOrEqual(NFR22_LIMIT);
+  expect(difference, 'heap after viewing without edits − PERF500, bytes').toBeLessThanOrEqual(
+    NFR22_LIMIT,
+  );
   // Each cycle read the file again: the document had been let go
   expect(view.reads).toBeGreaterThanOrEqual(TOTAL_SAMPLES);
-  expect(text.control, 'контроль: удержанный текст виден счётчику').toBeGreaterThan(NFR22_LIMIT);
-  expect(
-    text.difference,
-    'NFR-22б: текст файла контрактов после просмотра, байт',
-  ).toBeLessThanOrEqual(NFR22_LIMIT);
+  expect(text.control, 'control: retained text is visible to the counter').toBeGreaterThan(
+    NFR22_LIMIT,
+  );
+  expect(text.difference, 'contracts file text after viewing, bytes').toBeLessThanOrEqual(
+    NFR22_LIMIT,
+  );
 });
 
-test('NFR-22в после входа с правками: PERF500-C − PERF500 ≤ 1,5 × контракты одной строкой', async ({
+test('after entry with edits: PERF500-C − PERF500 ≤ 1.5 × contracts as one string', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -298,10 +298,12 @@ test('NFR-22в после входа с правками: PERF500-C − PERF500 
   ).toEqual([]);
   // Control: the document is held, the growth is well above noise
   expect(difference).toBeGreaterThan(NFR22_LIMIT);
-  expect(difference, 'NFR-22в: куча после правок − PERF500, байт').toBeLessThanOrEqual(limit);
+  expect(difference, 'heap after edits − PERF500, bytes').toBeLessThanOrEqual(limit);
 });
 
-test('NFR-03а на PERF500-C1 куча вида контрактов ≤ 70 % кучи вида схемы', async ({ browser }) => {
+test('on PERF500-C1 the contracts view heap ≤ 70 % of the schema view heap', async ({
+  browser,
+}) => {
   test.setTimeout(600_000);
   const opened = await open(browser, 'PERF500-C1');
   const schema = await minHeap(opened.cdp, PART_SAMPLES, (index) =>
@@ -321,10 +323,10 @@ test('NFR-03а на PERF500-C1 куча вида контрактов ≤ 70 % �
   console.log(
     `NFR-03а PERF500-C1 schema min=${megabytes(schema.min)} all=${list(schema.all)} contracts min=${megabytes(view.min)} all=${list(view.all)} ratio=${ratio.toFixed(3)} limit=0.70`,
   );
-  expect(ratio, 'NFR-03а: куча вида контрактов / куча вида схемы').toBeLessThanOrEqual(0.7);
+  expect(ratio, 'contracts view heap / schema view heap').toBeLessThanOrEqual(0.7);
 });
 
-test('NFR-03б на PERF500-C куча вида контрактов − куча вида схемы до входа ≤ 1,5 × контракты одной строкой', async ({
+test('on PERF500-C contracts view heap − schema view heap before entry ≤ 1.5 × contracts as one string', async ({
   browser,
 }) => {
   test.setTimeout(600_000);
@@ -347,7 +349,7 @@ test('NFR-03б на PERF500-C куча вида контрактов − куч�
   console.log(
     `NFR-03б PERF500-C schema min=${megabytes(schema.min)} all=${list(schema.all)} contracts min=${megabytes(view.min)} all=${list(view.all)} diff=${megabytes(difference)} limit=${megabytes(limit)}`,
   );
-  expect(difference, 'NFR-03б: куча вида контрактов − вида схемы, байт').toBeLessThanOrEqual(limit);
+  expect(difference, 'contracts view heap − schema view heap, bytes').toBeLessThanOrEqual(limit);
 
   // The difference above includes the unload of the sheet (about 30 MB), where extra copies of the contracts can hide.
   // Here the sheet is off both sides: PERF500-C1 is the same schema with 5 contracts.
@@ -370,15 +372,12 @@ test('NFR-03б на PERF500-C куча вида контрактов − куч�
   console.log(
     `NFR-03б контракты PERF500-C min=${megabytes(view.min)} all=${list(view.all)} PERF500-C1 min=${megabytes(small.min)} all=${list(small.all)} diff=${megabytes(contracts)} limit=${megabytes(limit)}`,
   );
-  expect(
-    contracts,
-    'NFR-03б: куча вида контрактов PERF500-C − PERF500-C1, байт',
-  ).toBeLessThanOrEqual(limit);
+  expect(contracts, 'contracts view heap PERF500-C − PERF500-C1, bytes').toBeLessThanOrEqual(limit);
 });
 
 // The counter of React stacks is pinned (`openPinned`), or the first point jumps by the speed of the machine. The rest
 // of the growth over 20 cycles, about 3.6 %, is compiled V8 code.
-test('NFR-03в 20 циклов «вход — выход» без правок на PERF500-C: рост кучи и счётчиков DOM ≤ 5 %', async ({
+test('20 enter-and-leave cycles without edits on PERF500-C: heap and DOM counters grow ≤ 5 %', async ({
   browser,
 }) => {
   test.setTimeout(900_000);
@@ -401,12 +400,10 @@ test('NFR-03в 20 циклов «вход — выход» без правок �
   console.log(
     `NFR-03в dom nodes=[${dom.map((sample) => sample.nodes).join(', ')}] listeners=[${dom.map((sample) => sample.eventListeners).join(', ')}] documents=[${dom.map((sample) => sample.documents).join(', ')}]`,
   );
-  expect(last.heap, 'NFR-03в: куча после 20-го цикла').toBeLessThanOrEqual(first.heap * 1.05);
-  expect(last.nodes, 'NFR-03в: узлы DOM').toBeLessThanOrEqual(first.nodes * 1.05);
-  expect(last.eventListeners, 'NFR-03в: слушатели').toBeLessThanOrEqual(
-    first.eventListeners * 1.05,
-  );
-  expect(last.documents, 'NFR-03в: документы').toBeLessThanOrEqual(first.documents);
+  expect(last.heap, 'heap after the 20th cycle').toBeLessThanOrEqual(first.heap * 1.05);
+  expect(last.nodes, 'DOM nodes').toBeLessThanOrEqual(first.nodes * 1.05);
+  expect(last.eventListeners, 'listeners').toBeLessThanOrEqual(first.eventListeners * 1.05);
+  expect(last.documents, 'documents').toBeLessThanOrEqual(first.documents);
 });
 
 async function detachedFlowNodes(cdp: CDPSession): Promise<{ count: number; sample: string[] }> {
@@ -453,7 +450,7 @@ async function detachedFlowNodes(cdp: CDPSession): Promise<{ count: number; samp
   return { count, sample };
 }
 
-test('NFR-03г 0 отсоединённых узлов react-flow__* в снимке кучи после возврата к схеме', async ({
+test('no detached react-flow__* nodes in the heap snapshot after returning to the schema', async ({
   browser,
 }) => {
   test.setTimeout(300_000);
@@ -477,8 +474,8 @@ test('NFR-03г 0 отсоединённых узлов react-flow__* в сним
   console.log(
     `NFR-03г detached react-flow__ after-back=${after.count} ${JSON.stringify(after.sample)} control=${control.count} ${JSON.stringify(control.sample)}`,
   );
-  expect(control.count, 'контроль: удержанный отсоединённый узел найден').toBeGreaterThan(0);
-  expect(after.count, 'NFR-03г: отсоединённые узлы листа после возврата').toBe(0);
+  expect(control.count, 'control: the retained detached node is found').toBeGreaterThan(0);
+  expect(after.count, 'detached sheet nodes after returning').toBe(0);
 });
 
 /** The return to the schema has to come before the read ends, checked by the clock */
@@ -507,7 +504,7 @@ async function cancelledRead(opened: Opened): Promise<number> {
 
         return reads;
       },
-      { message: 'чтение C началось' },
+      { message: 'reading of C has started' },
     )
     .toBe(1);
 
@@ -518,7 +515,9 @@ async function cancelledRead(opened: Opened): Promise<number> {
   );
 
   await backToFullSheet(opened.page);
-  expect(Date.now() - clicked, 'возврат к схеме раньше конца чтения, мс').toBeLessThan(READ_DELAY);
+  expect(Date.now() - clicked, 'return to the schema before the read ends, ms').toBeLessThan(
+    READ_DELAY,
+  );
   await readEnded;
   await opened.page.evaluate(() => window.__SSD_TEST__!.setDelay(0));
   await expect(byTestId(opened.page, 'contracts-view')).toHaveCount(0);
@@ -567,7 +566,7 @@ async function enterAgain(page: Page): Promise<void> {
   await expect(byTestId(page, 'contract-row')).toHaveCount(5, { timeout: 30_000 });
 }
 
-test('S-01.13 куча после отменённого чтения не больше кучи до входа + допуск NFR-22б', async ({
+test('heap after a cancelled read is no bigger than before entry plus the after-viewing tolerance', async ({
   browser,
 }) => {
   test.setTimeout(900_000);
@@ -586,7 +585,9 @@ test('S-01.13 куча после отменённого чтения не бо�
       `S-01.13 page=${pageIndex + 1} warm=${list(warm)} before=${list(before)} after=${list(after)} diff=${megabytes(diffs[pageIndex]!)} text-control=${preciseMegabytes(control)} text-diff=${preciseMegabytes(textDiffs[pageIndex]!)}`,
     );
     // Control: without it a zero difference means nothing
-    expect(control, 'контроль: байты полного C видны счётчику').toBeGreaterThan(NFR22_LIMIT);
+    expect(control, 'control: the bytes of a full C are visible to the counter').toBeGreaterThan(
+      NFR22_LIMIT,
+    );
 
     if (pageIndex === PAGES - 1) {
       await enterAgain(opened.page);
@@ -601,11 +602,10 @@ test('S-01.13 куча после отменённого чтения не бо�
   console.log(
     `S-01.13 diffs=${list(diffs)} median=${megabytes(difference)} text-diffs=[${textDiffs.map(preciseMegabytes).join(', ')}] text-median=${preciseMegabytes(textDifference)} limit=${megabytes(NFR22_LIMIT)}`,
   );
-  expect(difference, 'S-01.13: куча после отменённого чтения − до входа, байт').toBeLessThanOrEqual(
+  expect(difference, 'heap after a cancelled read − before entry, bytes').toBeLessThanOrEqual(
     NFR22_LIMIT,
   );
-  expect(
-    textDifference,
-    'S-01.13: текст файла контрактов после отменённого чтения, байт',
-  ).toBeLessThanOrEqual(NFR22_LIMIT);
+  expect(textDifference, 'contracts file text after a cancelled read, bytes').toBeLessThanOrEqual(
+    NFR22_LIMIT,
+  );
 });

@@ -77,15 +77,15 @@ async function tabToNode(page: Page): Promise<string> {
     }
   }
 
-  throw new Error('Tab от палитры не дошёл до узла за 60 нажатий');
+  throw new Error('Tab from the palette did not reach a node in 60 presses');
 }
 
 function nodeById(page: Page, id: string) {
   return page.locator(`.react-flow__node[data-id="${id}"] [data-testid=canvas-node]`);
 }
 
-test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
-  test('F1: Tab от палитры к узлу — кольцо 2px цвета токена акцента; клик мышью кольца не даёт', async ({
+test.describe('the node focus ring', () => {
+  test('Tab from the palette to a node gives a 2px ring of the accent token colour; a mouse click gives none', async ({
     page,
   }) => {
     await openEmptySheet(page, { project: 'Focus' });
@@ -111,7 +111,7 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
     expect(mouse.style === 'none' || mouse.width === '0px').toBe(true);
   });
 
-  test('F2: выделенный клавиатурой узел с фокусом показывает и кольцо, и выделение', async ({
+  test('a node selected and focused by keyboard shows both the ring and the selection', async ({
     page,
   }) => {
     await openEmptySheet(page, { project: 'Focus' });
@@ -135,8 +135,8 @@ test.describe('UX-13 п.1–2: кольцо фокуса узла', () => {
   });
 });
 
-test.describe('UX-13 п.3–4: панель узла и связи', () => {
-  test('E1: узел без связей — пояснение; с одной связью — строка связи и без пояснения', async ({
+test.describe('the node and edge panels', () => {
+  test('a node without edges has a hint; with one edge there is the edge row and no hint', async ({
     page,
   }) => {
     await openEmptySheet(page, { project: 'Edges' });
@@ -157,7 +157,7 @@ test.describe('UX-13 п.3–4: панель узла и связи', () => {
     await expect(inspector(page).getByText(NO_EDGES, { exact: true })).toHaveCount(0);
   });
 
-  test('I1: в панелях узла и связи нет видимого «ID:», заголовок несёт id в title', async ({
+  test('the node and edge panels show no "ID:", the heading carries the id in title', async ({
     page,
   }) => {
     await openEmptySheet(page, { project: 'Ids' });
@@ -243,8 +243,8 @@ function addToSelection(element: Locator) {
   return element.click({ modifiers: ['ControlOrMeta'] });
 }
 
-test.describe('UX-13 п.5: разбивка множественного выделения (Cmd/Ctrl+клик)', () => {
-  test('S1: 3 узла и 2 связи; 2 узла; 1 узел и 1 связь; 2 связи', async ({ page }) => {
+test.describe('the breakdown of a multiple selection (Cmd/Ctrl+click)', () => {
+  test('3 nodes and 2 edges; 2 nodes; 1 node and 1 edge; 2 edges', async ({ page }) => {
     await connectThreeNodes(page);
     const [firstNode, secondNode, thirdNode] = await nodes(page).all();
     const [firstEdge, secondEdge] = await edges(page).all();
@@ -358,30 +358,30 @@ async function scrimDrop(page: Page, theme: 'light' | 'dark'): Promise<number> {
   return 1 - withDialog / without;
 }
 
-test.describe('UX-13 п.7: затемнение под диалогом', () => {
-  test('D1: светлая тема — яркость вне окна настроек падает не меньше чем на 15 %', async ({
+test.describe('dimming under the dialog', () => {
+  test('light theme: brightness outside the settings dialog drops by at least 15 %', async ({
     page,
   }) => {
     const drop = await scrimDrop(page, 'light');
 
-    expect(drop, `падение яркости ${drop}`).toBeGreaterThanOrEqual(0.15);
+    expect(drop, `brightness drop ${drop}`).toBeGreaterThanOrEqual(0.15);
   });
 
   // The dark theme with the earlier scrim (bg-canvas/70) dropped 0.1164 by this same measure: a new scrim must not dim
   // less than that.
   const DARK_BASE_DROP = 0.1164;
 
-  test('D2: тёмная тема — затемнение не слабее базы', async ({ page }) => {
+  test('dark theme: the dimming is no weaker than the baseline', async ({ page }) => {
     const drop = await scrimDrop(page, 'dark');
 
     expect(drop).toBeGreaterThan(0);
-    expect(drop, `падение яркости ${drop}`).toBeGreaterThanOrEqual(DARK_BASE_DROP);
+    expect(drop, `brightness drop ${drop}`).toBeGreaterThanOrEqual(DARK_BASE_DROP);
   });
 });
 
-test.describe('UX-13 п.9: контраст новых состояний в двух темах', () => {
+test.describe('contrast of the new states in both themes', () => {
   for (const theme of ['dark', 'light'] as const) {
-    test(`A1: панель узла без связей, тема ${theme}: нет нарушений color-contrast`, async ({
+    test(`the panel of a node without edges, ${theme} theme: no color-contrast violations`, async ({
       page,
     }) => {
       await openEmptySheet(page, { project: 'Contrast' });

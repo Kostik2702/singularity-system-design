@@ -35,8 +35,8 @@ async function snapshot(
   return out.sort();
 }
 
-describe('SSD-361: listProjects order (UX-08)', () => {
-  it('A-2: a project saved later rises above one created later, even when its folder name sorts last', async () => {
+describe('listProjects order', () => {
+  it('a project saved later rises above one created later, even when its folder name sorts last', async () => {
     const storage = new MemoryStorage();
     // Folder order alone would give [b-created, z-saved]; the date order must give the opposite
     const otherProject = unwrap(
@@ -77,7 +77,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     expect(listing.map((entry) => entry.dir)).toEqual(['/projects/z-saved', '/projects/b-created']);
   });
 
-  it('A-3: dates are compared as instants, not as text (time-zone offsets)', async () => {
+  it('dates are compared as instants, not as text (time-zone offsets)', async () => {
     const storage = new MemoryStorage();
 
     // 10:00+05:00 is 05:00Z, earlier than 06:00Z, although its text sorts higher
@@ -109,7 +109,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     expect(listing.map((entry) => entry.dir)).toEqual(['/projects/zulu', '/projects/offset']);
   });
 
-  it('A-4: broken and newer-version projects are listed (not hidden), after every readable one, by folder name', async () => {
+  it('broken and newer-version projects are listed (not hidden), after every readable one, by folder name', async () => {
     const storage = new MemoryStorage();
 
     unwrap(
@@ -140,7 +140,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     ]);
   });
 
-  it('A-5: listing writes nothing: the whole tree (incl. updatedAt) is byte-equal before and after, twice', async () => {
+  it('listing writes nothing: the whole tree (incl. updatedAt) is byte-equal before and after, twice', async () => {
     const storage = new MemoryStorage();
 
     unwrap(
@@ -170,7 +170,7 @@ describe('SSD-361: listProjects order (UX-08)', () => {
     expect(await snapshot(storage, ROOT)).toEqual(before);
   });
 
-  it('A-5 control: the snapshot does change when a project is written (the check is not blind)', async () => {
+  it('control: the snapshot does change when a project is written (the check is not blind)', async () => {
     const storage = new MemoryStorage();
 
     unwrap(

@@ -67,8 +67,8 @@ async function openDialogWith(name: string) {
   return dialog;
 }
 
-describe('SSD-361: repeated create trigger (race)', () => {
-  it('R-1: double Enter while the first create is in flight makes ONE project and opens it once', async () => {
+describe('repeated create trigger (race)', () => {
+  it('double Enter while the first create is in flight makes ONE project and opens it once', async () => {
     const storage = new MemoryStorage();
     const onOpen = setup(storage);
     const dialog = await openDialogWith('Race');
@@ -83,7 +83,7 @@ describe('SSD-361: repeated create trigger (race)', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('R-2: double click on "Create" while the first create is in flight makes ONE project and opens it once', async () => {
+  it('double click on "Create" while the first create is in flight makes ONE project and opens it once', async () => {
     const storage = new MemoryStorage();
     const onOpen = setup(storage);
     const dialog = await openDialogWith('Race');
@@ -134,8 +134,8 @@ describe('SSD-361: repeated create trigger (race)', () => {
   });
 });
 
-describe('SSD-361: second trigger after the first create has listed the folder', () => {
-  it('R-4: Enter, a short pause (first create past its folder listing), Enter again: still ONE project', async () => {
+describe('second trigger after the first create has listed the folder', () => {
+  it('Enter, a short pause (first create past its folder listing), Enter again: still ONE project', async () => {
     const storage = new MemoryStorage();
     const onOpen = setup(storage);
     const dialog = await openDialogWith('Race');

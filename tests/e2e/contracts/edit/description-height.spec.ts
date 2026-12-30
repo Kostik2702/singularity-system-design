@@ -43,15 +43,15 @@ function regionOverflow(page: Page) {
 }
 
 for (const [name, text, tall] of [
-  ['пусто', '', 32],
-  ['одна строка', 'one line', 32],
-  ['три строки', lines(3), null],
-  ['двенадцать строк', lines(12), null],
-  ['400 знаков с пробелами', LONG, null],
-  ['адрес в 200 знаков', URL200, null],
-  ['one и пустая строка', 'one\n', null],
+  ['empty', '', 32],
+  ['one line', 'one line', 32],
+  ['three lines', lines(3), null],
+  ['twelve lines', lines(12), null],
+  ['400 characters with spaces', LONG, null],
+  ['an address of 200 characters', URL200, null],
+  ['one and an empty line', 'one\n', null],
 ] as const) {
-  test(`S-3 ${name}: видно целиком, колонки прежние`, async ({ page }) => {
+  test(`${name}: fully visible, the columns stay as they were`, async ({ page }) => {
     await openEdit(page, bodyOf([text, 'x']), WIDE);
     const field = descriptionAt(page, 0);
 
@@ -68,7 +68,7 @@ for (const [name, text, tall] of [
 
     expect(await regionOverflow(page)).toBe(0);
 
-    if (name === 'три строки') {
+    if (name === 'three lines') {
       // Two lines of text more: the height of a line comes from the computed style of the field
       const line = await field.evaluate((element) =>
         parseFloat(getComputedStyle(element).lineHeight),
@@ -77,7 +77,7 @@ for (const [name, text, tall] of [
       expect(fit.height - 32).toBeCloseTo(2 * line, 0);
     }
 
-    if (name === 'одна строка') {
+    if (name === 'one line') {
       const tops = await fieldRow(page, 0).evaluate((row) =>
         Array.from(row.querySelectorAll('input,textarea'), (element) => {
           const [rect, style] = [element.getBoundingClientRect(), getComputedStyle(element)];
@@ -163,19 +163,19 @@ function expectOtherColumnsKept(
     const gain = widthNow - before[i]!;
 
     if (i === column) {
-      expect(Math.abs(-gain - shrunk), `колонка описания: ${seen}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(-gain - shrunk), `the description column: ${seen}`).toBeLessThanOrEqual(1);
     } else {
-      expect(gain, `колонка ${i} уже: ${seen}`).toBeGreaterThanOrEqual(-NEAR);
-      expect(gain, `колонка ${i} шире: ${seen}`).toBeLessThanOrEqual(NEAR + freed);
+      expect(gain, `column ${i} is narrower: ${seen}`).toBeGreaterThanOrEqual(-NEAR);
+      expect(gain, `column ${i} is wider: ${seen}`).toBeLessThanOrEqual(NEAR + freed);
       gained += Math.max(0, gain);
     }
   });
 
-  expect(gained, `прибавка прочих колонок: ${seen}`).toBeLessThanOrEqual(freed + NEAR);
+  expect(gained, `growth of the other columns: ${seen}`).toBeLessThanOrEqual(freed + NEAR);
 }
 
 for (const width of [800, 700, 640]) {
-  test(`S-3 узкое окно ${width}: описание не уже своего минимума, колонки те же`, async ({
+  test(`narrow window ${width}: the description is no narrower than its minimum, the columns are the same`, async ({
     page,
   }) => {
     await openEdit(page, bodyOf(['x', 'y']), WIDE);
@@ -187,13 +187,13 @@ for (const width of [800, 700, 640]) {
     const now = await columns(page);
     const single = await swapForSingleLines(block);
 
-    await expect(block.locator('textarea'), 'контроль: описания подменены').toHaveCount(0);
+    await expect(block.locator('textarea'), 'control: the descriptions are swapped').toHaveCount(0);
     expect(single).toHaveLength(2);
     const before = await columns(page);
     const natural = await naturalWidth(block, column);
-    const seen = `колонки есть ${now.join(' ')} / с однострочным ${before.join(' ')}, поле ${own} / ${single[0]}, своя ${natural}`;
+    const seen = `columns ${now.join(' ')} / with one-line text ${before.join(' ')}, field ${own} / ${single[0]}, own ${natural}`;
 
-    expect(own, `ширина описания: ${seen}`).toBeGreaterThanOrEqual(MIN_DESCRIPTION - 1);
+    expect(own, `the description width: ${seen}`).toBeGreaterThanOrEqual(MIN_DESCRIPTION - 1);
     expect(now).toHaveLength(5);
     expect(before).toHaveLength(5);
     const freed = Math.max(0, Math.min(single[0]! - own, natural - MIN_DESCRIPTION));
@@ -203,7 +203,7 @@ for (const width of [800, 700, 640]) {
   });
 }
 
-test('S-4 без field-sizing: одна, три и двенадцать строк, дописали и стёрли строку', async ({
+test('without field-sizing: one, three and twelve lines, a line added and erased', async ({
   page,
 }) => {
   await openEdit(page, bodyOf(['one line', lines(3), lines(12)]), WIDE);
@@ -211,7 +211,7 @@ test('S-4 без field-sizing: одна, три и двенадцать стро
   const heights: number[] = [];
 
   for (const i of [0, 1, 2]) {
-    heights.push((await expectFits(descriptionAt(page, i), `поле ${i}`)).height);
+    heights.push((await expectFits(descriptionAt(page, i), `field ${i}`)).height);
   }
 
   expect(heights[0]).toBe(32);
@@ -222,21 +222,21 @@ test('S-4 без field-sizing: одна, три и двенадцать стро
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
-  const grown = await expectFits(middle, 'пустая новая строка');
+  const grown = await expectFits(middle, 'an empty new line');
 
   expect(grown.height).toBeGreaterThan(heights[1]! + 10);
   await page.keyboard.type('more');
-  expect((await expectFits(middle, 'дописали')).height).toBe(grown.height);
+  expect((await expectFits(middle, 'after adding text')).height).toBe(grown.height);
 
   for (let i = 0; i < 5; i++) {
     await page.keyboard.press('Backspace');
   }
 
-  expect((await expectFits(middle, 'стёрли')).height).toBe(heights[1]);
+  expect((await expectFits(middle, 'after erasing')).height).toBe(heights[1]);
 });
 
-test.describe('S-5 текст сменился не набором', () => {
-  test('отмена вернула одну строку, возврат - три', async ({ page }) => {
+test.describe('the text changes other than by typing', () => {
+  test('undo brought back one line, redo three', async ({ page }) => {
     await openEdit(page, bodyOf(['one']), WIDE);
     const field = descriptionAt(page, 0);
 
@@ -246,7 +246,7 @@ test.describe('S-5 текст сменился не набором', () => {
     await page.keyboard.type('two');
     await page.keyboard.press('Enter');
     await page.keyboard.type('three');
-    const tall = (await expectFits(field, 'три строки')).height;
+    const tall = (await expectFits(field, 'three lines')).height;
 
     let value = await field.inputValue();
 
@@ -255,7 +255,7 @@ test.describe('S-5 текст сменился не набором', () => {
       value = await field.inputValue();
     }
 
-    expect((await expectFits(field, 'после отмены')).height).toBe(32);
+    expect((await expectFits(field, 'after undo')).height).toBe(32);
 
     let isRedoable = await byTestId(page, 'btn-redo').isEnabled();
 
@@ -265,10 +265,10 @@ test.describe('S-5 текст сменился не набором', () => {
     }
 
     await expect(field).toHaveValue('one\ntwo\nthree');
-    expect((await expectFits(field, 'после возврата')).height).toBe(tall);
+    expect((await expectFits(field, 'after redo')).height).toBe(tall);
   });
 
-  test('окно сузили вдвое и вернули', async ({ page }) => {
+  test('the window narrowed by half and restored', async ({ page }) => {
     await openEdit(page, bodyOf([LONG, 'x']), { width: 1440, height: 800 });
     const field = descriptionAt(page, 0);
     const wide = (await expectFits(field, '1440')).height;
@@ -276,22 +276,22 @@ test.describe('S-5 текст сменился не набором', () => {
     await page.setViewportSize({ width: 720, height: 800 });
     expect((await expectFits(field, '720')).height).toBeGreaterThan(wide + 10);
     await page.setViewportSize({ width: 1440, height: 800 });
-    expect((await expectFits(field, 'снова 1440')).height).toBe(wide);
+    expect((await expectFits(field, '1440 again')).height).toBe(wide);
   });
 
-  test('поле в три строки переставили вниз', async ({ page }) => {
+  test('a three-line field moved down', async ({ page }) => {
     await openEdit(page, bodyOf([lines(3), 'x']), WIDE);
     await fieldRow(page, 0).getByRole('button', { name: 'Move down' }).click();
     await expect(descriptionAt(page, 0)).toHaveValue('x');
-    expect((await expectFits(descriptionAt(page, 0), 'первое')).height).toBe(32);
-    expect((await expectFits(descriptionAt(page, 1), 'второе')).height).toBeGreaterThan(50);
+    expect((await expectFits(descriptionAt(page, 0), 'the first')).height).toBe(32);
+    expect((await expectFits(descriptionAt(page, 1), 'the second')).height).toBeGreaterThan(50);
   });
 
-  test('поле в три строки удалили, на его месте одна строка', async ({ page }) => {
+  test('a three-line field deleted, a one-line one takes its place', async ({ page }) => {
     await openEdit(page, bodyOf([lines(3), 'x']), WIDE);
     await page.getByRole('button', { name: 'Delete field f1' }).click();
     await expect(descriptionAt(page, 0)).toHaveValue('x');
-    expect((await expectFits(descriptionAt(page, 0), 'первое')).height).toBe(32);
+    expect((await expectFits(descriptionAt(page, 0), 'the first')).height).toBe(32);
   });
 });
 
@@ -360,7 +360,7 @@ async function expectPlaceHeld(field: Locator, before: number[]): Promise<void> 
     .toBeGreaterThan(5);
 }
 
-test('S-6 набор в последнем из 50 полей не дёргает экран', async ({ page }) => {
+test('typing in the last of 50 fields does not make the screen jump', async ({ page }) => {
   await openEdit(page, bodyOf(Array.from({ length: 50 }, () => 'text')), WIDE);
   const field = descriptionAt(page, 49);
 
@@ -369,7 +369,7 @@ test('S-6 набор в последнем из 50 полей не дёргае�
   await scrollToEndAndStay(page);
   const before = await scrollPlace(field);
 
-  expect(before[1], 'контроль: вид прокручен').toBeGreaterThan(1000);
+  expect(before[1], 'control: the view is scrolled').toBeGreaterThan(1000);
 
   for (const key of 'abcdefghij') {
     await page.keyboard.type(key);
@@ -378,7 +378,7 @@ test('S-6 набор в последнем из 50 полей не дёргае�
 
     expect(now).toHaveLength(before.length);
     now.forEach((value, i) =>
-      expect(Math.abs(value - before[i]!), `${key}: ${now} против ${before}`).toBeLessThanOrEqual(
+      expect(Math.abs(value - before[i]!), `${key}: ${now} against ${before}`).toBeLessThanOrEqual(
         1,
       ),
     );
@@ -432,7 +432,9 @@ async function sweep(page: Page, widths: number[], height = 900) {
   expect(bad).toEqual([]);
 }
 
-test('копия и поле переносят трудные тексты одинаково, ширина окна 640-1440', async ({ page }) => {
+test('the copy and the field wrap hard texts the same way, window width 640-1440', async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await sweep(page, [640, 701, 777, 853, 960, 1024, 1111, 1280, 1337, 1440]);
 });
@@ -441,10 +443,10 @@ for (const [zoom, scale] of [
   ['90', 0.9],
   ['150', 1.5],
 ] as const) {
-  test.describe(`масштаб ${zoom} %`, () => {
+  test.describe(`zoom ${zoom} %`, () => {
     test.use({ deviceScaleFactor: scale });
 
-    test('копия и поле переносят одинаково', async ({ page }) => {
+    test('the copy and the field wrap the same way', async ({ page }) => {
       test.setTimeout(120_000);
       const css = (px: number) => Math.round(px / scale);
 
@@ -453,7 +455,9 @@ for (const [zoom, scale] of [
   });
 }
 
-test('набор по одному знаку через край строки: на каждом нажатии видно всё', async ({ page }) => {
+test('typing one character at a time past the line end: everything is visible after each key press', async ({
+  page,
+}) => {
   await openEdit(page, bodyOf(['one']), { width: 1024, height: 800 });
   const field = descriptionAt(page, 0);
 
@@ -463,10 +467,10 @@ test('набор по одному знаку через край строки: 
 
   for (const key of `${' wide words and more words'.repeat(4)} ${'x'.repeat(20)}`) {
     await page.keyboard.type(key);
-    seen.add((await expectFits(field, `после «${key}»`)).height);
+    seen.add((await expectFits(field, `after "${key}"`)).height);
   }
 
-  expect(seen.size, 'контроль: строка переносилась').toBeGreaterThan(1);
+  expect(seen.size, 'control: the line did wrap').toBeGreaterThan(1);
 });
 
 function lookOf(element: Locator) {
@@ -510,7 +514,7 @@ function clippingAncestor(field: Locator) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`рамка, наведение и фокус как у имени поля, тема ${theme}`, async ({ page }, info) => {
+  test(`border, hover and focus match the name field, ${theme} theme`, async ({ page }, info) => {
     await openEdit(page, bodyOf([lines(3), 'x']), WIDE);
     await page.getByRole('button', { name: 'Back to list' }).click();
     await page.getByRole('button', { name: 'Back to schema' }).click();

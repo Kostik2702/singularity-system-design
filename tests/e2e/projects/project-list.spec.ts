@@ -85,8 +85,8 @@ async function openCreateDialog(page: Page) {
   return dialog;
 }
 
-test.describe('UX-08: порядок «недавние сверху»', () => {
-  test('C3: четыре проекта подряд — последний сверху; после правки «Аналитика» сверху; после перезагрузки тоже', async ({
+test.describe('ordering: recent first', () => {
+  test('four projects in a row: the last is on top; after editing "Аналитика" it is on top, also after a reload', async ({
     page,
   }) => {
     await gotoProjects(page, PERSIST_URL);
@@ -128,7 +128,7 @@ test.describe('UX-08: порядок «недавние сверху»', () => {
     ]);
   });
 
-  test('C1/C3-: сломанный проект и проект новой версии видны и стоят в конце, даже если их папки по имени первые', async ({
+  test('negative: a broken project and a newer version one are shown last, even if their folders sort first by name', async ({
     page,
   }) => {
     await seedFiles(page, {
@@ -150,8 +150,8 @@ test.describe('UX-08: порядок «недавние сверху»', () => {
   });
 });
 
-test.describe('UX-08: повтор имени', () => {
-  test('C4: «интернет-магазин » при «Интернет-магазин» — предупреждение, «Create» активна, создание удаётся; уникальное имя и имя сломанного — без предупреждения', async ({
+test.describe('duplicate name', () => {
+  test('"интернет-магазин " next to "Интернет-магазин" warns but creates; a unique or a broken project name does not', async ({
     page,
   }) => {
     await seedFiles(page, {
@@ -185,9 +185,9 @@ test.describe('UX-08: повтор имени', () => {
   });
 });
 
-test.describe('UX-08: открытие после создания (A-12)', () => {
+test.describe('opening after creation', () => {
   for (const how of ['enter', 'button'] as const) {
-    test(`C5: после «Create» (${how}) открыт редактор нового проекта, экрана проектов нет`, async ({
+    test(`after "Create" (${how}) the editor of the new project is open, not the projects screen`, async ({
       page,
     }) => {
       await gotoProjects(page);
@@ -211,7 +211,7 @@ test.describe('UX-08: открытие после создания (A-12)', () =
     });
   }
 
-  test('C5-: сбой создания — окно с ошибкой остаётся, редактор не открыт, проекта нет', async ({
+  test('negative: creation fails, the dialog stays with an error, no editor, no project', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -231,7 +231,7 @@ test.describe('UX-08: открытие после создания (A-12)', () =
     await expect(rows(page)).toHaveCount(0);
   });
 
-  test('C5 гонка: двойной Enter — один проект', async ({ page }) => {
+  test('race: a double Enter makes one project', async ({ page }) => {
     await gotoProjects(page);
     const dialog = await openCreateDialog(page);
 
@@ -245,8 +245,8 @@ test.describe('UX-08: открытие после создания (A-12)', () =
   });
 });
 
-test.describe('UX-08: пустое имя, пустое состояние, папка', () => {
-  test('C6: Enter с пустым именем — «Enter a name», aria-invalid=true; символ убирает текст', async ({
+test.describe('empty name, empty state, folder', () => {
+  test('Enter with an empty name shows "Enter a name", aria-invalid=true; a character removes the text', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -265,7 +265,7 @@ test.describe('UX-08: пустое имя, пустое состояние, па
     await expect(rows(page)).toHaveCount(0);
   });
 
-  test('C7: первый запуск — в main блок пустого состояния со своей кнопкой; она открывает тот же диалог', async ({
+  test('first run: main has an empty state block with its own button, which opens the same dialog', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -293,7 +293,7 @@ test.describe('UX-08: пустое имя, пустое состояние, па
     await expect(row(page, 'From empty')).toHaveCount(1);
   });
 
-  test('C8: строка про смену папки видна под путём папки', async ({ page }) => {
+  test('the line about changing the folder is shown below the folder path', async ({ page }) => {
     await gotoProjects(page);
     await expect(byTestId(page, 'projects-root')).toBeVisible();
     await expect(byTestId(page, 'projects-folder-note')).toHaveText(
@@ -302,8 +302,8 @@ test.describe('UX-08: пустое имя, пустое состояние, па
   });
 });
 
-test.describe('UX-08: загрузка и фокус', () => {
-  test('C9: при медленном хранилище виден «Loading projects…», блока папки нет; после загрузки он есть и не прыгает', async ({
+test.describe('loading and focus', () => {
+  test('slow storage shows "Loading projects…" and no folder block; after loading it appears without jumping', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -332,7 +332,7 @@ test.describe('UX-08: загрузка и фокус', () => {
     expect(Math.abs(first!.y - second!.y)).toBeLessThanOrEqual(4);
   });
 
-  test('C10: после возврата из редактора фокус на первой строке (только что покинутый проект), не на body', async ({
+  test('back from the editor, focus is on the first row (the project just left), not on body', async ({
     page,
   }) => {
     await gotoProjects(page);
@@ -350,7 +350,7 @@ test.describe('UX-08: загрузка и фокус', () => {
     expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
   });
 
-  test('C10: пустой список — фокус на кнопке «New project», не на body', async ({ page }) => {
+  test('an empty list: focus is on the "New project" button, not on body', async ({ page }) => {
     await gotoProjects(page);
     await expect(byTestId(page, 'projects-empty')).toBeVisible();
     await expect

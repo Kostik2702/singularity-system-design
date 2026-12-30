@@ -54,7 +54,7 @@ describe.each(KINDS)('%s', (kind) => {
     ['the file of F', FILE_F, 'leftover'],
     ['nothing', null, 'absent'],
     ['the contracts of a third schema not in the project', theirs('sch_third'), 'leftover'],
-  ])('S-5 at the read there was %s, at the write the file of F', async (_, there, kindOf) => {
+  ])('at the read there was %s, at the write the file of F', async (_, there, kindOf) => {
     const { world, one, base } = await createStage(kind, there);
 
     expect(base.kind).toBe(kindOf);
@@ -88,7 +88,7 @@ describe.each(KINDS)('%s', (kind) => {
     ],
     ['there is no project.json', FILE_F, (world) => world.remove('project.json')],
     ['the `schemaId` has broken bytes', BAD, async () => {}],
-  ])('S-6 the copy is made whatever is known of F: %s', async (_, content, change) => {
+  ])('the copy is made whatever is known of F: %s', async (_, content, change) => {
     const { world, one, base } = await createStage(kind, content);
 
     expect(base.kind).toBe('leftover');
@@ -159,7 +159,7 @@ describe.each(KINDS)('%s', (kind) => {
       async ({ one }) =>
         (['readText', 'readBytes'] as const).forEach((op) => one.storage.break(op, PLACE)),
     ],
-  ])('S-7 %s: refused with %s, no copy', async (_, code, arrange) => {
+  ])('%s: refused with %s, no copy', async (_, code, arrange) => {
     const stage = await createStage(kind);
 
     await arrange(stage);
@@ -172,7 +172,7 @@ describe.each(KINDS)('%s', (kind) => {
   });
 
   // The schema file is of M, so its entry stays and the write passes with a copy, as for any other M
-  it('S-7 two entries of project.json name one schema file, that of M: F goes to a copy', async () => {
+  it('two entries of project.json name one schema file, that of M: F goes to a copy', async () => {
     const { world, one, base } = await createStage(kind);
 
     await world.edit((all) => [...all, { id: 'sch_t', file: SHEET, name: 'T' }]);
@@ -192,30 +192,27 @@ describe.each(KINDS)('%s', (kind) => {
     ],
     ['gone', (world) => world.remove(SHEET)],
     ['not JSON', (world) => world.put(SHEET, '<<<<')],
-  ])(
-    'S-7 two entries of project.json name one schema file, %s: refused, no copy',
-    async (_, spoil) => {
-      const { world, one, base } = await createStage(kind);
+  ])('two entries of project.json name one schema file, %s: refused, no copy', async (_, spoil) => {
+    const { world, one, base } = await createStage(kind);
 
-      await spoil(world);
-      await world.edit((all) => [...all, { id: 'sch_t', file: SHEET, name: 'T' }]);
-      const before = await world.snap();
-      const answer = await one.contracts(SCHEMA_M.id, '/m', base);
+    await spoil(world);
+    await world.edit((all) => [...all, { id: 'sch_t', file: SHEET, name: 'T' }]);
+    const before = await world.snap();
+    const answer = await one.contracts(SCHEMA_M.id, '/m', base);
 
-      expect(answer).toMatchObject({
-        ok: false,
-        error: { code: 'manifest_unreadable' },
-        isWritten: false,
-        aside: null,
-      });
-      expect(await world.snap()).toEqual(before);
-    },
-  );
+    expect(answer).toMatchObject({
+      ok: false,
+      error: { code: 'manifest_unreadable' },
+      isWritten: false,
+      aside: null,
+    });
+    expect(await world.snap()).toEqual(before);
+  });
 
   it.each<[string, (storage: Tap) => void]>([
     ['the write of the copy fails', (storage) => storage.break('writeBytes', '.bak.json')],
     ['the folder cannot be listed', (storage) => storage.break('list', '/schemas')],
-  ])('S-8 %s: F is not touched, the repeat makes the copy', async (_, spoil) => {
+  ])('%s: F is not touched, the repeat makes the copy', async (_, spoil) => {
     const { world, one, base } = await createStage(kind);
 
     spoil(one.storage);
@@ -234,7 +231,7 @@ describe.each(KINDS)('%s', (kind) => {
     await expectMine(world, { id: SCHEMA_M.id, mark: '/m' });
   });
 
-  it('S-17 the second window was first to write the contracts of M', async () => {
+  it('the second window was first to write the contracts of M', async () => {
     const { world, one, base } = await createStage(kind);
     const two = await world.open();
 
@@ -250,7 +247,7 @@ describe.each(KINDS)('%s', (kind) => {
   });
 });
 
-describe('S-22 the calls of one write', () => {
+describe('the calls of one write', () => {
   const CHECKS = ['readText project.json', `readBytes ${SHEET}`];
   const WRITES = [`writeText ${PLACE}`, 'readText project.json', 'writeText project.json'];
 

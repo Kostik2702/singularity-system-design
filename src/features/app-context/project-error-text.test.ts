@@ -441,7 +441,7 @@ describe('manifest_unreadable', () => {
       ).toBe(VERBATIM[language][reason]);
     });
 
-    it('the schema file written, verbatim (A2)', () => {
+    it('the schema file written, verbatim', () => {
       expect(
         projectErrorText(
           real(),
@@ -465,7 +465,7 @@ interface ReservedWordCase {
   isId?: boolean;
 }
 
-describe('a schema file refused for reserved words only (SSD-201)', () => {
+describe('a schema file refused for reserved words only', () => {
   const word = ({ section, at, name, isId = true }: ReservedWordCase) => ({
     code: isId ? ('reserved_id' as const) : ('reserved_key' as const),
     message: '',
@@ -513,7 +513,7 @@ describe('a schema file refused for reserved words only (SSD-201)', () => {
   });
 });
 
-describe('a schema removed outside this window (SSD-835, FR-13)', () => {
+describe('a schema removed outside this window', () => {
   it.each(['read', 'write'] as const)('%s: the reason instead of the advice to check', (phase) => {
     const error: ProjectError = { code: 'not_found', path: PATH, isRemoved: true };
 

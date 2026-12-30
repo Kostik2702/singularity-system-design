@@ -135,7 +135,7 @@ describe.each(KINDS)('%s', (kind) => {
   });
 });
 
-it('S-20 the schema moves to another name: the contracts of another branch there go to a copy', async () => {
+it('the schema moves to another name: the contracts of another branch there go to a copy', async () => {
   // The entry and the files of F are gone, M has the name; billing-2.json is of F already, contracts of G beside it
   const world = await shop('memory', [SCHEMA_F, SCHEMA_O]);
 

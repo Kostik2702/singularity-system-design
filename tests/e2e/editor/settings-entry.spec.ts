@@ -30,8 +30,8 @@ async function chooseRussian(page: Page): Promise<void> {
   await page.getByRole('option', { name: 'Русский', exact: true }).click();
 }
 
-test.describe('Редактор: вход в настройки', () => {
-  test('H1: кнопка настроек — последняя в шапке, названа', async ({ page }) => {
+test.describe('Editor: entry to the settings', () => {
+  test('the settings button is last in the header and has a name', async ({ page }) => {
     await openSheetWithNode(page);
     const button = settingsButton(page);
 
@@ -48,14 +48,18 @@ test.describe('Редактор: вход в настройки', () => {
       return buttons[buttons.length - 1]?.getAttribute('data-testid');
     });
 
-    expect(lastTestId, 'последняя кнопка шапки').toBe('btn-settings');
+    expect(lastTestId, 'the last header button').toBe('btn-settings');
     const exportBox = (await byTestId(page, 'btn-export').boundingBox())!;
     const settingsBox = (await button.boundingBox())!;
 
-    expect(settingsBox.x, 'правее «Экспорт»').toBeGreaterThanOrEqual(exportBox.x + exportBox.width);
+    expect(settingsBox.x, 'right of "Export"').toBeGreaterThanOrEqual(
+      exportBox.x + exportBox.width,
+    );
   });
 
-  test('H1: щелчок по кнопке настроек открывает окно настроек, а не экспорта', async ({ page }) => {
+  test('a click on the settings button opens the settings dialog, not the export one', async ({
+    page,
+  }) => {
     await openSheetWithNode(page);
 
     await settingsButton(page).click();
@@ -66,7 +70,7 @@ test.describe('Редактор: вход в настройки', () => {
     await expect(nodes(page)).toHaveCount(1);
   });
 
-  test('H2: язык «Русский» в окне сразу переводит шапку и имя кнопки; страница не перезагружается', async ({
+  test('choosing "Русский" in the dialog translates the header and the button name at once, without reload', async ({
     page,
   }) => {
     await openSheetWithNode(page);
@@ -78,7 +82,7 @@ test.describe('Редактор: вход в настройки', () => {
     await expect(byTestId(page, 'btn-export')).toHaveText('Экспорт');
     await expect(settingsButton(page)).toHaveAttribute('aria-label', 'Настройки');
     await expect(byTestId(page, 'settings-dialog')).toBeVisible();
-    expect(await isSameDocument(page), 'страница не перезагружалась').toBe(true);
+    expect(await isSameDocument(page), 'the page was not reloaded').toBe(true);
     await expect(nodes(page)).toHaveCount(1);
 
     await byTestId(page, 'settings-done').click();
@@ -86,7 +90,7 @@ test.describe('Редактор: вход в настройки', () => {
     expect(await isSameDocument(page)).toBe(true);
   });
 
-  test('H2: после смены языка в окне история цела', async ({ page }) => {
+  test('the history is intact after changing the language in the dialog', async ({ page }) => {
     await openSheetWithNode(page);
     await settingsButton(page).click();
     await expect(byTestId(page, 'settings-dialog')).toBeVisible();
@@ -102,7 +106,7 @@ test.describe('Редактор: вход в настройки', () => {
     await expect(nodes(page)).toHaveCount(1);
   });
 
-  test('H3: тема в окне меняет data-theme документа на открытом листе без перезагрузки', async ({
+  test('the theme in the dialog changes the document data-theme on an open sheet without reload', async ({
     page,
   }) => {
     await openSheetWithNode(page);
@@ -114,7 +118,7 @@ test.describe('Редактор: вход в настройки', () => {
 
     await themes.getByRole('radio', { name: 'Light', exact: true }).click();
     await expect(html).toHaveAttribute('data-theme', 'light');
-    expect(await isSameDocument(page), 'страница не перезагружалась').toBe(true);
+    expect(await isSameDocument(page), 'the page was not reloaded').toBe(true);
     await expect(nodes(page)).toHaveCount(1);
     await expect(byTestId(page, 'settings-dialog')).toBeVisible();
 
@@ -123,7 +127,7 @@ test.describe('Редактор: вход в настройки', () => {
     await expect(nodes(page)).toHaveCount(1);
   });
 
-  test('H4: после закрытия окна («Готово» и Escape) фокус возвращается на кнопку настроек; Enter на кнопке открывает окно', async ({
+  test('closing the dialog ("Done" and Escape) returns focus to the settings button; Enter on it opens it', async ({
     page,
   }) => {
     await openSheetWithNode(page);
@@ -143,7 +147,7 @@ test.describe('Редактор: вход в настройки', () => {
     await expect(button).toBeFocused();
   });
 
-  test('H5: подсказка кнопки настроек переведена: «Settings», после смены языка «Настройки»', async ({
+  test('the settings button tooltip is translated: "Settings", "Настройки" after changing the language', async ({
     page,
   }) => {
     await openSheetWithNode(page);

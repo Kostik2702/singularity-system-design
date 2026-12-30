@@ -32,7 +32,7 @@ function Controlled({ onChange }: { onChange?: (value: string) => void }) {
 }
 
 describe('RadioCard', () => {
-  it('роли radiogroup и radio, имя из заголовка, описание из пояснения', () => {
+  it('radiogroup and radio roles, the name from the title, the description from the explanation', () => {
     render(<Controlled />);
     expect(screen.getByRole('radiogroup', { name: 'Format' })).toBeTruthy();
     const png = screen.getByRole('radio', { name: 'PNG' });
@@ -45,7 +45,7 @@ describe('RadioCard', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(3);
   });
 
-  it('стрелки меняют значение', async () => {
+  it('arrows change the value', async () => {
     const onChange = vi.fn();
 
     render(<Controlled onChange={onChange} />);
@@ -60,7 +60,7 @@ describe('RadioCard', () => {
     await userEvent.keyboard('{/ArrowUp}');
   });
 
-  it('выключенная группа не меняет значение и не зовёт обработчик', async () => {
+  it('a disabled group does not change the value or call the handler', async () => {
     const onValueChange = vi.fn();
 
     render(
@@ -81,7 +81,7 @@ describe('RadioCard', () => {
     expect(screen.getByRole('radio', { name: 'PNG' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('выключенная карточка не выбирается', async () => {
+  it('a disabled card cannot be selected', async () => {
     const onValueChange = vi.fn();
 
     render(
@@ -99,7 +99,7 @@ describe('RadioCard', () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
-  it('data-testid опции попадает на radio, у остальных атрибута нет', () => {
+  it("an option's data-testid lands on its radio, the others have no attribute", () => {
     render(
       <RadioCard
         aria-label="Format"
@@ -113,7 +113,7 @@ describe('RadioCard', () => {
     expect(screen.getByRole('radio', { name: 'SVG' }).hasAttribute('data-testid')).toBe(false);
   });
 
-  it('корень несёт правило кольца фокуса превью отдельным классом и склеивается с className', () => {
+  it('the root has the preview focus ring rule as a separate class, joined with className', () => {
     render(<RadioCard aria-label="Format" options={options} className="extra" />);
     const classes = screen.getByRole('radiogroup').className.split(' ');
 
@@ -124,7 +124,7 @@ describe('RadioCard', () => {
     expect(classes.at(-1)).toBe('extra');
   });
 
-  it('onValueChange получает значение опции типом опции', async () => {
+  it("onValueChange gets the option value typed as the option's type", async () => {
     type Format = 'png' | 'svg';
     const picked: Format[] = [];
 
@@ -142,7 +142,7 @@ describe('RadioCard', () => {
     expect(picked).toEqual(['svg']);
   });
 
-  it('колонка текста сжимается и переносит слово без пробелов', () => {
+  it('the text column shrinks and wraps a word without spaces', () => {
     render(<Controlled />);
     const column = screen.getByText('PNG').parentElement!.className.split(' ');
 
@@ -151,7 +151,7 @@ describe('RadioCard', () => {
     expect(column).not.toContain('break-all');
   });
 
-  it('в покое рамка цвета элементов ввода', () => {
+  it('at rest the border has the input control colour', () => {
     render(<RadioCard aria-label="Format" options={options} />);
     const classes = screen.getAllByRole('radio')[0]!.className.split(' ');
 
@@ -160,11 +160,11 @@ describe('RadioCard', () => {
   });
 });
 
-describe('RadioCard: высокая контрастность', () => {
+describe('RadioCard: high contrast', () => {
   const forced = (element: Element) =>
     [...element.classList].filter((className) => className.startsWith('forced-colors:'));
 
-  it('у выбранной рамка 2 px с отступом на 1 px меньше, кружок и точка Highlight', () => {
+  it('the selected one has a 2 px border with 1 px less padding, circle and dot Highlight', () => {
     render(<Controlled />);
     const card = screen.getByRole('radio', { name: 'PNG' });
 
@@ -184,7 +184,7 @@ describe('RadioCard: высокая контрастность', () => {
     expect(forced(circle.firstElementChild!)).toContain('forced-colors:bg-[Highlight]');
   });
 
-  it('у недоступной выбранной рамка, кружок и точка GrayText; невыбранной правила не касаются', () => {
+  it('a disabled selected one has a GrayText border, circle and dot; the rules leave an unselected one alone', () => {
     render(<Controlled />);
     const card = screen.getByRole('radio', { name: 'PNG' });
 

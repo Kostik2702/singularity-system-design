@@ -21,7 +21,7 @@ function createStage(isGone: boolean) {
   return { store, saveSchema, persistence };
 }
 
-describe('the save of a schema that is gone (SSD-835, FR-20)', () => {
+describe('the save of a schema that is gone', () => {
   it('writes it though nothing is edited, and tells the write so', async () => {
     const stage = createStage(true);
 

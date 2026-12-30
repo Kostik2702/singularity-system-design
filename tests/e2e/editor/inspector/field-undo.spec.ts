@@ -56,7 +56,7 @@ async function namedNode(page: Page): Promise<string> {
   return before;
 }
 
-test('AC1 Undo в нетронутом Description: имя в поле, на листе и на диске прежнее, фокус в Description', async ({
+test('Undo in an untouched Description: the name in the field, sheet and disk is unchanged, focus stays', async ({
   page,
 }) => {
   await namedNode(page);
@@ -76,7 +76,7 @@ test('AC1 Undo в нетронутом Description: имя в поле, на л�
   await expect(nameField(page)).toHaveValue(NAME);
 });
 
-test('AC1 имя набрано с клавиатуры, Description выбран щелчком: Undo не трогает имя', async ({
+test('a name typed on the keyboard, Description picked with a click: Undo leaves the name', async ({
   page,
 }) => {
   await startPersistent(page, { isAutosaveOn: false });
@@ -93,7 +93,7 @@ test('AC1 имя набрано с клавиатуры, Description выбра�
   await expect(nodeByName(page, NAME)).toHaveCount(1);
 });
 
-test('AC2 Undo/Redo в Description трогают только Description; модель на диске согласована', async ({
+test('Undo/Redo in Description touch only Description; the model on disk is consistent', async ({
   page,
 }) => {
   await namedNode(page);
@@ -114,7 +114,7 @@ test('AC2 Undo/Redo в Description трогают только Description; мо
   await expect(descriptionField(page)).toHaveValue('About');
 });
 
-test('AC3 после захода в Description Undo в Name откатывает имя (своя история поля цела)', async ({
+test("after visiting Description, Undo in Name rolls the name back (the field's own history is intact)", async ({
   page,
 }) => {
   const before = await namedNode(page);
@@ -133,7 +133,7 @@ test('AC3 после захода в Description Undo в Name откатывае
   await expect(nameField(page)).toHaveValue(before);
 });
 
-test('Redo в Description не возвращает откаченное имя; в Name своё Redo работает', async ({
+test('Redo in Description does not bring back the undone name; Redo in Name works', async ({
   page,
 }) => {
   const before = await namedNode(page);
@@ -151,7 +151,7 @@ test('Redo в Description не возвращает откаченное имя;
   await expect(nodeByName(page, NAME)).toHaveCount(1);
 });
 
-test('AC4 Undo и Redo вне поля — по-прежнему история листа', async ({ page }) => {
+test('Undo and Redo outside a field are still the sheet history', async ({ page }) => {
   await namedNode(page);
   await blank(page);
   await expect(nameField(page)).toHaveCount(0);
@@ -165,7 +165,9 @@ test('AC4 Undo и Redo вне поля — по-прежнему история 
   await expect(nodeByName(page, NAME)).toHaveCount(1);
 });
 
-test('связь: Undo в описании связи не откатывает её имя на листе', async ({ page }) => {
+test('edge: Undo in the edge description does not roll back its name on the sheet', async ({
+  page,
+}) => {
   await startPersistent(page, { isAutosaveOn: false });
   const first = await addSelectedNode(page, 'Alpha', { x: 160, y: 160 });
 
@@ -190,7 +192,7 @@ test('связь: Undo в описании связи не откатывает 
   await expect(edgeLabel(page, edgeId!)).toHaveText('Calls');
 });
 
-test('переименование схемы: Undo в его поле не откатывает имя узла, своё поле откатывает', async ({
+test('schema rename: Undo in its field does not undo the node name, it undoes its own field', async ({
   page,
 }) => {
   await namedNode(page);
@@ -213,7 +215,7 @@ test('переименование схемы: Undo в его поле не от
   await expect(nodeByName(page, NAME)).toHaveCount(1);
 });
 
-test('ввод не гасится: набор, IME-композиция и вставка в Description доходят до модели', async ({
+test('input is not suppressed: typing, IME composition and pasting in Description reach the model', async ({
   page,
   context,
 }) => {

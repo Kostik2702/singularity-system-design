@@ -42,7 +42,7 @@ async function edgeCount(page: Page) {
   return Number(((await byTestId(page, 'edge-count').textContent()) ?? '').replace(/\D/g, ''));
 }
 
-test.describe('B-13: after creation the node is selected', () => {
+test.describe('after creation the node is selected', () => {
   for (const type of NODE_TYPES) {
     test(`+ drop ${type}: one selected, inspector shows it`, async ({ page }) => {
       await openEmptySheet(page);
@@ -121,7 +121,7 @@ async function placeHighlightSheet(page: Page) {
   return { first, second, note, third };
 }
 
-test.describe('B-14: target highlight while a connection is dragged', () => {
+test.describe('target highlight while a connection is dragged', () => {
   test('+ target only: border = selection colour; none after leaving the node and after release; no note', async ({
     page,
   }) => {
@@ -200,7 +200,7 @@ test.describe('B-14: target highlight while a connection is dragged', () => {
   });
 });
 
-test.describe('B-10: a dropped node does not cover another', () => {
+test.describe('a dropped node does not cover another', () => {
   test('+ drop 5 px from the centre of an existing node: no overlap; free drop keeps place', async ({
     page,
   }) => {
@@ -258,7 +258,7 @@ test.describe('B-10: a dropped node does not cover another', () => {
   });
 });
 
-test.describe('B-09: exact duplicate edge', () => {
+test.describe('exact duplicate edge', () => {
   const link = async (page: Page, from: Locator, to: Locator) =>
     connect(page, { node: from, side: 'right' }, { node: to, side: 'left' });
 

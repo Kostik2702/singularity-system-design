@@ -59,7 +59,7 @@ function mountBranch() {
   return { view, setDraftFlusher: unsavedWork.setDraftFlusher };
 }
 
-describe('the draft hook of the contracts view (FR-98, SSD-587)', () => {
+describe('the draft hook of the contracts view', () => {
   it('the hook hands every request to the feature, and the view unmounting lets a hold go', async () => {
     const { view, setDraftFlusher } = mountBranch();
 

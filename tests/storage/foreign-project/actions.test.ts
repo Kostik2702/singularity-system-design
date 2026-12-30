@@ -39,7 +39,7 @@ import type { Scene } from './support';
 
 afterEach(cleanup);
 
-describe.each(KINDS)('S-1 no action changes the other project: %s', (kind) => {
+describe.each(KINDS)('no action changes the other project: %s', (kind) => {
   it.each(Object.keys(ACTS))('%s', async (label) => {
     const scene = await createScene(kind);
 
@@ -62,7 +62,7 @@ describe.each(KINDS)('S-1 no action changes the other project: %s', (kind) => {
   });
 });
 
-it('S-1 on a real disk not one file of the other project is even written anew', async () => {
+it('on a real disk not one file of the other project is even written anew', async () => {
   const scene = await createScene('disk', { tree: theirTree([SCHEMA_Y, SCHEMA_V]) });
 
   await scene.swap();
@@ -88,7 +88,7 @@ it('S-1 on a real disk not one file of the other project is even written anew', 
 });
 
 it.each(['creates W', 'saves X', 'writes the contracts of X'])(
-  'S-2 the other project has no schemas folder, and none appears: %s',
+  'the other project has no schemas folder, and none appears: %s',
   async (label) => {
     const scene = await createScene('disk', { tree: { [MANIFEST]: latin(theirs([])) } });
 
@@ -99,7 +99,7 @@ it.each(['creates W', 'saves X', 'writes the contracts of X'])(
   },
 );
 
-describe('S-3 the refusals that need no disk stay first', () => {
+describe('the refusals that need no disk stay first', () => {
   const held = (one: Window, change: (entry: { id: string; file: string }) => object) => {
     const { manifest } = one.project;
     const schemas = manifest.schemas.map((entry) => ({ ...entry, ...change(entry) }));
@@ -152,7 +152,7 @@ describe('S-3 the refusals that need no disk stay first', () => {
   });
 });
 
-describe('S-4 the state of the schema file does not hide the reason', () => {
+describe('the state of the schema file does not hide the reason', () => {
   const states: Record<string, string | null> = {
     'not JSON': '<<<<<<< ours\n{',
     'the id of X, a newer format': toJsonText({ ...schemaOf(SCHEMA_X.id, 'x'), formatVersion: 99 }),
@@ -188,7 +188,7 @@ it.each([
   ['the case of a letter', 'prj_1', 'PRJ_1'],
   ['a space at the end', 'prj_1', 'prj_1 '],
   ['one letter written with two signs', 'prj_\u0439', 'prj_\u0438\u0306'],
-])('S-5 ids that differ only in %s are two projects', async (_label, id, other) => {
+])('ids that differ only in %s are two projects', async (_label, id, other) => {
   expect(other).not.toBe(id);
   const scene = await createScene('memory', { id, tree: theirTree([SCHEMA_Y], { id: other }) });
 
@@ -198,7 +198,7 @@ it.each([
   await scene.intact();
 });
 
-describe.each(KINDS)('S-6 the same id is the same project: %s', (kind) => {
+describe.each(KINDS)('the same id is the same project: %s', (kind) => {
   const schemaQ: Seed = { id: 'sch_q', name: 'q', file: 'schemas/q.json' };
   const arrange: Record<string, (scene: Scene) => Promise<void>> = {
     async 'a copy with another name and one schema more'(scene) {
@@ -259,7 +259,7 @@ describe.each(KINDS)('S-6 the same id is the same project: %s', (kind) => {
   });
 });
 
-describe('S-7 project.json is not there or cannot be read: the rules of before', () => {
+describe('project.json is not there or cannot be read: the rules of before', () => {
   const ofY = { ...theirTree() };
   const without = (tree: FileTexts): FileTexts =>
     Object.fromEntries(Object.entries(tree).filter(([relativePath]) => relativePath !== MANIFEST));

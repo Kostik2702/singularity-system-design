@@ -268,7 +268,7 @@ describe('the window was decided to close and did not close (autosave off)', () 
     expect(await rig.bendsOnDisk()).toEqual([BEFORE, BENDS[1]]);
   });
 
-  it('destroy succeeds: the screen stays frozen, the late move is dropped (SSD-205)', async () => {
+  it('destroy succeeds: the screen stays frozen, the late move is dropped', async () => {
     const rig = await dragging();
 
     tauri.destroy.mockResolvedValue(undefined);
@@ -398,7 +398,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     return { ...rig, first };
   }
 
-  it('S-1: after "Don\'t save" the second request asks nothing and sends one more command', async () => {
+  it('after "Don\'t save" the second request asks nothing and sends one more command', async () => {
     const rig = await decided('discard');
 
     const second = await askAgain(2);
@@ -408,7 +408,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     expect(await rig.bendsOnDisk()).toEqual(BENDS);
   });
 
-  it('S-1: with nothing to save the second request asks nothing and sends one more command', async () => {
+  it('with nothing to save the second request asks nothing and sends one more command', async () => {
     await setup();
     ask();
     await sent(1);
@@ -418,7 +418,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     expect(questions()).toBe(0);
   });
 
-  it('S-3: the first command refused, the second in flight: no edit is taken, the disk keeps the decision', async () => {
+  it('the first command refused, the second in flight: no edit is taken, the disk keeps the decision', async () => {
     const rig = await decided('save');
 
     await askAgain(2);
@@ -432,7 +432,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     expect(await rig.bendsOnDisk()).toEqual([DECIDED, BENDS[1]]);
   });
 
-  it('S-4: a refusal after an accepted command gives no edits back', async () => {
+  it('a refusal after an accepted command gives no edits back', async () => {
     await decided('save');
     await askAgain(2);
     commands[0]!.accept();
@@ -446,7 +446,7 @@ describe('the window is asked to close again after the decision (autosave off)',
   });
 
   it.each([{ order: [1] }, { order: [1, 2] }, { order: [2, 1] }, { order: [2, 3, 1] }])(
-    'S-5: all refused in the order $order: the screen works again',
+    'all refused in the order $order: the screen works again',
     async ({ order }) => {
       const rig = await decided('discard');
 
@@ -470,7 +470,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     },
   );
 
-  it('S-8: a cancelled request is not a command: the one real refusal gives the edits back', async () => {
+  it('a cancelled request is not a command: the one real refusal gives the edits back', async () => {
     await dragging();
     const cancelled = ask();
 
@@ -493,7 +493,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     expect(commands).toHaveLength(1);
   });
 
-  describe('S-10: requests that come before the decision ask nothing more and send no command', () => {
+  describe('requests that come before the decision ask nothing more and send no command', () => {
     /** `more` further requests: none is let through. Then `decide` settles the first one: one command in all. */
     async function undecided(more: number, shown: number, decide: () => void | Promise<void>) {
       const requests = Array.from({ length: more }, ask);
@@ -561,7 +561,7 @@ describe('the window is asked to close again after the decision (autosave off)',
     });
   });
 
-  it('S-12: a command without an answer gives nothing back in ten minutes, a new request sends another', async () => {
+  it('a command without an answer gives nothing back in ten minutes, a new request sends another', async () => {
     const rig = await dragging();
 
     // Before the command is sent: a limit put on it would be a timer of the fake clock

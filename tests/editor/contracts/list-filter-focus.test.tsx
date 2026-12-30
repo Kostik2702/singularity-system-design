@@ -154,7 +154,7 @@ async function remove(user: TestUser, title: string, how: string): Promise<void>
   await user.keyboard(`{${how}}`);
 }
 
-describe('S-1 после удаления под фильтром фокус на соседней видимой строке', () => {
+describe('after deletion under a filter focus is on the neighbouring visible row', () => {
   const FIVE = ['Login', 'Refund', 'Logout', 'Orders', 'Logs'];
 
   it.each([
@@ -171,7 +171,7 @@ describe('S-1 после удаления под фильтром фокус н�
     expect(ids(store)).toEqual(FIVE.filter((otherTitle) => otherTitle !== title));
   });
 
-  it('скрытая строка выше удалённой не сдвигает место: оно считается по видимым', async () => {
+  it('a hidden row above the deleted one does not shift the place: it counts visible rows', async () => {
     const store = titled('Refund', 'Login', 'Logout', 'Logs');
     const user = await start(store, 'log');
 
@@ -180,7 +180,7 @@ describe('S-1 после удаления под фильтром фокус н�
     expect(focused()).toBe('row Logout');
   });
 
-  it('очередь: сосед берётся по порядку показа, а не файла', async () => {
+  it('queue: the neighbour is taken in display order, not file order', async () => {
     const message = (id: string, direction: string) =>
       ({ id, form: 'async', name: id, channel: 'orders', direction }) as Contract;
     const store = newStore(
@@ -197,12 +197,12 @@ describe('S-1 после удаления под фильтром фокус н�
   });
 });
 
-describe('S-2 видимых не осталось: фокус в поле фильтра и не уходит, пока фильтр стирают', () => {
+describe('no visible rows left: focus is in the filter field and stays while the filter is erased', () => {
   it.each([
-    ['Backspace', 'по знаку', { text: '', visible: ['Logout', 'Users'] }],
-    ['button', 'по знаку', { text: '', visible: ['Logout', 'Users'] }],
-    ['Delete', 'всё и Backspace', { text: '', visible: ['Logout', 'Users'] }],
-    ['Delete', 'всё и «u»', { text: 'u', visible: ['Logout', 'Users'] }],
+    ['Backspace', 'one character at a time', { text: '', visible: ['Logout', 'Users'] }],
+    ['button', 'one character at a time', { text: '', visible: ['Logout', 'Users'] }],
+    ['Delete', 'all and Backspace', { text: '', visible: ['Logout', 'Users'] }],
+    ['Delete', 'all and "u"', { text: 'u', visible: ['Logout', 'Users'] }],
   ])('%s, %s', async (how, clear, { text, visible }) => {
     const store = titled('Login', 'Logout', 'Users');
     const user = await start(store, 'logi');
@@ -215,7 +215,7 @@ describe('S-2 видимых не осталось: фокус в поле фи�
       expect(focused()).toBe('field Filter');
     };
 
-    if (clear === 'по знаку') {
+    if (clear === 'one character at a time') {
       for (let i = 0; i < 4; i++) {
         await press('{Backspace}');
       }
@@ -234,7 +234,7 @@ describe('S-2 видимых не осталось: фокус в поле фи�
   });
 });
 
-it('S-3 из двух удалён единственный видимый: второй показан, «Отменить» возвращает поле с текстом', async () => {
+it('the only visible of two is deleted: the other shows, "Undo" returns the field with its text', async () => {
   const store = titled('Login', 'Users');
   const user = await start(store, 'logi');
 
@@ -249,7 +249,7 @@ it('S-3 из двух удалён единственный видимый: вт
   expect(shown()).toEqual(['Login']);
 });
 
-it('S-4 удалён последний контракт связи при непустом фильтре: фокус на «Добавить контракт»', async () => {
+it('the last contract of an edge deleted with a non-empty filter: focus on "Add contract"', async () => {
   const store = titled('Login', 'Logout');
   const user = await start(store, 'log');
 
@@ -261,13 +261,13 @@ it('S-4 удалён последний контракт связи при не�
   expect(focused()).toBe('BUTTON Add contract');
 });
 
-describe('S-5 рядом записи без id и с повтором id', () => {
+describe('records with no id and with a duplicate id nearby', () => {
   const noId = (title: string) => ({ form: 'http', title }) as unknown as Contract;
 
   it.each([
-    ['без id', [http('c1', { title: 'A' }), noId('N1')], ['N1']],
-    ['две без id', [http('c1', { title: 'A' }), noId('N1'), noId('N2')], ['N1', 'N2']],
-    ['повтор id', [http('x', { title: 'First' }), http('x', { title: 'Second' })], ['Second']],
+    ['no id', [http('c1', { title: 'A' }), noId('N1')], ['N1']],
+    ['two without id', [http('c1', { title: 'A' }), noId('N1'), noId('N2')], ['N1', 'N2']],
+    ['a repeat id', [http('x', { title: 'First' }), http('x', { title: 'Second' })], ['Second']],
   ])('%s', async (_name, file, left) => {
     const store = web(file);
     const user = await start(store);
@@ -279,7 +279,7 @@ describe('S-5 рядом записи без id и с повтором id', () =
   });
 });
 
-describe('S-6 возврат к строке, которую скрыл фильтр: фокус в поле фильтра и остаётся в нём', () => {
+describe('return to a row hidden by the filter: focus is in the filter field and stays there', () => {
   const rename = async (user: TestUser) => {
     await user.click(target('Login'));
     await user.click(buttonByName('Edit'));
@@ -297,10 +297,10 @@ describe('S-6 возврат к строке, которую скрыл филь
   }
 
   it.each<[string, ReturnCase]>([
-    ['переименован, «К списку»', { change: rename, back: toList, count: 3 }],
-    ['переименован, Esc', { change: rename, back: (user) => user.keyboard('{Escape}'), count: 3 }],
+    ['renamed, "Back to list"', { change: rename, back: toList, count: 3 }],
+    ['renamed, Esc', { change: rename, back: (user) => user.keyboard('{Escape}'), count: 3 }],
     [
-      '«Следующий контракт», звено пути',
+      '"Next contract", a path link',
       {
         change: async (user) => {
           await user.click(target('Login'));
@@ -340,8 +340,8 @@ describe('S-6 возврат к строке, которую скрыл филь
   });
 });
 
-describe('S-7 цель появляется в отрисовке самого перехода, фокус её получает', () => {
-  it('открыт Users, Esc -> строка Users', async () => {
+describe('a target that appears in the render of the transition itself gets the focus', () => {
+  it('Users is open, Esc → the Users row', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'));
 
     await user.click(target('Users'));
@@ -349,7 +349,7 @@ describe('S-7 цель появляется в отрисовке самого �
     expect(focused()).toBe('row Users');
   });
 
-  it('под фильтром переименован в видимое -> строка Logoff', async () => {
+  it('renamed to a visible one under the filter → the Logoff row', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'), 'log');
 
     await user.click(target('Logout'));
@@ -361,21 +361,21 @@ describe('S-7 цель появляется в отрисовке самого �
     expect(focused()).toBe('row Logoff');
   });
 
-  it('открыт Login -> заголовок детали', async () => {
+  it('Login is open → the detail heading', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'));
 
     await user.click(target('Login'));
     expect(focused()).toBe('H2 Login');
   });
 
-  it('«Добавить контракт» -> поле «Путь»', async () => {
+  it('"Add contract" → the "Path" field', async () => {
     const user = await start(titled('Login', 'Logout', 'Users'));
 
     await user.click(buttonByName('Add contract'));
     expect(document.activeElement).toBe(screen.getByLabelText('Path'));
   });
 
-  it('файл повреждён, «Начать заново» -> «Добавить контракт»', async () => {
+  it('the file is damaged, "Start over" → "Add contract"', async () => {
     const store = newStore(
       [createNode('a', 'client', 'A'), createNode('b', 'service', 'B')],
       [createEdge({ id: 'e1', type: 'http', from: 'a', to: 'b' })],
@@ -403,7 +403,7 @@ describe('S-7 цель появляется в отрисовке самого �
   });
 });
 
-describe('S-8 удержание клавиши удаляет один контракт', () => {
+describe('a held key deletes one contract', () => {
   it.each(['Backspace', 'Delete'])('%s', async (key) => {
     const store = titled('A', 'B', 'C', 'D');
     const user = await start(store);
@@ -440,7 +440,7 @@ describe('S-8 удержание клавиши удаляет один конт
   });
 });
 
-it('S-9 удержание стрелки идёт по строкам', async () => {
+it('a held arrow goes through the rows', async () => {
   const store = titled('A', 'B', 'C', 'D');
   const user = await start(store);
 
@@ -449,7 +449,7 @@ it('S-9 удержание стрелки идёт по строкам', async (
   expect(ids(store)).toEqual(['A', 'B', 'C', 'D']);
 });
 
-describe('S-11 обновление данных не уводит фокус из поля', () => {
+describe('a data update does not move focus out of the field', () => {
   it.each(['Filter', 'Path', 'Request body example'])('%s', async (label) => {
     const store = titled('Login', 'Logout', 'Users');
     const user = await start(store);
@@ -498,7 +498,7 @@ describe('S-11 обновление данных не уводит фокус и
   });
 });
 
-it('S-12 объявление об удалении переживает перенос фокуса и стирание фильтра', async () => {
+it('the deletion announcement survives the focus move and filter erasing', async () => {
   const store = titled('Login', 'Logout', 'Users');
   const user = await start(store, 'logi');
 

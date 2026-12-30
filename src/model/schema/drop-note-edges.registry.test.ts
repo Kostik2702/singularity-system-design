@@ -55,7 +55,7 @@ function sheetOf(edges: [string, string, string][]): SchemaFile {
   });
 }
 
-describe('SSD-272 dropNoteEdges decision table', () => {
+describe('dropNoteEdges decision table', () => {
   it.each([
     ['a', 's', 0],
     ['n', 's', 1],

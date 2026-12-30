@@ -32,13 +32,13 @@ async function expectNamedRegion(block: Locator): Promise<void> {
 }
 
 for (const theme of THEMES) {
-  test.describe(`CodeBlock, прокрутка с клавиатуры, тема ${theme}`, () => {
+  test.describe(`CodeBlock, keyboard scrolling, ${theme} theme`, () => {
     test.beforeEach(async ({ page }) => {
       await openGallery(page, theme);
       await item(page, LABEL).scrollIntoViewIfNeeded();
     });
 
-    test('Tab доходит до области с ролью region и именем; PageDown, ArrowDown, End прокручивают', async ({
+    test('Tab reaches the named area with role region; PageDown, ArrowDown, End scroll it', async ({
       page,
     }) => {
       const block = item(page, LABEL);
@@ -78,7 +78,7 @@ for (const theme of THEMES) {
       expect(await settledScrollTop(pre)).toBeGreaterThan(afterArrow);
     });
 
-    test('axe: scrollable-region-focusable и роль region без нарушений (с контролем)', async ({
+    test('axe: scrollable-region-focusable and role region have no violations (with a control)', async ({
       page,
     }) => {
       const result = await new AxeBuilder({ page })

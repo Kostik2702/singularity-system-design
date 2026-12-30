@@ -58,7 +58,7 @@ describe('readContract', () => {
     expect(grpc.isKnown).toBe(true);
   });
 
-  it('gives a contract of an unknown form back as the very same object (FR-95)', () => {
+  it('gives a contract of an unknown form back as the very same object', () => {
     const raw = { id: 'c_9', form: 'graphql', query: 'x', nested: { a: [1] } };
     const read = readContract(raw);
 
@@ -174,7 +174,7 @@ describe('readEdgeContracts', () => {
   });
 });
 
-describe('read cache by record (NFR-06)', () => {
+describe('read cache by record', () => {
   const doc = (list: unknown[]): ContractsFile => ({
     ...emptyContractsFile('sch_a'),
     edges: { e_1: list },

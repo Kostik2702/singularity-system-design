@@ -40,7 +40,7 @@ function told(): HTMLElement[] {
     .filter((one) => /Ваши правки сохранены отдельной схемой/.test(one.textContent!));
 }
 
-describe('S-33: the code of the window did not come', () => {
+describe('the code of the window did not come', () => {
   it.each([
     ['opened and edited', false],
     ['not opened', true],

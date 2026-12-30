@@ -37,7 +37,7 @@ class Boundary extends Component<{ children: ReactNode }, { hasFailed: boolean }
 beforeAll(() => initI18n('en'));
 afterEach(cleanup);
 
-describe('the draft hook of the contracts view when the chunk fails (SSD-570)', () => {
+describe('the draft hook of the contracts view when the chunk fails', () => {
   it('no flusher is registered and the rejection does not escape as unhandled', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const unhandled = vi.fn();

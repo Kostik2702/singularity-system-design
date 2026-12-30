@@ -26,7 +26,7 @@ async function untilSchemaSaved(page: Page, placed: Placed): Promise<StorageLogE
 
         return writtenSchemas(seen, placed).length;
       },
-      { timeout: 20_000, message: 'автосохранение файла схемы' },
+      { timeout: 20_000, message: 'autosave of the schema file' },
     )
     .toBeGreaterThan(0);
 
@@ -62,7 +62,7 @@ async function moveNode(page: Page, dx: number): Promise<void> {
     return null;
   });
 
-  expect(id, 'на листе есть узел, доступный мыши').not.toBeNull();
+  expect(id, 'the sheet has a node the mouse can reach').not.toBeNull();
   const node = page.locator(`[data-testid=canvas-node][data-node-id="${id}"]`);
   const box = (await node.boundingBox())!;
   const x = box.x + box.width / 2;
@@ -76,7 +76,7 @@ async function moveNode(page: Page, dx: number): Promise<void> {
   await expect.poll(async () => (await node.boundingBox())!.x).toBeGreaterThan(box.x + dx / 2);
 }
 
-test('NFR-23 сессия на PERF500-C без входа и экспорта (выделить, двигать, удалить и отменить связь с контрактами, сохранить) — журнал без *.contracts.json', async ({
+test('a PERF500-C session without entry or export (select, move, delete, undo a contract edge, save) logs no *.contracts.json', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -103,9 +103,10 @@ test('NFR-23 сессия на PERF500-C без входа и экспорта (
     `NFR-23 session log ops=${log.length} S-writes=${writtenSchemas(log, placed).length}`,
   );
   expect(writtenSchemas(log, placed).length).toBeGreaterThan(0);
-  expect(onContractsPath(log), 'журнал сессии без входа: операций с файлом контрактов нет').toEqual(
-    [],
-  );
+  expect(
+    onContractsPath(log),
+    'session log without entry: no operations on the contracts file',
+  ).toEqual([]);
 });
 
 async function enterHotContracts(page: Page, placed: Placed): Promise<void> {
@@ -137,7 +138,7 @@ async function editContract(page: Page, placed: Placed): Promise<void> {
           (entry) => entry.op === 'writeText' && entry.path === placed.contractsPath,
         ).length;
       },
-      { timeout: 30_000, message: 'запись C после правки контракта' },
+      { timeout: 30_000, message: 'write of C after a contract edit' },
     )
     .toBeGreaterThan(0);
 
@@ -145,7 +146,7 @@ async function editContract(page: Page, placed: Placed): Promise<void> {
   await page.getByRole('button', { name: 'Back to list' }).click();
 }
 
-test('NFR-23 правка листа при загруженных и чистых контрактах — 0 записей C', async ({ page }) => {
+test('a sheet edit with contracts loaded and clean writes C zero times', async ({ page }) => {
   test.setTimeout(180_000);
   const placed = await putPair(page, 'PERF500-C');
 
@@ -161,7 +162,7 @@ test('NFR-23 правка листа при загруженных и чисты
 
   expect(
     onContractsPath(after1).filter((entry) => entry.op !== 'readText'),
-    'после просмотра: правка листа не пишет C',
+    'after viewing: a sheet edit does not write C',
   ).toEqual([]);
 
   // The file is written and clean, the document is held for undo: still no write
@@ -175,7 +176,7 @@ test('NFR-23 правка листа при загруженных и чисты
   );
   expect(
     onContractsPath(after2).filter((entry) => entry.op !== 'readText'),
-    'C загружен и чист: правка листа не пишет C',
+    'C is loaded and clean: a sheet edit does not write C',
   ).toEqual([]);
-  expect(onContractsPath(after2), 'документ удержан: C не перечитывается').toEqual([]);
+  expect(onContractsPath(after2), 'the document is held: C is not read again').toEqual([]);
 });

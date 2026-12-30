@@ -82,7 +82,7 @@ function renderBranch(
   );
 }
 
-describe('the contracts view while its chunk is loading (SSD-539)', () => {
+describe('the contracts view while its chunk is loading', () => {
   it('the frame holds an empty container with aria-busy from the first frame', () => {
     const store = createEditorStore(blankSchema({ id: 'sch_1', name: 'Orders' }));
 
@@ -133,7 +133,7 @@ function contractsIn(store: ReturnType<typeof createEditorStore>) {
   return phase.kind === 'ready' ? (phase.doc.edges['e1'] ?? []).length : null;
 }
 
-describe('the contracts view while a reversal waits for the contracts (SSD-753)', () => {
+describe('the contracts view while a reversal waits for the contracts', () => {
   it('keys and buttons of undo and redo are asked at the call and do nothing', () => {
     const store = storeWithContract();
 

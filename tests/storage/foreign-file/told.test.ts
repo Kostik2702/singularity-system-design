@@ -142,7 +142,7 @@ function toCase([name, prepare, key, owner]: Row) {
   return [name, { prepare, key, owner }] as const;
 }
 
-describe('S-1: opening names the schema in the file and never says to delete it', () => {
+describe('opening names the schema in the file and never says to delete it', () => {
   it.each(FOREIGN_FILE_ROWS.map(toCase))('%s', async (_name, { prepare, key, owner }) => {
     const { error } = await refused(prepare);
 
@@ -159,7 +159,7 @@ describe('S-1: opening names the schema in the file and never says to delete it'
   });
 });
 
-describe('S-9: a refused renaming does not say to delete a file of something else', () => {
+describe('a refused renaming does not say to delete a file of something else', () => {
   const rows: Row[] = [
     ['broken B', inSchemaA(broken(SCHEMA_B.id, SCHEMA_B.name)), 'schemaFileForeign', 'Оплата'],
     ['contracts of B', inSchemaA(contracts(SCHEMA_B.id)), 'schemaFileNotThis'],
@@ -179,7 +179,7 @@ describe('S-9: a refused renaming does not say to delete a file of something els
     }
   });
 
-  it('a whole B under the name of A keeps the words of the contracts mismatch (G-14)', async () => {
+  it('a whole B under the name of A keeps the words of the contracts mismatch', async () => {
     const { error } = await refused(inSchemaA(whole(SCHEMA_B.id, SCHEMA_B.name)), 'rename');
 
     expect(error.code).toBe('schema_mismatch');
@@ -187,7 +187,7 @@ describe('S-9: a refused renaming does not say to delete a file of something els
   });
 });
 
-describe('G-18: the title of the owner at a refusal is the one the window shows', () => {
+describe('the title of the owner at a refusal is the one the window shows', () => {
   const renameSchemaB = (name: string) => async (world: World) => {
     await world.put(SCHEMA_A.file, broken(SCHEMA_B.id, 'в файле'));
     await world.edit((entries) =>
@@ -242,7 +242,7 @@ const RESERVED = new RegExp(
   `^В разделе «[^»]+» есть id «constructor», а это служебное слово\\. Замените его во всём файле и откройте схему снова\\. Путь: ${PATH}$`,
 );
 
-describe('S-2: the old words stay where there is no other owner or a stronger reason', () => {
+describe('the old words stay where there is no other owner or a stronger reason', () => {
   const base = async (error: ProjectError) => load(error, 'ru').slice(OPEN.ru.length + 1);
   const cases: [string, (world: World) => Promise<unknown>, string, ProjectError['code']][] = [
     ['not JSON', inSchemaA('{ no'), 'fileCorrupted', 'corrupt'],
@@ -324,7 +324,7 @@ describe('S-2: the old words stay where there is no other owner or a stronger re
   });
 });
 
-describe('S-5: nothing to say, and the handler of a kept file stays silent', () => {
+describe('nothing to say, and the handler of a kept file stays silent', () => {
   const rows: [string, (world: World) => Promise<unknown>, string | null][] = [
     ['files in place', async () => undefined, null],
     ['a whole outsider in a.json', inSchemaA(whole('sch_z', 'Чужая')), null],
@@ -430,7 +430,7 @@ describe('S-5: nothing to say, and the handler of a kept file stays silent', () 
   });
 });
 
-describe('S-4 (storage half): what the handler is told', () => {
+describe('(storage half): what the handler is told', () => {
   it('a is a copy of B, the record of B removed, b.json whole: the deletion brings B back and says so', async () => {
     const world = await shop();
     const { storage, project } = await world.open();
@@ -447,7 +447,7 @@ describe('S-4 (storage half): what the handler is told', () => {
   });
 });
 
-describe('S-7: a refusal costs only reads, a success one read', () => {
+describe('a refusal costs only reads, a success one read', () => {
   const journal = (tap: Tap) =>
     tap.log.map((call) => `${call.op} ${call.path.replace('/work/proj/', '')}`);
   const run = async (content: string | null) => {

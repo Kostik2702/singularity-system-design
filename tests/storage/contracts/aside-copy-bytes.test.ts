@@ -154,9 +154,9 @@ function doc(id: string) {
   };
 }
 
-describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind) => {
-  describe('«Start over» (setAsideContracts, FR-132)', () => {
-    it.each(SAMPLES)('B1 copy equals the bytes on disk, C empty: %s', async (_, bytes) => {
+describe.each(['disk', 'memory'] as const)('copy byte for byte, %s', (kind) => {
+  describe('"Start over"', () => {
+    it.each(SAMPLES)('copy equals the bytes on disk, C empty: %s', async (_, bytes) => {
       const world = await createWorld(kind);
 
       await world.put(world.contractsPath, bytes);
@@ -180,7 +180,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       expect(await world.backups()).toEqual([backupName(world)]);
     });
 
-    it('B2 a failed copy: error, C byte for byte the same, no copy, C never written', async () => {
+    it('a failed copy: error, C byte for byte the same, no copy, C never written', async () => {
       const world = await createWorld(kind);
 
       await world.put(world.contractsPath, CP1251);
@@ -197,7 +197,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       expect(await world.backups()).toEqual([]);
     });
 
-    it('B3 a failed read of the bytes: error, nothing copied, C the same', async () => {
+    it('a failed read of the bytes: error, nothing copied, C the same', async () => {
       const world = await createWorld(kind);
 
       await world.put(world.contractsPath, BINARY);
@@ -214,7 +214,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       expect(await world.backups()).toEqual([]);
     });
 
-    it('B4 a repeated «Start over» keeps the first copy and makes a second name -2 (architecture.md:179), not an overwrite', async () => {
+    it('a repeated "Start over" keeps the first copy and makes a second name -2, not an overwrite', async () => {
       const world = await createWorld(kind);
 
       await world.put(world.contractsPath, CP1251);
@@ -243,9 +243,9 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
     });
   });
 
-  describe('С-21 (saveContracts with a base that is not ours)', () => {
+  describe('saveContracts with a base that is not ours', () => {
     it.each(SAMPLES)(
-      'B5 absent base, file appeared: copy equals its bytes, C from the app: %s',
+      'absent base, file appeared: copy equals its bytes, C from the app: %s',
       async (_, bytes) => {
         const world = await createWorld(kind);
 
@@ -268,7 +268,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       },
     );
 
-    it('B6 valid C of this schema with a BOM appeared on an absent base: copy keeps the BOM', async () => {
+    it('valid C of this schema with a BOM appeared on an absent base: copy keeps the BOM', async () => {
       const world = await createWorld(kind);
       const bytes = [
         0xef,
@@ -291,7 +291,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       expect(hex(await world.raw(written.aside!))).toBe(hex(bytes));
     });
 
-    it('B7 a failed copy: error, C byte for byte the same, no copy', async () => {
+    it('a failed copy: error, C byte for byte the same, no copy', async () => {
       const world = await createWorld(kind);
 
       await world.put(world.contractsPath, BOM_BROKEN);
@@ -308,7 +308,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       expect(await world.backups()).toEqual([]);
     });
 
-    it('B8 leftover of the same owner with a BOM: the copy holds the BOM (SSD-804), C replaced', async () => {
+    it('leftover of the same owner with a BOM: the copy holds the BOM, C replaced', async () => {
       const world = await createWorld(kind);
       // A second schema B, deleted: its id is the owner of a leftover file put on A's place
       let project = unwrap(
@@ -340,7 +340,7 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
       expect(await world.raw(world.contractsPath)).not.toEqual(bytes);
     });
 
-    it('B9 regression С-09: a newer-version file with a BOM is refused, no copy, C the same', async () => {
+    it('regression: a newer-version file with a BOM is refused, no copy, C the same', async () => {
       const world = await createWorld(kind);
       const bytes = [
         0xef,
@@ -372,8 +372,8 @@ describe.each(['disk', 'memory'] as const)('R1-1 copy byte for byte, %s', (kind)
   });
 });
 
-describe('R1-1 order: the copy is written before C is touched (disk)', () => {
-  it('B10 setAsideContracts and saveContracts: first write to the copy, C after it', async () => {
+describe('order: the copy is written before C is touched (disk)', () => {
+  it('setAsideContracts and saveContracts: first write to the copy, C after it', async () => {
     const world = await createWorld('disk');
     const ops: string[] = [];
 

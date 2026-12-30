@@ -34,13 +34,13 @@ function formsOf(language: keyof typeof flat, base: string) {
     .sort();
 }
 
-describe('пространство contracts: паритет языков', () => {
-  it('у ru и uk тот же набор ключей, что у en (формы числительных - по базовому ключу)', () => {
+describe('contracts namespace: language parity', () => {
+  it('ru and uk have the same set of keys as en (plural forms go by the base key)', () => {
     expect(bases('ru')).toEqual(bases('en'));
     expect(bases('uk')).toEqual(bases('en'));
   });
 
-  it('у каждого числительного ровно нужные формы языка', () => {
+  it('every plural has exactly the forms its language needs', () => {
     const pluralBases = new Set(
       (['en', 'ru', 'uk'] as const).flatMap((locale) =>
         Object.keys(flat[locale])
@@ -58,7 +58,7 @@ describe('пространство contracts: паритет языков', () =
     }
   });
 
-  it('подстановки {{…}} у каждого ключа те же, что у en (числительные - по базовому ключу)', () => {
+  it('every key has the same {{…}} placeholders as in en (plurals go by the base key)', () => {
     const namesOf = (value: unknown) =>
       [...String(value).matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((match) => match[1]!);
     const namesByBase = (language: keyof typeof flat, base: string) =>
@@ -80,7 +80,7 @@ describe('пространство contracts: паритет языков', () =
     expect(seen).toBeGreaterThan(100);
   });
 
-  it('нет пустых значений', () => {
+  it('there are no empty values', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       for (const [key, value] of Object.entries(flat[language])) {
         expect(typeof value, `${language}: ${key}`).toBe('string');
@@ -98,12 +98,12 @@ const EXPORT_LABEL_KEYS: readonly string[] = Object.entries(RU_LABELS).flatMap((
   typeof value === 'string' ? [key] : Object.keys(value).map((childKey) => `${key}.${childKey}`),
 );
 
-describe('пространство contracts: подписи экспорта (CT-08, 66 ключей ContractsMarkdownLabels)', () => {
-  it('66 ключей без повторов', () => {
+describe('contracts namespace: export labels (ContractsMarkdownLabels keys)', () => {
+  it('66 keys without duplicates', () => {
     expect(new Set(EXPORT_LABEL_KEYS).size).toBe(66);
   });
 
-  it('каждый ключ ContractsMarkdownLabels есть под export.* в трёх языках', () => {
+  it('every ContractsMarkdownLabels key is under export.* in all three languages', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       for (const key of EXPORT_LABEL_KEYS) {
         expect(typeof flat[language][`export.${key}`], `${language}: export.${key}`).toBe('string');
@@ -113,11 +113,11 @@ describe('пространство contracts: подписи экспорта (C
         (keyName) => keyName.startsWith('export.') && !EXPORT_LABEL_KEYS.includes(keyName.slice(7)),
       );
 
-      expect(extra, `${language}: лишние ключи export.*`).toEqual([]);
+      expect(extra, `${language}: extra export.* keys`).toEqual([]);
     }
   });
 
-  it('contracts.exportBlocked есть в трёх языках с {{schema}} и {{path}}', () => {
+  it('contracts.exportBlocked exists in all three languages with {{schema}} and {{path}}', () => {
     for (const language of ['en', 'ru', 'uk'] as const) {
       expect(flat[language]['exportBlocked'], language).toMatch(/\{\{schema\}\}.*\{\{path\}\}/);
     }

@@ -10,27 +10,27 @@ function colorNames(css: string): string[] {
   return [...css.matchAll(/^\s*--color-([a-z][a-z0-9-]*)\s*:/gm)].map((match) => match[1] ?? '');
 }
 
-describe('образцы цветовых токенов', () => {
+describe('colour token samples', () => {
   // The light block starts at the selector rule, not at its mention in the header comment.
   const split = tokensCss.indexOf(`\n${LIGHT_BLOCK} {`);
   const dark = colorNames(tokensCss.slice(0, split));
   const light = colorNames(tokensCss.slice(split));
 
-  it('файл токенов разобран: обе темы непусты', () => {
+  it('the token file is parsed: both themes are non-empty', () => {
     expect(split).toBeGreaterThan(0);
     expect(dark.length).toBeGreaterThan(10);
     expect(light.length).toBeGreaterThan(10);
   });
 
-  it('тёмная и светлая темы объявляют одни и те же токены', () => {
+  it('the dark and light themes declare the same tokens', () => {
     expect([...light].sort()).toEqual([...dark].sort());
   });
 
-  it('список образцов совпадает с токенами файла', () => {
+  it('the sample list matches the tokens of the file', () => {
     expect([...COLOR_TOKENS].sort()).toEqual([...dark].sort());
   });
 
-  it('в списке образцов нет повторов', () => {
+  it('the sample list has no duplicates', () => {
     expect(new Set(COLOR_TOKENS).size).toBe(COLOR_TOKENS.length);
   });
 });

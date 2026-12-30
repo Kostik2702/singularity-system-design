@@ -93,7 +93,7 @@ function lastRow(page: Page): Locator {
 
 const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator> }[] = [
   ...[WIDE, SMALL, ZOOMED].map((size) => ({
-    title: 'правка контракта с 50 обязательными полями',
+    title: 'editing a contract with 50 required fields',
     size,
     open: async (page: Page) => {
       await openEdit(page, size);
@@ -102,7 +102,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
     },
   })),
   {
-    title: 'чтение контракта с 50 обязательными полями',
+    title: 'reading a contract with 50 required fields',
     size: WIDE,
     open: async (page) => {
       await openRead(page, WIDE);
@@ -111,7 +111,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
     },
   },
   {
-    title: 'деталь цепочки, у сообщения 50 полей',
+    title: 'the chain detail, a message with 50 fields',
     size: WIDE,
     open: async (page) => {
       const big = (id: string) => [
@@ -140,7 +140,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
     },
   },
   {
-    title: 'список из 200 контрактов',
+    title: 'a list of 200 contracts',
     size: WIDE,
     open: async (page) => {
       const many = Array.from({ length: 200 }, (_, i) =>
@@ -155,7 +155,7 @@ const PLACES: { title: string; size: Size; open: (page: Page) => Promise<Locator
 ];
 
 for (const { title, size, open } of PLACES) {
-  test(`S-1 страница не выше и не шире окна ${size.width} x ${size.height}: ${title}`, async ({
+  test(`the page is no taller or wider than the ${size.width} x ${size.height} window: ${title}`, async ({
     page,
   }) => {
     const last = await open(page);
@@ -171,7 +171,7 @@ for (const { title, size, open } of PLACES) {
   });
 }
 
-test('S-2 длинные имена полей прокручивают вбок таблицу, а не страницу и не вид', async ({
+test('long field names scroll the table sideways, not the page or the view', async ({
   browser,
 }) => {
   const measure = async (isRequired: boolean) => {
@@ -191,7 +191,7 @@ test('S-2 длинные имена полей прокручивают вбок
       return element.scrollLeft;
     });
 
-    expect(moved, 'таблица прокрутилась вбок').toBeGreaterThan(100);
+    expect(moved, 'the table scrolled sideways').toBeGreaterThan(100);
     const place = await placeOf(contractsView(page));
 
     await page.close();
@@ -207,7 +207,9 @@ test('S-2 длинные имена полей прокручивают вбок
   expectPageStill(marked);
 });
 
-test('S-3 первый знак в нижней ячейке не сдвигает ни страницу, ни вид', async ({ page }) => {
+test('the first character in the bottom cell moves neither the page nor the view', async ({
+  page,
+}) => {
   await openEdit(page, WIDE);
   const cell = names(page).last();
   const before = await areaToEnd(contractsView(page));
@@ -220,12 +222,14 @@ test('S-3 первый знак в нижней ячейке не сдвигае
   await expect(cell).toHaveValue('field_49z');
   const after = await placeOf(contractsView(page));
 
-  expect(after.page.y, 'прокрутка страницы').toBe(0);
-  expect(after.area.top, 'прокрутка вида').toBe(before.area.top);
+  expect(after.page.y, 'page scroll').toBe(0);
+  expect(after.area.top, 'view scroll').toBe(before.area.top);
   expectPageStill(after);
 });
 
-test('S-4 колесо за нижним краем вида: страница стоит, вид в конце', async ({ page }) => {
+test('wheel past the bottom of the view: the page stays put, the view is at the end', async ({
+  page,
+}) => {
   await openEdit(page, SMALL);
   const end = await areaToEnd(contractsView(page));
 
@@ -233,12 +237,12 @@ test('S-4 колесо за нижним краем вида: страница �
   await wheelDown(page, contractsView(page), 8);
   const after = await placeOf(contractsView(page));
 
-  expect(after.page.y, 'прокрутка страницы').toBe(0);
+  expect(after.page.y, 'page scroll').toBe(0);
   expect(after.area.top).toBe(end.area.top);
   expectPageStill(after);
 });
 
-test('S-4 Tab от первого поля до нижнего: страница стоит, нижнее поле в фокусе и видно', async ({
+test('Tab from the first field to the last: the page stays put, the bottom field is focused and visible', async ({
   page,
 }) => {
   test.slow();
@@ -256,7 +260,7 @@ test('S-4 Tab от первого поля до нижнего: страница
     }
 
     await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => window.scrollY), `прокрутка страницы, Tab ${i + 1}`).toBe(0);
+    expect(await page.evaluate(() => window.scrollY), `page scroll, Tab ${i + 1}`).toBe(0);
   }
 
   await expect(last).toBeFocused();
@@ -267,7 +271,7 @@ test('S-4 Tab от первого поля до нижнего: страница
   expect(end.page).toMatchObject({ y: 0, x: 0, header: 0 });
 });
 
-test('S-4 клавиши прокрутки двигают вид, за его краем страница стоит', async ({ page }) => {
+test('scroll keys move the view, past its border the page stays put', async ({ page }) => {
   await openRead(page, SMALL);
   await contractsView(page).getByRole('heading').first().click();
   const top = async () => (await placeOf(contractsView(page))).area.top;
@@ -291,7 +295,7 @@ test('S-4 клавиши прокрутки двигают вид, за его �
   await expect.poll(top, { message: 'Home' }).toBe(0);
 });
 
-test('S-5 строка действий прижата к верху прокрученного вида', async ({ page }) => {
+test('the action row sticks to the top of the scrolled view', async ({ page }) => {
   await openEdit(page, WIDE);
   const back = page.getByRole('button', { name: /^Back to / });
   // The bar sticks to the very edge of the area: the padding of the area does not stay above it

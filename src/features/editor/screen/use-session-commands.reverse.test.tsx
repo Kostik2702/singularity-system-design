@@ -584,7 +584,7 @@ describe('reverseEdge: the phases of the contracts, one by one', () => {
   });
 });
 
-describe('SSD-751 tester: unmount while the contracts are read', () => {
+describe('tester: unmount while the contracts are read', () => {
   it('busy is lifted by the end of the read, no console errors, undo works again', async () => {
     const world = await createWorld();
     const openedSession = await openSession(world);
@@ -932,7 +932,7 @@ describe('the screen: the button of the inspector, as the user meets it', () => 
   });
 });
 
-describe('SSD-744 acc: the refusals of the reversal', () => {
+describe('acc: the refusals of the reversal', () => {
   it.each([
     ['conflict', { code: 'conflict', path: '/p/other.contracts.json', ownerId: 's2' }],
     ['io', { code: 'io', path: '/p/io.contracts.json' }],
@@ -1014,7 +1014,7 @@ describe('SSD-744 acc: the refusals of the reversal', () => {
   });
 });
 
-describe('SSD-822: a way out waits for the reversal that waits for the contracts', () => {
+describe('a way out waits for the reversal that waits for the contracts', () => {
   /** The session over the world with the real hook on its open sheet; the read of the contracts is held. */
   async function waiting(
     options: Parameters<typeof createWorld>[0] & { hasNoChunk?: boolean; autosave?: boolean } = {},
@@ -1271,7 +1271,7 @@ describe('SSD-822: a way out waits for the reversal that waits for the contracts
     },
   );
 
-  it('a rename that failed before the click still keeps the way out, as before (G-24)', async () => {
+  it('a rename that failed before the click still keeps the way out, as before', async () => {
     const rig = await waiting();
 
     await rig.reverse();

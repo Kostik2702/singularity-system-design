@@ -195,7 +195,7 @@ async function settled(world: World): Promise<string> {
   return made === undefined ? content : content.replace(`"${made.id}"`, `"${MADE}"`);
 }
 
-describe('S-1 the action keeps the root of the other program and puts its own date', () => {
+describe('the action keeps the root of the other program and puts its own date', () => {
   describe.each(KINDS)('%s', (kind) => {
     it.each(SIX)('%s', async (_label, act, entries) => {
       const { world, one } = await opened(kind);
@@ -234,7 +234,7 @@ describe('S-1 the action keeps the root of the other program and puts its own da
 
 // A file of another project is not written over, the action is refused. That its root is not taken is seen in the
 // window after the refusal and in the first file it writes once its own file is back or gone.
-describe('S-5 the file of another project does not become the one that is open', () => {
+describe('the file of another project does not become the one that is open', () => {
   const other: Root = { ...FOREIGN, id: 'prj_2' };
 
   function refused(world: World, label: string) {
@@ -309,7 +309,7 @@ describe('S-5 the file of another project does not become the one that is open',
   });
 });
 
-describe('S-6 a root that cannot be taken is neither written nor put right', () => {
+describe('a root that cannot be taken is neither written nor put right', () => {
   const good = JSON.parse(file({ ...FOREIGN, more: { team: 'new' } }, BOTH)) as object;
 
   it.each<[string, string]>([
@@ -340,7 +340,7 @@ describe('S-6 a root that cannot be taken is neither written nor put right', () 
   });
 });
 
-describe('S-7 the name and the value of an unknown key do not matter', () => {
+describe('the name and the value of an unknown key do not matter', () => {
   const deep = { list: [{ n: digits('1e400') }] };
 
   it.each<[string, Record<string, unknown>, Record<string, unknown>?]>([
@@ -383,7 +383,7 @@ describe('S-7 the name and the value of an unknown key do not matter', () => {
   });
 });
 
-describe('S-8 the name and the date of creation are taken as they are', () => {
+describe('the name and the date of creation are taken as they are', () => {
   it.each<[string, Root]>([
     ['an empty name', { name: '' }],
     ['a name of three spaces', { name: '   ' }],
@@ -403,7 +403,7 @@ describe('S-8 the name and the date of creation are taken as they are', () => {
 });
 
 it.each([FAR_FUTURE_DAY, 'не дата', ''])(
-  'S-9 the date of the change is that of the action: "%s" on the disk',
+  'the date of the change is that of the action: "%s" on the disk',
   async (updatedAt) => {
     const { world, one } = await opened();
     const near: Root = {
@@ -426,7 +426,7 @@ it.each([FAR_FUTURE_DAY, 'не дата', ''])(
   },
 );
 
-describe('S-10 the root is changed in the middle of the action: the last one is written', () => {
+describe('the root is changed in the middle of the action: the last one is written', () => {
   const { added, ...rest } = FOREIGN.more!;
   const last: Root = { ...FOREIGN, name: 'Chat 3', more: rest };
   const MOVED = 'schemas/moved.json';
@@ -476,7 +476,7 @@ describe('S-10 the root is changed in the middle of the action: the last one is 
   );
 });
 
-describe('S-12 project.json is gone: the root is that of the window', () => {
+describe('project.json is gone: the root is that of the window', () => {
   it.each(['memory', 'disk'] as const)(
     '%s: the window has written the other root',
     async (kind) => {
@@ -513,7 +513,7 @@ describe('S-12 project.json is gone: the root is that of the window', () => {
   );
 });
 
-describe('S-13 the calls to the storage are those of a root nobody changed', () => {
+describe('the calls to the storage are those of a root nobody changed', () => {
   // The lists themselves are typed in journal.test.ts, for a root nobody changed
   it.each(SIX)('%s', async (label, act) => {
     const lists: string[][] = [];
@@ -549,7 +549,7 @@ describe('S-13 the calls to the storage are those of a root nobody changed', () 
   });
 });
 
-it('S-15 one write keeps the change of the root and that of the entries, the keys in their order', async () => {
+it('one write keeps the change of the root and that of the entries, the keys in their order', async () => {
   const { world, one } = await opened();
   const entry = { ...ENTRY_Z, name: 'z2' };
   const other = { id: 'sch_w', file: 'schemas/w.json', name: 'w', note: 'keep' };

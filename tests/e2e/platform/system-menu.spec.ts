@@ -230,7 +230,7 @@ async function expectFieldOpens(page: Page): Promise<void> {
   await block.evaluate((element) => element.remove());
 }
 
-test.describe('S-2 outside text and fields the right button opens nothing', () => {
+test.describe('outside text and fields the right button opens nothing', () => {
   const inBlock = (html: string, prepare?: (element: Element) => void) => async (page: Page) => {
     const target = (await addBlock(page, html)).locator('input');
 
@@ -305,7 +305,7 @@ test.describe('S-2 outside text and fields the right button opens nothing', () =
   }
 });
 
-test.describe('S-3 an editable field keeps the menu', () => {
+test.describe('an editable field keeps the menu', () => {
   /** Right click into `field` holding `text`: the menu opens, the text stays. The specimen is a place next to it. */
   async function expectOpens(page: Page, field: Locator, text: string): Promise<void> {
     await field.fill(text);
@@ -419,7 +419,7 @@ async function openContracts(page: Page): Promise<void> {
   await enterContracts(page);
 }
 
-test.describe('S-4 the menu opens on selected text', () => {
+test.describe('the menu opens on selected text', () => {
   /** Right click at `at`: the menu opens, the selection is the same and holds `text`. */
   async function expectOpensOn(page: Page, at: Point, text: string): Promise<void> {
     const before = await page.evaluate(() => String(document.getSelection()));
@@ -560,7 +560,7 @@ test.describe('S-4 the menu opens on selected text', () => {
   });
 });
 
-test.describe('S-5 there is a selection, but the click is not on it', () => {
+test.describe('there is a selection, but the click is not on it', () => {
   const selectIn = (target: Locator, text: string) =>
     target.evaluate((element, needle) => {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -739,7 +739,7 @@ test.describe('S-5 there is a selection, but the click is not on it', () => {
   });
 });
 
-test.describe('S-6 the menu called from the keyboard follows the same rules', () => {
+test.describe('the menu called from the keyboard follows the same rules', () => {
   const focusField = async (page: Page) => {
     await selectNode(page, nodeByName(page, 'Alpha'));
     await byTestId(page, 'inspector-name').focus();
@@ -788,7 +788,7 @@ test.describe('S-6 the menu called from the keyboard follows the same rules', ()
   }
 });
 
-test.describe('S-7 the ban is in force at any moment', () => {
+test.describe('the ban is in force at any moment', () => {
   async function start(page: Page, settings?: 'hold' | 'fail'): Promise<void> {
     await serveBuilt(page, built);
     await fakeTauri(page, settings ? { settings } : {});
@@ -910,7 +910,7 @@ test.describe('S-7 the ban is in force at any moment', () => {
   });
 });
 
-test.describe('S-10 in a browser nothing has changed', () => {
+test.describe('in a browser nothing has changed', () => {
   test.beforeEach(async ({ page }) => {
     await serveBuilt(page, built);
     await recordMenus(page);
@@ -940,7 +940,7 @@ test.describe('S-10 in a browser nothing has changed', () => {
   });
 });
 
-test.describe('S-11 the keys of the app work next to the ban', () => {
+test.describe('the keys of the app work next to the ban', () => {
   test('save', async ({ page }) => {
     await openDrawn(page);
     await page.keyboard.press('ControlOrMeta+s');

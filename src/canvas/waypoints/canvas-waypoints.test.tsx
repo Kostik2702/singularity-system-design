@@ -196,7 +196,7 @@ describe('Canvas bend handles: a drag', () => {
     expectRightAngled(after ?? '');
   });
 
-  it('B-02: a bend dragged beyond the target node does not take the line through it: the arrow still points into the node', () => {
+  it('a bend dragged beyond the target node does not take the line through it: the arrow still points into the node', () => {
     const store = mount();
 
     select(store, ['e_1']);

@@ -9,7 +9,7 @@ type Marked = Element & { __mark?: string };
 
 test.use({ locale: 'en-US' });
 
-test('K1: a ghost whose place did not change is the same DOM node while a neighbouring handle is dragged', async ({
+test('a ghost whose place did not change is the same DOM node while a neighbouring handle is dragged', async ({
   page,
 }) => {
   await openLinkedSheet(page);

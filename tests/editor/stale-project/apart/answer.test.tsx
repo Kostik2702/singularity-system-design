@@ -89,7 +89,7 @@ function expectOpenY(y: number | null, hasContracts: boolean) {
   expect(screen.queryAllByRole('button', { name: 'К схеме' }).length > 0).toBe(hasContracts);
 }
 
-describe('S-28: «Удалить схему» asks and deletes X itself, not its namesake', () => {
+describe('"Delete diagram" asks and deletes X itself, not its namesake', () => {
   it.each([
     ['the sheet of X', 'X', false],
     ['the contracts of X', 'X', true],
@@ -156,7 +156,7 @@ function expectAfterQuestion(how: string) {
   }
 }
 
-describe('S-29: the deletion did not happen', () => {
+describe('the deletion did not happen', () => {
   it.each(['Отмена', 'Esc', 'refused'])('%s', async (how) => {
     const { world, tap, user, seen } = await enter();
 
@@ -218,7 +218,7 @@ async function layLeft(world: Entered['world'], left: string, taken: Taken) {
   }
 }
 
-describe('S-30: the phrase about the contracts is what the view then shows', () => {
+describe('the phrase about the contracts is what the view then shows', () => {
   it.each([
     { was: 'not opened', left: 'nothing', phrase: true, view: 'blocked' },
     { was: 'edited', left: 'nothing', phrase: false, view: 'правлен' },
@@ -259,7 +259,7 @@ describe('S-30: the phrase about the contracts is what the view then shows', () 
   });
 });
 
-describe('S-31: the way out of the project and the close: no message', () => {
+describe('the way out of the project and the close: no message', () => {
   const again = async (world: Awaited<ReturnType<typeof enter>>['world'], x: number) => {
     shut();
     const { seen } = await enter({ world });
@@ -335,7 +335,7 @@ describe('S-31: the way out of the project and the close: no message', () => {
   });
 });
 
-describe('S-32: the close was cancelled: the message comes', () => {
+describe('the close was cancelled: the message comes', () => {
   it('the contracts were refused, «Отмена», then «Сохранить» in the header', async () => {
     const room = await enter({ autosave: false });
     const { world, tap, user, seen } = room;

@@ -71,7 +71,7 @@ async function expectCounters(page: Page, expected: { nodes: string; edges: stri
   await expect(byTestId(page, 'edge-count')).toContainText(expected.edges);
 }
 
-test.describe('Редактор: операции на листе', () => {
+test.describe('Editor: operations on the sheet', () => {
   /** An 8 px tolerance: the drop point lies inside the node box. */
   async function expectDropInside(
     canvas: { x: number; y: number },
@@ -90,7 +90,7 @@ test.describe('Редактор: операции на листе', () => {
     );
   }
 
-  test('E4, П2: узел из палитры появляется в месте броска; разные точки дают разные места', async ({
+  test('a node from the palette appears where dropped; different points give different places', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -120,7 +120,7 @@ test.describe('Редактор: операции на листе', () => {
     expect(centres[1]!.x - centres[0]!.x).toBeGreaterThan(300);
   });
 
-  test('E4d, П2: первый узел на пустом листе появляется в месте броска', async ({ page }) => {
+  test('the first node on an empty sheet appears where dropped', async ({ page }) => {
     await openEmptySheet(page);
     const canvas = (await canvasOf(page).boundingBox())!;
     const target = { x: 120, y: 140 };
@@ -129,7 +129,7 @@ test.describe('Редактор: операции на листе', () => {
     await expectDropInside(canvas, target, node);
   });
 
-  test('E5, П2: бросок каждого пункта палитры создаёт узел именно этого типа', async ({ page }) => {
+  test('dropping each palette item creates a node of exactly that type', async ({ page }) => {
     await openEmptySheet(page);
     const items = await page
       .locator('[data-testid=palette-item]')
@@ -153,7 +153,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(byTestId(page, 'node-count')).toContainText('8');
   });
 
-  test('E6, П3: соединение двух узлов создаёт ровно одну связь', async ({ page }) => {
+  test('connecting two nodes creates exactly one edge', async ({ page }) => {
     await openEmptySheet(page);
     const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 200 });
     const second = await place(page, { type: 'service', name: 'Beta', x: 500, y: 200 });
@@ -169,7 +169,7 @@ test.describe('Редактор: операции на листе', () => {
 
   // A link from a node to itself is allowed, see tests/e2e/editor/edges/self-loop.spec.ts.
 
-  test('E8, E9, E10, П4: правка в панели свойств сразу видна на листе', async ({ page }) => {
+  test('an edit in the inspector shows on the sheet at once', async ({ page }) => {
     await openEmptySheet(page);
     const node = await dropNode(page, 'service', { x: 300, y: 250 });
 
@@ -197,7 +197,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(byTestId(page, 'inspector-description')).toHaveValue('');
   });
 
-  test('E8b: пустое имя не принимается, лист сохраняет прежнее', async ({ page }) => {
+  test('an empty name is not accepted, the sheet keeps the old one', async ({ page }) => {
     await openEmptySheet(page);
     const node = await dropNode(page, 'service', { x: 300, y: 250 });
 
@@ -207,7 +207,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(nodeByName(page, 'Keep me')).toHaveCount(1);
   });
 
-  test('E11, П5: смена типа связи меняет вид линии (async пунктир, http сплошная)', async ({
+  test('changing the edge type changes the line style (async dashed, http solid)', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -243,7 +243,7 @@ test.describe('Редактор: операции на листе', () => {
     expect(looks.get('http')!.dash).toBe('none');
 
     for (const solid of ['http', 'grpc', 'data', 'generic', 'websocket'] as const) {
-      expect(looks.get(solid)!.dash, `${solid} сплошная`).toBe('none');
+      expect(looks.get(solid)!.dash, `${solid} solid`).toBe('none');
     }
 
     // Every type has an arrow at the end; at the start (two-way) at least one type has one, but not all
@@ -258,7 +258,7 @@ test.describe('Редактор: операции на листе', () => {
     expect(await edgeDash(page, 'generic')).toBe('none');
   });
 
-  test('E12, E13, П6: удаление узла удаляет его связи, отмена возвращает всё', async ({ page }) => {
+  test('deleting a node deletes its edges, undo restores everything', async ({ page }) => {
     const { first, second } = await buildLinkedSheet(page);
     const before = await takeSnapshot(page);
 
@@ -281,7 +281,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(2);
   });
 
-  test('E12, E13: повтор после отмены снова удаляет узел и его связи', async ({ page }) => {
+  test('redo after undo deletes the node and its edges again', async ({ page }) => {
     const { second } = await buildLinkedSheet(page);
 
     await selectNode(page, second);
@@ -297,7 +297,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(redoButton(page)).toBeDisabled();
   });
 
-  test('E24: клавиша Delete удаляет выделенный узел на листе, но не при вводе в поле', async ({
+  test('the Delete key removes the selected node on the sheet, but not while typing in a field', async ({
     page,
   }) => {
     await openEmptySheet(page);
@@ -322,7 +322,9 @@ test.describe('Редактор: операции на листе', () => {
     await expect(nodes(page)).toHaveCount(2);
   });
 
-  test('E23: выделение узла и снятие, панель свойств следует за выделением', async ({ page }) => {
+  test('selecting and deselecting a node, the inspector follows the selection', async ({
+    page,
+  }) => {
     await openEmptySheet(page);
     const first = await place(page, { type: 'client', name: 'Alpha', x: 100, y: 200 });
     const second = await place(page, { type: 'service', name: 'Beta', x: 500, y: 200 });
@@ -340,7 +342,7 @@ test.describe('Редактор: операции на листе', () => {
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'empty');
   });
 
-  test('E21: масштаб — кнопки меняют zoom-level в нужную сторону', async ({ page }) => {
+  test('zoom: the buttons change zoom-level the right way', async ({ page }) => {
     await openEmptySheet(page);
     const level = byTestId(page, 'zoom-level');
     const start = await numberIn(level);

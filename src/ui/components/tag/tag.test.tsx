@@ -11,7 +11,7 @@ afterEach(cleanup);
 const tones: TagTone[] = ['neutral', 'success', 'danger', 'accent', 'warning'];
 
 describe('Tag', () => {
-  it('рисует текст внутри span и по умолчанию нейтральный', () => {
+  it('draws the text inside a span and is neutral by default', () => {
     render(<Tag>POST</Tag>);
     const tag = screen.getByText('POST');
 
@@ -21,7 +21,7 @@ describe('Tag', () => {
   });
 
   it.each(tones.filter((tone) => tone !== 'neutral'))(
-    'тон %s красит текст токеном тона',
+    'tone %s colours the text with the tone token',
     (tone) => {
       render(<Tag tone={tone}>x</Tag>);
       const tag = screen.getByText('x');
@@ -31,7 +31,7 @@ describe('Tag', () => {
     },
   );
 
-  it('не интерактивна, лишние атрибуты и класс доходят до span', () => {
+  it('is not interactive, extra attributes and class reach the span', () => {
     render(
       <Tag className="extra" title="код" data-x="1">
         200
@@ -46,7 +46,7 @@ describe('Tag', () => {
     expect(tag.getAttribute('role')).toBeNull();
   });
 
-  it('wrap: длинное значение переносится внутри метки; без него метка в одну строку', () => {
+  it('wrap: a long value wraps inside the tag; without it the tag is one line', () => {
     render(
       <>
         <Tag shouldWrap>long</Tag>
@@ -99,7 +99,7 @@ function mixOver(foregroundHex: string, backgroundHex: string, alpha: number): s
     .join('')}`;
 }
 
-describe('Tag: контраст текста тона на поверхностях', () => {
+describe('Tag: tone text contrast on surfaces', () => {
   const themes: [keyof typeof EXPECTED, TokenMap][] = [
     ['light', lightTokens],
     ['dark', darkTokens],
@@ -108,7 +108,7 @@ describe('Tag: контраст текста тона на поверхност�
   for (const [theme, tokens] of themes) {
     for (const tone of tones) {
       for (const [surface, expected] of Object.entries(EXPECTED[theme][tone])) {
-        it(`${theme}: ${tone} на ${surface} = ${expected}`, () => {
+        it(`${theme}: ${tone} on ${surface} = ${expected}`, () => {
           render(<Tag tone={tone}>x</Tag>);
           const textClass = [
             ...screen.getByText('x').className.matchAll(/(?:^|\s)text-([a-z-]+)(?=\s|$)/g),
@@ -122,7 +122,7 @@ describe('Tag: контраст текста тона на поверхност�
               : tokens[`--color-${surface}`];
 
           if (!foregroundHex || !backgroundHex) {
-            throw new Error(`нет токена для ${tone} или ${surface}`);
+            throw new Error(`no token for ${tone} or ${surface}`);
           }
 
           const ratio = contrastRatio(foregroundHex, backgroundHex);

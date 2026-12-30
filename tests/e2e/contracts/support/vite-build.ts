@@ -24,12 +24,12 @@ export async function viteBuild(source: string, out: string): Promise<string> {
     }
 
     if (!result.stderr.includes(BUSY)) {
-      throw new Error(`vite build в ${source}: ${result.status}\n${result.stderr}`);
+      throw new Error(`vite build in ${source}: ${result.status}\n${result.stderr}`);
     }
 
     if (Date.now() > giveUpAt) {
       throw new Error(
-        `vite build в ${source}: ${WAIT_MS / 1000} с идёт чужая сборка этого проекта, не дождались.\n${result.stderr}`,
+        `vite build in ${source}: gave up after ${WAIT_MS / 1000} s waiting for another build of this project.\n${result.stderr}`,
       );
     }
 

@@ -60,7 +60,7 @@ function nameField() {
   return within(screen.getByRole('dialog')).getByRole<HTMLInputElement>('textbox');
 }
 
-describe('SSD-907: focus and the windows above a list being read', () => {
+describe('focus and the windows above a list being read', () => {
   it.each([[['Alpha']], [[]]])(
     'keeps the typed name and the focus in the open window (%j)',
     async (names) => {

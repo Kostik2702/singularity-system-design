@@ -218,7 +218,7 @@ export async function parseXml(
     const bad = doc.getElementsByTagName('parsererror');
 
     if (bad.length > 0) {
-      throw new Error(`SVG не разобран как XML: ${bad[0]!.textContent}`);
+      throw new Error(`the SVG did not parse as XML: ${bad[0]!.textContent}`);
     }
 
     const element = doc.documentElement;
@@ -289,7 +289,7 @@ export async function boxOf(locator: Locator): Promise<ScreenRect> {
   const box = await locator.boundingBox();
 
   if (!box) {
-    throw new Error('у элемента нет рамки: он не нарисован');
+    throw new Error('the element has no box: it is not drawn');
   }
 
   return box;

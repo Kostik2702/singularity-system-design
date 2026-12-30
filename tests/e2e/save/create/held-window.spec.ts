@@ -66,29 +66,29 @@ function guard(page: Page) {
 }
 
 const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }> = {
-  'открыто поле имени A с буквами': {
+  'the name field of A is open with letters': {
     act: (page) => rename(page, { from: DIAGRAM_ONE, to: 'Нов' }),
     disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
   },
-  'открыт вопрос об удалении A': {
+  'the question about deleting A is open': {
     act: (page) => trash(page, DIAGRAM_ONE),
     disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
   },
-  'открыто окно экспорта': {
+  'the export dialog is open': {
     act: async (page) => {
       await byTestId(page, 'btn-export').click();
       await expect(exportWindow(page)).toBeVisible();
     },
     disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
   },
-  'A переименовали, Enter': {
+  'A is renamed, Enter': {
     act: async (page) => {
       await rename(page, { from: DIAGRAM_ONE, to: 'Нов' });
       await page.keyboard.press('Enter');
     },
     disk: ['Нов', XRAY, DIAGRAM_THREE],
   },
-  'A переименовали и удалили X': {
+  'A is renamed and X deleted': {
     act: async (page) => {
       await rename(page, { from: DIAGRAM_ONE, to: 'Нов' });
       await page.keyboard.press('Enter');
@@ -97,18 +97,21 @@ const ROWS: Record<string, { act(page: Page): Promise<unknown>; disk: string[] }
     },
     disk: ['Нов', DIAGRAM_THREE],
   },
-  'нажат второй «+»': { act: (page) => pressPlus(page), disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE] },
+  'a second "+" is pressed': {
+    act: (page) => pressPlus(page),
+    disk: [DIAGRAM_ONE, XRAY, DIAGRAM_THREE],
+  },
 };
 
 for (const [name, row] of Object.entries(ROWS)) {
-  test(`S-9: ${name}: окно закрылось само после записи`, async ({ page }) => {
+  test(`${name}: the dialog closed by itself after the write`, async ({ page }) => {
     await open(page);
     await holdWrites(page);
     await plusEnter(page);
     await row.act(page);
     await requestClose(page);
     await pause(page, 500);
-    expect(await destroyed(page), 'пока Z пишется, окно ждёт').toBe(0);
+    expect(await destroyed(page), 'the dialog waits while Z is written').toBe(0);
     expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
     await releaseWrites(page);
     await expect.poll(() => destroyed(page)).toBe(1);
@@ -159,7 +162,7 @@ async function refuseSheetWrites(page: Page): Promise<void> {
   });
 }
 
-test('G-36: X не сохранена, автосохранения нет, второй «+», окно закрывают: лишней схемы нет', async ({
+test('X is unsaved, no autosave, a second "+", the window is closed: no extra schema', async ({
   page,
 }) => {
   await open(page, { isAutosaveOn: false });
@@ -173,7 +176,7 @@ test('G-36: X не сохранена, автосохранения нет, вт
   await oneQuestion(page, [DIAGRAM_ONE, XRAY, DIAGRAM_THREE]);
 });
 
-test('G-36: имя A подтвердили, второй «+», окно закрывают, запись имени отказала: лишней схемы нет', async ({
+test('the name of A is confirmed, a second "+", the window closes, the name write fails: no extra schema', async ({
   page,
 }) => {
   await open(page);
@@ -214,7 +217,7 @@ async function expectAskedAndKept(page: Page, { close, before }: Closing): Promi
   await expect(anyDialog(page), close).toHaveCount(1);
   expect(await names(page)).toEqual([DIAGRAM_ONE, XRAY]);
 
-  if (close === 'мышью') {
+  if (close === 'by mouse') {
     await byTestId(page, 'close-guard-cancel').click();
   } else {
     await page.keyboard.press('Escape');
@@ -225,15 +228,15 @@ async function expectAskedAndKept(page: Page, { close, before }: Closing): Promi
   await expect.poll(() => caretOf(page)).toEqual(before);
 }
 
-for (const kind of ['новой схемы', 'переименования']) {
-  for (const text of ['с буквами', 'нетронутое']) {
-    test(`G-39: вопрос о закрытии над полем ${kind}, ${text}: ничего не записано, курсор прежний`, async ({
+for (const kind of ['new schema', 'rename']) {
+  for (const text of ['with letters', 'untouched']) {
+    test(`the close question over the ${kind} field, ${text}: nothing written, the cursor unchanged`, async ({
       page,
     }) => {
       await open(page, { isAutosaveOn: false });
       await getPaletteItem(page, 'queue').click();
 
-      if (kind === 'новой схемы') {
+      if (kind === 'new schema') {
         await pressPlus(page);
       } else {
         await pencil(page, DIAGRAM_ONE);
@@ -243,7 +246,7 @@ for (const kind of ['новой схемы', 'переименования']) {
       // The click that opened the field is long over
       await pause(page, 300);
 
-      if (text === 'с буквами') {
+      if (text === 'with letters') {
         await page.keyboard.type('Новое');
 
         for (let i = 0; i < 2; i += 1) {
@@ -253,39 +256,42 @@ for (const kind of ['новой схемы', 'переименования']) {
 
       const before = await caretOf(page);
 
-      for (const close of ['мышью', 'клавишей']) {
+      for (const close of ['by mouse', 'by key']) {
         await expectAskedAndKept(page, { close, before });
       }
 
       await page.keyboard.type('ю');
       // An untouched name is wholly selected, so a letter replaces it as before the question
-      const name = text === 'с буквами' ? 'Новюое' : 'ю';
+      const name = text === 'with letters' ? 'Новюое' : 'ю';
 
       await expect(diagramNameField(page)).toHaveValue(name);
       await page.keyboard.press('Enter');
 
-      if (kind === 'новой схемы') {
+      if (kind === 'new schema') {
         await answer(page, 'save');
       }
 
       await expect
         .poll(() => names(page))
-        .toEqual(kind === 'новой схемы' ? [DIAGRAM_ONE, XRAY, name] : [name, XRAY]);
+        .toEqual(kind === 'new schema' ? [DIAGRAM_ONE, XRAY, name] : [name, XRAY]);
     });
   }
 }
 
 // A press inside the field is not a press outside it, even while the question comes up under it.
-for (const kind of ['новой схемы', 'переименования']) {
-  for (const when of ['кнопка нажата в поле', 'сразу после щелчка, которым поле открыли']) {
-    test(`G-39: вопрос о закрытии, ${when} ${kind}: ничего не записано, поле прежнее`, async ({
+for (const kind of ['new schema', 'rename']) {
+  for (const when of [
+    'a button held in the field of the',
+    'right after the click that opened the field of the',
+  ]) {
+    test(`the close question, ${when} ${kind}: nothing written, the field unchanged`, async ({
       page,
     }) => {
       await open(page, { isAutosaveOn: false });
       await getPaletteItem(page, 'queue').click();
-      const isHeld = when.startsWith('кнопка');
+      const isHeld = when.startsWith('a button');
 
-      if (kind === 'новой схемы') {
+      if (kind === 'new schema') {
         await pressPlus(page);
       } else {
         await pencil(page, DIAGRAM_ONE);
@@ -322,7 +328,7 @@ for (const kind of ['новой схемы', 'переименования']) {
           return 'Новое';
         }
 
-        if (kind === 'новой схемы') {
+        if (kind === 'new schema') {
           return DIAGRAM_THREE;
         }
 

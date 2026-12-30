@@ -6,8 +6,8 @@ afterEach(() => {
   vi.doUnmock('@/i18n/locales/ru.json');
 });
 
-describe('boot: файл перевода не загрузился', () => {
-  it('завершается на английском, настройка остаётся', async () => {
+describe('boot: the translation file did not load', () => {
+  it('finishes in English, the setting is kept', async () => {
     vi.resetModules();
 
     vi.doMock('@/i18n/locales/ru.json', () => {

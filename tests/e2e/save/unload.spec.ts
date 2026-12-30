@@ -12,10 +12,8 @@ test.use({ locale: 'en-US' });
 
 // Chrome shows beforeunload only after a user action on the page: every case below has clicked, and the case with
 // an edit is the control that the dialog does appear.
-test.describe('Предупреждение beforeunload (веб-сборка)', () => {
-  test('S22, §9: при несохранённых правках перезагрузка вызывает предупреждение', async ({
-    page,
-  }) => {
+test.describe('beforeunload warning (web build)', () => {
+  test('a reload with unsaved edits raises a warning', async ({ page }) => {
     const dialogs = recordDialogs(page);
 
     await startPersistent(page, { isAutosaveOn: false });
@@ -25,7 +23,7 @@ test.describe('Предупреждение beforeunload (веб-сборка)',
     expect(dialogs).toEqual(['beforeunload']);
   });
 
-  test('S23a, §9: после сохранения предупреждения нет', async ({ page }) => {
+  test('no warning after saving', async ({ page }) => {
     const dialogs = recordDialogs(page);
 
     await startPersistent(page, { isAutosaveOn: false });
@@ -36,7 +34,7 @@ test.describe('Предупреждение beforeunload (веб-сборка)',
     expect(dialogs).toEqual([]);
   });
 
-  test('S23b, §9: без правок предупреждения нет', async ({ page }) => {
+  test('no warning without edits', async ({ page }) => {
     const dialogs = recordDialogs(page);
 
     await startPersistent(page, { isAutosaveOn: false });
@@ -44,9 +42,7 @@ test.describe('Предупреждение beforeunload (веб-сборка)',
     expect(dialogs).toEqual([]);
   });
 
-  test('S23c, §9: при включённом автосохранении после записи предупреждения нет', async ({
-    page,
-  }) => {
+  test('no warning after a write with autosave on', async ({ page }) => {
     const dialogs = recordDialogs(page);
 
     await startPersistent(page, { isAutosaveOn: true });
@@ -56,7 +52,7 @@ test.describe('Предупреждение beforeunload (веб-сборка)',
     expect(dialogs).toEqual([]);
   });
 
-  test('S28, §9: предупреждение снова появляется после новой правки (не «залипает» в чистом состоянии)', async ({
+  test('the warning comes back after a new edit (does not stick in the clean state)', async ({
     page,
   }) => {
     const dialogs = recordDialogs(page);

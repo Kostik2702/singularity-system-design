@@ -131,7 +131,7 @@ async function run(name: string): Promise<string[]> {
   return stage.calls();
 }
 
-describe('S-22 nothing is gone: the journal of the storage is what it was', () => {
+describe('nothing is gone: the journal of the storage is what it was', () => {
   it('has a list for every action', () => {
     expect(Object.keys(REFERENCE)).toEqual(Object.keys(ACTIONS));
   });

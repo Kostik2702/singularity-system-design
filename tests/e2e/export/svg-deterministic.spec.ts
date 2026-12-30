@@ -211,7 +211,7 @@ function firstDifference(left: string, right: string): string {
     i += 1;
   }
 
-  return `смещение ${i}: «${left.slice(Math.max(0, i - 60), i + 60)}» ≠ «${right.slice(Math.max(0, i - 60), i + 60)}»`;
+  return `offset ${i}: "${left.slice(Math.max(0, i - 60), i + 60)}" ≠ "${right.slice(Math.max(0, i - 60), i + 60)}"`;
 }
 
 async function exportSvg(page: Page, scope: Scope): Promise<Written[]> {
@@ -236,9 +236,9 @@ function expectSameBytes(first: Written[], second: Written[]): void {
   }
 }
 
-test.describe('Экспорт SVG: два экспорта подряд дают одинаковые байты', () => {
+test.describe('SVG export: two exports in a row give the same bytes', () => {
   for (const testCase of CASES) {
-    test(`схема «${testCase.name}»: текущая схема, два раза подряд`, async ({ page }) => {
+    test(`schema "${testCase.name}": the current schema, twice in a row`, async ({ page }) => {
       await seedProjects(page, [PROJECT]);
       await openSeeded(page, 'Повтор', testCase.name);
       const first = await exportSvg(page, 'Текущая схема');
@@ -248,11 +248,11 @@ test.describe('Экспорт SVG: два экспорта подряд дают
       const xml = await parseXml(page, asText(first[0]!));
 
       expect(xml.root).toBe('svg');
-      expect(xml.stamp, 'в картинке есть штамп листа').not.toBeNull();
+      expect(xml.stamp, 'the picture has the sheet title block').not.toBeNull();
       expect(xml.stamp).toContain(testCase.name);
 
       for (const name of testCase.names) {
-        expect(xml.text, `узел «${name}»`).toContain(name);
+        expect(xml.text, `node "${name}"`).toContain(name);
       }
 
       const second = await exportSvg(page, 'Текущая схема');
@@ -261,7 +261,9 @@ test.describe('Экспорт SVG: два экспорта подряд дают
     });
   }
 
-  test('весь проект, два раза подряд: каждый файл побайтно равен своему', async ({ page }) => {
+  test('the whole project twice in a row: each file equals its counterpart byte for byte', async ({
+    page,
+  }) => {
     test.slow();
     await seedProjects(page, [SMALL]);
     await openSeeded(page, 'Повтор, три листа', 'Изломы');

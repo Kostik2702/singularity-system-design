@@ -49,7 +49,7 @@ function ids(result: ReturnType<typeof chainMessages>) {
   return result.items.map((item) => [item.publisher.contractId, item.reader.contractId]);
 }
 
-describe('chainMessages (FR-77, FR-78, FR-81)', () => {
+describe('chainMessages', () => {
   it('a message that one edge publishes and the other reads, with the copies and participants', () => {
     const doc = docOf({
       out: [createMessage('p1', 'Created', { direction: 'forward', extra: { channel: 'orders' } })],
@@ -106,7 +106,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     expect(result).toEqual({ items: [], conflicts: 0 });
   });
 
-  it('order: name, then channel by code points, not the order of the document (FR-78)', () => {
+  it('order: name, then channel by code points, not the order of the document', () => {
     const doc = docOf({
       out: [
         createMessage('p1', 'b', { direction: 'forward' }),
@@ -152,7 +152,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     ]);
   });
 
-  it('the same message repeated on one edge (FR-61) is one item', () => {
+  it('the same message repeated on one edge is one item', () => {
     const doc = docOf({
       out: [
         createMessage('p1', 'M', { direction: 'forward' }),
@@ -167,7 +167,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     expect(ids(chainMessages(graph, doc, chain))).toEqual([['p1', 'r1']]);
   });
 
-  it('conflicts: pairs with the same channel and name and another content (FR-81)', () => {
+  it('conflicts: pairs with the same channel and name and another content', () => {
     const doc = docOf({
       out: [
         createMessage('p1', 'Same', { direction: 'forward', extra: { description: 'x' } }),
@@ -186,7 +186,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
     expect(result.conflicts).toBe(2);
   });
 
-  it('FR-81: other ids of the parts are no conflict; another data is', () => {
+  it('other ids of the parts are no conflict; another data is', () => {
     const part = (id: string, extra: Record<string, unknown> = {}) => ({
       id,
       name: 'total',
@@ -394,7 +394,7 @@ describe('chainMessages (FR-77, FR-78, FR-81)', () => {
   ] as const;
 
   for (const [label, out, inbound, conflicts] of ROLE_CASES) {
-    it(`FR-81 in any roles: ${label}`, () => {
+    it(`in any roles: ${label}`, () => {
       expect(
         chainMessages(graph, docOf({ out: [...out], in: [...inbound] }), chain).conflicts,
       ).toBe(conflicts);

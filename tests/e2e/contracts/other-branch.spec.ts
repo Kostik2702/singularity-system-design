@@ -273,7 +273,7 @@ async function fileOf(page: Page, name: string) {
   ).schemas.find((schema) => schema.name === name)?.file;
 }
 
-test('S-1 ветку переключили, проект открыли и вернулись: контракты на месте и видны', async ({
+test('after a branch switch, opening the project and switching back keeps the contracts in place and visible', async ({
   page,
 }) => {
   await start(page, { ...BRANCH.feature, [PLACE]: FILE_F });
@@ -299,7 +299,7 @@ test('S-1 ветку переключили, проект открыли и ве
   await expectFakeComplete(page);
 });
 
-test('S-4 новая схема с тем же названием получает своё имя файла', async ({ page }) => {
+test('a new schema with the same name gets its own file name', async ({ page }) => {
   await start(page, { ...BRANCH.without, [PLACE]: FILE_F });
   await create(page, 'Billing');
   expect(await fileOf(page, 'Billing')).toBe('schemas/billing-2.json');
@@ -329,7 +329,7 @@ async function expectFileKeptAside(page: Page, copy: string): Promise<void> {
 }
 
 for (const language of LANGUAGES) {
-  test(`S-15 ${language}: полоса один раз называет настоящий путь копии`, async ({ page }) => {
+  test(`${language}: the bar names the real path of the copy once`, async ({ page }) => {
     await start(page, { ...BRANCH.main, [PLACE]: FILE_F }, language);
     await openSchema(page, 'Billing', 'Web sch_m');
     await selectEdge(page, 'Web sch_m', 'Ledger');
@@ -368,7 +368,7 @@ for (const language of LANGUAGES) {
     await expectFakeComplete(page);
   });
 
-  test(`S-12, S-13, S-14 ${language}: удаление оставляет контракты другой схемы и убирает свои; новая схема их не видит`, async ({
+  test(`${language}: deleting keeps the other schema's contracts and removes its own; a new schema does not see them`, async ({
     page,
   }) => {
     const old = { [at('old.contracts.json')]: contracts('sch_old') };
@@ -410,7 +410,7 @@ for (const language of LANGUAGES) {
   });
 }
 
-test('S-18 вид контрактов открыли и вернулись к схеме, узел сдвинули: файл цел, копий нет', async ({
+test('opening the contracts view, returning to the schema and moving a node: the file is intact, no copies', async ({
   page,
 }) => {
   await start(page, { ...BRANCH.main, [PLACE]: FILE_F });

@@ -100,8 +100,8 @@ async function open(page: Page, entries: Seed, theme: ThemeChoice = 'dark'): Pro
   await expect(page.getByRole('heading', { name: 'Проекты', exact: true })).toBeVisible();
 }
 
-test.describe('UX-10 критерий 3: сбой записи — фраза, шаг, путь в конце', () => {
-  test('E1+E2: создание и переименование схемы при сбое записи', async ({ page }) => {
+test.describe('criterion: a write failure shows a sentence, the step and the path at the end', () => {
+  test('creating and renaming a schema when the write fails', async ({ page }) => {
     await open(page, { '/projects/w1/project.json': manifest('Рабочий') });
     await rows(page).filter({ hasText: 'Рабочий' }).click();
     await expect(byTestId(page, 'create-first-schema')).toBeVisible();
@@ -142,7 +142,7 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
     expect(reason).not.toMatch(/Не удалось.*Не удалось/);
   });
 
-  test('E3: создание проекта при сбое записи — проект не создан, текст называет папку и путь', async ({
+  test('a failed write while creating a project: no project, the text names the folder and path', async ({
     page,
   }) => {
     await open(page, {});
@@ -168,8 +168,8 @@ test.describe('UX-10 критерий 3: сбой записи — фраза, �
   });
 });
 
-test.describe('UX-10 критерий 4: папка проектов недоступна', () => {
-  test('E4: /projects — файл: текст с шагом рядом с «Изменить папку», без слова «файл»', async ({
+test.describe('criterion: the projects folder is unavailable', () => {
+  test('/projects is a file: the text with the step is next to "Change folder", without the word "file"', async ({
     page,
   }) => {
     await open(page, { '/projects': 'это файл, а не папка' });
@@ -195,7 +195,7 @@ test.describe('UX-10 критерий 4: папка проектов недос�
     await expect(byTestId(page, 'create-project')).toBeEnabled();
   });
 
-  test('E4b: создание проекта при недоступной папке — ошибка называет папку, а не файл', async ({
+  test('creating a project with an unavailable folder: the error names the folder, not a file', async ({
     page,
   }) => {
     await open(page, { '/projects': 'это файл, а не папка' });
@@ -274,8 +274,8 @@ async function contrastOf(locator: Locator): Promise<number> {
   });
 }
 
-test.describe('UX-10 критерии 5–6: строки сломанных проектов', () => {
-  test('E5: три причины по коду ошибки, не «повреждён» для io; контроль — исправная строка', async ({
+test.describe('criteria: rows of broken projects', () => {
+  test('three reasons by error code, not "damaged" for io; control: a healthy row', async ({
     page,
   }) => {
     await open(page, BROKEN);
@@ -292,7 +292,9 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
     ).toHaveCount(0);
   });
 
-  test('E6: title строки и мелкий текст под причиной — путь к файлу', async ({ page }) => {
+  test('the title of the row and the small text under the reason are the file path', async ({
+    page,
+  }) => {
     await open(page, BROKEN);
 
     for (const dir of ['a-corrupt', 'b-newer', 'c-io']) {
@@ -307,7 +309,7 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
   });
 
   for (const theme of ['dark', 'light'] as const) {
-    test(`E5 ${theme}: непрозрачность 1, контраст причины ≥ 4.5 (axe и ручной расчёт)`, async ({
+    test(`${theme}: opacity 1, reason contrast ≥ 4.5 (axe and a manual calculation)`, async ({
       page,
     }) => {
       await open(page, BROKEN, theme);
@@ -356,7 +358,7 @@ test.describe('UX-10 критерии 5–6: строки сломанных п�
     });
   }
 
-  test('E7: длинный путь — причина не обрезана, путь обрезан, полный путь в title, строка не шире списка', async ({
+  test('long path: the reason is whole, the path truncated and full in title, the row no wider than the list', async ({
     page,
   }) => {
     const dir = `${'очень-длинное-имя-папки-проекта-'.repeat(6)}конец`;
