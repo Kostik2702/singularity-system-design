@@ -1,11 +1,11 @@
-// SSD-593: проверка SSD-580 (причина повреждения в панели блокировки по коду) и SSD-576 (стрелка «↔», FR-85).
+// The lock panel names the damage by its code, and the arrow of a two-way edge (docs/contracts/ux.md).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { TOKEN, rows, tokenWorld } from '@tests/fixtures/contracts/two-files';
 import { enterContracts, openWorld, selectEdge, type World } from './support/world';
 
-// openWorld разбирает rawC как JSON (помощник тестов), поэтому повреждённый текст кладём сами после открытия
+// openWorld parses rawC as JSON, so the damaged text is put in separately after the open.
 function counted(raw: string): World & { raw: string } {
   return {
     ...tokenWorld(),
@@ -34,7 +34,7 @@ async function panelText(page: Page, world: World & { raw: string }): Promise<st
 }
 
 const HEAD = '{"formatVersion":1,"schemaId":"x"';
-// ожидание строки считаем руками: номер строки (1-based) первого символа, ломающего JSON
+// The expected line is counted by hand: the 1-based line of the first character that breaks the JSON.
 const JSON_CASES: [string, string, number][] = [
   ['LF, строка 3', `{\n"formatVersion":1,\n"schemaId":"x",,\n"edges":{}\n}`, 3],
   ['CRLF, строка 3', `{\r\n"formatVersion":1,\r\n"schemaId":"x",,\r\n"edges":{}\r\n}`, 3],

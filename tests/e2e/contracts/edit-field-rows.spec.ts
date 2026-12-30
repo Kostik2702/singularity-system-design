@@ -1,8 +1,8 @@
-// SSD-639 (from SSD-635 R6, R7): the field block keeps row cells between renders (SSD-634). An edit after Next lands
-// in the shown contract only, and a row's type, required and description show on screen and in the contracts file.
-// Results are read from the contracts file in storage (autosave) and from the DOM by roles and names.
+// The field block keeps its row cells between renders: an edit after Next must land in the shown contract only. Results
+// are read from the contracts file in storage (autosave) and from the DOM by roles and names.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import { editor } from '@tests/fixtures/contracts/two-files';
 import {
   AUTH_WORLD,
   enterContracts,
@@ -39,10 +39,6 @@ const FOUR = worldOf(
   [field('fa', 'a'), field('fb', 'b'), field('fc', 'c'), field('fd', 'd')],
   [field('fa', 'w'), field('fb', 'x')],
 );
-
-function editor(page: Page) {
-  return byTestId(page, 'contract-editor');
-}
 
 function rowsOf(page: Page) {
   return editor(page)

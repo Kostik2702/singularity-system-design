@@ -1,7 +1,5 @@
-// SSD-479 CT-T6, группа «сбои»: строка 3.2.6 С-08 — ключ `__proto__` в файле контрактов (каталог дефектов
-// docs/test-plan.md §7.2 «ключи прототипа»): файл повреждён, прототип объектов страницы не загрязнён, файл не
-// перезаписан правкой листа (критерий 5). Ключ `constructor` — обычная сирота (С-10): ничего не видно, уходит с первой записью C.
-// Ожидания — из таблицы 3.2.6 architecture.md и словаря contracts (en), не из кода.
+// The key `__proto__` damages the contracts file without polluting page prototypes, and a sheet edit leaves the file as
+// it is; `constructor` is an ordinary orphan that goes with the first write (docs/contracts/architecture.md).
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
@@ -36,7 +34,7 @@ function counted(raw: string): World {
   };
 }
 
-/** Прототип объектов страницы чист: ни свойств контракта, ни подмены. */
+/** Neither a contract property nor a replaced prototype. */
 function prototypeClean(page: Page) {
   return page.evaluate(() => {
     const probe = {} as Record<string, unknown>;
@@ -56,7 +54,7 @@ test('С-08 ключ __proto__ в edges: «Contracts file is damaged», прот
   const raw = `{"formatVersion":1,"schemaId":"x","edges":{"__proto__":[${JSON.stringify(TOKEN)}]}}`;
   const { contractsPath } = await openWorld(page, counted(raw));
   const before = await prototypeClean(page);
-  // C положен putFile и попадёт в снимок с первой записью приложения: ожидаемые байты — те, что положил openWorld
+  // putFile reaches the snapshot with the app's first write, so the expected bytes are those openWorld put.
   const contractsBefore = raw.replace(
     '"schemaId":"x"',
     `"schemaId":"${await schemaIdOf(page, contractsPath)}"`,
@@ -103,7 +101,7 @@ test('С-08 / С-10 ключ constructor в edges — сирота: список
   );
 
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
-  // контракты под этим ключом лежат в копии рядом (SSD-893)
+  // The contracts under this key are kept in the copy beside.
   await keptBeside(page, contractsPath, { was: contractsBefore });
   expect(await prototypeClean(page)).toMatchObject({ proto: true, leaked: [], ctor: true });
 });

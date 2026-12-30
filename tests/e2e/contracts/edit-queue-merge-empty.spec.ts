@@ -1,60 +1,20 @@
-// SSD-583 возврат (проверка SSD-578): пустой черновик сообщения очереди вносится в документ, как любой другой
-// (Д-06: запись при уходе из поля; FR-98: Ctrl+S вносит черновик). Ожидания — из критериев, не из кода:
-// очищенное до "" поле после ухода (или Ctrl+S) пусто в модели (шаг отмены есть и возвращает текст) и на диске.
-// Q1 (решение лида: «Undo» верхней панели недоступна, пока черновик не внесён) — наблюдение для Имени/Канала.
+// An emptied queue message field is committed like any other, on leaving it or on Ctrl+S: it is empty in the model and
+// on disk, and one undo step brings the text back. The top-bar undo stays disabled until the draft is committed.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
-  QUEUE_WORLD,
-  clickEdge,
-  enterContracts,
-  fileText,
-  openWorld,
-  type World,
-} from './support/world';
+  editor,
+  contractsOnDisk,
+  type UnknownRecord,
+  type ContractsFile,
+} from '@tests/fixtures/contracts/two-files';
+import { QUEUE_WORLD, type World } from './support/world';
+import { openFirst } from './support/queue-merge';
 
 test.use({ locale: 'en-US' });
 
-type UnknownRecord = Record<string, unknown> & { id: string };
-type ContractsFile = { edges: Record<string, UnknownRecord[]> };
-
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
-
-function editor(page: Page) {
-  return byTestId(page, 'contract-editor');
-}
-
 function undo(page: Page) {
   return byTestId(page, 'btn-undo');
-}
-
-async function contractsOnDisk(
-  page: Page,
-  contractsPath: string,
-  until: (contractsFile: ContractsFile) => boolean,
-): Promise<ContractsFile> {
-  let last: ContractsFile = { edges: {} };
-
-  await expect
-    .poll(
-      async () => {
-        const text = await fileText(page, contractsPath);
-
-        if (text === null) {
-          return false;
-        }
-
-        last = JSON.parse(text) as ContractsFile;
-
-        return until(last);
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-
-  return last;
 }
 
 function message(extra: Record<string, unknown>) {
@@ -86,7 +46,6 @@ function empty(value: unknown) {
   return value === undefined || value === '';
 }
 
-/** Три вида поля текста сообщения очереди: многострочное описание, однострочное TextField, ячейка блока полей. */
 const KINDS: {
   key: string;
   extra: Record<string, unknown>;
@@ -123,25 +82,17 @@ const KINDS: {
   },
 ];
 
-async function openMessage(page: Page, extra: Record<string, unknown>): Promise<string> {
-  const world: World = { ...QUEUE_WORLD, contracts: { e_oq: [message(extra)] } };
-  const { contractsPath } = await openWorld(page, world);
-
-  await clickEdge(page, 'e_oq');
-  await enterContracts(page);
-  await rows(page).nth(0).locator('[data-row-key]').click();
-  await page.getByRole('button', { name: 'Edit' }).click();
-  await expect(editor(page)).toBeVisible();
-
-  return contractsPath;
-}
-
-/** Стереть поле до пустой строки нажатиями (как пользователь). */
 async function clear(page: Page, field: Locator) {
   await field.click();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('Backspace');
   await expect(field).toHaveValue('');
+}
+
+async function openMessage(page: Page, extra: Record<string, unknown>): Promise<string> {
+  const world: World = { ...QUEUE_WORLD, contracts: { e_oq: [message(extra)] } };
+
+  return openFirst(page, world, 'e_oq');
 }
 
 test.describe('пустой черновик вносится', () => {
@@ -150,8 +101,8 @@ test.describe('пустой черновик вносится', () => {
       test(`E ${kind.key}: очистить до "" → ${via} — пусто на диске; один шаг отмены возвращает «${kind.start}»`, async ({
         page,
       }) => {
-        // контроль читателя диска — в конце: после отмены тот же читатель находит исходное значение
-        // (файл, положенный миром, в снимок хранилища попадает только с первой записью приложения)
+        // The disk reader is controlled at the end: the file put by the world reaches the snapshot only with the app's
+        // first write, and after undo the same reader finds the start value.
         const contractsPath = await openMessage(page, kind.extra);
 
         await expect(undo(page)).toBeDisabled();
@@ -171,7 +122,6 @@ test.describe('пустой черновик вносится', () => {
         }
 
         await expect(field).toHaveValue('');
-        // модель: внесённая правка — шаг истории; отмена возвращает исходный текст в поле и на диск
         await expect(undo(page)).toBeEnabled();
         await undo(page).click();
         await expect(field).toHaveValue(kind.start);

@@ -1,9 +1,6 @@
-// SSD-596 (tester, T-full), check of SSD-585: the test handle `__SSD_TEST__.putBytes` puts raw bytes into the storage
-// the window reads, through the `sessionStorage` snapshot (they survive a reload), and with it С-21 is checked through
-// the window for a C that is not UTF-8: a C that appeared on disk after the read (cp1251, binary with NUL) is copied
-// to the .bak.json byte for byte before the app writes C (requirements.md:1471, review-epic R1-1); a failed copy
-// leaves C byte for byte as it was and writes no copy. Oracles are hand-written byte arrays read from the snapshot
-// past the app.
+// The test handle putBytes puts raw bytes into the storage the window reads. With it, a contracts file that is not
+// UTF-8 and appeared after the read must be copied to .bak.json byte for byte before the app writes
+// (docs/contracts/requirements.md).
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
@@ -14,6 +11,7 @@ import {
   tokenWorld,
   type ContractsFile,
 } from '@tests/fixtures/contracts/two-files';
+import { setAutosave } from '@tests/fixtures/contracts/states';
 import { enterContracts, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
@@ -29,7 +27,7 @@ function button(page: Page, name: string) {
   return page.getByRole('button', { name, exact: true });
 }
 
-// «Привет» in cp1251 by the code page: П=CF р=F0 и=E8 в=E2 е=E5 т=F2
+// The Russian word for "hello" in cp1251, byte by byte from the code page.
 const CP1251 = [
   ...ascii('{"formatVersion": 1, "edges": "'),
   0xcf,
@@ -114,21 +112,11 @@ async function waitForContracts(
   return parsed(text)!;
 }
 
-async function setAutosave(page: Page): Promise<void> {
-  const autosaveSwitch = page.locator('[data-testid=autosave-switch]:visible').first();
-
-  if ((await autosaveSwitch.getAttribute('aria-checked')) !== 'true') {
-    await autosaveSwitch.click();
-  }
-
-  await expect(autosaveSwitch).toHaveAttribute('aria-checked', 'true');
-}
-
 /** No C at the read, autosave on, the contracts of Web App → Auth Service open; then `bytes` appear as C. */
 async function appearAfterRead(page: Page, bytes: number[]): Promise<{ contractsPath: string }> {
   const { contractsPath } = await openWorld(page, WITHOUT_CONTRACTS);
 
-  await setAutosave(page);
+  await setAutosave(page, { isOn: true });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(button(page, 'Add contract')).toBeVisible();

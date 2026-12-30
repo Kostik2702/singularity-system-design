@@ -1,12 +1,11 @@
-// SSD-482 CT-A: приёмка владельцем — три сквозных пути в веб-сборке (?storage=session), интерфейс на русском.
-// Ожидания — из сценариев docs/contracts/requirements.md (S-06.1, S-17.1, S-12.1, S-12.2, S-12.4, S-12.6, S-17.5,
-// S-13.1, S-13.2, S-13.6, S-13.7) и Gherkin CT-A (docs/contracts/epic-plan.md), а не из кода: значения заданы здесь.
-// Проверки — по наблюдаемому: текст и роли DOM, байты файлов в хранилище (тестовая ручка 7.7), текст экспорта.
-// Окно приложения (закрытие с несохранённым, перезапуск процесса) — tests/manual/contracts-acceptance.md.
+// Owner acceptance: three end-to-end paths in the web build with the Russian interface. Expected values come from the
+// scenarios of docs/contracts/requirements.md and epic-plan.md, not from the code; the desktop window is checked by
+// hand in tests/manual/contracts-acceptance.md.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { asText, writtenFiles } from '@tests/e2e/export/support';
 import { exportVia, setAutosave } from '@tests/fixtures/contracts/states';
+import { blockOf, box, editor, rows } from '@tests/fixtures/contracts/two-files';
 import { clickEdge, enterContracts, fileText, openWorld, type World } from './support/world';
 
 test.use({ locale: 'ru-RU' });
@@ -21,24 +20,6 @@ function view(page: Page): Locator {
   return byTestId(page, 'contracts-view');
 }
 
-function rows(page: Page): Locator {
-  return byTestId(page, 'contract-row');
-}
-
-function editor(page: Page): Locator {
-  return byTestId(page, 'contract-editor');
-}
-
-function box(scope: Locator, name: string): Locator {
-  return scope.getByRole('textbox', { name, exact: true });
-}
-
-function blockOf(scope: Locator, label: string): Locator {
-  return scope
-    .locator('[data-block]')
-    .filter({ has: scope.page().getByRole('heading', { name: label, exact: true }) });
-}
-
 function status(page: Page): Locator {
   return page.locator('[data-testid=save-status]:visible').first();
 }
@@ -47,29 +28,33 @@ function blur(page: Page) {
   return page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 }
 
-/** Добавляет поле в блок `label` внутри `scope`: имя, тип (по умолчанию string), обязательность. */
+interface NewField {
+  name: string;
+  type?: string;
+  isRequired?: boolean;
+}
+
 async function addField(
   scope: Locator,
   label: string,
-  name: string,
-  options: { type?: string; required?: boolean } = {},
+  { name, type, isRequired }: NewField,
 ): Promise<void> {
   await scope.getByRole('button', { name: `Добавить поле: ${label}` }).click();
   const row = blockOf(scope, label).getByRole('row').last();
 
   await box(row, 'Поле').fill(name);
 
-  if (options.type) {
+  if (type) {
     await row.getByRole('combobox', { name: 'Тип' }).click();
-    await scope.page().getByRole('option', { name: options.type, exact: true }).click();
+    await scope.page().getByRole('option', { name: type, exact: true }).click();
   }
 
-  if (options.required) {
+  if (isRequired) {
     await row.getByRole('switch', { name: 'Обяз.' }).click();
   }
 }
 
-/** Ctrl+S при выключенном автосохранении: «Не сохранено» → «Сохранено». */
+/** With autosave off nothing is written until Ctrl+S. */
 async function saveNow(page: Page): Promise<void> {
   await blur(page);
   await expect(status(page)).toHaveAttribute('data-state', 'dirty');
@@ -90,7 +75,7 @@ function names(list: unknown): string[] {
   return ((list ?? []) as UnknownRecord[]).map((field) => field.name as string);
 }
 
-/** «Перезапуск» веб-сборки: перезагрузка страницы, открыть проект «Chat» из списка (хранилище то же). */
+/** The web build's "restart": the storage survives a reload of the page. */
 async function restart(page: Page, nodeCount: number): Promise<void> {
   await page.reload();
   await byTestId(page, 'project-row').filter({ hasText: 'Chat' }).click();
@@ -113,7 +98,7 @@ async function exportMarkdown(page: Page): Promise<string> {
   return asText(markdownFile[0]!);
 }
 
-/** Раздел Markdown от заголовка `title` (любого уровня) до следующего заголовка того же или более высокого уровня. */
+/** The section ends at the next heading of the same or a higher level. */
 function sectionOf(markdown: string, title: RegExp): string {
   const lines = markdown.split('\n');
   const at = lines.findIndex((line) => /^#+ /.test(line) && title.test(line.replace(/^#+ /, '')));
@@ -130,8 +115,6 @@ function sectionOf(markdown: string, title: RegExp): string {
   return lines.slice(at, end < 0 ? undefined : end).join('\n');
 }
 
-// ——— Путь 1. Сквозной HTTP: OAuth от создания до спеки ———
-
 const API_WORLD: World = {
   nodes: [
     { id: 'n_web', type: 'client', name: 'Web App', x: 120, y: 120 },
@@ -146,9 +129,8 @@ const API_WORLD: World = {
 };
 const EXAMPLE_200 = '{"access_token": "abc", "expires_in": 3600}';
 
-test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с ответами 200/400/401 — сохранение, перезапуск, экспорт Markdown', async ({
-  page,
-}) => {
+/** Fills the OAuth contract on Web App → API with autosave off; nothing is saved yet. */
+async function createTokenContract(page: Page): Promise<string> {
   const { contractsPath } = await openWorld(page, API_WORLD);
 
   await setAutosave(page, { isOn: false });
@@ -158,132 +140,203 @@ test('путь 1 — S-06.1, S-17.1: Web App → API, POST /oauth/token с от�
   const editorElement = editor(page);
 
   await expect(editorElement).toBeVisible();
+  await fillTokenRequest(page, editorElement);
 
-  // S-06.1: метод, путь, тело, ответы
+  for (const response of TOKEN_RESPONSES) {
+    await addResponse(editorElement, response);
+  }
+
+  return contractsPath;
+}
+
+async function fillTokenRequest(page: Page, editorElement: Locator): Promise<void> {
   await box(editorElement, 'Название').fill('Выдача токена');
   await editorElement.getByRole('combobox', { name: 'Метод' }).click();
   await page.getByRole('option', { name: 'POST', exact: true }).click();
   await box(editorElement, 'Путь').fill('/oauth/token');
-  await addField(editorElement, 'Тело запроса', 'grant_type', { required: true });
-  await addField(editorElement, 'Тело запроса', 'username');
-  await addField(editorElement, 'Тело запроса', 'password');
-  const responses: [string, string][] = [
-    ['200', ''],
-    ['400', 'неверный grant_type'],
-    ['401', 'неверные учётные данные'],
-  ];
+  await addField(editorElement, 'Тело запроса', { name: 'grant_type', isRequired: true });
+  await addField(editorElement, 'Тело запроса', { name: 'username' });
+  await addField(editorElement, 'Тело запроса', { name: 'password' });
+}
 
-  for (const [code, text] of responses) {
-    await editorElement.getByRole('button', { name: 'Добавить ответ' }).click();
-    const group = editorElement.getByRole('group', { name: /Ответ \d/ }).last();
+const TOKEN_RESPONSES = [
+  { code: '200', description: '' },
+  { code: '400', description: 'неверный grant_type' },
+  { code: '401', description: 'неверные учётные данные' },
+];
 
-    await box(group, 'Код').fill(code);
+async function addResponse(
+  editorElement: Locator,
+  { code, description }: (typeof TOKEN_RESPONSES)[number],
+): Promise<void> {
+  await editorElement.getByRole('button', { name: 'Добавить ответ' }).click();
+  const group = editorElement.getByRole('group', { name: /Ответ \d/ }).last();
 
-    if (text) {
-      await box(group, 'Описание').fill(text);
-    }
+  await box(group, 'Код').fill(code);
 
-    if (code === '200') {
-      await addField(group, 'Тело ответа', 'access_token', { required: true });
-      await addField(group, 'Тело ответа', 'expires_in', { type: 'integer', required: true });
-      await box(group, 'Пример тела ответа').fill(EXAMPLE_200);
-    }
+  if (description) {
+    await box(group, 'Описание').fill(description);
   }
 
-  // сохранение: при выключенном автосохранении до Ctrl+S файла контрактов нет, после — он с контрактом
+  if (code === '200') {
+    await fillTokenResponseBody(group);
+  }
+}
+
+async function fillTokenResponseBody(group: Locator): Promise<void> {
+  await addField(group, 'Тело ответа', { name: 'access_token', isRequired: true });
+  await addField(group, 'Тело ответа', { name: 'expires_in', type: 'integer', isRequired: true });
+  await box(group, 'Пример тела ответа').fill(EXAMPLE_200);
+}
+
+async function restartWithTokenContract(page: Page): Promise<void> {
+  await createTokenContract(page);
+  await saveNow(page);
+  await restart(page, 3);
+}
+
+async function openTokenEdge(page: Page): Promise<void> {
+  await restartWithTokenContract(page);
+  await clickEdge(page, 'e_web_api');
+}
+
+test('путь 1 — S-06.1: Web App → API, POST /oauth/token с ответами 200/400/401 — сохранение', async ({
+  page,
+}) => {
+  const contractsPath = await createTokenContract(page);
+
+  // Without autosave the contracts file appears only after Ctrl+S.
   await blur(page);
   expect(await fileText(page, contractsPath), 'до Ctrl+S ничего не записано').toBeNull();
   await saveNow(page);
   const contractsFile = await readContracts(page, contractsPath);
 
   expect(contractsFile.edges.e_web_api).toHaveLength(1);
+  expect(contractsFile.edges.e_api_bill ?? [], 'соседняя связь без контрактов').toHaveLength(0);
   const token = contractsFile.edges.e_web_api![0]!;
 
   expect(token).toMatchObject({ method: 'POST', path: '/oauth/token', title: 'Выдача токена' });
   expect(names(token.body)).toEqual(['grant_type', 'username', 'password']);
   expect((token.body as UnknownRecord[])[0]!.required).toBe(true);
-  const responseList = token.responses as UnknownRecord[];
+  expectTokenResponses(token.responses as UnknownRecord[]);
+});
 
-  expect(responseList.map((response) => response.status).sort()).toEqual([200, 400, 401]);
-  const r200 = responseList.find((response) => response.status === 200)!;
+function expectTokenResponses(responses: UnknownRecord[]): void {
+  expect(responses.map((response) => response.status).sort()).toEqual([200, 400, 401]);
+  const success = responses.find((response) => response.status === 200)!;
+  const body = success.body as UnknownRecord[];
 
-  expect(names(r200.body)).toEqual(['access_token', 'expires_in']);
-  expect((r200.body as UnknownRecord[]).map((field) => [field.type, field.required])).toEqual([
-    ['string', true],
-    ['integer', true],
+  expect(body.map((field) => [field.name, field.type, field.required])).toEqual([
+    ['access_token', 'string', true],
+    ['expires_in', 'integer', true],
   ]);
-  expect(r200.example).toBe(EXAMPLE_200);
-  expect(responseList.find((response) => response.status === 401)!.description).toBe(
+  expect(success.example).toBe(EXAMPLE_200);
+  expect(responses.find((response) => response.status === 401)!.description).toBe(
     'неверные учётные данные',
   );
-  expect(contractsFile.edges.e_api_bill ?? [], 'соседняя связь без контрактов').toHaveLength(0);
+}
 
-  // перезапуск: контракт на месте — строка списка и деталь
-  await restart(page, 3);
-  await clickEdge(page, 'e_web_api');
+test('путь 1 — перезапуск: контракт на месте в строке списка', async ({ page }) => {
+  await openTokenEdge(page);
   await expect(byTestId(page, 'contracts-entry')).toHaveText(/Контракты\s*\(?1\)?$/);
+
   await enterContracts(page);
+
   await expect(rows(page)).toHaveCount(1);
-  // строка списка (S-06.1; вид строки — ux.md раздел 2.1, «Дорожки сторон», доступное имя — вариант A SSD-567)
+  // The row layout and its accessible name are described with the side lanes in docs/contracts/ux.md.
   await expect(rows(page).first()).toContainText(/POST\s*\/oauth\/token/);
   await expect(rows(page).first()).toContainText(/200\s*400\s*401/);
   await expect(rows(page).first().locator('[data-row-key]')).toHaveAccessibleName(
     /POST \/oauth\/token, 200, 400, 401, ответы 200, ошибки 400, 401$/,
   );
+});
+
+async function openTokenDetail(page: Page): Promise<Locator> {
+  await openTokenEdge(page);
+  await enterContracts(page);
   await rows(page).first().locator('[data-row-key]').click();
-  const article = page.getByRole('article');
+
+  return page.getByRole('article');
+}
+
+test('путь 1 — перезапуск: деталь показывает коды под своими заголовками, соседняя связь пуста', async ({
+  page,
+}) => {
+  const article = await openTokenDetail(page);
 
   await expect(article.getByRole('heading', { name: 'Ответы' })).toBeVisible();
   await expect(article.getByRole('heading', { name: 'Ошибки' })).toBeVisible();
   const detail = (await article.innerText()).replace(/\s+/g, ' ');
-  const [okIndex, errorsIndex] = [detail.indexOf('Ответы'), detail.indexOf('Ошибки')];
 
-  // «Ответы»: 200; «Ошибки»: 400, 401 — коды под своими заголовками
-  expect(detail.indexOf('200', okIndex)).toBeGreaterThan(okIndex);
-  expect(detail.indexOf('200', okIndex)).toBeLessThan(errorsIndex);
-  expect(detail.slice(errorsIndex)).toMatch(/400[\s\S]*401/);
-  expect(detail.slice(okIndex, errorsIndex)).not.toMatch(/\b40[01]\b/);
-
-  for (const field of ['grant_type', 'username', 'password', 'access_token', 'expires_in']) {
-    expect(detail).toContain(field);
-  }
-
-  // негатив: соседняя связь API → Billing контракта не получила
+  expectCodesUnderHeadings(detail);
+  expectAllTokenFields(detail);
+  // The neighbour edge must not get the contract.
   await page.getByRole('button', { name: 'К списку' }).click();
   await page.getByRole('button', { name: 'К схеме' }).click();
   await clickEdge(page, 'e_api_bill');
   await expect(byTestId(page, 'contracts-entry')).not.toHaveText(/[1-9]/);
+});
 
-  // S-17.1: экспорт текущей схемы на русском — раздел «Контракты» после «Связи», с этим контрактом
+function expectCodesUnderHeadings(detail: string): void {
+  const okIndex = detail.indexOf('Ответы');
+  const errorsIndex = detail.indexOf('Ошибки');
+
+  // Each status code has to stand under its own heading.
+  expect(detail.indexOf('200', okIndex)).toBeGreaterThan(okIndex);
+  expect(detail.indexOf('200', okIndex)).toBeLessThan(errorsIndex);
+  expect(detail.slice(errorsIndex)).toMatch(/400[\s\S]*401/);
+  expect(detail.slice(okIndex, errorsIndex)).not.toMatch(/\b40[01]\b/);
+}
+
+function expectAllTokenFields(text: string): void {
+  for (const field of ['grant_type', 'username', 'password', 'access_token', 'expires_in']) {
+    expect(text).toContain(field);
+  }
+}
+
+interface TokenSpec {
+  markdown: string;
+  contracts: string;
+  edge: string;
+}
+
+async function exportTokenSpec(page: Page): Promise<TokenSpec> {
+  await restartWithTokenContract(page);
   const markdown = await exportMarkdown(page);
+  const contracts = sectionOf(markdown, /^Контракты$/);
+  // Markdown escapes `_`, so the page text is compared without the escapes.
+  const edge = unescapeMarkdown(sectionOf(contracts, /^Web App → API, HTTP/));
+
+  return { markdown, contracts, edge };
+}
+
+test('путь 1 — S-17.1: экспорт Markdown — раздел «Контракты» после «Связи», с этим контрактом', async ({
+  page,
+}) => {
+  const { markdown, contracts, edge } = await exportTokenSpec(page);
   const links = markdown.search(/^#+ Связи$/m);
   const at = markdown.search(/^#+ Контракты$/m);
 
   expect(links).toBeGreaterThan(-1);
   expect(at).toBeGreaterThan(links);
-  const contracts = sectionOf(markdown, /^Контракты$/);
-  // текст Markdown без экранирования знаков разметки (`grant\\_type` в исходнике — «grant_type» на странице)
-  const edge = unescapeMarkdown(sectionOf(contracts, /^Web App → API, HTTP/));
-
   expect(edge, 'подраздел связи Web App → API').not.toBe('');
   expect(edge).toMatch(/^#+ Выдача токена$/m);
   expect(edge).toContain('POST /oauth/token');
+  expect(markdown.match(/POST \/oauth\/token/g), 'контракт в спеке один раз').toHaveLength(1);
+  expect(sectionOf(contracts, /^API → Billing/), 'связь без контрактов — без подраздела').toBe('');
+});
+
+test('путь 1 — экспорт Markdown: таблица полей, коды ошибок и пример ответа', async ({ page }) => {
+  const { edge } = await exportTokenSpec(page);
+
   expect(edge).toContain('| Поле | Тип | Обязательное | Описание |');
-
-  for (const field of ['grant_type', 'username', 'password', 'access_token', 'expires_in']) {
-    expect(edge).toContain(field);
-  }
-
+  expectAllTokenFields(edge);
   expect(edge).toMatch(/\b400\b/);
   expect(edge).toMatch(/\b401\b/);
   expect(edge).toContain('неверные учётные данные');
   expect(edge).toContain('```json');
   expect(edge).toContain(EXAMPLE_200);
-  expect(markdown.match(/POST \/oauth\/token/g), 'контракт в спеке один раз').toHaveLength(1);
-  expect(sectionOf(contracts, /^API → Billing/), 'связь без контрактов — без подраздела').toBe('');
 });
-
-// ——— Путь 2. Участник и очередь ———
 
 const QUEUE: World = {
   nodes: [
@@ -307,7 +360,6 @@ function radio(page: Page, name: RegExp) {
 const PUBLISH_EDGE = /^публикует$/i;
 const READ = /^читает$/i;
 
-/** «Добавить сообщение» → «Новое сообщение» → «Добавить»: открыт редактор пустого сообщения. */
 async function newMessage(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Добавить сообщение' }).first().click();
   await byTestId(page, 'pick-message-dialog')
@@ -316,10 +368,15 @@ async function newMessage(page: Page): Promise<void> {
   await expect(editor(page)).toBeVisible();
 }
 
-async function fillMessage(page: Page, channel: string, name: string): Promise<void> {
+interface MessageAddress {
+  channel: string;
+  name: string;
+}
+
+async function fillMessage(page: Page, { channel, name }: MessageAddress): Promise<void> {
   await box(editor(page), 'Канал').fill(channel);
   await box(editor(page), 'Имя сообщения').fill(name);
-  await page.keyboard.press('Tab'); // Д-06: имя и канал уходят в модель при уходе с поля
+  await page.keyboard.press('Tab'); // Name and channel reach the model only when the field is left.
 }
 
 async function toEdge(page: Page, edgeId: string): Promise<void> {
@@ -328,28 +385,78 @@ async function toEdge(page: Page, edgeId: string): Promise<void> {
   await enterContracts(page);
 }
 
-test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник публикует и читает через очередь — общее сообщение, сохранение, спека с подразделом очереди', async ({
-  page,
-}) => {
+async function openQueueEdge(page: Page): Promise<string> {
   const { contractsPath } = await openWorld(page, QUEUE);
 
   await setAutosave(page, { isOn: false });
   await clickEdge(page, 'e_oq');
   await enterContracts(page);
 
-  // S-12.1: на «Order Service → Orders Queue» новое сообщение — «публикует»
-  await newMessage(page);
-  await expect(radio(page, PUBLISH_EDGE)).toBeChecked();
-  await fillMessage(page, 'orders', 'OrderCreated');
-  await addField(editor(page), 'Полезная нагрузка', 'orderId', { required: true });
+  return contractsPath;
+}
+
+async function fillOrderCreated(page: Page): Promise<void> {
+  await fillMessage(page, { channel: 'orders', name: 'OrderCreated' });
+  await addField(editor(page), 'Полезная нагрузка', { name: 'orderId', isRequired: true });
   await page.keyboard.press('Tab');
   await page.getByRole('button', { name: 'К списку' }).click();
-  // S-12.2: второе сообщение с ролью, изменённой на «читает»
+}
+
+async function addReadMessage(page: Page): Promise<void> {
   await newMessage(page);
-  await fillMessage(page, 'payments', 'PaymentFailed');
+  await fillMessage(page, { channel: 'payments', name: 'PaymentFailed' });
   await radio(page, READ).click();
   await expect(radio(page, READ)).toBeChecked();
   await page.getByRole('button', { name: 'К списку' }).click();
+}
+
+async function openPickOnBilling(page: Page): Promise<Locator> {
+  await toEdge(page, 'e_qb');
+  await page.getByRole('button', { name: 'Добавить сообщение' }).first().click();
+
+  return byTestId(page, 'pick-message-dialog');
+}
+
+async function takeOrderCreated(page: Page, pick: Locator): Promise<void> {
+  await pick.getByText('OrderCreated', { exact: true }).click();
+  await pick.getByRole('button', { name: 'Добавить', exact: true }).click();
+  await expect(editor(page)).toBeVisible();
+}
+
+async function addTotal(page: Page): Promise<void> {
+  await addField(editor(page), 'Полезная нагрузка', { name: 'total', type: 'number' });
+  await page.keyboard.press('Tab');
+  await page.getByRole('button', { name: 'К списку' }).click();
+}
+
+/** OrderCreated shared by Order Service and Billing, PaymentFailed read by Order Service. */
+async function buildSharedMessage(page: Page): Promise<string> {
+  const contractsPath = await openQueueEdge(page);
+
+  await newMessage(page);
+  await fillOrderCreated(page);
+  await addReadMessage(page);
+  const pick = await openPickOnBilling(page);
+
+  await takeOrderCreated(page, pick);
+  await addTotal(page);
+
+  return contractsPath;
+}
+
+async function joinFromInventory(page: Page): Promise<void> {
+  await toEdge(page, 'e_iq');
+  await newMessage(page);
+  await fillMessage(page, { channel: 'orders', name: 'OrderCreated' });
+}
+
+test('путь 2 — S-12.1, S-12.2: участник публикует и читает через очередь', async ({ page }) => {
+  await openQueueEdge(page);
+  await newMessage(page);
+  await expect(radio(page, PUBLISH_EDGE)).toBeChecked();
+  await fillOrderCreated(page);
+  await addReadMessage(page);
+
   const publishes = view(page).locator('[data-group="publishes"]');
   const reads = view(page).locator('[data-group="reads"]');
 
@@ -357,68 +464,87 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
   await expect(publishes).not.toContainText('PaymentFailed');
   await expect(reads).toContainText('PaymentFailed @ payments');
   await expect(reads).not.toContainText('OrderCreated');
+});
 
-  // S-12.1 (читает) и S-12.4: на «Orders Queue → Billing» выбрать это сообщение из сообщений очереди
-  await toEdge(page, 'e_qb');
-  await page.getByRole('button', { name: 'Добавить сообщение' }).first().click();
-  const pick = byTestId(page, 'pick-message-dialog');
+test('путь 2 — S-12.1, S-12.4: читатель берёт сообщение из сообщений очереди', async ({ page }) => {
+  await openQueueEdge(page);
+  await newMessage(page);
+  await fillOrderCreated(page);
+  await addReadMessage(page);
+  const pick = await openPickOnBilling(page);
 
   await expect(pick).toContainText('OrderCreated');
-  await expect(pick).not.toContainText('Order Service'); // участники не показываются
-  await pick.getByText('OrderCreated', { exact: true }).click();
-  await pick.getByRole('button', { name: 'Добавить', exact: true }).click();
-  await expect(editor(page)).toBeVisible();
+  await expect(pick).not.toContainText('Order Service'); // The pick list does not name participants.
+  await takeOrderCreated(page, pick);
   await expect(radio(page, READ)).toBeChecked();
   await expect(editor(page)).toContainText(/используется на 2 связях этой очереди/);
-  await addField(editor(page), 'Полезная нагрузка', 'total', { type: 'number' });
-  await page.keyboard.press('Tab');
-  await page.getByRole('button', { name: 'К списку' }).click();
-  await expect(view(page)).not.toContainText('Order Service'); // в виде связи — только её концы
-  await expect(view(page)).not.toContainText('PaymentFailed'); // чужое сообщение той же очереди не пришло
+  await addTotal(page);
+  await expect(view(page)).not.toContainText('Order Service'); // The view of an edge names only its two ends.
+  await expect(view(page)).not.toContainText('PaymentFailed'); // Another message of the same queue must not come along.
+});
 
-  // описание общее: на «Order Service → Orders Queue» у OrderCreated поля orderId и total
+test('путь 2 — описание общего сообщения: поля читателя видны у публикующего', async ({ page }) => {
+  await buildSharedMessage(page);
+
+  // The description is shared, so the publisher sees the fields added by the reader.
   await toEdge(page, 'e_oq');
   await rows(page).filter({ hasText: 'OrderCreated' }).locator('[data-row-key]').click();
+
   const art = page.getByRole('article');
 
   await expect(art).toContainText('orderId');
   await expect(art).toContainText('total');
+});
 
-  // S-12.6: на «Inventory → Orders Queue» пустое сообщение с тем же каналом и именем присоединяется
-  await page.getByRole('button', { name: 'К списку' }).click();
+test('путь 2 — S-12.6: пустое сообщение с тем же каналом и именем присоединяется', async ({
+  page,
+}) => {
+  await buildSharedMessage(page);
   await toEdge(page, 'e_iq');
   await newMessage(page);
   await expect(radio(page, PUBLISH_EDGE)).toBeChecked();
-  await fillMessage(page, 'orders', 'OrderCreated');
+  await fillMessage(page, { channel: 'orders', name: 'OrderCreated' });
+
   await expect(editor(page)).toContainText('Найдено сообщение очереди, описание подставлено');
   await expect(box(editor(page), 'Поле').first()).toHaveValue('orderId');
   await expect(box(editor(page), 'Поле').nth(1)).toHaveValue('total');
-  await page.getByRole('button', { name: 'К списку' }).click();
+});
 
-  // сохранение: байты файла контрактов
+async function saveThreeParticipants(page: Page): Promise<ContractsFile> {
+  const contractsPath = await buildSharedMessage(page);
+
+  await joinFromInventory(page);
+  await page.getByRole('button', { name: 'К списку' }).click();
   expect(await fileText(page, contractsPath), 'до Ctrl+S ничего не записано').toBeNull();
   await saveNow(page);
-  const contractsFile = await readContracts(page, contractsPath);
-  const operationsOf = (edge: string) =>
-    contractsFile.edges[edge]!.find((schemaEdge) => schemaEdge.name === 'OrderCreated')!;
+
+  return readContracts(page, contractsPath);
+}
+
+function orderCreatedOn(contractsFile: ContractsFile, edgeId: string): UnknownRecord {
+  return contractsFile.edges[edgeId]!.find((schemaEdge) => schemaEdge.name === 'OrderCreated')!;
+}
+
+test('путь 2 — сохранение: OrderCreated на трёх связях, стрелки и соседнее сообщение в файле', async ({
+  page,
+}) => {
+  const contractsFile = await saveThreeParticipants(page);
 
   for (const edgeId of ['e_oq', 'e_qb', 'e_iq']) {
-    expect(operationsOf(edgeId), `OrderCreated на ${edgeId}`).toMatchObject({
+    expect(orderCreatedOn(contractsFile, edgeId), `OrderCreated на ${edgeId}`).toMatchObject({
       channel: 'orders',
       form: 'async',
     });
-    expect(names(operationsOf(edgeId).payload), `поля OrderCreated на ${edgeId}`).toEqual([
-      'orderId',
-      'total',
-    ]);
+    expect(
+      names(orderCreatedOn(contractsFile, edgeId).payload),
+      `поля OrderCreated на ${edgeId}`,
+    ).toEqual(['orderId', 'total']);
   }
 
-  // стрелка: Order Service и Inventory публикуют (по стрелке), Billing читает (по стрелке «очередь → Billing»)
-  expect([
-    operationsOf('e_oq').direction,
-    operationsOf('e_iq').direction,
-    operationsOf('e_qb').direction,
-  ]).toEqual(['forward', 'forward', 'forward']);
+  // The arrow gives the role: publishers point into the queue, the reader points out of it.
+  expect(
+    ['e_oq', 'e_iq', 'e_qb'].map((edgeId) => orderCreatedOn(contractsFile, edgeId).direction),
+  ).toEqual(['forward', 'forward', 'forward']);
   const paymentFailed = contractsFile.edges.e_oq!.find(
     (message) => message.name === 'PaymentFailed',
   )!;
@@ -426,20 +552,38 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
   expect(paymentFailed).toMatchObject({ channel: 'payments', direction: 'backward' });
   expect(contractsFile.edges.e_qb).toHaveLength(1);
   expect(contractsFile.edges.e_iq).toHaveLength(1);
+});
 
-  // S-17.5: спека — сообщение описано один раз в подразделе «Очередь Orders Queue»
+interface QueueSpec {
+  markdown: string;
+  contracts: string;
+  queue: string;
+}
+
+async function exportQueueSpec(page: Page): Promise<QueueSpec> {
+  await saveThreeParticipants(page);
   await page.getByRole('button', { name: 'К схеме' }).click();
   const markdown = await exportMarkdown(page);
   const contracts = sectionOf(markdown, /^Контракты$/);
-
-  expect(contracts, 'раздел «Контракты»').not.toBe('');
   const queue = sectionOf(contracts, /^Очередь Orders Queue$/);
 
+  return { markdown, contracts, queue };
+}
+
+test('путь 2 — S-17.5: спека описывает сообщение один раз в подразделе очереди', async ({
+  page,
+}) => {
+  const { contracts, queue } = await exportQueueSpec(page);
+
+  expect(contracts, 'раздел «Контракты»').not.toBe('');
   expect(queue, 'подраздел «Очередь Orders Queue»').not.toBe('');
   const heads = queue.split('\n').filter((line) => /^#+ .*OrderCreated/.test(line));
 
   expect(heads, 'OrderCreated описано один раз').toHaveLength(1);
-  const created = sectionOf(queue, /OrderCreated/);
+  expectParticipants(sectionOf(queue, /OrderCreated/));
+});
+
+function expectParticipants(created: string): void {
   const publishLine = created.split('\n').find((line) => /Публикуют/.test(line)) ?? '';
   const readLine = created.split('\n').find((line) => /Читают/.test(line)) ?? '';
 
@@ -448,12 +592,18 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
   expect(publishLine).not.toContain('Billing');
   expect(readLine).toContain('Billing');
   expect(readLine).not.toContain('Order Service');
+}
+
+test('путь 2 — спека: таблица полей одна, подраздел связи ссылается на описание', async ({
+  page,
+}) => {
+  const { markdown, contracts, queue } = await exportQueueSpec(page);
+
   expect(
     markdown.match(/^\|\s*orderId\s*\|/gm),
     'таблица полей — один раз во всей спеке',
   ).toHaveLength(1);
   expect(markdown.match(/^\|\s*total\s*\|/gm)).toHaveLength(1);
-  // подраздел связи ссылается на описание в подразделе очереди
   const edge = sectionOf(contracts, /^Order Service → Orders Queue/);
   const link = /\[[^\]]*OrderCreated[^\]]*\]\(#([^)]+)\)/.exec(edge);
 
@@ -461,24 +611,17 @@ test('путь 2 — S-12.1, S-12.2, S-12.4, S-12.6, S-17.5: участник п
   expect(queue).toContain(`id="${link![1]}"`);
 });
 
-// ——— Путь 3. Цепочка через очередь ———
-
-function messageContract(
-  id: string,
-  name: string,
-  channel: string,
-  direction: 'forward' | 'backward',
-) {
-  return {
-    id,
-    form: 'async',
-    name,
-    channel,
-    direction,
-  };
+interface QueueMessage {
+  name: string;
+  channel: string;
+  direction: 'forward' | 'backward';
 }
 
-/** Предыстория US-13 (requirements.md): шесть сообщений «Orders Queue» по участникам. */
+function messageContract(id: string, { name, channel, direction }: QueueMessage) {
+  return { id, form: 'async', name, channel, direction };
+}
+
+/** The messages of "Orders Queue" per participant, as docs/contracts/requirements.md describes the starting state. */
 const CHAIN: World = {
   nodes: [
     { id: 'n_o', type: 'service', name: 'Order Service', x: 60, y: 80 },
@@ -496,26 +639,28 @@ const CHAIN: World = {
     { id: 'e_bau', type: 'async', from: 'n_b', to: 'n_au' },
   ],
   contracts: {
-    // Order Service: стрелка в очередь — forward = публикует, backward = читает
+    // On an edge into the queue "forward" publishes and "backward" reads.
     e_oq: [
-      messageContract('a1', 'OrderCreated', 'orders', 'forward'),
-      messageContract('a2', 'RefundIssued', 'refunds', 'backward'),
-      messageContract('a3', 'OrderShipped', 'orders', 'forward'),
-      messageContract('a4', 'Heartbeat', 'health', 'forward'),
-      messageContract('a5', 'Replay', 'orders', 'backward'),
+      messageContract('a1', { name: 'OrderCreated', channel: 'orders', direction: 'forward' }),
+      messageContract('a2', { name: 'RefundIssued', channel: 'refunds', direction: 'backward' }),
+      messageContract('a3', { name: 'OrderShipped', channel: 'orders', direction: 'forward' }),
+      messageContract('a4', { name: 'Heartbeat', channel: 'health', direction: 'forward' }),
+      messageContract('a5', { name: 'Replay', channel: 'orders', direction: 'backward' }),
     ],
-    // Billing: стрелка из очереди — forward = читает, backward = публикует
+    // On an edge out of the queue "forward" reads and "backward" publishes.
     e_qb: [
-      messageContract('b1', 'OrderCreated', 'orders', 'forward'),
-      messageContract('b2', 'RefundIssued', 'refunds', 'backward'),
-      messageContract('b3', 'StockReserved', 'stock', 'forward'),
-      messageContract('b4', 'Heartbeat', 'health', 'backward'),
-      messageContract('b5', 'Replay', 'orders', 'forward'),
+      messageContract('b1', { name: 'OrderCreated', channel: 'orders', direction: 'forward' }),
+      messageContract('b2', { name: 'RefundIssued', channel: 'refunds', direction: 'backward' }),
+      messageContract('b3', { name: 'StockReserved', channel: 'stock', direction: 'forward' }),
+      messageContract('b4', { name: 'Heartbeat', channel: 'health', direction: 'backward' }),
+      messageContract('b5', { name: 'Replay', channel: 'orders', direction: 'forward' }),
     ],
-    e_iq: [messageContract('c1', 'StockReserved', 'stock', 'forward')],
+    e_iq: [
+      messageContract('c1', { name: 'StockReserved', channel: 'stock', direction: 'forward' }),
+    ],
     e_qa: [
-      messageContract('d1', 'OrderCreated', 'orders', 'forward'),
-      messageContract('d2', 'OrderShipped', 'orders', 'forward'),
+      messageContract('d1', { name: 'OrderCreated', channel: 'orders', direction: 'forward' }),
+      messageContract('d2', { name: 'OrderShipped', channel: 'orders', direction: 'forward' }),
     ],
   },
 };
@@ -530,94 +675,125 @@ async function centerX(locator: Locator): Promise<number> {
 
 const OTHERS = ['StockReserved', 'OrderShipped', 'Heartbeat', 'Replay', 'Inventory', 'Analytics'];
 
-test('путь 3 — S-13.1, S-13.2, S-13.7, S-13.6: цепочка Order Service ⇄ Billing через Orders Queue — только общие сообщения, возврат с обеими связями, переход к связи', async ({
-  page,
-}) => {
+async function selectChain(page: Page): Promise<Locator> {
   await openWorld(page, CHAIN, { schemaName: 'Overview' });
-  // S-13.1: две связи Async через очередь — действие цепочки в правой панели
+  // Two async edges through a queue offer the chain in the right panel.
   await clickEdge(page, 'e_oq');
   await clickEdge(page, 'e_qb', 'Shift');
-  const entry = byTestId(page, 'contracts-entry');
 
-  await expect(entry).toHaveCount(1);
-  await expect(entry).toHaveAccessibleName('Контракты Order Service ⇄ Billing через Orders Queue');
+  return byTestId(page, 'contracts-entry');
+}
+
+async function openChain(page: Page): Promise<Locator> {
+  const entry = await selectChain(page);
+
   await entry.click();
   await expect(view(page)).toBeVisible();
 
-  // S-13.2: ровно два общих сообщения с направлениями участников
+  return entry;
+}
+
+function chainRow(page: Page, address: string): Locator {
+  return rows(page).filter({ hasText: address });
+}
+
+const CHAIN_NAME = 'Контракты Order Service ⇄ Billing через Orders Queue';
+
+test('путь 3 — S-13.1, S-13.2: цепочка Order Service ⇄ Billing через Orders Queue — только общие сообщения', async ({
+  page,
+}) => {
+  const entry = await selectChain(page);
+
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toHaveAccessibleName(CHAIN_NAME);
+  await entry.click();
+  await expect(view(page)).toBeVisible();
   await expect(rows(page)).toHaveCount(2);
-  const created = rows(page).filter({ hasText: 'OrderCreated @ orders' });
-  const refund = rows(page).filter({ hasText: 'RefundIssued @ refunds' });
-
-  await expect(created).toHaveCount(1);
-  await expect(refund).toHaveCount(1);
-  // направление именами участников (FR-77): над строками стороны «Order Service · Orders Queue · Billing»,
-  // шаг «публикует» стоит между публикующим участником и очередью, «читает» — между очередью и читающим
-  // (ux.md раздел 2.1, «Дорожки сторон»; в тексте строки имён нет — см. отчёт SSD-482, вопрос о направлении)
-  const sides = byTestId(page, 'contracts-sides');
-
-  await expect(sides).toContainText(/Order Service[\s\S]*Orders Queue[\s\S]*Billing/);
-  const [serviceX, queueX, billingX] = [
-    await centerX(sides.getByText('Order Service', { exact: true })),
-    await centerX(sides.getByText('Orders Queue', { exact: true })),
-    await centerX(sides.getByText('Billing', { exact: true })),
-  ];
-
-  expect(serviceX).toBeLessThan(queueX);
-  expect(queueX).toBeLessThan(billingX);
-  const step = (row: Locator, kind: 'publish' | 'read') =>
-    centerX(row.locator(`[data-step="${kind}"]`));
-
-  // OrderCreated: Order Service → Billing — публикует слева от очереди, читает справа
-  expect(await step(created, 'publish')).toBeLessThan(queueX);
-  expect(await step(created, 'read')).toBeGreaterThan(queueX);
-  // RefundIssued: Billing → Order Service — наоборот
-  expect(await step(refund, 'publish')).toBeGreaterThan(queueX);
-  expect(await step(refund, 'read')).toBeLessThan(queueX);
+  await expect(chainRow(page, 'OrderCreated @ orders')).toHaveCount(1);
+  await expect(chainRow(page, 'RefundIssued @ refunds')).toHaveCount(1);
 
   for (const bad of OTHERS) {
     await expect(view(page)).not.toContainText(bad);
   }
 
-  // вид только для чтения: нет добавления
+  // The chain view is read-only.
   await expect(page.getByRole('button', { name: 'Добавить контракт' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Добавить сообщение' })).toHaveCount(0);
+});
 
-  // S-13.7: «К схеме» — выделены обе связи цепочки и только они
+function stepX(row: Locator, kind: 'publish' | 'read'): Promise<number> {
+  return centerX(row.locator(`[data-step="${kind}"]`));
+}
+
+test('путь 3 — направление именами участников: шаги по свою сторону от очереди', async ({
+  page,
+}) => {
+  await openChain(page);
+  // The text of a row has no names: the direction shows by where each step stands relative to the queue column
+  // (docs/contracts/ux.md).
+  const sides = byTestId(page, 'contracts-sides');
+
+  await expect(sides).toContainText(/Order Service[\s\S]*Orders Queue[\s\S]*Billing/);
+  const serviceX = await centerX(sides.getByText('Order Service', { exact: true }));
+  const queueX = await centerX(sides.getByText('Orders Queue', { exact: true }));
+  const billingX = await centerX(sides.getByText('Billing', { exact: true }));
+  const created = chainRow(page, 'OrderCreated @ orders');
+  const refund = chainRow(page, 'RefundIssued @ refunds');
+
+  expect(serviceX).toBeLessThan(queueX);
+  expect(queueX).toBeLessThan(billingX);
+  expect(await stepX(created, 'publish')).toBeLessThan(queueX);
+  expect(await stepX(created, 'read')).toBeGreaterThan(queueX);
+  expect(await stepX(refund, 'publish')).toBeGreaterThan(queueX);
+  expect(await stepX(refund, 'read')).toBeLessThan(queueX);
+});
+
+async function selectedEdgeIds(selected: Locator): Promise<(string | null)[]> {
+  const ids = await selected.evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute('data-edge-id')),
+  );
+
+  return ids.sort();
+}
+
+test('путь 3 — S-13.7: «К схеме» — выделены обе связи цепочки и только они', async ({ page }) => {
+  const entry = await openChain(page);
+
   await page.getByRole('button', { name: 'К схеме' }).click();
   await expect(byTestId(page, 'canvas')).toBeVisible();
+
   const selected = page.locator('[data-testid=canvas-edge][data-selected=true]');
 
   await expect(selected).toHaveCount(2);
-  expect(
-    (
-      await selected.evaluateAll((elements) =>
-        elements.map((element) => element.getAttribute('data-edge-id')),
-      )
-    ).sort(),
-  ).toEqual(['e_oq', 'e_qb']);
-  // контроль того же запроса: невыделенная связь у запроса есть, но не выделена
+  expect(await selectedEdgeIds(selected)).toEqual(['e_oq', 'e_qb']);
+  // Control of the same query: the other edge is found but not selected.
   await expect(page.locator('[data-testid=canvas-edge][data-edge-id="e_iq"]')).toHaveCount(1);
-  await expect(entry).toHaveAccessibleName('Контракты Order Service ⇄ Billing через Orders Queue');
+  await expect(entry).toHaveAccessibleName(CHAIN_NAME);
+});
 
-  // S-13.6: снова в цепочку, деталь OrderCreated → «Открыть на связи Orders Queue — Billing»
+test('путь 3 — S-13.6: из детали цепочки — переход к связи', async ({ page }) => {
+  const entry = await openChain(page);
+
+  await page.getByRole('button', { name: 'К схеме' }).click();
   await entry.click();
-  await created.locator('[data-row-key]').click();
+  await chainRow(page, 'OrderCreated @ orders').locator('[data-row-key]').click();
   await expect(page.getByRole('button', { name: 'Изменить' })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Открыть на связи Order Service — Orders Queue' }),
   ).toBeVisible();
+
   await page.getByRole('button', { name: 'Открыть на связи Orders Queue — Billing' }).click();
+
   await expect(
     page.getByRole('heading', { name: 'OrderCreated @ orders', level: 2 }),
   ).toBeVisible();
   const path = page.getByRole('navigation').filter({ hasText: '·' }).first();
 
-  // путь «<проект> / <схема> / Orders Queue → Billing · Async»: проект «Chat» — первое звено верхней панели
+  // The top bar starts with the project "Chat" and ends with the edge of the message.
   await expect(path).toContainText(/^\/\s*Overview\s*\/\s*Orders Queue → Billing · Async\s*\//);
   await expect(path.locator('xpath=../..')).toContainText(
     /Chat[\s\S]*Overview[\s\S]*Orders Queue → Billing · Async/,
   );
-  // на связи — её действия правки (не вид цепочки)
+  // A single edge offers editing, unlike the chain view.
   await expect(page.getByRole('button', { name: 'Изменить' })).toBeVisible();
 });

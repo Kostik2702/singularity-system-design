@@ -1,8 +1,6 @@
-// SSD-584 (tester, T-full), check of SSD-577 / review-epic R1-1 through the window: a damaged contracts file that is
-// not clean UTF-8 (cp1251, a BOM, binary with NUL) → «Start over» → the .bak.json copy is the file's bytes, byte for
-// byte (requirements.md:1469 crit. 7), and C is empty; a failed copy leaves C byte for byte as it was; the С-21 copy
-// keeps a BOM (requirements.md:1471). The bytes are placed into the storage snapshot of the web build (the «disk» the
-// app reads at load) and read back from it as base64, past the app; oracles are hand-written byte arrays.
+// A damaged contracts file that is not clean UTF-8: "Start over" keeps its exact bytes in the .bak.json copy, and a
+// failed copy leaves the file as it was (docs/contracts/requirements.md). Bytes are placed into and read from the
+// storage snapshot, past the app.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
@@ -13,6 +11,7 @@ import {
   schemaPathOf,
   tokenWorld,
 } from '@tests/fixtures/contracts/two-files';
+import { setAutosave } from '@tests/fixtures/contracts/states';
 import { enterContracts, openWorld, selectEdge, type World } from './support/world';
 
 test.use({ locale: 'en-US' });
@@ -32,7 +31,7 @@ function panel(page: Page) {
   return byTestId(page, 'contracts-block-text');
 }
 
-// «Привет» in cp1251 by the code page: П=CF р=F0 и=E8 в=E2 е=E5 т=F2
+// The Russian word for "hello" in cp1251, byte by byte from the code page.
 const CP1251 = [
   ...ascii('{"formatVersion": 1, "edges": "'),
   0xcf,
@@ -165,13 +164,8 @@ test('R1-1 С-21: a C with a BOM appeared after the read — the copy keeps the 
   page,
 }) => {
   const { contractsPath } = await openWorld(page, { ...tokenWorld(), contracts: null });
-  const autosaveSwitch = page.locator('[data-testid=autosave-switch]:visible').first();
 
-  if ((await autosaveSwitch.getAttribute('aria-checked')) !== 'true') {
-    await autosaveSwitch.click();
-  }
-
-  await expect(autosaveSwitch).toHaveAttribute('aria-checked', 'true');
+  await setAutosave(page, { isOn: true });
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
   await expect(button(page, 'Add contract')).toBeVisible();

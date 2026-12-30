@@ -1,72 +1,28 @@
-// SSD-583 (проверка SSD-578): слияние сообщений очереди по описанию и полям — только при уходе из поля (Д-06, FR-71 п.2),
-// черновик при переходах и закрытии окна (FR-98). Ожидания — из критериев SSD-578 и review-epic.md «R3-1», не из кода.
+// Merging queue messages by description and fields happens only on leaving a field; the draft survives navigation and
+// closing the window (docs/contracts/requirements.md, review-epic.md).
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
-  AUTH_WORLD,
-  QUEUE_WORLD,
-  clickEdge,
-  enterContracts,
-  fileText,
-  openWorld,
-  type World,
-} from './support/world';
+  rows,
+  editor,
+  contractsOnDisk,
+  type UnknownRecord,
+  type ContractsFile,
+} from '@tests/fixtures/contracts/two-files';
+import { QUEUE_WORLD, AUTH_WORLD, type World } from './support/world';
+import {
+  announcement,
+  behavior,
+  description,
+  message,
+  openFirst,
+  retype,
+  MERGED,
+  USED_ON_2,
+} from './support/queue-merge';
 
 test.use({ locale: 'en-US' });
-
-type UnknownRecord = Record<string, unknown> & { id: string };
-type ContractsFile = { edges: Record<string, UnknownRecord[]> };
-
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
-
-function editor(page: Page) {
-  return byTestId(page, 'contract-editor');
-}
-
-function announcement(page: Page) {
-  return byTestId(page, 'contracts-announcement');
-}
-
-function behavior(page: Page) {
-  return editor(page).getByRole('textbox', { name: 'Behavior', exact: true });
-}
-
-const MERGED = 'The message matched the message on 1 connection and is now shared';
-const USED_ON_2 = 'This message is used on 2 connections';
-
-async function contractsOnDisk(
-  page: Page,
-  contractsPath: string,
-  until: (contractsFile: ContractsFile) => boolean,
-): Promise<ContractsFile> {
-  let last: ContractsFile = { edges: {} };
-
-  await expect
-    .poll(
-      async () => {
-        const text = await fileText(page, contractsPath);
-
-        if (text === null) {
-          return false;
-        }
-
-        last = JSON.parse(text) as ContractsFile;
-
-        return until(last);
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-
-  return last;
-}
-
-function description(contractsFile: ContractsFile, edgeId: string): unknown {
-  return contractsFile.edges[edgeId]?.[0]?.['description'];
-}
 
 function payloadNames(contractsFile: ContractsFile, edgeId: string): unknown[] {
   return ((contractsFile.edges[edgeId]?.[0]?.['payload'] as UnknownRecord[] | undefined) ?? []).map(
@@ -74,18 +30,7 @@ function payloadNames(contractsFile: ContractsFile, edgeId: string): unknown[] {
   );
 }
 
-function message(id: string, extra: Record<string, unknown> = {}) {
-  return {
-    id,
-    form: 'async',
-    name: 'OrderCreated',
-    channel: 'orders',
-    direction: 'forward',
-    ...extra,
-  };
-}
-
-/** R3-1: out (e_oq) «Order created», in (e_qb) «Order» — одно имя@канал, разное содержимое (FR-71 п.2). */
+/** Same name and channel with different content on the two edges. */
 const CONFLICT: World = {
   ...QUEUE_WORLD,
   contracts: {
@@ -93,7 +38,7 @@ const CONFLICT: World = {
     e_qb: [message('m3', { description: 'Order' })],
   },
 };
-/** Группа 2: одинаковое содержимое на двух связях. */
+/** The same content on two edges. */
 const SHARED2: World = {
   ...QUEUE_WORLD,
   contracts: {
@@ -102,27 +47,7 @@ const SHARED2: World = {
   },
 };
 
-async function openFirst(page: Page, world: World, edgeId: string): Promise<string> {
-  const { contractsPath } = await openWorld(page, world);
-
-  await clickEdge(page, edgeId);
-  await enterContracts(page);
-  await rows(page).nth(0).locator('[data-row-key]').click();
-  await page.getByRole('button', { name: 'Edit' }).click();
-  await expect(editor(page)).toBeVisible();
-
-  return contractsPath;
-}
-
-/** Стереть поле и набрать текст по нажатию (как пользователь). */
-async function retype(page: Page, field: Locator, text: string) {
-  await field.click();
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.press('Backspace');
-  await page.keyboard.type(text);
-}
-
-/** Событие beforeunload, как при закрытии окна; страница остаётся. */
+/** What the browser fires on closing; the page itself stays. */
 function beforeUnload(page: Page) {
   return page.evaluate(() => {
     window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
@@ -295,7 +220,6 @@ test.describe('совпало при уходе: слияние одним ша�
 
     expect(description(contractsFile, 'e_qb')).toBe('Order');
     await expect(editor(page)).not.toContainText(USED_ON_2);
-    // Повтор возвращает слияние целиком (один шаг в обе стороны)
     await page.keyboard.press('ControlOrMeta+Shift+Z');
     await expect(behavior(page)).toHaveValue('Order');
     await expect(editor(page)).toContainText(USED_ON_2);
@@ -460,46 +384,77 @@ test.describe('присоединение одним шагом (SSD-813)', () =
     editor(page).getByRole('textbox', { name: 'Message name', exact: true });
   const undoButton = (page: Page) => page.locator('[data-testid=btn-undo]:visible');
 
+  async function joinByName(page: Page): Promise<string> {
+    const contractsPath = await openFirst(page, JOIN, 'e_oq');
+
+    await retype(page, nameBox(page), 'OrderCreated');
+    await page.keyboard.press('Tab');
+    await expect(behavior(page)).toHaveValue('Order created');
+
+    return contractsPath;
+  }
+
+  async function savedJoin(page: Page, contractsPath: string): Promise<ContractsFile> {
+    return contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => description(contractsFile, 'e_oq') === 'Order created',
+    );
+  }
+
+  async function undoBy(page: Page, way: 'кнопка верхней панели' | 'Ctrl+Z'): Promise<void> {
+    if (way === 'Ctrl+Z') {
+      await nameBox(page).blur();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press('ControlOrMeta+Z');
+    } else {
+      await undoButton(page).click();
+    }
+  }
+
+  async function savedUndo(page: Page, contractsPath: string): Promise<ContractsFile> {
+    return contractsOnDisk(
+      page,
+      contractsPath,
+      (contractsFile) => contractsFile.edges['e_oq']?.[0]?.['name'] === 'New',
+    );
+  }
+
   for (const way of ['кнопка верхней панели', 'Ctrl+Z'] as const) {
     test(`M12 S-1, S-11 ${way}: одна отмена возвращает имя и пустое описание, уведомления нет`, async ({
       page,
     }) => {
-      const contractsPath = await openFirst(page, JOIN, 'e_oq');
+      const contractsPath = await joinByName(page);
 
-      await retype(page, nameBox(page), 'OrderCreated');
-      await page.keyboard.press('Tab');
-      await expect(behavior(page)).toHaveValue('Order created');
-      // контроль: до отмены текст стоит над полями и в строке состояния
+      // Control: before the undo the text stands above the fields and in the status line.
       await expect(editor(page).getByText(JOINED)).toHaveCount(1);
       await expect(announcement(page)).toContainText(JOINED);
-      const joined = await contractsOnDisk(
-        page,
-        contractsPath,
-        (contractsFile) => description(contractsFile, 'e_oq') === 'Order created',
-      );
+      const joined = await savedJoin(page, contractsPath);
 
       expect(payloadNames(joined, 'e_oq')).toEqual(['orderId']);
 
-      if (way === 'Ctrl+Z') {
-        await nameBox(page).blur();
-        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-        await page.keyboard.press('ControlOrMeta+Z');
-      } else {
-        await undoButton(page).click();
-      }
+      await undoBy(page, way);
 
       await expect(nameBox(page)).toHaveValue('New');
       await expect(behavior(page)).toHaveValue('');
       await expect(page.getByText(JOINED)).toHaveCount(0);
       await expect(undoButton(page)).toBeDisabled();
-      const back = await contractsOnDisk(
-        page,
-        contractsPath,
-        (contractsFile) => contractsFile.edges['e_oq']?.[0]?.['name'] === 'New',
-      );
+      const back = await savedUndo(page, contractsPath);
 
       expect(back.edges['e_oq']).toEqual([NEW]);
+    });
 
+    test(`M12 S-1, S-11 ${way}: повтор после отмены возвращает слияние целиком`, async ({
+      page,
+    }) => {
+      const contractsPath = await joinByName(page);
+
+      await savedJoin(page, contractsPath);
+      await undoBy(page, way);
+      await expect(nameBox(page)).toHaveValue('New');
+      await savedUndo(page, contractsPath);
+
+      // One step both ways: redo brings back the whole merge.
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await page.keyboard.press('ControlOrMeta+Shift+Z');
       await expect(nameBox(page)).toHaveValue('OrderCreated');

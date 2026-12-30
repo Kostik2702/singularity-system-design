@@ -1,7 +1,5 @@
-// SSD-590 (проверка SSD-587): FR-98 в веб-сборке — черновик «Имя» сообщения очереди при закрытии страницы
-// (beforeunload, «Остаться» / «Покинуть»). Ожидания — из критериев SSD-587 4 и 5 (brief-w7) и review-epic.md «R2-4»,
-// не из кода. Путь окна Tauri (вопрос охранника) — tests/features/contracts-close/close-hold.test.tsx: в веб-сборке
-// охранник слушает только beforeunload (src/app/use-close-guard.ts), своего вопроса о закрытии там нет.
+// A queue message name still being typed when the web page is closed. The desktop window has its own question and is
+// tested in tests/features/contracts-close/close-hold.test.tsx.
 import { expect, test, type Page } from '@playwright/test';
 import { nodeByName, selectNode, setName, byTestId } from '@tests/e2e/editor/support';
 import { setAutosave } from '@tests/e2e/save/support';
@@ -32,13 +30,17 @@ async function namesOnDisk(
   return edgeIds.map((id) => contracts.edges[id]![0]!.name);
 }
 
-/** Автосохранение выключено; правка схемы (имя узла), затем деталь первого сообщения на `edgeId`, «X» в Имя. */
-async function typed(page: Page, edgeId: string, dirtySchema: boolean): Promise<string> {
+interface TypedDraft {
+  edgeId: string;
+  isSchemaDirty: boolean;
+}
+
+async function typed(page: Page, { edgeId, isSchemaDirty }: TypedDraft): Promise<string> {
   const { contractsPath } = await openWorld(page, QUEUE_WORLD);
 
   await setAutosave(page, { isOn: false });
 
-  if (dirtySchema) {
+  if (isSchemaDirty) {
     await selectNode(page, nodeByName(page, 'Analytics'));
     await setName(page, 'Analytics 2');
     await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'dirty');
@@ -56,7 +58,6 @@ async function typed(page: Page, edgeId: string, dirtySchema: boolean): Promise<
   return contractsPath;
 }
 
-/** Закрытие страницы с ответом на вопрос beforeunload; возвращает типы показанных диалогов. */
 async function closeAnswering(page: Page, answer: 'stay' | 'leave'): Promise<string[]> {
   const seen: string[] = [];
 
@@ -79,7 +80,7 @@ test.describe('FR-98, веб: черновик группы > 1 и вопрос 
   test('W1 группа 2, «Остаться»: текст в поле, фокус в поле, вопроса «Переименовать?» нет, файл C прежний; Tab — вопрос', async ({
     page,
   }) => {
-    const contractsPath = await typed(page, 'e_oq', true);
+    const contractsPath = await typed(page, { edgeId: 'e_oq', isSchemaDirty: true });
     const dialogs = await closeAnswering(page, 'stay');
 
     expect(dialogs).toEqual(['beforeunload']);
@@ -91,14 +92,14 @@ test.describe('FR-98, веб: черновик группы > 1 и вопрос 
       'OrderCreated',
       'OrderCreated',
     ]);
-    // контроль запроса «нет вопроса»: тот же запрос находит вопрос после ухода с поля
+    // Control of "no question": the same query finds it once the field is left.
     await page.keyboard.press('Tab');
     await expect(page.getByText(RENAME_QUESTION)).toHaveCount(1);
     await expect(nameField(page)).toHaveValue('OrderCreatedX');
   });
 
   test('W2 группа 2, «Покинуть» (перезагрузка): черновик в файл C не попал', async ({ page }) => {
-    const contractsPath = await typed(page, 'e_oq', true);
+    const contractsPath = await typed(page, { edgeId: 'e_oq', isSchemaDirty: true });
     const dialogs = await closeAnswering(page, 'leave');
 
     expect(dialogs).toEqual(['beforeunload']);
@@ -112,10 +113,10 @@ test.describe('FR-98, веб: черновик группы > 1 и вопрос 
   test('W3 группа 1, «Остаться»: имя внесено до вопроса (лист «не сохранено»), текст в поле; Ctrl+Z откатывает', async ({
     page,
   }) => {
-    const contractsPath = await typed(page, 'e_iq', false);
+    const contractsPath = await typed(page, { edgeId: 'e_iq', isSchemaDirty: false });
     const dialogs = await closeAnswering(page, 'stay');
 
-    // вопрос показан только потому, что черновик группы 1 внесён до него: других правок нет
+    // There are no other edits, so the prompt shows only because the draft was committed before it.
     expect(dialogs).toEqual(['beforeunload']);
     await expect(nameField(page)).toHaveValue('StockReservedX');
     await expect(byTestId(page, 'save-status')).toHaveAttribute('data-state', 'dirty');

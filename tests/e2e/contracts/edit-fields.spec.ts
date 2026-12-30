@@ -1,9 +1,18 @@
-// SSD-478 CT-T5 (второй заход), группа «правка, поля и формы»: S-04.3, S-04.5, S-04.8, S-05.*, S-06…S-11 (глубже одного поля).
-// Результат читается из файла контрактов в хранилище (автосохранение) и из DOM по ролям и именам.
+// Editing fields and forms of contracts (docs/contracts/requirements.md). Results are read from the contracts file in
+// storage (autosave) and from the DOM by roles and names.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { asText, writtenFiles } from '@tests/e2e/export/support';
 import { exportVia } from '@tests/fixtures/contracts/states';
+import {
+  rows,
+  contractsOnDisk,
+  editor,
+  box,
+  blockOf,
+  type UnknownRecord,
+  type ContractsFile,
+} from '@tests/fixtures/contracts/two-files';
 import {
   AUTH_WORLD,
   TYPES_WORLD,
@@ -15,45 +24,10 @@ import {
 
 test.use({ locale: 'en-US' });
 
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
-
 function view(page: Page) {
   return byTestId(page, 'contracts-view');
 }
 
-type UnknownRecord = Record<string, unknown> & { id: string };
-type ContractsFile = { edges: Record<string, UnknownRecord[]> };
-
-async function contractsOnDisk(
-  page: Page,
-  contractsPath: string,
-  until: (contractsFile: ContractsFile) => boolean,
-): Promise<ContractsFile> {
-  let last: ContractsFile = { edges: {} };
-
-  await expect
-    .poll(
-      async () => {
-        const text = await fileText(page, contractsPath);
-
-        if (text === null) {
-          return false;
-        }
-
-        last = JSON.parse(text) as ContractsFile;
-
-        return until(last);
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-
-  return last;
-}
-
-/** Новая связь типа `key` (TYPES_WORLD) → вид контрактов → «Add contract»: открыт редактор нового контракта. */
 async function openNew(page: Page, key: string) {
   const { contractsPath } = await openWorld(page, TYPES_WORLD);
 
@@ -65,26 +39,17 @@ async function openNew(page: Page, key: string) {
   return { contractsPath, edge: `e_${key}` };
 }
 
-function editor(page: Page) {
-  return byTestId(page, 'contract-editor');
+/** The type stays at its default unless given. */
+interface NewField {
+  name: string;
+  type?: string;
+  isRequired?: boolean;
 }
 
-function box(scope: Locator, name: string) {
-  return scope.getByRole('textbox', { name, exact: true });
-}
-
-function blockOf(scope: Locator, label: string) {
-  return scope
-    .locator('[data-block]')
-    .filter({ has: scope.page().getByRole('heading', { name: label, exact: true }) });
-}
-
-/** Добавляет поле в блок `label` в области `scope` и заполняет имя (тип — по умолчанию, `type` — выбрать, `required` — отметить). */
 async function addField(
   scope: Locator,
   label: string,
-  name: string,
-  options: { type?: string; required?: boolean } = {},
+  { name, type, isRequired }: NewField,
 ): Promise<Locator> {
   await scope.getByRole('button', { name: `Add field: ${label}` }).click();
   const block = blockOf(scope, label);
@@ -92,12 +57,12 @@ async function addField(
 
   await box(row, 'Field').fill(name);
 
-  if (options.type) {
+  if (type) {
     await row.getByRole('combobox', { name: 'Type' }).click();
-    await scope.page().getByRole('option', { name: options.type, exact: true }).click();
+    await scope.page().getByRole('option', { name: type, exact: true }).click();
   }
 
-  if (options.required) {
+  if (isRequired) {
     await row.getByRole('switch', { name: 'Req.' }).click();
   }
 
@@ -115,7 +80,7 @@ test.describe('история и примеры', () => {
     await expect(behavior).toHaveValue('Issues a token');
     await byTestId(page, 'btn-undo').click();
     await expect(behavior).toHaveValue('');
-    await expect(editor(page)).toBeVisible(); // негатив: отменён ввод, а не создание контракта
+    await expect(editor(page)).toBeVisible(); // Only the typing is cancelled, not the contract that was created.
   });
 
   const EXAMPLES: [string, string, boolean][] = [
@@ -154,7 +119,7 @@ test.describe('история и примеры', () => {
     const schemaX = box(editor(page), 'Request body example');
 
     await schemaX.fill('{"a": 1,}');
-    await expect(editor(page).getByText(/Example is not JSON/)).toHaveCount(1); // контроль: предупреждение бывает
+    await expect(editor(page).getByText(/Example is not JSON/)).toHaveCount(1); // Control: the warning does appear.
     await schemaX.fill('');
     await expect(editor(page).getByText(/Example is not JSON/)).toHaveCount(0);
     const contractsFile = await contractsOnDisk(
@@ -182,7 +147,10 @@ test.describe('S-04.8, S-05 поля данных', () => {
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
-    const row = await addField(editor(page), 'Request body', 'grant_type', { required: true });
+    const row = await addField(editor(page), 'Request body', {
+      name: 'grant_type',
+      isRequired: true,
+    });
 
     await box(row, 'Description').fill('password or refresh_token');
     const contractsFile = await contractsOnDisk(page, contractsPath, (contractsFile) => {
@@ -209,21 +177,21 @@ test.describe('S-04.8, S-05 поля данных', () => {
     await openNew(page, 'http');
     const dup = (scope: Locator) => scope.getByText('Name repeats');
 
-    await addField(editor(page), 'Request body', 'username');
-    const second = await addField(editor(page), 'Request body', 'username');
+    await addField(editor(page), 'Request body', { name: 'username' });
+    const second = await addField(editor(page), 'Request body', { name: 'username' });
 
     await expect(dup(blockOf(editor(page), 'Request body'))).toHaveCount(2);
     await box(second, 'Field').fill('password');
     await expect(dup(editor(page))).toHaveCount(0);
-    // разные блоки (Path parameters / Request body): одно имя — не повтор
-    await addField(editor(page), 'Query parameters', 'username');
+    // The same name in different blocks is not a repeat.
+    await addField(editor(page), 'Query parameters', { name: 'username' });
     await expect(dup(editor(page))).toHaveCount(0);
-    // регистр различается
-    await addField(editor(page), 'Request body', 'Id');
-    await addField(editor(page), 'Request body', 'id');
+    // Names differ by case only.
+    await addField(editor(page), 'Request body', { name: 'Id' });
+    await addField(editor(page), 'Request body', { name: 'id' });
     await expect(dup(editor(page))).toHaveCount(0);
-    // контроль: тот же регистр даёт предупреждение
-    await addField(editor(page), 'Request body', 'id');
+    // Control: the same case does warn.
+    await addField(editor(page), 'Request body', { name: 'id' });
     await expect(dup(editor(page))).toHaveCount(2);
   });
 
@@ -246,7 +214,7 @@ test.describe('S-04.8, S-05 поля данных', () => {
     const { contractsPath, edge } = await openNew(page, 'http');
 
     for (const name of ['a', 'b', 'c']) {
-      await addField(editor(page), 'Request body', name);
+      await addField(editor(page), 'Request body', { name });
     }
 
     const names = async () =>
@@ -319,9 +287,9 @@ test.describe('S-06 HTTP', () => {
     await editor(page).getByRole('combobox', { name: 'Method' }).click();
     await page.getByRole('option', { name: 'POST', exact: true }).click();
     await box(editor(page), 'Path').fill('/oauth/token');
-    await addField(editor(page), 'Request body', 'grant_type', { required: true });
-    await addField(editor(page), 'Request body', 'username');
-    await addField(editor(page), 'Request body', 'password');
+    await addField(editor(page), 'Request body', { name: 'grant_type', isRequired: true });
+    await addField(editor(page), 'Request body', { name: 'username' });
+    await addField(editor(page), 'Request body', { name: 'password' });
 
     for (const code of ['200', '400', '401']) {
       await editor(page).getByRole('button', { name: 'Add response' }).click();
@@ -371,7 +339,7 @@ test.describe('S-06 HTTP', () => {
         await expect(editor(page).locator('[role=status], .text-warning')).toHaveCount(0);
       }
 
-      // контроль для случая без предупреждения: пустой путь — «не заполнен»
+      // Control for the case without a warning: an empty path is "not filled in".
       if (!warn) {
         await box(editor(page), 'Path').fill('');
         await expect(editor(page)).toContainText(/not filled in/i);
@@ -521,7 +489,7 @@ test.describe('S-08 WebSocket', () => {
     const { contractsPath, edge } = await openNew(page, 'websocket');
 
     await box(editor(page), 'First message').fill('typing');
-    await expect(editor(page)).not.toContainText(/not filled in/i); // S-08.4
+    await expect(editor(page)).not.toContainText(/not filled in/i);
 
     for (const name of ['subscribed', 'message']) {
       await editor(page).getByRole('button', { name: 'Add reply' }).click();
@@ -577,7 +545,6 @@ test.describe('S-08 WebSocket', () => {
   });
 });
 
-/** Связь «Payments → Orders», тип Async (предыстория S-09). */
 const PAY_WORLD = {
   nodes: [
     { id: 'n_pay', type: 'service', name: 'Payments', x: 40, y: 40 },
@@ -661,17 +628,17 @@ test.describe('S-10 Data, S-11 Generic', () => {
   }) => {
     const { contractsPath, edge } = await openNew(page, 'data');
 
-    await expect(editor(page)).toContainText(/not filled in/i); // S-10.3: объект пуст
+    await expect(editor(page)).toContainText(/not filled in/i);
     await editor(page)
       .getByRole('group', { name: 'Operation' })
       .getByRole('radio', { name: 'read' })
       .click();
     await box(editor(page), 'Data object').fill('orders');
     await expect(editor(page)).not.toContainText(/not filled in/i);
-    await addField(editor(page), 'Condition', 'id', { required: true });
+    await addField(editor(page), 'Condition', { name: 'id', isRequired: true });
 
     for (const name of ['id', 'status', 'total']) {
-      await addField(editor(page), 'Result', name);
+      await addField(editor(page), 'Result', { name });
     }
 
     await editor(page).getByRole('button', { name: 'Add error' }).click();
@@ -695,14 +662,14 @@ test.describe('S-10 Data, S-11 Generic', () => {
   }) => {
     const { contractsPath, edge } = await openNew(page, 'generic');
 
-    await expect(editor(page)).toContainText(/not filled in/i); // S-11.3
+    await expect(editor(page)).toContainText(/not filled in/i);
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(rows(page).first()).toContainText('New contract');
     await rows(page).first().locator('[data-row-key]').click();
     await page.getByRole('button', { name: 'Edit' }).click();
     await box(editor(page), 'Operation name').fill('UploadStatement');
-    await addField(editor(page), 'Input', 'file', { required: true });
-    await addField(editor(page), 'Output', 'receiptId');
+    await addField(editor(page), 'Input', { name: 'file', isRequired: true });
+    await addField(editor(page), 'Output', { name: 'receiptId' });
     await editor(page).getByRole('button', { name: 'Add error' }).click();
     await box(editor(page).getByRole('group', { name: 'Error 1' }), 'Code').fill('E_AUTH');
     await contractsOnDisk(
@@ -748,16 +715,16 @@ test.describe('S-10 Data, S-11 Generic', () => {
   });
 });
 
-// SSD-560 CT-T5, остаток: сценарии без теста — S-05.3, S-07.2, S-09.4, S-10.2.
+// Scenarios on nested fields, the call kind, a queue-to-queue edge and a cache key.
 test.describe('SSD-560 вложенные поля, вид вызова, очередь-очередь, ключ кэша', () => {
   test('S-05.3 вложенные поля через точку: в чтении «customer.id» с отступом под «customer», в файле и экспорте имена как введены', async ({
     page,
   }) => {
     const { contractsPath, edge } = await openNew(page, 'http');
 
-    await addField(editor(page), 'Request body', 'customer', { type: 'object' });
-    await addField(editor(page), 'Request body', 'customer.id');
-    await addField(editor(page), 'Request body', 'items[].sku');
+    await addField(editor(page), 'Request body', { name: 'customer', type: 'object' });
+    await addField(editor(page), 'Request body', { name: 'customer.id' });
+    await addField(editor(page), 'Request body', { name: 'items[].sku' });
     const contractsFile = await contractsOnDisk(page, contractsPath, (contractsFile) => {
       const body = (contractsFile.edges[edge]?.[0]?.body ?? []) as UnknownRecord[];
 
@@ -776,10 +743,10 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
     const nested = await indent('customer.id');
     const nested2 = await indent('items[].sku');
 
-    expect(nested).toBeGreaterThan(root); // ux.md §2.2: отступ на уровень; поле верхнего уровня без отступа
+    expect(nested).toBeGreaterThan(root); // A nested field is indented, a top-level one is not (docs/contracts/ux.md).
     expect(nested - root).toBe(16);
     expect(nested2).toBe(nested);
-    // экспорт Markdown: имена записаны через точку
+    // The export writes nested names with dots.
     await page.getByRole('button', { name: 'Back to list' }).click();
     await page.getByRole('button', { name: 'Back to schema' }).click();
     const out = await exportVia(page, 'currentDiagram', { format: 'markdown' });
@@ -788,7 +755,7 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
     const markdown = asText((await writtenFiles(page, '.md'))[0]!);
 
     expect(markdown).toContain('customer.id');
-    expect(markdown).toContain('items\\[\\].sku'); // Markdown экранирует скобки (S-17.4); в файле — как введено
+    expect(markdown).toContain('items\\[\\].sku'); // Markdown escapes brackets; the file keeps the name as typed.
   });
 
   const GATEWAY_WORLD = {
@@ -869,7 +836,9 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
     await addButton.first().click();
     const dialog = page.getByRole('dialog');
 
-    if ((await dialog.count()) > 0) {
+    const dialogCount = await dialog.count();
+
+    if (dialogCount > 0) {
       await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     }
 
@@ -879,7 +848,7 @@ test.describe('SSD-560 вложенные поля, вид вызова, оче�
       contractsPath,
       (contractsFile) => contractsFile.edges['e_qq']?.[0]?.name === 'OrderArchived',
     );
-    // редактор: нет выбора роли «Publishes / Reads»
+    // Between two queues there is no role to choose.
     await expect(editor(page).getByRole('radio', { name: /^(Publishes|Reads)$/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(view(page)).toContainText('OrderArchived');

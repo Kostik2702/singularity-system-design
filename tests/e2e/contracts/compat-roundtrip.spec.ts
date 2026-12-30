@@ -1,7 +1,6 @@
-// SSD-479 CT-T6, группа «совместимость»: круг с 0.1.0 (критерий 6 тикета), S-16.7, S-15.10, строка 3.2.6 С-10 (сироты).
-// Фикстуры `tests/fixtures/contracts/v010/*` записаны сериализаторами HEAD и 0.1.0 (13c748f), см. README рядом.
-// Ожидания — из сценариев requirements.md (US-15, US-16), таблицы 3.2.6 architecture.md и байтов фикстур, не из кода.
-// Файлы, которые должны пережить перезагрузку страницы, кладутся прямо в снимок хранилища (putFile в снимок не попадает).
+// Round trip with files of version 0.1.0 and edges the diagram no longer has (docs/contracts/architecture.md). The
+// fixtures are described in tests/fixtures/contracts/v010/README.md; files that must survive a reload go into the
+// storage snapshot, which putFile skips.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
@@ -40,14 +39,13 @@ function fixture(name: string): string {
   return readFileSync(new URL(`../../fixtures/contracts/v010/${name}`, import.meta.url), 'utf8');
 }
 
-/** Фикстура с настоящим id схемы вместо `sch_v010`. */
 function withId(text: string, id: string): string {
   return text.replace('"id": "sch_v010"', `"id": "${id}"`);
 }
 
 const GHOST = http('c_ghost', { title: 'Ghost call', method: 'DELETE', path: '/ghost' });
 
-/** Кладёт файл в снимок хранилища (переживает перезагрузку страницы). */
+/** Written into the snapshot so that it survives a reload of the page. */
 async function seed(page: Page, path: string, text: string): Promise<void> {
   await page.evaluate(
     ([filePath, content]) => {
@@ -78,7 +76,7 @@ function contractsText(schemaId: string, edges: Record<string, unknown[]>): stri
   return JSON.stringify({ formatVersion: 1, schemaId, edges });
 }
 
-/** Мир token без файла C, индекс S обещает 1 контракт у Web App → Auth Service. */
+/** The index promises a contract on Web App → Auth Service, but there is no contracts file. */
 function indexOnly(): World {
   return {
     ...tokenWorld(),
@@ -107,7 +105,7 @@ test.describe('круг 0.1.0 (критерий 6)', () => {
     await setAutosave(page, { isOn: true });
     const schemaPath = schemaPathOf(contractsPath);
 
-    // запись приложения: шаг листа туда и обратно (двигаем и отменяем), автосохранение пишет S дважды
+    // The step is made and undone, so autosave writes the schema twice.
     await startLog(page);
     const schemaBefore = await fileText(page, schemaPath);
 
@@ -195,9 +193,14 @@ test('S-16.7 схема без контрактов, записанная 0.1.0:
   expect(await fileText(page, contractsPath)).toBeNull();
 });
 
-test('S-15.10 / С-10 удалённая связь: C не читан и не переписан до следующей сессии; первая запись C убирает её запись', async ({
-  page,
-}) => {
+interface DeletedEdge {
+  contractsPath: string;
+  schemaPath: string;
+  contractsFile: string;
+}
+
+/** Deletes the edge that owns the only contract and waits until the diagram is saved without it. */
+async function deleteContractEdge(page: Page): Promise<DeletedEdge> {
   const { contractsPath } = await openWorld(page, indexOnly());
   const id = await schemaIdOf(page, contractsPath);
   const schemaPath = schemaPathOf(contractsPath);
@@ -215,24 +218,36 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
     (content) => content !== null && !content.includes('e_web_auth'),
   );
   await saved(page);
+
+  return { contractsPath, schemaPath, contractsFile };
+}
+
+test('S-15.10 / С-10 удалённая связь: C не читан и не переписан до следующей сессии', async ({
+  page,
+}) => {
+  const { contractsPath, schemaPath, contractsFile } = await deleteContractEdge(page);
   const log = await takeLog(page);
 
   expect(writesTo(log, schemaPath).length).toBeGreaterThan(0);
   expect(touches(log, contractsPath)).toEqual([]);
   expect(await fileText(page, contractsPath)).toBe(contractsFile);
-  // в интерфейсе связи нет (у Web App нет связей; контроль — у Auth Service осталась связь с Billing)
+  // Web App has no edges left; Auth Service still has its edge to Billing, as a control.
   await byTestId(page, 'canvas-node').filter({ hasText: 'Web App' }).first().click();
   await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(0);
   await byTestId(page, 'canvas-node').filter({ hasText: 'Auth Service' }).first().click();
   await expect(byTestId(page, 'inspector-edge-row')).toHaveCount(1);
-  // и в спеке её контрактов нет (контроль — связь Auth Service → Billing в спеке есть)
+  // The edge to Billing is the control that the spec was written at all.
   expect((await exportVia(page, 'currentDiagram')).error).toBeNull();
   const markdown = asText((await writtenFiles(page, '.md'))[0]!);
 
   expect(markdown).toContain('Billing');
   expect(markdown).not.toContain('Issue token');
   expect(markdown).not.toContain('/oauth/token');
-  // следующая сессия: вход в контракты другой связи и добавление контракта
+});
+
+test('S-15.10 / С-10 удалённая связь: первая запись C убирает её запись', async ({ page }) => {
+  const { contractsPath, contractsFile } = await deleteContractEdge(page);
+
   await reopenChat(page);
   await selectEdge(page, 'Auth Service', 'Billing');
   await enterContracts(page);
@@ -245,7 +260,7 @@ test('S-15.10 / С-10 удалённая связь: C не читан и не �
   );
 
   expect(Object.keys(after.edges)).toEqual(['e_auth_bill']);
-  // прежний файл с контрактами удалённой связи лежит рядом, полоса называет его (SSD-893)
+  // The old file with the removed edge's contracts is kept beside, and the bar names it.
   await keptBeside(page, contractsPath, { was: contractsFile });
 });
 
@@ -276,7 +291,6 @@ test('SSD-893, S-8 связь с контрактами удалена в при
   await diskText(page, schemaPath, (content) => content !== null && content.includes('e_web_auth'));
   await saved(page);
   expect(touches(await takeLog(page), contractsPath)).toEqual([]);
-  // шаг был один: отменять больше нечего
   await expect(byTestId(page, 'btn-undo').first()).toBeDisabled();
   await selectEdge(page, 'Web App', 'Auth Service');
   await enterContracts(page);
@@ -286,9 +300,8 @@ test('SSD-893, S-8 связь с контрактами удалена в при
   expect(await copiesOf(page, contractsPath)).toEqual([]);
 });
 
-test('С-10 сироты от удаления в 0.1.0: ничего не видно (вид, счётчик, экспорт), уходят с первой записью C', async ({
-  page,
-}) => {
+/** Opens a diagram whose contracts file has contracts of a missing edge, then moves a node and saves. */
+async function saveBesideOrphans(page: Page) {
   const { contractsPath } = await openWorld(page, {
     ...tokenWorld(),
     edges: tokenWorld().edges.map((edge) =>
@@ -298,26 +311,41 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
   });
   const schemaPath = schemaPathOf(contractsPath);
   const id = await schemaIdOf(page, contractsPath);
-  // C положен putFile и в снимок попадёт с первой записью приложения: ожидаемые байты — те, что положил openWorld
+  // putFile reaches the snapshot only with the app's first write, so the expected bytes are those openWorld put.
   const contractsBefore = contractsText(id, { e_web_auth: [TOKEN], e_gone: [GHOST] });
 
-  // правка листа C не читает и не пишет: сирота лежит в файле
+  // A sheet edit neither reads nor writes the contracts file.
   await startLog(page);
   await moveAndSaveSchema(page, schemaPath);
+
+  return { contractsPath, contractsBefore };
+}
+
+test('С-10 сироты от удаления в 0.1.0: ничего не видно (вид, счётчик, экспорт)', async ({
+  page,
+}) => {
+  const { contractsPath, contractsBefore } = await saveBesideOrphans(page);
+
   expect(touches(await takeLog(page), contractsPath)).toEqual([]);
   expect(await fileText(page, contractsPath)).toBe(contractsBefore);
-  // экспорт: контракт живой связи есть, сироты нет
   expect((await exportVia(page, 'currentDiagram')).error).toBeNull();
   const markdown = asText((await writtenFiles(page, '.md'))[0]!);
 
   expect(markdown).toContain('Issue token');
   expect(markdown).not.toContain('Ghost call');
-  // вид и счётчик — от связи схемы
+  // The view and the counter follow the edges of the diagram.
   await selectEdge(page, 'Web App', 'Auth Service');
   await expect(byTestId(page, 'contracts-entry')).toHaveAccessibleName('Contracts (1)');
   await enterContracts(page);
   await expect(rows(page)).toHaveCount(1);
   await expect(page.getByText('Ghost call')).toHaveCount(0);
+});
+
+test('С-10 сироты от удаления в 0.1.0: уходят с первой записью C', async ({ page }) => {
+  const { contractsPath, contractsBefore } = await saveBesideOrphans(page);
+
+  await selectEdge(page, 'Web App', 'Auth Service');
+  await enterContracts(page);
   await page.getByRole('button', { name: 'Add contract' }).click();
   await expect(editor(page)).toBeVisible();
   await blurField(page);
@@ -329,6 +357,6 @@ test('С-10 сироты от удаления в 0.1.0: ничего не ви�
 
   expect(Object.keys(after.edges)).toEqual(['e_web_auth']);
   expect(after.edges.e_web_auth![0]!.id).toBe('c_token');
-  // а прежний файл с ними лежит рядом (SSD-893)
+  // The old file with the orphans is kept beside.
   await keptBeside(page, contractsPath, { was: contractsBefore });
 });

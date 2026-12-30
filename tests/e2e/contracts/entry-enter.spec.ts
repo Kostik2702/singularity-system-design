@@ -1,5 +1,5 @@
-// SSD-478 CT-T5, группа «вход»: S-01.1…S-01.9, S-13.1, S-13.3, S-13.7 (требования docs/contracts/requirements.md US-01, US-13).
-// NFR-02: в виде контрактов нет ни одного `.react-flow` (проверка в каждом тесте входа через enteredView).
+// Ways into the contracts view (docs/contracts/requirements.md). The sheet must be gone from the DOM inside it, so
+// every entry test checks `.react-flow`.
 import { expect, test, type Page } from '@playwright/test';
 import { canvasOf, byTestId } from '@tests/e2e/editor/support';
 import {
@@ -14,7 +14,7 @@ import {
 
 test.use({ locale: 'en-US' });
 
-/** После входа: вид контрактов на данном уровне, листа нет (NFR-02), с контролем — на листе `.react-flow` был. */
+/** The control in the same place: the sheet was there before. */
 async function expectNoSheet(page: Page): Promise<void> {
   await expect(byTestId(page, 'contracts-view')).toBeVisible();
   await expect(page.locator('.react-flow')).toHaveCount(0);
@@ -30,7 +30,7 @@ test.describe('вход из панели', () => {
     page,
   }) => {
     await openWorld(page, AUTH_WORLD, { schemaName: 'Overview' });
-    // контроль: до входа `.react-flow` в DOM есть — запрос находит образец
+    // Control: before entering, the same query finds `.react-flow`.
     await expect(page.locator('.react-flow')).toHaveCount(1);
     await selectEdge(page, 'Web App', 'Auth Service');
     const entry = byTestId(page, 'contracts-entry');
@@ -78,7 +78,7 @@ test.describe('вход из панели', () => {
         .getByRole('heading', { name: 'Contract not filled in', level: 2 })
         .or(page.getByRole('article')),
     ).toBeVisible();
-    // форма Generic: поле «Operation» есть, поля «Path» (HTTP) нет
+    // The generic form has "Operation" and no HTTP "Path".
     await expect(page.getByRole('textbox', { name: 'Path', exact: true })).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Operation name', exact: true })).toBeVisible();
   });
@@ -99,7 +99,7 @@ test.describe('вход из панели', () => {
     await openWorld(page, TYPES_WORLD);
     const entry = byTestId(page, 'contracts-entry');
 
-    // контроль: у выделенной связи вход есть тем же запросом
+    // Control: a single selected edge has the entry, by the same query.
     await selectEdge(page, 'A http', 'B http');
     await expect(entry).toHaveCount(1);
 
@@ -164,8 +164,6 @@ test.describe('вход из панели', () => {
     await expect(byTestId(page, 'contracts-view')).toHaveCount(0);
   });
 });
-
-// ——— цепочка через очередь (US-13) ———
 
 test.describe('цепочка через очередь', () => {
   const chainEntry = (page: Page) => byTestId(page, 'contracts-entry');

@@ -1,5 +1,5 @@
-// SSD-478 CT-T5 (второй заход), группа «первое чтение файла контрактов»: S-01.10…S-01.13.
-// Медленное чтение — тестовая ручка хранилища setDelay (7.7): каждая следующая операция стартует через ms.
+// The first read of the contracts file. A slow read comes from the storage test handle setDelay: every later operation
+// starts after that many ms.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import { AUTH_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
@@ -18,7 +18,7 @@ function slow(page: Page, ms: number) {
   }, ms);
 }
 
-/** Ждёт, пока хранилище выполнит чтение файла контрактов (по журналу операций), и два кадра отрисовки после него. */
+/** Also waits two frames, so that the result of the read is painted. */
 async function untilContractsRead(page: Page): Promise<void> {
   await expect
     .poll(
@@ -55,7 +55,7 @@ test.describe('первое чтение', () => {
     await slow(page, 1500);
     await byTestId(page, 'contracts-entry').click();
     await expect(byTestId(page, 'contracts-placeholder')).toBeVisible();
-    await expect(byTestId(page, 'contract-row')).toHaveCount(0); // негатив: списка ещё нет
+    await expect(byTestId(page, 'contract-row')).toHaveCount(0); // The list is not there yet.
     await expect(page.getByRole('button', { name: 'Back to schema' })).toBeEnabled();
     await expect(byTestId(page, 'contract-row')).toHaveCount(2, { timeout: 10_000 });
     await expect(byTestId(page, 'contracts-placeholder')).toHaveCount(0);
@@ -73,7 +73,7 @@ test.describe('первое чтение', () => {
     await expect(byTestId(page, 'canvas-node').first()).toBeVisible();
     await expect(view(page)).toHaveCount(0);
     await expect(byTestId(page, 'inspector')).toHaveAttribute('data-mode', 'edge');
-    // чтение заканчивается — вид не открывается (ждём дольше задержки; контроль: вход после этого открывает вид)
+    // The view must not open by itself when the read ends; entering afterwards is the control that it can.
     await untilContractsRead(page);
     await expect(view(page)).toHaveCount(0);
     await slow(page, 0);

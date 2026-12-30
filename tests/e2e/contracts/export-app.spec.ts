@@ -1,10 +1,6 @@
-// SSD-479 CT-T6, группа «экспорт»: US-17 из приложения — S-17.1, S-17.2, S-17.6, S-17.7, S-17.10…S-17.14, S-15.4,
-// вторая половина S-16.17 (экспорт при занятом пути C). Переносы SSD-564: подписи на языке интерфейса (не en),
-// своя схема — свои контракты при «весь проект» (без накопления чужих), экспорт не меняет фазу контрактов
-// (после экспорта из вида схемы запись листа не пишет C), оглавление проекта побайтно то же, что без контрактов.
-// Тексты Markdown по отдельности (ограды, метки, экранирование — S-17.3…S-17.5, S-17.8, S-17.9) — юниты
-// tests/export/contracts/spec.test.ts; здесь — путь из окна экспорта обоих видов. Ожидания — из сценариев
-// requirements.md US-17 и эталона 0.1.0 tests/fixtures/export/chat.expected.md.txt (не менялся с 13c748f).
+// Export of contracts from the app, both views of the export window (docs/contracts/requirements.md). The Markdown
+// details are unit-tested in tests/export/contracts/spec.test.ts; the reference is
+// tests/fixtures/export/chat.expected.md.txt.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { setType, byTestId } from '@tests/e2e/editor/support';
 import {
@@ -53,12 +49,11 @@ const CHARGE = http('c_charge', { title: 'Charge card', method: 'POST', path: '/
 test.describe('ru', () => {
   test.use({ locale: 'ru-RU' });
 
-  test('S-17.1 / S-17.7 ru: из вида схемы, C не открывался — «Контракты» после «Связи», поля, коды; фаза прежняя', async ({
+  test('S-17.1 / S-17.7 ru: из вида схемы, C не открывался — «Контракты» после «Связи», поля, коды', async ({
     page,
   }) => {
-    const { contractsPath } = await openWorld(page, tokenWorld());
+    await openWorld(page, tokenWorld());
 
-    await startLog(page);
     const out = await exportVia(page, 'currentDiagram', { format: 'markdown', language: 'ru' });
 
     expect(out.error).toBeNull();
@@ -79,6 +74,17 @@ test.describe('ru', () => {
     expect(tail).toContain('| Поле | Тип | Обязательное | Описание |');
     expect(tail).toContain('username');
     expect(tail).toMatch(/\b401\b/);
+  });
+
+  test('S-17.1 / S-17.7 ru: из вида схемы, C не открывался — экспорт C не пишет, фаза прежняя', async ({
+    page,
+  }) => {
+    const { contractsPath } = await openWorld(page, tokenWorld());
+
+    await startLog(page);
+    const out = await exportVia(page, 'currentDiagram', { format: 'markdown', language: 'ru' });
+
+    expect(out.error).toBeNull();
     expect(writesTo(await takeLog(page), contractsPath)).toEqual([]);
   });
 
@@ -193,7 +199,7 @@ test.describe('en', () => {
 
     expect(fromContracts.error).toBeNull();
     expect(asText((await markdownOf(page))[0]!)).toContain('Fresh unsaved text');
-    // в правке контракта путь к листу — крошка схемы «Overview»
+    // In the contract editor the way back to the sheet is the schema crumb.
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
     await expect(byTestId(page, 'canvas-node')).toHaveCount(3);
     const fromSchema = await exportVia(page, 'currentDiagram');
@@ -301,7 +307,7 @@ test.describe('en', () => {
       expect(await fileText(page, contractsPath)).toBe(held);
 
       if (key.state.startsWith('путь')) {
-        // S-16.17: схема при этом сохраняется
+        // The schema is still saved.
         await startLog(page);
         await moveAndSaveSchema(page, schemaPathOf(contractsPath));
         expect(writesTo(await takeLog(page), contractsPath)).toEqual([]);
@@ -310,21 +316,25 @@ test.describe('en', () => {
     });
   }
 
-  /** Проект «Chat»: Overview (TOKEN) и копия Payments со своим C; `withContracts=false` — те же схемы без файлов C. */
+  /** The project "Chat": Overview with contracts and a copy, Payments, with its own contracts file or none. */
+  interface TwoSchemas {
+    hasContracts: boolean;
+    paymentsContracts?: string;
+  }
+
   async function twoSchemas(
     page: Page,
-    withContracts: boolean,
-    paymentsContracts?: string,
+    { hasContracts, paymentsContracts }: TwoSchemas,
   ): Promise<string> {
-    const world = withContracts ? tokenWorld() : { ...tokenWorld(), contracts: null };
+    const world = hasContracts ? tokenWorld() : { ...tokenWorld(), contracts: null };
     const { contractsPath } = await openWorld(page, world);
 
     await moveAndSaveSchema(page, schemaPathOf(contractsPath));
     await addPayments(page, 'schemas/payments.json', { isClone: true });
     await reopenChat(page);
 
-    if (withContracts) {
-      // reload теряет файлы, положенные ручкой до первой записи приложением: C обеих схем — после открытия
+    if (hasContracts) {
+      // A reload loses files put by the handle before the app's first write, so they are put after the open.
       await put(
         page,
         contractsPath,
@@ -357,20 +367,21 @@ test.describe('en', () => {
     return context.newPage();
   }
 
-  test('S-17.6 весь проект: у каждой схемы свои контракты (без накопления чужих), оглавление байт в байт как без контрактов', async ({
+  function isIndex(written: Written): boolean {
+    return base(written.path) === 'index.md';
+  }
+
+  test('S-17.6 весь проект: у каждой схемы свои контракты (без накопления чужих)', async ({
     page,
-    browser,
   }) => {
-    await twoSchemas(page, true);
+    await twoSchemas(page, { hasContracts: true });
     const out = await exportVia(page, 'wholeProject');
 
     expect(out.error).toBeNull();
     const markdownFile = await markdownOf(page);
-    const byName = (name: string) => markdownFile.find((written) => base(written.path) === name);
-    const index = byName('index.md');
 
-    expect(index).toBeDefined();
-    const others = markdownFile.filter((written) => base(written.path) !== 'index.md').map(asText);
+    expect(markdownFile.find(isIndex)).toBeDefined();
+    const others = markdownFile.filter((written) => !isIndex(written)).map(asText);
 
     expect(others).toHaveLength(2);
     const overview = others.find((text) => text.includes('Issue token'))!;
@@ -384,20 +395,32 @@ test.describe('en', () => {
     for (const text of [overview, payments]) {
       expect(text).toMatch(/^#+ Contracts$/m);
     }
+  });
 
+  test('S-17.6 весь проект: оглавление байт в байт как без контрактов', async ({
+    page,
+    browser,
+  }) => {
+    await twoSchemas(page, { hasContracts: true });
+    const out = await exportVia(page, 'wholeProject');
+
+    expect(out.error).toBeNull();
+    const index = (await markdownOf(page)).find(isIndex);
+
+    expect(index).toBeDefined();
     const plain = await freshPage(browser);
 
-    await twoSchemas(plain, false);
+    await twoSchemas(plain, { hasContracts: false });
     const plainOut = await exportVia(plain, 'wholeProject');
 
     expect(plainOut.error).toBeNull();
     const plainMarkdown = await markdownOf(plain);
-    const plainIndex = plainMarkdown.find((written) => base(written.path) === 'index.md');
+    const plainIndex = plainMarkdown.find(isIndex);
 
     expect(plainIndex).toBeDefined();
     expect(
       plainMarkdown
-        .filter((written) => base(written.path) !== 'index.md')
+        .filter((written) => !isIndex(written))
         .map(asText)
         .join('\n'),
     ).not.toContain('Contracts');
@@ -408,7 +431,10 @@ test.describe('en', () => {
   test('S-17.12 весь проект, C второй схемы повреждён: ошибка с путём C второй схемы, успеха и файлов нет', async ({
     page,
   }) => {
-    const contractsPath = await twoSchemas(page, true, CORRUPT);
+    const contractsPath = await twoSchemas(page, {
+      hasContracts: true,
+      paymentsContracts: CORRUPT,
+    });
     const out = await exportVia(page, 'wholeProject');
 
     expect(out.error).not.toBeNull();
@@ -419,7 +445,6 @@ test.describe('en', () => {
     expect(await markdownOf(page)).toEqual([]);
   });
 
-  /** PNG и SVG открытой схемы: без ошибки, по одному файлу. */
   const shots = async (page: Page) => {
     const result: Record<string, number[]> = {};
 

@@ -1,89 +1,63 @@
-// SSD-478 CT-T5 (второй заход), группа «правка, очередь»: S-12.1…S-12.10, S-13.8, S-21.2.
-// Н-2 B: имя и канал фиксируются при уходе с поля; при группе больше одной копии — вопрос «Rename the message on N connections?».
+// Editing queue messages (docs/contracts/requirements.md): name and channel are committed on leaving the field, and
+// renaming a message used on several edges asks first.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
 import {
+  rows,
+  editor,
+  contractsOnDisk,
+  type UnknownRecord,
+  type ContractsFile,
+} from '@tests/fixtures/contracts/two-files';
+import {
+  AUTH_WORLD,
   QUEUE_WORLD,
   clickEdge,
   enterContracts,
   fileText,
   http,
   openWorld,
-  AUTH_WORLD,
   selectEdge,
   type World,
 } from './support/world';
 
 test.use({ locale: 'en-US' });
 
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
-
 function view(page: Page) {
   return byTestId(page, 'contracts-view');
 }
 
-function editor(page: Page) {
-  return byTestId(page, 'contract-editor');
+interface QueueMessage {
+  name: string;
+  channel: string;
+  direction: string;
+  [field: string]: unknown;
 }
 
-type UnknownRecord = Record<string, unknown> & { id: string };
-type ContractsFile = { edges: Record<string, UnknownRecord[]> };
-
-async function contractsOnDisk(
-  page: Page,
-  contractsPath: string,
-  until: (contractsFile: ContractsFile) => boolean,
-): Promise<ContractsFile> {
-  let last: ContractsFile = { edges: {} };
-
-  await expect
-    .poll(
-      async () => {
-        const text = await fileText(page, contractsPath);
-
-        if (text === null) {
-          return false;
-        }
-
-        last = JSON.parse(text) as ContractsFile;
-
-        return until(last);
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-
-  return last;
-}
-
-/** Мир: у связи Order Service → Orders Queue и Orders Queue → Billing одно общее сообщение OrderCreated @ orders (группа 2). */
-function message(id: string, name: string, channel: string, direction: string, extra = {}) {
-  return {
-    id,
-    form: 'async',
-    name,
-    channel,
-    direction,
-    ...extra,
-  };
+function message(id: string, fields: QueueMessage) {
+  return { id, form: 'async', ...fields };
 }
 
 const SHARED: World = {
   ...QUEUE_WORLD,
   contracts: {
     e_oq: [
-      message('m1', 'OrderCreated', 'orders', 'forward', {
+      message('m1', {
+        name: 'OrderCreated',
+        channel: 'orders',
+        direction: 'forward',
         payload: [{ id: 'p1', name: 'orderId', type: 'string' }],
       }),
     ],
     e_qb: [
-      message('m3', 'OrderCreated', 'orders', 'forward', {
+      message('m3', {
+        name: 'OrderCreated',
+        channel: 'orders',
+        direction: 'forward',
         payload: [{ id: 'p1', name: 'orderId', type: 'string' }],
       }),
     ],
-    e_iq: [message('m5', 'StockReserved', 'stock', 'forward')],
+    e_iq: [message('m5', { name: 'StockReserved', channel: 'stock', direction: 'forward' })],
   },
 };
 
@@ -109,7 +83,7 @@ test.describe('роли и участники', () => {
     const contractsPath = await openEdge(page, { ...QUEUE_WORLD, contracts: {} }, 'e_oq');
 
     await page.getByRole('button', { name: 'Add message' }).click();
-    await page.getByRole('button', { name: 'Add', exact: true }).click(); // «New message» выбрано по умолчанию
+    await page.getByRole('button', { name: 'Add', exact: true }).click(); // "New message" is preselected.
     await expect(editor(page).getByRole('radio', { name: 'Publishes' })).toBeChecked();
     await page.getByRole('button', { name: 'Back to list' }).click();
     await page.getByRole('button', { name: 'Back to schema' }).click();
@@ -134,8 +108,8 @@ test.describe('роли и участники', () => {
         ...QUEUE_WORLD,
         contracts: {
           e_oq: [
-            message('m1', 'OrderCreated', 'orders', 'forward'),
-            message('m2', 'PaymentFailed', 'payments', 'backward'),
+            message('m1', { name: 'OrderCreated', channel: 'orders', direction: 'forward' }),
+            message('m2', { name: 'PaymentFailed', channel: 'payments', direction: 'backward' }),
           ],
         },
       },
@@ -152,7 +126,7 @@ test.describe('роли и участники', () => {
 
   test('S-12.3 другие участники очереди не видны', async ({ page }) => {
     await openEdge(page, SHARED, 'e_oq');
-    await expect(view(page)).toContainText('OrderCreated'); // контроль
+    await expect(view(page)).toContainText('OrderCreated');
     await expect(view(page)).not.toContainText('Inventory');
     await expect(view(page)).not.toContainText('Billing');
     await expect(view(page)).not.toContainText('StockReserved');
@@ -180,7 +154,9 @@ test.describe('роли и участники', () => {
     await page.getByRole('button', { name: /^Add (contract|message)$/ }).click();
     const confirm = page.getByRole('button', { name: 'Add', exact: true });
 
-    if (await confirm.isVisible()) {
+    const isConfirmShown = await confirm.isVisible();
+
+    if (isConfirmShown) {
       await confirm.click();
     }
 
@@ -213,7 +189,7 @@ test.describe('общее содержимое сообщения', () => {
       .last();
 
     await row.getByRole('textbox', { name: 'Field', exact: true }).fill('total');
-    // Д-06 (SSD-578): текст сообщения очереди вносится при уходе из поля
+    // The text of a queue message reaches the model only when the field is left.
     await page.keyboard.press('Tab');
     const contractsFile = await contractsOnDisk(
       page,
@@ -239,7 +215,10 @@ test.describe('общее содержимое сообщения', () => {
       contracts: {
         ...SHARED.contracts,
         e_bau: [
-          message('m9', 'OrderCreated', 'orders', 'forward', {
+          message('m9', {
+            name: 'OrderCreated',
+            channel: 'orders',
+            direction: 'forward',
             payload: [{ id: 'q1', name: 'auditId', type: 'string' }],
           }),
         ],
@@ -289,7 +268,10 @@ test.describe('общее содержимое сообщения', () => {
       contracts: {
         e_oq: SHARED.contracts!.e_oq!,
         e_qb: [
-          message('m3', 'OrderPlaced', 'orders', 'forward', {
+          message('m3', {
+            name: 'OrderPlaced',
+            channel: 'orders',
+            direction: 'forward',
             payload: [{ id: 'z1', name: 'id', type: 'string' }],
           }),
         ],
@@ -346,7 +328,6 @@ test.describe('общее содержимое сообщения', () => {
     await enterContracts(page);
     await page.getByRole('button', { name: 'Add message' }).click();
     await expect(byTestId(page, 'pick-message-dialog')).not.toContainText('OrderCreated');
-    // контроль: другие сообщения есть
     await expect(byTestId(page, 'pick-message-dialog')).toContainText('StockReserved');
   });
 });
@@ -404,7 +385,7 @@ test.describe('S-13.8, S-21.2', () => {
     await clickEdge(page, 'e_oq');
     await clickEdge(page, 'e_qb', 'Shift');
     await byTestId(page, 'contracts-entry').click();
-    await expect(view(page)).toContainText('OrderCreated @ orders'); // контроль
+    await expect(view(page)).toContainText('OrderCreated @ orders');
     await rows(page).first().locator('[data-row-key]').click();
     await page.getByRole('button', { name: /Open on connection Orders Queue — Billing/ }).click();
     await page.getByRole('button', { name: 'Edit' }).click();
@@ -416,7 +397,7 @@ test.describe('S-13.8, S-21.2', () => {
     await clickEdge(page, 'e_qb', 'Shift');
     await byTestId(page, 'contracts-entry').click();
     await expect(view(page)).not.toContainText('OrderCreated @ orders');
-    await expect(view(page)).toContainText('RefundIssued @ refunds'); // другое сообщение осталось
+    await expect(view(page)).toContainText('RefundIssued @ refunds');
   });
 
   test('S-21.2 дубль без названия: у копии нет названия, заголовок «GET /me»', async ({ page }) => {
@@ -461,7 +442,7 @@ test.describe('черновик без blur (FR-98), Ctrl+S', () => {
       (contractsFile) => contractsFile.edges.e_iq?.[0]?.name === 'StockHeld',
     );
 
-    expect(contractsFile.edges.e_iq![0]!.channel).toBe('stock'); // негатив: остальное не тронуто
+    expect(contractsFile.edges.e_iq![0]!.channel).toBe('stock');
     await expect(name).toBeFocused();
   });
 

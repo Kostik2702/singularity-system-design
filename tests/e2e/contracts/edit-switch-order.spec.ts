@@ -1,9 +1,8 @@
-// SSD-636 (перенос исследовательского X1 из SSD-625): Next на контракт другой формы (http → generic) —
-// ни одно из новых полей не меняет value после монтирования. Раньше новые поля формы generic сначала коммитились со
-// значениями прежнего контракта, затем исправлялись; 95 e2e и 189 unit этот порядок не ловили (подсадка P7 SSD-625:
-// put данных в layout-эффекте вместо рендера). Ожидания — из критерия SSD-625 (AC2, смена формы), не из кода.
+// After Next to a contract of another form no new input may change its value after mount: the fields must not show the
+// previous contract's values first and be corrected later.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
+import { editor } from '@tests/fixtures/contracts/two-files';
 import {
   AUTH_WORLD,
   enterContracts,
@@ -14,10 +13,6 @@ import {
 } from './support/world';
 
 test.use({ locale: 'en-US' });
-
-function editor(page: Page) {
-  return byTestId(page, 'contract-editor');
-}
 
 const WORLD: World = {
   ...AUTH_WORLD,
@@ -35,16 +30,8 @@ const WORLD: World = {
   },
 };
 
-test('Next to a contract of another form: no newly mounted input changes its value after mount', async ({
-  page,
-}) => {
-  await openWorld(page, WORLD);
-  await selectEdge(page, 'Web App', 'Auth Service');
-  await enterContracts(page);
-  await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
-  await page.getByRole('button', { name: 'Edit' }).click();
-  await expect(editor(page)).toBeVisible();
-  // наблюдатель: запись на каждое изменение атрибута value у узла, добавленного после старта (сами узлы и их поля)
+async function watchMountedValues(page: Page): Promise<void> {
+  // Records every change of the value attribute on nodes added from now on, the inputs inside them included.
   await page.evaluate(() => {
     const testWindow = window as unknown as { __records: string[] };
 
@@ -77,8 +64,20 @@ test('Next to a contract of another form: no newly mounted input changes its val
       attributeOldValue: true,
     });
   });
+}
+
+test('Next to a contract of another form: no newly mounted input changes its value after mount', async ({
+  page,
+}) => {
+  await openWorld(page, WORLD);
+  await selectEdge(page, 'Web App', 'Auth Service');
+  await enterContracts(page);
+  await byTestId(page, 'contract-row').first().locator('[data-row-key]').click();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(editor(page)).toBeVisible();
+  await watchMountedValues(page);
   await page.getByRole('button', { name: 'Next contract' }).click();
-  // контроль: форма generic показана и наблюдатель видел её узлы (иначе пустой список ничего не доказывает)
+  // Control: the generic form is shown and the observer saw its nodes, or the empty list would prove nothing.
   await expect(page.getByRole('textbox', { name: 'Operation name' })).toBeVisible();
   await expect(byTestId(page, 'contract-detail').locator('h2')).toContainText('Two');
   const recorded = await page.evaluate(

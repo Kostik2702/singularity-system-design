@@ -1,5 +1,5 @@
-// SSD-599: проверка SSD-588 (кнопка входа в цепочку при заблокированном файле контрактов: «!», пометка в имени, title).
-// Ожидания — из критериев тикета и ux.md 2.5, тексты ключей заданы руками.
+// The chain entry button while the contracts file is locked: "!", a mark in the name, a title (docs/contracts/ux.md).
+// Key texts are typed by hand.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
@@ -34,7 +34,7 @@ function back(page: Page) {
   return page.getByRole('button', { name: /^(Back to schema|До схеми|К схеме)$/ }).first();
 }
 
-/** Блокировка возникает при первом чтении: заходим по одной связи, подменив файл, и возвращаемся на лист. */
+/** The lock appears at the first read, so one edge is entered with a replaced file before returning to the sheet. */
 async function blockViaSingle(page: Page, raw: string): Promise<void> {
   const { contractsPath } = await openWorld(page, QUEUE_WORLD);
 
@@ -77,7 +77,7 @@ for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGU
         await expect(pill).toHaveText('!');
         await expect(pill).toHaveAttribute('data-tone', tone);
         await expect(pill).toHaveAttribute('aria-hidden', 'true');
-        // кнопка остаётся рабочей: вход открывает вид контрактов (панель блокировки)
+        // The button still works and opens the lock panel.
         await entry.click();
         await expect(byTestId(page, 'contracts-view')).toBeVisible();
       });
@@ -100,7 +100,6 @@ for (const [language, [locale, chainName, mark, single]] of Object.entries(LANGU
       expect(await entry.getAttribute('aria-label')).toBe(chainName);
       expect(await entry.getAttribute('title')).toBeNull();
       await expect(entry.getByTestId('contracts-entry-count')).toHaveCount(0);
-      // контроль: тот же запрос находит пилюлю у заблокированной кнопки одной связи есть в тесте выше
     });
   });
 }

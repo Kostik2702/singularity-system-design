@@ -1,21 +1,11 @@
-// SSD-478 CT-T5, группа «правка»: S-04.*, S-05.*, S-06…S-11 (формы), S-12 (очередь), S-21, S-22 (автосохранение включено по умолчанию:
-// результат читается из файла контрактов в хранилище, а не из внутренностей компонентов).
+// Editing contracts of every form (docs/contracts/requirements.md). Autosave is on by default, so results are read from
+// the contracts file in storage, not from component state.
 import { expect, test, type Page } from '@playwright/test';
 import { byTestId } from '@tests/e2e/editor/support';
-import {
-  AUTH_WORLD,
-  TYPES_WORLD,
-  enterContracts,
-  fileText,
-  openWorld,
-  selectEdge,
-} from './support/world';
+import { rows, contractsOnDisk } from '@tests/fixtures/contracts/two-files';
+import { AUTH_WORLD, TYPES_WORLD, enterContracts, openWorld, selectEdge } from './support/world';
 
 test.use({ locale: 'en-US' });
-
-function rows(page: Page) {
-  return byTestId(page, 'contract-row');
-}
 
 function rowTarget(page: Page, i: number) {
   return rows(page).nth(i).locator('[data-row-key]');
@@ -23,36 +13,6 @@ function rowTarget(page: Page, i: number) {
 
 function view(page: Page) {
   return byTestId(page, 'contracts-view');
-}
-
-type ContractsFile = { edges: Record<string, Record<string, unknown>[]> };
-
-/** Файл контрактов на «диске» хранилища после автосохранения. */
-async function contractsOnDisk(
-  page: Page,
-  contractsPath: string,
-  until: (contractsFile: ContractsFile) => boolean,
-): Promise<ContractsFile> {
-  let last: ContractsFile = { edges: {} };
-
-  await expect
-    .poll(
-      async () => {
-        const text = await fileText(page, contractsPath);
-
-        if (text === null) {
-          return false;
-        }
-
-        last = JSON.parse(text) as ContractsFile;
-
-        return until(last);
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-
-  return last;
 }
 
 async function openAuth(page: Page) {
@@ -87,7 +47,7 @@ test.describe('создание, изменение, удаление', () => {
       title: 'List orders',
       description: 'Returns the orders',
     });
-    // негатив: чужая связь не получила контракта
+    // The other edge must not get the contract.
     expect(contractsFile.edges.e_auth_bill ?? []).toHaveLength(0);
   });
 
@@ -167,7 +127,7 @@ test.describe('шесть форм', () => {
 
       expect(contractsFile.edges[`e_${key}`]![0]!.form).toBe(key);
       expect(JSON.stringify(contractsFile.edges[`e_${key}`]![0])).toContain('Probe42');
-      // негатив: другой тип связи файла не тронут
+      // No other edge type appears in the file.
       expect(Object.keys(contractsFile.edges)).toEqual([`e_${key}`]);
     });
   }
