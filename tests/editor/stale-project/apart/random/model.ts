@@ -12,6 +12,8 @@ export interface Action {
   /** The schema the step asks for: one that is away is refused, and the refusal names all that are. */
   target: string | null;
   isOpening: boolean;
+  /** The schema the step asks to delete. */
+  toDelete?: string;
 }
 
 /** What the model is told of an action once it has ended. */
@@ -93,8 +95,12 @@ export function followEntry(run: Run, entry: RawEntry, seen: Seen) {
 }
 
 export async function followAway(run: Run, id: string, seen: Seen) {
+  // A refused deletion does not name the schema it deletes: its write leaves it out, so nothing has judged it
+  const isRefusedDeletion = !seen.hasLearned && id === seen.action.toDelete;
+  const isNamed = seen.hasNamedAll && !isRefusedDeletion;
+
   // The window has learned that it is away again
-  if (!seen.hasNamedAll && id !== seen.alone) {
+  if (!isNamed && id !== seen.alone) {
     return;
   }
 

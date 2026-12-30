@@ -113,7 +113,7 @@ async function removeByAct(run: Run, id: string) {
 
       return isRemoved;
     },
-    { dirty: null },
+    { dirty: null, toDelete: id },
   );
 
   return isRemoved;
