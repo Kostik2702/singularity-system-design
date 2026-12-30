@@ -13,6 +13,7 @@ import {
   untilReal,
   WAYS,
   createWorld,
+  POINT_NAMES,
   type Point,
   type World,
 } from '@tests/storage/reverse-edge/support';
@@ -74,23 +75,23 @@ async function expectClosingOutcome(world: World, { closing, point, pair }: Clos
 describe('the same when the window closes', () => {
   it.each<[string, ClosingCase]>([
     [
-      'autosave false, the save goes through (null), answered while it is held',
+      'autosave off, the save goes through, answered while it is held',
       { autosave: false, point: null, when: 'held', pair: REVERSED },
     ],
     [
-      'autosave false, the save fails at S (S), answered while it is held',
+      `autosave off, the save fails at ${POINT_NAMES.S}, answered while it is held`,
       { autosave: false, point: 'S', when: 'held', pair: HALF },
     ],
     [
-      'autosave false, the save fails at S (S), answered while it is ended',
+      `autosave off, the save fails at ${POINT_NAMES.S}, answered while it is ended`,
       { autosave: false, point: 'S', when: 'ended', pair: HALF },
     ],
     [
-      'autosave true, the save fails at C (C), answered while it is held',
+      `autosave on, the save fails at ${POINT_NAMES.C}, answered while it is held`,
       { autosave: true, point: 'C', when: 'held', pair: STRAIGHT },
     ],
     [
-      'autosave true, the save fails at C-stamp (C-stamp), answered while it is held',
+      `autosave on, the save fails at ${POINT_NAMES['C-stamp']}, answered while it is held`,
       { autosave: true, point: 'C-stamp', when: 'held', pair: HALF },
     ],
   ])('%s', async (_title, { autosave, point, when, pair }) => {

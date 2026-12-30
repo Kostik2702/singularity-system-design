@@ -7,6 +7,9 @@ export const REFERENCE = new RegExp(
     String.raw`(?<![а-яёА-ЯЁ])[А-ЯЁ]{1,3}-\d`,
     String.raw`\bQ\d+\b`,
     String.raw`§\s*\d`,
+    // A section of two numbers, alone in brackets or after its document; from zero it is a ratio
+    String.raw`\((?:[\w-]+\.md )?[1-9]\d?\.\d{1,2}\)`,
+    String.raw`\.md [1-9]\d?\.\d`,
     String.raw`\((?:[^()]*[\s,;])?(?<!WCAG )[1-9]\d?\.\d{1,2}\.\d{1,2}(?!\d)[^()]*\)`,
   ].join('|'),
   'u',

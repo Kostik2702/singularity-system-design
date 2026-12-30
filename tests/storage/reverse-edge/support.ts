@@ -366,6 +366,14 @@ export function leaveQuestionOf(world: World) {
  */
 export type Point = 'C' | 'C-stamp' | 'S' | 'S-stamp';
 
+/** The words of a point for the name of a test. */
+export const POINT_NAMES: Readonly<Record<Point, string>> = {
+  C: 'the contracts file',
+  'C-stamp': '"project.json" after the contracts',
+  S: 'the schema file',
+  'S-stamp': '"project.json" after the schema',
+};
+
 export interface Held {
   /** The write has come to the point and waits there. */
   reached: Promise<void>;

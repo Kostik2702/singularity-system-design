@@ -14,6 +14,7 @@ import {
   untilReal,
   WAYS,
   createWorld,
+  POINT_NAMES,
   type Point,
   type Way,
   type World,
@@ -67,7 +68,7 @@ describe('a way out waits for the whole save under way and asks nothing', () => 
 
   it.each<[string, HeldCase]>([
     [
-      'held at C, meanwhile a contract edited',
+      `held at ${POINT_NAMES.C}, meanwhile a contract edited`,
       {
         point: 'C',
         meanwhile: editContract,
@@ -77,7 +78,7 @@ describe('a way out waits for the whole save under way and asks nothing', () => 
       },
     ],
     [
-      'held at C, meanwhile undone, a node renamed',
+      `held at ${POINT_NAMES.C}, meanwhile undone, a node renamed`,
       {
         point: 'C',
         meanwhile: undoAndRename,
@@ -87,7 +88,7 @@ describe('a way out waits for the whole save under way and asks nothing', () => 
       },
     ],
     [
-      'held at C-stamp, meanwhile a contract edited',
+      `held at ${POINT_NAMES['C-stamp']}, meanwhile a contract edited`,
       {
         point: 'C-stamp',
         meanwhile: editContract,
@@ -97,7 +98,7 @@ describe('a way out waits for the whole save under way and asks nothing', () => 
       },
     ],
     [
-      'held at S, meanwhile undone',
+      `held at ${POINT_NAMES.S}, meanwhile undone`,
       {
         point: 'S',
         meanwhile: (world) => openState(world).undo(),
@@ -107,7 +108,7 @@ describe('a way out waits for the whole save under way and asks nothing', () => 
       },
     ],
     [
-      'held at S-stamp, meanwhile nothing',
+      `held at ${POINT_NAMES['S-stamp']}, meanwhile nothing`,
       { point: 'S-stamp', meanwhile: nothing, way: 'leave', pair: REVERSED, marks: {} },
     ],
   ])('%s', async (_title, { point, meanwhile, way, pair, marks }) => {
@@ -140,10 +141,10 @@ describe('a way out waits for the whole save under way and asks nothing', () => 
 
 describe('the awaited save fails: one question with its reason', () => {
   const rows = (['C', 'C-stamp', 'S'] as const).flatMap((point) =>
-    WAYS.map((way) => [point, way] as const),
+    WAYS.map((way) => [POINT_NAMES[point], way, point] as const),
   );
 
-  it.each(rows)('it fails at %s, the way out: %s', async (point, way) => {
+  it.each(rows)('it fails at %s, the way out: %s', async (_name, way, point) => {
     const world = await createWorld({ hasOtherSchema: true });
     const questions = countQuestions(world);
     const { disk, held } = await heldSave(world, 'C');
@@ -195,9 +196,9 @@ function expectStillWaiting(world: World, questions: Questions) {
 }
 
 describe('a save that does not end', () => {
-  it.each(['C', 'S'] as const)(
+  it.each((['C', 'S'] as const).map((point) => [POINT_NAMES[point], point] as const))(
     'held at %s: no question for 60 s, and the window asks at 5 s',
-    async (point) => {
+    async (_name, point) => {
       const world = await createWorld();
 
       fakeClock();

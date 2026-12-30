@@ -93,7 +93,7 @@ describe('openProject leaves every contracts file alone', () => {
   });
 
   it.each([0, 1, 50])(
-    'three calls, however many contracts files (%i): project.json and two listings',
+    'three calls whatever the number of contracts files, here %i: project.json and two listings',
     async (count) => {
       const storage = new ScriptedStorage(new MemoryStorage());
       const files = Array.from({ length: count }, (_, i) => `gone-${i}.contracts.json`);

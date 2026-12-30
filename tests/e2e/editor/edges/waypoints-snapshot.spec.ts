@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { edges, openEmptySheet, replaceEmptySheet, byTestId } from '@tests/e2e/editor/support';
 
-// A link with bends on the sheet: rounded polyline and the bend handles of a selected link. Pixels are compared with
-// the
-// baseline on macOS only, where the baselines were taken (as for the design system gallery).
+// A link with bends on the sheet: rounded polyline and the bend handles of a selected link. Pixels
+// are compared with the baseline on macOS only, where the baselines were taken (as for the design
+// system gallery).
 const PIXEL_SKIP_REASON =
   'pixels are compared on macOS only: the baselines were taken there, other platforms render differently';
 

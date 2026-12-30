@@ -67,7 +67,7 @@ describe('a message of a queue: the group is written as one', () => {
   ) => setContractValue(contractsDoc, graph, { edgeId, contractId, path, value });
   const field0 = (doc: ContractsFile, edgeId: string, key: string) => list(doc, edgeId)[0]![key];
 
-  it('the description edited on one edge arrives on the others of the queue, not on another queue (Gherkin)', () => {
+  it('the description edited on one edge arrives on the others of the queue, not on another queue', () => {
     const next = run(copies(), (draft) =>
       setCopy({ path: ['description'], value: 'new text' }, draft),
     );

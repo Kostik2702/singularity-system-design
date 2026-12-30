@@ -30,9 +30,9 @@ async function numberAt(page: Page, id: string) {
 }
 
 /**
- * Presses the zoom button until the first level at or beyond the target. The steps are 1.2x, so the target itself is
- * not
- * always a level (the way down from 100 gives 48, not 50). A disabled button is never clicked.
+ * Presses the zoom button until the first level at or beyond the target. The steps are 1.2x, so
+ * the target itself is not always a level (the way down from 100 gives 48, not 50). A disabled
+ * button is never clicked.
  */
 async function zoomTo(page: Page, target: number) {
   const isOut = target < 100;

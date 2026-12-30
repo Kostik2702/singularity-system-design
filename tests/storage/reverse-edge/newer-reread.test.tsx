@@ -27,7 +27,7 @@ function stateOf(world: Awaited<ReturnType<typeof setup>>['world']) {
   return world.open().store.getState();
 }
 
-describe('witness', () => {
+describe('a file of a newer version', () => {
   it('blocked newer_version: the second click is refused without a second read', async () => {
     const { world, click, reads } = await setup({ isEntered: false, before: newer });
 

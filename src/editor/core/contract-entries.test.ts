@@ -345,7 +345,7 @@ describe('the scope of a step', () => {
     );
   });
 
-  it('a schema command in the store gives the scope of the schema; the contracts view cannot undo it (Gherkin)', () => {
+  it('a schema command in the store gives the scope of the schema; the contracts view cannot undo it', () => {
     const { store } = readyStore();
 
     run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));

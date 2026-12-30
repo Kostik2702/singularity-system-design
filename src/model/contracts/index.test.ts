@@ -152,7 +152,7 @@ describe('the light entry point of contracts', () => {
     }
   });
 
-  it('exports what 7.1 promises', () => {
+  it('the light entry exports the keys, value lists, schemas and functions of the contracts', () => {
     for (const name of [
       'CONTRACT_FORM_KEYS',
       'FIELD_TYPES',

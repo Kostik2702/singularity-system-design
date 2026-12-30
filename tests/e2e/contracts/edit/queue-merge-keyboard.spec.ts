@@ -31,7 +31,7 @@ const CONFLICT: World = {
   },
 };
 
-test.describe('exploration', () => {
+test.describe('queue messages edited by keyboard and the top bar', () => {
   test('top bar "Undo" with a draft: unavailable until the typing is applied; after Tab one step undoes merge and typing', async ({
     page,
   }) => {

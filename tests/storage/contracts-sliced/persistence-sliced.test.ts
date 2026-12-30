@@ -147,7 +147,7 @@ function onYield(listener: (count: number) => void | Promise<void>) {
 
 describe('edit during a sliced write', () => {
   for (const step of [1, 3, 6]) {
-    it(`${step}: an edit at yield ${step} of 6: no "saved" for the old revision; the final disk is the edit`, async () => {
+    it(`an edit at yield ${step} of 6: no "saved" for the old revision; the final disk is the edit`, async () => {
       mockSlowClock();
       const { persistence, marked, edit, schemaId, written, seen, storage, contractsPath } =
         await setup();

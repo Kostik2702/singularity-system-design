@@ -362,7 +362,7 @@ describe('a step of the contracts that cannot be applied is not skipped silently
   });
 });
 
-describe('the store is what persistence reads (7.6)', () => {
+describe('the store is what persistence reads', () => {
   it('has the fields of PersistableState and the writer can save by part', () => {
     const { store } = readyStore();
     const persistable: PersistableStore = store;

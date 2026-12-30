@@ -161,7 +161,7 @@ describe('http', () => {
     expect(form.outcomes(http())).toEqual({ ok: [], errors: [] });
   });
 
-  it('flow, the example of Gherkin: a forward request, one backward arrow with 200, 400, 401', () => {
+  it('flow: a forward request, one backward arrow with 200, 400, 401', () => {
     const contract = http({
       responses: [response('r3', 401), response('r1', 200), response('r2', 400)],
     });
@@ -187,7 +187,7 @@ describe('http', () => {
     });
   });
 
-  it('flow: tones of ux.md 2.1 - 2xx success, 1xx and 3xx neutral, from 400 danger', () => {
+  it('flow: tones: 2xx success, 1xx and 3xx neutral, from 400 danger', () => {
     const contract = http({
       responses: [100, 199, 200, 204, 299, 300, 399, 400, 404, 500, 599].map((status) =>
         response(`r${status}`, status),
@@ -636,7 +636,7 @@ describe('async', () => {
     expect(form.signature(message({ name: '' }))).toBe('@ orders');
   });
 
-  it('has no outcomes and no outcome arrows, even with processing errors (4.2)', () => {
+  it('has no outcomes and no outcome arrows, even with processing errors', () => {
     const contract = message({ errors: [{ id: 'e1', code: 'DLQ' }] });
 
     expect(form.outcomes(contract)).toEqual({ ok: [], errors: [] });
@@ -853,7 +853,7 @@ function richContracts(): Record<string, Contract> {
   };
 }
 
-describe('what every form promises about flow (ux.md 2.2)', () => {
+describe('what every form promises about flow', () => {
   it.each(CONTRACT_FORM_KEYS)(
     '%s: at most one arrow per direction and three with the request',
     (form) => {

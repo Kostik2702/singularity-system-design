@@ -152,14 +152,14 @@ const RUNS: [string, Run][] = [
 
 describe('refused at the first write, on disk nothing changes', () => {
   const variants: [string, (world: World) => string, 'contracts' | undefined][] = [
-    ['exact path of C', (world) => world.contractsFile, undefined],
+    ['the exact path of the contracts file', (world) => world.contractsFile, undefined],
     [
-      'upper-case spelling of C (one file on APFS)',
+      'upper-case spelling of the contracts file (one file on APFS)',
       (world) => world.contractsFile.toUpperCase(),
       undefined,
     ],
     [
-      'twin: schema file without .json shares C',
+      'twin: schema file without .json shares the contracts file',
       (world) => world.schemaFile.replace(/\.json$/, ''),
       'contracts',
     ],
@@ -390,7 +390,7 @@ describe('the write queue', () => {
 });
 
 // Accepted by the owner, not a requirement: these paths are not stopped, and the tests pin that so a change is noticed.
-describe('X accepted behaviour next to the check (decisions of the lead and the owner)', () => {
+describe('accepted behaviour next to the check', () => {
   const contractsText = async (world: World) =>
     JSON.parse(await fs.readFile(world.contractsAbsolutePath, 'utf8'));
 

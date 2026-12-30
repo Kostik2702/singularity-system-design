@@ -186,7 +186,7 @@ for (const kind of ['memory', 'disk'] as const) {
         'a stem that only ends like ours',
         (world) => `${world.schemasDir}/x${world.alphaStem}.${OLD}.bak.json`,
       ],
-      ['the contracts file C itself', (world) => world.contractsPath],
+      ['the contracts file itself', (world) => world.contractsPath],
       ['a relative path', (world) => `schemas/${world.alphaStem}.${OLD}.bak.json`],
     ];
 

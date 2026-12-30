@@ -43,7 +43,7 @@ describe('readContract', () => {
     expect(read.isKnown && read.contract.form).toBe(form);
   });
 
-  it('keeps a value of an enumeration that this version does not know (3.1)', () => {
+  it('keeps a value of an enumeration that this version does not know', () => {
     const read = readContract(http({ method: 'PROPFIND' }));
 
     expect(read.isKnown && read.contract).toMatchObject({ method: 'PROPFIND' });

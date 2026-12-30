@@ -155,7 +155,7 @@ describe('typing in two rows with one id', () => {
   });
 });
 
-it('beyond the scenario: two duplicate rows in a row do not share a history step', () => {
+it('two duplicate rows in a row do not share a history step', () => {
   const start = [row('p', 'A'), row('p', 'B'), row('p', 'C')];
   const { store } = webStore({ query: start });
 

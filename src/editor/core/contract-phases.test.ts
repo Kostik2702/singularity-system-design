@@ -64,7 +64,7 @@ describe('the phases of the contracts', () => {
     expect(store.getState().contracts).toBe(ready);
   });
 
-  it('cancelContractsLoad: loading → unloaded; a late settle with the old token does not put the document in memory (Gherkin)', () => {
+  it('cancelContractsLoad: loading → unloaded; a late settle with the old token does not put the document in memory', () => {
     const store = fresh();
     const token = store.getState().beginContractsLoad();
 
@@ -389,7 +389,7 @@ describe('releaseContracts', () => {
     expect(store.getState().schema.name).toBe('Overview');
   });
 
-  it('a step of the contracts holds the document: false and the document is where it was (Gherkin)', () => {
+  it('a step of the contracts holds the document: false and the document is where it was', () => {
     const { store } = readyStore();
 
     run(store, setValue({ edgeId: 'web', contractId: 'h1' }, ['title'], 'X'));

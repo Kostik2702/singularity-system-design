@@ -235,9 +235,9 @@ async function scanSegment(
       };
 
       const ratio = scale; // Picture px per sheet px
-      // Per row or column of the window: first and last ink pixel and the share of ink between them over [from-20,
-      // to+20]
-      // (the link label sits in the middle of the line and breaks a solid run).
+      // Per row or column of the window: first and last ink pixel and the share of ink between
+      // them over [from-20, to+20] (the link label sits in the middle of the line and breaks a
+      // solid run).
       const longest = (at: number): { start: number; end: number; line: number; cover: number } => {
         let best = { start: 0, end: -1, line: -1, cover: 0 };
         const center = Math.round(at * ratio);

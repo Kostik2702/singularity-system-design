@@ -137,7 +137,7 @@ async function failureOf(promise: Promise<unknown>): Promise<ExportError> {
   return error;
 }
 
-describe('the contracts of the current schema (3.6)', () => {
+describe('the contracts of the current schema', () => {
   it('the document the session lends goes into the spec, with its section', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Orders']);
@@ -211,7 +211,7 @@ describe('the contracts of the current schema (3.6)', () => {
   });
 });
 
-describe('the whole project, one schema at a time (3.6)', () => {
+describe('the whole project, one schema at a time', () => {
   it('reads each other schema, then its contracts, renders it, goes to the next; writes after the last read', async () => {
     const storage = new MemoryStorage();
     const made = await makeProject(storage, ['Alpha', 'Beta', 'Gamma']);

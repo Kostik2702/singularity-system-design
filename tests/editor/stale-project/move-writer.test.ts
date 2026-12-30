@@ -219,7 +219,7 @@ describe('a reversal, and what the answers of the storage make of it', () => {
   });
 });
 
-describe('the dangerous places of the plan', () => {
+describe('the order of the writes and the marks they leave', () => {
   it('a field alone, the contracts are written, x.json is refused: never "saved", not for a moment', async () => {
     const stage = setup([{ fail: LOST }], [{ ok: LOST }]);
 

@@ -15,6 +15,7 @@ import {
   reverse,
   untilReal,
   createWorld,
+  POINT_NAMES,
   type Point,
   type World,
 } from '@tests/storage/reverse-edge/support';
@@ -208,12 +209,12 @@ describe('project.json is damaged between the contracts and the schema', () => {
 });
 
 describe('the repeat after the undo fails once more', () => {
-  it.each<[Point, typeof STRAIGHT, boolean]>([
-    ['C', REVERSED, true],
-    ['C-stamp', HALF, false],
-    ['S', HALF, false],
-    ['S-stamp', STRAIGHT, true],
-  ])('at %s', async (point, pair, isOffered) => {
+  it.each<[string, { point: Point; pair: typeof STRAIGHT; isOffered: boolean }]>([
+    [POINT_NAMES.C, { point: 'C', pair: REVERSED, isOffered: true }],
+    [POINT_NAMES['C-stamp'], { point: 'C-stamp', pair: HALF, isOffered: false }],
+    [POINT_NAMES.S, { point: 'S', pair: HALF, isOffered: false }],
+    [POINT_NAMES['S-stamp'], { point: 'S-stamp', pair: STRAIGHT, isOffered: true }],
+  ])('at %s', async (_name, { point, pair, isOffered }) => {
     const { world, disk } = await failedAtLastStamp();
 
     openState(world).undo();

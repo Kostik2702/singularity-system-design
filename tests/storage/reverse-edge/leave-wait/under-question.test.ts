@@ -13,6 +13,7 @@ import {
   untilReal,
   WAYS,
   createWorld,
+  POINT_NAMES,
   type Point,
   type World,
 } from '@tests/storage/reverse-edge/support';
@@ -36,20 +37,20 @@ afterEach(() => vi.useRealTimers());
 describe('"Don\'t save" after Ctrl+S under the open question', () => {
   const ends: [string, Point | null, 'held' | 'ended', typeof STRAIGHT][] = [
     ['goes through', null, 'held', REVERSED],
-    ['fails at C', 'C', 'held', STRAIGHT],
-    ['fails at C-stamp', 'C-stamp', 'held', HALF],
-    ['fails at S', 'S', 'held', HALF],
-    ['fails at S', 'S', 'ended', HALF],
+    [`fails at ${POINT_NAMES.C}`, 'C', 'held', STRAIGHT],
+    [`fails at ${POINT_NAMES['C-stamp']}`, 'C-stamp', 'held', HALF],
+    [`fails at ${POINT_NAMES.S}`, 'S', 'held', HALF],
+    [`fails at ${POINT_NAMES.S}`, 'S', 'ended', HALF],
   ];
   // The pair in words: the name of each test says where the direction goes
   const PAIR_LABELS = new Map([
-    [REVERSED, 'the direction back from billing, the files agree'],
-    [STRAIGHT, 'the direction forward from orders, the files agree'],
-    [HALF, 'the direction back from orders, half-saved, the files disagree'],
+    [REVERSED, 'both files reversed'],
+    [STRAIGHT, 'nothing reversed'],
+    [HALF, 'the contracts alone reversed'],
   ]);
   const rows = ends.flatMap(([save, point, when, pair]) =>
     WAYS.map((way) => {
-      const title = `the save ${save}, answered while it is ${when}: ${PAIR_LABELS.get(pair)}, ${way}`;
+      const title = `the save ${save}, answered while it is ${when}, ${PAIR_LABELS.get(pair)} on disk: ${way}`;
 
       return [title, { point, when, pair, way }] as const;
     }),
@@ -185,13 +186,13 @@ describe('no save under way: the question opens in the same call and touches no 
   const states: [string, (world: World) => void | Promise<void>, boolean][] = [
     ['a node renamed, nothing written', (world) => renameNode(world, 'Renamed'), true],
     ['reversed, nothing written', (world) => reverse(world), true],
-    ['reversed, the last save failed at C', failedAt('C'), true],
-    ['reversed, the last save failed at S', failedAt('S'), false],
+    ['reversed, the last save failed at the contracts file', failedAt('C'), true],
+    ['reversed, the last save failed at the schema file', failedAt('S'), false],
   ];
   const rows = states.flatMap(([state, prepare, isOffered]) =>
     WAYS.map((way) => {
-      // `[Function anonymous]` is how `%o` named the preparation, so the names of the tests stay
-      const title = `${state} ([Function anonymous], "Don't save": ${isOffered}): ${way}`;
+      const offer = isOffered ? 'is offered' : 'is not offered';
+      const title = `${state}, "Don't save" ${offer}: ${way}`;
 
       return [title, { prepare, isOffered, way }] as const;
     }),

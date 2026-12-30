@@ -382,7 +382,7 @@ describe('the contracts are written alone, the sheet is unsaved', () => {
   });
 });
 
-describe('beyond the scenarios', () => {
+describe('how long the bar of a refused part stands', () => {
   it('the autosave: each refused cycle says what it refused, the one that passes takes the bar away', async () => {
     const room = await open({ autosave: true });
 

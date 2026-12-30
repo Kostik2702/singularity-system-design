@@ -55,7 +55,7 @@ const SHEET: Target = {
   ],
 };
 
-/** Limits on the ratio to the base, docs/contracts/architecture.md 5.1. */
+/** Limits on the ratio to the base, docs/contracts/architecture.md. */
 const RATIO = { nfr01: 1.1, nfr05: 1.1, nfr18: 1.15, nfr21a: 1.1 } as const;
 
 let CDP: CDPSession;
@@ -346,7 +346,7 @@ const ACTS: [Act, string][] = [
 for (const isHeld of [false, true]) {
   for (const [act, label] of ACTS) {
     const when = isHeld
-      ? 'after entry with an edit (document C held)'
+      ? 'after entry with an edit (the contracts document is held)'
       : 'before entering contracts';
 
     test(`busy time ${label} on PERF500-C ≤ +10 % of PERF500, ${when}`, async ({ page }) => {

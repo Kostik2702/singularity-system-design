@@ -116,7 +116,7 @@ test.describe('project screen frame', () => {
     await expect(byTestId(page, 'btn-save')).toHaveCount(0);
   });
 
-  test('setDelay(1500): "Opening the project…", a header with "Back to projects" and "Settings"', async ({
+  test('a load delayed by 1500 ms: "Opening the project…", a header with "Back to projects" and "Settings"', async ({
     page,
   }) => {
     await gotoProjects(page);

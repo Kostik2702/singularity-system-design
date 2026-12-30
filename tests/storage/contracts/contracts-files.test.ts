@@ -123,7 +123,7 @@ for (const kind of ['memory', 'disk'] as const) {
       expect(await listNames(world)).toEqual([...keep].sort());
     });
 
-    it('a file an entry points at stays, also in another case (Gherkin)', async () => {
+    it('a file an entry points at stays, also in another case', async () => {
       const world = await createWorld(kind);
 
       await createProjectWithFiles(

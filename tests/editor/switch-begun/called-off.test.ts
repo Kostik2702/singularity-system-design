@@ -470,7 +470,7 @@ describe('the disk is asked for the same, in the same order', () => {
   });
 });
 
-describe('beyond the scenarios', () => {
+describe('several chosen in a row, a refusal comes sooner or later', () => {
   it('Y, then W chosen, the deletion fails before both: nothing is on its way', async () => {
     const world = await four();
     const off = await deletion(world);

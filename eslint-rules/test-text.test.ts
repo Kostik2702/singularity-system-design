@@ -78,6 +78,11 @@ ruleTester.run('test-text', testText as Rule.RuleModule, {
     'new Error("B: is missing");',
     'it(row.name, f);',
     'it("[disk] a write fails", f);',
+    // A ratio, a version from zero and a criterion of the standard are not sections of a document
+    'it("is dimmed (0.5), not disabled", f);',
+    'it("contrast is at least 4.5:1", f);',
+    'it("the focus ring holds (WCAG 1.4.3)", f);',
+    'it("reads a file of v1.2", f);',
     `it('"+" creates a schema', f);`,
     'it("-1 is refused", f);',
     'it("→, ↓ move the bend", f);',
@@ -128,5 +133,8 @@ ruleTester.run('test-text', testText as Rule.RuleModule, {
     russian('test.skip("нет диска");'),
     russian('test.skip("черновик", async () => {});'),
     numbered('test.skip(isSlow, "waits for SSD-1");'),
+    numbered('it("the export gets the contracts (3.6)", f);'),
+    numbered('it("every form promises the same (ux.md 2.2)", f);'),
+    numbered('it("tones of ux.md 2.1 hold", f);'),
   ],
 });

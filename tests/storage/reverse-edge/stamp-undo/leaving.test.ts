@@ -17,6 +17,7 @@ import {
   untilReal,
   WAYS,
   createWorld,
+  POINT_NAMES,
   type Point,
   type Way,
   type World,
@@ -313,12 +314,12 @@ async function expectAskedAgain(world: World, { closing, point, pair }: AskedAga
 }
 
 describe('the window closes after the last stamp failed and the reversal was undone', () => {
-  it.each<[Point, typeof STRAIGHT]>([
-    ['S', HALF],
-    ['S-stamp', STRAIGHT],
+  it.each<[string, Point, typeof STRAIGHT]>([
+    [POINT_NAMES.S, 'S', HALF],
+    [POINT_NAMES['S-stamp'], 'S-stamp', STRAIGHT],
   ])(
     '"Save" fails at %s: asked again with the reason, then "Save" closes it',
-    async (point, pair) => {
+    async (_name, point, pair) => {
       const { world, disk } = await failedAtLastStamp();
 
       openState(world).undo();

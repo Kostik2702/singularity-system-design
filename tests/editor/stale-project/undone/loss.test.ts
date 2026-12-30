@@ -305,7 +305,7 @@ describe('the sheet of the cycle is written, X is erased before its contracts ar
   ] as const;
 
   for (const { what, times, loss, x, title } of CASES) {
-    it(`${what} (${times}), ${loss} gone`, async () => {
+    it(`${what}, ${loss} gone`, async () => {
       const stage = await createRoom();
 
       stage.move(50);

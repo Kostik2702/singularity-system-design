@@ -22,6 +22,7 @@ run(
     '// decided 19.12.2026 by the owner (measured 19.12.2026)',
     '// since (0.1.0) the file carries a version',
     '// Ctrl+C and Shift+F10, the V8 heap, "C" and `S0` as names',
+    '// dimmed (0.5), contrast 4.5:1 (WCAG 1.4.3), since v1.2',
   ],
   [
     '// SSD-1',
@@ -43,6 +44,9 @@ run(
     '// see the table 3.2.6',
     '// the rules of R-A',
     '// C is not written',
+    '// the wiring of the export (3.6)',
+    '// what every form promises (ux.md 2.2)',
+    '// limits of docs/contracts/architecture.md 5.1',
   ],
 );
 

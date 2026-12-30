@@ -1,6 +1,5 @@
-// Labels of the links of one pair that wrap to two or three lines must not overlap: on the sheet, straight and
-// Z-shaped,
-// and in the SVG (by coordinates) and PNG export.
+// Labels of the links of one pair that wrap to two or three lines must not overlap: on the sheet,
+// straight and Z-shaped, and in the SVG (by coordinates) and PNG export.
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -148,7 +147,7 @@ async function dragNodeB(page: Page, node: Locator): Promise<void> {
 
 const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
   {
-    tag: 'v1 2 edges, 3+2 lines',
+    tag: 'two edges, 3 and 2 lines',
     specs: [
       { dir: 'ab', name: VERY_LONG_NAME, type: 'HTTP' },
       { dir: 'ab', name: LONG_NAME },
@@ -156,7 +155,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: true,
   },
   {
-    tag: 'v2 2 edges, 1+3 lines',
+    tag: 'two edges, 1 and 3 lines',
     specs: [
       { dir: 'ab', name: SHORT_NAME, type: 'HTTP' },
       { dir: 'ab', name: VERY_LONG_NAME },
@@ -164,7 +163,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: false,
   },
   {
-    tag: 'v3 2 edges, 3+1 lines',
+    tag: 'two edges, 3 and 1 lines',
     specs: [
       { dir: 'ab', name: VERY_LONG_NAME, type: 'HTTP' },
       { dir: 'ab', name: SHORT_NAME },
@@ -172,7 +171,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: true,
   },
   {
-    tag: 'v4 3 edges, 3,1,2 lines + an opposite one',
+    tag: 'three edges, 3, 1 and 2 lines, the last one opposite',
     specs: [
       { dir: 'ab', name: VERY_LONG_NAME, type: 'HTTP' },
       { dir: 'ab', name: SHORT_NAME },
@@ -181,7 +180,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: true,
   },
   {
-    tag: 'v5 3 edges, 2,3,3 lines, opposite',
+    tag: 'three edges, 2, 3 and 3 lines, the middle one opposite',
     specs: [
       { dir: 'ab', name: LONG_NAME, type: 'HTTP' },
       { dir: 'ba', name: VERY_LONG_NAME },
@@ -190,7 +189,7 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
     isZoomed: true,
   },
   {
-    tag: 'v6 3 edges, 1,1,3 lines',
+    tag: 'three edges, 1, 1 and 3 lines, the middle one opposite',
     specs: [
       { dir: 'ab', name: SHORT_NAME, type: 'HTTP' },
       { dir: 'ba', name: 'Ответ' },
@@ -202,14 +201,15 @@ const CASES: { tag: string; specs: Spec[]; isZoomed: boolean }[] = [
 
 for (const testCase of CASES) {
   test(`${testCase.tag}`, async ({ page }) => {
+    const slug = testCase.tag.replaceAll(/\W+/g, '-');
     const { ids: list, second } = await build(page, testCase.specs);
 
-    await shot(page, `sheet-${testCase.tag.split(' ')[0]}-straight.png`);
+    await shot(page, `sheet-${slug}-straight.png`);
     await check(page, `${testCase.tag} straight`, list);
 
     if (testCase.isZoomed) {
       await dragNodeB(page, second);
-      await shot(page, `sheet-${testCase.tag.split(' ')[0]}-Z.png`);
+      await shot(page, `sheet-${slug}-Z.png`);
       await check(page, `${testCase.tag} Z`, list);
     }
   });

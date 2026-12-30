@@ -37,7 +37,7 @@ describe('setContractValue', () => {
     }
   });
 
-  it('a required key of the form keeps an empty text instead of losing the key (7.4)', () => {
+  it('a required key of the form keeps an empty text instead of losing the key', () => {
     const doc2 = docOf({ web: [createHttpEntry('a', { body: [createField('f1')] })] });
 
     for (const value of ['', undefined]) {

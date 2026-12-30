@@ -246,7 +246,7 @@ describe('Object.prototype keys as ids behave like an ordinary id', () => {
     expect(globalsSnapshot()).toEqual(before);
   });
 
-  it('control: the key list holds the keys named by the brief', () => {
+  it('control: the key list holds the methods of Object.prototype and no reserved id', () => {
     for (const key of [
       'toString',
       'hasOwnProperty',

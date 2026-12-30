@@ -29,6 +29,8 @@ afterEach(() => {
 /** What the disk showed at the moment the open ended, and what was stolen from the writes by then. */
 const nothingYet = { opened: false, stolen: [] };
 
+const APART_EDITS = 'a node and a contract added apart';
+
 function expectWrittenBeforeOpened(
   order: string[],
   { first, second }: { first: string; second: string },
@@ -63,12 +65,12 @@ function failWrites(disk: Awaited<ReturnType<typeof openScreen>>['disk'], what: 
 
 describe('the open waits for both parts of the final save', () => {
   it.each([
-    ['N and C apart', 'x.json', 'x.contracts.json'],
+    [APART_EDITS, 'x.json', 'x.contracts.json'],
     ['a reversal, one step over both parts', 'x.contracts.json', 'x.json'],
   ] as const)('%s: first %s, then %s', async (edits, first, second) => {
     const screen = await openScreen({ autosave: true });
 
-    if (edits === 'N and C apart') {
+    if (edits === APART_EDITS) {
       screen.addNode('N');
       screen.addContract('C');
     } else {
@@ -95,7 +97,7 @@ describe('the open waits for both parts of the final save', () => {
     expect(screen.disk.stolen).toEqual([]);
     expect(project.manifest).toEqual(await screen.files.manifest());
     expect(await readBack(screen.disk, project)).toEqual(
-      edits === 'N and C apart'
+      edits === APART_EDITS
         ? { nodes: ['Of s_x', 'Billing', 'N'], from: 'n_1', contracts: ['c_1', 'C'] }
         : { nodes: ['Of s_x', 'Billing'], from: 'n_2', contracts: ['c_1'] },
     );
@@ -105,14 +107,17 @@ describe('the open waits for both parts of the final save', () => {
 
     // The sides of the edge changed places, so what the sender answers for is now what the receiver does
     expect(doc.edges.e_1[0]!.responsibility).toEqual(
-      edits === 'N and C apart' ? { from: 'A' } : { to: 'A' },
+      edits === APART_EDITS ? { from: 'A' } : { to: 'A' },
     );
     expect(reported).not.toHaveBeenCalled();
   });
 });
 
 describe('an edit made while an earlier write ran', () => {
-  it.each(['N', 'C'] as const)('%s is waited for and is there after the open', async (edit) => {
+  it.each([
+    ['a node', 'N'],
+    ['a contract', 'C'],
+  ] as const)('%s is waited for and is there after the open', async (_what, edit) => {
     const screen = await openScreen({ autosave: true });
 
     screen.addNode('first');

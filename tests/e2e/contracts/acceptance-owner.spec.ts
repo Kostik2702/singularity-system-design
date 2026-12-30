@@ -703,9 +703,7 @@ function chainRow(page: Page, address: string): Locator {
 
 const CHAIN_NAME = 'Контракты Order Service ⇄ Billing через Orders Queue';
 
-test('chain: chain Order Service ⇄ Billing via Orders Queue: only shared messages', async ({
-  page,
-}) => {
+test('chain: Order Service ⇄ Billing via Orders Queue: only shared messages', async ({ page }) => {
   const entry = await selectChain(page);
 
   await expect(entry).toHaveCount(1);

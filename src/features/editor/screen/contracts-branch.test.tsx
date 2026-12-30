@@ -14,7 +14,7 @@ import { AppContextProvider } from '@/features/app-context';
 import { fakeAppContext } from '@/features/app-context/test-support';
 import { EditorScreen } from './editor-screen';
 
-// What the export dialog was given: the wiring of the source of the contracts (3.6), in both views.
+// What the export dialog was given: the wiring of the source of the contracts, in both views.
 const seen: { store: EditorStore | null; dialog: ExportDialogProps | null } = {
   store: null,
   dialog: null,
@@ -125,7 +125,7 @@ async function titleOf() {
   return contract?.title;
 }
 
-describe('the export dialog gets the contracts of the open schema in both views (3.6)', () => {
+describe('the export dialog gets the contracts of the open schema in both views', () => {
   it('schema view: the contracts file, read around the store', async () => {
     await open();
     fireEvent.click(screen.getByTestId('btn-export'));
