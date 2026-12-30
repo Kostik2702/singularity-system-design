@@ -1,6 +1,5 @@
-// SSD-790 (tester): S-3 (the export window), S-4 and S-6 (the bars as drawn). The application over a storage in memory;
-// texts from ../../storage/foreign-file/texts.ts (approved), tones told by the role: a warning is a `status` in the
-// area of the yellow bars, an error is an `alert`.
+// The export window and the bars over a storage in memory. Texts are the approved ones of the storage tests; a tone is
+// told by its role: a warning is a `status` in the yellow bars, an error is an `alert`.
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -191,7 +190,7 @@ describe('S-6: what happens to the bar afterwards', () => {
 });
 
 describe('S-3: exporting the whole project', () => {
-  type Row = [string, string, 'markdown' | 'svg', Language, string];
+  type Row = [string, string, ExportedCase];
   const FAILURE: Record<Language, string> = {
     ru: 'Не удалось выполнить экспорт.',
     en: 'Export failed.',
@@ -204,33 +203,50 @@ describe('S-3: exporting the whole project', () => {
   };
   const foreign = (language: Language) =>
     say('schemaFileForeign', language, { path: PATH, owner: 'Оплата' });
+
+  interface ExportedCase {
+    format: 'markdown' | 'svg';
+    language: Language;
+    told: string;
+  }
+
   const rows: Row[] = [
-    ['whole B', whole(SCHEMA_B.id, SCHEMA_B.name), 'markdown', 'ru', foreign('ru')],
-    ['broken B', broken(SCHEMA_B.id, SCHEMA_B.name), 'svg', 'en', foreign('en')],
+    [
+      'whole B',
+      whole(SCHEMA_B.id, SCHEMA_B.name),
+      { format: 'markdown', language: 'ru', told: foreign('ru') },
+    ],
+    [
+      'broken B',
+      broken(SCHEMA_B.id, SCHEMA_B.name),
+      { format: 'svg', language: 'en', told: foreign('en') },
+    ],
     [
       'whole outsider',
       whole('sch_z', 'Чужая'),
-      'svg',
-      'uk',
-      say('schemaFileOutsider', 'uk', { path: PATH, owner: 'Чужая' }),
+      {
+        format: 'svg',
+        language: 'uk',
+        told: say('schemaFileOutsider', 'uk', { path: PATH, owner: 'Чужая' }),
+      },
     ],
     [
       'contracts of B',
       contracts(SCHEMA_B.id),
-      'markdown',
-      'ru',
-      say('schemaFileNotThis', 'ru', { path: PATH }),
+      { format: 'markdown', language: 'ru', told: say('schemaFileNotThis', 'ru', { path: PATH }) },
     ],
     [
       'broken A',
       broken(SCHEMA_A.id, SCHEMA_A.name),
-      'markdown',
-      'ru',
-      `Проверьте, что файл на месте и доступен для чтения. Файл: ${PATH}`,
+      {
+        format: 'markdown',
+        language: 'ru',
+        told: `Проверьте, что файл на месте и доступен для чтения. Файл: ${PATH}`,
+      },
     ],
   ];
 
-  it.each(rows)('%s, %s', async (_name, content, format, language, told) => {
+  it.each(rows)('%s, %s', async (_name, content, { format, language, told }) => {
     initI18n(language);
     const world = await shop();
     const { storage, project } = await world.open();

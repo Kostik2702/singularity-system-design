@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-796 (tester): writes of a project that was opened with entries left out: S-7, S-8, S-10 ... S-13, S-17, S-18 of
-// the ticket. What a call answers, what lies on the disk after it, and which files it must not touch.
+// Writes of a project opened with entries left out: the answer of a call, the disk after it and the files it must not
+// touch.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ContractsBase } from '@/common/types/storage/contracts';
 import { T9, contractsOf, markOf, ok, toJsonText } from '@tests/storage/stale-project/support';
@@ -48,105 +48,188 @@ describe.each(KINDS)('%s', (kind: Kind) => {
   const gone = (world: World) => put(world, null);
   const stranger = (world: World) => put(world, { id: 'sch_q' });
 
-  it.each<[string, (world: World) => Promise<void>, string, Act, string, string[]]>([
-    ['is gone', gone, 'create a schema', (one) => one.create('N'), 'manifest_unreadable', []],
-    ['is gone', gone, 'delete Z', (one) => one.drop(SCHEMA_Z.id), 'manifest_unreadable', []],
+  interface Spoiled {
+    label: string;
+    spoil: (world: World) => Promise<void>;
+    action: string;
+    act: Act;
+    code: string;
+    changes: string[];
+  }
+
+  const SPOILED: Spoiled[] = [
+    {
+      label: 'is gone',
+      spoil: gone,
+      action: 'create a schema',
+      act: (one) => one.create('N'),
+      code: 'manifest_unreadable',
+      changes: [],
+    },
+    {
+      label: 'is gone',
+      spoil: gone,
+      action: 'delete Z',
+      act: (one) => one.drop(SCHEMA_Z.id),
+      code: 'manifest_unreadable',
+      changes: [],
+    },
+    {
+      label: 'is gone',
+      spoil: gone,
+      action: 'write contracts of Z',
+      act: (one) => one.contracts(SCHEMA_Z.id, '/n'),
+      code: 'manifest_unreadable',
+      changes: [],
+    },
+    {
+      label: 'is gone',
+      spoil: gone,
+      action: 'start over Z',
+      act: (one) => one.startOver(SCHEMA_Z.id),
+      code: 'manifest_unreadable',
+      changes: [],
+    },
+    {
+      label: 'is gone',
+      spoil: gone,
+      action: 'save Z',
+      act: (one) => one.save(SCHEMA_Z.id, 'edit'),
+      code: 'manifest_unreadable',
+      changes: [SCHEMA_Z.file],
+    },
+    {
+      label: 'is gone',
+      spoil: gone,
+      action: 'rename Y',
+      act: (one) => one.rename(SCHEMA_Y.id, 'N'),
+      code: 'not_found',
+      changes: [],
+    },
+    {
+      label: 'is of a stranger',
+      spoil: stranger,
+      action: 'save Y',
+      act: (one) => one.save(SCHEMA_Y.id, 'edit'),
+      code: 'manifest_unreadable',
+      changes: [],
+    },
+    {
+      label: 'is of a stranger',
+      spoil: stranger,
+      action: 'rename Y',
+      act: (one) => one.rename(SCHEMA_Y.id, 'N'),
+      code: 'manifest_unreadable',
+      changes: [],
+    },
+    {
+      label: 'is of a stranger',
+      spoil: stranger,
+      action: 'delete Y',
+      act: (one) => one.drop(SCHEMA_Y.id),
+      code: 'manifest_unreadable',
+      changes: [],
+    },
+  ];
+
+  for (const { label, spoil, action, act, code, changes } of SPOILED) {
+    // the source of `spoil` stands in the name, as the table of this test had it
+    it(`S-7 the shared file ${label}: ${spoil}${action}`, async () => {
+      const world = await broken({ kind });
+
+      await putContracts(world, SCHEMA_Z);
+      const one = await world.open();
+
+      await spoil(world);
+      const before = await world.snap();
+      const answer = await act(one);
+
+      expect(answer).toMatchObject({ ok: false, error: { code } });
+
+      if (changes.length > 0) {
+        expect(answer).toMatchObject({ error: { isSchemaWritten: true, reason: 'corrupt' } });
+        expect(markOf(JSON.parse(await world.get(SCHEMA_Z.file)) as never)).toBe('edit');
+      } else {
+        expect(answer.error).not.toHaveProperty('isSchemaWritten');
+      }
+
+      expect(changedOf(before, await world.snap())).toEqual(changes);
+      expect(await copyNames(world)).toEqual([]);
+    });
+  }
+
+  interface FirstWrite {
+    act: Act;
+    left: string[];
+    files: string[];
+  }
+
+  const TOUCHES: [string, FirstWrite][] = [
     [
-      'is gone',
-      gone,
-      'write contracts of Z',
-      (one) => one.contracts(SCHEMA_Z.id, '/n'),
-      'manifest_unreadable',
-      [],
-    ],
-    [
-      'is gone',
-      gone,
-      'start over Z',
-      (one) => one.startOver(SCHEMA_Z.id),
-      'manifest_unreadable',
-      [],
-    ],
-    [
-      'is gone',
-      gone,
-      'save Z',
-      (one) => one.save(SCHEMA_Z.id, 'edit'),
-      'manifest_unreadable',
-      [SCHEMA_Z.file],
-    ],
-    ['is gone', gone, 'rename Y', (one) => one.rename(SCHEMA_Y.id, 'N'), 'not_found', []],
-    [
-      'is of a stranger',
-      stranger,
       'save Y',
-      (one) => one.save(SCHEMA_Y.id, 'edit'),
-      'manifest_unreadable',
-      [],
+      {
+        act: (one) => one.save(SCHEMA_Y.id, 'edit'),
+        left: [SCHEMA_Z.id, SCHEMA_Y.id],
+        files: [SHARED],
+      },
     ],
     [
-      'is of a stranger',
-      stranger,
+      'save Z',
+      {
+        act: (one) => one.save(SCHEMA_Z.id, 'edit'),
+        left: [SCHEMA_Z.id, SCHEMA_Y.id],
+        files: [SCHEMA_Z.file],
+      },
+    ],
+    [
       'rename Y',
-      (one) => one.rename(SCHEMA_Y.id, 'N'),
-      'manifest_unreadable',
-      [],
+      {
+        act: (one) => one.rename(SCHEMA_Y.id, 'New'),
+        left: [SCHEMA_Z.id, SCHEMA_Y.id],
+        files: [SHARED],
+      },
     ],
-    [
-      'is of a stranger',
-      stranger,
-      'delete Y',
-      (one) => one.drop(SCHEMA_Y.id),
-      'manifest_unreadable',
-      [],
-    ],
-  ])('S-7 the shared file %s: %s%s', async (_label, spoil, _action, act, code, changes) => {
-    const world = await broken({ kind });
-
-    await putContracts(world, SCHEMA_Z);
-    const one = await world.open();
-
-    await spoil(world);
-    const before = await world.snap();
-    const answer = await act(one);
-
-    expect(answer).toMatchObject({ ok: false, error: { code } });
-
-    if (changes.length > 0) {
-      expect(answer).toMatchObject({ error: { isSchemaWritten: true, reason: 'corrupt' } });
-      expect(markOf(JSON.parse(await world.get(SCHEMA_Z.file)) as never)).toBe('edit');
-    } else {
-      expect(answer.error).not.toHaveProperty('isSchemaWritten');
-    }
-
-    expect(changedOf(before, await world.snap())).toEqual(changes);
-    expect(await copyNames(world)).toEqual([]);
-  });
-
-  const TOUCHES: [string, Act, string[], string[]][] = [
-    ['save Y', (one) => one.save(SCHEMA_Y.id, 'edit'), [SCHEMA_Z.id, SCHEMA_Y.id], [SHARED]],
-    ['save Z', (one) => one.save(SCHEMA_Z.id, 'edit'), [SCHEMA_Z.id, SCHEMA_Y.id], [SCHEMA_Z.file]],
-    ['rename Y', (one) => one.rename(SCHEMA_Y.id, 'New'), [SCHEMA_Z.id, SCHEMA_Y.id], [SHARED]],
     [
       'write contracts of Y',
-      (one) => one.contracts(SCHEMA_Y.id, '/new'),
-      [SCHEMA_Z.id, SCHEMA_Y.id],
-      [PLACE],
+      {
+        act: (one) => one.contracts(SCHEMA_Y.id, '/new'),
+        left: [SCHEMA_Z.id, SCHEMA_Y.id],
+        files: [PLACE],
+      },
     ],
     [
       'start over Y',
-      (one) => one.startOver(SCHEMA_Y.id),
-      [SCHEMA_Z.id, SCHEMA_Y.id],
-      ['schemas/x.contracts.20261225T100000Z.bak.json', PLACE],
+      {
+        act: (one) => one.startOver(SCHEMA_Y.id),
+        left: [SCHEMA_Z.id, SCHEMA_Y.id],
+        files: ['schemas/x.contracts.20261225T100000Z.bak.json', PLACE],
+      },
     ],
-    ['create N', (one) => one.create('N'), [SCHEMA_Z.id, SCHEMA_Y.id, 'N'], ['schemas/n.json']],
-    ['delete Z', (one) => one.drop(SCHEMA_Z.id), [SCHEMA_Y.id], [CONTRACTS_PATH_Z, SCHEMA_Z.file]],
-    ['delete Y', (one) => one.drop(SCHEMA_Y.id), [SCHEMA_Z.id], [PLACE, SHARED]],
+    [
+      'create N',
+      {
+        act: (one) => one.create('N'),
+        left: [SCHEMA_Z.id, SCHEMA_Y.id, 'N'],
+        files: ['schemas/n.json'],
+      },
+    ],
+    [
+      'delete Z',
+      {
+        act: (one) => one.drop(SCHEMA_Z.id),
+        left: [SCHEMA_Y.id],
+        files: [CONTRACTS_PATH_Z, SCHEMA_Z.file],
+      },
+    ],
+    [
+      'delete Y',
+      { act: (one) => one.drop(SCHEMA_Y.id), left: [SCHEMA_Z.id], files: [PLACE, SHARED] },
+    ],
   ];
 
   it.each(TOUCHES)(
     'S-11 the first write is %s: project.json is put right',
-    async (_, act, left, files) => {
+    async (_, { act, left, files }) => {
       const world = await broken({ kind });
 
       await putContracts(world, SCHEMA_Y);
@@ -220,16 +303,26 @@ describe.each(KINDS)('%s', (kind: Kind) => {
 });
 
 describe('S-8 a save puts the lost shared file back', () => {
-  it.each<[string, Seed, string | null, string[]]>([
-    ['Y, opened after the damage, the file is gone', SCHEMA_Y, null, [SCHEMA_Z.id, SCHEMA_Y.id]],
+  interface SavingWindow {
+    one: Seed;
+    inside: string | null;
+    left: string[];
+  }
+
+  it.each<[string, SavingWindow]>([
+    [
+      'Y, opened after the damage, the file is gone',
+      { one: SCHEMA_Y, inside: null, left: [SCHEMA_Z.id, SCHEMA_Y.id] },
+    ],
     [
       'Y, opened after the damage, the file is not JSON',
-      SCHEMA_Y,
-      '<<<<',
-      [SCHEMA_Z.id, SCHEMA_Y.id],
+      { one: SCHEMA_Y, inside: '<<<<', left: [SCHEMA_Z.id, SCHEMA_Y.id] },
     ],
-    ['X, opened before the damage, the file is gone', SCHEMA_X, null, [SCHEMA_X.id, SCHEMA_Z.id]],
-  ])('%s', async (_, one, inside, left) => {
+    [
+      'X, opened before the damage, the file is gone',
+      { one: SCHEMA_X, inside: null, left: [SCHEMA_X.id, SCHEMA_Z.id] },
+    ],
+  ])('%s', async (_, { one, inside, left }) => {
     let chosen;
 
     if (one === SCHEMA_X) {
@@ -285,17 +378,21 @@ it.each(KINDS)(
 describe('S-12 unknown fields and long numbers', () => {
   // twenty digits each: a number of JavaScript cannot hold one of them
   const bigNumberText = (index: number): string => `1234567890123456789${index}`;
-  const entry = (one: Seed, index: number, at?: string): string =>
-    [
+  const entry = (one: Seed, index: number, at?: string): string => {
+    const stamped = at === undefined ? [] : [`      "updatedAt": "${at}",`];
+
+    return [
       '    {',
       `      "id": "${one.id}",`,
       `      "file": "${one.file}",`,
       `      "name": "${one.name}",`,
-      ...(at === undefined ? [] : [`      "updatedAt": "${at}",`]),
+      ...stamped,
       `      "x-n": ${bigNumberText(index)},`,
       `      "x-deep": { "list": [${bigNumberText(index)}, 1.5, "ж"] }`,
       '    }',
     ].join('\n');
+  };
+
   const manifest = (entries: string[], at: string): string =>
     `{\n  "formatVersion": 1,\n  "id": "prj_1",\n  "name": "Shop",\n  "createdAt": "2026-01-01T00:00:00.000Z",\n  "updatedAt": "${at}",\n  "x-n": ${bigNumberText(0)},\n  "schemas": [\n${entries.join(',\n')}\n  ]\n}\n`;
   /** What the text says, every number as it is written: `#1234...`. The order of the keys is not promised. */

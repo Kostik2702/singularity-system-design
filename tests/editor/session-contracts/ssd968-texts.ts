@@ -1,4 +1,4 @@
-// SSD-968: the texts of the requirement (refine/texts-790.json), typed there; not read from the locales of the product.
+// The approved texts, typed here and not read from the locales of the product.
 export const LANGUAGES = ['ru', 'en', 'uk'] as const;
 export type Language = (typeof LANGUAGES)[number];
 export const TEXTS = {

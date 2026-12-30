@@ -1,6 +1,5 @@
-// SSD-832: two branches of session-contracts.ts that no test held. Expectations come from the contract of the
-// module: a late result of a session that is gone is dropped (С-16); the release is not made inside the
-// notification of the store.
+// Two branches of the session contracts: a late result of a session that is gone is dropped, and the release is not
+// made inside the notification of the store.
 import { describe, expect, it, vi } from 'vitest';
 import { createEditorStore } from '@/editor/core/store';
 import { createProjectWriteQueue } from '@/features/editor/screen/project-write-queue';
@@ -34,14 +33,19 @@ async function createPart() {
   return { world, state, onAside, store, ...made };
 }
 
+interface Arrival {
+  isGone: boolean;
+  isStampRefused: boolean;
+}
+
 describe('SSD-832: write - the copy of a file that appeared is told only to the living session (С-16)', () => {
-  const run = async (gone: boolean, stampFails: boolean) => {
+  const run = async ({ isGone, isStampRefused }: Arrival) => {
     const part = await createPart();
 
     // a file appears after the read found none: the first write copies it aside
     await part.world.putOutside(serializeContracts(docOf(part.world.alphaId)));
 
-    if (stampFails) {
+    if (isStampRefused) {
       part.world.storage.failOn('writeText', { match: (path) => path.endsWith('project.json') });
     }
 
@@ -53,12 +57,12 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
 
     await held.reached;
 
-    if (gone) {
+    if (isGone) {
       part.state.current = false;
     }
 
     held.release();
-    expect(await writing).toBe(stampFails ? 'failed' : 'done');
+    expect(await writing).toBe(isStampRefused ? 'failed' : 'done');
     // the copy is made in both cases
     expect((await part.world.names()).filter((name) => name.includes('.bak'))).toHaveLength(1);
 
@@ -68,9 +72,11 @@ describe('SSD-832: write - the copy of a file that appeared is told only to the 
   it.each([
     ['the write passed', false],
     ['only the stamp of project.json failed', true],
-  ])('%s', async (_name, stampFails) => {
-    expect(await run(false, stampFails)).toEqual([[{ path: expect.any(String) }, 'appeared']]);
-    expect(await run(true, stampFails)).toEqual([]);
+  ])('%s', async (_name, isStampRefused) => {
+    expect(await run({ isGone: false, isStampRefused })).toEqual([
+      [{ path: expect.any(String) }, 'appeared'],
+    ]);
+    expect(await run({ isGone: true, isStampRefused })).toEqual([]);
   });
 });
 

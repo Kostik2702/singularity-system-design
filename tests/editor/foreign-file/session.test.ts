@@ -1,5 +1,5 @@
-// SSD-790 (tester): S-4, S-5, S-6 (two deletions at once) and S-8 on the session of a project over a storage in memory.
-// The files are changed past the window after it has opened the project. Expectations are those of the scenarios.
+// The session of a project over a storage in memory, with files changed past the window after it has opened the
+// project.
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorNotice } from '@/common/types/features/editor/screen-notices';
 import { createProjectSession } from '@/features/editor/screen/project-session';
@@ -79,32 +79,44 @@ function without(id: string): Prep {
 }
 
 describe('S-4: after A is deleted the message is about the file that was left', () => {
-  it.each<[string, Prep, string, string | null]>([
-    ['a is a copy of b', copySchemaB, SCHEMA_A.id, SCHEMA_B.id],
+  interface RemovalCase {
+    prepare: Prep;
+    open: string;
+    after: string | null;
+  }
+
+  it.each<[string, RemovalCase]>([
+    ['a is a copy of b', { prepare: copySchemaB, open: SCHEMA_A.id, after: SCHEMA_B.id }],
     [
       'a is a broken B',
-      (world) => world.put(SCHEMA_A.file, broken(SCHEMA_B.id, SCHEMA_B.name)),
-      SCHEMA_D.id,
-      SCHEMA_D.id,
+      {
+        prepare: (world) => world.put(SCHEMA_A.file, broken(SCHEMA_B.id, SCHEMA_B.name)),
+        open: SCHEMA_D.id,
+        after: SCHEMA_D.id,
+      },
     ],
-    ['a and b swapped, A open', swap, SCHEMA_A.id, null],
+    ['a and b swapped, A open', { prepare: swap, open: SCHEMA_A.id, after: null }],
     [
       'b.json moved over a.json',
-      (world) => world.move(SCHEMA_B.file, SCHEMA_A.file),
-      SCHEMA_A.id,
-      null,
+      {
+        prepare: (world) => world.move(SCHEMA_B.file, SCHEMA_A.file),
+        open: SCHEMA_A.id,
+        after: null,
+      },
     ],
-    ['a and b swapped, D open', swap, SCHEMA_D.id, SCHEMA_D.id],
+    ['a and b swapped, D open', { prepare: swap, open: SCHEMA_D.id, after: SCHEMA_D.id }],
     [
       'a is a copy of b, the record of B removed',
-      async (world) => {
-        await copySchemaB(world);
-        await without(SCHEMA_B.id)(world);
+      {
+        prepare: async (world) => {
+          await copySchemaB(world);
+          await without(SCHEMA_B.id)(world);
+        },
+        open: SCHEMA_D.id,
+        after: SCHEMA_D.id,
       },
-      SCHEMA_D.id,
-      SCHEMA_D.id,
     ],
-  ])('%s', async (_name, prepare, open, after) => {
+  ])('%s', async (_name, { prepare, open, after }) => {
     const stage = await start();
 
     if (open !== SCHEMA_A.id) {
@@ -162,9 +174,8 @@ describe('S-5: no message', () => {
 
     await stage.choose(SCHEMA_D.id);
     await prepare(stage.world);
-    const content = (await stage.world.has(SCHEMA_A.file))
-      ? await stage.world.get(SCHEMA_A.file)
-      : null;
+    const isThere = await stage.world.has(SCHEMA_A.file);
+    const content = isThere ? await stage.world.get(SCHEMA_A.file) : null;
 
     expect(await stage.remove(SCHEMA_A.id)).toEqual({ ok: true });
     expect(stage.notice()).toBeNull();

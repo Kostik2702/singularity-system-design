@@ -1,5 +1,5 @@
-// SSD-905 (tester): the session of a project whose disk stops at any call the test names. X is open, A and B are the
-// other schemas, Z is being created. Expectations come from FR-1…FR-10 and G-1…G-34 of the ticket.
+// The session of a project whose disk stops at any call the test names. X is open, A and B are the other schemas, Z is
+// being created.
 import { expect, vi } from 'vitest';
 import { createCloseGuard } from '@/app/close-guard';
 import type { EditorCommand } from '@/common/types/editor/editor-command';

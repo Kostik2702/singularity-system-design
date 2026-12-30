@@ -1,5 +1,5 @@
-// SSD-799 (tester): the screen of a project whose folder is swapped for that of another project, in memory or on a real
-// disk. X is open, its edge has one contract, whose responsibility a reversal turns round.
+// The screen of a project whose folder is swapped for that of another one, in memory or on a real disk. X is open, its
+// edge has one contract, whose responsibility a reversal turns round.
 import { expect, vi } from 'vitest';
 import { createCloseGuard } from '@/app/close-guard';
 import { createProjectSession } from '@/features/editor/screen/project-session';

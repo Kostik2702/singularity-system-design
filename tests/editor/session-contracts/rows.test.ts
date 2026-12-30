@@ -1,4 +1,4 @@
-// SSD-476 CT-T4: rows of architecture table 3.2.6 at the session level; expected values typed from the table by hand.
+// Outcomes of the session with contracts, one row each; the expected values are typed by hand.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serializeContracts } from '@/storage/serialization';
 import {

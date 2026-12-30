@@ -1,7 +1,5 @@
-// The session over the remnant of a schema that came back to project.json before the first write of the contracts
-// (FR-136, С-21): the message with the path of the copy, the ways out of the project, the failures and the repeats.
-// Scenarios S-8, S-9, S-10, S-12, S-13, S-14, S-17, S-19. "Alpha" is the open schema, `sch_a` is the former one.
-// Expectations come from the scenarios and are typed by hand, never from the code under test.
+// The session over a schema that came back to project.json before the first write of the contracts: the message with
+// the path of the copy, the ways out, failures and repeats. "Alpha" is open, `sch_a` is the former one.
 import { describe, expect, it, vi } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import { blankSchema } from '@/model/fixtures';
@@ -13,7 +11,7 @@ import { unwrap } from '@/storage/testing/results';
 import { addContract, docOf, editTitle, http, moveNode, createWorld, type World } from './support';
 
 const OWNER = 'sch_a';
-/** The owner as project.json names it once it is back (SSD-968). */
+/** The owner as project.json names it once it is back. */
 const FORMER = { owner: 'Former', file: 'a2.contracts.json' };
 /** The contracts of the former schema: two edges, three contracts. */
 const OWNER_EDGES: Record<string, Contract[]> = {

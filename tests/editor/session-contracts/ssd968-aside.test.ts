@@ -1,6 +1,5 @@
-// SSD-968 (tester): whose contracts the copy holds, in the strip after a write and after "Start over".
-// Scenarios S-1…S-4. Beta is the schema A of the requirement (renamed "Заказы"), the open one is B. The texts are
-// those of the requirement (`ssd968-texts.ts`), the expectations are typed by hand.
+// Whose contracts a copy holds, said in the strip after a write and after "Start over". Beta is the schema of the
+// foreign file (renamed in project.json), the open one is B; the texts are in `ssd968-texts.ts`.
 import type { TFunction } from 'i18next';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createEditorStore } from '@/editor/core/store';
@@ -41,7 +40,7 @@ async function editManifest(world: World, change: (schemas: Entry[]) => Entry[])
   await world.putOutside(JSON.stringify(manifest), manifestPath(world));
 }
 
-/** B is open with no contracts on its edges; A is «Заказы» in project.json, not in the memory of the window. */
+/** B is open with no contracts on its edges; A has its new name in project.json, not in the memory of the window. */
 async function setup(contracts: string | null = null) {
   const world = await createWorld({
     beta: true,
@@ -190,7 +189,7 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
     expect(await world.onDisk(path)).toBe(text);
     expect(await written(world)).toEqual(['n1']);
     expect(await world.onDisk(pathA)).toBe('A keeps this');
-    // without project.json the list is the one in the memory of the window, where A still has its first name (G-10)
+    // without project.json the list is the one in the memory of the window, where A still has its first name
     await says(world, 'editor.screen.alerts.contractsAsideOwner', {
       owner: noManifest ? 'Beta' : 'Заказы',
       path,
@@ -242,45 +241,62 @@ describe('S-1: the strip names the schema whose contracts went to the copy', () 
 });
 
 describe('S-2: nobody to name, or a file of its own', () => {
-  const cases: [string, (knownIds: Ids) => string, 'other' | 'own', boolean][] = [
-    ['contracts of a schema that is not here, at entry', () => whole('sch_gone'), 'other', true],
-    ['not JSON', () => 'not json', 'other', false],
+  interface AsideCase {
+    there: (knownIds: Ids) => string;
+    kind: 'other' | 'own';
+    isAtEntry: boolean;
+  }
+
+  const cases: [string, AsideCase][] = [
+    [
+      'contracts of a schema that is not here, at entry',
+      { there: () => whole('sch_gone'), kind: 'other', isAtEntry: true },
+    ],
+    ['not JSON', { there: () => 'not json', kind: 'other', isAtEntry: false }],
     [
       'the schema file of A',
-      (knownIds) => JSON.stringify({ id: knownIds.beta, nodes: [] }),
-      'other',
-      false,
+      {
+        there: (knownIds) => JSON.stringify({ id: knownIds.beta, nodes: [] }),
+        kind: 'other',
+        isAtEntry: false,
+      },
     ],
     [
       'an id with U+FFFD',
-      (knownIds) => `{"schemaId":"${knownIds.beta}\uFFFD","edges":{}}`,
-      'other',
-      false,
+      {
+        there: (knownIds) => `{"schemaId":"${knownIds.beta}\uFFFD","edges":{}}`,
+        kind: 'other',
+        isAtEntry: false,
+      },
     ],
-    ['the id constructor', () => broken('constructor'), 'other', false],
-    ['the id __proto__', () => broken('__proto__'), 'other', false],
-    ['an id that is a number', () => '{"schemaId":7}', 'other', false],
+    ['the id constructor', { there: () => broken('constructor'), kind: 'other', isAtEntry: false }],
+    ['the id __proto__', { there: () => broken('__proto__'), kind: 'other', isAtEntry: false }],
+    ['an id that is a number', { there: () => '{"schemaId":7}', kind: 'other', isAtEntry: false }],
     [
       'the id of A in another case',
-      (knownIds) => broken(knownIds.beta.toUpperCase()),
-      'other',
-      false,
+      { there: (knownIds) => broken(knownIds.beta.toUpperCase()), kind: 'other', isAtEntry: false },
     ],
-    ['whole contracts of B', (knownIds) => whole(knownIds.alpha, 'theirs'), 'own', false],
-    ['broken contracts of B', (knownIds) => broken(knownIds.alpha), 'own', false],
+    [
+      'whole contracts of B',
+      { there: (knownIds) => whole(knownIds.alpha, 'theirs'), kind: 'own', isAtEntry: false },
+    ],
+    [
+      'broken contracts of B',
+      { there: (knownIds) => broken(knownIds.alpha), kind: 'own', isAtEntry: false },
+    ],
   ];
 
-  it.each(cases)('%s', async (_, there, kind, atEntry) => {
+  it.each(cases)('%s', async (_, { there, kind, isAtEntry }) => {
     const world = await setup();
     const text = there(ids(world));
 
-    if (atEntry) {
+    if (isAtEntry) {
       await world.putOutside(text);
     }
 
     await enter(world);
 
-    if (!atEntry) {
+    if (!isAtEntry) {
       await world.putOutside(text);
     }
 
@@ -300,7 +316,7 @@ describe('S-2: nobody to name, or a file of its own', () => {
   });
 });
 
-/** A third schema, D «Склад», as git would bring it. */
+/** A third schema, D, as git would bring it. */
 async function addSchemaD(world: World) {
   await world.putOutside(
     serializeSchema(blankSchema({ id: 'sch_d', name: 'Склад', nodes: [], edges: [] })),
@@ -430,7 +446,7 @@ describe('S-3: a write that failed after the copy: the path and the owner are of
 
     held.release();
     await Promise.all([saving, switching]);
-    // the other schema opens after that write (SSD-946): the strip over it is still of the copy it names
+    // the other schema opens after that write: the strip over it is still of the copy it names
     await vi.waitFor(() => expect(world.open().schemaId).toBe(world.betaId), { timeout: 5000 });
     await says(world, 'editor.screen.alerts.contractsAsideOwner', owner(await only(world), world));
   });
@@ -449,32 +465,51 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
   const orphan = (knownIds: Ids) =>
     serializeContracts(docOf(knownIds.alpha, { gone: [http('x')] }));
 
-  const rows: [
-    string,
-    ((knownIds: Ids) => string) | null,
-    string,
-    ((knownIds: Ids) => string) | null,
-    Key,
-  ][] = [
-    ['whole of A', (knownIds) => whole(knownIds.beta), 'foreign', null, OWNER],
-    ['broken of A', (knownIds) => broken(knownIds.beta), 'corrupt', null, OWNER],
-    ['broken of nobody', () => broken('sch_gone'), 'corrupt', null, 'started'],
-    ['not JSON', () => 'not json', 'corrupt', null, 'started'],
-    ['whole of A, replaced by B', (knownIds) => whole(knownIds.beta), 'foreign', own, 'started'],
-    ['no file, A appears', null, 'missing', (knownIds) => whole(knownIds.beta), OWNER],
-    ['no file, B appears', null, 'missing', own, 'appeared'],
-    ['no file, a file of nobody appears', null, 'missing', () => 'not json', 'appeared'],
+  interface PanelCase {
+    first: ((knownIds: Ids) => string) | null;
+    panel: string;
+    then: ((knownIds: Ids) => string) | null;
+    key: Key;
+  }
+
+  const rows: [string, PanelCase][] = [
+    [
+      'whole of A',
+      { first: (knownIds) => whole(knownIds.beta), panel: 'foreign', then: null, key: OWNER },
+    ],
+    [
+      'broken of A',
+      { first: (knownIds) => broken(knownIds.beta), panel: 'corrupt', then: null, key: OWNER },
+    ],
+    [
+      'broken of nobody',
+      { first: () => broken('sch_gone'), panel: 'corrupt', then: null, key: 'started' },
+    ],
+    ['not JSON', { first: () => 'not json', panel: 'corrupt', then: null, key: 'started' }],
+    [
+      'whole of A, replaced by B',
+      { first: (knownIds) => whole(knownIds.beta), panel: 'foreign', then: own, key: 'started' },
+    ],
+    [
+      'no file, A appears',
+      { first: null, panel: 'missing', then: (knownIds) => whole(knownIds.beta), key: OWNER },
+    ],
+    ['no file, B appears', { first: null, panel: 'missing', then: own, key: 'appeared' }],
+    [
+      'no file, a file of nobody appears',
+      { first: null, panel: 'missing', then: () => 'not json', key: 'appeared' },
+    ],
     [
       'whole of A, B with a stray edge',
-      (knownIds) => whole(knownIds.beta),
-      'foreign',
-      orphan,
-      'started',
+      { first: (knownIds) => whole(knownIds.beta), panel: 'foreign', then: orphan, key: 'started' },
     ],
-    ['no file, B with a stray edge appears', null, 'missing', orphan, 'appeared'],
+    [
+      'no file, B with a stray edge appears',
+      { first: null, panel: 'missing', then: orphan, key: 'appeared' },
+    ],
   ];
 
-  it.each(rows)('%s', async (_, first, panel, then, key) => {
+  it.each(rows)('%s', async (_, { first, panel, then, key }) => {
     // the panel "not found" needs an edge that promises contracts
     const world = await createWorld({
       beta: true,
@@ -555,33 +590,54 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
     ['foreign', (knownIds) => whole(knownIds.beta)],
   ];
 
+  /** The part alone over a world whose edge e1 promises a contract and whose C file holds a stray one. */
+  async function enteredPart() {
+    const stray = (id: string) => serializeContracts(docOf(id, { gone: [http('x')] }));
+    const world = await createWorld({
+      beta: true,
+      index: { e1: 1 },
+      contracts: ({ alpha }) => stray(alpha),
+    });
+    const store = createEditorStore(world.open().store.getState().schema);
+    const onAside = vi.fn();
+    const queue = createProjectWriteQueue({
+      storage: world.storage,
+      initial: world.project,
+      onProject: () => {},
+    });
+    const part = createSessionContracts({
+      storage: world.storage,
+      queue,
+      store,
+      schemaId: world.alphaId,
+      hasSettledContracts: () => true,
+      isCurrent: () => true,
+      onAside,
+    });
+
+    await part.contracts.enter();
+
+    return { world, store, onAside, part };
+  }
+
+  // the release took the counts from the document: the edge promises a contract again
+  function promiseOneContract(store: ReturnType<typeof createEditorStore>) {
+    const { schema } = store.getState();
+
+    store.setState({
+      schema: {
+        ...schema,
+        edges: schema.edges.map((edge) =>
+          edge.id === 'e1' ? { ...edge, contractCount: 1 } : edge,
+        ),
+      },
+    });
+  }
+
   it.each(later)(
     'the copy of an earlier write with a stray edge, named by "Start over" on the panel "%s", says its own reason',
     async (panel, text) => {
-      const stray = (id: string) => serializeContracts(docOf(id, { gone: [http('x')] }));
-      const world = await createWorld({
-        beta: true,
-        index: { e1: 1 },
-        contracts: ({ alpha }) => stray(alpha),
-      });
-      const store = createEditorStore(world.open().store.getState().schema);
-      const onAside = vi.fn();
-      const queue = createProjectWriteQueue({
-        storage: world.storage,
-        initial: world.project,
-        onProject: () => {},
-      });
-      const part = createSessionContracts({
-        storage: world.storage,
-        queue,
-        store,
-        schemaId: world.alphaId,
-        hasSettledContracts: () => true,
-        isCurrent: () => true,
-        onAside,
-      });
-
-      await part.contracts.enter();
+      const { world, store, onAside, part } = await enteredPart();
       const there = await world.onDisk();
 
       world.storage.failOn('writeText', { match: world.contractsPath });
@@ -598,17 +654,7 @@ describe('S-4 / G-9 / G-12: "Start over" says whose contracts were in the file',
 
       part.contracts.leave();
       await settleAll();
-      // the release took the counts from the document: the edge promises a contract again
-      const { schema } = store.getState();
-
-      store.setState({
-        schema: {
-          ...schema,
-          edges: schema.edges.map((edge) =>
-            edge.id === 'e1' ? { ...edge, contractCount: 1 } : edge,
-          ),
-        },
-      });
+      promiseOneContract(store);
       await part.contracts.enter();
       const phase = store.getState().contracts;
 

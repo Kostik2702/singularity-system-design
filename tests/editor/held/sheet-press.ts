@@ -1,5 +1,5 @@
-// SSD-952 (tester): a mouse over a page with a sheet and controls beside it, the events in the order a browser sends them.
-// A second button of the same mouse gives no `pointerdown` and its release no `pointerup`: a move with other `buttons`.
+// A mouse over a page with a sheet and controls beside it, events in the order a browser sends them: a second button of
+// the same mouse gives no `pointerdown` or `pointerup`, only a move with other `buttons`.
 type Place = 'node' | 'pane' | 'header' | 'list' | 'inspector' | 'window';
 const BITS = { left: 1, right: 2, middle: 4 } as const;
 

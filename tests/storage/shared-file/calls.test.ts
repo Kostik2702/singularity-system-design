@@ -1,5 +1,5 @@
 // @vitest-environment node
-// SSD-796 (tester): S-26, how many times the storage is asked. The numbers and the order are those of NFR-1 and NFR-2.
+// How many times the storage is asked, and in what order.
 import { describe, expect, it } from 'vitest';
 import { listProjects, openProject } from '@/storage/projects';
 import { Tap, ok } from '@tests/storage/stale-project/support';

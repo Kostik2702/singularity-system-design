@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-799 (tester): S-13, S-16, S-19, S-20, S-22, S-23, S-25 and S-26: what the person at the window can do when the
-// folder holds another project, and when the own one is brought back. S-15, S-17 and S-21 are in
-// tests/e2e/save/foreign-project.spec.ts, S-18 in create-dialog.test.tsx.
+// What the person at the window can do when the folder holds another project, and when the own one is back. The
+// creation dialog is in create-dialog.test.tsx, the rest of the gestures in tests/e2e/save/foreign-project.spec.ts.
 import { afterEach, describe, expect, it } from 'vitest';
 import { listProjects } from '@/storage/projects';
 import { Tap, SCHEMA_X, SCHEMA_Z, ok } from '@tests/storage/stale-project/support';
@@ -27,9 +26,9 @@ const BROKEN = '<<<<<<< HEAD\n{"was": "mine"}';
 
 describe('S-13 contracts written at the moment of the swap are not taken for saved', () => {
   it.each([
-    ['before the empty file is written', 'writeText', CONTRACTS_PATH_X, 1],
-    ['before the second reading of project.json', 'readText', MANIFEST, 2],
-  ] as const)('the folder is swapped %s', async (_label, op, path, nth) => {
+    ['before the empty file is written', { op: 'writeText', path: CONTRACTS_PATH_X, nth: 1 }],
+    ['before the second reading of project.json', { op: 'readText', path: MANIFEST, nth: 2 }],
+  ] as const)('the folder is swapped %s', async (_label, { op, path, nth }) => {
     const room = await createRoom();
 
     await room.world.put(CONTRACTS_PATH_X, BROKEN);
@@ -55,7 +54,7 @@ describe('S-13 contracts written at the moment of the swap are not taken for sav
     expect(await copies()).toHaveLength(1);
     expect(await screen.open().contracts.startOver()).not.toBeNull();
     expect(screen.editor().contracts.kind).toBe('ready');
-    // the empty file of the refused start may get a copy of its own (G-18), the broken one has exactly one
+    // the empty file of the refused start may get a copy of its own, the broken one has exactly one
     const kept = await Promise.all(
       (await copies()).map((copy) => room.world.get(`schemas/${copy}`)),
     );
@@ -147,10 +146,10 @@ describe.each(KINDS)('S-19 the folder came back, nothing is opened anew: %s', (k
     }
 
     await until(() => expect(screen.status()).toBe('saved'));
-    expect(screen.failure()).toBeNull();
-    expect(screen.session.unsavedWork.operationError()).toBeNull();
-    expect(await room.nodeOnDisk()).toBe(what === 'presses Save' ? 40 : 55);
-    expect(await room.titleOnDisk()).toBe('edited');
+    expect([screen.failure(), screen.session.unsavedWork.operationError()]).toEqual([null, null]);
+    const written = { node: await room.nodeOnDisk(), title: await room.titleOnDisk() };
+
+    expect(written).toEqual({ node: what === 'presses Save' ? 40 : 55, title: 'edited' });
     expect(Object.keys(await room.now()).sort()).toEqual(files);
     expect(screen.list()).toEqual(list);
     expect((await room.world.raw()).id).toBe('prj_1');
@@ -306,7 +305,7 @@ describe('a reversal and the folder of another project', () => {
   it('S-25 swapped between its halves: the folder comes back and the other half follows', async () => {
     const { room, reversedScreen } = await half();
 
-    // autosave off: the question is asked before a write is tried, the reason comes with "Save" (the lead, 27.12)
+    // autosave off: the question is asked before a write is tried, the reason comes with "Save"
     reversedScreen.session.leave();
     expect((await reversedScreen.asked()).error).toBeNull();
     reversedScreen.session.answerLeave('save');
@@ -324,8 +323,9 @@ describe('a reversal and the folder of another project', () => {
     // what lies there now is the half: the contracts turned, the schema not
     expect(await room.pair()).toEqual({ from: 'n_1', side: { to: 'A' } });
     await reversedScreen.save();
-    expect(reversedScreen.status()).toBe('saved');
-    expect(await room.pair()).toEqual(REVERSED);
+    const saved = { status: reversedScreen.status(), pair: await room.pair() };
+
+    expect(saved).toEqual({ status: 'saved', pair: REVERSED });
     reversedScreen.session.leave();
     await until(() => expect(reversedScreen.onLeave).toHaveBeenCalledTimes(1));
     expect(reversedScreen.question()).toBeNull();
@@ -355,7 +355,7 @@ describe('a reversal and the folder of another project', () => {
         const state = await reversedScreen.closing();
 
         expect(state.hasHalfSavedLink ?? false).toBe(false);
-        // the reason is told once "Save" was tried under the question: a decision of the lead (27.12)
+        // the reason is told once "Save" was tried under the question
         reversedScreen.guard.answer('save');
         await until(() => expect(reversedScreen.guard.getState().error).not.toBeNull());
         expect(reversedScreen.codeOf((await reversedScreen.closing()).error)).toBe(MISMATCH);

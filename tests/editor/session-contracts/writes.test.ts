@@ -1,10 +1,24 @@
-// SSD-476 CT-T4: NFR-23, К-08, T9.1 (phase kept while contractsSettled() is false), С-04/С-05 end to end, US-16.
+// The session and contracts together: files untouched until asked, the phase kept while the contracts are not settled.
 import { describe, expect, it } from 'vitest';
 import type { PersistenceStatus } from '@/common/types/editor/persistence-status';
-import { docOf, editTitle, http, moveNode, parse, settleAll, createWorld } from './support';
+import {
+  docOf,
+  editTitle,
+  http,
+  moveNode,
+  parse,
+  settleAll,
+  createWorld,
+  type World,
+} from './support';
 
 function isContractsFile(path: string) {
   return path.endsWith('.contracts.json');
+}
+
+/** Every call of any kind on a contracts file. */
+function contractsCalls(world: World) {
+  return world.calls().filter((call) => isContractsFile(call.path));
 }
 
 describe('NFR-23: contracts are not touched without need', () => {
@@ -22,10 +36,10 @@ describe('NFR-23: contracts are not touched without need', () => {
     moveNode(world, 9);
     await world.open().persistence.save();
     expect(world.schemaWriteCalls().length).toBeGreaterThanOrEqual(2);
-    expect(world.calls(undefined, isContractsFile)).toEqual([]);
+    expect(contractsCalls(world)).toEqual([]);
     // control: the same filter sees the file once the user enters
     await world.open().contracts.enter();
-    expect(world.calls(undefined, isContractsFile).length).toBeGreaterThan(0);
+    expect(contractsCalls(world).length).toBeGreaterThan(0);
   });
 
   it('NFR-23: a sheet edit with loaded and clean contracts writes 0 times C', async () => {
@@ -59,7 +73,7 @@ describe('К-08: entering right after Ctrl+S while S is written', () => {
     const entering = world.open().contracts.enter();
 
     await settleAll();
-    // the read of C queues behind the write of S that started earlier (С-16, write-queue)
+    // the read of the contracts queues behind the write of the schema that started earlier
     expect(world.contractsReads()).toEqual([]);
     held.release();
     await saving;

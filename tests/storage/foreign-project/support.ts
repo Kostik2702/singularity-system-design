@@ -1,6 +1,5 @@
-// SSD-799 (tester): the folder of an open project is taken aside whole and another project is put in its place, in
-// memory or on a real disk. The other program never works through the storage of the window; files AND folders, empty
-// ones too, are compared byte for byte.
+// The folder of an open project is taken aside whole and another put in its place. The other program never uses the
+// storage of the window; files and folders, empty ones too, are compared byte for byte.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -214,7 +213,7 @@ export async function createScene(
 
 type Answer = { ok: boolean; error?: { code: string; path?: string }; isWritten?: boolean };
 export type Act = (one: Window) => Promise<Answer>;
-/** The ten actions of S-1. */
+/** The ten actions on an open window. */
 export const ACTS: Record<string, Act> = {
   'saves X': (one) => one.save(SCHEMA_X.id, 'edit'),
   'saves Z': (one) => one.save(SCHEMA_Z.id, 'edit'),
@@ -233,11 +232,13 @@ export function ofContracts(label: string) {
 
 /** The whole answer of the refusal: nothing else is said, no copy, nothing written. */
 export function refusal(scene: Scene, label = ''): object {
-  return {
-    ok: false,
-    error: { code: 'project_mismatch', path: scene.world.path(MANIFEST) },
-    ...(ofContracts(label) ? { isWritten: false, aside: null } : {}),
-  };
+  const error = { code: 'project_mismatch', path: scene.world.path(MANIFEST) };
+
+  if (ofContracts(label)) {
+    return { ok: false, error, isWritten: false, aside: null };
+  }
+
+  return { ok: false, error };
 }
 
 export function callsOf(scene: Scene) {

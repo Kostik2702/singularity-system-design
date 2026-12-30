@@ -1,6 +1,5 @@
-// SSD-952 (tester): "Reverse" pressed by a key during the wait for a button held on the sheet. The session, the commands
-// of the sheet and the contracts are the real ones. Alpha is open; the way out waits for the read of its contracts, a
-// refused reversal keeps the user in Alpha with the reason (FR-5 of SSD-822).
+// "Reverse" pressed by a key during the wait for a button held on the sheet; the session and the contracts are real. A
+// refused reversal keeps the user in Alpha with the reason.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -45,10 +44,15 @@ describe('a reversal started during the wait', () => {
     options: { autosave?: boolean; refused?: boolean; to?: To; earlier?: 'save' | 'discard' } = {},
   ) => {
     const to = options.to ?? 'open Beta';
-    const rig = await stand({
+    const settings: Parameters<typeof stand>[0] = {
       autosave: options.earlier === undefined && (options.autosave ?? true),
-      ...(options.refused ? { contracts: broken } : {}),
-    });
+    };
+
+    if (options.refused) {
+      settings.contracts = broken;
+    }
+
+    const rig = await stand(settings);
 
     if (options.earlier !== undefined) {
       rig.rename('earlier');
@@ -201,7 +205,7 @@ describe('a reversal started during the wait', () => {
     expect(gesture.taken()).toBe(true);
     expect((await gesture.rig.schemaOnDisk()).nodes[0]!.name).toBe('earlier');
   });
-  // "Do not save" gives up all that was done to X, an unfinished reversal too: it is not waited for (G-6)
+  // "Do not save" gives up all that was done to X, an unfinished reversal too: it is not waited for
   it.each(both([false, true]))(
     '"Do not save", refused %s, the read ends %s the release: Y at once, X as it was',
     async (refused, ends) => {

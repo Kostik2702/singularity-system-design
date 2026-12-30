@@ -1,6 +1,5 @@
 // @vitest-environment node
-// SSD-476 CT-T4: NFR-23 on PERF500 (500 nodes, 700 edges, index contractCount 5 on every edge, C of 3500
-// contracts on disk). Expectations come from requirements NFR-23 and epic-plan CT-14 criterion 1, typed by hand.
+// A big project (500 nodes, 700 edges with 5 contracts each): the contracts file is not touched until the user asks.
 import { describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import type { Project } from '@/common/types/storage/project';
@@ -61,11 +60,11 @@ async function perf500World() {
   const mark = storage.log.length;
   const open = () => session.getSnapshot().session!;
   const calls = (op?: string, match?: (path: string) => boolean) =>
-    storage.log
-      .slice(mark)
-      .filter(
-        (call) => (op === undefined || call.op === op) && (match === undefined || match(call.path)),
-      );
+    storage.log.slice(mark).filter((call) => {
+      const isOp = op === undefined || call.op === op;
+
+      return isOp && (match === undefined || match(call.path));
+    });
 
   return { session, open, calls, alphaId, betaId: beta.schema.id, schemaPath, contractsPath };
 }
@@ -81,7 +80,18 @@ function move(world: World, x: number) {
 }
 
 function indexSum(world: World) {
-  return store(world).schema.edges.reduce((sum, edge) => sum + (edge.contractCount ?? 0), 0);
+  let sum = 0;
+
+  for (const edge of store(world).schema.edges) {
+    sum += edge.contractCount ?? 0;
+  }
+
+  return sum;
+}
+
+/** Every call of any kind on a contracts file. */
+function contractsCalls(world: World) {
+  return world.calls().filter((call) => isContractsFile(call.path));
 }
 
 describe('NFR-23 on PERF500', () => {
@@ -111,11 +121,11 @@ describe('NFR-23 on PERF500', () => {
     const schemaWrites = world.calls('writeText', (path) => path === world.schemaPath);
 
     expect(schemaWrites.length).toBeGreaterThanOrEqual(3);
-    expect(world.calls(undefined, isContractsFile)).toEqual([]);
+    expect(contractsCalls(world)).toEqual([]);
     // control: the same filter on the same log sees the C file once the user enters
     await world.open().contracts.enter();
     expect(world.calls('readText', (path) => path === world.contractsPath)).toHaveLength(1);
-    expect(world.calls(undefined, isContractsFile).length).toBeGreaterThan(0);
+    expect(contractsCalls(world).length).toBeGreaterThan(0);
   });
 
   it('NFR-23 PERF500: a sheet edit with 3500 loaded and clean contracts writes C 0 times', async () => {
@@ -131,7 +141,7 @@ describe('NFR-23 on PERF500', () => {
       throw new Error('not ready');
     }
 
-    expect(Object.values(phase.doc.edges).reduce((sum, list) => sum + list.length, 0)).toBe(3500);
+    expect(Object.values(phase.doc.edges).flat().length).toBe(3500);
     expect(PERF500.contracts.length).toBeGreaterThan(10_000_000);
     expect(indexSum(world)).toBe(3500);
     const before = world.calls('writeText', isContractsFile).length;

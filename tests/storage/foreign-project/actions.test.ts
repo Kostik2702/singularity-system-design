@@ -1,6 +1,5 @@
 // @vitest-environment node
-// SSD-799 (tester): S-1 … S-7. Another project lies in the folder of the window. The expectations are those of the
-// ticket, the files are put and read past the window.
+// Another project lies in the folder of the window; files are put and read past the window.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';

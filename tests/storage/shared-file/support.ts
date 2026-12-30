@@ -1,6 +1,5 @@
-// SSD-796 (tester): a project whose project.json has several entries of one schema file. X, Z and Y as the ticket names
-// them: X and Y point at `schemas/x.json`, "the shared file". Files are put and read past the application, the bytes
-// compared as latin-1; the expectations of the suites are those of the ticket, never taken from the code under test.
+// A project whose project.json has several entries of one schema file: X and Y point at `schemas/x.json`, "the shared
+// file". Files are put and read past the app; bytes are compared as latin-1.
 import { expect } from 'vitest';
 import type { Kind } from '@tests/storage/other-branch/support';
 import { shop } from '@tests/storage/other-branch/support';

@@ -1,5 +1,4 @@
-// SSD-952 (tester): a way out chosen with a button held on the sheet, through the session. X is open; Y and Beta are the
-// other schemas. Expectations come from FR-1…FR-5 and the scenarios S-3, S-5…S-8 of the ticket.
+// A way out chosen with a button held on the sheet, through the session. X is open; Y and Beta are the other schemas.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '@/storage/errors';
 import { DIR } from '@tests/editor/reopen/support';
@@ -407,10 +406,15 @@ describe('beside the scenarios', () => {
   });
 });
 
-// The way out decides anew at the release: what a key has started during the wait is waited for (FR-5 of SSD-822).
+// The way out decides anew at the release: what a key has started during the wait is waited for.
 describe('a write started during the wait', () => {
   const ways = ['Y', 'projects'] as const;
-  const begun = async (autosave: boolean, to: (typeof ways)[number]) => {
+
+  interface LeaveStart {
+    autosave: boolean;
+    to: (typeof ways)[number];
+  }
+  const begun = async ({ autosave, to }: LeaveStart) => {
     const world = await createWorld({ autosave });
 
     await mouse.down('pane');
@@ -439,7 +443,7 @@ describe('a write started during the wait', () => {
   const cases = [true, false].flatMap((autosave) => ways.map((to) => [autosave, to] as const));
 
   it.each(cases)('it passes: autosave %s, %s', async (autosave, to) => {
-    const { world, gate, gone } = await begun(autosave, to);
+    const { world, gate, gone } = await begun({ autosave, to });
 
     await mouse.up();
     await calm();
@@ -452,7 +456,7 @@ describe('a write started during the wait', () => {
     free(world);
   });
   it.each(cases)('every write is refused: autosave %s, %s', async (autosave, to) => {
-    const { world, gate, gone } = await begun(autosave, to);
+    const { world, gate, gone } = await begun({ autosave, to });
     const before = await inFile(world);
 
     await mouse.up();
@@ -474,7 +478,7 @@ describe('a write started during the wait', () => {
     free(world);
   });
   it('the gesture ends while it runs: both changes are on the disk, nothing is asked', async () => {
-    const { world, gate, gone } = await begun(false, 'Y');
+    const { world, gate, gone } = await begun({ autosave: false, to: 'Y' });
 
     await mouse.up({ drop: drop(world) });
     await calm();
@@ -485,7 +489,7 @@ describe('a write started during the wait', () => {
     free(world);
   });
   it('it is over before the gesture ends: the question is about the gesture only', async () => {
-    const { world, gate, gone } = await begun(false, 'Y');
+    const { world, gate, gone } = await begun({ autosave: false, to: 'Y' });
 
     gate.release();
     await calm();
@@ -525,9 +529,8 @@ describe('a write started during the wait', () => {
   });
 });
 
-// NFR-2: a creation and a renaming keep their own rule (SSD-382, SSD-878). They are written at once, whatever is pressed;
-// the end waits for the release of the press that confirmed them, 1 s at most when the mouse stands still. SSD-958: a
-// creation confirmed by a key waits for a button held on the sheet without a limit.
+// A creation and a renaming are written at once, whatever is pressed; their end waits for the release of that press, 1
+// s at most with a still mouse. A creation confirmed by a key waits for a button held on the sheet with no limit.
 describe('NFR-2: a name is confirmed, the button is held on the node and never let go', () => {
   const acts: [what: string, name: string, act: (world: World) => Promise<unknown>][] = [
     ['a creation', 'Zulu', (world) => world.session.create('Zulu')],
@@ -540,57 +543,58 @@ describe('NFR-2: a name is confirmed, the button is held on the node and never l
   ];
   const by = ['the press itself', 'Enter'] as const;
 
-  it.each(acts.flatMap(([what, name, act]) => by.map((how) => [what, how, name, act] as const)))(
-    '%s by %s',
-    async (what, how, name, act) => {
-      const world = await createWorld();
-
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-      void mouse.down('node');
-
-      // Enter comes in a later task than the press
-      if (how === 'Enter') {
-        await vi.advanceTimersByTimeAsync(50);
-      }
-
-      const end = vi.fn();
-
-      void act(world).then(end);
-      await vi.advanceTimersByTimeAsync(500);
-      expect(mouse.held()).toBe(true);
-      const entry = (await world.files.manifest()).schemas.find(
-        (listedEntry) => listedEntry.name === name,
-      );
-
-      expect(entry).toBeDefined();
-      expect(await world.files.json(entry!.file)).toMatchObject({ name });
-
-      if (how === 'the press itself') {
-        expect(world.now().isBusy).toBe(true);
-      }
-
-      await vi.advanceTimersByTimeAsync(600);
-      expect(mouse.held()).toBe(true);
-
-      // SSD-958, G-7: a creation confirmed by a key shows the new schema at the release only, however late
-      if (what === 'a creation' && how === 'Enter') {
-        await vi.advanceTimersByTimeAsync(600_000);
-        expect(end).not.toHaveBeenCalled();
-        expect([world.open(), world.now().isBusy, world.now().isUnlocked === true]).toEqual([
-          'X',
-          true,
-          true,
-        ]);
-        void mouse.up();
-        await vi.advanceTimersByTimeAsync(50);
-      }
-
-      expect(end).toHaveBeenCalledWith({ ok: true });
-      free(world);
-      expect(world.open()).toBe(what === 'a renaming of another one' ? 'X' : name);
-      expect([world.now().leaveQuestion, world.now().notice]).toEqual([null, null]);
-    },
+  const confirmed = acts.flatMap(([what, name, act]) =>
+    by.map((how) => [what, how, { name, act }] as const),
   );
+
+  it.each(confirmed)('%s by %s', async (what, how, { name, act }) => {
+    const world = await createWorld();
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    void mouse.down('node');
+
+    // Enter comes in a later task than the press
+    if (how === 'Enter') {
+      await vi.advanceTimersByTimeAsync(50);
+    }
+
+    const end = vi.fn();
+
+    void act(world).then(end);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(mouse.held()).toBe(true);
+    const entry = (await world.files.manifest()).schemas.find(
+      (listedEntry) => listedEntry.name === name,
+    );
+
+    expect(entry).toBeDefined();
+    expect(await world.files.json(entry!.file)).toMatchObject({ name });
+
+    if (how === 'the press itself') {
+      expect(world.now().isBusy).toBe(true);
+    }
+
+    await vi.advanceTimersByTimeAsync(600);
+    expect(mouse.held()).toBe(true);
+
+    // a creation confirmed by a key shows the new schema at the release only, however late
+    if (what === 'a creation' && how === 'Enter') {
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(end).not.toHaveBeenCalled();
+      expect([world.open(), world.now().isBusy, world.now().isUnlocked === true]).toEqual([
+        'X',
+        true,
+        true,
+      ]);
+      void mouse.up();
+      await vi.advanceTimersByTimeAsync(50);
+    }
+
+    expect(end).toHaveBeenCalledWith({ ok: true });
+    free(world);
+    expect(world.open()).toBe(what === 'a renaming of another one' ? 'X' : name);
+    expect([world.now().leaveQuestion, world.now().notice]).toEqual([null, null]);
+  });
 });
 
 describe('NFR-2 and SSD-958: a button held beside the sheet holds a creation by Enter 1 s at most', () => {

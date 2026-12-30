@@ -1,6 +1,5 @@
-// SSD-905 (tester), through the session: what is confirmed during a creation and while the confirmed runs (S-4, S-9,
-// G-14, G-24, G-26, G-31, G-32, G-34), and the journal of the storage without anything begun (NFR-1). The mouse and the
-// keys: tests/e2e/save/create-held.spec.ts.
+// What is confirmed during a creation and while the confirmed runs, through the session, and the journal of the storage
+// with nothing begun. The mouse and the keys are in tests/e2e/save/create-held.spec.ts.
 import { describe, expect, it } from 'vitest';
 import { A, arrive, calm, createWorld } from './support';
 import type { World } from './support';

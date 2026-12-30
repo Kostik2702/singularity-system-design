@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-// SSD-968 (tester), S-5: the panel of a file of another schema says what to do and never shows the id. The texts are
-// those of the requirement (`ssd968-texts.ts`).
+// The panel of a file of another schema says what to do and never shows the id. The texts are in `ssd968-texts.ts`.
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ContractsBlock } from '@/common/types/editor/store';

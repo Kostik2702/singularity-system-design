@@ -1,6 +1,6 @@
 // @vitest-environment node
-// SSD-799 (tester): S-8 … S-12, S-14, S-24 and S-27: a project created, opened and its schemas read while another
-// project comes into the folder; and the folder swapped between two readings of project.json.
+// A project created, opened and read while another project comes into the folder, or the folder is swapped between two
+// readings of project.json.
 import { afterEach, describe, expect, it } from 'vitest';
 import { createProject, openProject } from '@/storage/projects';
 import {
@@ -286,7 +286,7 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
     await openProject(storage, scene.dir);
     expect(reached).toBe(true);
 
-    // SSD-804: the contracts of a schema that is in no project stay in either folder, and nobody asks for them
+    // the contracts of a schema that is in no project stay in either folder, and nobody asks for them
     if (what === 'swapped') {
       await scene.intact();
     } else {
@@ -297,8 +297,8 @@ describe.each(KINDS)('S-14 the tidying at the opening: %s', (kind) => {
   });
 });
 
-// The lists were taken on ea23468, before the ticket, by this very file; the opening has one `list` less since SSD-804. The other rows of S-24 (save, create, rename,
-// delete, contracts, "Start over", a new project) are typed in ../stale-project/journal.test.ts and root.test.ts.
+// The lists were recorded before the folder check existed; the opening now has one `list` less. Saves, creations,
+// renames, deletions, contracts and a new project are in ../stale-project/journal.test.ts and root.test.ts.
 describe('S-24 the calls to the disk in the own project', () => {
   it('opens the project', async () => {
     const scene = await createScene();

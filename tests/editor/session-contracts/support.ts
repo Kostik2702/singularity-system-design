@@ -1,5 +1,5 @@
-// SSD-476 CT-T4: a project session on ScriptedStorage(MemoryStorage), through the public Session API only.
-// Expectations in the suites are typed from architecture 3.2.6 / ux.md §2.5 by hand, never read from the code under test.
+// A project session on a scripted storage in memory, through the public session API only. Expectations in the suites
+// are typed by hand, never read from the code under test.
 import { vi } from 'vitest';
 import type { Contract } from '@/common/types/model/contracts/contract';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -47,12 +47,37 @@ export interface WorldOptions {
     | ((ids: { alpha: string; beta: string }) => ContractsFile | string);
   /** A second schema Beta. */
   beta?: boolean;
-  /** project.json lists Beta with the C file of Alpha as its schema file (С-20). */
+  /** project.json lists Beta with the contracts file of Alpha as its schema file. */
   conflict?: boolean;
 }
 
 function counted(count: number | undefined) {
   return count === undefined || count === 0 ? {} : { contractCount: count };
+}
+
+/** What lies at the C path of Alpha before the session starts. */
+function contractsBefore(options: WorldOptions, ids: { alpha: string; beta: string }) {
+  const { contracts: given, conflict = false } = options;
+
+  if (typeof given === 'function') {
+    return given(ids);
+  }
+
+  if (given !== undefined) {
+    return given;
+  }
+
+  return conflict ? null : docOf(ids.alpha);
+}
+
+function contractCountSum({ edges }: SchemaFile): number {
+  let sum = 0;
+
+  for (const edge of edges) {
+    sum += edge.contractCount ?? 0;
+  }
+
+  return sum;
 }
 
 export async function createWorld(options: WorldOptions = {}) {
@@ -101,7 +126,7 @@ export async function createWorld(options: WorldOptions = {}) {
   const contractsPath = storage.join(project.dir, contractsRelativePath);
 
   if (conflict) {
-    // Beta's schema file is moved onto the C path of Alpha (by hand or by an agent, К-01)
+    // Beta's schema file is moved onto the contracts path of Alpha, as a hand or an agent could do it
     const betaEntry = project.manifest.schemas.find((entry) => entry.id === betaId)!;
     const betaText = await storage.readText(storage.join(project.dir, betaEntry.file));
 
@@ -117,21 +142,7 @@ export async function createWorld(options: WorldOptions = {}) {
     );
   }
 
-  const givenContracts = () => {
-    if (options.contracts !== undefined) {
-      return options.contracts;
-    }
-
-    if (conflict) {
-      return null;
-    }
-
-    return docOf(alphaId);
-  };
-
-  const given = givenContracts();
-
-  const contracts = typeof given === 'function' ? given({ alpha: alphaId, beta: betaId }) : given;
+  const contracts = contractsBefore(options, { alpha: alphaId, beta: betaId });
 
   if (contracts !== null) {
     await storage.writeText(
@@ -154,11 +165,11 @@ export async function createWorld(options: WorldOptions = {}) {
   const open = () => session.getSnapshot().session!;
   /** Calls the session made (not the arrangement above). */
   const calls = (op?: string, match?: (path: string) => boolean) =>
-    storage.log
-      .slice(mark)
-      .filter(
-        (call) => (op === undefined || call.op === op) && (match === undefined || match(call.path)),
-      );
+    storage.log.slice(mark).filter((call) => {
+      const isOp = op === undefined || call.op === op;
+
+      return isOp && (match === undefined || match(call.path));
+    });
   const isContractsPath = (path: string) => path === contractsPath;
 
   return {
@@ -187,10 +198,7 @@ export async function createWorld(options: WorldOptions = {}) {
     /** A file changed outside the app: not through the session and not in the log. */
     putOutside: (text: string, path = contractsPath) => storage.inner.writeText(path, text),
     /** The sum of `contractCount` over the edges of the open schema (the index). */
-    indexSum: () =>
-      open()
-        .store.getState()
-        .schema.edges.reduce((sum, edge) => sum + (edge.contractCount ?? 0), 0),
+    indexSum: () => contractCountSum(open().store.getState().schema),
   };
 }
 

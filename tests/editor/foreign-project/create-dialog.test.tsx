@@ -1,5 +1,5 @@
-// SSD-799 (tester), S-18: another project comes into the folder while the application creates "Chat". The dialog keeps
-// the text it always had: the words about edits and "Save" have no place there.
+// Another project comes into the folder while "Chat" is created: the dialog keeps its usual text, with no words about
+// edits or "Save".
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { initI18n } from '@/i18n';

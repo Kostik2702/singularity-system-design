@@ -1,6 +1,5 @@
-// SSD-186 (tester): the bar that tells how many `layout` entries of nothing the opening of a schema left out.
-// Expectations are those of the scenarios S-1…S-11 of the ticket, typed by hand. The application itself over a
-// storage in memory. S-2 "a repeated edge" and "a language switch" are in tests/e2e/save/orphan-layout.spec.ts.
+// The bar that tells how many `layout` entries of nothing were left out when a schema opened, over a storage in memory.
+// A repeated edge and a language switch are in tests/e2e/save/orphan-layout.spec.ts.
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,27 +50,39 @@ interface Extra {
   nodes?: string[];
   edges?: string[];
   noteEdges?: number;
-  empty?: boolean;
-  unplaced?: boolean;
+  isEmpty?: boolean;
+  isUnplaced?: boolean;
 }
 
-function body(raw: Record<string, unknown>, extra: Extra): string {
-  const nodes: object[] = extra.empty
-    ? []
-    : [
-        { id: 'n_1', type: 'client', name: 'One' },
-        { id: 'n_2', type: 'service', name: 'Two' },
-      ];
-  const edges: object[] = extra.empty
-    ? []
-    : [{ id: 'e_1', type: 'http', from: { node: 'n_1' }, to: { node: 'n_2' } }];
-  const places: [string, string][] = extra.empty ? [] : [['n_1', '{"x":0,"y":0}']];
+/** The parts of a schema file: nodes, edges, the places of nodes and the routes of edges. */
+interface Sheet {
+  nodes: object[];
+  edges: object[];
+  places: [string, string][];
+  routes: [string, string][];
+}
 
-  if (!extra.empty && !extra.unplaced) {
+function twoNodes({ isUnplaced }: Extra): Sheet {
+  const places: [string, string][] = [['n_1', '{"x":0,"y":0}']];
+
+  if (!isUnplaced) {
     places.push(['n_2', '{"x":400,"y":0}']);
   }
 
-  const routes: [string, string][] = [];
+  return {
+    nodes: [
+      { id: 'n_1', type: 'client', name: 'One' },
+      { id: 'n_2', type: 'service', name: 'Two' },
+    ],
+    edges: [{ id: 'e_1', type: 'http', from: { node: 'n_1' }, to: { node: 'n_2' } }],
+    places,
+    routes: [],
+  };
+}
+
+function body(raw: Record<string, unknown>, extra: Extra): string {
+  const sheet = extra.isEmpty ? { nodes: [], edges: [], places: [], routes: [] } : twoNodes(extra);
+  const { nodes, edges, places, routes }: Sheet = sheet;
 
   if (extra.noteEdges) {
     nodes.push({ id: 'n_note', type: 'note', name: 'Memo' });
@@ -260,32 +271,43 @@ async function leave(stage: Stage) {
   await screen.findAllByTestId('project-row');
 }
 
+interface Counted {
+  nodes: number;
+  edges: number;
+  language: Language;
+  text: string;
+}
+
 describe('S-1 the bar names the number of entries', () => {
   const ids = (count: number, prefix: string) =>
     Array.from({ length: count }, (_, i) => `${prefix}${i}`);
 
-  it.each<[number, number, Language, string]>([
-    [1, 0, 'ru', 'убрана 1 запись '],
-    [1, 1, 'ru', 'убраны 2 записи '],
-    [3, 2, 'ru', 'убрано 5 записей '],
-    [1, 0, 'uk', 'прибрано 1 запис '],
-    [0, 2, 'uk', 'прибрано 2 записи '],
-    [3, 2, 'uk', 'прибрано 5 записів '],
-    [0, 1, 'en', 'removed 1 saved position '],
-    [2, 0, 'en', 'removed 2 saved positions '],
-    [3, 2, 'en', 'removed 5 saved positions '],
-  ])('%i node + %i edge entries, %s: «%s»', async (nodes, edges, language, text) => {
-    // the same id in both sections on the row 1+1
-    await open({ X: { nodes: ids(nodes, 'gone'), edges: ids(edges, 'gone') } }, { language });
-    await active('X');
-    expect(texts()).toEqual([expect.stringContaining(text)]);
-    const bar = yellow()[0]!;
+  const COUNTED: Counted[] = [
+    { nodes: 1, edges: 0, language: 'ru', text: 'убрана 1 запись ' },
+    { nodes: 1, edges: 1, language: 'ru', text: 'убраны 2 записи ' },
+    { nodes: 3, edges: 2, language: 'ru', text: 'убрано 5 записей ' },
+    { nodes: 1, edges: 0, language: 'uk', text: 'прибрано 1 запис ' },
+    { nodes: 0, edges: 2, language: 'uk', text: 'прибрано 2 записи ' },
+    { nodes: 3, edges: 2, language: 'uk', text: 'прибрано 5 записів ' },
+    { nodes: 0, edges: 1, language: 'en', text: 'removed 1 saved position ' },
+    { nodes: 2, edges: 0, language: 'en', text: 'removed 2 saved positions ' },
+    { nodes: 3, edges: 2, language: 'en', text: 'removed 5 saved positions ' },
+  ];
 
-    expect(bar.className).toContain('border-warning');
-    expect(bar.querySelectorAll('svg')).toHaveLength(2);
-    expect(within(bar).getByRole('button', { name: CLOSE[language] })).toBeTruthy();
-    expect(red()).toEqual([]);
-  });
+  for (const { nodes, edges, language, text } of COUNTED) {
+    it(`${nodes} node + ${edges} edge entries, ${language}: «${text}»`, async () => {
+      // the same id in both sections on the row 1+1
+      await open({ X: { nodes: ids(nodes, 'gone'), edges: ids(edges, 'gone') } }, { language });
+      await active('X');
+      expect(texts()).toEqual([expect.stringContaining(text)]);
+      const bar = yellow()[0]!;
+
+      expect(bar.className).toContain('border-warning');
+      expect(bar.querySelectorAll('svg')).toHaveLength(2);
+      expect(within(bar).getByRole('button', { name: CLOSE[language] })).toBeTruthy();
+      expect(red()).toEqual([]);
+    });
+  }
 });
 
 describe('S-2 other actions do not wipe the bar', () => {
@@ -394,7 +416,7 @@ describe('S-2 other actions do not wipe the bar', () => {
     await rename(stage, 'Y', 'Y2');
     await waitFor(() => expect(texts()).toHaveLength(2));
     stands();
-    // the bar of the lost schema is the lower one (G-10)
+    // the bar of the lost schema is the lower one
     expect(RECORDS.test(texts()[0]!)).toBe(true);
   });
 });
@@ -594,8 +616,8 @@ describe('S-9 no bar when there is nothing to tell', () => {
 
   it.each<[string, Extra]>([
     ['every entry has its node or edge', {}],
-    ['a node without an entry', { unplaced: true }],
-    ['an empty schema', { empty: true }],
+    ['a node without an entry', { isUnplaced: true }],
+    ['an empty schema', { isEmpty: true }],
   ])('%s', async (_, extra) => {
     const stage = await open({ X: extra, C: fixtureSchemaC });
 

@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-796 (tester): another program changes the shared file or project.json right before every single call an operation
-// makes to the storage: S-14 ... S-16, S-19 of the ticket, and a sweep over all the calls. No entry may be left out by
-// what an earlier read said, and no sheet may be lost. The moments where that is not kept are typed by hand: the change
-// comes between the last look and the write itself, the window every write of project.json has (SSD-789, SSD-799).
+// Another program changes the shared file or project.json before every storage call: no entry is left out on an earlier
+// read, no sheet is lost. Where that fails, between the last look and the write, is typed by hand.
 import { afterEach, describe, expect, it } from 'vitest';
 import { contractsOf, ok, toJsonText } from '@tests/storage/stale-project/support';
 import type { Op, Seed, Window, World } from '@tests/storage/stale-project/support';
@@ -40,10 +38,23 @@ function secondRead(one: Window, run: () => Promise<void>) {
 const TWO = 'schemas/x-2.json';
 
 describe('S-14 the owner changes between the two reads of one save of Y', () => {
-  it.each<[string, Seed, Seed, string, string[]]>([
-    ['Y, then X', SCHEMA_Y, SCHEMA_X, TWO, [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id]],
-    ['X, then Y', SCHEMA_X, SCHEMA_Y, SHARED, [SCHEMA_Z.id, SCHEMA_Y.id]],
-  ])('%s', async (_, first, then, file, left) => {
+  interface OwnerChange {
+    first: Seed;
+    then: Seed;
+    file: string;
+    left: string[];
+  }
+
+  it.each<[string, OwnerChange]>([
+    [
+      'Y, then X',
+      { first: SCHEMA_Y, then: SCHEMA_X, file: TWO, left: [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id] },
+    ],
+    [
+      'X, then Y',
+      { first: SCHEMA_X, then: SCHEMA_Y, file: SHARED, left: [SCHEMA_Z.id, SCHEMA_Y.id] },
+    ],
+  ])('%s', async (_, { first, then, file, left }) => {
     const world = await broken();
     const one = await world.open();
 
@@ -66,11 +77,20 @@ describe('S-14 the owner changes between the two reads of one save of Y', () => 
 });
 
 describe('S-15 the owner is there at the first read and gone at the second', () => {
-  it.each<[string, Act, boolean, string[]]>([
-    ['save Z', (one) => one.save(SCHEMA_Z.id, 'edit'), true, [SCHEMA_Z.file]],
-    ['rename Z', (one) => one.rename(SCHEMA_Z.id, 'New'), false, []],
-    ['create N', (one) => one.create('N'), false, ['schemas/n.json']],
-  ])('%s', async (_, act, marked, files) => {
+  interface OwnerGone {
+    act: Act;
+    isMarked: boolean;
+    files: string[];
+  }
+
+  it.each<[string, OwnerGone]>([
+    [
+      'save Z',
+      { act: (one) => one.save(SCHEMA_Z.id, 'edit'), isMarked: true, files: [SCHEMA_Z.file] },
+    ],
+    ['rename Z', { act: (one) => one.rename(SCHEMA_Z.id, 'New'), isMarked: false, files: [] }],
+    ['create N', { act: (one) => one.create('N'), isMarked: false, files: ['schemas/n.json'] }],
+  ])('%s', async (_, { act, isMarked, files }) => {
     const world = await broken();
     const one = await world.open();
     const before = await world.snap();
@@ -79,10 +99,10 @@ describe('S-15 the owner is there at the first read and gone at the second', () 
     const answer = await act(one);
 
     expect(answer).toMatchObject({ ok: false, error: { code: 'manifest_unreadable' } });
-    expect('isSchemaWritten' in (answer as unknown as { error: object }).error).toBe(marked);
+    expect('isSchemaWritten' in (answer as unknown as { error: object }).error).toBe(isMarked);
     expect(changedOf(before, await world.snap())).toEqual([...files, SHARED].sort());
 
-    if (marked) {
+    if (isMarked) {
       expect(await world.get(SCHEMA_Z.file)).toContain('"edit"');
     }
 
@@ -95,20 +115,22 @@ describe('S-15 the owner is there at the first read and gone at the second', () 
 });
 
 describe('S-16 a window from before the damage holds the schema that is left out', () => {
-  it.each<[string, Seed, Seed, string[]]>([
+  interface HeldBefore {
+    inside: Seed;
+    held: Seed;
+    left: string[];
+  }
+
+  it.each<[string, HeldBefore]>([
     [
       'Y is in the file, X in the window',
-      SCHEMA_Y,
-      SCHEMA_X,
-      [SCHEMA_Z.id, SCHEMA_Y.id, SCHEMA_X.id],
+      { inside: SCHEMA_Y, held: SCHEMA_X, left: [SCHEMA_Z.id, SCHEMA_Y.id, SCHEMA_X.id] },
     ],
     [
       'X is in the file, Y in the window',
-      SCHEMA_X,
-      SCHEMA_Y,
-      [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id],
+      { inside: SCHEMA_X, held: SCHEMA_Y, left: [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id] },
     ],
-  ])('%s: its edits are saved as a schema of their own', async (_, inside, held, left) => {
+  ])('%s: its edits are saved as a schema of their own', async (_, { inside, held, left }) => {
     const { world, one } = await openedBefore(held, inside);
     const answer = await one.save(held.id, 'edit');
 
@@ -215,8 +237,6 @@ describe('S-19 another project in the folder, with a shared file of its own', ()
   });
 });
 
-// ---- the sweep
-
 const SCHEMA_W = createSeed('sch_w', 'W');
 const OPS: Op[] = [
   'readText',
@@ -229,8 +249,14 @@ const OPS: Op[] = [
   'remove',
 ];
 
+interface Pass {
+  act: Act;
+  change: (at: World) => Promise<void>;
+  count: number;
+}
+
 /** Runs `act` with `change` made right before the `count`th call (0: never); gives the calls. */
-async function pass(world: World, act: Act, change: (at: World) => Promise<void>, count: number) {
+async function pass(world: World, { act, change, count }: Pass) {
   const one = await world.open();
   const calls: string[] = [];
 
@@ -293,13 +319,17 @@ describe.each(KINDS)('[%s] before every call', (kind) => {
       return world;
     };
 
-    const { calls: all } = await pass(await createWorld(), act, async () => {}, 0);
+    const { calls: all } = await pass(await createWorld(), {
+      act,
+      change: async () => {},
+      count: 0,
+    });
     const [lost, out]: [string[], string[]] = [[], []];
 
     for (let index = 1; index <= all.length; index += 1) {
       const world = await createWorld();
       const was = await world.get('project.json');
-      const { calls } = await pass(world, act, (at) => put(at, SCHEMA_X), index);
+      const { calls } = await pass(world, { act, change: (at) => put(at, SCHEMA_X), count: index });
       const at = calls[index - 1]!;
       const files = Object.values(await world.snap());
 
@@ -307,14 +337,16 @@ describe.each(KINDS)('[%s] before every call', (kind) => {
         lost.push(at);
       }
 
-      if (
-        !(await world.entries()).some((entry) => entry.id === SCHEMA_X.id && entry.file === SHARED)
-      ) {
+      const entries = await world.entries();
+
+      if (!entries.some((entry) => entry.id === SCHEMA_X.id && entry.file === SHARED)) {
         out.push(`${index} ${at}`);
       }
 
       // refused: project.json is as it was; written: never with two entries of one file
-      if ((await world.get('project.json')) !== was) {
+      const now = await world.get('project.json');
+
+      if (now !== was) {
         await onePathEach(world);
       }
 
@@ -344,16 +376,22 @@ describe.each(KINDS)('[%s] before every call', (kind) => {
       await world.edit(() => [...now, entryOf(SCHEMA_W)] as never);
     };
 
-    const { calls: all } = await pass(await broken({ kind }), act, async () => {}, 0);
+    const { calls: all } = await pass(await broken({ kind }), {
+      act,
+      change: async () => {},
+      count: 0,
+    });
     const out: string[] = [];
 
     for (let index = 1; index <= all.length; index += 1) {
       const world = await broken({ kind });
-      const { calls, answer } = await pass(world, act, change, index);
+      const { calls, answer } = await pass(world, { act, change, count: index });
 
       expect(answer.ok, calls[index - 1]).toBe(true);
 
-      if (!(await ids(world)).includes(SCHEMA_W.id)) {
+      const listed = await ids(world);
+
+      if (!listed.includes(SCHEMA_W.id)) {
         out.push(`${index} ${calls[index - 1]}`);
       }
 

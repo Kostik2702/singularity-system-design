@@ -1,6 +1,5 @@
-// SSD-958 (tester): a button held on the sheet while a name, a deletion of another schema or a creation is confirmed by a
-// key, through the session. X is open; Y and Beta are the other schemas, Zulu is created. Expectations come from
-// FR-1…FR-4, NFR-1, G-1…G-8 and the scenarios S-3…S-6, S-8, S-9 of the ticket.
+// A button held on the sheet while a key confirms a name, a deletion of another schema or a creation, through the
+// session. X is open; Y and Beta are the other schemas, Zulu is created.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { A, CONTRACTS_PATH_X, calm, createWorld, type World } from './support';
 import { mountMouse, type Mouse } from './sheet-press';
@@ -256,7 +255,7 @@ describe('S-8: autosave off, X is changed, a creation with a node in hand', () =
     world.session.answerLeave(answer);
     await calm();
     expect(live(world)).toBe(true);
-    // NFR-1: the new schema is on the disk before the release
+    // the new schema is on the disk before the release
     expect((await world.onDisk()).includes('Zulu')).toBe(made);
     await mouse.up({ drop: () => world.addNode('moved') });
     await calm();

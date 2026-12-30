@@ -1,6 +1,5 @@
 // @vitest-environment node
-// SSD-796 (tester): what a project with several entries of one schema file opens as, and when it does not. Scenarios
-// S-1 ... S-6 and the storage part of S-9 of the ticket.
+// What a project with several entries of one schema file opens as, and when it does not open.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProjectOpenResult, ProjectListing } from '@/common/types/storage/project';
 import { listProjects, openProject } from '@/storage/projects';
@@ -52,12 +51,18 @@ function readsInSchemas(tap: Tap): string[] {
 }
 
 describe.each(KINDS)('%s', (kind) => {
-  it.each<[string, Seed, Seed[], Seed]>([
-    ['Y', SCHEMA_Y, [SCHEMA_Z, SCHEMA_Y], SCHEMA_X],
-    ['X', SCHEMA_X, [SCHEMA_X, SCHEMA_Z], SCHEMA_Y],
+  interface SheetInFile {
+    inside: Seed;
+    left: Seed[];
+    out: Seed;
+  }
+
+  it.each<[string, SheetInFile]>([
+    ['Y', { inside: SCHEMA_Y, left: [SCHEMA_Z, SCHEMA_Y], out: SCHEMA_X }],
+    ['X', { inside: SCHEMA_X, left: [SCHEMA_X, SCHEMA_Z], out: SCHEMA_Y }],
   ])(
     'S-1 the sheet of %s is in the file: its entry stays in its place',
-    async (_, inside, left, out) => {
+    async (_, { inside, left, out }) => {
       const world = await broken({ kind, inside });
 
       await putContracts(world, inside);
@@ -173,41 +178,63 @@ describe('S-2 more entries and more shared files', () => {
     createSeed('sch_b', 'B', 'schemas/a.json'),
   ];
 
-  it.each<[string, readonly Seed[], string[], object[]]>([
+  interface SharedEntries {
+    entries: readonly Seed[];
+    left: string[];
+    shared: object[];
+  }
+
+  it.each<[string, SharedEntries]>([
     [
       'three of one file, the owner in the middle',
-      [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, schemaW],
-      [SCHEMA_Y.id, SCHEMA_Z.id],
-      [{ file: SHARED, kept: SCHEMA_Y.name, removed: [SCHEMA_X.name, schemaW.name] }],
+      {
+        entries: [SCHEMA_X, SCHEMA_Y, SCHEMA_Z, schemaW],
+        left: [SCHEMA_Y.id, SCHEMA_Z.id],
+        shared: [{ file: SHARED, kept: SCHEMA_Y.name, removed: [SCHEMA_X.name, schemaW.name] }],
+      },
     ],
     [
       'two files of two entries each, mixed',
-      [schemaA, SCHEMA_X, SCHEMA_Z, schemaB, SCHEMA_Y],
-      [SCHEMA_Z.id, schemaB.id, SCHEMA_Y.id],
-      [
-        { file: schemaA.file, kept: 'B', removed: ['A'] },
-        { file: SHARED, kept: SCHEMA_Y.name, removed: [SCHEMA_X.name] },
-      ],
+      {
+        entries: [schemaA, SCHEMA_X, SCHEMA_Z, schemaB, SCHEMA_Y],
+        left: [SCHEMA_Z.id, schemaB.id, SCHEMA_Y.id],
+        shared: [
+          { file: schemaA.file, kept: 'B', removed: ['A'] },
+          { file: SHARED, kept: SCHEMA_Y.name, removed: [SCHEMA_X.name] },
+        ],
+      },
     ],
     [
       'X and Y of one name',
-      [{ ...SCHEMA_X, name: SCHEMA_Y.name }, SCHEMA_Z, SCHEMA_Y],
-      [SCHEMA_Z.id, SCHEMA_Y.id],
-      [{ file: SHARED, kept: SCHEMA_Y.name, removed: [SCHEMA_Y.name] }],
+      {
+        entries: [{ ...SCHEMA_X, name: SCHEMA_Y.name }, SCHEMA_Z, SCHEMA_Y],
+        left: [SCHEMA_Z.id, SCHEMA_Y.id],
+        shared: [{ file: SHARED, kept: SCHEMA_Y.name, removed: [SCHEMA_Y.name] }],
+      },
     ],
     [
       'X and Y of x.json and W of X.json',
-      [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, { ...schemaW, file: 'schemas/X.json' }],
-      [SCHEMA_Z.id, SCHEMA_Y.id, schemaW.id],
-      [{ file: SHARED, kept: SCHEMA_Y.name, removed: [SCHEMA_X.name] }],
+      {
+        entries: [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, { ...schemaW, file: 'schemas/X.json' }],
+        left: [SCHEMA_Z.id, SCHEMA_Y.id, schemaW.id],
+        shared: [{ file: SHARED, kept: SCHEMA_Y.name, removed: [SCHEMA_X.name] }],
+      },
     ],
     [
       'twenty of one file, the owner the last',
-      [...many(19, SCHEMA_X), SCHEMA_Y, SCHEMA_Z],
-      [SCHEMA_Y.id, SCHEMA_Z.id],
-      [{ file: SHARED, kept: SCHEMA_Y.name, removed: many(19, SCHEMA_X).map((seed) => seed.name) }],
+      {
+        entries: [...many(19, SCHEMA_X), SCHEMA_Y, SCHEMA_Z],
+        left: [SCHEMA_Y.id, SCHEMA_Z.id],
+        shared: [
+          {
+            file: SHARED,
+            kept: SCHEMA_Y.name,
+            removed: many(19, SCHEMA_X).map((seed) => seed.name),
+          },
+        ],
+      },
     ],
-  ])('%s', async (_, entries, left, shared) => {
+  ])('%s', async (_, { entries, left, shared }) => {
     const world = await broken({ entries });
 
     if (entries.includes(schemaA)) {
@@ -353,59 +380,88 @@ describe('S-6 a shared file beside another damage is not repaired', () => {
     world.put('project.json', toJsonText(change(await world.raw())));
   const OUT = 'schemas/../x.json';
 
-  it.each<[string, readonly Seed[], ((world: World) => Promise<unknown>) | null, string]>([
-    ['the entry of Y twice', [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, SCHEMA_Y], null, 'corrupt'],
+  interface RefusedProject {
+    entries: readonly Seed[];
+    arrange: ((world: World) => Promise<unknown>) | null;
+    code: string;
+  }
+
+  it.each<[string, RefusedProject]>([
+    [
+      'the entry of Y twice',
+      { entries: [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, SCHEMA_Y], arrange: null, code: 'corrupt' },
+    ],
     [
       'a second entry of Z with another file',
-      [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, { ...SCHEMA_Z, file: 'schemas/z2.json' }],
-      null,
-      'corrupt',
+      {
+        entries: [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, { ...SCHEMA_Z, file: 'schemas/z2.json' }],
+        arrange: null,
+        code: 'corrupt',
+      },
     ],
     [
       'an entry with the id `constructor`',
-      [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, createSeed('constructor', 'C')],
-      null,
-      'corrupt',
+      {
+        entries: [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, createSeed('constructor', 'C')],
+        arrange: null,
+        code: 'corrupt',
+      },
     ],
     [
       'the key `__proto__` in the root',
-      [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],
-      async (world) =>
-        world.put(
-          'project.json',
-          (await world.get('project.json')).replace('{', '{"__proto__":{"a":1},'),
-        ),
-      'corrupt',
+      {
+        entries: [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],
+        arrange: async (world) =>
+          world.put(
+            'project.json',
+            (await world.get('project.json')).replace('{', '{"__proto__":{"a":1},'),
+          ),
+        code: 'corrupt',
+      },
     ],
     [
       'an entry without `name`',
-      [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],
-      (world) =>
-        raw(world, (all) => ({
-          ...all,
-          schemas: [...(all.schemas as object[]), { id: 'sch_n', file: 'schemas/n.json' }],
-        }))(),
-      'corrupt',
+      {
+        entries: [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],
+        arrange: (world) =>
+          raw(world, (all) => ({
+            ...all,
+            schemas: [...(all.schemas as object[]), { id: 'sch_n', file: 'schemas/n.json' }],
+          }))(),
+        code: 'corrupt',
+      },
     ],
     [
       'a newer `formatVersion`',
-      [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],
-      (world) => raw(world, (all) => ({ ...all, formatVersion: 99 }))(),
-      'newer_version',
+      {
+        entries: [SCHEMA_X, SCHEMA_Z, SCHEMA_Y],
+        arrange: (world) => raw(world, (all) => ({ ...all, formatVersion: 99 }))(),
+        code: 'newer_version',
+      },
     ],
     [
       'the path leads out of schemas/',
-      [{ ...SCHEMA_X, file: OUT }, SCHEMA_Z, { ...SCHEMA_Y, file: OUT }],
-      null,
-      'corrupt',
+      {
+        entries: [{ ...SCHEMA_X, file: OUT }, SCHEMA_Z, { ...SCHEMA_Y, file: OUT }],
+        arrange: null,
+        code: 'corrupt',
+      },
     ],
     [
       'the path of the second shared file leads out of schemas/',
-      [SCHEMA_X, SCHEMA_Z, SCHEMA_Y, createSeed('sch_a', 'A', OUT), createSeed('sch_b', 'B', OUT)],
-      null,
-      'corrupt',
+      {
+        entries: [
+          SCHEMA_X,
+          SCHEMA_Z,
+          SCHEMA_Y,
+          createSeed('sch_a', 'A', OUT),
+          createSeed('sch_b', 'B', OUT),
+        ],
+        arrange: null,
+        code: 'corrupt',
+      },
     ],
-  ])('%s', async (_, entries, arrange, code) => {
+  ])('%s', async (_, { entries, arrange, code }) => {
     const world = await broken({ entries: [SCHEMA_X, SCHEMA_Z, SCHEMA_Y] });
 
     await world.put('x.json', sheet(SCHEMA_Y));
@@ -460,6 +516,6 @@ it('S-9 the list: the broken project keeps its place by date, with the schemas t
     ['Proj', 3],
     ['Older', 0],
   ]);
-  // S-10: neither the list nor the opening writes
+  // neither the list nor the opening writes
   expect(await world.raw()).toMatchObject({ schemas: { length: 5 } });
 });

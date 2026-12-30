@@ -1,8 +1,6 @@
 // @vitest-environment node
-// SSD-799 (tester): the folder is swapped right before every single call an operation makes to the storage, one call
-// after another. What must hold is said by the order of the calls alone: once the window has read the project.json of
-// the other project, it changes nothing there. What was already under way when the folder went is typed in by hand
-// (`UNDER_WAY`): the accepted limits of Р-31, and nothing else may appear among them.
+// The folder is swapped before every storage call of an operation. Once the window has read the project.json of the
+// other project, it changes nothing there; what was under way is typed by hand in `UNDER_WAY`.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { createProject, openProject } from '@/storage/projects';
@@ -60,7 +58,9 @@ function numbered(inner: StorageAdapter, count: number, run: () => Promise<void>
 function moved(scene: Scene) {
   return async () => {
     // the third program works in the folder of the window only
-    if ((await scene.world.raw()).id !== 'prj_1') {
+    const { id } = await scene.world.raw();
+
+    if (id !== 'prj_1') {
       return;
     }
 
@@ -102,10 +102,8 @@ const CASES: Record<string, Case> = {
 };
 
 /**
- * By the call the swap came before: how the operation ended and the files of the other project that differ after it.
- * Every line is one of: the file the operation was about to write when the folder went (Р-31); project.json written
- * after its last reading (Р-31); the files of a deleted schema, whose names the other project has too (Р-31). Its
- * contracts name another schema and stay (SSD-804), unless the removal was decided before the folder went.
+ * Per call the swap came before: the outcome and the files that differ. Accepted: the file about to be written,
+ * project.json after its last reading, files of a deleted schema (its contracts name another schema and stay).
  */
 const UNDER_WAY: Record<string, Record<string, string[]>> = {
   'saves X': {
@@ -243,6 +241,45 @@ async function pass(kind: Kind, one: Case, count: number) {
   return { scene, calls: calls.map((call) => call.replace(`${scene.dir}/`, '')), answer };
 }
 
+interface Passed {
+  label: string;
+  where: string;
+}
+
+interface Seen extends Passed {
+  answer: Awaited<ReturnType<typeof pass>>['answer'];
+  differs: string[];
+  later: string[];
+}
+
+/** The swap was seen: the refusal, not one change after that reading, the other project.json as it was. */
+function expectRefused({ label, where, answer, differs, later }: Seen) {
+  expect(answer, where).toMatchObject({ ok: false, error: { code: 'project_mismatch' } });
+  expect(
+    later.filter((call) => CHANGES.test(call)),
+    where,
+  ).toEqual([]);
+  expect(differs, where).not.toContain(MANIFEST);
+
+  if (label.includes('contracts')) {
+    expect(answer.isWritten, where).toBe(false);
+  }
+}
+
+/** "Written" is true of the folder of the window. */
+async function expectTrulyWritten(
+  scene: Awaited<ReturnType<typeof createScene>>,
+  { label, where }: Passed,
+) {
+  const old = await treeOf(scene.inner, scene.aside);
+  const files = Object.entries(old).filter(([key]) => key.endsWith('.contracts.json'));
+  const doc = label.startsWith('starts') ? '"edges": {}' : '/edit';
+  const isThere = files.some(([, body]) => body.includes(doc) && body.includes(SCHEMA_X.id));
+  const isOfSchemaZ = label.includes('of Z') && files.some(([, body]) => body.includes('/edit'));
+
+  expect(isThere || isOfSchemaZ, where).toBe(true);
+}
+
 describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
   it.each(Object.keys(CASES))('%s', async (label) => {
     const total = (await pass(kind, CASES[label]!, 0)).calls.length;
@@ -257,29 +294,11 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       const differs = changed(scene.theirs, await scene.now());
 
       if (seen >= 0) {
-        // it was seen: the refusal, not one change after that reading, the other project.json as it was
-        expect(answer, where).toMatchObject({ ok: false, error: { code: 'project_mismatch' } });
-        expect(
-          calls.slice(seen + 1).filter((call) => CHANGES.test(call)),
-          where,
-        ).toEqual([]);
-        expect(differs, where).not.toContain(MANIFEST);
-
-        if (label.includes('contracts')) {
-          expect(answer.isWritten, where).toBe(false);
-        }
+        expectRefused({ label, where, answer, differs, later: calls.slice(seen + 1) });
       }
 
       if (label.includes('contracts') && (answer.ok || answer.isWritten)) {
-        // "written" is true of the folder of the window
-        const old = await treeOf(scene.inner, scene.aside);
-        const files = Object.entries(old).filter(([key]) => key.endsWith('.contracts.json'));
-        const doc = label.startsWith('starts') ? '"edges": {}' : '/edit';
-        const lies = files.some(([, body]) => body.includes(doc) && body.includes(SCHEMA_X.id));
-        const ofSchemaZ =
-          label.includes('of Z') && files.some(([, body]) => body.includes('/edit'));
-
-        expect(lies || ofSchemaZ, where).toBe(true);
+        await expectTrulyWritten(scene, { label, where });
       }
 
       // the number of a file is asked for on the disk only; what follows such a call is the same as after the next one
@@ -297,7 +316,9 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       const chat = inner.join(root, 'chat');
       const tree = theirTree();
       const { storage, calls } = numbered(inner, count, async () => {
-        if (await inner.exists(chat)) {
+        const isMade = await inner.exists(chat);
+
+        if (isMade) {
           await moveDir(inner, chat, inner.join(root, 'aside'));
         }
 
@@ -321,7 +342,7 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       ];
     }
 
-    // the project under creation goes to the next name, is refused, or (Р-31) was past its last reading
+    // the project under creation goes to the next name, is refused, or was past its last reading
     expect(under).toEqual({
       '1 mkdir ': ['chat-2'],
       '2 list ': ['chat-2'],
@@ -362,7 +383,7 @@ describe.each(KINDS)('%s: the folder is swapped before every call', (kind) => {
       }
     }
 
-    // SSD-804: the opening changes no contracts file, in whichever folder
+    // the opening changes no contracts file, in whichever folder
     expect(under).toEqual({});
   });
 });

@@ -1,6 +1,5 @@
-// SSD-796 (tester): what the person sees when project.json had several entries of one schema file: the list of projects,
-// the yellow bar, its close button and the focus after it. The application itself over a storage in memory. The texts are
-// those the owner approved on 25.12 (SSD-836, T-1), typed by hand; the scenarios are those of the ticket.
+// What the person sees when project.json had several entries of one schema file: the list, the yellow bar, its close
+// button and the focus after it, over a storage in memory. The approved texts are typed by hand.
 import { act, cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -61,7 +60,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 type Language = 'ru' | 'en' | 'uk';
-/** T-1 of SSD-836. */
+/** The approved text of the bar. */
 const BAR: Record<Language, (file: string, kept: string, names: string) => string> = {
   ru: (file, kept, names) =>
     `В project.json на файл ${file} указывало несколько схем. Оставлена «${kept}»: в файле лежит она. Убрано из списка: ${names}. Файл схемы не изменён; project.json исправится при следующем сохранении.`,
@@ -349,20 +348,22 @@ it('S-13 the rename is refused: the common error beside the bar, and the bar at 
   expect(bars()).toEqual([USUAL]);
 });
 
-it.each<[string, Seed, Seed, string[]]>([
+interface HeldCase {
+  inside: Seed;
+  held: Seed;
+  left: string[];
+}
+
+it.each<[string, HeldCase]>([
   [
     'Y is in the file, X in the window',
-    SCHEMA_Y,
-    SCHEMA_X,
-    [SCHEMA_Z.id, SCHEMA_Y.id, SCHEMA_X.id],
+    { inside: SCHEMA_Y, held: SCHEMA_X, left: [SCHEMA_Z.id, SCHEMA_Y.id, SCHEMA_X.id] },
   ],
   [
     'X is in the file, Y in the window',
-    SCHEMA_X,
-    SCHEMA_Y,
-    [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id],
+    { inside: SCHEMA_X, held: SCHEMA_Y, left: [SCHEMA_X.id, SCHEMA_Z.id, SCHEMA_Y.id] },
   ],
-])('S-16 %s: the edits go to a schema of their own', async (_, inside, held, left) => {
+])('S-16 %s: the edits go to a schema of their own', async (_, { inside, held, left }) => {
   const { world, user } = await open({
     entries: held === SCHEMA_X ? [SCHEMA_X, SCHEMA_Z] : [SCHEMA_Z, SCHEMA_Y],
     inside: held,
@@ -396,8 +397,9 @@ it('S-18 the contracts of Y beside the sheet of X: not shown, then in a copy tol
   await contracts(user);
   expect(screen.getByTestId('contracts-view').textContent).not.toContain('/of/other');
   expect(bars()).toEqual([bar]);
-  expect(await bytesAt(world, 'schemas/x.contracts.json')).toBe(latin(theirs));
-  expect(await copies(world)).toEqual([]);
+  const beside = await bytesAt(world, 'schemas/x.contracts.json');
+
+  expect({ beside, copies: await copies(world) }).toEqual({ beside: latin(theirs), copies: [] });
   const add = (id: string) =>
     act(() => {
       probe.store!.getState().dispatch({

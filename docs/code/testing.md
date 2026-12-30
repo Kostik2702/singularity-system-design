@@ -273,3 +273,23 @@ is the measure of the columns: the table adds no shift to the description beyond
 The growth allowed to the other columns includes `freed`: a description narrower than a one-line field gives its place
 to the neighbours, but no more than the difference of their minimums. Otherwise a description squeezed by a grown
 neighbour would itself justify that growth.
+
+## tests/editor/held: random runs
+
+`random.test.ts` presses, confirms and chooses at random over a disk where any call may stop or be refused. A run is
+fixed by its seed: the trace in a failure message is what the seed did. Counters say how often the runs met what they are
+for; a counter under its threshold means the runs no longer reach that case. The sets of runs hold that:
+
+- creation and queue: everything confirmed is carried out once, in the order of the presses, or its failure is told;
+  the new schema is not opened over what is begun or confirmed; the latest way out goes last; one chosen before a
+  failure does not go, one chosen after it does.
+- unsaved changes (autosave off or cannot write): every change is on the screen or on the disk, or the user has answered
+  "Don't save" to the question about it.
+- gesture on the sheet: while the button is held X stays open and takes the change; the change is on the screen or on
+  the disk, or given up by "Don't save"; nothing is written unasked with autosave off; the last way out is reached. A
+  button held beside the sheet keeps nobody. A write started by a key during the wait is waited for, so a question never
+  stands over a write under way, nor over a schema with nothing unsaved.
+- operations under a gesture (names, deletions and a creation confirmed by keys): while a button is held and the open
+  schema is not to be deleted, X is open and takes the mouse; with no button the sheet is closed under an operation that
+  X was not changed under; what the gesture has put into X is on the disk at the end; the new schema is open exactly
+  when nothing changed X.
