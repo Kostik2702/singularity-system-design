@@ -1,5 +1,5 @@
-// SSD-733: the REAL handler of the button "Reverse" (useSessionCommands.reverseEdge) over a session on the real disk,
-// with a count of the reads of the C file.
+// The real handler of the button "Reverse" (useSessionCommands.reverseEdge) over a session on the real disk, with a
+// count of the reads of the contracts file.
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';

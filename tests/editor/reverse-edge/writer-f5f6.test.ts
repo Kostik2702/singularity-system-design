@@ -1,7 +1,5 @@
-// SSD-733 E: transferred from the SSD-742c acceptance copy (tests/editor/ssd742c-writer-f5f6.test.ts) without changing the oracles.
-// SSD-742c unit level with the real store and history: F5/F6 of SSD-729 (return 2).
-// Oracles: architecture.md С-27 / 7.6 (half = saved C after a linked step, saved S before it); lead decision Q2:
-// the dirtiness of C follows the disk. A store whose epoch changed or whose contracts are not ready gets no mark.
+// Contracts dirtiness after a reversal, on the real store and history: half-saved means contracts saved after a linked
+// step or schema saved before it, and follows the disk. A store of a new epoch or unready contracts gets no mark.
 import { describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { contractsSchema, readyStore } from '@/editor/core/test-support';
@@ -101,8 +99,12 @@ function setup() {
   };
 }
 
+class StampError extends Error {
+  readonly hasWrittenContracts = true;
+}
+
 function stamp() {
-  return Object.assign(new Error('stamp'), { hasWrittenContracts: true });
+  return new StampError('stamp');
 }
 
 describe('SSD-742c writer F5/F6', () => {

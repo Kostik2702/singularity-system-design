@@ -1,19 +1,18 @@
-// SSD-822 (tester): a way out and the close of the window over a reversal that waits for the contracts. The project
-// session, the guard of the window and the hook of the sheet are the real ones; only the storage is scripted.
+// A way out and the close of the window over a reversal that waits for the contracts. The project session, the guard of
+// the window and the hook of the sheet are the real ones; only the storage is scripted.
 import { act, render } from '@testing-library/react';
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { expect, vi } from 'vitest';
 import { createCloseGuard } from '@/app/close-guard';
-import type { ProjectSession } from '@/common/types/features/editor/project-session';
 import type { SchemaEdge } from '@/common/types/model/schema/schema';
 import { EditorProvider } from '@/editor';
 import { createProjectSession } from '@/features/editor/screen/project-session';
-import { useReversalGate, useSessionCommands } from '@/features/editor/screen/use-session-commands';
 import { blankSchema } from '@/model/fixtures';
 import { MemoryStorage } from '@/storage/adapters/memory/memory-storage';
 import { contractsFileOf, createProject, createSchema, saveSchema } from '@/storage/projects';
 import { unwrap } from '@/storage/testing/results';
 import { ScriptedStorage } from '@/storage/testing/scripted-storage';
+import { CommandsOf, type Commands, type SheetProps } from './leave-wait-commands';
 
 function fixedNow() {
   return new Date(2020, 0, 2, 12);
@@ -71,31 +70,6 @@ export function contractsText(schemaId: string, patch: object = {}, file: object
     },
     ...file,
   })}\n`;
-}
-
-type Commands = ReturnType<typeof useSessionCommands>;
-interface SheetProps {
-  model: ProjectSession;
-  /** The commands of the open sheet as they are after every draw. */
-  onCommands(commands: Commands): void;
-}
-
-function CommandsOf({ model, onCommands }: SheetProps) {
-  const session = model.getSnapshot().session!;
-  const reversal = useReversalGate();
-  const commands = useSessionCommands({
-    session,
-    isBusy: model.getSnapshot().isBusy,
-    report: model.report,
-    canvas: { screenToSheet: (point) => point },
-    sheetRef: { current: null },
-    measureCorner: () => (corner) => corner,
-    reversal,
-  });
-
-  useLayoutEffect(() => onCommands(commands));
-
-  return null;
 }
 
 /** The sheet as the screen mounts it: one for every opening of a schema, gone with it. */
@@ -240,8 +214,12 @@ export async function stand(options: Options = {}) {
     storage.log
       .slice(from)
       .map((call) => `${call.op} ${call.path.slice(project.dir.length + 1) || '.'}`);
-  const text = async (path: string) =>
-    (await storage.inner.exists(path)) ? await storage.inner.readText(path) : null;
+  const text = async (path: string) => {
+    const isThere = await storage.inner.exists(path);
+
+    return isThere ? await storage.inner.readText(path) : null;
+  };
+
   const files = async () => ({
     schema: await text(paths.schema),
     contracts: await text(paths.contracts),
@@ -425,7 +403,6 @@ const WAYS: Record<Way, { go(rig: Stand): void; taken(rig: Stand): boolean }> = 
 
 export const ALL_WAYS = Object.keys(WAYS) as Way[];
 
-/** Parks the next write of the file. */
 export function holdWrite(rig: Stand, path: string) {
   return rig.storage.hold('writeText', (filePath) => filePath === path);
 }

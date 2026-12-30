@@ -1,7 +1,6 @@
-// SSD-733 B: the matrix of the states of C at the click "Reverse" (architecture.md 3.5 table, reports/SSD-722.md §2
-// with the Q5 amendment: C is read always when the file is there) through the REAL handler of the button
-// (useSessionCommands.reverseEdge) over a session on the REAL disk. A refusal changes nothing: S and C bytes stay,
-// nothing is unsaved, a Save writes neither file.
+// Every state of the contracts file at the click "Reverse", through the real handler over a session on the real disk:
+// the file is read whenever it is there, and a refusal changes no bytes, leaves nothing unsaved, and Save writes
+// nothing.
 import { promises as fs } from 'node:fs';
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -78,7 +77,7 @@ async function untouched(
 
 describe('B: the states of C at the click, one by one, on the real disk', () => {
   it('M1 ready, the edge has records: two-part step, held; Save writes C then S, the pair reversed', async () => {
-    const { world, report, click } = await setup({ enter: true });
+    const { world, report, click } = await setup({ isEntered: true });
 
     await click('in');
     expect({ in: ends(world, 'in'), c: docDir(world), refusals: refusals(report) }).toEqual({
@@ -99,7 +98,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   });
 
   it('M2 ready, the edge has no records: a schema-only step; Save writes S, the C bytes stay', async () => {
-    const { world, report, click } = await setup({ enter: true });
+    const { world, report, click } = await setup({ isEntered: true });
     const contractsBefore = (await bytes(world)).contracts;
 
     await click('plain');
@@ -119,7 +118,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   });
 
   it('M3 unloaded, index > 0: the loader reads C, two-part step, C is held (FR-134); Save -> reversed pair', async () => {
-    const { world, report, click, reads } = await setup({ enter: false });
+    const { world, report, click, reads } = await setup({ isEntered: false });
 
     expect(stateOf(world).contracts.kind).toBe('unloaded');
     await click('in');
@@ -139,7 +138,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   });
 
   it('M4 unloaded, index 0, no records (Q5): C IS read, a schema-only step, C released by В-4; C bytes stay', async () => {
-    const { world, report, click, reads } = await setup({ enter: false });
+    const { world, report, click, reads } = await setup({ isEntered: false });
     const contractsBefore = (await bytes(world)).contracts;
 
     await click('plain');
@@ -167,7 +166,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
       edges: schema.edges.map((edge) => (edge.id === 'in' ? { ...edge, contractCount: 0 } : edge)),
     });
     const { world, report, click } = await setup({
-      enter: false,
+      isEntered: false,
       before: async ({ schemaAbsolutePath }) => {
         // the index of `in` in S is wrong (0) while C keeps its record: the file is edited from outside
         const schema = JSON.parse(await fs.readFile(schemaAbsolutePath, 'utf8')) as SchemaFile;
@@ -223,7 +222,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
 
   for (const [code, before, notice] of blocked) {
     it(`M6 blocked ${code}: refused for an edge with records AND without (Q5); S and C bytes untouched`, async () => {
-      const { world, report, click } = await setup({ enter: false, before });
+      const { world, report, click } = await setup({ isEntered: false, before });
       const bytesBefore = await bytes(world);
 
       await click('in');
@@ -242,7 +241,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
   }
 
   it('M8 blocked corrupt: every click is a new read (blocked -> loading); still blocked -> refused', async () => {
-    const { world, click, reads } = await setup({ enter: false, before: blocked[0]![1] });
+    const { world, click, reads } = await setup({ isEntered: false, before: blocked[0]![1] });
 
     await click('in');
     await click('in');
@@ -254,7 +253,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
 
   it('M9 no C file, index > 0 (missing): refused, no C file appears, S untouched', async () => {
     const { world, report, click } = await setup({
-      enter: false,
+      isEntered: false,
       before: async ({ contractsAbsolutePath }) => fs.rm(contractsAbsolutePath),
     });
     const schemaBefore = await fs.readFile(world.schemaAbsolutePath, 'utf8');
@@ -276,7 +275,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
         return copy;
       }),
     });
-    const { world, report, click } = await setup({ enter: false, doc: null, schema: noIndex });
+    const { world, report, click } = await setup({ isEntered: false, doc: null, schema: noIndex });
 
     await click('plain');
     expect({
@@ -295,7 +294,7 @@ describe('B: the states of C at the click, one by one, on the real disk', () => 
       ...doc,
       edges: { ...doc.edges, in: [{ id: 'u1', form: 'telepathy', name: 'X' } as never] },
     });
-    const { world, report, click } = await setup({ enter: false, doc: unknown });
+    const { world, report, click } = await setup({ isEntered: false, doc: unknown });
     const bytesBefore = await bytes(world);
 
     await click('in');

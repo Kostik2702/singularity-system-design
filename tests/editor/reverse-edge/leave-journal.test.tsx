@@ -1,5 +1,5 @@
-// SSD-822 (tester), S-23 and NFR-1: no reversal waits, and a way out and the close of the window make the calls they
-// made before the ticket. The journals were taken by this very file on e271130, the commit before the change.
+// With no reversal waiting, a way out and the close of the window make the same calls as before the wait existed: the
+// journals were recorded by this very file on commit e271130.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { calm, contractsText, stand, type Stand } from './leave-wait';

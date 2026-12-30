@@ -1,9 +1,6 @@
-// SSD-752 (DEFECT_CATALOG №5, prototype keys) for the reversal of a link on the REAL disk through the session.
-// Facts of the model (src/model/ids.ts, SSD-190): ids `__proto__`, `constructor`, `prototype` are RESERVED — a file
-// holding one is refused on load (corrupt, reserved_id) and a command with one is refused. Other Object.prototype
-// names (`toString`, `valueOf`, `hasOwnProperty`, `__defineGetter__`) are ordinary ids.
-// Oracles are hand-computed (FR-138): edge X (orders -> billing, forward) reversed gives S: from.node 'billing',
-// C: X[0].direction 'backward'; the pair agrees when both or neither flipped (С-27).
+// Prototype keys as ids when a link is reversed, on the real disk: `__proto__`, `constructor`, `prototype` are reserved
+// (src/model/ids.ts) and refused; `toString` and the like are ordinary. Schema and contracts flip together or not at
+// all.
 import { promises as fs } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
@@ -16,11 +13,16 @@ import { bytes, flags, half, ok, settle, until, createWorld, type World } from '
 const PLAIN = ['toString', 'valueOf', 'hasOwnProperty', '__defineGetter__'];
 const RESERVED = ['__proto__', 'constructor', 'prototype'];
 
+interface RenamingOptions {
+  node?: string;
+  source?: string;
+}
+
 /**
  * Edge `source` (default `in`) becomes `edge`; with `node` also the queue node `orders` becomes `node` (and the channel
  * of C).
  */
-function createRenaming(edge: string, node?: string, source = 'in') {
+function createRenaming(edge: string, { node, source = 'in' }: RenamingOptions = {}) {
   return {
     schema: (schema: SchemaFile): SchemaFile => {
       const renamedNode = (key: string) => (node && key === 'orders' ? node : key);
@@ -124,7 +126,7 @@ const CASES: [string, string, string | undefined][] = [
 
 describe('№5: link ids named like Object.prototype members (not reserved) survive the reversal on the real disk', () => {
   for (const [label, edge, node] of CASES) {
-    const renamed = createRenaming(edge, node);
+    const renamed = createRenaming(edge, { node });
     const nodeId = node ?? 'orders';
 
     it(`${label}: reverse, Save, reopen — direction reversed, contracts in place, prototype clean`, async () => {
@@ -195,7 +197,7 @@ describe('№5: link ids named like Object.prototype members (not reserved) surv
   // The edge has NO entry in C and none in the layout: a plain lookup by id would find Object.prototype's member.
   for (const id of PLAIN) {
     it(`edge ${id} WITHOUT contracts and layout: reversed, saved, reopened; no key appears in C or in the layout, prototype clean`, async () => {
-      const renamed = createRenaming(id, undefined, 'plain');
+      const renamed = createRenaming(id, { source: 'plain' });
       const world = await createWorld({ schema: renamed.schema, doc: renamed.doc });
       const contractsBefore = JSON.parse(
         await fs.readFile(world.contractsAbsolutePath, 'utf8'),
@@ -274,7 +276,7 @@ describe('№5: reserved ids are refused — a command with one changes nothing,
   };
 
   it('control: the same overwrite with an ordinary id opens (the refusal below is the id, not the overwrite)', async () => {
-    const world = await createWorld({ enter: false });
+    const world = await createWorld({ isEntered: false });
     const text = (await fs.readFile(world.schemaAbsolutePath, 'utf8')).replace('"in"', '"in_x"');
 
     expect(text).not.toBe(await fs.readFile(world.schemaAbsolutePath, 'utf8'));
@@ -284,7 +286,7 @@ describe('№5: reserved ids are refused — a command with one changes nothing,
 
   for (const id of RESERVED) {
     it(`a schema file with an edge "${id}" is refused on open (no session, a notice), and the file stays byte for byte`, async () => {
-      const world = await createWorld({ enter: false });
+      const world = await createWorld({ isEntered: false });
       const raw = await fs.readFile(world.schemaAbsolutePath, 'utf8');
       const bad = raw.replace('"in"', JSON.stringify(id));
 

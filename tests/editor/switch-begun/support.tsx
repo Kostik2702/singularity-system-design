@@ -1,4 +1,4 @@
-// SSD-924 (tester): the whole editor screen over a storage whose every call takes a time of its own, on fake timers.
+// The whole editor screen over a storage whose every call takes a time of its own, on fake timers.
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -140,7 +140,6 @@ export async function screenWorld(wait: () => number, names = ['Alpha', 'Beta', 
     },
     failed: () => failing === null,
     names: async () => (await manifest()).map((schema) => schema.name),
-    /** The types on the disk by the id of the schema. */
     types: async () =>
       Object.fromEntries(
         await Promise.all(

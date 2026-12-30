@@ -1,5 +1,5 @@
-// SSD-822 (tester), S-30: the screen crashed while drawing and a reversal still waited for the contracts. The composition
-// of the application is the real one: the boundary, the registry of unsaved work, the hook of the guard, the screen.
+// The screen crashes while drawing and a reversal still waits for the contracts. The composition of the application is
+// the real one: the boundary, the registry of unsaved work, the hook of the guard, the screen.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';

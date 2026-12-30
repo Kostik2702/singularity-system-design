@@ -1,5 +1,5 @@
 // @vitest-environment node
-// SSD-868 (tester), S-1, S-2, S-4…S-7, S-9…S-18: the late read of the first schema against what the user did meanwhile.
+// The late read of the first schema against what the user did meanwhile.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DIR,
@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
 
-  // FR-6 holds in every scenario, whatever it was written for
+  // the wait ends once and never comes back, whatever the scenario was written for
   if (world !== null) {
     expectOneWait(world.states);
   }
@@ -35,6 +35,20 @@ afterEach(() => {
 
 function quiet(id: string | null) {
   return { open: id, loading: false, notice: null };
+}
+
+type App = Awaited<ReturnType<typeof open>>;
+
+interface Chosen {
+  chosen: string;
+  session: unknown;
+  names: string[];
+}
+
+function expectStillChosen(app: App, { chosen, session, names }: Chosen) {
+  expect(app.now()).toEqual(quiet(chosen));
+  expect(app.session.getSnapshot().session).toBe(session);
+  expect(app.names()).toEqual([...names, 'N']);
 }
 
 describe('S-1 the user already edits another schema when X has been read', () => {
@@ -62,9 +76,7 @@ describe('S-1 the user already edits another schema when X has been read', () =>
 
     await app.xEnds();
 
-    expect(app.now()).toEqual(quiet(chosen));
-    expect(app.session.getSnapshot().session).toBe(session);
-    expect(app.names()).toEqual([...before, 'N']);
+    expectStillChosen(app, { chosen, session, names: before });
     expect(await app.save()).toBe(true);
     expect(await app.files.nodes(app.fileOf(chosen))).toEqual([...before, 'N']);
     expect(await app.disk.inner.readText(`${DIR}/${CONTRACTS_PATH_X.file}`)).toBe(xBefore);
@@ -139,11 +151,11 @@ describe('S-5 X has been read while Y is being read', () => {
     await arrive(heldY, 'the read of Y');
 
     for (const read of order(app.heldX, heldY)) {
-      if (read !== null) {
-        read.release();
-      } else {
+      if (read === null) {
         await calm();
         expect(app.now()).toEqual({ open: null, loading: true, notice: null });
+      } else {
+        read.release();
       }
     }
 
@@ -341,11 +353,38 @@ it('S-12 X could not be read, the user clicked it', async () => {
 
 describe('S-13 X was deleted while it is being read', () => {
   it.each([
-    ['X, Y and W', 'XYW', 'after', quiet(CONTRACTS_PATH_Y.id), ['Y', 'W']],
-    ['X and Y', 'XY', 'during', quiet(CONTRACTS_PATH_Y.id), ['Y']],
-    ['X alone', 'X', 'after', quiet(null), []],
-    ['X and an unreadable Y', 'XY', 'after', { ...quiet(null), notice: 'load Y' }, ['Y']],
-  ] as const)('%s', async (name, schemas, when, result, left) => {
+    [
+      'X, Y and W',
+      {
+        name: 'X, Y and W',
+        schemas: 'XYW',
+        when: 'after',
+        result: quiet(CONTRACTS_PATH_Y.id),
+        left: ['Y', 'W'],
+      },
+    ],
+    [
+      'X and Y',
+      {
+        name: 'X and Y',
+        schemas: 'XY',
+        when: 'during',
+        result: quiet(CONTRACTS_PATH_Y.id),
+        left: ['Y'],
+      },
+    ],
+    ['X alone', { name: 'X alone', schemas: 'X', when: 'after', result: quiet(null), left: [] }],
+    [
+      'X and an unreadable Y',
+      {
+        name: 'X and an unreadable Y',
+        schemas: 'XY',
+        when: 'after',
+        result: { ...quiet(null), notice: 'load Y' },
+        left: ['Y'],
+      },
+    ],
+  ] as const)('%s', async (_title, { name, schemas, when, result, left }) => {
     const app = await open({ schemas });
     const neighbour = schemas === 'X' ? null : app.disk.hold('readText', '/y.json');
     const write = when === 'during' ? app.disk.hold('writeText', '/project.json') : null;
@@ -513,7 +552,7 @@ describe('S-16 the user does nothing', () => {
     expect(app.now()).toEqual({ open: CONTRACTS_PATH_X.id, loading: false, notice });
     expect(app.openings).toEqual([CONTRACTS_PATH_X.id]);
     expect(app.unsaved()).toBe(false);
-    // NFR-1: one read of the file of X and nothing else
+    // the late read costs one read of the file of X and nothing else
     expect(app.disk.log).toEqual([{ op: 'readText', path: `${DIR}/${CONTRACTS_PATH_X.file}` }]);
     expect(app.states.filter((seen) => seen.open === null && !seen.loading)).toEqual([]);
   });
@@ -526,7 +565,7 @@ it('S-17 Y failed, and X that opened then has lost edges at a note (G-15)', asyn
   await app.choose(CONTRACTS_PATH_Y.id);
   expect(app.now()).toEqual({ open: null, loading: true, notice: 'load Y' });
   await app.xEnds();
-  // both are told: the bar of the opening does not replace the refusal (SSD-186)
+  // both are told: the bar of the opening does not replace the refusal
   expect(app.now()).toEqual({
     open: CONTRACTS_PATH_X.id,
     loading: false,

@@ -1,5 +1,5 @@
-// SSD-949 (tester): a project of four schemas whose disk stops or refuses at any call the test names. X is open, Y is
-// the one chosen instead of it, W and V are the others. Expectations come from the ticket, never from the code.
+// A project of four schemas whose disk stops or refuses at any call the test names: X is open, Y is the one chosen
+// instead, W and V are the others. Expectations come from the required behaviour, never from the code.
 import { vi, expect } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import type { ProjectSessionState } from '@/common/types/features/editor/project-session';

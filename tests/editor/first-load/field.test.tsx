@@ -1,5 +1,5 @@
-// SSD-870 (tester): the first schema X is read slowly while a name field or the delete question of the list is open.
-// The application itself in jsdom. Expectations come from S-1…S-7, FR-1…FR-4 and G-5 of the ticket.
+// The application itself in jsdom: the first schema X is read slowly while a name field or the delete question of the
+// list is open.
 import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -161,7 +161,12 @@ async function opened({ strict = false, only = false } = {}) {
     );
   }
 
-  const reads = [disk.late('/x.json'), ...(strict ? [disk.late('/x.json')] : [])];
+  const reads = [disk.late('/x.json')];
+
+  if (strict) {
+    reads.push(disk.late('/x.json'));
+  }
+
   const closing: { handler: CloseRequestHandler | null } = { handler: null };
   const platform: Platform = {
     ...makePlatform(disk),
@@ -196,12 +201,11 @@ async function opened({ strict = false, only = false } = {}) {
   return { disk, sheets, end, manifest, closing, files: folder(disk.inner, DIR) };
 }
 
-/** X is still not on the screen, the wait is. */
 function expectHeld(sheets: string[]) {
   expect({ waiting: waitingShown(), sheets }).toEqual({ waiting: true, sheets: [] });
 }
 
-async function isOpen(name: string) {
+async function untilOpen(name: string) {
   await settle();
   expect({ waiting: waitingShown(), marked: marked() }).toEqual({
     waiting: false,
@@ -226,7 +230,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
     expect(document.activeElement).toBe(input);
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
     expect(world.disk.readsOf('/x.json')).toBe(0);
   });
 
@@ -244,7 +248,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     expect(input.value).toBe('Pay');
     expect(document.activeElement).toBe(input);
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
     expect(world.disk.readsOf('/x.json')).toBe(0);
   });
 
@@ -263,7 +267,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     expect(dialog()).toBe(box);
     expect(document.activeElement).toBe(focused);
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
     expect(world.disk.readsOf('/x.json')).toBe(0);
   });
 
@@ -283,7 +287,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     expectHeld(world.sheets);
     expect(field().value).toBe('にほん');
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
   });
 
   it('auto-repeat of a held Esc and Enter (SSD-863) closes nothing', async () => {
@@ -299,7 +303,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     expectHeld(world.sheets);
     expect(field()).toBe(input);
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
   });
 
   it('StrictMode', async () => {
@@ -315,7 +319,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     expect(input.value).toBe(suggested);
     expect(document.activeElement).toBe(input);
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
     expect(world.disk.readsOf('/x.json')).toBe(0);
   });
 
@@ -327,7 +331,7 @@ describe('S-1 X has been read while the user is busy in the left column', () => 
     await world.end();
     expectHeld(world.sheets);
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
     expect(world.sheets).toEqual(['X']);
   });
 });
@@ -342,7 +346,7 @@ describe('S-2 the field is closed by an action', () => {
     await world.end();
     expectHeld(world.sheets);
     await enter();
-    await isOpen('Payment');
+    await untilOpen('Payment');
     expect(noField()).toBe(true);
     expect(world.sheets).toEqual(['Payment']);
   });
@@ -350,7 +354,7 @@ describe('S-2 the field is closed by an action', () => {
   it.each([
     ['Enter, after the read', enter, true],
     ['blur, after the read', () => click(screen.getByRole('heading', { name: 'Diagrams' })), true],
-    // the path of SSD-868: the rename is over before the read ends; green without this change too
+    // here the rename is over before the read ends, so the row guards a path that never depended on the wait
     ['Enter, before the read ends', enter, false],
   ])('X itself is renamed while it waits (%s), edited and saved', async (_how, commit, read) => {
     const world = await opened();
@@ -371,7 +375,7 @@ describe('S-2 the field is closed by an action', () => {
       await world.end();
     }
 
-    await isOpen('Payment');
+    await untilOpen('Payment');
     expect(world.sheets).toEqual(['Payment']);
     expect(screen.getByTestId('title-block').textContent).toContain('Payment');
     act(() => {
@@ -404,7 +408,7 @@ describe('S-2 the field is closed by an action', () => {
     await world.end();
     expectHeld(world.sheets);
     await click(within(dialog()!).getByRole('button', { name: t('common.delete') }));
-    await isOpen(next);
+    await untilOpen(next);
     expect(dialog()).toBeNull();
     expect(world.sheets).toEqual([next]);
   });
@@ -437,7 +441,7 @@ describe('S-3 a failure while the field is open', () => {
     world.disk.mend();
     await click(field());
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
     expect(screen.getByRole('alert').textContent).toContain(t(message));
   });
 
@@ -484,7 +488,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
     const { world, release } = await pressed(() => select('W'));
 
     await release();
-    await isOpen('W');
+    await untilOpen('W');
     expect(world.sheets).toEqual(['W']);
   });
 
@@ -505,7 +509,7 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
     expect(field()).toBeTruthy();
     expectHeld(world.sheets);
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
   });
 
   it('on the pencil of W: the second field holds X', async () => {
@@ -516,14 +520,14 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
     expect(field().value).toBe('W');
     expectHeld(world.sheets);
     await escape();
-    await isOpen('X');
+    await untilOpen('X');
   });
 
   it('on an empty place of the column: X opens', async () => {
     const { release } = await pressed(() => screen.getByRole('heading', { name: 'Diagrams' }));
 
     await release();
-    await isOpen('X');
+    await untilOpen('X');
   });
 
   it('the release got lost: a move without buttons of the same pointer counts as it', async () => {
@@ -546,13 +550,13 @@ describe('S-4 an untouched rename field is closed by a press of the mouse', () =
       move(1);
       await calm();
     });
-    await isOpen('X');
+    await untilOpen('X');
   });
 
   it('the release got lost and nothing moves: X opens after the limit of the wait', async () => {
     await pressed(() => screen.getByRole('heading', { name: 'Diagrams' }));
     await act(() => new Promise((done) => setTimeout(done, 1200)));
-    await isOpen('X');
+    await untilOpen('X');
   });
 });
 
@@ -584,7 +588,7 @@ it('S-5 a second field is opened while the first is being written', async () => 
   expect(input.value).toBe('Payment');
   expect(document.activeElement).toBe(input);
   await escape();
-  await isOpen('X');
+  await untilOpen('X');
 });
 
 describe('S-6 leaving waits neither for the field nor for the read', () => {
@@ -648,15 +652,15 @@ describe('S-6 leaving waits neither for the field nor for the read', () => {
     await click(back());
     await click(await screen.findByTestId('project-row'));
     await screen.findByTestId('title-block');
-    await isOpen('X');
+    await untilOpen('X');
 
     if (!readFirst) {
       await world.end();
     }
 
-    await isOpen('X');
+    await untilOpen('X');
     await click(select('Y'));
-    await isOpen('Y');
+    await untilOpen('Y');
   });
 });
 
@@ -676,7 +680,7 @@ describe('S-7 nothing is open when the read ends', () => {
     await before();
     expect(world.disk.log).toEqual([]);
     await world.end();
-    await isOpen('X');
+    await untilOpen('X');
     expect(screen.queryByText(t('editor.screen.noneOpen'))).toBeNull();
     expect(world.disk.log.filter((call) => call.path.endsWith('/x.json'))).toEqual([]);
     expect(world.disk.writes()).toBe(0);

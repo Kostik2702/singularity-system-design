@@ -1,8 +1,6 @@
-// SSD-801 S-25 (NFR-2, FR-10, FR-11): without failures the storage is asked for exactly what it was asked for before
-// the ticket, in the same order. REFERENCE was recorded by this very file's `runPath` on commit
-// 42eb96cd0bd3510ffc49f540727efb4aa2748d5b, the last one before SSD-801, and is written here literally. It is never
-// recomputed by the code under test: a ticket that adds an operation changes the lines here by hand and says so.
-// SSD-829 (NFR-1) added `readBytes schema`: one before each write of the schema or of its contracts.
+// Without failures the storage gets the same calls in the same order as before leaving waited for a save. REFERENCE was
+// recorded by `runPath` on commit 42eb96cd0bd3510ffc49f540727efb4aa2748d5b, written literally and never recomputed;
+// one `readBytes schema` was added since before each write. A new operation changes these lines by hand.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StorageAdapter } from '@/common/types/storage/adapter';
 import { AUTOSAVE_DELAY_MS } from '@/editor/persistence/persistence';
@@ -249,9 +247,15 @@ async function runPath(
     [world.dir, '<project>'],
   ];
 
-  return ops.map((op) =>
-    names.reduce((line, [absolute, short]) => line.replace(absolute, short), op),
-  );
+  return ops.map((op) => {
+    let line = op;
+
+    for (const [absolute, short] of names) {
+      line = line.replace(absolute, short);
+    }
+
+    return line;
+  });
 }
 
 afterEach(() => vi.useRealTimers());

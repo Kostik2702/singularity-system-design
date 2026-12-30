@@ -1,7 +1,5 @@
-// SSD-770: while a reversal waits for the contracts, the undo and redo buttons that have a step are dimmed and
-// aria-disabled (never disabled), and show the history again after any outcome. SSD-841: a button without a step is
-// aria-disabled too, so "no step" and "held" differ only in the history of the store. Scenarios S-2 (bytes), S-3, S-4, S-5,
-// S-7…S-11 of the ticket; the browser part is tests/e2e/editor/reverse-edge-held.spec.ts.
+// While a reversal waits for the contracts, undo and redo that have a step are dimmed and aria-disabled, never
+// disabled. A button without a step is aria-disabled too: only the history of the store tells "no step" from "held".
 import {
   act,
   cleanup,
@@ -107,7 +105,7 @@ vi.mock('@/features/editor/screen/lazy-session-contracts', async (importOriginal
   };
 });
 
-// S-3, S-7: the real gate of the session; the test only gets its switch, so a wait starts with no press and no change of the store.
+// the real gate of the session; the test only gets its switch, so a wait starts with no press and no store change
 vi.mock('@/features/editor/screen/use-session-commands', async (importOriginal) => {
   const original =
     await importOriginal<typeof import('@/features/editor/screen/use-session-commands')>();
@@ -245,8 +243,8 @@ function dimmed(element: HTMLButtonElement) {
 }
 
 /**
- * What the button is for the user: on, held (a step that has to wait), off (no step) or hint (FR-84). The markup of
- * held and off is one and the same (SSD-841), so the step is asked of the store. `disabled` is broken: it drops the focus.
+ * What the button is for the user: on, held (a step that has to wait), off (no step) or hint. Held and off have one
+ * markup, so the step is asked of the store. `disabled` is broken: it drops the focus.
  */
 function stateOf(element: HTMLButtonElement): 'held' | 'off' | 'hint' | 'on' | 'broken' {
   const said = element.getAttribute('aria-description');
@@ -602,10 +600,10 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
       expect(fromOfE1()).toBe(outcome === 'done' ? 'b' : 'a');
       const text = document.body.textContent ?? '';
 
-      if (message !== null) {
-        expect(text).toMatch(message);
-      } else {
+      if (message === null) {
         expect(text).not.toMatch(/не развёрнута|не применено/);
+      } else {
+        expect(text).toMatch(message);
       }
 
       // the button is not only drawn as available
@@ -624,7 +622,7 @@ describe('S-8: any outcome gives the buttons back to the history', () => {
 });
 
 describe('S-10: another schema does not inherit the wait', () => {
-  // SSD-822: Beta opens only after the reversal of Alpha
+  // the next schema must not open while the reversal of the open one still waits
   it('Beta opens after the read of Alpha, and its buttons are free from the start', async () => {
     const world = await open();
 
@@ -706,9 +704,8 @@ describe('S-11: nothing to wait for', () => {
     expect(log.seen).toEqual(['held', 'on']);
   });
 
-  // Taken from the base e19b34f (SSD-773 compared the whole outerHTML once): all attributes but the shared ones
-  // (type, data-*, the classes of IconButton). SSD-841 changed one thing: without a step it is `aria-disabled`, not
-  // `disabled`, and dimmed by it.
+  // All attributes but the shared ones (type, data-*, the classes of IconButton), recorded before the hold existed. One
+  // thing differs since: without a step a button is `aria-disabled`, not `disabled`, and dimmed by it.
   it('the attributes of both buttons in both views are those of the base e19b34f', async () => {
     const seen = () =>
       [undo(), redo()].map((element) => {
@@ -718,7 +715,11 @@ describe('S-11: nothing to wait for', () => {
           .sort()
           .map((name) => `${name}=${element.getAttribute(name)}`);
 
-        return [...own, ...(dimmed(element) ? ['dimmed'] : [])];
+        if (dimmed(element)) {
+          own.push('dimmed');
+        }
+
+        return own;
       });
     const UNDO = ['aria-keyshortcuts=Control+Z', 'aria-label=Отменить'];
     const REDO = ['aria-keyshortcuts=Control+Y Control+Shift+Z', 'aria-label=Повторить'];

@@ -1,7 +1,5 @@
-// SSD-733 D + E: half of a linked step on the REAL disk through createProjectSession (С-27, FR-99, SSD-743).
-// Transferred without changing the oracles: SSD-749 D1/D2 (ssd749-session-disk), SSD-742c D1–D5 and X1–X3
-// (ssd742c-session-disk), SSD-748 C4 (ssd748-leave-half). New: L-cases of the leave question over the real chain
-// and the mirror case (SSD-743) at the leave question.
+// Half of a linked step on the real disk through createProjectSession: what is saved, told and asked on leaving when
+// one of the schema and contracts files is written and the other is not, in both directions.
 import { promises as fs } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { AUTOSAVE_DELAY_MS } from '@/editor/persistence/persistence';
@@ -38,7 +36,7 @@ async function makeHalf(world: World) {
   world.adapter.writes.length = 0;
 }
 
-/** F1 of SSD-742c: reversal, save; C written, the stamp of C fails once. */
+/** reversal and save: the contracts are written, their stamp fails once */
 async function f1(world: World) {
   reverse(world);
   failStampOnce(world);

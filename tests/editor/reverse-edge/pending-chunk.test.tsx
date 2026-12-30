@@ -1,5 +1,5 @@
-// SSD-753: the code of the contracts part fails to load while a reversal waits for it and the user enters the
-// contracts view: the sheet stays, the refusal is on the screen, the button is free again.
+// The code of the contracts part fails to load while a reversal waits for it and the user enters the contracts view:
+// the sheet stays, the refusal is on the screen, the button is free again.
 import {
   act,
   cleanup,

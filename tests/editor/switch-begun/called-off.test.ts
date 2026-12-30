@@ -1,6 +1,6 @@
-// SSD-959 (tester), through the session: the sign "a schema is on its way" (`isSwitching`) goes in the very moment the
-// choice is called off, unless something else is on its way. Scenarios S-1, S-2, S-4, S-5, S-6 of the ticket. The window
-// "Export" itself: called-off.test.tsx here and tests/e2e/save/called-off.spec.ts; random runs: tests/editor/turn.
+// Through the session: the sign "a schema is on its way" (`isSwitching`) goes the very moment the choice is called
+// off, unless something else is on its way. The window "Export" itself: called-off.test.tsx here and
+// tests/e2e/save/called-off.spec.ts; random runs: tests/editor/turn.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProjectSession, somethingBegun } from '@/features/editor/screen/project-session';
 import { arrive, calm, four, type Four } from '@tests/editor/turn/support';
@@ -16,7 +16,6 @@ function sign(world: Four) {
   return world.now().isSwitching ?? false;
 }
 
-/** The values the sign took, one per change. */
 function signs(world: Four) {
   return world.seen
     .map((state) => state.isSwitching ?? false)
@@ -83,74 +82,96 @@ function reversal(world: Four, first: () => void): Off {
 }
 
 describe('S-1: the sign goes at once, the queue goes on', () => {
-  const ROWS: [string, string | null, (world: Four) => Promise<Off> | Off, boolean?][] = [
-    ['V is being deleted, Y chosen; the deletion fails', 'delete', (world) => deletion(world)],
-    ['X is being written, Y chosen; the write fails, "Cancel"', null, (world) => slowX(world)],
+  interface SignCase {
+    notice: string | null;
+    begin: (world: Four) => Promise<Off> | Off;
+    autosave?: boolean;
+  }
+
+  const ROWS: [string, SignCase][] = [
+    [
+      'V is being deleted, Y chosen; the deletion fails',
+      { notice: 'delete', begin: (world) => deletion(world) },
+    ],
+    [
+      'X is being written, Y chosen; the write fails, "Cancel"',
+      { notice: null, begin: (world) => slowX(world) },
+    ],
     [
       'V is being renamed, Y chosen; the name fails',
-      'rename',
-      async (world) => {
-        const gate = naming(world, world.v);
+      {
+        notice: 'rename',
+        begin: async (world) => {
+          const gate = naming(world, world.v);
 
-        void world.session.rename(world.v, 'V2');
-        await arrive(gate, 'the name of V');
-        world.session.select(world.y);
+          void world.session.rename(world.v, 'V2');
+          await arrive(gate, 'the name of V');
+          world.session.select(world.y);
 
-        return () => gate.fail();
+          return () => gate.fail();
+        },
       },
     ],
     [
       'an edge of X is being reversed, Y chosen; the reversal is refused',
-      'reverseBlocked',
-      (world) => reversal(world, () => world.session.select(world.y)),
+      {
+        notice: 'reverseBlocked',
+        begin: (world) => reversal(world, () => world.session.select(world.y)),
+      },
     ],
     [
       'X is not saved, Y chosen, "Save"; the write fails',
-      'unsaved',
-      async (world) => {
-        world.edit('M');
-        world.session.select(world.y);
-        expect(world.now().leaveQuestion).not.toBeNull();
-        const gate = world.stop('writeText', world.fileOf[world.x]!);
+      {
+        notice: 'unsaved',
+        begin: async (world) => {
+          world.edit('M');
+          world.session.select(world.y);
+          expect(world.now().leaveQuestion).not.toBeNull();
+          const gate = world.stop('writeText', world.fileOf[world.x]!);
 
-        world.session.answerLeave('save');
-        await arrive(gate, 'the write of X');
+          world.session.answerLeave('save');
+          await arrive(gate, 'the write of X');
 
-        return () => {
-          world.disk.failOn('writeText', world.fileOf[world.x]!);
-          gate.fail();
-        };
+          return () => {
+            world.disk.failOn('writeText', world.fileOf[world.x]!);
+            gate.fail();
+          };
+        },
+        autosave: false,
       },
-      false,
     ],
     [
       'X itself is being deleted; the deletion fails',
-      'delete',
-      async (world) => {
-        const gate = list(world);
+      {
+        notice: 'delete',
+        begin: async (world) => {
+          const gate = list(world);
 
-        void world.session.remove(world.x);
-        await arrive(gate, 'the deletion of X');
+          void world.session.remove(world.x);
+          await arrive(gate, 'the deletion of X');
 
-        return () => gate.fail();
+          return () => gate.fail();
+        },
       },
     ],
     [
       'Zulu is being created, Y chosen; the creation fails',
-      'create',
-      async (world) => {
-        const gate = list(world);
+      {
+        notice: 'create',
+        begin: async (world) => {
+          const gate = list(world);
 
-        void world.session.create('Zulu');
-        await arrive(gate, 'the creation');
-        world.session.select(world.y);
+          void world.session.create('Zulu');
+          await arrive(gate, 'the creation');
+          world.session.select(world.y);
 
-        return () => gate.fail();
+          return () => gate.fail();
+        },
       },
     ],
   ];
 
-  it.each(ROWS)('%s', async (_name, notice, begin, autosave = true) => {
+  it.each(ROWS)('%s', async (_title, { notice, begin, autosave = true }) => {
     const world = await four({ autosave });
     const off = await begin(world);
     const name = naming(world, world.w);
@@ -394,6 +415,16 @@ describe('S-5: Y cannot be read, the name of W is being written', () => {
   });
 });
 
+function withShortFiles(entry: string, of: Four) {
+  let text = entry;
+
+  for (const [, file] of Object.entries(of.fileOf)) {
+    text = text.replace(file, file.slice(0, 9));
+  }
+
+  return text;
+}
+
 describe('S-6: the disk is asked for the same, in the same order', () => {
   const run = async (press: 'nothing' | 'export' | 'leave') => {
     const world = await four();
@@ -423,13 +454,7 @@ describe('S-6: the disk is asked for the same, in the same order', () => {
   it.each(['export', 'leave'] as const)('%s', async (press) => {
     const { calls } = await run('nothing');
     const { world, calls: now } = await run(press);
-    const plain = (all: string[], of: Four) =>
-      all.map((entry) =>
-        Object.entries(of.fileOf).reduce(
-          (text, [, file]) => text.replace(file, file.slice(0, 9)),
-          entry,
-        ),
-      );
+    const plain = (all: string[], of: Four) => all.map((entry) => withShortFiles(entry, of));
 
     expect(plain(now, world)).toEqual(plain(calls, world));
     expect(world.disk.writesOf(world.fileOf[world.w]!)).toBe(1);
@@ -563,45 +588,47 @@ describe('beyond the scenarios', () => {
     expect((await world.onDisk()).join()).toBe('X,Y,W2,V');
   });
 
-  it.each([false, true])('X is still being read; its deletion waits: %s', async (goes) => {
-    const world = await four();
-    const session = createProjectSession({
-      storage: world.disk,
-      initial: world.now().project,
-      isAutosaveOn: () => true,
-      onLeave: () => undefined,
-    });
-    const now = () => session.getSnapshot();
-    const first = world.stop('readText', world.fileOf[world.x]!);
+  it.each([false, true])(
+    'X is still being read; its deletion waits: %s',
+    async (isDeletionWaiting) => {
+      const world = await four();
+      const session = createProjectSession({
+        storage: world.disk,
+        initial: world.now().project,
+        isAutosaveOn: () => true,
+        onLeave: () => undefined,
+      });
+      const now = () => session.getSnapshot();
+      const first = world.stop('readText', world.fileOf[world.x]!);
 
-    session.start();
-    await arrive(first, 'the read of X');
-    const gate = list(world);
+      session.start();
+      await arrive(first, 'the read of X');
+      const gate = list(world);
 
-    void session.remove(world.v);
-    await arrive(gate, 'the deletion of V');
-    session.select(world.w);
-    const name = naming(world, world.y);
+      void session.remove(world.v);
+      await arrive(gate, 'the deletion of V');
+      session.select(world.w);
+      const name = naming(world, world.y);
 
-    void session.rename(world.y, 'Y2');
+      void session.rename(world.y, 'Y2');
 
-    if (goes) {
-      void session.remove(world.x);
-    }
+      if (isDeletionWaiting) {
+        void session.remove(world.x);
+      }
 
-    expect(now().isSwitching).toBe(true);
-    gate.fail();
-    await arrive(name, 'the name of Y');
-    expect(now()).toMatchObject({ isBusy: true, isSwitching: goes, session: null });
-    first.release();
-    name.release();
-    await calm();
-    expect(now().session?.schemaId).toBe(goes ? world.y : world.x);
-    expect(now()).toMatchObject({ isBusy: false, isSwitching: false });
-  });
+      expect(now().isSwitching).toBe(true);
+      gate.fail();
+      await arrive(name, 'the name of Y');
+      expect(now()).toMatchObject({ isBusy: true, isSwitching: isDeletionWaiting, session: null });
+      first.release();
+      name.release();
+      await calm();
+      expect(now().session?.schemaId).toBe(isDeletionWaiting ? world.y : world.x);
+      expect(now()).toMatchObject({ isBusy: false, isSwitching: false });
+    },
+  );
 });
 
-/** Y is being read by the way out to it. */
 async function readingY() {
   const world = await four();
   const read = world.stop('readText', world.fileOf[world.y]!);

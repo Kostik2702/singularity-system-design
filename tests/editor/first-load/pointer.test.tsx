@@ -1,5 +1,5 @@
-// SSD-868 (tester), S-8: the mouse button is still down when a rename started by that press has been written. The screen
-// must not be rebuilt under it, or the click on the row is lost (SSD-382).
+// The mouse button is still down when a rename started by that press has been written. The screen must not be rebuilt
+// under it, or the click on the row is lost.
 import { expect, it } from 'vitest';
 import { CONTRACTS_PATH_X, CONTRACTS_PATH_Y, calm, expectOneWait, readingX } from './support';
 

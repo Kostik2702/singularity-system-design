@@ -1,5 +1,5 @@
-// SSD-868 (tester), S-3 and what the user sees around it: the application itself in jsdom. The answer of the first read
-// of X is kept while the user already works with the list on the left.
+// The application itself in jsdom: the answer of the first read of X is kept while the user already works with the
+// list.
 import { act, cleanup, configure, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
@@ -102,7 +102,12 @@ async function openedProject(strict = false) {
     language: 'en',
   });
   await putProject(disk.inner, DIR);
-  const reads = [disk.late('/x.json'), ...(strict ? [disk.late('/x.json')] : [])];
+  const reads = [disk.late('/x.json')];
+
+  if (strict) {
+    reads.push(disk.late('/x.json'));
+  }
+
   const app = <App platform={async () => makePlatform(disk)} />;
 
   render(strict ? <StrictMode>{app}</StrictMode> : app);

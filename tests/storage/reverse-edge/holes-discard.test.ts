@@ -1,5 +1,5 @@
-// SSD-733 C: the holes Д1–Д3 of the reversal (architecture.md С-23, С-24) on the REAL disk, then "Don't save":
-// both parts on disk are the old ones (bytes) and the pair agrees (the direction does not diverge).
+// The holes of the reversal on the real disk, then "Don't save": both parts on disk are the old ones, byte for byte,
+// and the pair agrees on the direction.
 import { promises as fs } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -57,7 +57,7 @@ describe('C: Д1–Д3 + "Don\'t save" -> both parts on disk are the old ones', 
   });
 
   it('Д1 (autosave on): the quiet write on leave fails on C -> the question (no flag), "Don\'t save" leaves the old pair', async () => {
-    const world = await createWorld({ autosave: true, enter: true });
+    const world = await createWorld({ autosave: true, isEntered: true });
     const bytesBefore = await bytes(world);
 
     world.adapter.failWrite = (path) => path === world.contractsAbsolutePath;

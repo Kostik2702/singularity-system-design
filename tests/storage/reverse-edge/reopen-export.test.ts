@@ -1,11 +1,5 @@
-// SSD-733 A: reversal -> Save -> the project is opened again from the REAL disk: the edge is B -> A with its ports
-// and bends reversed, the contracts are in place with the responsibility at its own nodes; the Markdown export
-// says "B → A" and puts each responsibility text under its own node (FR-138, FR-102…FR-107).
-// Oracles are hand-computed: edge `web` (http, order -> billing, from port `right`, to port `left`, bends p1,p2,p3)
-// reversed gives billing(left) -> order(right), bends p3,p2,p1; responsibility {from: X, to: Y} gives {from: Y, to: X}.
-// http roles: the `from` end is the initiator, the `to` end the provider (contracts export labels, en).
-// queue edge `in` (orders -> billing, forward, responsibility {to: 'billing'}) reversed: billing -> orders, backward,
-// {from: 'billing'}; billing keeps its role on the queue (it reads), the text stays with billing.
+// Reversal, save, the project opened again from the real disk: the edge, its ports and bends are reversed, every
+// contract text stays with its own node, and the Markdown export says "B → A". Expected values are computed by hand.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -108,6 +102,14 @@ function order(markdown: string, needles: string[]) {
   return needles.map((needle) => markdown.indexOf(needle));
 }
 
+function expectQueueEdgeReversed(markdown: string) {
+  // the queue edge `in`: billing -> orders now, billing keeps its role on the queue (it reads) and its text
+  expect(lines(markdown)).toContain('- billing → orders, Async.');
+  expect(lines(markdown)).not.toContain('- orders → billing, Async.');
+  expect(markdown).toContain('**Responsibility: billing (reads)**');
+  expect(markdown).not.toContain('Responsibility: billing (publishes)');
+}
+
 describe('A: reversal -> Save -> reopen -> export', () => {
   it('control before the reversal: the export says order → billing and keeps each responsibility under its node', async () => {
     const world = await createWorld({ schema: withPorts, doc: withResponsibility });
@@ -194,10 +196,6 @@ describe('A: reversal -> Save -> reopen -> export', () => {
     expect([...at].sort((left, right) => left - right)).toEqual(at);
     expect(markdown).not.toContain('Responsibility: billing (provider)');
     expect(markdown).not.toContain('Responsibility: order (initiator)');
-    // the queue edge `in`: billing -> orders now, billing keeps its role on the queue (it reads) and its text
-    expect(lines(markdown)).toContain('- billing → orders, Async.');
-    expect(lines(markdown)).not.toContain('- orders → billing, Async.');
-    expect(markdown).toContain('**Responsibility: billing (reads)**');
-    expect(markdown).not.toContain('Responsibility: billing (publishes)');
+    expectQueueEdgeReversed(markdown);
   });
 });

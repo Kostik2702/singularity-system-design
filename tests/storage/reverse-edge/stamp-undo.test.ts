@@ -1,8 +1,5 @@
-// SSD-828 (part B of SSD-801): the schema file is written and the stamp of `project.json` after it is not. The schema
-// stays unsaved until what is on the screen is on disk, so an undone change is never left there under "Saved", and
-// "Don't save" is there exactly while the two files agree. The production wiring over real files (./support.ts); each
-// case names its scenario S-n of the ticket. Expectations come from the scenarios and FR-1…FR-4, FR-10, and the
-// direction oracle from FR-138, never from the code under test. S-25 is in ./journal.test.ts.
+// The schema is written, the `project.json` stamp is not: it stays unsaved until the screen is on disk, "Don't save"
+// shows only while both files agree. Real files (./support.ts); expected values never come from the code.
 import { promises as fs, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { TFunction } from 'i18next';
@@ -38,7 +35,7 @@ import {
   type WorldOptions,
 } from './support';
 
-// Literal, from the ticket (S-3), not from the constants of the code.
+// Written literally from the requirement, not from the constants of the code.
 const AUTOSAVE_DELAY_MS = 1000;
 
 const STRAIGHT = { from: 'orders', dir: 'forward', agree: true };
@@ -175,8 +172,13 @@ describe('S-1: a reversal undone after the last stamp failed goes off the disk i
     expect(await direction(world)).toEqual(REVERSED);
 
     editor(world).undo();
-    expect(status(world)).toBe('error');
-    expect(unsaved(world)).toBe(true);
+    expect({
+      status: status(world),
+      isUnsaved: unsaved(world),
+    }).toEqual({
+      status: 'error',
+      isUnsaved: true,
+    });
     const closing = closeWindow(world);
 
     await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
@@ -185,9 +187,15 @@ describe('S-1: a reversal undone after the last stamp failed goes off the disk i
     expect(closing.closed()).toBe(false);
 
     await save(world);
-    expect(await direction(world)).toEqual(STRAIGHT);
-    expect(status(world)).toBe('saved');
-    expect(unsaved(world)).toBe(false);
+    expect({
+      direction: await direction(world),
+      status: status(world),
+      isUnsaved: unsaved(world),
+    }).toEqual({
+      direction: STRAIGHT,
+      status: 'saved',
+      isUnsaved: false,
+    });
 
     const again = ok(await openProject(world.adapter, world.dir));
     const schema = ok(await loadSchema(world.adapter, again, world.id));
@@ -204,44 +212,66 @@ describe('S-1: a reversal undone after the last stamp failed goes off the disk i
   });
 });
 
+interface NextSave {
+  act: (world: World) => void;
+  writes: string[];
+  pair: typeof STRAIGHT;
+  marks: { name?: string; title?: string };
+}
+
 describe('S-2: the next save writes exactly what the disk does not have', () => {
   const CONTRACTS_FIRST = ['contracts', 'project.json', 'schema', 'project.json'];
   const SCHEMA_ONLY = ['schema', 'project.json'];
 
-  it.each<
-    [string, (world: World) => void, string[], typeof STRAIGHT, { name?: string; title?: string }]
-  >([
-    ['nothing', () => {}, SCHEMA_ONLY, REVERSED, {}],
-    ['undone', (world) => editor(world).undo(), CONTRACTS_FIRST, STRAIGHT, {}],
+  it.each<[string, NextSave]>([
+    ['nothing', { act: () => {}, writes: SCHEMA_ONLY, pair: REVERSED, marks: {} }],
+    [
+      'undone',
+      { act: (world) => editor(world).undo(), writes: CONTRACTS_FIRST, pair: STRAIGHT, marks: {} },
+    ],
     [
       'undone and redone',
-      (world) => {
-        editor(world).undo();
-        editor(world).redo();
+      {
+        act: (world) => {
+          editor(world).undo();
+          editor(world).redo();
+        },
+        writes: SCHEMA_ONLY,
+        pair: REVERSED,
+        marks: {},
       },
-      SCHEMA_ONLY,
-      REVERSED,
-      {},
     ],
-    ['a node renamed', (world) => renameNode(world), SCHEMA_ONLY, REVERSED, { name: 'Renamed' }],
+    [
+      'a node renamed',
+      {
+        act: (world) => renameNode(world),
+        writes: SCHEMA_ONLY,
+        pair: REVERSED,
+        marks: { name: 'Renamed' },
+      },
+    ],
     [
       'a contract edited',
-      (world) => editContract(world),
-      ['schema', 'project.json', 'contracts', 'project.json'],
-      REVERSED,
-      { title: 'Edited title' },
+      {
+        act: (world) => editContract(world),
+        writes: ['schema', 'project.json', 'contracts', 'project.json'],
+        pair: REVERSED,
+        marks: { title: 'Edited title' },
+      },
     ],
     [
       'undone and a node renamed',
-      (world) => {
-        editor(world).undo();
-        renameNode(world);
+      {
+        act: (world) => {
+          editor(world).undo();
+          renameNode(world);
+        },
+        writes: CONTRACTS_FIRST,
+        pair: STRAIGHT,
+        marks: { name: 'Renamed' },
       },
-      CONTRACTS_FIRST,
-      STRAIGHT,
-      { name: 'Renamed' },
     ],
-  ])('%s', async (_what, act, writes, pair, marks) => {
+  ])('%s', async (_title, { act, writes, pair, marks }) => {
     const { world, disk } = await failedAtLastStamp();
     const was = { name: await nameOnDisk(world), title: await titleOnDisk(world) };
 
@@ -373,68 +403,89 @@ describe('S-5: "the schema file is written" says what is on disk', () => {
     };
   };
 
-  const rows: [string, (world: World) => Promise<void> | void, boolean, string][] = [
+  interface RefusalCase {
+    arrange: (world: World) => Promise<void> | void;
+    isSchemaWritten: boolean;
+    code: string;
+  }
+
+  const rows: [string, RefusalCase][] = [
     [
       'project.json is of a newer version before the write',
-      (world) => fs.writeFile(world.manifestAbsolutePath, NEWER),
-      false,
-      'manifest_unreadable',
+      {
+        arrange: (world) => fs.writeFile(world.manifestAbsolutePath, NEWER),
+        isSchemaWritten: false,
+        code: 'manifest_unreadable',
+      },
     ],
     [
       'the schema file cannot be written',
-      (world) => {
-        world.adapter.failWrite = (filePath) => filePath === world.schemaAbsolutePath;
+      {
+        arrange: (world) => {
+          world.adapter.failWrite = (filePath) => filePath === world.schemaAbsolutePath;
+        },
+        isSchemaWritten: false,
+        code: 'io',
       },
-      false,
-      'io',
     ],
     [
       'the schema file cannot be read before the write',
-      (world) => {
-        const { readBytes } = world.adapter;
+      {
+        arrange: (world) => {
+          const { readBytes } = world.adapter;
 
-        world.adapter.readBytes = (filePath) =>
-          filePath === world.schemaAbsolutePath
-            ? Promise.reject(new StorageError('io', `io: ${filePath}`, { path: filePath }))
-            : readBytes.call(world.adapter, filePath);
+          world.adapter.readBytes = (filePath) =>
+            filePath === world.schemaAbsolutePath
+              ? Promise.reject(new StorageError('io', `io: ${filePath}`, { path: filePath }))
+              : readBytes.call(world.adapter, filePath);
+        },
+        isSchemaWritten: false,
+        code: 'io',
       },
-      false,
-      'io',
     ],
     [
       'project.json is damaged before the write',
-      (world) => fs.writeFile(world.manifestAbsolutePath, '{'),
-      true,
-      'manifest_unreadable',
+      {
+        arrange: (world) => fs.writeFile(world.manifestAbsolutePath, '{'),
+        isSchemaWritten: true,
+        code: 'manifest_unreadable',
+      },
     ],
     [
       'project.json turns into a newer version after the schema file',
-      (world) => beforeSecondRead(world, () => fs.writeFile(world.manifestAbsolutePath, NEWER)),
-      true,
-      'manifest_unreadable',
+      {
+        arrange: (world) =>
+          beforeSecondRead(world, () => fs.writeFile(world.manifestAbsolutePath, NEWER)),
+        isSchemaWritten: true,
+        code: 'manifest_unreadable',
+      },
     ],
     [
       'project.json cannot be read after the schema file',
-      (world) => {
-        let reads = 0;
+      {
+        arrange: (world) => {
+          let reads = 0;
 
-        world.adapter.failRead = (filePath) =>
-          filePath === world.manifestAbsolutePath && ++reads === 2;
+          world.adapter.failRead = (filePath) =>
+            filePath === world.manifestAbsolutePath && ++reads === 2;
+        },
+        isSchemaWritten: true,
+        code: 'manifest_unreadable',
       },
-      true,
-      'manifest_unreadable',
     ],
     [
       'project.json cannot be written',
-      (world) => {
-        world.adapter.failWrite = (filePath) => filePath === world.manifestAbsolutePath;
+      {
+        arrange: (world) => {
+          world.adapter.failWrite = (filePath) => filePath === world.manifestAbsolutePath;
+        },
+        isSchemaWritten: true,
+        code: 'io',
       },
-      true,
-      'io',
     ],
   ];
 
-  it.each(rows)('%s', async (_where, arrange, flag, code) => {
+  it.each(rows)('%s', async (_title, { arrange, isSchemaWritten, code }) => {
     const world = await createWorld();
     const project = ok(await openProject(world.adapter, world.dir));
     const schema = ok(await loadSchema(world.adapter, project, world.id));
@@ -452,10 +503,10 @@ describe('S-5: "the schema file is written" says what is on disk', () => {
     }
 
     expect(result.error.code).toBe(code);
-    expect(result.error.isSchemaWritten).toBe(flag ? true : undefined);
+    expect(result.error.isSchemaWritten).toBe(isSchemaWritten ? true : undefined);
     const after = (await bytes(world)).schemaText;
 
-    if (flag) {
+    if (isSchemaWritten) {
       expect((JSON.parse(after) as SchemaFile).name).toBe('Edited');
     } else {
       expect(after).toBe(before);
@@ -567,16 +618,46 @@ describe('S-8: the mark of the old schema does not go over to the one that repla
   });
 });
 
+interface DiscardCase {
+  what: string;
+  way: Way | 'window';
+  edit: (world: World) => void;
+  then: (world: World) => void;
+}
+
+async function expectAskedOnLeave(world: World) {
+  world.session.leave();
+  await untilReal(() => expect(leaveQuestionOf(world)).not.toBeNull());
+  // the quiet save wrote the straight pair and failed at the last stamp again
+  expect(leaveQuestionOf(world)!.hasHalfSavedLink).toBeUndefined();
+  expect(fileOf(world, leaveQuestionOf(world)!.error)).toBe('project.json');
+}
+
+async function expectAskedOnClose(world: World) {
+  const closing = closeWindow(world);
+
+  await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
+  expect(closing.guard.getState().hasHalfSavedLink).toBeUndefined();
+
+  return closing;
+}
+
 describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4)', () => {
   const undo = (world: World) => editor(world).undo();
 
-  it.each<[string, string, Way | 'window', (world: World) => void, (world: World) => void]>([
-    ['reversed', 'undone', 'leave', reverse, undo],
-    ['reversed', 'undone', 'select', reverse, undo],
-    ['reversed', 'left as it is', 'create', reverse, () => {}],
-    ['reversed', 'undone', 'window', reverse, undo],
-    ['a node renamed', 'undone', 'leave', (world) => renameNode(world), undo],
-  ])('%s, %s, %s', async (what, _then, way, edit, then) => {
+  it.each<[string, DiscardCase]>([
+    ['reversed, undone, leave', { what: 'reversed', way: 'leave', edit: reverse, then: undo }],
+    ['reversed, undone, select', { what: 'reversed', way: 'select', edit: reverse, then: undo }],
+    [
+      'reversed, left as it is, create',
+      { what: 'reversed', way: 'create', edit: reverse, then: () => {} },
+    ],
+    ['reversed, undone, window', { what: 'reversed', way: 'window', edit: reverse, then: undo }],
+    [
+      'a node renamed, undone, leave',
+      { what: 'a node renamed', way: 'leave', edit: (world) => renameNode(world), then: undo },
+    ],
+  ])('%s', async (_title, { what, way, edit, then }) => {
     const { world, disk } = await failedAtLastStamp(edit);
 
     then(world);
@@ -630,15 +711,9 @@ describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4
       let closing: ReturnType<typeof closeWindow> | null = null;
 
       if (way === 'leave') {
-        world.session.leave();
-        await untilReal(() => expect(leaveQuestionOf(world)).not.toBeNull());
-        // the quiet save wrote the straight pair and failed at the last stamp again
-        expect(leaveQuestionOf(world)!.hasHalfSavedLink).toBeUndefined();
-        expect(fileOf(world, leaveQuestionOf(world)!.error)).toBe('project.json');
+        await expectAskedOnLeave(world);
       } else {
-        closing = closeWindow(world);
-        await untilReal(() => expect(closing!.kinds).toEqual(['unsaved']));
-        expect(closing.guard.getState().hasHalfSavedLink).toBeUndefined();
+        closing = await expectAskedOnClose(world);
       }
 
       await calm();
@@ -650,7 +725,7 @@ describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4
         await untilReal(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
       } else {
         closing.guard.answer('discard');
-        await untilReal(() => expect(closing!.closed()).toBe(true));
+        await untilReal(() => expect(closing.closed()).toBe(true));
       }
 
       disk.failing.clear();
@@ -661,6 +736,26 @@ describe('S-9: "Don\'t save" with both files written and the last stamp not (G-4
     },
   );
 });
+
+async function expectEditableAfterCancel(world: World, way: Way) {
+  world.session.answerLeave('cancel');
+  await calm();
+  expect({
+    question: leaveQuestionOf(world),
+    isBusy: world.session.getSnapshot().isBusy,
+    waysOutDone: timesDone(world, way),
+    edgeFrom: editor(world).schema.edges.find((edge) => edge.id === 'in')!.from.node,
+  }).toEqual({
+    question: null,
+    isBusy: false,
+    waysOutDone: 0,
+    edgeFrom: 'billing',
+  });
+  renameNode(world, 'After cancel');
+  expect(editor(world).schema.nodes.find((node) => node.id === 'orders')!.name).toBe(
+    'After cancel',
+  );
+}
 
 describe('S-11: the awaited save fails at the last stamp', () => {
   it.each(WAYS)('one question with its reason and with "Don\'t save": %s', async (way) => {
@@ -679,22 +774,21 @@ describe('S-11: the awaited save fails at the last stamp', () => {
     held.release();
     await untilReal(() => expect(leaveQuestionOf(world)).not.toBeNull());
     await calm();
-    expect(timesDone(world, way)).toBe(0);
-    expect(questions.asked).toBe(1);
-    expect(fileOf(world, leaveQuestionOf(world)!.error)).toBe('project.json');
-    expect(leaveQuestionOf(world)!.hasHalfSavedLink).toBeUndefined();
-    expect(await direction(world)).toEqual(REVERSED);
+    expect({
+      waysOutDone: timesDone(world, way),
+      questionsAsked: questions.asked,
+      failedFile: fileOf(world, leaveQuestionOf(world)!.error),
+      hasHalfSavedLink: leaveQuestionOf(world)!.hasHalfSavedLink,
+      direction: await direction(world),
+    }).toEqual({
+      waysOutDone: 0,
+      questionsAsked: 1,
+      failedFile: 'project.json',
+      hasHalfSavedLink: undefined,
+      direction: REVERSED,
+    });
 
-    world.session.answerLeave('cancel');
-    await calm();
-    expect(leaveQuestionOf(world)).toBeNull();
-    expect(world.session.getSnapshot().isBusy).toBe(false);
-    expect(timesDone(world, way)).toBe(0);
-    expect(editor(world).schema.edges.find((edge) => edge.id === 'in')!.from.node).toBe('billing');
-    renameNode(world, 'After cancel');
-    expect(editor(world).schema.nodes.find((node) => node.id === 'orders')!.name).toBe(
-      'After cancel',
-    );
+    await expectEditableAfterCancel(world, way);
   });
 });
 
@@ -760,6 +854,24 @@ describe('S-21: project.json is never written again (G-20)', () => {
   });
 });
 
+interface AskedAgain {
+  closing: ReturnType<typeof closeWindow>;
+  point: Point;
+  pair: typeof STRAIGHT;
+}
+
+async function expectAskedAgain(world: World, { closing, point, pair }: AskedAgain) {
+  const asked = closing.guard.getState();
+
+  expect(asked.isBusy).toBe(false);
+  expect(asked.open).toBe(true);
+  expect(fileOf(world, asked.error)).toBe(
+    point === 'S' ? path.relative(world.dir, world.schemaAbsolutePath) : 'project.json',
+  );
+  expect(asked.hasHalfSavedLink === true).toBe(!pair.agree);
+  expect(await direction(world)).toEqual(pair);
+}
+
 describe('the window closes after the last stamp failed and the reversal was undone', () => {
   it.each<[Point, typeof STRAIGHT]>([
     ['S', HALF],
@@ -791,15 +903,7 @@ describe('the window closes after the last stamp failed and the reversal was und
       closing.guard.answer('save');
       await untilReal(() => expect(busy).toEqual([true, false]));
       unwatch();
-      const asked = closing.guard.getState();
-
-      expect(asked.isBusy).toBe(false);
-      expect(asked.open).toBe(true);
-      expect(fileOf(world, asked.error)).toBe(
-        point === 'S' ? path.relative(world.dir, world.schemaAbsolutePath) : 'project.json',
-      );
-      expect(asked.hasHalfSavedLink === true).toBe(!pair.agree);
-      expect(await direction(world)).toEqual(pair);
+      await expectAskedAgain(world, { closing, point, pair });
       expect(drafts).toContain('hold');
       expect(drafts).not.toContain('release');
 
@@ -1125,6 +1229,41 @@ describe('the first pass wrote the schema file and the repeat fails, whatever pr
   });
 });
 
+async function expectNoDiscardOverHalf(world: World, pair: () => Promise<unknown>) {
+  const halfway = { from: 'orders', dir: 'backward', agree: false };
+
+  world.session.leave();
+  expect(leaveQuestionOf(world)).toEqual({
+    name: 'Orders',
+    error: null,
+    hasHalfSavedLink: true,
+  });
+  world.session.answerLeave('discard');
+  await calm();
+  expect(world.onLeave).not.toHaveBeenCalled();
+  world.session.answerLeave('cancel');
+  await calm();
+  const closing = closeWindow(world);
+
+  await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
+  expect(closing.guard.getState().hasHalfSavedLink).toBe(true);
+  closing.guard.answer('discard');
+  await calm();
+  expect(closing.decided()).toBe(false);
+  closing.guard.answer('cancel');
+  await closing.done;
+  expect(await pair()).toEqual(halfway);
+}
+
+async function expectDiscardGivesUp(world: World, pair: () => Promise<unknown>) {
+  renameNode(world, 'Given up');
+  world.session.leave();
+  expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null });
+  world.session.answerLeave('discard');
+  await untilReal(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
+  expect(await pair()).toEqual(STRAIGHT);
+}
+
 describe('the pair is moved between the contracts and the schema of a reversal (AC-23)', () => {
   /** The reversal is held at the schema, the contracts are written; another program moves both files. */
   async function movedBetween(how: string, options: WorldOptions = {}) {
@@ -1186,27 +1325,7 @@ describe('the pair is moved between the contracts and the schema of a reversal (
       expect(status(world)).toBe('error');
       expect(await pair()).toEqual(halfway);
 
-      world.session.leave();
-      expect(leaveQuestionOf(world)).toEqual({
-        name: 'Orders',
-        error: null,
-        hasHalfSavedLink: true,
-      });
-      world.session.answerLeave('discard');
-      await calm();
-      expect(world.onLeave).not.toHaveBeenCalled();
-      world.session.answerLeave('cancel');
-      await calm();
-      const closing = closeWindow(world);
-
-      await untilReal(() => expect(closing.kinds).toEqual(['unsaved']));
-      expect(closing.guard.getState().hasHalfSavedLink).toBe(true);
-      closing.guard.answer('discard');
-      await calm();
-      expect(closing.decided()).toBe(false);
-      closing.guard.answer('cancel');
-      await closing.done;
-      expect(await pair()).toEqual(halfway);
+      await expectNoDiscardOverHalf(world, pair);
 
       putRight();
       editor(world).undo();
@@ -1217,12 +1336,7 @@ describe('the pair is moved between the contracts and the schema of a reversal (
       expect(unsaved(world)).toBe(false);
       expect(await pair()).toEqual(STRAIGHT);
 
-      renameNode(world, 'Given up');
-      world.session.leave();
-      expect(leaveQuestionOf(world)).toEqual({ name: 'Orders', error: null });
-      world.session.answerLeave('discard');
-      await untilReal(() => expect(world.onLeave).toHaveBeenCalledTimes(1));
-      expect(await pair()).toEqual(STRAIGHT);
+      await expectDiscardGivesUp(world, pair);
     },
   );
 

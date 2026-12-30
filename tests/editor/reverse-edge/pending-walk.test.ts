@@ -1,5 +1,5 @@
-// SSD-753: no step of the contracts is in the history while a reversal waits for the document (why undo in the
-// contracts view has nothing to take then). Random walks over the session of a project, the seeds are fixed.
+// No step of the contracts is in the history while a reversal waits for the document, so undo in the contracts view has
+// nothing to take then. Random walks over the session of a project with fixed seeds.
 import { expect, it } from 'vitest';
 import type { ContractsFile } from '@/common/types/model/contracts/contracts-file';
 import '@/editor/core/contract-commands';
@@ -139,14 +139,14 @@ async function walk(seed: number) {
       expect(state.contracts.kind, where).not.toBe('ready');
     }
 
-    if (state.contracts.kind !== 'ready') {
+    if (state.contracts.kind === 'ready') {
+      seen.ready += 1;
+    } else {
       for (const scope of [state.undoScope, state.redoScope]) {
         if (scope !== null) {
           expect(scope.kind, where).toBe('schema');
         }
       }
-    } else {
-      seen.ready += 1;
     }
   };
 

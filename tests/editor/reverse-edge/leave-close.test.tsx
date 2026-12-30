@@ -1,5 +1,5 @@
-// SSD-822 (tester): S-9…S-15, 26, 27, 28, 32 of the ticket. The window (the real guard) waits for a reversal that waits for
-// the contracts, asks after 5 seconds, and tells of a refusal before it closes.
+// The window with the real guard waits for a reversal that waits for the contracts, asks after 5 seconds, and tells of
+// a refusal before it closes.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectOpError } from '@/features/app-context';
@@ -19,11 +19,19 @@ const CORRUPT = { contracts: '{ not json' };
 
 type Closing = ReturnType<Stand['closeWindow']>;
 
+interface ClosingSteps {
+  isSlow?: boolean;
+  hasEdit?: boolean;
+}
+
 /** The window is closed over the waiting reversal; `slow`: five seconds have gone and it asks. */
-async function closing(options: Parameters<typeof stand>[0], slow = false, edit = false) {
+async function closing(
+  options: Parameters<typeof stand>[0],
+  { isSlow = false, hasEdit = false }: ClosingSteps = {},
+) {
   const rig = await stand(options);
 
-  if (edit) {
+  if (hasEdit) {
     rig.rename('Z');
   }
 
@@ -32,7 +40,7 @@ async function closing(options: Parameters<typeof stand>[0], slow = false, edit 
 
   await calm();
 
-  if (slow) {
+  if (isSlow) {
     await pass(5000);
     expect(rig.window()).toBe('slow');
   }
@@ -79,6 +87,22 @@ describe('S-9: the window closes after the reversal', () => {
   });
 });
 
+type Held = Awaited<ReturnType<Stand['wait']>>;
+
+async function expectLateReadIgnored(rig: Stand, held: Held) {
+  await rig.release(held);
+  await pass(60_000);
+  expect({
+    files: await rig.files(),
+    edgeFrom: rig.from(),
+    notices: rig.notices,
+  }).toEqual({
+    files: rig.initial,
+    edgeFrom: 'a',
+    notices: [],
+  });
+}
+
 describe('S-10: the read never ends', () => {
   it('no way out and no question in the app; the window asks every 5 seconds and can be closed', async () => {
     const rig = await stand();
@@ -97,34 +121,45 @@ describe('S-10: the read never ends', () => {
     const second = rig.closeWindow();
 
     await calm();
-    expect(second.state).toBe('stays');
-    expect(rig.windowAsked).toEqual(['slow']);
+    expect({
+      closeState: second.state,
+      windowAsked: rig.windowAsked,
+    }).toEqual({
+      closeState: 'stays',
+      windowAsked: ['slow'],
+    });
     await rig.answerWindow('wait');
     expect(rig.window()).toBeNull();
     await pass(5000);
-    expect(rig.window()).toBe('slow');
-    expect(rig.windowAsked).toEqual(['slow', 'slow']);
+    expect({
+      openWindow: rig.window(),
+      windowAsked: rig.windowAsked,
+    }).toEqual({
+      openWindow: 'slow',
+      windowAsked: ['slow', 'slow'],
+    });
     await rig.answerWindow('discard');
-    expect(close.state).toBe('closed');
-    expect(await rig.files()).toEqual(rig.initial);
-    await rig.release(held);
-    await pass(60_000);
-    expect(await rig.files()).toEqual(rig.initial);
-    expect(rig.from()).toBe('a');
-    expect(rig.notices).toEqual([]);
+    expect({
+      closeState: close.state,
+      files: await rig.files(),
+    }).toEqual({
+      closeState: 'closed',
+      files: rig.initial,
+    });
+    await expectLateReadIgnored(rig, held);
   });
 });
 
 describe('S-11: the read ends under "wait or close"', () => {
   it('autosave on: the question goes by itself, the window closes', async () => {
-    const { rig, held, close } = await closing({}, true);
+    const { rig, held, close } = await closing({}, { isSlow: true });
 
     await rig.release(held);
     gone(rig, close, ['slow']);
     expect(await rig.pair()).toEqual(REVERSED);
   });
   it('autosave off: the usual question takes its place', async () => {
-    const { rig, held, close } = await closing({ autosave: false }, true);
+    const { rig, held, close } = await closing({ autosave: false }, { isSlow: true });
 
     await rig.release(held);
     expect(rig.window()).toBe('unsaved');
@@ -136,7 +171,7 @@ describe('S-11: the read ends under "wait or close"', () => {
   it.each(['the answer, then the read', 'the read, then the answer'])(
     'autosave off, "close anyway" in the same task: %s',
     async (order) => {
-      const { rig, held, close } = await closing({ autosave: false }, true);
+      const { rig, held, close } = await closing({ autosave: false }, { isSlow: true });
 
       if (order === 'the read, then the answer') {
         held.release();
@@ -156,7 +191,7 @@ describe('S-11: the read ends under "wait or close"', () => {
     },
   );
   it('autosave on, "wait" and the end of the read in the same task', async () => {
-    const { rig, held, close } = await closing({}, true);
+    const { rig, held, close } = await closing({}, { isSlow: true });
 
     rig.guard.answer('wait');
     held.release();
@@ -166,6 +201,12 @@ describe('S-11: the read ends under "wait or close"', () => {
   });
 });
 
+function expectNotAFailedWrite(rig: Stand) {
+  // not told as a failed write
+  expect(rig.guard.getState().error).toBeInstanceOf(Error);
+  expect(rig.guard.getState().error).not.toBeInstanceOf(ProjectOpError);
+}
+
 describe('S-12: the reversal is refused while the window waits', () => {
   it.each([
     ['before 5 seconds', 'cancel'],
@@ -173,14 +214,12 @@ describe('S-12: the reversal is refused while the window waits', () => {
     ['before 5 seconds', 'discard'],
   ] as const)('%s; "%s"', async (when, answer) => {
     const slow = when !== 'before 5 seconds';
-    const { rig, held, close } = await closing(CORRUPT, slow);
+    const { rig, held, close } = await closing(CORRUPT, { isSlow: slow });
 
     await rig.release(held);
     expect(rig.window()).toBe('operation');
-    expect(rig.windowAsked).toEqual([...(slow ? ['slow'] : []), 'operation']);
-    // not told as a failed write
-    expect(rig.guard.getState().error).toBeInstanceOf(Error);
-    expect(rig.guard.getState().error).not.toBeInstanceOf(ProjectOpError);
+    expect(rig.windowAsked).toEqual(slow ? ['slow', 'operation'] : ['operation']);
+    expectNotAFailedWrite(rig);
     await rig.answerWindow(answer);
     expect(await rig.files()).toEqual(rig.initial);
 
@@ -202,13 +241,19 @@ describe('S-12: the reversal is refused while the window waits', () => {
   });
 });
 
+function expectWindowAsks(rig: Stand, asked: string) {
+  expect(rig.window()).toBe(asked);
+  expect(rig.question()).toBeNull();
+}
+
 describe('S-13: a way out and the close wait for one read', () => {
   it.each([
     ['open Beta, then close', 'reversed', 'unsaved'],
     ['close, then to the projects', 'reversed', 'unsaved'],
     ['open Beta, then close', 'refused', 'operation'],
   ] as const)('%s: %s', async (order, end, asked) => {
-    const rig = await stand({ autosave: false, ...(end === 'refused' ? CORRUPT : {}) });
+    const contracts = end === 'refused' ? CORRUPT : {};
+    const rig = await stand({ autosave: false, ...contracts });
     const held = await rig.wait();
 
     if (order === 'open Beta, then close') {
@@ -224,8 +269,7 @@ describe('S-13: a way out and the close wait for one read', () => {
     }
 
     await rig.release(held);
-    expect(rig.window()).toBe(asked);
-    expect(rig.question()).toBeNull();
+    expectWindowAsks(rig, asked);
     await rig.answerWindow('cancel');
     expect(close.state).toBe('stays');
     expect(rig.windowAsked).toEqual([asked]);
@@ -315,7 +359,7 @@ describe('S-15: the tab of a browser is closed', () => {
 
 describe('S-26: the read ends under "wait or close" and a write goes on', () => {
   it.each(['contracts', 'schema'] as const)('of the %s file: asked until its end', async (what) => {
-    const { rig, held, close } = await closing({}, true);
+    const { rig, held, close } = await closing({}, { isSlow: true });
     const write = holdWrite(rig, rig.paths[what]);
 
     await rig.release(held);
@@ -327,7 +371,7 @@ describe('S-26: the read ends under "wait or close" and a write goes on', () => 
     expect(await rig.pair()).toEqual(REVERSED);
   });
   it('of the contracts file, and it fails: the usual question with the reason', async () => {
-    const { rig, held, close } = await closing({}, true);
+    const { rig, held, close } = await closing({}, { isSlow: true });
     const write = holdWrite(rig, rig.paths.contracts);
 
     await rig.release(held);
@@ -350,7 +394,7 @@ describe('S-27, S-32: "close anyway", and the window did not close', () => {
   const step = (rig: Stand) => rig.editor().canUndo;
 
   it('the read ended while it was closing: nothing is changed, "Reverse" works again', async () => {
-    const { rig, held, close } = await closing({}, true);
+    const { rig, held, close } = await closing({}, { isSlow: true });
 
     await rig.answerWindow('discard');
     expect(close.state).toBe('closed');
@@ -372,7 +416,7 @@ describe('S-27, S-32: "close anyway", and the window did not close', () => {
     expect(rig.windowAsked).toEqual(['slow']);
   });
   it('the read ended after that: the reversal is made by itself, one step', async () => {
-    const { rig, held } = await closing({}, true);
+    const { rig, held } = await closing({}, { isSlow: true });
 
     await rig.answerWindow('discard');
     rig.guard.onCloseFailed();
@@ -393,18 +437,43 @@ describe('S-27, S-32: "close anyway", and the window did not close', () => {
   });
 });
 
+function expectEditKept(rig: Stand) {
+  expect({
+    schemaAName: rig.nameOfSchemaA(),
+    hasUnsavedChanges: rig.alpha.persistence.hasUnsavedChanges(),
+    noticeKind: rig.notice()?.kind,
+  }).toEqual({
+    schemaAName: 'Z',
+    hasUnsavedChanges: true,
+    noticeKind: 'reverseBlocked',
+  });
+}
+
 describe('S-28: refused at the close, and there are other edits', () => {
   it.each(['save', 'discard', 'cancel'] as const)('two questions, then "%s"', async (answer) => {
-    const { rig, held, close } = await closing({ autosave: false, ...CORRUPT }, false, true);
+    const { rig, held, close } = await closing(
+      { autosave: false, ...CORRUPT },
+      { isSlow: false, hasEdit: true },
+    );
 
     await rig.release(held);
     expect(rig.windowAsked).toEqual(['operation']);
     await rig.answerWindow('discard');
-    expect(close.state).toBe('deciding');
-    expect(rig.windowAsked).toEqual(['operation', 'unsaved']);
+    expect({
+      closeState: close.state,
+      windowAsked: rig.windowAsked,
+    }).toEqual({
+      closeState: 'deciding',
+      windowAsked: ['operation', 'unsaved'],
+    });
     await rig.answerWindow(answer);
-    expect(rig.window()).toBeNull();
-    expect(rig.windowAsked).toEqual(['operation', 'unsaved']);
+    expect({
+      openWindow: rig.window(),
+      windowAsked: rig.windowAsked,
+    }).toEqual({
+      openWindow: null,
+      windowAsked: ['operation', 'unsaved'],
+    });
     expect(close.state).toBe(answer === 'cancel' ? 'stays' : 'closed');
     const files = await rig.files();
 
@@ -420,12 +489,8 @@ describe('S-28: refused at the close, and there are other edits', () => {
 
     expect(files.schema).toBe(rig.initial.schema);
 
-    if (answer === 'discard') {
-      return;
+    if (answer === 'cancel') {
+      expectEditKept(rig);
     }
-
-    expect(rig.nameOfSchemaA()).toBe('Z');
-    expect(rig.alpha.persistence.hasUnsavedChanges()).toBe(true);
-    expect(rig.notice()?.kind).toBe('reverseBlocked');
   });
 });

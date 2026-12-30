@@ -1,9 +1,5 @@
-// SSD-733 (452-T7a): the shared world of the reversal tests on the REAL disk. The production wiring:
-// createProjectSession over the Node adapter (tests/storage/node-fs-adapter.ts), files in a fresh temp folder.
-// Oracles of the tests come from architecture.md 3.2.5 п. 5, 3.2.6 С-23…С-27, 3.5 and requirements.md FR-99,
-// FR-138; never from the code under test. Direction oracle (hand-computed from FR-138): reversing edge `in`
-// (orders -> billing) gives S: in.from.node === 'billing'; C: edges.in[0].direction === 'backward'. A pair agrees
-// when both or neither flipped.
+// World of the reversal tests: createProjectSession over the Node adapter in a temp folder. Reversing `in` (orders ->
+// billing) starts it at billing, contract 'backward'; a pair agrees when both or neither flipped.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -136,7 +132,7 @@ export function baseDoc(id: string): ContractsFile {
 export interface WorldOptions {
   autosave?: boolean;
   /** Enter the contracts view (phase `ready`) before the test; else the phase stays `unloaded`. */
-  enter?: boolean;
+  isEntered?: boolean;
   /** A second schema in the project (for the switch of schema). */
   other?: boolean;
   /** One more schema, `Third` (a second way out while the first one waits). */
@@ -155,67 +151,71 @@ export interface WorldOptions {
   }) => Promise<void>;
 }
 
-export async function createWorld(options: WorldOptions = {}) {
-  const { autosave = false, enter = true } = options;
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd733-'));
+async function addOther(adapter: Switched, project: Project) {
+  return ok(await createSchema({ adapter, project }, 'Other', at(T0))).schema.id;
+}
 
-  roots.push(root);
-  const adapter = new Switched();
-  const p0 = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
-  const created = ok(await createSchema({ adapter, project: p0 }, 'Orders', at(T0)));
-  const id = created.schema.id;
-  let otherId: string | null = null;
+async function addThird(adapter: Switched, dir: string) {
+  const project = ok(await openProject(adapter, dir));
 
-  if (options.other) {
-    otherId = ok(await createSchema({ adapter, project: created.project }, 'Other', at(T0))).schema
-      .id;
-  }
+  return ok(await createSchema({ adapter, project }, 'Third', at(T0))).schema.id;
+}
 
-  let thirdId: string | null = null;
+async function writeContracts(
+  target: { adapter: Switched; project: Project },
+  id: string,
+  change: WorldOptions['doc'],
+) {
+  const doc = (change ?? ((contractsFile) => contractsFile))(baseDoc(id))!;
 
-  if (options.third) {
-    const now = ok(await openProject(adapter, p0.dir));
+  return ok(await saveContracts(target, { schemaId: id, doc, base: { kind: 'absent' } }, at(T0)))
+    .project;
+}
 
-    thirdId = ok(await createSchema({ adapter, project: now }, 'Third', at(T0))).schema.id;
-  }
-
-  let project: Project = ok(await openProject(adapter, p0.dir));
-  const schema = (options.schema ?? ((stage) => stage))(baseSchema(id));
-
-  project = ok(await saveSchema({ adapter, project }, schema, at(T0)));
-
-  if (options.doc !== null) {
-    const doc = (options.doc ?? ((contractsFile) => contractsFile))(baseDoc(id));
-
-    project = ok(
-      await saveContracts(
-        { adapter, project },
-        { schemaId: id, doc, base: { kind: 'absent' } },
-        at(T0),
-      ),
-    ).project;
-  }
-
+function pathsOf(project: Project, id: string) {
   const entry = project.manifest.schemas.find((listedEntry) => listedEntry.id === id)!;
-  const schemaAbsolutePath = path.join(project.dir, entry.file);
-  const contractsAbsolutePath = path.join(
-    project.dir,
-    entry.file.replace(/\.json$/, '') + '.contracts.json',
-  );
-  const manifestAbsolutePath = path.join(project.dir, 'project.json');
 
-  if (options.before) {
-    await options.before({
-      schemaAbsolutePath,
-      contractsAbsolutePath,
-      manifestAbsolutePath,
-      adapter,
-    });
+  return {
+    schemaAbsolutePath: path.join(project.dir, entry.file),
+    contractsAbsolutePath: path.join(
+      project.dir,
+      entry.file.replace(/\.json$/, '') + '.contracts.json',
+    ),
+    manifestAbsolutePath: path.join(project.dir, 'project.json'),
+  };
+}
+
+function openSchemaOf(model: ReturnType<typeof createProjectSession>) {
+  const { session } = model.getSnapshot();
+
+  if (session === null) {
+    throw new Error('no schema is open');
   }
 
+  return session;
+}
+
+async function openSheet(
+  session: ReturnType<typeof createProjectSession>,
+  { id, isEntered }: { id: string; isEntered: boolean },
+) {
+  const open = () => openSchemaOf(session);
+
+  if (open().schemaId !== id) {
+    session.select(id);
+    await until(() => expect(open().schemaId).toBe(id));
+  }
+
+  if (isEntered) {
+    await open().contracts.enter();
+    expect(open().store.getState().contracts.kind).toBe('ready');
+  }
+}
+
+function sessionOver(adapter: Switched, project: Project, options: WorldOptions) {
   const onLeave = vi.fn();
   // read at every decision, so a test may switch autosave in the middle of a run
-  const settings = { autosave };
+  const settings = { autosave: options.autosave ?? false };
   const session = createProjectSession({
     storage: options.wrap?.(adapter) ?? adapter,
     initial: project,
@@ -223,21 +223,45 @@ export async function createWorld(options: WorldOptions = {}) {
     onLeave,
   });
 
+  return { session, settings, onLeave };
+}
+
+export async function createWorld(options: WorldOptions = {}) {
+  const { isEntered = true } = options;
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ssd733-'));
+
+  roots.push(root);
+  const adapter = new Switched();
+  const p0 = ok(await createProject(adapter, { root, name: 'Proj' }, at(T0)));
+  const created = ok(await createSchema({ adapter, project: p0 }, 'Orders', at(T0)));
+  const id = created.schema.id;
+  const otherId = options.other ? await addOther(adapter, created.project) : null;
+  const thirdId = options.third ? await addThird(adapter, p0.dir) : null;
+
+  let project: Project = ok(await openProject(adapter, p0.dir));
+  const schema = (options.schema ?? ((stage) => stage))(baseSchema(id));
+
+  project = ok(await saveSchema({ adapter, project }, schema, at(T0)));
+
+  if (options.doc !== null) {
+    project = await writeContracts({ adapter, project }, id, options.doc);
+  }
+
+  const paths = pathsOf(project, id);
+  const { schemaAbsolutePath, contractsAbsolutePath, manifestAbsolutePath } = paths;
+
+  if (options.before) {
+    await options.before({ ...paths, adapter });
+  }
+
+  const { session, settings, onLeave } = sessionOver(adapter, project, options);
+
   session.start();
   await settle();
   await until(() => expect(!!session.getSnapshot().session).toBe(true));
-  const open = () => session.getSnapshot().session!;
+  const open = () => openSchemaOf(session);
 
-  if (open().schemaId !== id) {
-    session.select(id);
-    await until(() => expect(open().schemaId).toBe(id));
-  }
-
-  if (enter) {
-    await open().contracts.enter();
-    expect(open().store.getState().contracts.kind).toBe('ready');
-  }
-
+  await openSheet(session, { id, isEntered });
   adapter.writes.length = 0;
 
   return {
@@ -341,7 +365,7 @@ export function leaveQuestionOf(world: World) {
   return world.session.getSnapshot().leaveQuestion;
 }
 
-// SSD-801: a save that is held or fails at a named point, and the ways out of the open schema.
+// A save that is held or fails at a named point, and the ways out of the open schema.
 
 /**
  * The writes of a reversal in order: `C` the contracts file, `C-stamp` `project.json` after it, `S` the schema

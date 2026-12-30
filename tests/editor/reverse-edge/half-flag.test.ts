@@ -1,8 +1,5 @@
-// SSD-733 E: transferred from the SSD-749 acceptance copy (tests/editor/ssd749-half-flag.test.ts) without changing the oracles.
-// SSD-749 (T-full check of SSD-743): the symmetric half flag, unit level with the real store, history and writer.
-// Oracle (lead's decision in the SSD-743 brief, architecture.md С-27): linkedHalfSaved = the saved states of C and S
-// lie on different sides of at least one reversal step, in EITHER direction (symmetric difference of the saved
-// applied reversals is non-empty); cleared when both parts are written in an agreed state. Never from the code.
+// Half-saved flag of a reversal, on the real store, history and writer. It stands while the saved schema and the saved
+// contracts differ by any reversal step, in either direction, and clears when both are written in an agreed state.
 import { describe, expect, it, vi } from 'vitest';
 import type { SchemaFile } from '@/common/types/model/schema/schema';
 import { contractsSchema, readyStore } from '@/editor/core/test-support';

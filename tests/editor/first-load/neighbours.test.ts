@@ -1,7 +1,6 @@
 // @vitest-environment node
-// SSD-868 (tester): what lies next to the late first read. The table "Действие, пока читается X" of the ticket, the click
-// that waits behind an operation (SSD-382), the question before leaving (SSD-801), two requests to close the window
-// (SSD-330), the screen closed while X is still being read (SSD-805), StrictMode, small projects.
+// What lies next to the late first read: each action while X is read, the click that waits behind an operation, the
+// question before leaving, two requests to close the window, the screen closed during the read, StrictMode.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createProjectSession } from '@/features/editor/screen/project-session';
 import { openProject } from '@/storage/projects';
@@ -95,21 +94,31 @@ describe('the first schema opens after an action that opened nothing', () => {
 
 describe('FR-6 the wait ends in the very step in which a schema is opened, or none is left', () => {
   it.each([
-    ['X by itself', 'XY', (app: World) => app.xEnds(), CONTRACTS_PATH_X.id],
-    ['Y by a click', 'XY', (app: World) => app.choose(CONTRACTS_PATH_Y.id), CONTRACTS_PATH_Y.id],
+    [
+      'X by itself',
+      { schemas: 'XY', go: (app: World) => app.xEnds(), opened: CONTRACTS_PATH_X.id },
+    ],
+    [
+      'Y by a click',
+      {
+        schemas: 'XY',
+        go: (app: World) => app.choose(CONTRACTS_PATH_Y.id),
+        opened: CONTRACTS_PATH_Y.id,
+      },
+    ],
     [
       'the neighbour of the deleted X',
-      'XY',
-      (app: World) => app.session.remove(CONTRACTS_PATH_X.id),
-      CONTRACTS_PATH_Y.id,
+      {
+        schemas: 'XY',
+        go: (app: World) => app.session.remove(CONTRACTS_PATH_X.id),
+        opened: CONTRACTS_PATH_Y.id,
+      },
     ],
     [
       'none: the only X is deleted',
-      'X',
-      (app: World) => app.session.remove(CONTRACTS_PATH_X.id),
-      null,
+      { schemas: 'X', go: (app: World) => app.session.remove(CONTRACTS_PATH_X.id), opened: null },
     ],
-  ] as const)('%s', async (_what, schemas, go, opened) => {
+  ] as const)('%s', async (_title, { schemas, go, opened }) => {
     const app = await open({ schemas });
 
     await go(app);

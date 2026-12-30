@@ -1,6 +1,5 @@
-// SSD-949 (tester), through the session: what is confirmed while anything runs waits its turn (S-6, S-7), the way out
-// goes last and the latest one counts (S-8), the question in the middle of the queue (S-9), what stays as it was (S-15).
-// The mouse, the keys and the window of the export: tests/e2e/save/turn.spec.ts.
+// Through the session: what is confirmed while anything runs waits its turn, the way out goes last and the latest one
+// counts, the question in the middle of the queue. Mouse, keys and the export window: tests/e2e/save/turn.spec.ts.
 import { describe, expect, it } from 'vitest';
 import { somethingBegun } from '@/features/editor/screen/project-session';
 import { arrive, calm, DIR, four, type Four } from './support';

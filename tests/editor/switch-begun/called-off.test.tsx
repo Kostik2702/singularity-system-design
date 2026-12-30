@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// SSD-959 (tester), S-4 on the screen: the window "Export" opened over X after the choice of Y was called off stands
-// through whatever the queue still does, and what is chosen in it is kept. Session: called-off.test.ts here.
+// The window "Export" opened over X after the choice of Y was called off stands through whatever the queue still does,
+// and what is chosen in it is kept. Session: called-off.test.ts here.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '@/i18n';
@@ -41,6 +41,92 @@ function chosen() {
   );
 }
 
+type World = Awaited<ReturnType<typeof screenWorld>>;
+
+async function fourRows() {
+  // the list is written in a second, a schema in three
+  const world: World = await screenWorld(() => delayOf(world.log.at(-1)!), ['X', 'Y', 'W', 'V']);
+
+  return world;
+}
+
+function delayOf(call: string) {
+  if (/project\.json/.test(call)) {
+    return 1000;
+  }
+
+  return /writeText/.test(call) ? 3000 : 10;
+}
+
+async function remove(world: World, id: string) {
+  await world.user.click(at.tool(id, 2)!);
+  await world.user.click(button('Delete', at.dialog()!));
+  await world.pass(5);
+}
+
+async function chooseOver(world: World, { idY, last }: { idY: string; last: string }) {
+  world.failNext(/writeText .*project\.json/);
+  await remove(world, last);
+  await world.user.click(at.rowButton(idY)!);
+}
+
+async function renameRow(world: World, id: string) {
+  await world.user.click(at.tool(id, 1)!);
+  await world.user.clear(at.field()!);
+  await world.user.keyboard('W2{Enter}');
+}
+
+async function expectRefusalTold(world: World) {
+  for (let i = 0; i < 30 && at.alert() === ''; i += 1) {
+    await world.pass(100);
+  }
+
+  expect(world.failed(), 'the deletion of V is refused').toBe(true);
+  const told = at.alert();
+
+  expect(told).not.toBe('');
+  expect(at.dialog()).toBeNull();
+  const names = await world.names();
+
+  expect(names.join()).toBe('X,Y,W,V');
+
+  return { told, names };
+}
+
+async function expectExportAtOnce(world: World, names: string[]) {
+  await world.user.click(at.header('btn-export')!);
+
+  for (let i = 0; i < 20 && get('export-dialog') === null; i += 1) {
+    await world.pass(1);
+    await new Promise((done) => real(done));
+  }
+
+  const dialog = get('export-dialog');
+
+  expect(dialog, 'at once').not.toBeNull();
+  expect(await world.names(), 'the queue has not ended').toEqual(names);
+
+  return dialog;
+}
+
+async function expectChoiceInWindow(world: World) {
+  await world.user.click(button('Current diagram', get('export-scope')!));
+  await world.user.click(get('export-format-markdown')!);
+  const was = chosen();
+
+  expect(was.some((entry) => entry === 'Current diagram true')).toBe(true);
+
+  return was;
+}
+
+/** Every moment until the end and after it. */
+async function expectSameWindow(world: World, dialog: HTMLElement | null) {
+  for (let i = 0; i < 80; i += 1) {
+    await world.pass(100);
+    expect(get('export-dialog'), 'the same window').toBe(dialog);
+  }
+}
+
 describe('S-4: the window over X, the queue goes on', () => {
   it.each([
     ['the name of W', 'X,Y,W2,V'],
@@ -49,83 +135,31 @@ describe('S-4: the window over X, the queue goes on', () => {
   ])('%s', async (step, left) => {
     const deletes = step.startsWith('the deletion');
     const refused = step.endsWith('refused');
-    const world: Awaited<ReturnType<typeof screenWorld>> = await screenWorld(
-      // the list is written in a second, a schema in three
-      () => {
-        if (/project\.json/.test(world.log.at(-1)!)) {
-          return 1000;
-        }
-
-        if (/writeText/.test(world.log.at(-1)!)) {
-          return 3000;
-        }
-
-        return 10;
-      },
-      ['X', 'Y', 'W', 'V'],
-    );
+    const world = await fourRows();
     const [idX, idY, third, last] = at.rows().map((element) => element.dataset.schemaId!);
 
     expect(at.open()).toBe(idX);
-    const remove = async (id: string) => {
-      await world.user.click(at.tool(id, 2)!);
-      await world.user.click(button('Delete', at.dialog()!));
-      await world.pass(5);
-    };
-
-    world.failNext(/writeText .*project\.json/);
-    await remove(last!);
-    await world.user.click(at.rowButton(idY!)!);
+    await chooseOver(world, { idY: idY!, last: last! });
 
     if (deletes) {
-      await remove(third!);
+      await remove(world, third!);
     } else {
-      await world.user.click(at.tool(third!, 1)!);
-      await world.user.clear(at.field()!);
-      await world.user.keyboard('W2{Enter}');
+      await renameRow(world, third!);
     }
 
     expect(at.alert()).toBe('');
 
-    for (let i = 0; i < 30 && at.alert() === ''; i += 1) {
-      await world.pass(100);
-    }
-
-    expect(world.failed(), 'the deletion of V is refused').toBe(true);
-    const told = at.alert();
-
-    expect(told).not.toBe('');
-    expect(at.dialog()).toBeNull();
-    const names = await world.names();
-
-    expect(names.join()).toBe('X,Y,W,V');
+    const { told, names } = await expectRefusalTold(world);
 
     if (refused) {
       world.failNext(/writeText .*schemas/);
     }
 
-    await world.user.click(at.header('btn-export')!);
+    const dialog = await expectExportAtOnce(world, names);
 
-    for (let i = 0; i < 20 && get('export-dialog') === null; i += 1) {
-      await world.pass(1);
-      await new Promise((done) => real(done));
-    }
+    const was = await expectChoiceInWindow(world);
 
-    const dialog = get('export-dialog');
-
-    expect(dialog, 'at once').not.toBeNull();
-    expect(await world.names(), 'the queue has not ended').toEqual(names);
-    await world.user.click(button('Current diagram', get('export-scope')!));
-    await world.user.click(get('export-format-markdown')!);
-    const was = chosen();
-
-    expect(was.some((entry) => entry === 'Current diagram true')).toBe(true);
-
-    // every moment until the end and after it
-    for (let i = 0; i < 80; i += 1) {
-      await world.pass(100);
-      expect(get('export-dialog'), 'the same window').toBe(dialog);
-    }
+    await expectSameWindow(world, dialog);
 
     expect((await world.names()).join()).toBe(left);
     expect(document.querySelectorAll('[role=dialog]')).toHaveLength(1);

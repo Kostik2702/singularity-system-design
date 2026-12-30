@@ -1,5 +1,5 @@
-// SSD-822 (tester): S-1, 2, 3, 5, 7, 8, 17-22, 25, 29, 31 of the ticket. A way out chosen while "Reverse" waits for the
-// contracts takes place after the reversal, by the rules of an ordinary edit; a refused reversal keeps the user here.
+// A way out chosen while "Reverse" waits for the contracts takes place after the reversal, by the rules of an ordinary
+// edit; a refused reversal keeps the user here.
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { somethingBegun } from '@/features/editor/screen/project-session';
@@ -47,10 +47,18 @@ describe('S-1: the way out waits for the read, then goes once and unasked', () =
     nothingYet(rig, way);
     expect(await rig.schemas()).toEqual(['Alpha', 'Beta', 'Gamma']);
     await rig.release(held); // the clock stands still
-    expect(await rig.pair()).toEqual(REVERSED);
-    expect(rig.taken(way)).toBe(true);
-    expect(rig.questions).toEqual([]);
-    expect(rig.notices).toEqual([]);
+    expect({
+      // the clock stands still
+      pair: await rig.pair(),
+      isWayTaken: rig.taken(way),
+      questions: rig.questions,
+      notices: rig.notices,
+    }).toEqual({
+      pair: REVERSED,
+      isWayTaken: true,
+      questions: [],
+      notices: [],
+    });
     const calls = rig.calls();
     const [contractsAt, schemaAt] = [calls.indexOf(WRITE_CONTRACTS), calls.indexOf(WRITE_SCHEMA)];
 
@@ -58,7 +66,6 @@ describe('S-1: the way out waits for the read, then goes once and unasked', () =
     expect(schemaAt).toBeGreaterThan(contractsAt);
 
     if (way === 'to the projects') {
-      expect(rig.events).toHaveLength(1);
       expect(rig.events).toEqual([`left at ${rig.mark()}`]);
     } else {
       const next =
@@ -72,6 +79,14 @@ describe('S-1: the way out waits for the read, then goes once and unasked', () =
     expect(calls.filter((call) => call === READ_CONTRACTS)).toHaveLength(1);
   });
 });
+
+function expectHistoryWalk(rig: Stand) {
+  expect(rig.openId()).toBe(rig.ids.alpha);
+  rig.box.commands.undo();
+  expect([rig.from(), rig.nameOfSchemaA()]).toEqual(['a', 'Z']);
+  rig.box.commands.undo();
+  expect([rig.from(), rig.nameOfSchemaA()]).toEqual(['a', 'A']);
+}
 
 describe('S-2: autosave off, one question and only after the read', () => {
   it.each([
@@ -106,15 +121,9 @@ describe('S-2: autosave off, one question and only after the read', () => {
       expect(await rig.files()).toEqual(rig.initial);
     }
 
-    if (answer !== 'cancel') {
-      return;
+    if (answer === 'cancel') {
+      expectHistoryWalk(rig);
     }
-
-    expect(rig.openId()).toBe(rig.ids.alpha);
-    rig.box.commands.undo();
-    expect([rig.from(), rig.nameOfSchemaA()]).toEqual(['a', 'Z']);
-    rig.box.commands.undo();
-    expect([rig.from(), rig.nameOfSchemaA()]).toEqual(['a', 'A']);
   });
 });
 
@@ -219,7 +228,7 @@ describe('S-3: a save runs or autosave is switched while the reversal waits', ()
     const held = await rig.wait();
 
     await rig.go('open Beta');
-    // the palette is shut while the screen is busy (SSD-837); a drag begun before ends in the model
+    // the palette is shut while the screen is busy; a drag begun before ends in the model
     rig.dispatch({ type: 'moveNodes', moves: [{ id: 'a', x: 48, y: 96 }] });
     await rig.release(held);
     expect(rig.questions).toEqual([]);
@@ -261,12 +270,17 @@ const REFUSALS: Record<string, Refusal> = {
   thrown: { end: 'throw' },
 };
 
-/** The reversal waits and will be refused; `end` ends the read. */
-async function refusing(what: string, autosave: boolean, edit = false) {
-  const { contracts, end } = REFUSALS[what]!;
-  const rig = await stand({ autosave, ...contracts });
+interface RefusingOptions {
+  isAutosaveOn: boolean;
+  hasEdit?: boolean;
+}
 
-  if (edit) {
+/** The reversal waits and will be refused; `end` ends the read. */
+async function refusing(what: string, { isAutosaveOn, hasEdit = false }: RefusingOptions) {
+  const { contracts, end } = REFUSALS[what]!;
+  const rig = await stand({ autosave: isAutosaveOn, ...contracts });
+
+  if (hasEdit) {
     rig.rename('Z');
   }
 
@@ -299,7 +313,7 @@ describe('S-5: a refused reversal keeps the user here with the reason; the next 
     ['no chunk', 'to the projects', 'rejected'],
     ['thrown', 'open Beta', 'rejected'],
   ] as const)('%s, %s: %s', async (what, way, kind) => {
-    const { rig, end } = await refusing(what, false, true);
+    const { rig, end } = await refusing(what, { isAutosaveOn: false, hasEdit: true });
 
     await rig.go(way);
     await end();
@@ -330,7 +344,7 @@ describe('S-5: a refused reversal keeps the user here with the reason; the next 
 
 describe('S-7: a refusal leaves nothing behind', () => {
   async function refused() {
-    const { rig, end } = await refusing('corrupt', true);
+    const { rig, end } = await refusing('corrupt', { isAutosaveOn: true });
 
     await rig.go('open Beta');
     await end();
@@ -450,7 +464,7 @@ describe('S-8, S-25: a way out postponed behind another operation', () => {
   ])(
     'Beta chosen, then refused untold (%s), then renamed: the reason is told',
     async (what, gone) => {
-      const { rig, end } = await refusing(what, true);
+      const { rig, end } = await refusing(what, { isAutosaveOn: true });
       const write = rig.storage.hold('writeText');
 
       void rig.session.rename(rig.ids.alpha, 'Renamed');
@@ -534,12 +548,13 @@ describe('S-17: the latest way out counts (SSD-949, G-6)', () => {
       expect(rig.openId()).toBe(then === 'open Gamma' ? rig.ids.gamma : rig.ids.beta);
     }
 
-    expect(await rig.schemas()).toEqual([
-      'Alpha',
-      'Beta',
-      'Gamma',
-      ...(first === 'create' ? ['Delta'] : []),
-    ]);
+    const names = ['Alpha', 'Beta', 'Gamma'];
+
+    if (first === 'create') {
+      names.push('Delta');
+    }
+
+    expect(await rig.schemas()).toEqual(names);
   });
 });
 
@@ -749,6 +764,14 @@ describe('S-22: the save after the wait fails', () => {
   });
 });
 
+function renameOrDelete(rig: Stand, what: string) {
+  if (what === 'renames Alpha') {
+    return rig.session.rename(rig.ids.alpha, 'New');
+  }
+
+  return rig.session.remove(what === 'deletes Alpha' ? rig.ids.alpha : rig.ids.beta);
+}
+
 describe('S-29: a delete or a rename while the way out waits is done after it (SSD-949, G-5)', () => {
   it.each([
     ['open Beta', 'deletes Alpha'],
@@ -761,12 +784,9 @@ describe('S-29: a delete or a rename while the way out waits is done after it (S
     await rig.go(way);
     const mark = rig.mark();
 
-    // the pencil and the bin: "to the projects" pressed before them is off (G-23)
+    // the pencil and the bin: "to the projects" pressed before them is off
     somethingBegun();
-    const result =
-      what === 'renames Alpha'
-        ? rig.session.rename(rig.ids.alpha, 'New')
-        : rig.session.remove(what === 'deletes Alpha' ? rig.ids.alpha : rig.ids.beta);
+    const result = renameOrDelete(rig, what);
 
     await calm();
     expect(rig.calls(mark)).toEqual([]);

@@ -1,5 +1,5 @@
-// SSD-733 WITNESS (red, stays in the copy): architecture.md 3.5 table, row "blocked newer_version, любой индекс" —
-// "отказ без повторного чтения". The second click on "Reverse" reads the C file again.
+// A contracts file of a newer version refuses the reversal without being read again: the second click on "Reverse" must
+// not read it.
 import { promises as fs } from 'node:fs';
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -29,7 +29,7 @@ function stateOf(world: Awaited<ReturnType<typeof setup>>['world']) {
 
 describe('witness', () => {
   it('M7 blocked newer_version: the second click is refused without a second read', async () => {
-    const { world, click, reads } = await setup({ enter: false, before: newer });
+    const { world, click, reads } = await setup({ isEntered: false, before: newer });
 
     await click('in');
     const first = reads();

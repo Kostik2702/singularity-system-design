@@ -1,6 +1,5 @@
-// SSD-868 (tester): the first schema X of a project is read slowly while the user already works. The screen without
-// React over a disk where any read or write may be kept. Expectations come from the scenarios S-1…S-18, the rules
-// FR-1…FR-7 and the decisions G-1…G-16 of the ticket, never from the code under test.
+// The first schema X of a project is read slowly while the user already works: the screen without React over a disk
+// where any read or write may be kept. Expectations come from the required behaviour, never from the code under test.
 import { expect, vi } from 'vitest';
 import type { EditorCommand } from '@/common/types/editor/editor-command';
 import { createProjectSession } from '@/features/editor/screen/project-session';
@@ -86,7 +85,7 @@ type Controller = ReturnType<typeof createProjectSession>;
 
 function noticeOf(session: Controller): string | null {
   const { notice, session: open } = session.getSnapshot();
-  // the edges at a note are told by a bar of their own, kept with the opened schema (SSD-186)
+  // the edges at a note are told by a bar of their own, kept with the opened schema
   const count = open?.opened?.noteEdgesDropped ?? 0;
 
   const noticeWords = () => {
@@ -117,6 +116,37 @@ export interface WorldOptions {
   start?: boolean;
 }
 
+/** The schemas of the project that this world does without. */
+function goneSchemas(schemas: NonNullable<WorldOptions['schemas']>) {
+  if (schemas === 'X') {
+    return [CONTRACTS_PATH_Y];
+  }
+
+  if (schemas === 'none') {
+    return [CONTRACTS_PATH_Y, CONTRACTS_PATH_X];
+  }
+
+  return [];
+}
+
+async function addThirdSchema(disk: LateDisk) {
+  const project = ok(await openProject(disk.inner, DIR));
+  const made = ok(await createSchema({ adapter: disk.inner, project }, 'W'));
+
+  return made.project.manifest.schemas.at(-1);
+}
+
+async function deleteGone(disk: LateDisk, schemas: NonNullable<WorldOptions['schemas']>) {
+  for (const gone of goneSchemas(schemas)) {
+    ok(
+      await deleteSchema(
+        { adapter: disk.inner, project: ok(await openProject(disk.inner, DIR)) },
+        gone.id,
+      ),
+    );
+  }
+}
+
 /** The project is open and X is being read; `x` ends that read. */
 export async function readingX({
   autosave = true,
@@ -131,33 +161,10 @@ export async function readingX({
   const world = { id: '', file: '' };
 
   if (schemas === 'XYW') {
-    const project = ok(await openProject(disk.inner, DIR));
-    const made = ok(await createSchema({ adapter: disk.inner, project }, 'W'));
-
-    Object.assign(world, made.project.manifest.schemas.at(-1));
+    Object.assign(world, await addThirdSchema(disk));
   }
 
-  const goneSchemas = () => {
-    if (schemas === 'X') {
-      return [CONTRACTS_PATH_Y];
-    }
-
-    if (schemas === 'none') {
-      return [CONTRACTS_PATH_Y, CONTRACTS_PATH_X];
-    }
-
-    return [];
-  };
-
-  for (const gone of goneSchemas()) {
-    ok(
-      await deleteSchema(
-        { adapter: disk.inner, project: ok(await openProject(disk.inner, DIR)) },
-        gone.id,
-      ),
-    );
-  }
-
+  await deleteGone(disk, schemas);
   await prepare?.(disk);
 
   const initial = ok(await openProject(disk, DIR));
@@ -236,7 +243,6 @@ export async function readingX({
       session.select(id);
       await calm();
     },
-    /** The node N on the open sheet. */
     addServiceNode: (name = 'N') =>
       expect(
         store().dispatch({
@@ -252,7 +258,7 @@ export async function readingX({
 
 export type World = Awaited<ReturnType<typeof readingX>>;
 
-/** FR-6 over the whole run: the wait for the first schema ends once and never comes back. */
+/** Over the whole run the wait for the first schema ends once and never comes back. */
 export function expectOneWait(states: Seen[]): void {
   const ended = states.findIndex((seen) => !seen.loading);
 
@@ -264,7 +270,7 @@ export function expectOneWait(states: Seen[]): void {
   }
 }
 
-/** The file of X gets a note and `edges` edges at it: what an old file edited by hand may hold (G-15). */
+/** The file of X gets a note and `edges` edges at it: what an old file edited by hand may hold. */
 export function noteEdges(edges: number) {
   return async (disk: LateDisk) => {
     const path = disk.inner.join(DIR, CONTRACTS_PATH_X.file);
