@@ -13,7 +13,9 @@ type Kind = 'escapes' | 'contracts' | 'numbers' | 'digits';
 const CASES: { kind: Kind; name: string; chars: number; reads: number }[] = [
   { kind: 'escapes', name: 'a text of 8 MB of \\n and \\"', chars: 8_000_000, reads: 1 },
   { kind: 'contracts', name: 'contracts of 12 MB', chars: 12_000_000, reads: 1 },
-  { kind: 'numbers', name: '100 thousand dangerous numbers', chars: 2_000_000, reads: 1 },
+  // Not 100 thousand: the step from there to 200 thousand costs up to 2.4 times when the garbage collector has one
+  // thread, the doublings after it cost 1.9. The pair of this case is 200 and 400 thousand.
+  { kind: 'numbers', name: '200 thousand dangerous numbers', chars: 4_000_000, reads: 1 },
   { kind: 'digits', name: 'a number of 200 thousand digits', chars: 200_000, reads: 40 },
 ];
 
@@ -54,7 +56,7 @@ for (const { kind, name, chars, reads } of CASES) {
 
               case 'numbers':
                 return soap(
-                  `[${Array<string>(100_000 * scale)
+                  `[${Array<string>(200_000 * scale)
                     .fill('12345678901234567890')
                     .join(',')}]`,
                 );
